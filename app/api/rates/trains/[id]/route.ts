@@ -1,6 +1,35 @@
-// app/api/rates/trains/[id]/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase'
+import { createClient } from '@supabase/supabase-js'
+
+const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!
+)
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+
+    const { data, error } = await supabaseAdmin
+      .from('train_rates')
+      .select('*')
+      .eq('id', id)
+      .single()
+
+    if (error) {
+      console.error('GET train_rate error:', error)
+      return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+    }
+
+    return NextResponse.json({ success: true, data })
+  } catch (error: any) {
+    console.error('GET train_rate catch error:', error)
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+  }
+}
 
 export async function PUT(
   request: NextRequest,
@@ -8,20 +37,40 @@ export async function PUT(
 ) {
   try {
     const { id } = await params
-    const supabase = createClient()
     const body = await request.json()
 
-    const { data, error } = await supabase
+    const updateData: Record<string, any> = {}
+
+    if (body.service_code !== undefined) updateData.service_code = body.service_code
+    if (body.origin_city !== undefined) updateData.origin_city = body.origin_city || null
+    if (body.destination_city !== undefined) updateData.destination_city = body.destination_city || null
+    if (body.class_type !== undefined) updateData.class_type = body.class_type || null
+    if (body.rate_eur !== undefined) updateData.rate_eur = parseFloat(body.rate_eur) || 0
+    if (body.duration_hours !== undefined) updateData.duration_hours = body.duration_hours ? parseFloat(body.duration_hours) : null
+    if (body.rate_valid_from !== undefined) updateData.rate_valid_from = body.rate_valid_from || null
+    if (body.rate_valid_to !== undefined) updateData.rate_valid_to = body.rate_valid_to || null
+    if (body.operator_name !== undefined) updateData.operator_name = body.operator_name || null
+    if (body.supplier_id !== undefined) updateData.supplier_id = body.supplier_id || null
+    if (body.departure_times !== undefined) updateData.departure_times = body.departure_times || null
+    if (body.description !== undefined) updateData.description = body.description || null
+    if (body.notes !== undefined) updateData.notes = body.notes || null
+    if (body.is_active !== undefined) updateData.is_active = body.is_active
+
+    const { data, error } = await supabaseAdmin
       .from('train_rates')
-      .update(body)
+      .update(updateData)
       .eq('id', id)
-      .select()
+      .select('*')
       .single()
 
-    if (error) throw error
+    if (error) {
+      console.error('PUT train_rate error:', error)
+      return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+    }
 
     return NextResponse.json({ success: true, data })
   } catch (error: any) {
+    console.error('PUT train_rate catch error:', error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   }
 }
@@ -32,17 +81,20 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params
-    const supabase = createClient()
 
-    const { error } = await supabase
+    const { error } = await supabaseAdmin
       .from('train_rates')
       .delete()
       .eq('id', id)
 
-    if (error) throw error
+    if (error) {
+      console.error('DELETE train_rate error:', error)
+      return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+    }
 
     return NextResponse.json({ success: true })
   } catch (error: any) {
+    console.error('DELETE train_rate catch error:', error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   }
 }

@@ -1,0 +1,99 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
+
+const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!
+)
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+
+    const { data, error } = await supabaseAdmin
+      .from('guide_rates')
+      .select('*')
+      .eq('id', id)
+      .single()
+
+    if (error) {
+      console.error('GET guide_rate error:', error)
+      return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+    }
+
+    return NextResponse.json({ success: true, data })
+  } catch (error: any) {
+    console.error('GET guide_rate catch error:', error)
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+  }
+}
+
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+    const body = await request.json()
+
+    const updateData: Record<string, any> = {}
+
+    if (body.service_code !== undefined) updateData.service_code = body.service_code
+    if (body.guide_language !== undefined) updateData.guide_language = body.guide_language
+    if (body.guide_type !== undefined) updateData.guide_type = body.guide_type
+    if (body.city !== undefined) updateData.city = body.city || null
+    if (body.tour_duration !== undefined) updateData.tour_duration = body.tour_duration
+    if (body.base_rate_eur !== undefined) updateData.base_rate_eur = parseFloat(body.base_rate_eur) || 0
+    if (body.base_rate_non_eur !== undefined) updateData.base_rate_non_eur = parseFloat(body.base_rate_non_eur) || 0
+    if (body.season !== undefined) updateData.season = body.season || null
+    if (body.rate_valid_from !== undefined) updateData.rate_valid_from = body.rate_valid_from || null
+    if (body.rate_valid_to !== undefined) updateData.rate_valid_to = body.rate_valid_to || null
+    if (body.supplier_id !== undefined) updateData.supplier_id = body.supplier_id || null
+    if (body.notes !== undefined) updateData.notes = body.notes || null
+    if (body.is_active !== undefined) updateData.is_active = body.is_active
+
+    const { data, error } = await supabaseAdmin
+      .from('guide_rates')
+      .update(updateData)
+      .eq('id', id)
+      .select('*')
+      .single()
+
+    if (error) {
+      console.error('PUT guide_rate error:', error)
+      return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+    }
+
+    return NextResponse.json({ success: true, data })
+  } catch (error: any) {
+    console.error('PUT guide_rate catch error:', error)
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+
+    const { error } = await supabaseAdmin
+      .from('guide_rates')
+      .delete()
+      .eq('id', id)
+
+    if (error) {
+      console.error('DELETE guide_rate error:', error)
+      return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+    }
+
+    return NextResponse.json({ success: true })
+  } catch (error: any) {
+    console.error('DELETE guide_rate catch error:', error)
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+  }
+}
