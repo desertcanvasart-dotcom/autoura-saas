@@ -1,9 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Download, Loader2 } from 'lucide-react'
+import { Receipt, Download, Search, Eye, Calendar, User, CreditCard, Loader2 } from 'lucide-react'
 import { downloadReceiptPDF } from '@/lib/receipt-pdf-generator'
 
 interface Payment {
@@ -20,42 +19,42 @@ interface Payment {
   transaction_reference: string
   payment_date: string
   notes: string
+  created_at: string
 }
 
-export default function ReceiptPage() {
-  const params = useParams()
-  const [payment, setPayment] = useState<Payment | null>(null)
+export default function ReceiptsPage() {
+  const [payments, setPayments] = useState<Payment[]>([])
   const [loading, setLoading] = useState(true)
-  const [downloading, setDownloading] = useState(false)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (params.id) {
-      fetchPayment(params.id as string)
-    }
-  }, [params.id])
+    fetchPayments()
+  }, [])
 
-  const fetchPayment = async (id: string) => {
+  const fetchPayments = async () => {
     try {
-      const response = await fetch(`/api/payments/${id}`)
+      const response = await fetch('/api/payments?status=completed')
       const data = await response.json()
       
       if (data.success) {
-        setPayment(data.data)
+        // Filter only completed payments (receipts are for completed payments)
+        const completedPayments = (data.data || []).filter(
+          (p: Payment) => p.payment_status === 'completed'
+        )
+        setPayments(completedPayments)
       }
     } catch (error) {
-      console.error('Error fetching payment:', error)
+      console.error('Error fetching payments:', error)
     } finally {
       setLoading(false)
     }
   }
 
-  const handleDownloadPDF = () => {
-    if (!payment) return
-    
-    setDownloading(true)
+  const handleDownloadReceipt = async (payment: Payment) => {
+    setDownloadingId(payment.id)
     
     try {
-      // Use client-side PDF generation
       downloadReceiptPDF({
         receiptNumber: payment.transaction_reference || `RCP-${payment.id.slice(0, 8).toUpperCase()}`,
         invoiceNumber: payment.itinerary_code,
@@ -74,11 +73,34 @@ export default function ReceiptPage() {
         currency: payment.currency
       })
     } catch (error) {
-      console.error('Error downloading PDF:', error)
+      console.error('Error downloading receipt:', error)
       alert('Failed to download receipt')
     } finally {
-      setDownloading(false)
+      setDownloadingId(null)
     }
+  }
+
+  const filteredPayments = payments.filter(payment => {
+    const search = searchTerm.toLowerCase()
+    return (
+      payment.client_name?.toLowerCase().includes(search) ||
+      payment.itinerary_code?.toLowerCase().includes(search) ||
+      payment.transaction_reference?.toLowerCase().includes(search)
+    )
+  })
+
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return 'N/A'
+    return new Date(dateStr).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    })
+  }
+
+  const formatCurrency = (amount: number, currency: string) => {
+    const symbols: Record<string, string> = { EUR: '€', USD: '$', GBP: '£', EGP: 'E£' }
+    return `${symbols[currency] || currency} ${amount.toFixed(2)}`
   }
 
   if (loading) {
@@ -86,150 +108,149 @@ export default function ReceiptPage() {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading receipt...</p>
+          <p className="text-sm text-gray-600">Loading receipts...</p>
         </div>
       </div>
     )
   }
-
-  if (!payment) {
-    return (
-      <div className="p-4 lg:p-6">
-        <div className="max-w-3xl mx-auto text-center">
-          <h1 className="text-xl font-bold text-gray-900 mb-3">Payment Not Found</h1>
-          <Link href="/payments" className="text-sm text-primary-600 hover:text-primary-700">
-            ← Back to Payments
-          </Link>
-        </div>
-      </div>
-    )
-  }
-
-  const receiptNumber = payment.transaction_reference || `RCP-${payment.id.slice(0, 8).toUpperCase()}`
 
   return (
-    <div className="p-4 lg:p-6 bg-gray-50 min-h-screen">
-      <div className="max-w-3xl mx-auto">
+    <div className="p-4 lg:p-6">
+      <div className="max-w-6xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <Link
-            href="/payments"
-            className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Payments
-          </Link>
-          <button
-            onClick={handleDownloadPDF}
-            disabled={downloading}
-            className="bg-primary-600 text-white px-3 py-1.5 text-sm rounded-lg hover:bg-primary-700 flex items-center gap-2 font-medium disabled:opacity-50"
-          >
-            {downloading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Download className="w-4 h-4" />
-            )}
-            {downloading ? 'Generating...' : 'Download PDF'}
-          </button>
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+              <Receipt className="w-6 h-6 text-primary-600" />
+              Receipts
+            </h1>
+            <p className="text-sm text-gray-600 mt-1">
+              Download receipts for completed payments
+            </p>
+          </div>
         </div>
 
-        {/* Receipt Preview */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
-          {/* Header */}
-          <div className="text-center mb-6 pb-6 border-b-2 border-gray-200">
-            <h1 className="text-3xl font-bold text-primary-600 mb-2">PAYMENT RECEIPT</h1>
-            <p className="text-sm text-gray-600">Travel2Egypt</p>
-            <p className="text-xs text-gray-500">Cairo, Egypt | info@travel2egypt.com</p>
+        {/* Search */}
+        <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 mb-6">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search by client name, itinerary code, or transaction reference..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            />
           </div>
+        </div>
 
-          {/* Receipt Details */}
-          <div className="grid grid-cols-2 gap-6 mb-6">
-            <div>
-              <p className="text-xs text-gray-600 mb-1">Receipt Number</p>
-              <p className="text-sm font-bold text-gray-900">{receiptNumber}</p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-600 mb-1">Date</p>
-              <p className="text-sm font-bold text-gray-900">
-                {new Date(payment.payment_date || Date.now()).toLocaleDateString('en-US', {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric'
+        {/* Receipts List */}
+        {filteredPayments.length === 0 ? (
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-12 text-center">
+            <Receipt className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">No Receipts Found</h3>
+            <p className="text-sm text-gray-600">
+              {searchTerm 
+                ? 'No receipts match your search criteria.' 
+                : 'Completed payments will appear here with downloadable receipts.'}
+            </p>
+          </div>
+        ) : (
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+            <table className="w-full">
+              <thead className="bg-gray-50 border-b border-gray-200">
+                <tr>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Receipt #</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Client</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Itinerary</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Date</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Method</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Amount</th>
+                  <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {filteredPayments.map((payment) => {
+                  const receiptNumber = payment.transaction_reference || `RCP-${payment.id.slice(0, 8).toUpperCase()}`
+                  const isDownloading = downloadingId === payment.id
+                  
+                  return (
+                    <tr key={payment.id} className="hover:bg-gray-50 transition-colors">
+                      <td className="px-4 py-3">
+                        <span className="text-sm font-mono font-medium text-gray-900">
+                          {receiptNumber}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <User className="w-4 h-4 text-gray-400" />
+                          <span className="text-sm text-gray-900">{payment.client_name}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <Link 
+                          href={`/itineraries/${payment.itinerary_id}`}
+                          className="text-sm font-mono text-primary-600 hover:text-primary-700"
+                        >
+                          {payment.itinerary_code}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <Calendar className="w-4 h-4 text-gray-400" />
+                          <span className="text-sm text-gray-700">{formatDate(payment.payment_date)}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <CreditCard className="w-4 h-4 text-gray-400" />
+                          <span className="text-sm text-gray-700 capitalize">
+                            {payment.payment_method?.replace('_', ' ')}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <span className="text-sm font-semibold text-gray-900">
+                          {formatCurrency(payment.amount, payment.currency)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-center gap-2">
+                          <Link
+                            href={`/documents/receipt/${payment.id}`}
+                            className="p-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
+                            title="View Receipt"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Link>
+                          <button
+                            onClick={() => handleDownloadReceipt(payment)}
+                            disabled={isDownloading}
+                            className="p-2 text-gray-600 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors disabled:opacity-50"
+                            title="Download PDF"
+                          >
+                            {isDownloading ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Download className="w-4 h-4" />
+                            )}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
                 })}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-600 mb-1">Client Name</p>
-              <p className="text-sm font-bold text-gray-900">{payment.client_name}</p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-600 mb-1">Itinerary Code</p>
-              <p className="text-sm font-bold text-gray-900 font-mono">{payment.itinerary_code}</p>
-            </div>
+              </tbody>
+            </table>
           </div>
+        )}
 
-          {/* Payment Details */}
-          <div className="bg-gray-50 rounded-lg p-4 mb-6">
-            <h3 className="text-sm font-semibold text-gray-900 mb-3">Payment Details</h3>
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Payment Type:</span>
-                <span className="font-medium text-gray-900 capitalize">
-                  {payment.payment_type.replace('_', ' ')}
-                </span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Payment Method:</span>
-                <span className="font-medium text-gray-900 capitalize">
-                  {payment.payment_method.replace('_', ' ')}
-                </span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Status:</span>
-                <span className="font-medium text-green-600 capitalize">
-                  {payment.payment_status.replace('_', ' ')}
-                </span>
-              </div>
-              {payment.transaction_reference && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Transaction Ref:</span>
-                  <span className="font-medium text-gray-900 font-mono">
-                    {payment.transaction_reference}
-                  </span>
-                </div>
-              )}
-            </div>
+        {/* Summary */}
+        {filteredPayments.length > 0 && (
+          <div className="mt-4 text-sm text-gray-600 text-right">
+            Showing {filteredPayments.length} receipt{filteredPayments.length !== 1 ? 's' : ''}
           </div>
-
-          {/* Amount */}
-          <div className="bg-primary-600 text-white rounded-lg p-6 text-center mb-6">
-            <p className="text-xs mb-2 opacity-90">Amount Paid</p>
-            <p className="text-4xl font-bold">
-              {payment.currency} {payment.amount.toFixed(2)}
-            </p>
-          </div>
-
-          {/* Notes */}
-          {payment.notes && (
-            <div className="mb-6">
-              <h4 className="text-sm font-semibold text-gray-900 mb-2">Notes</h4>
-              <p className="text-xs text-gray-600">{payment.notes}</p>
-            </div>
-          )}
-
-          {/* Footer */}
-          <div className="border-t-2 border-gray-200 pt-4 text-center">
-            <p className="text-base font-semibold text-gray-900 mb-2">
-              Thank you for your payment!
-            </p>
-            <p className="text-xs text-gray-600">
-              This receipt confirms your payment has been received and processed.
-            </p>
-            <p className="text-xs text-gray-600 mt-2">
-              For questions, contact us at info@travel2egypt.com
-            </p>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   )
