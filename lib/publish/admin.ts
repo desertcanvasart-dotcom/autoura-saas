@@ -25,7 +25,7 @@ import { namesFromFacts } from './engine/slots'
 import type { EngineContent, DraftResult, PartKind } from './engine/engine'
 import { checkTranslation } from './engine/translate'
 import { loadTourFacts, stopsOf } from './tour-facts'
-import { loadRateProposal, rateStatus, readSavedRate, sameBands, bandSchema, type RateProposal } from './public-rate'
+import { guideLanguageFor, languageRateEntry, loadRateProposal, rateStatus, readLanguageRates, sameBands, bandSchema, type RateProposal } from './public-rate'
 import { aboutOf, aboutPageOf, homeOf, hoursOf, indicativeCurrenciesOf, legalOf } from './site-data'
 import { engineBrand, generateTourDraft, generateTourTranslation } from './engine/generate'
 import { factsHash, partSegments, renderableNarrative, toStoredPart, tourFingerprint, withPart, type NarrativeBundle, type RenderableNarrative } from './narrative'
@@ -57,7 +57,7 @@ export interface Actor { tenantId: string; userId: string; name: string }
 
 export interface AdminDeps {
   facts: typeof loadTourFacts
-  /** Today's proposal for a tour's public rate. */
+  /** Today's proposal for a tour's public rate with a guide of a language. */
   proposal: typeof loadRateProposal
   generate: typeof generateTourDraft
   /** The tour's wording in the page language; defaults to the engine's. */
@@ -159,13 +159,13 @@ export async function createTourPage(db: Db, actor: Actor, templateId: string) {
 
 async function pageOf(db: Db, tenantId: string, pageId: string) {
   const { data, error } = await db.from('publish_pages')
-    .select('id, site_id, kind, tour_template_id, public_rate, public_rate_approved_at, public_rate_approver_name, faq, tour_templates(template_name), publish_page_locales(id, language, slug, is_published, current_version_id, published_at)')
+    .select('id, site_id, kind, tour_template_id, public_rates, faq, tour_templates(template_name), publish_page_locales(id, language, slug, is_published, current_version_id, published_at)')
     .eq('id', pageId).eq('tenant_id', tenantId).maybeSingle()
   check('the page', error)
   if (!data) fail('No such page in this company.', 404)
   return data as {
     id: string; site_id: string; kind: string; tour_template_id: string | null; tour_templates: { template_name: string } | null
-    public_rate: unknown; public_rate_approved_at: string | null; public_rate_approver_name: string | null
+    public_rates: unknown
     faq: unknown
     publish_page_locales: Array<{ id: string; language: string; slug: string; is_published: boolean; current_version_id: string | null; published_at: string | null }>
   }
@@ -189,7 +189,7 @@ export async function pageDetail(db: Db, actor: Actor, pageId: string, language:
   const locale = page.publish_page_locales.find(l => l.language === language) ?? fail(`This page has no ${language} version.`, 404)
   const [facts, rate, details, drafts, versions] = await Promise.all([
     factsFor(db, deps, actor.tenantId, page, language, site!.settings),
-    rateOf(db, deps, actor.tenantId, page),
+    rateOf(db, deps, actor.tenantId, page, language, site!.languages),
     tourDetailsOf(db, actor.tenantId, page),
     db.from('publish_drafts').select('id, kind, content, check_result, status, origin, model, reviewer_note, reviewed_at, created_at, updated_at')
       .eq('page_id', pageId).eq('tenant_id', actor.tenantId).eq('language', language).order('created_at', { ascending: false }).limit(40),
@@ -323,47 +323,73 @@ export async function savePageFaq(db: Db, actor: Actor, pageId: string, language
   return { saved: true, warning: await refresh(deps, actor.tenantId) }
 }
 
-// ---------- the public rate: one price per tour ----------
+// ---------- the public rate: one price per tour and guide language ----------
+
+type Bands = Array<{ minPax: number; maxPax: number; perPerson: number }>
 
 export interface PublicRateView {
+  /** The page language this rate is for — the guide speaks it. */
+  language: string
+  /** That language as the engine is asked for it ("Spanish"). */
+  guideLanguage: string
   proposal: RateProposal
-  saved: { tier: string; currency: string; bands: Array<{ minPax: number; maxPax: number; perPerson: number }>; approvedAt: string | null; approverName: string | null } | null
-  /** none = never approved · in_step = matches today's proposal · changed = the engine's answer moved */
+  saved: { tier: string; currency: string; bands: Bands; approvedAt: string | null; approverName: string | null; carried: boolean } | null
+  /** none = never approved · in_step = matches today's proposal · changed = the engine's answer moved (or carried over, not yet approved for this guide) */
   status: ReturnType<typeof rateStatus>
+  /** Every language of the site: whether its own rate is approved, and its "from". */
+  languages: Array<{ language: string; guideLanguage: string; approved: boolean; carried: boolean; currency: string | null; fromPrice: number | null }>
 }
 
-async function rateOf(db: Db, deps: AdminDeps, tenantId: string, page: Awaited<ReturnType<typeof pageOf>>): Promise<PublicRateView | null> {
+async function rateOf(db: Db, deps: AdminDeps, tenantId: string, page: Awaited<ReturnType<typeof pageOf>>, language: string, siteLanguages: string[]): Promise<PublicRateView | null> {
   if (!page.tour_template_id) return null
-  const proposal = await deps.proposal(db, tenantId, page.tour_template_id)
-  const saved = readSavedRate(page.public_rate)
+  const proposal = await deps.proposal(db, tenantId, page.tour_template_id, language)
+  const rates = readLanguageRates(page.public_rates)
+  const saved = rates.get(language) ?? null
   return {
+    language,
+    guideLanguage: guideLanguageFor(language),
     proposal,
-    saved: saved ? { ...saved, approvedAt: page.public_rate_approved_at, approverName: page.public_rate_approver_name } : null,
+    saved: saved ? { tier: saved.tier, currency: saved.currency, bands: saved.bands, approvedAt: saved.approvedAt, approverName: saved.approverName, carried: saved.carried } : null,
     status: rateStatus(saved, proposal),
+    languages: [...new Set([...siteLanguages, ...rates.keys()])].map(l => {
+      const r = rates.get(l)
+      return { language: l, guideLanguage: guideLanguageFor(l), approved: !!r, carried: !!r?.carried, currency: r?.currency ?? null, fromPrice: r ? Math.min(...r.bands.map(b => b.perPerson)) : null }
+    }),
   }
 }
 
 /**
- * A manager approves today's proposal as the tour's public rate. The bands
- * they were shown come back with the request: if the engine's answer has
- * moved since, nothing is saved — they must look at the new figures first.
+ * A manager approves today's proposal as the tour's public rate for one
+ * guide language. The bands they were shown come back with the request: if
+ * the engine's answer has moved since, nothing is saved — they must look at
+ * the new figures first. Other languages' rates are left as they are.
  */
-export async function approvePublicRate(db: Db, actor: Actor, pageId: string, shown: unknown, deps: AdminDeps = defaultDeps) {
+export async function approvePublicRate(db: Db, actor: Actor, pageId: string, shown: unknown, language: unknown, deps: AdminDeps = defaultDeps) {
+  // A caller from before per-language rates sends no language: it meant the
+  // one rate, which was priced with an English guide.
+  const lang = language === undefined || language === null ? 'en' : language
+  if (typeof lang !== 'string' || !/^[a-z]{2}$/.test(lang)) fail('Say which language the price is for.')
   const page = await pageOf(db, actor.tenantId, pageId)
   if (!page.tour_template_id) fail('Only a tour page has a price.', 409)
+  const site = await siteOf(db, actor.tenantId)
+  if (!site || !(site.languages as string[]).includes(lang as string)) fail(`The website is not in ${guideLanguageFor(lang as string)}.`, 409)
   const parsed = bandSchema.array().safeParse(shown)
   if (!parsed.success) fail('Say which price you approve.')
-  const proposal = await deps.proposal(db, actor.tenantId, page.tour_template_id!)
+  const proposal = await deps.proposal(db, actor.tenantId, page.tour_template_id!, lang as string)
   if (proposal.reasons.length || !proposal.tier || !proposal.bands.length) {
     fail(`This price cannot be published yet: ${proposal.reasons.join(' ')}`, 409)
   }
   if (!sameBands(parsed.data!, proposal.bands)) fail('The price has changed since you opened this page — look at the new figures and approve again.', 409)
-  const { error } = await db.from('publish_pages').update({
-    public_rate: { tier: proposal.tier, currency: proposal.currency, bands: proposal.bands },
-    public_rate_approved_at: deps.now().toISOString(),
-    public_rate_approved_by: actor.userId,
-    public_rate_approver_name: actor.name,
-  }).eq('id', pageId).eq('tenant_id', actor.tenantId)
+  const at = deps.now().toISOString()
+  const rate = { tier: proposal.tier!, currency: proposal.currency, bands: proposal.bands }
+  const current = (page.public_rates && typeof page.public_rates === 'object' && !Array.isArray(page.public_rates)) ? page.public_rates as Record<string, unknown> : {}
+  const patch: Record<string, unknown> = {
+    public_rates: { ...current, [lang as string]: languageRateEntry(rate, { at, userId: actor.userId, name: actor.name }) },
+  }
+  // The single rate of before (migration 443) stays the English one, for its
+  // readers (the email copilot) and a deploy one version behind.
+  if (lang === 'en') Object.assign(patch, { public_rate: rate, public_rate_approved_at: at, public_rate_approved_by: actor.userId, public_rate_approver_name: actor.name })
+  const { error } = await db.from('publish_pages').update(patch).eq('id', pageId).eq('tenant_id', actor.tenantId)
   if (error) fail(`Could not save the price: ${error.message}`, 500)
   return { approved: true, warning: await refresh(deps, actor.tenantId) }
 }

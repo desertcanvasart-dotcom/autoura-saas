@@ -10,6 +10,11 @@
 //   GET /api/publish/feed/v1/seasons[?date=…]       the peak calendar (prices on peak dates)
 //   Authorization: Bearer <feed key>
 //
+// Prices follow the language asked for (v9): `?lang=es` gives each tour's
+// public rate for a Spanish-speaking guide, as a manager approved it; a tour
+// with no approved Spanish rate is `price.status: 'on_request'` — never the
+// English price (lib/publish/public-rate.ts, "one rate per guide language").
+//
 // The key is secret (server to server — it is not for a browser page): it
 // is shown once when made and stored only as a SHA-256 hash in
 // publish_sites.settings.feed { hash, prefix, created_at }. A new key

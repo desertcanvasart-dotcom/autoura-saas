@@ -29,7 +29,7 @@ import { ARCHETYPES } from './brand'
  * deploy (it sits under a different cache key) — and the app can refuse a
  * renderer that is a version behind.
  */
-export const CONTRACT_VERSION = 8
+export const CONTRACT_VERSION = 9
 
 export const INTERNAL_SITE_PATH = '/api/publish/internal/site'
 export const INTERNAL_PAGE_PATH = '/api/publish/internal/page'
@@ -138,6 +138,13 @@ const weekday = z.enum(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
  * traveller count in the group size, the same for every visitor. Nothing
  * here is, or can carry, a nationality, passport or residence figure. No
  * approved rate = `on_request`, with no number at all.
+ *
+ * Per guide language (v9, Travel2Egypt 2026-11-29): the page in language X
+ * sells the tour with an X-speaking guide, so `price` is the rate a manager
+ * approved for THAT language (publish_pages.public_rates[X], priced by the
+ * engine with that guide's rate). A language with no approved rate is
+ * `on_request` — never another language's price. The data feed's
+ * `/tours/{slug}?lang=xx` therefore returns the xx guide's price.
  */
 export const tourFactsSchema = z.object({
   durationDays: z.number().int().positive(),
@@ -177,6 +184,9 @@ export const tourFactsSchema = z.object({
     currency: z.string().regex(/^[A-Z]{3}$/),
     /** The tier the rate is for, in the agency's words ("Deluxe"). */
     tierLabel: z.string().nullable(),
+    /** The guide language this price is for — the page's language (v9).
+     *  Optional, so an answer from an app one deploy behind still parses. */
+    guideLanguage: languageCode.optional(),
     /** The lowest per-person price across the bands: "From X per person". */
     fromPrice: money.nullable(),
     /** Per person by traveller count, contiguous from the fewest to the most. */
