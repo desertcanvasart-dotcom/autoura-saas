@@ -20,6 +20,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { ArrowLeft, Sparkles, Check, X, Save, AlertTriangle, Globe, History, Flag } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
+import { isWrittenLanguage } from '@/lib/publish/languages'
 import { showToast } from '@/app/contexts/ToastContext'
 
 type Seg = { type: 'text'; text: string; sources?: string[] } | { type: 'slot'; slot: string }
@@ -65,7 +66,6 @@ interface RateView {
   languages: Array<{ language: string; guideLanguage: string; approved: boolean; carried: boolean; currency: string | null; fromPrice: number | null }>
 }
 
-const LANGUAGE_NAME: Record<string, string> = { fr: 'French', es: 'Spanish' }
 
 const PARTS: Array<{ part: Part; label: string; help: string }> = [
   // Second language only: the tour's own wording from the records, translated.
@@ -551,8 +551,14 @@ export default function PublishPageReview({ params }: { params: Promise<{ id: st
       {detail.details && <TourDetailsCard key={`details-${detail.page.id}`} pageId={detail.page.id} details={detail.details} canManage={canManage} onDone={load} />}
       {detail.details && <FaqCard key={`faq-${lang}`} pageId={detail.page.id} language={lang} items={detail.details.faq[lang] ?? []} canManage={canManage} onDone={load} />}
 
-      {PARTS.filter(p => p.part !== 'labels' || lang !== 'en').map(p => (
-        <PartCard key={`${p.part}-${lang}`} {...p} label={p.part === 'labels' ? `Tour wording in ${LANGUAGE_NAME[lang] ?? lang.toUpperCase()}` : p.label}
+      {!isWrittenLanguage(lang) && (
+        <section className="bg-white border border-gray-200 rounded-lg p-4 text-sm text-gray-600">
+          Autoura does not write {languageLabel(lang)} text yet. The {languageLabel(lang)} page carries the tour&rsquo;s facts, its {languageLabel(lang)}-guide price and your questions and answers; a website that reads your data feed supplies its own text.
+        </section>
+      )}
+
+      {isWrittenLanguage(lang) && PARTS.filter(p => p.part !== 'labels' || lang !== 'en').map(p => (
+        <PartCard key={`${p.part}-${lang}`} {...p} label={p.part === 'labels' ? `Tour wording in ${languageLabel(lang)}` : p.label}
           detail={detail} canWrite={canWrite} canManage={canManage} onDone={load} />
       ))}
 
