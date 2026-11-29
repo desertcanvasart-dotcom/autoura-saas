@@ -284,31 +284,72 @@ describe('the review screen\'s data', () => {
   })
 })
 
-describe('the one public price', () => {
+describe('the public price, per guide language', () => {
   const page = () => db.tables.publish_pages.find(p => p.id === PAGE)!
-  it('a manager publishes the price they were shown — saved with who and when, and the website refreshed', async () => {
-    const r = await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, deps)
+  const rates = () => page().public_rates as Record<string, Record<string, unknown>> | undefined
+  it('a manager publishes the price they were shown — saved for that language with who and when, and the website refreshed', async () => {
+    const r = await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'en', deps)
     expect(r.approved).toBe(true)
+    expect(rates()!.en).toEqual({
+      tier: 'standard', currency: 'EUR', bands: PROPOSAL.bands,
+      approvedAt: '2026-10-25T12:00:00.000Z', approvedBy: 'user-1', approverName: 'Mona Manager',
+    })
+    // English is also the single rate of before, for its readers.
     expect(page()).toMatchObject({
       public_rate: { tier: 'standard', currency: 'EUR', bands: PROPOSAL.bands },
       public_rate_approved_at: '2026-10-25T12:00:00.000Z', public_rate_approved_by: 'user-1', public_rate_approver_name: 'Mona Manager',
     })
     expect(revalidate).toHaveBeenCalled()
   })
+  it('each language is priced with its own guide and approved on its own; others are left as they are', async () => {
+    const asked: string[] = []
+    deps.proposal = async (_db, _t, _tour, language) => {
+      asked.push(language ?? 'en')
+      return language === 'fr' ? { ...PROPOSAL, bands: [{ minPax: 2, maxPax: 6, perPerson: 95 }] } : PROPOSAL
+    }
+    await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'en', deps)
+    await approvePublicRate(db as never, actor, PAGE, [{ minPax: 2, maxPax: 6, perPerson: 95 }], 'fr', deps)
+    expect(asked).toEqual(['en', 'fr'])
+    expect(rates()!.en.bands).toEqual(PROPOSAL.bands)
+    expect(rates()!.fr.bands).toEqual([{ minPax: 2, maxPax: 6, perPerson: 95 }])
+    // French does not touch the single (English) rate.
+    expect(page().public_rate).toEqual({ tier: 'standard', currency: 'EUR', bands: PROPOSAL.bands })
+    // The English figures are refused for French: they are not its price.
+    await expectError(approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'fr', deps), 409, /changed since you opened/)
+  })
+  it('no language from an older screen means English; a language the website is not in is refused', async () => {
+    await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, undefined, deps)
+    expect(Object.keys(rates()!)).toEqual(['en'])
+    await expectError(approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'ja', deps), 409, /not in Japanese/)
+    await expectError(approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'Spanish', deps), 400, /which language/)
+  })
   it('a price that moved since the manager looked is refused — nothing is saved', async () => {
-    await expectError(approvePublicRate(db as never, actor, PAGE, [{ minPax: 2, maxPax: 6, perPerson: 75 }], deps), 409, /changed since you opened/)
+    await expectError(approvePublicRate(db as never, actor, PAGE, [{ minPax: 2, maxPax: 6, perPerson: 75 }], 'en', deps), 409, /changed since you opened/)
     expect(page().public_rate).toBeUndefined()
+    expect(rates()).toBeUndefined()
   })
   it('a proposal with uncovered group sizes cannot be published — the reasons are given', async () => {
     proposal = { ...PROPOSAL, bands: [], missing: [5, 6], reasons: ['No price for 5\u20136 travellers — enter the rates these group sizes need.'] }
-    await expectError(approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, deps), 409, /cannot be published yet: No price for 5–6 travellers/)
+    await expectError(approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'en', deps), 409, /cannot be published yet: No price for 5–6 travellers/)
   })
-  it('the review screen shows the approved price and whether the rates still give it', async () => {
-    expect((await pageDetail(db as never, actor, PAGE, 'en', deps)).rate).toMatchObject({ status: 'none', saved: null })
-    await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, deps)
+  it('the review screen shows the language\'s approved price, whether the rates still give it, and every language\'s state', async () => {
+    expect((await pageDetail(db as never, actor, PAGE, 'en', deps)).rate).toMatchObject({ language: 'en', guideLanguage: 'English', status: 'none', saved: null })
+    await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'en', deps)
     expect((await pageDetail(db as never, actor, PAGE, 'en', deps)).rate).toMatchObject({ status: 'in_step', saved: { approverName: 'Mona Manager' } })
+    const fr = (await pageDetail(db as never, actor, PAGE, 'fr', deps)).rate!
+    expect(fr).toMatchObject({ language: 'fr', guideLanguage: 'French', status: 'none', saved: null })
+    expect(fr.languages).toEqual([
+      { language: 'en', guideLanguage: 'English', approved: true, carried: false, currency: 'EUR', fromPrice: 70 },
+      { language: 'fr', guideLanguage: 'French', approved: false, carried: false, currency: null, fromPrice: null },
+    ])
     proposal = { ...PROPOSAL, bands: [{ minPax: 2, maxPax: 6, perPerson: 90 }] }
     expect((await pageDetail(db as never, actor, PAGE, 'en', deps)).rate).toMatchObject({ status: 'changed', saved: { bands: PROPOSAL.bands } })
+  })
+  it('a rate carried over by migration 476 shows as needing a look', async () => {
+    page().public_rates = { fr: { tier: 'standard', currency: 'EUR', bands: PROPOSAL.bands, approvedAt: '2026-10-01T00:00:00Z', approvedBy: null, approverName: 'Old', carried: true } }
+    expect((await pageDetail(db as never, actor, PAGE, 'fr', deps)).rate).toMatchObject({ status: 'changed', saved: { carried: true } })
+    await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'fr', deps)
+    expect((await pageDetail(db as never, actor, PAGE, 'fr', deps)).rate).toMatchObject({ status: 'in_step', saved: { carried: false } })
   })
 })
 

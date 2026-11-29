@@ -8404,6 +8404,7 @@ export interface Database {
           public_rate_approved_at: string | null
           public_rate_approved_by: string | null
           public_rate_approver_name: string | null
+          public_rates: Json | null
           faq: Json
         }
         Insert: {
@@ -8419,6 +8420,7 @@ export interface Database {
           public_rate_approved_at?: string | null
           public_rate_approved_by?: string | null
           public_rate_approver_name?: string | null
+          public_rates?: Json | null
           faq: Json
         }
         Update: {
@@ -8434,6 +8436,7 @@ export interface Database {
           public_rate_approved_at?: string | null
           public_rate_approved_by?: string | null
           public_rate_approver_name?: string | null
+          public_rates?: Json | null
           faq?: Json
         }
         Relationships: [
