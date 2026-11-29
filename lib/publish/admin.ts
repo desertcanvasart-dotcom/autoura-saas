@@ -37,6 +37,7 @@ import { feedOf, hashFeedKey, newFeedKey } from './feed'
 import type { DnsRecord, DomainProvider, DomainState } from './domains/provider'
 import { railwayConfigFromEnv, railwayProvider } from './domains/railway'
 import { normalizeHost } from './host'
+import { isWrittenLanguage, languageLabel, siteLanguagesProblem } from './languages'
 import { createRevalidator } from './sync/revalidate'
 
 type Db = {
@@ -416,6 +417,7 @@ export async function draftWithEngine(db: Db, actor: Actor, pageId: string, inpu
   if (page.kind !== 'tour') fail('The engine writes tour pages.')
   if (!page.publish_page_locales.some(l => l.language === input.language)) fail(`This page has no ${input.language} version.`, 404)
   if (input.kind === 'labels' && input.language === 'en') fail('The tour\'s records are already in English — there is nothing to translate.')
+  if (!isWrittenLanguage(input.language)) fail(`Autoura does not write ${languageLabel(input.language)} text yet. The page shows its facts and price in ${languageLabel(input.language)}; its text is yours to add.`, 409)
 
   const ask = { siteId: site!.id, pageId, language: input.language, instruction: input.instruction ?? null }
   const result: DraftResult & { facts: TourFacts } = input.kind === 'labels'
@@ -1010,6 +1012,59 @@ export async function removeDomain(db: Db, actor: Actor, id: string, deps: Admin
   const { error } = await db.from('publish_domains').delete().eq('id', id).eq('tenant_id', actor.tenantId)
   if (error) fail(`Could not remove the domain: ${error.message}`, 500)
   return { removed: true, warning: await refresh(deps, actor.tenantId) }
+}
+
+// ---------- the website's languages (migration 477) ----------
+
+/**
+ * Set the website's languages: English first, then any number more (owner
+ * decision "Allow 3+ languages", Travel2Egypt 2026-11-29). Every existing
+ * page gets an unpublished version in each new language, under its English
+ * address, so nothing appears until a manager publishes it there. A language
+ * still published on some page cannot be taken away — unpublish it first.
+ * Managers.
+ */
+export async function setSiteLanguages(db: Db, actor: Actor, languages: unknown, deps: AdminDeps = defaultDeps) {
+  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const problem = siteLanguagesProblem(languages)
+  if (problem) fail(problem)
+  const wanted = languages as string[]
+
+  const { data: locales, error } = await db.from('publish_page_locales').select('page_id, language, slug, is_published').eq('site_id', site!.id).eq('tenant_id', actor.tenantId)
+  check('the pages\' languages', error)
+  const rows = (locales ?? []) as Array<{ page_id: string; language: string; slug: string; is_published: boolean }>
+  const dropped = site!.languages.filter(l => !wanted.includes(l))
+  const stillLive = dropped.filter(l => rows.some(r => r.language === l && r.is_published))
+  if (stillLive.length) fail(`Unpublish the ${stillLive.map(languageLabel).join(' and ')} pages first — they are on the website.`, 409)
+
+  // Each page in each new language, at its English address (unique per language).
+  const pages = [...new Set(rows.map(r => r.page_id))]
+  const added: Array<Record<string, unknown>> = []
+  for (const language of wanted) {
+    const used = new Set(rows.filter(r => r.language === language).map(r => r.slug))
+    for (const pageId of pages) {
+      if (rows.some(r => r.page_id === pageId && r.language === language)) continue
+      const own = rows.find(r => r.page_id === pageId && r.language === 'en') ?? rows.find(r => r.page_id === pageId)!
+      const base = own.slug
+      let slug = base
+      for (let n = 2; used.has(slug); n++) slug = `${base || 'page'}-${n}`
+      used.add(slug)
+      added.push({ tenant_id: actor.tenantId, site_id: site!.id, page_id: pageId, language, slug, is_published: false })
+    }
+  }
+  if (added.length) {
+    const { error: lErr } = await db.from('publish_page_locales').insert(added)
+    if (lErr) fail(`Could not add the pages' new languages: ${lErr.message}`, 500)
+  }
+  const { error: sErr } = await db.from('publish_sites').update({ languages: wanted }).eq('id', site!.id).eq('tenant_id', actor.tenantId)
+  if (sErr) fail(`Could not save the languages: ${sErr.message}`, 500)
+  return {
+    languages: wanted,
+    pagesAdded: added.length,
+    /** Languages Autoura does not write text in: facts and prices only, text is the agency's. */
+    notWritten: wanted.filter(l => !isWrittenLanguage(l)),
+    warning: await refresh(deps, actor.tenantId),
+  }
 }
 
 /** Make the website public (search engines may index its main address) or

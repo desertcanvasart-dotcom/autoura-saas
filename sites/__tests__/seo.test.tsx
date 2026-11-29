@@ -52,6 +52,20 @@ describe('canonical and hreflang', () => {
       },
     })
   })
+  it('a site in three languages (migration 477): every version listed, English still x-default', () => {
+    const page = tourPage({ language: 'ja', path: 'tours/saqqara-ja',
+      site: { ...tourPage().site, languages: ['en', 'es', 'ja'] },
+      alternates: [{ language: 'en', path: 'tours/saqqara-en' }, { language: 'es', path: 'tours/saqqara-es' }] })
+    expect(alternateLinks(page)).toEqual({
+      canonical: 'https://www.co.example/ja/tours/saqqara-ja',
+      languages: {
+        ja: 'https://www.co.example/ja/tours/saqqara-ja',
+        en: 'https://www.co.example/en/tours/saqqara-en',
+        es: 'https://www.co.example/es/tours/saqqara-es',
+        'x-default': 'https://www.co.example/en/tours/saqqara-en',
+      },
+    })
+  })
   it('are left out until the site has a primary hostname', () => {
     expect(alternateLinks(tourPage({}, FACTS, null))).toBeNull()
   })
