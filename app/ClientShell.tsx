@@ -101,7 +101,7 @@ export default function ClientShell({
                   {children}
                 </main>
               </div>
-              <SupportChatWidget />
+              <SupportChatWidget besideSidebar={!isSettingsPage} />
             </div>
           )}
         </ConfirmDialogProvider>
