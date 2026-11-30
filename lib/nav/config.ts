@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   House,
+  Webhook,
   Receipt,
   HandCoins,
   Inbox,
@@ -461,6 +462,11 @@ export const SETTINGS_NAV: SettingsGroup[] = [
       {
         label: 'WhatsApp', href: '/settings/whatsapp', icon: MessageCircle, roles: A, adminOnly: true,
         description: 'Your WhatsApp Business connection.',
+      },
+      {
+        label: 'Webhooks', href: '/settings/webhooks', icon: Webhook, roles: A, adminOnly: true,
+        keywords: ['integrations', 'events', 'api', 'zapier'],
+        description: 'Tell your own systems when a lead, quote, booking or payment changes.',
       },
     ],
   },

@@ -124,6 +124,7 @@ export default defineRailway(() => {
       ALERT_WEBHOOK_URL: preserve(),
       PORTAL_VERIFY_SECRET: preserve(),
       TOKEN_ENCRYPTION_KEY: preserve(),
+      EVENTS_SECRET_KEY: preserve(),
     },
   });
   const cronexchangeRates = service("cron:exchange-rates", {
@@ -205,6 +206,39 @@ export default defineRailway(() => {
     },
   });
 
+  // Outbound events (docs/integrations/PLAN.md, D1): the always-on worker
+  // ticks /api/cron/events-tick every 2 s, so a company's webhook goes out
+  // within seconds of a lead, quote, booking or payment change. No cron
+  // schedule: it runs forever and is restarted if it exits.
+  const eventsWorker = service("events-worker", {
+    source: autouraSaas,
+    build: "",
+    start: "npm run events:worker",
+    replicas: { "asia-southeast1-eqsg3a": 1 },
+    deploy: { restartPolicyType: "ALWAYS" },
+    networking: { privateNetworkEndpoint: "events-worker" },
+    env: {
+      CRON_TARGET_URL: preserve(),
+      CRON_SECRET: preserve(),
+    },
+  });
+
+  // The events backup: one cycle every 5 minutes (webhooks at most 5 minutes
+  // late if the worker is down), prunes after 30 days, alerts once when the
+  // worker stopped beating.
+  const cronEvents = service("cron:events", {
+    source: autouraSaas,
+    build: "",
+    start: "npm run cron:events",
+    replicas: { "asia-southeast1-eqsg3a": 1 },
+    deploy: { cronSchedule: "*/5 * * * *", restartPolicyType: "NEVER" },
+    networking: { privateNetworkEndpoint: "events-cron" },
+    env: {
+      CRON_TARGET_URL: preserve(),
+      CRON_SECRET: preserve(),
+    },
+  });
+
   // Publish site renderer (sites/, docs/publish/PLAN.md D1): every company's
   // website, by hostname. Data only through the web service's internal API —
   // no database credentials here. Agency domains are added to THIS service
@@ -225,6 +259,6 @@ export default defineRailway(() => {
   });
 
   return project("Autoura multi-tenant", {
-    resources: [AgentMemoryCron, RemindersCron, getAutoura, cronexchangeRates, cronGmailSync, cronMailAlerts, cronScheduledSend, cronPublishSync, publishSites],
+    resources: [AgentMemoryCron, RemindersCron, getAutoura, cronexchangeRates, cronGmailSync, cronMailAlerts, cronScheduledSend, cronPublishSync, eventsWorker, cronEvents, publishSites],
   });
 });
