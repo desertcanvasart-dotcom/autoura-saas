@@ -6,7 +6,7 @@
  *
  * Source: live production schema via PostgREST OpenAPI
  * (see scripts/generate-db-types.mjs for why not `supabase gen types`).
- * Tables: 179
+ * Tables: 186
  */
 
 export type Json =
@@ -1220,7 +1220,7 @@ export interface Database {
           updated_at?: string | null
           tenant_id?: string | null
           rate_currency?: string | null
-          vehicles: Json
+          vehicles?: Json
         }
         Update: {
           id?: string
@@ -1496,7 +1496,7 @@ export interface Database {
           body_html?: string
           cover_image_url?: string | null
           author_name?: string | null
-          tags: string[]
+          tags?: string[]
           status?: string
           published_at?: string | null
           created_by?: string | null
@@ -2384,8 +2384,8 @@ export interface Database {
           tenant_id: string
           name: string
           is_default?: boolean
-          tiers: Json
-          wording: Json
+          tiers?: Json
+          wording?: Json
           created_at?: string
           updated_at?: string
         }
@@ -3267,7 +3267,7 @@ export interface Database {
           requested_by?: string | null
           requested_at?: string | null
           purged_at?: string
-          summary: Json
+          summary?: Json
         }
         Update: {
           id?: string
@@ -3456,7 +3456,7 @@ export interface Database {
           client_id?: string | null
           review_status?: string
           is_actionable?: boolean
-          flags: string[]
+          flags?: string[]
           raw_payload: Json
           request_id?: string | null
           created_at?: string
@@ -3847,7 +3847,7 @@ export interface Database {
           tenant_id: string
           source_type: string
           source_whatsapp_message_id?: string | null
-          metadata: Json
+          metadata?: Json
           title?: string | null
           query_text: string
           answer_text: string
@@ -3987,35 +3987,35 @@ export interface Database {
           is_active: boolean
           created_at: string
           updated_at: string
-          land_package_day: number | null
           land_package_id: string | null
+          land_package_day: number | null
         }
         Insert: {
           id?: string
           tenant_id: string
           code: string
           name: string
-          shorthand: string[]
+          shorthand?: string[]
           day_type?: string
           city?: string | null
           to_city?: string | null
           night?: string
           night_place?: string | null
-          attractions: string[]
-          photo_stops: string[]
+          attractions?: string[]
+          photo_stops?: string[]
           guide?: string
-          meals: Json
+          meals?: Json
           transport?: string | null
-          assistance: string[]
-          optional_extras: string[]
+          assistance?: string[]
+          optional_extras?: string[]
           description?: string | null
           notes?: string | null
           source?: string | null
           is_active?: boolean
           created_at?: string
           updated_at?: string
-          land_package_day?: number | null
           land_package_id?: string | null
+          land_package_day?: number | null
         }
         Update: {
           id?: string
@@ -4041,10 +4041,18 @@ export interface Database {
           is_active?: boolean
           created_at?: string
           updated_at?: string
-          land_package_day?: number | null
           land_package_id?: string | null
+          land_package_day?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "day_blocks_land_package_id_fkey"
+            columns: ["land_package_id"]
+            isOneToOne: false
+            referencedRelation: "land_packages"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       departments: {
         Row: {
@@ -4231,10 +4239,10 @@ export interface Database {
           catalog_id: string
           name: string
           name_ja?: string | null
-          aliases: string[]
+          aliases?: string[]
           lat?: number | null
           lng?: number | null
-          airport_codes: string[]
+          airport_codes?: string[]
           timezone?: string | null
           is_active?: boolean
           sort_order?: number
@@ -4629,8 +4637,8 @@ export interface Database {
           tenant_id: string
           name: string
           enabled?: boolean
-          conditions: Json
-          actions: Json
+          conditions?: Json
+          actions?: Json
           created_by?: string | null
           updated_by?: string | null
           created_at?: string
@@ -4907,6 +4915,158 @@ export interface Database {
             referencedColumns: ["id"]
           },
         ]
+      }
+      event_deliveries: {
+        Row: {
+          id: number
+          event_id: number
+          subscription_id: string
+          tenant_id: string
+          status: string
+          attempts: number
+          next_attempt_at: string
+          locked_until: string | null
+          last_http_status: number | null
+          last_error: string | null
+          last_duration_ms: number | null
+          delivered_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: number
+          event_id: number
+          subscription_id: string
+          tenant_id: string
+          status?: string
+          attempts?: number
+          next_attempt_at?: string
+          locked_until?: string | null
+          last_http_status?: number | null
+          last_error?: string | null
+          last_duration_ms?: number | null
+          delivered_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: number
+          event_id?: number
+          subscription_id?: string
+          tenant_id?: string
+          status?: string
+          attempts?: number
+          next_attempt_at?: string
+          locked_until?: string | null
+          last_http_status?: number | null
+          last_error?: string | null
+          last_duration_ms?: number | null
+          delivered_at?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_deliveries_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "outbound_event_log"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_deliveries_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "event_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_subscriptions: {
+        Row: {
+          id: string
+          tenant_id: string
+          url: string
+          description: string | null
+          event_types: string[]
+          secret_ciphertext: string
+          previous_secret_ciphertext: string | null
+          previous_secret_expires_at: string | null
+          status: string
+          consecutive_failures: number
+          failing_since: string | null
+          last_success_at: string | null
+          last_failure_at: string | null
+          disabled_reason: string | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          url: string
+          description?: string | null
+          event_types: string[]
+          secret_ciphertext: string
+          previous_secret_ciphertext?: string | null
+          previous_secret_expires_at?: string | null
+          status?: string
+          consecutive_failures?: number
+          failing_since?: string | null
+          last_success_at?: string | null
+          last_failure_at?: string | null
+          disabled_reason?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          url?: string
+          description?: string | null
+          event_types?: string[]
+          secret_ciphertext?: string
+          previous_secret_ciphertext?: string | null
+          previous_secret_expires_at?: string | null
+          status?: string
+          consecutive_failures?: number
+          failing_since?: string | null
+          last_success_at?: string | null
+          last_failure_at?: string | null
+          disabled_reason?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_subscriptions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events_worker_heartbeat: {
+        Row: {
+          id: number
+          beat_at: string | null
+          last_summary: string | null
+          alerted_at: string | null
+        }
+        Insert: {
+          id?: number
+          beat_at?: string | null
+          last_summary?: string | null
+          alerted_at?: string | null
+        }
+        Update: {
+          id?: number
+          beat_at?: string | null
+          last_summary?: string | null
+          alerted_at?: string | null
+        }
+        Relationships: []
       }
       exchange_rate_events: {
         Row: {
@@ -5533,12 +5693,12 @@ export interface Database {
           rate_valid_to: string | null
           supplier_id: string | null
           notes: string | null
-          other_cities: string[]
-          other_languages: string[]
           is_active: boolean | null
           updated_at: string | null
           rate_currency: string | null
           guide_mode: string
+          other_cities: string[]
+          other_languages: string[]
         }
         Insert: {
           id?: string
@@ -5558,12 +5718,12 @@ export interface Database {
           rate_valid_to?: string | null
           supplier_id?: string | null
           notes?: string | null
-          other_cities?: string[]
-          other_languages?: string[]
           is_active?: boolean | null
           updated_at?: string | null
           rate_currency?: string | null
           guide_mode?: string
+          other_cities?: string[]
+          other_languages?: string[]
         }
         Update: {
           id?: string
@@ -5583,12 +5743,12 @@ export interface Database {
           rate_valid_to?: string | null
           supplier_id?: string | null
           notes?: string | null
-          other_cities?: string[]
-          other_languages?: string[]
           is_active?: boolean | null
           updated_at?: string | null
           rate_currency?: string | null
           guide_mode?: string
+          other_cities?: string[]
+          other_languages?: string[]
         }
         Relationships: [
           {
@@ -6189,7 +6349,7 @@ export interface Database {
           itinerary_id?: string | null
           client_name: string
           client_email?: string | null
-          line_items: Json
+          line_items?: Json
           subtotal?: number
           tax_rate?: number | null
           tax_amount?: number | null
@@ -6995,96 +7155,96 @@ export interface Database {
       }
       land_packages: {
         Row: {
+          id: string
+          tenant_id: string
+          supplier_id: string | null
+          service_code: string | null
+          package_name: string
+          city: string | null
+          start_city: string | null
+          duration_days: number
+          night_places: string[]
+          meals: Json
+          includes_transport: boolean
+          includes_local_vehicle: boolean
+          includes_guide: boolean
+          includes_entrance: boolean
+          covered_attractions: string[]
+          vehicle_capacity: number | null
           base_rate_eur: number | null
           base_rate_non_eur: number | null
-          city: string | null
-          covered_attractions: string[]
-          created_at: string
-          description: string | null
-          duration_days: number
-          id: string
-          includes_entrance: boolean
-          includes_guide: boolean
-          includes_local_vehicle: boolean
-          includes_transport: boolean
-          is_active: boolean
-          meals: Json
-          night_places: string[]
-          notes: string | null
-          package_name: string
           rate_currency: string | null
-          service_code: string | null
-          start_city: string | null
-          supplier_id: string | null
-          tenant_id: string
+          description: string | null
+          notes: string | null
+          is_active: boolean
+          created_at: string
           updated_at: string
-          vehicle_capacity: number | null
         }
         Insert: {
+          id?: string
+          tenant_id: string
+          supplier_id?: string | null
+          service_code?: string | null
+          package_name: string
+          city?: string | null
+          start_city?: string | null
+          duration_days: number
+          night_places?: string[]
+          meals?: Json
+          includes_transport?: boolean
+          includes_local_vehicle?: boolean
+          includes_guide?: boolean
+          includes_entrance?: boolean
+          covered_attractions?: string[]
+          vehicle_capacity?: number | null
           base_rate_eur?: number | null
           base_rate_non_eur?: number | null
-          city?: string | null
-          covered_attractions?: string[]
-          created_at?: string
-          description?: string | null
-          duration_days: number
-          id?: string
-          includes_entrance?: boolean
-          includes_guide?: boolean
-          includes_local_vehicle?: boolean
-          includes_transport?: boolean
-          is_active?: boolean
-          meals?: Json
-          night_places?: string[]
-          notes?: string | null
-          package_name: string
           rate_currency?: string | null
-          service_code?: string | null
-          start_city?: string | null
-          supplier_id?: string | null
-          tenant_id: string
+          description?: string | null
+          notes?: string | null
+          is_active?: boolean
+          created_at?: string
           updated_at?: string
-          vehicle_capacity?: number | null
         }
         Update: {
+          id?: string
+          tenant_id?: string
+          supplier_id?: string | null
+          service_code?: string | null
+          package_name?: string
+          city?: string | null
+          start_city?: string | null
+          duration_days?: number
+          night_places?: string[]
+          meals?: Json
+          includes_transport?: boolean
+          includes_local_vehicle?: boolean
+          includes_guide?: boolean
+          includes_entrance?: boolean
+          covered_attractions?: string[]
+          vehicle_capacity?: number | null
           base_rate_eur?: number | null
           base_rate_non_eur?: number | null
-          city?: string | null
-          covered_attractions?: string[]
-          created_at?: string
-          description?: string | null
-          duration_days?: number
-          id?: string
-          includes_entrance?: boolean
-          includes_guide?: boolean
-          includes_local_vehicle?: boolean
-          includes_transport?: boolean
-          is_active?: boolean
-          meals?: Json
-          night_places?: string[]
-          notes?: string | null
-          package_name?: string
           rate_currency?: string | null
-          service_code?: string | null
-          start_city?: string | null
-          supplier_id?: string | null
-          tenant_id?: string
+          description?: string | null
+          notes?: string | null
+          is_active?: boolean
+          created_at?: string
           updated_at?: string
-          vehicle_capacity?: number | null
         }
         Relationships: [
-          {
-            foreignKeyName: "land_packages_supplier_id_fkey"
-            columns: ["supplier_id"]
-            isOneToOne: false
-            referencedRelation: "suppliers"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "land_packages_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "land_packages_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
             referencedColumns: ["id"]
           },
         ]
@@ -7113,11 +7273,11 @@ export interface Database {
           per_person_rate: boolean | null
           minimum_pax: number | null
           notes: string | null
-          other_meal_types: string[]
           is_active: boolean | null
           updated_at: string | null
           is_preferred: boolean | null
           rate_currency: string | null
+          other_meal_types: string[]
         }
         Insert: {
           id?: string
@@ -7142,11 +7302,11 @@ export interface Database {
           per_person_rate?: boolean | null
           minimum_pax?: number | null
           notes?: string | null
-          other_meal_types?: string[]
           is_active?: boolean | null
           updated_at?: string | null
           is_preferred?: boolean | null
           rate_currency?: string | null
+          other_meal_types?: string[]
         }
         Update: {
           id?: string
@@ -7171,11 +7331,11 @@ export interface Database {
           per_person_rate?: boolean | null
           minimum_pax?: number | null
           notes?: string | null
-          other_meal_types?: string[]
           is_active?: boolean | null
           updated_at?: string | null
           is_preferred?: boolean | null
           rate_currency?: string | null
+          other_meal_types?: string[]
         }
         Relationships: [
           {
@@ -7464,7 +7624,7 @@ export interface Database {
           rate_currency?: string | null
           seasons?: Json | null
           property_id?: string | null
-          sailing_days: string[]
+          sailing_days?: string[]
         }
         Update: {
           id?: string
@@ -7707,6 +7867,57 @@ export interface Database {
           },
         ]
       }
+      outbound_event_log: {
+        Row: {
+          id: number
+          company_id: string
+          event_type: string
+          entity_table: string
+          entity_id: string
+          from_status: string | null
+          to_status: string | null
+          source: string
+          occurred_at: string
+          payload: Json | null
+          schema_version: number | null
+          built_at: string | null
+          build_error: string | null
+          claimed_until: string | null
+        }
+        Insert: {
+          id?: number
+          company_id: string
+          event_type: string
+          entity_table: string
+          entity_id: string
+          from_status?: string | null
+          to_status?: string | null
+          source: string
+          occurred_at?: string
+          payload?: Json | null
+          schema_version?: number | null
+          built_at?: string | null
+          build_error?: string | null
+          claimed_until?: string | null
+        }
+        Update: {
+          id?: number
+          company_id?: string
+          event_type?: string
+          entity_table?: string
+          entity_id?: string
+          from_status?: string | null
+          to_status?: string | null
+          source?: string
+          occurred_at?: string
+          payload?: Json | null
+          schema_version?: number | null
+          built_at?: string | null
+          build_error?: string | null
+          claimed_until?: string | null
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
           id: string
@@ -7899,7 +8110,7 @@ export interface Database {
           description?: string | null
           system_prompt?: string | null
           user_prompt_template: string
-          variables: Json
+          variables?: Json
           model?: string
           temperature?: number | null
           max_tokens?: number
@@ -7953,13 +8164,13 @@ export interface Database {
           error: string | null
         }
         Insert: {
-          id: number
+          id?: number
           tenant_id?: string | null
           table_name: string
           record_id?: string | null
           op: string
           template_id?: string | null
-          changed_fields: string[]
+          changed_fields?: string[]
           is_active?: boolean | null
           changed_at?: string
           processed_at?: string | null
@@ -8063,8 +8274,8 @@ export interface Database {
           page_id: string
           language: string
           kind: string
-          content: Json
-          sources: Json
+          content?: Json
+          sources?: Json
           check_result?: Json | null
           status?: string
           origin?: string
@@ -8123,7 +8334,6 @@ export interface Database {
           language: string | null
           tour_template_id: string | null
           dates: Json | null
-          external_ref: string | null
           travellers: number | null
           message: string | null
           concierge_brief_id: string | null
@@ -8137,6 +8347,7 @@ export interface Database {
           children: number | null
           interests: string[]
           consent_at: string | null
+          external_ref: string | null
         }
         Insert: {
           id?: string
@@ -8147,11 +8358,10 @@ export interface Database {
           source: string
           landing_url?: string | null
           campaign?: string | null
-          utm: Json
+          utm?: Json
           language?: string | null
           tour_template_id?: string | null
           dates?: Json | null
-          external_ref?: string | null
           travellers?: number | null
           message?: string | null
           concierge_brief_id?: string | null
@@ -8163,8 +8373,9 @@ export interface Database {
           nights?: number | null
           adults?: number | null
           children?: number | null
-          interests: string[]
+          interests?: string[]
           consent_at?: string | null
+          external_ref?: string | null
         }
         Update: {
           id?: string
@@ -8179,7 +8390,6 @@ export interface Database {
           language?: string | null
           tour_template_id?: string | null
           dates?: Json | null
-          external_ref?: string | null
           travellers?: number | null
           message?: string | null
           concierge_brief_id?: string | null
@@ -8193,6 +8403,7 @@ export interface Database {
           children?: number | null
           interests?: string[]
           consent_at?: string | null
+          external_ref?: string | null
         }
         Relationships: [
           {
@@ -8309,7 +8520,7 @@ export interface Database {
           storage_path: string
           width?: number | null
           height?: number | null
-          alt: Json
+          alt?: Json
           is_placeholder?: boolean
           checksum?: string | null
           created_by?: string | null
@@ -8404,8 +8615,8 @@ export interface Database {
           public_rate_approved_at: string | null
           public_rate_approved_by: string | null
           public_rate_approver_name: string | null
-          public_rates: Json | null
           faq: Json
+          public_rates: Json | null
         }
         Insert: {
           id?: string
@@ -8413,15 +8624,15 @@ export interface Database {
           site_id: string
           kind: string
           tour_template_id?: string | null
-          blocks: Json
+          blocks?: Json
           created_at?: string
           updated_at?: string
           public_rate?: Json | null
           public_rate_approved_at?: string | null
           public_rate_approved_by?: string | null
           public_rate_approver_name?: string | null
+          faq?: Json
           public_rates?: Json | null
-          faq: Json
         }
         Update: {
           id?: string
@@ -8436,8 +8647,8 @@ export interface Database {
           public_rate_approved_at?: string | null
           public_rate_approved_by?: string | null
           public_rate_approver_name?: string | null
-          public_rates?: Json | null
           faq?: Json
+          public_rates?: Json | null
         }
         Relationships: [
           {
@@ -8546,9 +8757,9 @@ export interface Database {
           tenant_id: string
           archetype: string
           status?: string
-          languages: string[]
-          brand: Json
-          settings: Json
+          languages?: string[]
+          brand?: Json
+          settings?: Json
           created_at?: string
           updated_at?: string
         }
@@ -9198,7 +9409,7 @@ export interface Database {
           from_status?: string | null
           to_status?: string | null
           note?: string | null
-          details: Json
+          details?: Json
         }
         Update: {
           id?: string
@@ -9516,7 +9727,7 @@ export interface Database {
           stripe_price_id_monthly?: string | null
           stripe_price_id_yearly?: string | null
           stripe_product_id?: string | null
-          features: Json
+          features?: Json
           is_active?: boolean | null
           created_at?: string | null
           updated_at?: string | null
@@ -10128,9 +10339,9 @@ export interface Database {
         Insert: {
           account_id: string
           display_name: string
-          kinds: string[]
-          cities: string[]
-          languages: string[]
+          kinds?: string[]
+          cities?: string[]
+          languages?: string[]
           about?: string | null
           listed?: boolean
           verification_status?: string
@@ -10452,7 +10663,7 @@ export interface Database {
           type?: string | null
           status?: string | null
           tenant_id: string
-          types: string[]
+          types?: string[]
           network_account_id?: string | null
           phone_tails?: string[] | null
           other_cities?: string[]
@@ -11029,8 +11240,8 @@ export interface Database {
           whatsapp_ai_enabled: boolean | null
           concierge_enabled: boolean
           copilot_pregenerate_enabled: boolean
-          copilot_system_prompt: string | null
           activity_summary_enabled: boolean
+          copilot_system_prompt: string | null
         }
         Insert: {
           id?: string
@@ -11048,8 +11259,8 @@ export interface Database {
           whatsapp_ai_enabled?: boolean | null
           concierge_enabled?: boolean
           copilot_pregenerate_enabled?: boolean
-          copilot_system_prompt?: string | null
           activity_summary_enabled?: boolean
+          copilot_system_prompt?: string | null
         }
         Update: {
           id?: string
@@ -11067,8 +11278,8 @@ export interface Database {
           whatsapp_ai_enabled?: boolean | null
           concierge_enabled?: boolean
           copilot_pregenerate_enabled?: boolean
-          copilot_system_prompt?: string | null
           activity_summary_enabled?: boolean
+          copilot_system_prompt?: string | null
         }
         Relationships: [
           {
@@ -11345,7 +11556,7 @@ export interface Database {
           description?: string | null
           behavior?: string | null
           rank?: number
-          meta: Json
+          meta?: Json
           is_active?: boolean
           created_at?: string
           updated_at?: string
@@ -11452,7 +11663,7 @@ export interface Database {
           rates_currency?: string | null
           deposit_percent?: number | null
           deposit_due_days?: number | null
-          office_email_addresses: string[]
+          office_email_addresses?: string[]
           company_address?: string | null
           license_number?: string | null
           tax_number?: string | null
@@ -12136,10 +12347,10 @@ export interface Database {
           cached_price_updated_at?: string | null
           duration_hours?: number | null
           tour_theme?: string | null
-          departure_days: string[]
+          departure_days?: string[]
           cancellation_policy_id?: string | null
           meeting_point?: string | null
-          guide_languages: string[]
+          guide_languages?: string[]
         }
         Update: {
           id?: string
@@ -12560,12 +12771,12 @@ export interface Database {
           includes: string | null
           duration: string | null
           is_active: boolean | null
-          is_preferred: boolean
           updated_at: string | null
           rate_currency: string | null
           capacity_min: number | null
           capacity_max: number | null
           supplier_id: string | null
+          is_preferred: boolean
           zone: string | null
           covers_sights: string[]
         }
@@ -12586,12 +12797,12 @@ export interface Database {
           includes?: string | null
           duration?: string | null
           is_active?: boolean | null
-          is_preferred?: boolean
           updated_at?: string | null
           rate_currency?: string | null
           capacity_min?: number | null
           capacity_max?: number | null
           supplier_id?: string | null
+          is_preferred?: boolean
           zone?: string | null
           covers_sights?: string[]
         }
@@ -12612,12 +12823,12 @@ export interface Database {
           includes?: string | null
           duration?: string | null
           is_active?: boolean | null
-          is_preferred?: boolean
           updated_at?: string | null
           rate_currency?: string | null
           capacity_min?: number | null
           capacity_max?: number | null
           supplier_id?: string | null
+          is_preferred?: boolean
           zone?: string | null
           covers_sights?: string[]
         }
@@ -13778,6 +13989,101 @@ export interface Database {
         Args: {
           p_tables?: string[]
         }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      events_claim_deliveries: {
+        Args: {
+          p_lease_seconds?: number
+          p_limit?: number
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      events_claim_unbuilt: {
+        Args: {
+          p_lease_seconds?: number
+          p_limit?: number
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      events_client_stage: {
+        Args: {
+          p_status?: string
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      events_enqueue: {
+        Args: {
+          p_company?: string
+          p_entity_id?: string
+          p_entity_table?: string
+          p_from?: string
+          p_source?: string
+          p_to?: string
+          p_type?: string
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      events_fan_out: {
+        Args: {
+          p_event_id?: number
+          p_payload?: Json
+          p_schema_version?: number
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      events_finish_delivery: {
+        Args: {
+          p_dead?: boolean
+          p_delivery_id?: number
+          p_duration_ms?: number
+          p_error?: string
+          p_http_status?: number
+          p_next_attempt_at?: string
+          p_ok?: boolean
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      events_is_watched: {
+        Args: {
+          p_company?: string
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      events_prune: {
+        Args: {
+          p_keep_days?: number
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      events_record_code_event: {
+        Args: {
+          p_company?: string
+          p_entity_id?: string
+          p_entity_table?: string
+          p_type?: string
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      events_set_build_error: {
+        Args: {
+          p_error?: string
+          p_event_id?: number
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      events_suppressed: {
+        Args: Record<PropertyKey, never>
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
       }
