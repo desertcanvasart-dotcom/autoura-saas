@@ -35,7 +35,7 @@ They are one piece of work: events tell the agent something happened, and the se
 
 | # | Decision | Recommendation |
 |---|---|---|
-| D1 | How fast events go out. Railway cron runs at most every 5 minutes (`docs/CRON-JOBS.md`), too slow for speed-to-lead. | A small **always-on worker service** on Railway (same repo, `npm run events:worker`) that checks every 2–3 s, with the 5-minute cron as a backup in case the worker stops. Fallback if you don't want another service: the cron alone, accepting up to 5 minutes' delay. |
+| D1 | How fast events go out. Railway cron runs at most every 5 minutes (`docs/CRON-JOBS.md`), too slow for speed-to-lead. | **Decided 2026-11-30: always-on worker.** The `events-worker` service calls `/api/cron/events-tick` every 2 s; the 5-minute `cron:events` is the backup and the watchdog. Built in Phase 1 (PR #858). |
 | D2 | Full records in the event, or just ids | **Ids and status only** (settled in review). No names, phones, emails, messages or costs. The receiver fetches details through the API under its own seat's permissions, so permission is checked in one place. |
 | D3 | Pilot company | Travel2Egypt, with "My Company" as the first receiver |
 | D4 | Agent identity | A **real Supabase user** with no login, plus a `tenant_members` row with a new role `agent`. **No JWT signing** (settled in review): `/api/v1` runs each request in a Postgres transaction under the `authenticated` role, with `request.jwt.claims` set for that transaction only, so row-level security sees the agent as that member. Never the service role. |
