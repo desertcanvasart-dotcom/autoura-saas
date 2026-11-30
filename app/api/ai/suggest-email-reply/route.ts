@@ -8,24 +8,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { generateDraftReplies } from '@/lib/copilot-suggest'
 import { aiBudgetDenied } from '@/lib/ai-guard'
-
-/**
- * The conversation a Gmail thread is filed under — the Email tab knows only
- * the thread. Null when the thread has not synced in yet.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function conversationForThread(supabase: any, tenantId: string, gmailThreadId: string): Promise<string | null> {
-  const { data } = await supabase
-    .from('email_messages')
-    .select('unified_conversation_id')
-    .eq('tenant_id', tenantId)
-    .eq('gmail_thread_id', gmailThreadId)
-    .not('unified_conversation_id', 'is', null)
-    .order('sent_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-  return (data as { unified_conversation_id?: string | null } | null)?.unified_conversation_id ?? null
-}
+import { conversationForThread } from '@/lib/email/thread-conversation'
 
 const NOT_SYNCED = 'This email has not reached Conversations yet — it syncs every few minutes. Try again shortly.'
 

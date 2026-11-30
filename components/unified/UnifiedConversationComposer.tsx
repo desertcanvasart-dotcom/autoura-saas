@@ -9,6 +9,7 @@ import MessageBox from '@/components/whatsapp/MessageBox'
 import PolishBar from '@/components/whatsapp/PolishBar'
 import RichReplyEditor, { plainTextToHtml, htmlToPlainText } from './RichReplyEditor'
 import PricesUsed, { ratesOf } from '@/components/copilot/PricesUsed'
+import EmailPolishBar from '@/components/inbox/EmailPolishBar'
 
 type Channel = 'whatsapp' | 'email'
 
@@ -635,6 +636,7 @@ function EmailCompose({
           <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">Copilot skipped: {skipReason}</div>
         )}
         {pricesUsed !== null && <PricesUsed rates={pricesUsed} />}
+        <EmailPolishBar html={bodyHtml} setHtml={setBodyHtml} conversationId={conversation.id} subject={subject} disabled={sending} />
         <RichReplyEditor html={bodyHtml} onChange={setBodyHtml} placeholder="Write your email…" minHeight={180} />
 
         {attachments.length > 0 && (
