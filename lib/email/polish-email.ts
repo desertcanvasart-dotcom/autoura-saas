@@ -101,6 +101,9 @@ const decode = (s: string) => s
 export function emailHtmlToText(html: string): string {
   return decode(
     String(html ?? '')
+      // A styled email's CSS and scripts are not words.
+      .replace(/<(style|script|head|title)(\s[^>]*)?>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<!--[\s\S]*?-->/g, '')
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<\/(p|div|h[1-6])>\s*/gi, '\n\n')
       .replace(/<li[^>]*>/gi, '\n• ')
