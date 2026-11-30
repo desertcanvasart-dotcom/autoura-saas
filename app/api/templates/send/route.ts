@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { escapeHtml } from '@/lib/html-escape'
+import { unfilledPlaceholders } from '@/lib/template-placeholders'
 import { roleDenied } from '@/lib/api-role-gate'
 import { rateLimitResponse } from '@/lib/rate-limit'
 import { checkSharedRateLimit } from '@/lib/rate-limit-shared'
@@ -43,6 +44,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ 
         success: false, 
         error: 'Message body and recipient are required' 
+      }, { status: 400 })
+    }
+
+    // A template field nobody filled would reach the customer as "{{trip_name}}".
+    const unfilled = unfilledPlaceholders(typeof subject === 'string' ? subject : '', String(messageBody))
+    if (unfilled.length) {
+      return NextResponse.json({
+        success: false,
+        error: `Fill in ${unfilled.map(p => p.replace(/_/g, ' ')).join(', ')} before sending — the message still shows ${unfilled.map(p => `{{${p}}}`).join(' ')}`,
       }, { status: 400 })
     }
 
