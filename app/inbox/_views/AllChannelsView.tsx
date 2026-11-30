@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useAuth } from '@/app/contexts/AuthContext'
 import UnifiedConversationComposer from '@/components/unified/UnifiedConversationComposer'
+import TranslatableEmail from '@/components/inbox/TranslatableEmail'
 import { showToast } from '@/app/contexts/ToastContext'
 import { conversationTitle } from '@/lib/email/contact-name'
 import { syncSummary } from '@/lib/email/sync-summary'
@@ -423,7 +424,14 @@ export default function ConversationsPage() {
                           </div>
 
                           {/* Message content */}
-                          <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                          {msg.channel === 'email' && msg.direction === 'inbound' ? (
+                            // An email the customer sent: readable in the reader's language.
+                            <TranslatableEmail text={msg.content || ''}>
+                              <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                            </TranslatableEmail>
+                          ) : (
+                            <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                          )}
 
                           {/* Media attachment */}
                           {/* Media we stored ourselves lives in a PRIVATE
