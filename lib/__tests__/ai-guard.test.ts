@@ -40,6 +40,7 @@ describe('every AI route sits under the ceiling', () => {
     'app/api/ai/suggest-reply/route.ts',
     'app/api/ai/suggest-email-reply/route.ts',
     'app/api/email/polish/route.ts',
+    'app/api/email/translate/route.ts',
     'app/api/copilot/drafts/[id]/regenerate/route.ts',
     'app/api/copilot/knowledge/bulk-import/route.ts',
     'app/api/day-blocks/match/route.ts',

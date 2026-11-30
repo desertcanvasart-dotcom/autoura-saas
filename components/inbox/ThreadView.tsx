@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import TranslatableEmail from './TranslatableEmail'
+import { emailHtmlToText } from '@/lib/email/polish-email'
 import { ChevronDown, Reply, ReplyAll, Forward, Printer, MailX } from 'lucide-react'
 import { unsubscribeMethod, type UnsubscribeMethod } from '@/lib/email/unsubscribe'
 import AttachmentList from '@/components/AttachmentList'
@@ -122,7 +124,14 @@ export default function ThreadView({
                     />
                   </div>
                 )}
-                <div className="email-body-content" dangerouslySetInnerHTML={{ __html: renderBody(m.body) }} />
+                {mine ? (
+                  <div className="email-body-content" dangerouslySetInnerHTML={{ __html: renderBody(m.body) }} />
+                ) : (
+                  // An email someone sent us: readable in the reader's language.
+                  <TranslatableEmail text={emailHtmlToText(m.body || m.snippet || '')}>
+                    <div className="email-body-content" dangerouslySetInnerHTML={{ __html: renderBody(m.body) }} />
+                  </TranslatableEmail>
+                )}
                 {m.attachments && m.attachments.length > 0 && (
                   <AttachmentList attachments={m.attachments} messageId={m.id} userId={userId} />
                 )}
