@@ -228,6 +228,41 @@ Each is written `resource:action`. **Column limits are applied by the `/v1` hand
 - D1, D3, D6, D7 and D8 answered.
 - On a Supabase branch: create `autoura_agent_api`, then run `SET LOCAL ROLE authenticated` + `set_config('request.jwt.claims', …, true)` through the transaction-mode pooler. Confirm `get_user_tenant_id()` returns the agent's company and the setting is gone on the next transaction.
 
+### Phase 0 results (2026-11-30)
+
+**Where it ran.** The Supabase branch wasn't possible:
+- Branching needs the Pro plan, and the Autoura organisation is on Free.
+- A scratch Supabase project was refused because the Outboxly organisation has overdue invoices.
+
+So the test ran on a **throwaway local PostgreSQL 17**, with:
+- Supabase's roles (`anon`, `authenticated`, `service_role`) and Supabase's own `auth.uid()`;
+- Autoura's `get_user_tenant_id()` copied verbatim from migration 414, plus `user_has_role(text[])` from 030 and the four `clients` policies;
+- `autoura_agent_api` (`LOGIN NOINHERIT`, `GRANT authenticated … WITH INHERIT FALSE, SET TRUE`).
+
+The files to reproduce it are in [`phase0/`](phase0/): `schema.sql` and `test.mjs`, run from the repo root with `node docs/integrations/phase0/test.mjs "$PWD"` against a database on port 54329.
+
+**Result: 19/19 checks passed.** One connection was reused across transactions, as a transaction-mode pooler does, plus a 4-connection pool.
+
+| Check | Result |
+|---|---|
+| The login role alone can't read `clients` | refused |
+| Inside `withAgent`: `current_user` = `authenticated`, `auth.uid()` = the agent, `get_user_tenant_id()` = the agent's company | yes |
+| Agent A sees only company A's rows; agent B, on the **same connection** next, sees only B's | yes |
+| After `COMMIT`: back to `autoura_agent_api`, no `request.jwt.claims`, `auth.uid()` **not even callable**, `clients` refused | yes |
+| After a failed transaction (`ROLLBACK`): connection equally clean | yes |
+| Insert into own company allowed; insert into another company refused by row-level security | yes |
+| Delete removes nothing: the `agent` role fails `user_has_role(manager)` | yes (0 rows) |
+| `SET ROLE service_role` / `postgres` / `anon` inside the transaction | all refused |
+| 40 interleaved requests from both agents on a 4-connection pool | 0 cross-company rows |
+| **Control:** `set_config('request.jwt.claims', …, false)` (session-level) | **leaks into the next transaction**, which confirms the lint rule and test in the Risks section are needed |
+
+**Still to check on hosted Supabase**, before Phase 2 ships (a local database can't show these):
+1. **Can the `postgres` role create the grant?** Can the hosted project's `postgres` role run `GRANT authenticated TO autoura_agent_api WITH INHERIT FALSE, SET TRUE`? Since PostgreSQL 16 this needs the admin option on `authenticated`, which hosted `postgres` may not hold. If it can't, fall back to `GRANT authenticated TO autoura_agent_api` (plain), which keeps `NOINHERIT` on the login role. That gives the same effect, and the tests above still apply.
+2. **Can the pooler log in a custom role?** Can Supavisor in transaction mode (port 6543) log in a custom role as `autoura_agent_api.<project-ref>`, and does it keep `SET LOCAL ROLE` / `set_config(…, true)` working per transaction? Both are expected, but neither is verified.
+3. **Do the role and the migration match?** `tenant_members.role`'s CHECK must gain `agent` (the local test did this), and `lib/roles.ts` must match.
+
+These are about 30 minutes inside a transaction that's rolled back on production (it needs a fresh OK), or on a branch once the organisation is on Pro.
+
 **Phase 1 — Events (5–7 days).**
 - Migration 478:
   - the queue, subscriptions and deliveries tables;
