@@ -14,6 +14,7 @@ import {
 } from '@/lib/email/reply-rules'
 import RecipientInput from './RecipientInput'
 import ComposeCopilot, { type UsedDraft } from './ComposeCopilot'
+import EmailPolishBar from './EmailPolishBar'
 import PricesUsed from '@/components/copilot/PricesUsed'
 import { plainTextToHtml } from '@/components/unified/RichReplyEditor'
 import { UNDO_SEND_MS, schedulePresets, toDateTimeLocal, scheduleTimeProblem } from '@/lib/email/scheduled-send'
@@ -745,8 +746,18 @@ export default function ComposeModal({
             />
           </div>
 
-               {/* Templates & Signatures */}
+               {/* Polish, Templates & Signatures */}
 <div className="flex items-center justify-end gap-1 px-4 py-2 border-b border-gray-100 bg-gray-50/50">
+<div className="mr-auto">
+  <EmailPolishBar
+    html={body}
+    setHtml={v => { markDirty(); setBody(v) }}
+    gmailThreadId={threadId}
+    subject={subject}
+    signatureTexts={signatures.map(s => s.content)}
+    disabled={sending}
+  />
+</div>
 {templates.length > 0 && (
   <div className="relative" ref={templateDropdownRef}>
     <button 
