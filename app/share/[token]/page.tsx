@@ -16,6 +16,7 @@ import {
 import { overnightProperty } from '@/lib/itineraries/overnight-property'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { sharePriceDecision } from '@/lib/itineraries/share-approval'
+import { recordEvent, viewIsNewVisit } from '@/lib/events/record'
 import ReportProblem from './ReportProblem'
 import TripChat from './TripChat'
 
@@ -61,7 +62,7 @@ async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; o
 
   const { data: share } = await supabase
     .from('itinerary_shares')
-    .select('id, itinerary_id, tenant_id, revoked_at, view_count, incomplete_approved_gaps')
+    .select('id, itinerary_id, tenant_id, revoked_at, view_count, last_viewed_at, incomplete_approved_gaps')
     .eq('token', token)
     .maybeSingle()
   if (!share || share.revoked_at) return null
@@ -156,6 +157,14 @@ async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; o
     .update({ view_count: (share.view_count ?? 0) + 1, last_viewed_at: new Date().toISOString() })
     .eq('id', share.id)
     .then(() => {}, () => {})
+
+  // itinerary.viewed for the company's webhooks (lib/events) — a new visit,
+  // not every reload. Best-effort and off unless the company has a receiver.
+  if (viewIsNewVisit(share.last_viewed_at, new Date())) {
+    void recordEvent(supabase as never, {
+      companyId: share.tenant_id, type: 'itinerary.viewed', entityTable: 'itinerary_shares', entityId: share.id,
+    })
+  }
 
   // The price is re-checked on EVERY view, not only when the link was made
   // (migration 364). A service that lost its cost after the link went out —
