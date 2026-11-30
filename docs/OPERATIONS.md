@@ -156,6 +156,8 @@ with `CRON_SECRET`. Our own Railway setup is in `docs/CRON-JOBS.md`.
 | Remind network suppliers to send their papers (email) | `GET /api/cron/network-paper-reminders` | daily 06:00 UTC | `npm run cron:reminders` (same service) |
 | Scheduled send | `GET /api/cron/scheduled-send` | every 5 minutes | `npm run cron:scheduled-send` |
 | Publish sync | `GET /api/cron/publish-sync` | every 5 minutes | `npm run cron:publish-sync` (keeps Publish sites in step with records; does nothing until a company is enrolled) |
+| Outbound events (backup) | `GET /api/cron/events` | every 5 minutes | `npm run cron:events` (delivers webhooks if the worker is down, prunes events after 30 days, alerts once when the worker stopped) |
+| Outbound events (worker) | `POST /api/cron/events-tick` | **always on**, every 2 s | `npm run events:worker` — a long-running process, not a cron job; restart it if it exits |
 
 Each driver calls its endpoint(s) and exits with the right code, so the
 scheduler records success or failure. **Scheduled send** is the one users
@@ -168,6 +170,23 @@ rate. Nothing errors; the numbers just stop being true.
 Each run records itself in `job_runs`, so `npm run doctor` can tell you whether
 your scheduler is actually working — including a job that ran for months and
 then quietly stopped.
+
+### Bulk changes must not notify anyone
+
+Companies can subscribe to webhooks (Settings › Webhooks) that fire when a lead
+arrives, a quote is accepted, a booking is confirmed, a payment is recorded
+(migration 478, `docs/integrations/PLAN.md`). A migration, backfill, import or
+manual fix that changes those rows would send every one of them to every
+receiver. Run such changes with the switch on, inside the transaction:
+
+```sql
+BEGIN;
+SET LOCAL app.suppress_events = 'on';
+-- … the bulk change …
+COMMIT;
+```
+
+`SET LOCAL` ends with the transaction, so normal writes are never silenced.
 
 ## When something goes wrong
 

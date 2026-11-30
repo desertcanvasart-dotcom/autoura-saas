@@ -19,6 +19,8 @@
     "cron:reminders": "node scripts/cron-reminders.mjs",
     "cron:scheduled-send": "node scripts/cron-scheduled-send.mjs",
     "cron:publish-sync": "node scripts/cron-publish-sync.mjs",
+    "cron:events": "node scripts/cron-events.mjs",
+    "events:worker": "node scripts/events-worker.mjs",
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
