@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
 import dynamic from 'next/dynamic'
-import { replacePlaceholders, getPlaceholders } from '@/lib/template-placeholders'
+import { replacePlaceholders, getPlaceholders, templateBodyHtml, unfilledPlaceholders } from '@/lib/template-placeholders'
 import {
   X, AlertCircle, File, Minus, Image, FileText, FileImage, FileArchive, Signature,
   Users, Building2, Loader2, Paperclip, Send, Clock, ChevronDown, User, Hotel, ClipboardList,
@@ -489,25 +489,28 @@ export default function ComposeModal({
     } else {
       markDirty()
       setSubject(template.subject)
-      setBody(template.content)
+      setBody(templateBodyHtml(template.content))
     }
     setShowTemplateDropdown(false)
+  }
+
+  // CRM client data + partner data + what was typed. An emptied box keeps the
+  // CRM value instead of replacing it with nothing.
+  const placeholderData = (): Record<string, string> => {
+    const typed = Object.fromEntries(Object.entries(placeholderValues).filter(([, v]) => typeof v === 'string' && v.trim()))
+    return { ...crmPlaceholderData, ...partnerPlaceholderData, ...typed }
   }
 
   const applyTemplateWithPlaceholders = () => {
     if (!selectedTemplate) return
 
-    // Merge data: CRM client data + Partner data + manual overrides
-    const finalData = { 
-      ...crmPlaceholderData, 
-      ...partnerPlaceholderData,
-      ...placeholderValues 
-    }
+    const finalData = placeholderData()
 
     const processedSubject = replacePlaceholders(selectedTemplate.subject, finalData)
     // The body is HTML: values are escaped, or a client's "&" / "<" became
     // markup in the email (documents audit, round 12). The subject is plain.
-    const processedContent = replacePlaceholders(selectedTemplate.content, finalData, { escape: true })
+    // A plain-text template becomes paragraphs first, or its line breaks vanish.
+    const processedContent = replacePlaceholders(templateBodyHtml(selectedTemplate.content), finalData, { escape: true })
 
     markDirty()
     setSubject(processedSubject)
@@ -533,6 +536,12 @@ export default function ComposeModal({
   const readyToSend = (): boolean => {
     if (!to.trim() || !subject.trim() || !body) {
       setError('Add a recipient, a subject and a message')
+      return false
+    }
+    // A template field nobody filled would reach the customer as "{{trip_name}}".
+    const unfilled = unfilledPlaceholders(subject, body)
+    if (unfilled.length) {
+      setError(`Fill in ${unfilled.map(p => p.replace(/_/g, ' ')).join(', ')} before sending — the email still shows ${unfilled.map(p => `{{${p}}}`).join(' ')}`)
       return false
     }
     return true
@@ -1279,13 +1288,22 @@ export default function ComposeModal({
 
               {/* Manual override fields */}
               <div className="border-t border-gray-100 pt-4">
-                <p className="text-xs font-medium text-gray-500 mb-3">
-                  Override values (optional):
-                </p>
+                {(() => {
+                  const data = placeholderData()
+                  const missing = getPlaceholders(selectedTemplate.content + ' ' + selectedTemplate.subject).filter(p => !data[p])
+                  return (
+                    <p className={`text-xs font-medium mb-3 ${missing.length ? 'text-amber-700' : 'text-gray-500'}`}>
+                      {missing.length
+                        ? `Fill in — ${missing.length} still needed (pick the client's trip above, or type them). An empty field stays as {{…}} and the email cannot be sent.`
+                        : 'Everything is filled in. Change any value here:'}
+                    </p>
+                  )
+                })()}
                 {getPlaceholders(selectedTemplate.content + ' ' + selectedTemplate.subject).map(placeholder => (
                   <div key={placeholder} className="mb-3">
                     <label className="block text-xs font-medium text-gray-600 mb-1 capitalize">
                       {placeholder.replace(/_/g, ' ')}
+                      {!placeholderData()[placeholder] && <span className="ml-1.5 normal-case text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1">Needed</span>}
                     </label>
                     <input
                       type="text"

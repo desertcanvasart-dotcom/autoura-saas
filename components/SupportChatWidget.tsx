@@ -19,7 +19,13 @@ interface ChatMessage {
   created_at: string
 }
 
-export default function SupportChatWidget() {
+/**
+ * The support chat lives bottom-LEFT (owner, 2026-11-30): bottom-right it sat
+ * on WhatsApp's and email's Send area. Beside the sidebar it fits in the empty
+ * right end of the Settings row, covering nothing; with no sidebar (settings
+ * pages, phones) it takes the bottom-left corner.
+ */
+export default function SupportChatWidget({ besideSidebar = false }: { besideSidebar?: boolean } = {}) {
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -121,7 +127,9 @@ export default function SupportChatWidget() {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? 'Close support chat' : 'Open support chat'}
-        className="fixed bottom-5 right-5 z-40 w-12 h-12 rounded-full bg-[#2d3b2d] text-white shadow-lg hover:bg-[#3d4b3d] transition-colors flex items-center justify-center"
+        className={`fixed z-40 rounded-full bg-[#2d3b2d] text-white shadow-lg hover:bg-[#3d4b3d] transition-colors flex items-center justify-center bottom-4 left-4 w-12 h-12 ${
+          besideSidebar ? 'lg:bottom-2 lg:left-[200px] lg:w-10 lg:h-10 lg:shadow-md' : ''
+        }`}
       >
         {open ? <X className="w-5 h-5" /> : <MessageCircle className="w-5 h-5" />}
         {hasUnread && !open && (
@@ -131,7 +139,9 @@ export default function SupportChatWidget() {
 
       {/* Panel */}
       {open && (
-        <div className="fixed bottom-20 right-5 z-40 w-80 sm:w-96 max-h-[70vh] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-hidden">
+        <div className={`fixed bottom-20 left-4 z-40 w-80 sm:w-96 max-h-[70vh] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-hidden ${
+          besideSidebar ? 'lg:bottom-14' : ''
+        }`}>
           <div className="px-4 py-3 bg-[#2d3b2d] text-white">
             <p className="font-semibold text-sm">Autoura Support</p>
             <p className="text-xs text-white/70">We reply here and by email</p>
