@@ -76,7 +76,7 @@ import { chooseEntranceFee, ambiguousFeeMessage } from '@/lib/pricing/entrance-f
 // grid and this service feed. See lib/pricing/pax-range.ts and STEP 10 below.
 import { priceAcrossPax } from '@/lib/pricing/pax-range'
 import { isNonDefaultZone, zoneLabel, type CityZone } from '@/lib/rates/city-zones'
-import { chooseCardForSights, pickupZoneFor } from '@/lib/pricing/transport-zone'
+import { chooseCardForSights, chooseNamedCard, pickupZoneFor } from '@/lib/pricing/transport-zone'
 import { rateServesMeal } from '@/lib/meals/meal-rate-meals'
 import { priceByBasis, toPricingBasis, unitsFor, type PricingBasis } from '@/lib/pricing/pricing-basis'
 
@@ -179,6 +179,11 @@ export interface ItineraryDay {
    *  the day has no hotel there to say it — a cruise day, a quote with no
    *  hotel (docs/transport-zones/PLAN.md D9). Absent = from the hotel. */
   pickup_zone?: string | null
+  /** The car card this day uses, by its route name ("Hotel → Town Tour →
+   *  Hotel"), for a day whose sights cannot pick it (a car & guide day lists
+   *  none). Wins over the sights when that lookup has a card of that name;
+   *  absent or unknown = the sights choose, exactly as before. */
+  transport_card?: string
   /** Activities the operator added on this day (the motorboat at Philae, a
    *  felucca) — activity_rates ids, priced from the catalogue by each row's
    *  own model. Skipped on a cruise day, where they ride in the cruise
@@ -927,6 +932,7 @@ export function parseItinerary(itineraryData: any, opts?: {
       ...(typeof day.road_transfers === 'boolean' ? { road_transfers: day.road_transfers } : {}),
       ...(Array.isArray(day.transport_lines) ? { transport_lines: sanitizeTransportLines(day.transport_lines) } : {}),
       ...(typeof day.pickup_zone === 'string' && /^[a-z0-9][a-z0-9_]{0,59}$/.test(day.pickup_zone.trim()) ? { pickup_zone: day.pickup_zone.trim() } : {}),
+      ...(typeof day.transport_card === 'string' && day.transport_card.trim() ? { transport_card: day.transport_card.trim().slice(0, 120) } : {}),
       sightseeing_length:
         day.sightseeing_length === 'half_day' || day.sightseeing_length === 'long_day_tour'
           ? day.sightseeing_length
@@ -2881,12 +2887,20 @@ export function findTransportRate(
     zone?: string | null
     /** The day's sights, by fee-sheet name: picks among cards that list theirs. */
     sights?: readonly string[]
+    /** The card the day names (ItineraryDay.transport_card): wins when this lookup has it. */
+    card?: string | null
   }
 ): TransportMatch | null {
   const found = findTransportRateRaw(cache, params)
   // Several companies price this journey and none is starred: not a price.
   if (found && found.source === 'db' && found.rate.ambiguity) {
     return { rate: found.rate, source: 'ambiguous', ambiguity: found.rate.ambiguity }
+  }
+  // A card the day names (a car & guide day): that card, when this lookup has it.
+  if (found && found.source === 'db' && params.card) {
+    const group = (cache as TransportCache).sightCards?.get(transportLookupKey(found.rate))
+    const named = group ? chooseNamedCard(group, params.card) : null
+    if (named) return { rate: { ...named }, source: 'db' }
   }
   // Cards that list their sights (migration 471): the day's sights choose.
   if (found && found.source === 'db' && params.sights) {
@@ -4807,6 +4821,7 @@ export async function calculateDayBasedPricing(
   const lookupContext = (dayNumber: number, city: string) => ({
     zone: pickupZoneFor(itinerary, itinerary.findIndex(d => d.day === dayNumber), city, hotelZoneIn),
     sights: daySights.get(dayNumber) ?? [],
+    card: itinerary.find(d => d.day === dayNumber)?.transport_card ?? null,
   })
   const cacheZones = (transportCache as TransportCache).zones ?? []
   /** " for West Bank hotels" when the line is in a non-default area — named in its gap. */

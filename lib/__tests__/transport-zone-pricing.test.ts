@@ -1,7 +1,7 @@
 // Transport priced by the hotel's area, and by the sights a card covers
 // (docs/transport-zones/PLAN.md step 4, owner decisions D1–D10, 2026-11-16).
 import { vi, describe, it, expect, beforeAll } from 'vitest'
-import { chooseCardForSights, pickupZoneFor } from '@/lib/pricing/transport-zone'
+import { chooseCardForSights, chooseNamedCard, pickupZoneFor } from '@/lib/pricing/transport-zone'
 import { transportLookupKey } from '@/lib/pricing/transport-suppliers'
 import { setMockTablesStamped as setMockTables } from './_mock-supabase'
 import { TEMPLATE_ID, cairoTemplateRow, fullRateTables } from './fixtures/sample-templates'
@@ -54,6 +54,28 @@ describe('chooseCardForSights — the smallest card covering the day (D4, D8)', 
   it('a day with no sights prefers a card that lists none', () => {
     const plain = c('LUXOR-TRANSFER', 20, [])
     expect(pick([], [east, plain])).toEqual({ kind: 'card', card: plain })
+  })
+})
+
+describe('chooseNamedCard — the card a car & guide day names (2026-12-01)', () => {
+  const c = (name: string, price: number, covers: string[], starred = false) => ({ route_name: name, base_rate_eur: price, covers_sights: covers, is_preferred: starred })
+  const town = c('Hotel → Town Tour → Hotel', 1650, ['Unfinished Obelisk', 'Nubia Museum', 'Elephantine Island'])
+  const full = c('Hotel → Full Day in Town (8 hrs)', 4400, [])
+  it('names a card that lists sights: that card, though the day has none', () => {
+    expect(chooseNamedCard([town, full], 'Hotel → Town Tour → Hotel')).toBe(town)
+    expect(chooseCardForSights([town, full], [])).toEqual({ kind: 'card', card: full })
+  })
+  it('matches the name loosely (case, spaces)', () => expect(chooseNamedCard([town, full], '  hotel → town tour → hotel ')).toBe(town))
+  it('an unknown or empty name: null, so the sights choose', () => {
+    expect(chooseNamedCard([town, full], 'Hotel → Nowhere')).toBeNull()
+    expect(chooseNamedCard([town, full], '')).toBeNull()
+    expect(chooseNamedCard([town, full], undefined)).toBeNull()
+  })
+  it('several cards of that name: the starred, else the cheapest', () => {
+    const town2 = c('Hotel → Town Tour → Hotel', 1500, [])
+    expect(chooseNamedCard([town, town2], 'Hotel → Town Tour → Hotel')).toBe(town2)
+    const townStar = { ...town, is_preferred: true }
+    expect(chooseNamedCard([townStar, town2], 'Hotel → Town Tour → Hotel')).toBe(townStar)
   })
 })
 

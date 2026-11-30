@@ -100,6 +100,20 @@ export function chooseCardForSights<T extends SightCard>(cards: readonly T[], da
   return { kind: 'uncovered', cards: [...new Set(listing.map(name))] }
 }
 
+/**
+ * The card a day names (`transport_card`, a route name) among one lookup's
+ * cards: the starred or cheapest of those with that name, or null when none
+ * has it (the day's sights then choose, as before). For a day that sells no
+ * fixed route — a car & guide day — so the sights cannot pick its card
+ * (operator, 2026-12-01: Aswan car & guide on "Hotel → Town Tour → Hotel").
+ */
+export function chooseNamedCard<T extends SightCard>(cards: readonly T[], named: string | null | undefined): T | null {
+  const want = lower(String(named ?? ''))
+  if (!want) return null
+  const pool = cards.filter(c => lower(name(c)) === want)
+  return pool.length > 0 ? starredOrCheapest(pool).card : null
+}
+
 /** The gap for a day whose sights no card covers. */
 export function uncoveredSightsMessage(day: number, what: string, sights: readonly string[], cards: readonly string[]): string {
   return `Day ${day}: no ${what} card covers ${sights.join(' + ')} (cards: ${cards.join(', ')}). Add a card that covers them, or add the sight to a card's "Sights covered", in Rates → Transportation.`
