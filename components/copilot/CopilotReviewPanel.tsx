@@ -130,7 +130,14 @@ export default function CopilotReviewPanel({
         {activeDraft ? (
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs uppercase tracking-wide text-gray-400 font-semibold">AI draft reply</span>
+              <span className="text-xs uppercase tracking-wide text-gray-400 font-semibold">
+                {activeDraft.agent_id || activeDraft.agent_name ? 'Agent draft reply' : 'AI draft reply'}
+              </span>
+              {(activeDraft.agent_id || activeDraft.agent_name) && (
+                <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-indigo-100 text-indigo-800" title="Written by your own AI agent through the API. Review it as you would any draft.">
+                  Drafted by {activeDraft.agent_name || 'your AI agent'}
+                </span>
+              )}
               {activeDraft.ai_confidence && (
                 <span className={`px-1.5 py-0.5 rounded text-xs font-medium ${CONF[activeDraft.ai_confidence] || ''}`}>
                   {activeDraft.ai_confidence} confidence

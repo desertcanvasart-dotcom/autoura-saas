@@ -1,10 +1,10 @@
 // ============================================
 // What an agent token may do (docs/integrations/PLAN.md, Part B)
 // ============================================
-// Each permission is written resource:action. Phase 2 is read-only: only the
-// scopes with `phase: 2` can be put on a token today. The write scopes are
-// listed so the vocabulary is settled, but a token asking for one is refused
-// until Phase 3 builds them.
+// Each permission is written resource:action. `phase` says when it was built:
+// 2 = the read-only API, 3 = conversations and writes (2026-12-01). Every
+// write needs an Idempotency-Key, has a per-token hourly budget, is stamped
+// with the agent, and is shown in its activity log.
 //
 // Never available to an agent, at any phase: team and roles, billing,
 // Settings, integrations or webhooks, deletes, bulk operations, other agents'
@@ -20,20 +20,24 @@ export const AGENT_SCOPES = {
   'events:read': { phase: 2, label: 'Read events', detail: 'GET /api/v1/events: catch up on lead, quote, booking and payment events.' },
   'rates:read': { phase: 2, label: 'Read tours and sell prices', detail: 'Your tours, their approved public prices, scheduled departures and the extras catalogue, at selling prices.' },
   'finance:read': { phase: 2, label: 'Read finance', detail: 'Per-trip profit and loss and supplier payables. Includes costs and margins by nature.' },
-  // Phase 3 — not grantable yet
-  'leads:write': { phase: 3, label: 'Change leads', detail: 'Create a lead, add a note, change stage.' },
-  'clients:write': { phase: 3, label: 'Change clients', detail: 'Edit client records.' },
-  'quotes:write': { phase: 3, label: 'Change quotes', detail: 'Create a draft quote; mark sent, expired or rejected.' },
-  'operations:write': { phase: 3, label: 'Run operations', detail: 'Move a service line on; assign a resource.' },
-  'payments:write': { phase: 3, label: 'Record payments', detail: 'Record a payment.' },
-  'messages:read': { phase: 3, label: 'Read messages', detail: 'WhatsApp and email conversations.' },
-  'messages:draft': { phase: 3, label: 'Draft replies', detail: 'Put a reply in the Copilot queue for a person to send.' },
+  'messages:read': { phase: 3, label: 'Read messages', detail: 'WhatsApp and email conversations and their messages.' },
+  // Phase 3 — writes. Every write needs an Idempotency-Key and is logged; none deletes anything.
+  'messages:draft': { phase: 3, label: 'Draft replies', detail: 'Put a reply in the Copilot queue, marked as drafted by this agent. A person approves and sends it.' },
+  'leads:write': { phase: 3, label: 'Change leads', detail: 'Create a lead, add a note, move a client between lead, active and inactive (never blocked).' },
+  'clients:write': { phase: 3, label: 'Edit client details', detail: 'Contact details and preferences. Not notes, passports, birth dates or consent.' },
+  'quotes:write': { phase: 3, label: 'Close quotes', detail: 'Mark a quote expired or rejected. Sending and accepting stay with people.' },
+  'operations:write': { phase: 3, label: 'Run operations', detail: 'Move a booking\'s service lines on (requested, accepted, done…), as an operator would.' },
+  'payments:write': { phase: 3, label: 'Record payments', detail: 'Record a payment against a booking, in its currency. A manager-level action for people too.' },
 
 } as const satisfies Record<string, { phase: 2 | 3; label: string; detail: string }>
 
 export type AgentScope = keyof typeof AGENT_SCOPES
 
-export const GRANTABLE_SCOPES = (Object.keys(AGENT_SCOPES) as AgentScope[]).filter(s => AGENT_SCOPES[s].phase === 2)
+/** Every permission can be granted now (Phase 3, 2026-12-01). */
+export const GRANTABLE_SCOPES = Object.keys(AGENT_SCOPES) as AgentScope[]
+
+/** The permissions that change data. */
+export const WRITE_SCOPES = GRANTABLE_SCOPES.filter(s => AGENT_SCOPES[s].phase === 3 && s !== 'messages:read')
 
 export function isAgentScope(s: unknown): s is AgentScope {
   return typeof s === 'string' && Object.prototype.hasOwnProperty.call(AGENT_SCOPES, s)
@@ -43,13 +47,13 @@ export function isAgentScope(s: unknown): s is AgentScope {
 export const AGENT_PRESETS = {
   customer_experience: {
     label: 'Customer Experience',
-    detail: 'Follows leads and quotes. No contact details beyond clients, no costs.',
-    scopes: ['leads:read', 'clients:read', 'quotes:read', 'rates:read', 'events:read'],
+    detail: 'Follows leads, quotes and conversations; adds leads and notes; drafts replies for a person to send. No costs.',
+    scopes: ['leads:read', 'clients:read', 'quotes:read', 'rates:read', 'events:read', 'messages:read', 'messages:draft', 'leads:write'],
   },
   tour_operations: {
     label: 'Tour Operations',
-    detail: 'Follows bookings as they are made, confirmed and cancelled.',
-    scopes: ['bookings:read', 'events:read'],
+    detail: 'Follows bookings and moves their service lines on.',
+    scopes: ['bookings:read', 'events:read', 'operations:write'],
   },
   finance_read: {
     label: 'Finance (read)',
@@ -69,7 +73,6 @@ export function normaliseScopes(input: unknown): { ok: true; scopes: AgentScope[
   const wanted = new Set<string>()
   for (const s of input) {
     if (!isAgentScope(s)) return { ok: false, error: `Unknown permission: ${String(s).slice(0, 40)}` }
-    if (AGENT_SCOPES[s].phase !== 2) return { ok: false, error: `${s} isn't available yet.` }
     wanted.add(s)
   }
   return { ok: true, scopes: GRANTABLE_SCOPES.filter(s => wanted.has(s)) }
