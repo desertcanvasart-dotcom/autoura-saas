@@ -171,6 +171,41 @@ export async function removeAgent(ctx: AgentAdmin, agentId: string): Promise<{ o
   return { ok: true }
 }
 
+/**
+ * Change an agent's permissions without removing it. Permissions live on each
+ * token, so this rewrites the scopes of every LIVE token (not revoked, not
+ * expired); agent_authenticate reads them on every call, so the change holds
+ * from the agent's next call. Revoked and expired tokens keep the scopes they
+ * had: they are history. With no live token there is nothing to change — make
+ * a new token and choose its permissions there. The ready-made set is kept
+ * only while the scopes still match it exactly.
+ */
+export async function setAgentScopes(
+  ctx: AgentAdmin, agentId: string, rawScopes: unknown, rawPreset: unknown,
+): Promise<{ ok: true; scopes: AgentScope[]; tokens: number } | { error: string; status: number }> {
+  const scopes = normaliseScopes(rawScopes)
+  if (!scopes.ok) return { error: scopes.error, status: 400 }
+  const { data: agent } = await ctx.db.from('agents').select('id').eq('id', agentId).eq('tenant_id', ctx.tenantId).maybeSingle()
+  if (!agent) return { error: 'No such agent.', status: 404 }
+
+  const { data: updated, error } = await ctx.db.from('agent_tokens').update({ scopes: scopes.scopes })
+    .eq('agent_id', agentId).eq('tenant_id', ctx.tenantId).is('revoked_at', null).gt('expires_at', new Date().toISOString())
+    .select('id')
+  if (error) return { error: error.message, status: 500 }
+  const n = Array.isArray(updated) ? updated.length : 0
+  if (n === 0) return { error: 'This agent has no live token. Make a new token and choose its permissions there.', status: 409 }
+
+  const preset = typeof rawPreset === 'string' && rawPreset in AGENT_PRESETS ? rawPreset as keyof typeof AGENT_PRESETS : null
+  const sameAsPreset = preset !== null && sameScopes(AGENT_PRESETS[preset].scopes, scopes.scopes)
+  await ctx.db.from('agents').update({ preset: sameAsPreset ? preset : null, updated_at: new Date().toISOString() })
+    .eq('id', agentId).eq('tenant_id', ctx.tenantId)
+  return { ok: true, scopes: scopes.scopes, tokens: n }
+}
+
+function sameScopes(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every(s => b.includes(s))
+}
+
 /** Suspend or resume: the agent row and its membership move together. */
 export async function setAgentStatus(ctx: AgentAdmin, agentId: string, status: 'active' | 'suspended'): Promise<{ ok: true } | { error: string; status: number }> {
   const { data, error } = await ctx.db.from('agents').update({ status, updated_at: new Date().toISOString() })
