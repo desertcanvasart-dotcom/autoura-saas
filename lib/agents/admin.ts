@@ -87,12 +87,14 @@ export async function createAgent(ctx: AgentAdmin, input: CreateInput): Promise<
     return { error: `Your company already has ${MAX_AGENTS_PER_COMPANY} AI agents, the most allowed for now. Remove one first.`, status: 409 }
   }
 
+  const email = agentEmail()
   const { data: created, error: userErr } = await ctx.db.auth.admin.createUser({
-    // Never mailed: the address only satisfies auth's "every user has an email".
-    email: `agent-${crypto.randomUUID()}@agents.getautoura.net`,
+    // Never mailed: the address only satisfies auth's "every user has an email",
+    // and it is how the signup trigger knows this is an agent (migration 480).
+    email,
     email_confirm: true,
     app_metadata: { kind: 'agent', tenant_id: ctx.tenantId },
-    user_metadata: { full_name: input.name },
+    user_metadata: { full_name: input.name, kind: 'agent' },
     ban_duration: '876000h', // ~100 years: no sign-in, ever; /api/v1 doesn't use auth sessions
   })
   const agentId: string | undefined = created?.user?.id
@@ -102,6 +104,13 @@ export async function createAgent(ctx: AgentAdmin, input: CreateInput): Promise<
     await ctx.db.from('agents').delete().eq('id', agentId)
     await ctx.db.auth.admin.deleteUser(agentId).catch(() => {})
   }
+
+  // Belt and braces for 480: if the signup trigger still made this user a
+  // company of its own, remove that company (it can only be the one carrying
+  // this agent's own address) before going on. Otherwise the database would
+  // treat the agent as working in that empty company.
+  const stray = await removeStrayCompany(ctx.db, agentId, email)
+  if (stray.error) { await undo(); return { error: stray.error, status: 500 } }
 
   const { error: memberErr } = await ctx.db.from('tenant_members').insert({
     tenant_id: ctx.tenantId, user_id: agentId, role: 'agent', status: 'active', invited_by: ctx.userId, joined_at: new Date().toISOString(),
@@ -116,6 +125,37 @@ export async function createAgent(ctx: AgentAdmin, input: CreateInput): Promise<
   const issued = await issueToken(ctx, agentId, input.scopes)
   if ('error' in issued) { await undo(); return { error: issued.error, status: 500 } }
   return { agent, token: issued.token, tokenRow: issued.row }
+}
+
+export const AGENT_EMAIL_DOMAIN = 'agents.getautoura.net'
+
+/** agent-<uuid>@agents.getautoura.net — the shape the signup trigger checks (480). */
+export function agentEmail(): string {
+  return `agent-${crypto.randomUUID()}@${AGENT_EMAIL_DOMAIN}`
+}
+
+/**
+ * Remove a company the signup trigger made for this agent user, if any. Only a
+ * company whose contact address is the agent's own minted address is removed:
+ * nothing else can carry it. Returns how many were removed.
+ */
+export async function removeStrayCompany(db: Db, agentId: string, email: string): Promise<{ removed: number; error?: string }> {
+  const { data: members, error } = await db.from('tenant_members').select('tenant_id').eq('user_id', agentId)
+  if (error) return { removed: 0, error: error.message }
+  if (!members?.length) return { removed: 0 }
+  const ids = (members as Array<{ tenant_id: string }>).map(m => m.tenant_id)
+  const { data: strays } = await db.from('tenants').select('id').in('id', ids).eq('contact_email', email)
+  const strayIds = ((strays ?? []) as Array<{ id: string }>).map(t => t.id)
+  if (strayIds.length !== ids.length) {
+    return { removed: 0, error: 'The new agent user already belongs to a company it should not. Nothing was created.' }
+  }
+  for (const id of strayIds) {
+    const { error: delErr } = await db.from('tenants').delete().eq('id', id).eq('contact_email', email)
+    if (delErr) return { removed: 0, error: `Could not remove the stray company the signup step made: ${delErr.message}` }
+  }
+  await db.from('user_profiles').delete().eq('id', agentId)
+  console.warn(`[agents] removed ${strayIds.length} stray company made by the signup trigger for agent ${agentId}`)
+  return { removed: strayIds.length }
 }
 
 /** Revoke every token, then remove the membership, the agent and its auth user. */
