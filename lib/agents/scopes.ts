@@ -18,6 +18,8 @@ export const AGENT_SCOPES = {
   'payments:read': { phase: 2, label: 'Read payments', detail: 'Recorded payments: amount, method, date, status.' },
   'rates:cost:read': { phase: 2, label: 'See costs and margins', detail: 'Adds net cost, margin and cost breakdowns to quote and booking responses. Off in every ready-made set except Finance.' },
   'events:read': { phase: 2, label: 'Read events', detail: 'GET /api/v1/events: catch up on lead, quote, booking and payment events.' },
+  'rates:read': { phase: 2, label: 'Read tours and sell prices', detail: 'Your tours, their approved public prices, scheduled departures and the extras catalogue, at selling prices.' },
+  'finance:read': { phase: 2, label: 'Read finance', detail: 'Per-trip profit and loss and supplier payables. Includes costs and margins by nature.' },
   // Phase 3 — not grantable yet
   'leads:write': { phase: 3, label: 'Change leads', detail: 'Create a lead, add a note, change stage.' },
   'clients:write': { phase: 3, label: 'Change clients', detail: 'Edit client records.' },
@@ -26,8 +28,7 @@ export const AGENT_SCOPES = {
   'payments:write': { phase: 3, label: 'Record payments', detail: 'Record a payment.' },
   'messages:read': { phase: 3, label: 'Read messages', detail: 'WhatsApp and email conversations.' },
   'messages:draft': { phase: 3, label: 'Draft replies', detail: 'Put a reply in the Copilot queue for a person to send.' },
-  'rates:read': { phase: 3, label: 'Read sell rates', detail: 'Sell rates and the approved public rate.' },
-  'finance:read': { phase: 3, label: 'Read finance', detail: 'Per-trip profit and loss, payables.' },
+
 } as const satisfies Record<string, { phase: 2 | 3; label: string; detail: string }>
 
 export type AgentScope = keyof typeof AGENT_SCOPES
@@ -43,7 +44,7 @@ export const AGENT_PRESETS = {
   customer_experience: {
     label: 'Customer Experience',
     detail: 'Follows leads and quotes. No contact details beyond clients, no costs.',
-    scopes: ['leads:read', 'clients:read', 'quotes:read', 'events:read'],
+    scopes: ['leads:read', 'clients:read', 'quotes:read', 'rates:read', 'events:read'],
   },
   tour_operations: {
     label: 'Tour Operations',
@@ -52,8 +53,8 @@ export const AGENT_PRESETS = {
   },
   finance_read: {
     label: 'Finance (read)',
-    detail: 'Bookings, payments, and costs and margins.',
-    scopes: ['bookings:read', 'payments:read', 'quotes:read', 'rates:cost:read', 'events:read'],
+    detail: 'Bookings, payments, trip profit and loss, payables, and costs and margins.',
+    scopes: ['bookings:read', 'payments:read', 'quotes:read', 'finance:read', 'rates:cost:read', 'events:read'],
   },
 } as const satisfies Record<string, { label: string; detail: string; scopes: readonly AgentScope[] }>
 
