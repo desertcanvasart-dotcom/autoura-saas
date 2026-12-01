@@ -471,7 +471,7 @@ export const SETTINGS_NAV: SettingsGroup[] = [
       {
         label: 'AI agents', href: '/settings/agents', icon: Bot, roles: A, adminOnly: true,
         keywords: ['agents', 'api', 'tokens', 'my company', 'integrations'],
-        description: 'Give your own AI agent a seat: a token that reads leads, quotes and bookings through the API.',
+        description: 'Give your own AI agent a seat: it reads and, with your permission, adds leads, drafts replies and moves bookings on. It never sends.',
       },
     ],
   },
