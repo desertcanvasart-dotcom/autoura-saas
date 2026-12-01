@@ -5,7 +5,7 @@ import { newAgentToken, bearerAgentToken, hashAgentToken, TOKEN_TTL_DAYS } from 
 import { AGENT_SCOPES, AGENT_PRESETS, GRANTABLE_SCOPES, normaliseScopes } from '@/lib/agents/scopes'
 import { V1_RESOURCES, selectList, encodeCursor, decodeCursor, type V1Resource } from '@/lib/agents/resources'
 import { withAgent, __setAgentPoolForTests, statusFor } from '@/lib/agents/db'
-import { validateCreate, MAX_AGENTS_PER_COMPANY } from '@/lib/agents/admin'
+import { validateCreate, MAX_AGENTS_PER_COMPANY, agentEmail, removeStrayCompany } from '@/lib/agents/admin'
 import { checkRoleChange, checkActiveChange } from '@/lib/member-role'
 import { SELF_AUTH_API_PREFIXES } from '@/middleware'
 
@@ -275,6 +275,55 @@ describe('withAgent', () => {
 
 describe('Settings › Agents', () => {
   it('two agents per company (D7)', () => expect(MAX_AGENTS_PER_COMPANY).toBe(2))
+
+  it("an agent's address is the shape migration 480's trigger recognises", () => {
+    const sql = fs.readFileSync(path.join(root, 'supabase/migrations/480_agent_signup_by_address.sql'), 'utf8')
+    const like = /LIKE '([^']+)'/.exec(sql)![1]
+    const re = new RegExp('^' + like.replace(/[.]/g, '\\.').replace(/%/g, '.*') + '$')
+    for (let i = 0; i < 5; i++) expect(agentEmail()).toMatch(re)
+  })
+
+  describe('removeStrayCompany (if the signup trigger still made a company)', () => {
+    const fakeDb = (members: string[], tenants: Array<{ id: string; contact_email: string }>) => {
+      const deleted: string[] = []
+      const q = (table: string) => {
+        const f: Record<string, unknown> = {}
+        const chain = {
+          select: () => chain,
+          eq: (k: string, v: unknown) => { f[k] = v; return chain },
+          in: (k: string, v: unknown) => { f[k] = v; return chain },
+          delete: () => { f.__delete = true; return chain },
+          then: (res: (v: unknown) => unknown) => {
+            if (f.__delete) { deleted.push(`${table}:${String(f.id)}`); return res({ error: null }) }
+            if (table === 'tenant_members') return res({ data: members.map(t => ({ tenant_id: t })), error: null })
+            const ids = f.id as string[]
+            return res({ data: tenants.filter(t => ids.includes(t.id) && t.contact_email === f.contact_email).map(t => ({ id: t.id })), error: null })
+          },
+        }
+        return chain
+      }
+      return { db: { from: q, auth: { admin: {} } } as never, deleted }
+    }
+    const EMAIL = 'agent-1@agents.getautoura.net'
+
+    it('nothing to do for a clean user', async () => {
+      const f = fakeDb([], [])
+      expect(await removeStrayCompany(f.db, 'u', EMAIL)).toEqual({ removed: 0 })
+    })
+
+    it("removes only the company carrying the agent's own address", async () => {
+      const f = fakeDb(['stray'], [{ id: 'stray', contact_email: EMAIL }])
+      expect(await removeStrayCompany(f.db, 'u', EMAIL)).toEqual({ removed: 1 })
+      expect(f.deleted).toEqual(['tenants:stray', 'user_profiles:u'])
+    })
+
+    it('refuses, and deletes nothing, if the user belongs to any other company', async () => {
+      const f = fakeDb(['stray', 'real'], [{ id: 'stray', contact_email: EMAIL }, { id: 'real', contact_email: 'office@t2e.com' }])
+      const r = await removeStrayCompany(f.db, 'u', EMAIL)
+      expect(r.error).toBeTruthy()
+      expect(f.deleted).toEqual([])
+    })
+  })
 
   it('validateCreate: needs a name and grantable permissions; a preset fills them', () => {
     expect(validateCreate({ name: '', scopes: ['leads:read'] }).ok).toBe(false)
