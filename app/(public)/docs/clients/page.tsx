@@ -92,7 +92,7 @@ export default function ClientsPage() {
           <li><strong>Overview</strong> &mdash; their details, VIP, bookings, revenue and average booking value, interests and tags.</li>
           <li><strong>Communications</strong> &mdash; the emails linked to them from the inbox, and the calls, meetings and messages logged with them.</li>
           <li><strong>Trips</strong> &mdash; every itinerary for them, newest first, with dates, travellers and the trip&rsquo;s total as the trip page shows it. <strong>New Trip</strong> opens the Quote Builder for them.</li>
-          <li><strong>Notes</strong> &mdash; internal notes, for your team only.</li>
+          <li><strong>Notes</strong> &mdash; internal notes, for your team only. Each shows who wrote it (<strong>By:</strong> a teammate or one of your AI agents); the name stays even if that person or agent is later removed.</li>
           <li><strong>Follow-ups</strong> &mdash; reminders linked to them; tick one off when done.</li>
         </ul>
         <p className="text-gray-600 mt-3">
