@@ -22,8 +22,16 @@
  * in the edge runtime.
  */
 
-/** What tenant_members.role's CHECK constraint permits (migration 002). */
-export type MembershipRole = 'owner' | 'admin' | 'manager' | 'member' | 'viewer'
+/**
+ * What tenant_members.role's CHECK constraint permits (migration 002; 479
+ * added 'agent').
+ *
+ * 'agent' is a company's own AI agent (docs/integrations/PLAN.md, Part B). It
+ * has no login and no browser session: it reaches Autoura only through
+ * /api/v1 with a token. Anywhere a person's role is checked, an agent counts
+ * as a viewer at most, and roleAllows (lib/api-role-gate.ts) never admits it.
+ */
+export type MembershipRole = 'owner' | 'admin' | 'manager' | 'member' | 'viewer' | 'agent'
 
 /** What ROUTE_PERMISSIONS and the sidebar are written in terms of. */
 export type PermissionRole = 'admin' | 'manager' | 'member' | 'viewer'
@@ -35,7 +43,11 @@ export const MEMBERSHIP_ROLES: readonly MembershipRole[] = [
   'manager',
   'member',
   'viewer',
+  'agent',
 ] as const
+
+/** The roles a person can hold — everything but 'agent'. */
+export const PERSON_ROLES: readonly MembershipRole[] = MEMBERSHIP_ROLES.filter(r => r !== 'agent')
 
 /**
  * Collapse a membership role to a permission role.
@@ -58,6 +70,7 @@ export function toPermissionRole(role: string | null | undefined): PermissionRol
       return 'manager'
     case 'member':
       return 'member'
+    case 'agent': // read-only at most, and never a browser session anyway
     default:
       return 'viewer'
   }

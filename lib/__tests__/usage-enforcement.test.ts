@@ -53,7 +53,7 @@ function makeSupabase(opts: {
             }
 
       const chain: Record<string, unknown> = {}
-      for (const m of ['select', 'eq', 'in', 'limit', 'order']) chain[m] = () => chain
+      for (const m of ['select', 'eq', 'neq', 'in', 'limit', 'order']) chain[m] = () => chain
       chain.maybeSingle = async () => terminal
       chain.single = async () => terminal
       chain.then = (r: (v: unknown) => unknown) => r(terminal)

@@ -1,0 +1,309 @@
+import { describe, it, expect, afterEach } from 'vitest'
+import fs from 'fs'
+import path from 'path'
+import { newAgentToken, bearerAgentToken, hashAgentToken, TOKEN_TTL_DAYS } from '@/lib/agents/tokens'
+import { AGENT_SCOPES, AGENT_PRESETS, GRANTABLE_SCOPES, normaliseScopes } from '@/lib/agents/scopes'
+import { V1_RESOURCES, selectList, encodeCursor, decodeCursor, type V1Resource } from '@/lib/agents/resources'
+import { withAgent, __setAgentPoolForTests, statusFor } from '@/lib/agents/db'
+import { validateCreate, MAX_AGENTS_PER_COMPANY } from '@/lib/agents/admin'
+import { checkRoleChange, checkActiveChange } from '@/lib/member-role'
+import { SELF_AUTH_API_PREFIXES } from '@/middleware'
+
+// ============================================================================
+// Agent seats (Phase 2, read-only): tokens, permissions, what /api/v1 may
+// return field by field, and the exact order withAgent talks to the database.
+// docs/integrations/PLAN.md Part B. The SQL side is in
+// agent-seats-migration.test.ts.
+// ============================================================================
+
+const root = process.cwd()
+const walk = (dir: string): string[] =>
+  fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
+    const p = path.join(dir, e.name)
+    if (e.isDirectory()) return ['node_modules', '.next', '.claude', '.git'].includes(e.name) ? [] : walk(p)
+    return /\.(ts|tsx|mjs|js)$/.test(e.name) ? [p] : []
+  })
+
+describe('tokens', () => {
+  it('look like aut_agent_<8>_<43>, are unique, and hash to what is stored', () => {
+    const a = newAgentToken(new Date('2026-12-01T00:00:00Z'))
+    const b = newAgentToken()
+    expect(a.token).toMatch(/^aut_agent_[A-Za-z0-9-]{8}_[A-Za-z0-9_-]{43}$/)
+    expect(a.token.startsWith(`aut_agent_${a.prefix}_`)).toBe(true)
+    expect(a.token).not.toBe(b.token)
+    expect(a.hash).toBe(hashAgentToken(a.token))
+    expect(a.hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(a.expiresAt.toISOString()).toBe(new Date(Date.parse('2026-12-01T00:00:00Z') + TOKEN_TTL_DAYS * 86_400_000).toISOString())
+  })
+
+  it('are read only from a well-formed Bearer header', () => {
+    const { token } = newAgentToken()
+    expect(bearerAgentToken(`Bearer ${token}`)).toBe(token)
+    expect(bearerAgentToken(`bearer ${token} `)).toBe(token)
+    expect(bearerAgentToken(token)).toBeNull()
+    expect(bearerAgentToken(`Bearer ${token}x`)).toBeNull()
+    expect(bearerAgentToken('Bearer eyJhbGciOi.some.jwt')).toBeNull()
+    expect(bearerAgentToken(null)).toBeNull()
+  })
+})
+
+describe('permissions', () => {
+  it('Phase 2 grants only read permissions', () => {
+    for (const s of GRANTABLE_SCOPES) expect(s, s).toMatch(/:read$|^rates:cost:read$/)
+    expect(GRANTABLE_SCOPES).not.toContain('messages:draft')
+  })
+
+  it('ready-made sets use only grantable permissions, and only Finance sees costs', () => {
+    for (const [key, p] of Object.entries(AGENT_PRESETS)) {
+      for (const s of p.scopes) expect(GRANTABLE_SCOPES, `${key} ${s}`).toContain(s)
+      expect(p.scopes.includes('rates:cost:read' as never), key).toBe(key === 'finance_read')
+    }
+  })
+
+  it('normaliseScopes: refuses unknown and not-yet-built permissions, dedupes, orders', () => {
+    expect(normaliseScopes(['events:read', 'leads:read', 'leads:read'])).toEqual({ ok: true, scopes: ['leads:read', 'events:read'] })
+    expect(normaliseScopes([]).ok).toBe(false)
+    expect(normaliseScopes(['admin:*']).ok).toBe(false)
+    expect(normaliseScopes(['quotes:write']).ok).toBe(false)
+    expect(Object.keys(AGENT_SCOPES)).toContain('quotes:write') // the vocabulary is settled, just not grantable
+  })
+})
+
+describe('what /api/v1 returns', () => {
+  const types = fs.readFileSync(path.join(root, 'types/database.types.ts'), 'utf8')
+  const rowColumns = (table: string): Set<string> => {
+    const start = types.indexOf(`      ${table}: {\n        Row: {`)
+    expect(start, `${table} in database.types.ts`).toBeGreaterThan(-1)
+    const body = types.slice(start, types.indexOf('        Insert: {', start))
+    return new Set([...body.matchAll(/^ {10}([a-z_0-9]+)\??:/gm)].map(m => m[1]))
+  }
+
+  it('every column it names exists on its table', () => {
+    for (const [key, r] of Object.entries(V1_RESOURCES) as Array<[string, V1Resource]>) {
+      const cols = rowColumns(r.table)
+      for (const c of [...r.columns, ...(r.costColumns ?? []), ...(r.extra?.columns ?? []), ...(r.filters ?? []), 'tenant_id', 'created_at', 'id']) {
+        expect(cols.has(c), `${key}.${c}`).toBe(true)
+      }
+    }
+  })
+
+  const NEVER = ['date_of_birth', 'passport_type', 'internal_notes', 'transaction_reference', 'account_last4', 'bank_name',
+    'notes', 'client_email', 'client_phone', 'cost_breakdown_internal', 'tenant_id', 'created_by', 'pdf_url']
+  it('never returns passports, birth dates, internal notes, bank details, or tenant ids', () => {
+    for (const [key, r] of Object.entries(V1_RESOURCES) as Array<[string, V1Resource]>) {
+      const all = [...r.columns, ...(r.costColumns ?? []), ...(r.extra?.columns ?? [])]
+      for (const c of NEVER) expect(all, `${key} must not return ${c}`).not.toContain(c)
+    }
+  })
+
+  const COSTY = /cost|margin|^ppd_|^pp_|^fixed_|pricing_table|single_supplement|season_p/
+  it('cost and margin columns only appear with rates:cost:read', () => {
+    for (const [key, r] of Object.entries(V1_RESOURCES) as Array<[string, V1Resource]>) {
+      for (const c of [...r.columns, ...(r.extra?.columns ?? [])]) expect(COSTY.test(c), `${key}.${c} is a cost column`).toBe(false)
+      const without = selectList(r, ['quotes:read', 'bookings:read', 'clients:read'])
+      for (const c of r.costColumns ?? []) {
+        expect(without, `${key}.${c} without the permission`).not.toContain(`"${c}"`)
+        expect(selectList(r, ['rates:cost:read']), `${key}.${c} with it`).toContain(`"${c}"`)
+      }
+    }
+  })
+
+  it('a lead shows contact details only to a token that may read clients', () => {
+    const lead = V1_RESOURCES.leads
+    expect(selectList(lead, ['leads:read'])).not.toContain('"email"')
+    expect(selectList(lead, ['leads:read'])).not.toContain('"phone"')
+    expect(selectList(lead, ['leads:read', 'clients:read'])).toContain('"email"')
+  })
+
+  it('cursors round-trip, and junk is refused', () => {
+    const c = encodeCursor({ created_at: new Date('2026-12-01T10:00:00Z'), id: '06e2091e-b689-4f2c-8f50-23d2209e2f6c' })!
+    expect(decodeCursor(c)).toEqual({ at: '2026-12-01T10:00:00.000Z', id: '06e2091e-b689-4f2c-8f50-23d2209e2f6c' })
+    expect(decodeCursor('not-a-cursor')).toBeNull()
+    expect(decodeCursor(Buffer.from("2026-12-01|x' or 1=1").toString('base64url'))).toBeNull()
+  })
+})
+
+describe('the /api/v1 surface', () => {
+  const v1Dir = path.join(root, 'app/api/v1')
+  const routes = walk(v1Dir).filter(f => f.endsWith('route.ts'))
+
+  it('is open in the middleware only because every handler checks the agent token', () => {
+    expect(SELF_AUTH_API_PREFIXES).toContain('/api/v1/')
+    expect(routes.length).toBeGreaterThanOrEqual(12)
+    for (const f of routes) {
+      const src = fs.readFileSync(f, 'utf8')
+      const exported = [...src.matchAll(/export (?:const|async function) (GET|POST|PUT|PATCH|DELETE)\b/g)].map(m => m[1])
+      expect(exported.length, f).toBeGreaterThan(0)
+      // Every exported method is built by v1(<scope>, …).
+      for (const m of exported) expect(src, `${f} ${m}`).toMatch(new RegExp(`export const ${m} = v1(<[^>]*>)?\\(`))
+      expect(src, f).not.toMatch(/createAdminClient|adminDb|SERVICE_ROLE|requireAuth/)
+    }
+  })
+
+  it('Phase 2 has no writes', () => {
+    for (const f of routes) expect(fs.readFileSync(f, 'utf8'), f).not.toMatch(/export const (POST|PUT|PATCH|DELETE)/)
+  })
+
+  it('only lib/agents/db.ts reads AGENT_API_DATABASE_URL', () => {
+    const users = walk(path.join(root, 'lib')).concat(walk(path.join(root, 'app')), walk(path.join(root, 'scripts')))
+      .filter(f => !f.includes('__tests__') && fs.readFileSync(f, 'utf8').includes('AGENT_API_DATABASE_URL'))
+      .map(f => path.relative(root, f))
+    expect(users).toEqual(['lib/agents/db.ts'])
+  })
+
+  it('withAgent never uses a session-level setting', () => {
+    const src = fs.readFileSync(path.join(root, 'lib/agents/db.ts'), 'utf8')
+    expect(src).toContain(`set_config('request.jwt.claims', $1, true)`)
+    expect(src).not.toMatch(/set_config\([^)]*false\)/)
+    expect(src).not.toMatch(/['"`]SET ROLE/)
+    expect(src).toContain('SET LOCAL ROLE authenticated')
+  })
+})
+
+// ---------- withAgent against a fake pool: the order of every statement ----------
+
+type Q = { text: string; values?: unknown[] }
+function fakePool(opts: { auth?: Record<string, unknown> | null; tenant?: string | null; failOn?: RegExp }) {
+  const log: Q[] = []
+  let released: unknown = 'not released'
+  const client = {
+    query: async (text: string, values?: unknown[]) => {
+      log.push({ text, values })
+      if (opts.failOn?.test(text)) throw new Error('boom')
+      if (text.startsWith('select * from agent_authenticate')) return { rows: opts.auth ? [opts.auth] : [] }
+      if (text.includes('get_user_tenant_id()')) return { rows: [{ t: opts.tenant ?? null }] }
+      return { rows: [] }
+    },
+    release: (err?: unknown) => { released = err },
+  }
+  return { pool: { connect: async () => client } as never, log, released: () => released }
+}
+
+const T = '00000000-0000-4000-8000-00000000000a'
+const AG = '00000000-0000-4000-8000-0000000000a9'
+const TK = '00000000-0000-4000-8000-0000000000aa'
+const live = { ok: true, reason: null, token_id: TK, tenant_id: T, agent_id: AG, scopes: ['leads:read', 'events:read'] }
+const where = { method: 'GET', route: '/api/v1/leads' }
+
+describe('withAgent', () => {
+  afterEach(() => __setAgentPoolForTests(null))
+
+  it('authenticates, then runs the handler read-only as the agent, then logs the call', async () => {
+    const f = fakePool({ auth: live, tenant: T })
+    __setAgentPoolForTests(f.pool)
+    const out = await withAgent('aut_agent_x', 'leads:read', where, async (tx, ctx) => {
+      await tx.query('select 1 -- handler')
+      expect(ctx).toEqual({ tokenId: TK, tenantId: T, agentId: AG, scopes: ['leads:read', 'events:read'] })
+      return { status: 200, body: { data: [] }, recordIds: ['r1'] }
+    }, () => 'HASH')
+    expect(out).toEqual({ kind: 'done', result: { status: 200, body: { data: [] }, recordIds: ['r1'] } })
+    expect(f.log.map(q => q.text.split('\n')[0].trim())).toEqual([
+      'select * from agent_authenticate($1, $2)',
+      'BEGIN READ ONLY',
+      'SET LOCAL ROLE authenticated',
+      `select set_config('request.jwt.claims', $1, true)`,
+      'select get_user_tenant_id() as t',
+      'select 1 -- handler',
+      'COMMIT',
+      'select agent_record_activity($1, $2, $3, $4, $5, $6, $7)',
+    ])
+    expect(f.log[0].values?.[0]).toBe('HASH')
+    expect(JSON.parse(String(f.log[3].values?.[0]))).toEqual({ sub: AG, role: 'authenticated' })
+    expect(f.log[7].values).toEqual([TK, 'GET', '/api/v1/leads', 'leads:read', 200, ['r1'], expect.any(Number)])
+    expect(f.released()).toBeUndefined()
+  })
+
+  it('no token, unknown token: refused before any transaction, nothing logged for an unknown token', async () => {
+    expect(await withAgent(null, 'leads:read', where, async () => ({ status: 200, body: null }), h => h)).toEqual({ kind: 'refused', reason: 'missing_token' })
+    const f = fakePool({ auth: { ok: false, reason: 'unknown_token', token_id: null } })
+    __setAgentPoolForTests(f.pool)
+    expect(await withAgent('t', 'leads:read', where, async () => ({ status: 200, body: null }), h => h)).toEqual({ kind: 'refused', reason: 'unknown_token' })
+    expect(f.log.map(q => q.text)).toEqual(['select * from agent_authenticate($1, $2)'])
+  })
+
+  it('a revoked token is refused and the attempt is logged', async () => {
+    const f = fakePool({ auth: { ok: false, reason: 'revoked', token_id: TK } })
+    __setAgentPoolForTests(f.pool)
+    expect(await withAgent('t', 'leads:read', where, async () => ({ status: 200, body: null }), h => h)).toEqual({ kind: 'refused', reason: 'revoked' })
+    expect(f.log[1].text).toContain('agent_record_activity')
+    expect(f.log[1].values?.[4]).toBe(401)
+  })
+
+  it('a permission the token lacks is refused (403) without opening a transaction', async () => {
+    const f = fakePool({ auth: live, tenant: T })
+    __setAgentPoolForTests(f.pool)
+    expect(await withAgent('t', 'payments:read', where, async () => ({ status: 200, body: null }), h => h)).toEqual({ kind: 'refused', reason: 'missing_scope' })
+    expect(f.log.some(q => q.text.startsWith('BEGIN'))).toBe(false)
+    expect(f.log[1].values?.[4]).toBe(403)
+  })
+
+  it('if the policies say another company (or none), nothing is served', async () => {
+    const f = fakePool({ auth: live, tenant: null })
+    __setAgentPoolForTests(f.pool)
+    let ran = false
+    expect(await withAgent('t', 'leads:read', where, async () => { ran = true; return { status: 200, body: null } }, h => h)).toEqual({ kind: 'refused', reason: 'membership' })
+    expect(ran).toBe(false)
+    expect(f.log.map(q => q.text)).toContain('ROLLBACK')
+  })
+
+  it('a handler error rolls back, logs a 500, and returns the connection', async () => {
+    const f = fakePool({ auth: live, tenant: T, failOn: /-- explode/ })
+    __setAgentPoolForTests(f.pool)
+    const out = await withAgent('t', 'leads:read', where, async tx => { await tx.query('select 1 -- explode'); return { status: 200, body: null } }, h => h)
+    expect(out.kind).toBe('error')
+    const texts = f.log.map(q => q.text)
+    expect(texts).toContain('ROLLBACK')
+    expect(texts).not.toContain('COMMIT')
+    expect(f.log[f.log.length - 1].values?.[4]).toBe(500)
+  })
+
+  it('maps refusals to HTTP statuses', () => {
+    expect(statusFor('expired')).toBe(401)
+    expect(statusFor('missing_scope')).toBe(403)
+    expect(statusFor('agents_disabled')).toBe(403)
+    expect(statusFor('rate_limited')).toBe(429)
+    expect(statusFor('not_configured')).toBe(503)
+  })
+
+  it('with no AGENT_API_DATABASE_URL the API says it is not set up', async () => {
+    const saved = process.env.AGENT_API_DATABASE_URL
+    delete process.env.AGENT_API_DATABASE_URL
+    expect(await withAgent('t', 'leads:read', where, async () => ({ status: 200, body: null }), h => h)).toEqual({ kind: 'refused', reason: 'not_configured' })
+    if (saved !== undefined) process.env.AGENT_API_DATABASE_URL = saved
+  })
+})
+
+describe('Settings › Agents', () => {
+  it('two agents per company (D7)', () => expect(MAX_AGENTS_PER_COMPANY).toBe(2))
+
+  it('validateCreate: needs a name and grantable permissions; a preset fills them', () => {
+    expect(validateCreate({ name: '', scopes: ['leads:read'] }).ok).toBe(false)
+    expect(validateCreate({ name: 'CX', scopes: ['quotes:write'] }).ok).toBe(false)
+    expect(validateCreate({ name: ' CX ', preset: 'tour_operations' })).toEqual({
+      ok: true, value: { name: 'CX', description: null, preset: 'tour_operations', scopes: ['bookings:read', 'events:read'] },
+    })
+  })
+
+  it('the Team screens cannot turn a person into an agent or touch an agent', () => {
+    const base = { callerId: 'a', callerRole: 'owner', targetId: 'b' }
+    expect(checkRoleChange({ ...base, targetRole: 'member', newRole: 'agent' }).ok).toBe(false)
+    expect(checkRoleChange({ ...base, targetRole: 'agent', newRole: 'member' }).ok).toBe(false)
+    expect(checkActiveChange({ ...base, targetRole: 'agent' }).ok).toBe(false)
+    expect(checkRoleChange({ ...base, targetRole: 'member', newRole: 'viewer' }).ok).toBe(true)
+  })
+
+  it('agents never count toward people seats', async () => {
+    const { countStructural } = await import('@/lib/usage-limits')
+    const calls: Array<[string, unknown[]]> = []
+    const chain: Record<string, unknown> = {}
+    for (const m of ['select', 'eq', 'neq', 'in']) chain[m] = (...a: unknown[]) => { calls.push([m, a]); return chain }
+    chain.then = (resolve: (v: unknown) => unknown) => resolve({ count: 3, error: null })
+    await countStructural({ from: () => chain }, 'T', 'seats')
+    expect(calls).toContainEqual(['neq', ['role', 'agent']])
+  })
+
+  it('the app refuses an agent a browser session', () => {
+    const src = fs.readFileSync(path.join(root, 'lib/supabase-server.ts'), 'utf8')
+    expect(src).toMatch(/role === 'agent'\)\s*\{\s*return \{ error: 'Agents use \/api\/v1', status: 403/)
+  })
+})

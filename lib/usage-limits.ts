@@ -198,6 +198,9 @@ export async function countStructural(
       .eq('tenant_id', tenantId)
 
     if (source.statuses) query = query.in('status', source.statuses)
+    // AI agent seats never use a people seat (D7: 2 free per company, capped
+    // by the Agents API itself — lib/agents/limits.ts).
+    if (metric === 'seats') query = query.neq('role', 'agent')
 
     const { count, error } = await query
     if (error) return { count: null, reason: 'query_error' }

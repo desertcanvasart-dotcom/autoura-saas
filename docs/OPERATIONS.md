@@ -188,6 +188,35 @@ COMMIT;
 
 `SET LOCAL` ends with the transaction, so normal writes are never silenced.
 
+### AI agent seats (/api/v1)
+
+A company's own AI agent can have a seat (Settings › AI agents, migration 479,
+`docs/integrations/AGENT-API.md`). Agent calls never use the service role:
+the web service connects as the database login role `autoura_agent_api`,
+which can only switch to `authenticated`, so row-level security applies to
+every call. Setting it up, once per environment:
+
+1. Apply migration 479. It creates the role **without a password**.
+2. Give it one (never commit it):
+
+   ```sql
+   ALTER ROLE autoura_agent_api PASSWORD '<a long random string>';
+   ```
+
+3. On the web service only, set `AGENT_API_DATABASE_URL` to the pooler in
+   transaction mode:
+   `postgresql://autoura_agent_api.<project-ref>:<password>@<pooler-host>:6543/postgres`.
+4. Switch agents on for a company (pilot: Travel2Egypt):
+
+   ```sql
+   UPDATE tenants SET agents_enabled = true WHERE id = '<company id>';
+   ```
+
+Until step 3, `/api/v1` answers 503; until step 4, that company's Settings ›
+AI agents page says agents aren't switched on. To switch every agent of a
+company off at once, set `agents_enabled = false`. To rotate the database
+password, run step 2 again and update the variable.
+
 ## When something goes wrong
 
 Run the doctor. It talks to Postgres directly and reads the migration files off
