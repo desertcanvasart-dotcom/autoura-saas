@@ -1,0 +1,210 @@
+import Link from 'next/link'
+import { ChevronRight } from 'lucide-react'
+import { ScreenshotPlaceholder, Tip } from '../layout'
+import { DocPager } from '../pager'
+import { docMetadata } from '../seo'
+
+export const metadata = docMetadata('/docs/ai-agents')
+
+const th = 'text-left px-4 py-3 font-semibold text-gray-900 border-b border-gray-200'
+const td = 'px-4 py-2.5 align-top'
+
+export default function AiAgentsPage() {
+  return (
+    <div>
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-2 text-sm text-gray-500 mb-6">
+        <Link href="/docs" className="hover:text-primary-600 transition-colors">Docs</Link>
+        <ChevronRight className="w-4 h-4" />
+        <span className="text-gray-900 font-medium">AI Agents &amp; Webhooks</span>
+      </nav>
+
+      <h1 className="text-3xl font-bold text-gray-900 mb-4">AI Agents &amp; Webhooks</h1>
+      <p className="text-gray-600 mb-4">
+        Two ways to connect your own systems to Autoura:
+      </p>
+      <ul className="list-disc list-inside space-y-2 text-gray-700 mb-8">
+        <li><strong>AI agents</strong> &mdash; give your own AI agent (or any program you run) a seat in your company. It reads your leads, quotes, bookings and messages through the Autoura API and, with the permissions you choose, adds leads and notes, drafts replies, moves bookings on and records payments. A person still sends every message.</li>
+        <li><strong>Webhooks</strong> &mdash; Autoura tells your system the moment something happens: a new lead, an accepted quote, a confirmed booking, a payment.</li>
+      </ul>
+      <p className="text-gray-600 mb-8">
+        Both are in <strong>Settings &rsaquo; Messaging</strong>, for admins. AI agents are switched on for each company by the Autoura team; ask us if the page says they are not on yet.
+      </p>
+
+      {/* Adding an agent */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Adding an Agent</h2>
+        <ol className="list-decimal list-inside space-y-2 text-gray-700">
+          <li>Open <strong>Settings &rsaquo; Messaging &rsaquo; AI agents</strong> and click <strong>Add agent</strong>.</li>
+          <li>Give it a <strong>Name</strong> (it is shown on everything the agent does) and, if you like, <strong>What it does</strong>.</li>
+          <li>Pick a ready-made set under <strong>Start from a ready-made set</strong>, or tick the <strong>Permissions</strong> one by one.</li>
+          <li>Click <strong>Add agent</strong>. Its token is shown once: <strong>Copy</strong> it into your agent now. It will not be shown again.</li>
+        </ol>
+        <p className="text-gray-600 mt-3">
+          Your agent sends the token with every call, as <code>Authorization: Bearer aut_agent_…</code>. A token lasts <strong>90 days</strong>; make a new one with <strong>New token</strong> before then. A new token keeps the agent&apos;s permissions.
+        </p>
+        <p className="text-gray-600 mt-3">
+          Each company has <strong>two agents, free</strong>. They do not use your plan&apos;s user seats, they never appear in Team &amp; roles, and they cannot sign in to the app. They work only through the API, and only for your company.
+        </p>
+        <ScreenshotPlaceholder caption="Settings › AI agents: the Add agent form with its Name, the ready-made sets and the permission list" />
+      </section>
+
+      {/* Ready-made sets */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">The Ready-made Sets</h2>
+        <div className="overflow-x-auto mb-4">
+          <table className="w-full text-sm border border-gray-200 rounded-lg overflow-hidden">
+            <thead className="bg-gray-50">
+              <tr><th className={th}>Set</th><th className={th}>What the agent does</th></tr>
+            </thead>
+            <tbody className="text-gray-700">
+              <tr className="border-b border-gray-100">
+                <td className={`${td} font-medium whitespace-nowrap`}>Customer Experience</td>
+                <td className={td}>Follows leads, quotes and conversations; adds leads and notes; drafts replies for a person to send. Sees selling prices, never costs.</td>
+              </tr>
+              <tr className="border-b border-gray-100 bg-gray-50/50">
+                <td className={`${td} font-medium whitespace-nowrap`}>Tour Operations</td>
+                <td className={td}>Follows bookings and moves their service lines on &mdash; requested, accepted, done &mdash; as an operator would.</td>
+              </tr>
+              <tr>
+                <td className={`${td} font-medium whitespace-nowrap`}>Finance (read)</td>
+                <td className={td}>Reads bookings, payments, each trip&apos;s profit and loss, what you owe suppliers, and costs and margins. Changes nothing.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="text-gray-600">
+          A set is only a starting point: untick what the agent does not need. Give each agent the fewest permissions that do its job.
+        </p>
+      </section>
+
+      {/* Permissions */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Permissions</h2>
+        <h3 className="text-lg font-medium text-gray-900 mb-3">Reading</h3>
+        <ul className="list-disc list-inside space-y-2 text-gray-700">
+          <li><strong>Read leads</strong> &mdash; name, stage, source and dates, without contact details. <strong>Read clients</strong> adds email, phone and WhatsApp.</li>
+          <li><strong>Read quotes</strong>, <strong>Read bookings</strong> and <strong>Read payments</strong> &mdash; status, dates, travellers, amounts paid and due, at selling prices.</li>
+          <li><strong>See costs and margins</strong> &mdash; adds net cost, margin and the cost breakdown to quotes and bookings. Off in every set except Finance.</li>
+          <li><strong>Read tours and sell prices</strong> &mdash; your tours with their approved public prices, scheduled departures and the extras catalogue.</li>
+          <li><strong>Read finance</strong> &mdash; each trip&apos;s profit and loss and your supplier payables, the same figures as the app&apos;s own reports.</li>
+          <li><strong>Read messages</strong> &mdash; WhatsApp and email conversations and their messages.</li>
+          <li><strong>Read events</strong> &mdash; catch up on what happened since the agent last looked: the same events webhooks send.</li>
+        </ul>
+
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Changing</h3>
+        <div className="overflow-x-auto mb-4">
+          <table className="w-full text-sm border border-gray-200 rounded-lg overflow-hidden">
+            <thead className="bg-gray-50">
+              <tr><th className={th}>Permission</th><th className={th}>What the agent may do</th></tr>
+            </thead>
+            <tbody className="text-gray-700">
+              <tr className="border-b border-gray-100">
+                <td className={`${td} font-medium whitespace-nowrap`}>Draft replies</td>
+                <td className={td}>Put a reply in the Copilot queue. A person approves, edits or rejects it, and sends it (see below).</td>
+              </tr>
+              <tr className="border-b border-gray-100 bg-gray-50/50">
+                <td className={`${td} font-medium whitespace-nowrap`}>Change leads</td>
+                <td className={td}>Create a lead, add an internal note to any client, and move a client between Lead, Active and Inactive &mdash; never to or from Blocked. A lead whose email or phone already belongs to a client is refused, and the agent is told which client it is.</td>
+              </tr>
+              <tr className="border-b border-gray-100">
+                <td className={`${td} font-medium whitespace-nowrap`}>Edit client details</td>
+                <td className={td}>Contact details and preferences only. Not notes, passports, dates of birth, VIP status or consent.</td>
+              </tr>
+              <tr className="border-b border-gray-100 bg-gray-50/50">
+                <td className={`${td} font-medium whitespace-nowrap`}>Close quotes</td>
+                <td className={td}>Mark a quote expired or rejected. Sending and accepting a quote stay with people.</td>
+              </tr>
+              <tr className="border-b border-gray-100">
+                <td className={`${td} font-medium whitespace-nowrap`}>Run operations</td>
+                <td className={td}>Move a booking&apos;s service lines on, following the same steps the app allows an operator.</td>
+              </tr>
+              <tr>
+                <td className={`${td} font-medium whitespace-nowrap`}>Record payments</td>
+                <td className={td}>Record a payment against a booking, in the booking&apos;s currency. A payment larger than the balance is refused, as it is for people.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="text-gray-600">
+          Permissions are fixed when you add the agent. To change them, remove the agent and add it again with the permissions you want.
+        </p>
+      </section>
+
+      {/* Drafts */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Agent Drafts in Copilot</h2>
+        <p className="text-gray-600 mb-3">
+          A reply drafted by an agent waits in the <Link href="/docs/copilot" className="text-primary-600 hover:underline">Copilot</Link> review queue, alongside Copilot&apos;s own drafts. It is headed <strong>Agent draft reply</strong> and carries a <strong>Drafted by &lt;agent name&gt;</strong> badge. Review it exactly as you would a Copilot draft: edit, <strong>Reject</strong>, <strong>Approve</strong> or <strong>Send</strong>.
+        </p>
+        <p className="text-gray-600">
+          The draft goes on the conversation&apos;s WhatsApp thread when it has one, otherwise on its email. The agent can only draft where the client has written to you.
+        </p>
+        <ScreenshotPlaceholder caption="The Copilot review panel with an agent's draft: the Agent draft reply heading and the Drafted by badge" />
+      </section>
+
+      {/* Safety */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">What Keeps It Safe</h2>
+        <ul className="list-disc list-inside space-y-2 text-gray-700">
+          <li><strong>It never sends and never deletes.</strong> No permission lets an agent message a client or delete anything.</li>
+          <li><strong>Only what you ticked.</strong> Every call is checked against the token&apos;s permissions, and the database itself refuses an agent&apos;s change unless that check passed. Recording a payment and moving service lines on are checked again as manager-level actions, as they are for people.</li>
+          <li><strong>Only your company.</strong> An agent cannot see or change another company&apos;s data.</li>
+          <li><strong>Everything is signed.</strong> Leads, notes and drafts an agent makes carry its name, and every call it makes &mdash; read or change &mdash; is listed under <strong>Activity</strong>, with the permission it used, the result and the records it touched. Activity is kept for 90 days.</li>
+          <li><strong>No double changes.</strong> Every change the agent asks for carries a unique key. If it retries after a timeout, it gets the first answer back and nothing happens twice.</li>
+          <li><strong>All or nothing.</strong> A change that is refused leaves nothing half-done.</li>
+          <li><strong>Limits.</strong> 120 calls a minute, and 300 changes an hour, per token.</li>
+        </ul>
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Stopping an Agent</h3>
+        <ul className="list-disc list-inside space-y-2 text-gray-700">
+          <li><strong>Revoke</strong> a token &mdash; that token stops working at once; the agent keeps its others</li>
+          <li><strong>Suspend</strong> &mdash; every token stops until you click <strong>Resume</strong></li>
+          <li><strong>Remove</strong> &mdash; the agent and its tokens are gone at once. What it created stays; its drafts keep its name</li>
+        </ul>
+      </section>
+
+      {/* Webhooks */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Webhooks</h2>
+        <p className="text-gray-600 mb-3">
+          <strong>Settings &rsaquo; Messaging &rsaquo; Webhooks</strong> (admins). Click <strong>Add endpoint</strong>, enter your system&apos;s address (https), and tick the events it wants:
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700">
+          <li><strong>Leads</strong> &mdash; New lead, Lead became a customer</li>
+          <li><strong>Quotes</strong> &mdash; Quote sent, accepted, rejected or expired</li>
+          <li><strong>Bookings</strong> &mdash; Booking created, confirmed or cancelled</li>
+          <li><strong>Payments</strong> &mdash; Payment recorded, Invoice paid</li>
+          <li><strong>Trips</strong> &mdash; Shared trip opened (a client opened the trip link you sent)</li>
+        </ul>
+        <p className="text-gray-600 mt-3">
+          Each event reaches your address within a few seconds as a signed <code>POST</code> carrying ids and status only &mdash; never client details. Your system reads the details through the API with an agent token. The signing secret is shown once when you add the endpoint; your system uses it to check the <code>X-Autoura-Signature</code> header.
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mt-3">
+          <li><strong>Send test event</strong> &mdash; checks the address now and shows the answer and how long it took</li>
+          <li><strong>Deliveries</strong> &mdash; each event, its attempts and result; a failed one is tried again for about two days, and <strong>Resend</strong> sends it again by hand</li>
+          <li><strong>Pause</strong> / <strong>Resume</strong> &mdash; events wait while paused and are sent when you resume</li>
+          <li><strong>Switched off &mdash; failing</strong> &mdash; an address that keeps failing is switched off; fix it and click <strong>Turn back on</strong></li>
+          <li><strong>Rotate secret</strong> &mdash; a new secret, with the old one still accepted for 24 hours</li>
+        </ul>
+        <ScreenshotPlaceholder caption="Settings › Webhooks: an endpoint with its events, the Send test event button and its recent deliveries" />
+      </section>
+
+      {/* Developers */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">For Whoever Builds the Agent</h2>
+        <ul className="list-disc list-inside space-y-2 text-gray-700">
+          <li>The API is at <code>/api/v1</code> on your Autoura address. <code>GET /api/v1/me</code> answers with the agent&apos;s company and permissions &mdash; a good first call.</li>
+          <li>Lists come in pages of up to 100, newest first, with a cursor for the next page.</li>
+          <li>Every change is a <code>POST</code> or <code>PATCH</code> with a JSON body and an <code>Idempotency-Key</code> header, unique for each change you mean to make. Send the same key again and you get the first answer, marked <code>Idempotent-Replayed: true</code>.</li>
+          <li>A refusal says why, with a code: <code>missing_scope</code> (the permission was not given), <code>not_found</code>, <code>invalid</code>, <code>already_a_client</code>, <code>rate_limited</code>, <code>write_limited</code> and so on.</li>
+          <li>The full reference &mdash; every endpoint, field and answer &mdash; is available from the Autoura team.</li>
+        </ul>
+        <Tip>
+          Start an agent with read permissions only and watch its <strong>Activity</strong> for a few days. When it reads what you expect, add a second agent with the change permissions it needs, then remove the first.
+        </Tip>
+      </section>
+
+      <DocPager href="/docs/ai-agents" />
+    </div>
+  )
+}

@@ -57,7 +57,7 @@ export default function TeamSettingsPage() {
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Messaging</td>
-                <td className="px-4 py-2.5">Message templates &middot; WhatsApp (admins)</td>
+                <td className="px-4 py-2.5">Message templates &middot; WhatsApp (admins) &middot; Webhooks (admins) &middot; AI agents (admins)</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Content &amp; AI</td>
@@ -205,6 +205,11 @@ export default function TeamSettingsPage() {
         <p className="text-gray-600 mb-4">
           (Messaging.) WhatsApp runs on Autoura&rsquo;s WhatsApp account; your number is connected by the Autoura support team, not entered here. The page shows whether it is set up, sends a test message, and holds the same AI auto-reply switch.
           <strong> Blocked numbers</strong> lists the numbers your company has blocked, with when, why, how many messages were ignored and the last one&apos;s time. You can block a number by typing it, or unblock one. Owners, admins and managers can change the list. Staff can only see it.
+        </p>
+
+        <h3 className="text-lg font-medium text-gray-900 mb-3">Webhooks and AI agents</h3>
+        <p className="text-gray-600 mb-4">
+          (Messaging, admins.) <strong>Webhooks</strong> tell your own systems when a lead, quote, booking or payment changes. <strong>AI agents</strong> give your own AI agent a seat with the permissions you choose: two per company, free, outside your plan&apos;s user seats. See <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI Agents &amp; Webhooks</Link>.
         </p>
 
         <h3 className="text-lg font-medium text-gray-900 mb-3">Capacity calendar</h3>

@@ -60,6 +60,9 @@ export default function CopilotPage() {
           <li><strong>Approve &amp; hand off</strong> (email) &mdash; Email drafts are sent from the Inbox&apos;s <strong>All</strong> tab, so the reply stays in the email thread: click <strong>Open conversation</strong>, and the reply box is already filled in with the approved draft and its subject. Check it and send.</li>
         </ul>
         <p className="text-gray-600 mt-3">
+          A draft written by one of your own <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI agents</Link> waits in the same queue, headed <strong>Agent draft reply</strong> with a <strong>Drafted by &lt;agent name&gt;</strong> badge. It has the same actions; an agent never sends a reply itself.
+        </p>
+        <p className="text-gray-600 mt-3">
           A conversation with no draft says <em>&ldquo;No AI draft yet for this thread.&rdquo;</em> Drafts are written in advance only when <strong>Proactive draft pre-generation</strong> is on (Copilot settings); otherwise ask for one with <strong>Suggest Reply</strong> on the Inbox&apos;s WhatsApp or All tab.
         </p>
         <ScreenshotPlaceholder caption="Review panel showing the customer message, expanded context card with client details, an editable AI draft with confidence badge, and the Reject / Regenerate / Approve / Send actions" />
