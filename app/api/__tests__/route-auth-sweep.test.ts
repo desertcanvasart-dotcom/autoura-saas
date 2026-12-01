@@ -56,6 +56,9 @@ const SELF_AUTH_PROOF: Record<string, string[] | null> = {
   // Agencies' developers → the data feed; the site's feed key, checked by
   // feedSite (app/api/publish/feed/v1/_auth.ts → lib/publish/feed.ts).
   '/api/publish/feed/': ['feedSite'],
+  // AI agents (479): every handler is built by v1(scope, …), which reads the
+  // agent bearer token and runs the query as the agent (lib/agents/http.ts).
+  '/api/v1/': ["from '@/lib/agents/http'"],
   '/api/auth/': null, // OAuth callbacks / pre-session by nature (state verified in-handler)
   '/api/cron/': ['CRON_SECRET'],
   '/api/version': null, // sha + uptime only, public by design

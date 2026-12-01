@@ -44,6 +44,7 @@ export const SELF_AUTH_API_PREFIXES = [
   '/api/integrations/',     // server-to-server feeds; verifies SAWA_SYNC_SECRET inside the handler
   '/api/publish/internal/', // the Publish site renderer → us; verifies PUBLISH_INTERNAL_SECRET inside the handler
   '/api/publish/feed/',     // agencies' developers → us; verifies the site's feed key (hash) inside the handler
+  '/api/v1/',               // a company's AI agents: agent bearer token checked by every handler (lib/agents/http.ts, 479)
   '/api/auth/',             // login / signup / OAuth callbacks (no session yet)
   '/api/cron/',             // cron-job-only, verifies CRON_SECRET inside the handler
   '/api/version',           // deploy-verification probe: public by design, sha+uptime only
