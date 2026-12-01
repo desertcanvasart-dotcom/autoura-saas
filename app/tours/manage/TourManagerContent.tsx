@@ -60,7 +60,7 @@ import { suggestTourType, durationForType, isSingleDayType } from '@/lib/tours/t
 import { namesSeveralPlaces, severalPlacesReason } from '@/lib/tours/day-city'
 import { applyDayForm, wordedAttractions } from '@/lib/tours/day-edit'
 import { legRoute, legAssistance, arrivalDayIndex, routeAirportCode, sanitizeLegAssist, type LegAssist } from '@/lib/pricing/flight-leg'
-import { sanitizeTransportLines, isIntercityType, type TransportLine } from '@/lib/pricing/transport-lines'
+import { sanitizeTransportLines, isIntercityType, withSightseeingLength, type TransportLine } from '@/lib/pricing/transport-lines'
 import { sightseeingStatement, isDayTourProgramme, dayTourNamesNoAttractions, SIGHTSEEING_NOT_STATED, SIGHTSEEING_HOW_TO_STATE, DAY_TOUR_NO_ATTRACTIONS } from '@/lib/tours/day-sightseeing'
 import { useSubmitGuard } from '@/app/hooks/useSubmitGuard'
 
@@ -910,7 +910,12 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
           <label className="block text-xs font-medium text-gray-600 mb-1">Sightseeing length</label>
           <select
             value={dayLength}
-            onChange={(e) => setDayLength(e.target.value as typeof dayLength)}
+            onChange={(e) => {
+              const length = e.target.value as typeof dayLength
+              setDayLength(length)
+              // A car line set by hand follows the length: it IS the route priced.
+              setDayTransportLines(prev => (prev ? withSightseeingLength(prev, length) : prev))
+            }}
             className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white"
           >
             <option value="">Full day (8 hours) — the default</option>
@@ -919,7 +924,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             <option value="long_day_tour">Long day (12 hours)</option>
           </select>
           <p className="text-xs text-gray-500 mt-1">
-            The transport for the day is priced from the matching route.
+            The transport for the day is priced from the matching route. A sightseeing car line set by hand below follows this length.
           </p>
         </div>
 
@@ -1278,11 +1283,21 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs text-gray-500">Travel:</span>
-            {([['', 'Road'], ['flight', 'Flight'], ['train', 'Day train'], ['sleeping_train', 'Sleeping train']] as const).map(([value, label]) => (
+            {([['', 'Road (no ticket)'], ['flight', 'Flight'], ['train', 'Day train'], ['sleeping_train', 'Sleeping train']] as const).map(([value, label]) => (
               <button
                 key={label}
                 type="button"
-                onClick={() => { setDayTransportType(value as typeof dayTransportType); setDayTransportRateId(''); if (!value) { setDayLegFrom(''); setDayLegTo('') } if (value !== 'flight') setDayLegAssist({}) }}
+                // Pressing the chosen ticket again takes it off (back to road):
+                // a flight could only be removed by picking another mode.
+                aria-pressed={dayTransportType === value}
+                onClick={() => {
+                  const next = value !== '' && dayTransportType === value ? '' : value
+                  setDayTransportType(next as typeof dayTransportType)
+                  setDayTransportRateId('')
+                  if (!next) { setDayLegFrom(''); setDayLegTo('') }
+                  // Assistance belongs to a flight leg: no flight, no assistance.
+                  if (next !== 'flight') setDayLegAssist({})
+                }}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
                   dayTransportType === value
                     ? 'bg-primary-600 text-white border-green-600'

@@ -11824,6 +11824,7 @@ export interface Database {
           conversion_buffer_percent: number
           currencies_in_use: string[] | null
           agents_enabled: boolean
+          public_rate_excludes_flights: boolean
         }
         Insert: {
           id?: string
@@ -11872,6 +11873,7 @@ export interface Database {
           conversion_buffer_percent?: number
           currencies_in_use?: string[] | null
           agents_enabled?: boolean
+          public_rate_excludes_flights?: boolean
         }
         Update: {
           id?: string
@@ -11920,6 +11922,7 @@ export interface Database {
           conversion_buffer_percent?: number
           currencies_in_use?: string[] | null
           agents_enabled?: boolean
+          public_rate_excludes_flights?: boolean
         }
         Relationships: []
       }
