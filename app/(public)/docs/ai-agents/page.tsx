@@ -159,7 +159,7 @@ export default function AiAgentsPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Revoke</strong> a token &mdash; that token stops working at once; the agent keeps its others</li>
           <li><strong>Suspend</strong> &mdash; every token stops until you click <strong>Resume</strong></li>
-          <li><strong>Remove</strong> &mdash; the agent and its tokens are gone at once. What it created stays; its drafts keep its name</li>
+          <li><strong>Remove</strong> &mdash; the agent and its tokens are gone at once. What it created stays, and its notes and drafts keep its name</li>
         </ul>
       </section>
 
