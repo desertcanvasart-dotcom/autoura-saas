@@ -119,6 +119,27 @@ export const V1_RESOURCES = {
     computed: { payment_kind: `'invoice'` },
     filters: ['invoice_id'],
   },
+  // ---------- messages:read ----------
+  conversations: {
+    name: 'conversations', table: 'unified_conversations', scope: 'messages:read',
+    columns: [
+      'id', 'client_id', 'contact_name', 'contact_email', 'contact_phone', 'whatsapp_conversation_id', 'total_messages',
+      'unread_messages', 'last_message_at', 'last_message_preview', 'last_message_channel', 'status',
+      'last_inbound_at', 'last_outbound_at', 'awaiting_reply_since', 'created_at', 'updated_at',
+    ],
+    filters: ['status', 'client_id'],
+  },
+  // ---------- bookings:read: a booking's service lines ----------
+  'booking-services': {
+    name: 'bookings/<id>/services', table: 'booking_supplier_status', scope: 'bookings:read',
+    columns: [
+      'id', 'booking_id', 'supplier_type', 'supplier_name', 'service_description', 'service_date', 'service_time',
+      'pickup_location', 'dropoff_location', 'pax', 'status', 'confirmation_number', 'resource_kind', 'reply_deadline',
+      'requested_at', 'assigned_at', 'confirmed_at', 'created_at', 'updated_at',
+    ],
+    costColumns: ['quoted_cost', 'confirmed_cost', 'cost_currency'],
+    filters: ['booking_id', 'status'],
+  },
   // ---------- rates:read — what the company sells, at sell prices ----------
   'rates-tours': {
     name: 'rates/tours', table: 'tour_templates', scope: 'rates:read',

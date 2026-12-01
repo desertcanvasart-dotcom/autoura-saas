@@ -152,7 +152,8 @@ export default function AgentsPage() {
           <h1 className="text-2xl font-semibold text-gray-900 flex items-center gap-2"><Bot className="w-6 h-6" /> AI agents</h1>
           <p className="text-sm text-gray-600 mt-1 max-w-2xl">
             Give your own AI agent a seat. It gets a token with the permissions you choose and reads your leads, quotes, bookings and
-            payments through <code>/api/v1</code>, only for your company, and can change nothing. Every call it makes is logged here.
+            payments through <code>/api/v1</code>, only for your company. With write permissions it can add leads and notes, draft
+            replies for you to approve, and move bookings on, but it never deletes anything or sends a message itself. Every call it makes is logged here.
             Up to {maxAgents} agents, free, and they don&apos;t use your plan&apos;s user seats.
           </p>
         </div>
@@ -230,7 +231,10 @@ export default function AgentsPage() {
                 </label>
               ))}
             </div>
-            <p className="text-xs text-gray-500">Agents can only read for now. Changing records and drafting replies come later.</p>
+            <p className="text-xs text-gray-500">
+              Permissions that change data are marked by their wording (change, edit, close, record, run, draft). Every change is
+              stamped with this agent and logged; an agent never deletes anything or sends to a customer.
+            </p>
           </div>
           <div className="flex justify-end gap-2">
             <button className={smallBtn} onClick={() => setAdding(false)}>Cancel</button>

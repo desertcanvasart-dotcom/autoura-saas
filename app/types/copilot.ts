@@ -39,6 +39,9 @@ export interface CopilotDraft {
   sent_at: string | null
   send_error: string | null
   created_at: string
+  /** Set when the company's own AI agent wrote it through /api/v1 (migration 481). */
+  agent_id?: string | null
+  agent_name?: string | null
 }
 
 export interface CopilotThreadSummary {
