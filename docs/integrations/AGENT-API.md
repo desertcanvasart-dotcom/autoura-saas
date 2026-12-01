@@ -1,4 +1,4 @@
-# Autoura agent API (`/api/v1`) — read-only, version 1
+# Autoura agent API (`/api/v1`) — version 1
 
 For the developers of a company's own AI agent ("My Company"). The design is in [`PLAN.md`](PLAN.md), Part B; this page is the reference.
 
@@ -22,7 +22,7 @@ Authorization: Bearer aut_agent_…
 ```
 
 - Everything is scoped to the agent's own company. An id from another company answers `404`, exactly as a missing id does.
-- Version 1 is **read-only**. Nothing here changes data.
+- **Reads** use `GET`. **Writes** use `POST` or `PATCH`, and each needs its own write permission (see [Writes](#writes)). Nothing in the API deletes anything or sends a message to a customer.
 - Limit: 120 calls a minute per token. Over that you get `429` with `Retry-After: 60`.
 - Every answer carries `X-Request-Id`; quote it when reporting a problem.
 
@@ -45,6 +45,10 @@ Authorization: Bearer aut_agent_…
 | 400 | `bad_id`, `bad_filter`, `bad_cursor`, `bad_type`, `bad_kind`, `bad_after`, `bad_types` | A parameter is malformed. |
 | 404 | `not_found` | No such record in this company. |
 | 429 | `rate_limited` | Slow down. |
+| 429 | `write_limited` | This token used its 300 writes for the hour (`Retry-After: 3600`). |
+| 400 | `missing_idempotency_key`, `bad_json`, `unknown_field`, `invalid` | A write is missing its key, isn't a JSON object, sets a field an agent can't set, or has a bad value. |
+| 409 | `idempotency_key_reused`, `already_a_client`, `not_allowed`, `blocked`, `conflict`, `nothing_to_reply_to` | The write can't be made as asked; the message says why. |
+| 413 | `too_large` | A write body is over 64 KB. |
 | 503 | `not_configured` | The API isn't switched on for this server yet. |
 
 ### Lists
@@ -80,6 +84,30 @@ Newest first. `?limit=` from 1 to 100 (default 25). Pass the `next_cursor` you w
 
 **Never returned:** passport details, dates of birth, internal notes, bank details, transaction references.
 
+| `GET /api/v1/conversations`, `/conversations/<id>` | `messages:read` | `status`, `client_id` | Inbox conversations (WhatsApp and email together). |
+| `GET /api/v1/conversations/<id>/messages?before=&limit=` | `messages:read` | | The conversation's messages, newest first: channel, direction, text, subject, sent time. Never media paths, BCC lists or Twilio metadata. |
+| `GET /api/v1/bookings/<id>/services` | `bookings:read` | `status` | The booking's service lines and their status (costs only with `rates:cost:read`). |
+
+## Writes
+
+Every write:
+- needs an **`Idempotency-Key`** header (1 to 200 characters), unique per change you mean to make. Retrying with the same key and the same body returns the first answer, marked `Idempotent-Replayed: true`, and changes nothing again. The same key with a different body is refused with `409 idempotency_key_reused`. Keys are kept for 24 hours.
+- takes a JSON object body (up to 64 KB). A field an agent may not set is refused (`400 unknown_field`), never ignored.
+- runs as one transaction. If it's refused, nothing it touched is kept.
+- is **stamped with the agent** (who created the client, wrote the note, moved the service line, recorded the payment) and listed in its Activity.
+- counts toward **300 writes per token per hour**.
+
+| Call | Permission | Body | Notes |
+|---|---|---|---|
+| `POST /api/v1/conversations/<id>/drafts` | `messages:draft` | `body` (text, up to 4000 characters), `subject` (email only, optional) | The reply goes into the **Copilot queue**, labelled *Drafted by &lt;agent&gt;*. A person approves, edits or rejects it, and sends it. The agent never sends. It answers the conversation's latest inbound message, on WhatsApp if the conversation has WhatsApp, else by email. |
+| `POST /api/v1/leads` | `leads:write` | `first_name` (required), `last_name`, `email`, `phone`, `whatsapp`, `nationality`, `preferred_language`, `lead_source`, … , `note` | A new lead. If the email, phone or WhatsApp number is already a client, the answer is `409 already_a_client` with that `client_id`. `note` becomes an internal note. |
+| `POST /api/v1/leads/<id>/notes` | `leads:write` | `note`, `note_type` (`general`, `call`, `email`, `meeting`, `complaint`, `praise`) | An internal note on any client. |
+| `POST /api/v1/leads/<id>/stage` | `leads:write` | `stage`: `lead`, `active` or `inactive` | Never to `blocked`, and never out of it. |
+| `PATCH /api/v1/clients/<id>` | `clients:write` | contact details and preferences only | Not notes, passport details, birth dates, VIP status or consent. |
+| `POST /api/v1/quotes/<id>/status` | `quotes:write` | `status`: `expired` (from draft, sent or viewed) or `rejected` (from sent or viewed) | A quote becomes *sent* only by sending it, and *accepted* only by the customer or a person. |
+| `POST /api/v1/bookings/<booking>/services/<service>/transition` | `operations:write` | `to` (e.g. `requested`, `accepted`, `done`, `cancelled`), `note` | The app's own rules decide which moves are allowed (`409 conflict` otherwise). The supplier cost follows as it does for people. |
+| `POST /api/v1/bookings/<id>/payments` | `payments:write` | `amount` (in the booking's currency), `payment_type` (`deposit`, `installment`, `balance`, `full_payment`, `refund`, `penalty`), `payment_method`, `payment_date`, `reference`, `notes` | Recorded by the same function the app uses. The booking's paid, balance and status update. Overpaying is refused (`409`). |
+
 ## Events
 
 Webhooks (Settings › Webhooks) push events to you. `GET /api/v1/events` is the same events, pulled, for catching up after downtime or for agents that can't take webhooks:
@@ -97,4 +125,4 @@ A company's events are recorded only while it has a webhook endpoint **or** a li
 
 1. A webhook (or `/events`) says `quote.accepted` with `data.quote_id`.
 2. `GET /api/v1/quotes/<quote_id>` with the agent's token for the current state.
-3. Act on it in your own system. Writing back to Autoura (drafting a reply, moving a lead on) comes in version 2.
+3. Act on it, in your own system or back in Autoura: draft a reply for a person to send, add a note, or move the lead on. Use a fresh `Idempotency-Key` for each change, and reuse it when you retry that change.

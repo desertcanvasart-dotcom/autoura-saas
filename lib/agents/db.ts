@@ -22,20 +22,32 @@ import { Pool, type PoolClient } from 'pg'
 import type { AgentScope } from './scopes'
 
 export const RATE_PER_MINUTE = 120
+/** Writes per token per hour (Phase 3). Refused writes count too. */
+export const WRITES_PER_HOUR = 300
+
+/** Writes a person needs a manager for: the transaction also gets agent_manage. */
+export const MANAGE_SCOPES: readonly AgentScope[] = ['payments:write', 'operations:write']
+
+/** A write's idempotency key and the hash of what it asked for. */
+export interface WriteKey { key: string; hash: string }
 
 export interface AgentContext {
   tokenId: string
   tenantId: string
   agentId: string
+  /** The agent's name, as Settings › AI agents shows it. */
+  agentName: string
   scopes: AgentScope[]
 }
 
 export type AuthFailure = 'missing_token' | 'unknown_token' | 'revoked' | 'expired' | 'agent_suspended'
-  | 'agents_disabled' | 'rate_limited' | 'missing_scope' | 'not_configured' | 'membership'
+  | 'agents_disabled' | 'rate_limited' | 'write_limited' | 'missing_scope' | 'not_configured' | 'membership'
 
 export interface HandlerResult {
   status: number
   body: unknown
+  /** A stored answer to an earlier request with the same Idempotency-Key. */
+  replayed?: boolean
   /** Ids the call returned or touched, for the activity log. */
   recordIds?: string[]
 }
@@ -91,6 +103,8 @@ export async function withAgent(
   where: { method: string; route: string },
   fn: (tx: PoolClient, ctx: AgentContext) => Promise<HandlerResult>,
   hashOf: (t: string) => string,
+  /** Set for a write (Phase 3): the transaction may write, and the key makes a retry safe. */
+  write: WriteKey | null = null,
 ): Promise<AgentOutcome> {
   if (!token) return { kind: 'refused', reason: 'missing_token' }
   const p = agentPool()
@@ -100,8 +114,8 @@ export async function withAgent(
   const client = await p.connect()
   let broken = false
   try {
-    const auth = (await client.query<{ ok: boolean; reason: string | null; token_id: string | null; tenant_id: string | null; agent_id: string | null; scopes: string[] | null }>(
-      'select * from agent_authenticate($1, $2)', [hashOf(token), RATE_PER_MINUTE],
+    const auth = (await client.query<{ ok: boolean; reason: string | null; token_id: string | null; tenant_id: string | null; agent_id: string | null; scopes: string[] | null; agent_name: string | null }>(
+      'select * from agent_authenticate($1, $2, $3, $4)', [hashOf(token), RATE_PER_MINUTE, write !== null, WRITES_PER_HOUR],
     )).rows[0]
 
     if (!auth?.ok) {
@@ -109,7 +123,7 @@ export async function withAgent(
       if (auth?.token_id) await record(client, auth.token_id, where.method, where.route, scope, statusFor(reason), undefined, Date.now() - started)
       return { kind: 'refused', reason }
     }
-    const ctx: AgentContext = { tokenId: auth.token_id!, tenantId: auth.tenant_id!, agentId: auth.agent_id!, scopes: (auth.scopes ?? []) as AgentScope[] }
+    const ctx: AgentContext = { tokenId: auth.token_id!, tenantId: auth.tenant_id!, agentId: auth.agent_id!, agentName: auth.agent_name ?? 'AI agent', scopes: (auth.scopes ?? []) as AgentScope[] }
 
     if (scope !== null && !ctx.scopes.includes(scope)) {
       await record(client, ctx.tokenId, where.method, where.route, scope, 403, undefined, Date.now() - started)
@@ -117,10 +131,17 @@ export async function withAgent(
     }
 
     let result: HandlerResult
-    await client.query('BEGIN READ ONLY')
+    // Reads can't write at all; a write may, and only what its scope allows
+    // (the database checks agent_write / agent_manage, migration 481).
+    await client.query(write ? 'BEGIN' : 'BEGIN READ ONLY')
     try {
       await client.query('SET LOCAL ROLE authenticated')
-      await client.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: ctx.agentId, role: 'authenticated' })])
+      const claims: Record<string, unknown> = { sub: ctx.agentId, role: 'authenticated', agent_scopes: ctx.scopes }
+      if (write) {
+        claims.agent_write = true
+        if (scope !== null && MANAGE_SCOPES.includes(scope)) claims.agent_manage = true
+      }
+      await client.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)])
       // The policies' own answer must be this token's company — otherwise the
       // membership is gone or points elsewhere, and nothing is served.
       const who = (await client.query<{ t: string | null }>('select get_user_tenant_id() as t')).rows[0]
@@ -129,7 +150,35 @@ export async function withAgent(
         await record(client, ctx.tokenId, where.method, where.route, scope, 403, undefined, Date.now() - started)
         return { kind: 'refused', reason: 'membership' }
       }
+
+      if (write) {
+        // Claimed inside this transaction: a concurrent duplicate waits on
+        // the key until this commits, then gets the stored answer.
+        const idem = (await client.query<{ state: string; status_code: number | null; response: unknown }>(
+          'select * from agent_idempotency_claim($1, $2, $3)', [ctx.tokenId, write.key, write.hash],
+        )).rows[0]
+        if (idem?.state === 'mismatch') {
+          await client.query('ROLLBACK')
+          await record(client, ctx.tokenId, where.method, where.route, scope, 409, undefined, Date.now() - started)
+          return { kind: 'done', result: { status: 409, body: { error: { code: 'idempotency_key_reused', message: 'This Idempotency-Key was already used for a different request.' } } } }
+        }
+        if (idem?.state === 'replay') {
+          await client.query('ROLLBACK')
+          const replayed = { status: idem.status_code ?? 200, body: idem.response, replayed: true }
+          await record(client, ctx.tokenId, where.method, where.route, scope, replayed.status, undefined, Date.now() - started)
+          return { kind: 'done', result: replayed }
+        }
+      }
+
+      if (write) await client.query('SAVEPOINT agent_handler')
       result = await fn(client, ctx)
+
+      if (write) {
+        // A refusal (4xx) keeps nothing the handler may have written before
+        // it refused, but the key still remembers the answer.
+        if (result.status >= 400) await client.query('ROLLBACK TO SAVEPOINT agent_handler')
+        await client.query('select agent_idempotency_store($1, $2, $3, $4)', [ctx.tokenId, write.key, result.status, JSON.stringify(result.body ?? null)])
+      }
       await client.query('COMMIT')
     } catch (e) {
       await client.query('ROLLBACK').catch(() => { broken = true })
@@ -155,6 +204,7 @@ export function statusFor(reason: AuthFailure): number {
     case 'expired':
       return 401
     case 'rate_limited':
+    case 'write_limited':
       return 429
     case 'not_configured':
       return 503

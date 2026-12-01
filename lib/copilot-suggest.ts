@@ -350,11 +350,12 @@ export async function generateDraftReplies(args: SuggestArgs): Promise<SuggestRe
 // ============================================
 // Channel-specific context loaders
 // ============================================
-type LoadedContext =
+export type LoadedContext =
   | { ok: true; threadId: string; inboxId: string; messages: { direction: 'inbound' | 'outbound'; text: string }[]; transcript: string; latestInboundText: string; latestInboundSubject?: string | null; threadSubject?: string | null }
   | { ok: false; error: string }
 
-async function loadWhatsAppContext(
+/** Exported for the agent API (POST /api/v1/conversations/[id]/drafts), which runs it through pgClient. */
+export async function loadWhatsAppContext(
   supabase: SupabaseClient, tenantId: string, whatsappConversationId: string
 ): Promise<LoadedContext> {
   const { data: waConv } = await supabase
@@ -456,7 +457,8 @@ async function loadWhatsAppContext(
   }
 }
 
-async function loadEmailContext(
+/** Exported for the agent API, as loadWhatsAppContext. */
+export async function loadEmailContext(
   supabase: SupabaseClient, tenantId: string, unifiedConversationId: string
 ): Promise<LoadedContext> {
   const { data: conv } = await supabase

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import { newAgentToken, bearerAgentToken, hashAgentToken, TOKEN_TTL_DAYS } from '@/lib/agents/tokens'
-import { AGENT_SCOPES, AGENT_PRESETS, GRANTABLE_SCOPES, normaliseScopes } from '@/lib/agents/scopes'
+import { AGENT_SCOPES, AGENT_PRESETS, GRANTABLE_SCOPES, WRITE_SCOPES, normaliseScopes } from '@/lib/agents/scopes'
 import { V1_RESOURCES, selectList, encodeCursor, decodeCursor, type V1Resource } from '@/lib/agents/resources'
 import { withAgent, __setAgentPoolForTests, statusFor } from '@/lib/agents/db'
 import { validateCreate, MAX_AGENTS_PER_COMPANY, agentEmail, removeStrayCompany } from '@/lib/agents/admin'
@@ -48,9 +48,9 @@ describe('tokens', () => {
 })
 
 describe('permissions', () => {
-  it('Phase 2 grants only read permissions', () => {
-    for (const s of GRANTABLE_SCOPES) expect(s, s).toMatch(/:read$|^rates:cost:read$/)
-    expect(GRANTABLE_SCOPES).not.toContain('messages:draft')
+  it('every write permission is a Phase 3 one, and nothing grants a delete or a send', () => {
+    for (const s of GRANTABLE_SCOPES) expect(s, s).toMatch(/:(read|write|draft)$|^rates:cost:read$/)
+    expect(Object.keys(AGENT_SCOPES).some(s => /delete|send|admin|settings|billing/.test(s))).toBe(false)
   })
 
   it('ready-made sets use only grantable permissions, and only Finance sees costs', () => {
@@ -64,8 +64,8 @@ describe('permissions', () => {
     expect(normaliseScopes(['events:read', 'leads:read', 'leads:read'])).toEqual({ ok: true, scopes: ['leads:read', 'events:read'] })
     expect(normaliseScopes([]).ok).toBe(false)
     expect(normaliseScopes(['admin:*']).ok).toBe(false)
-    expect(normaliseScopes(['quotes:write']).ok).toBe(false)
-    expect(Object.keys(AGENT_SCOPES)).toContain('quotes:write') // the vocabulary is settled, just not grantable
+    expect(normaliseScopes(['quotes:write'])).toEqual({ ok: true, scopes: ['quotes:write'] })
+    expect(normaliseScopes(['messages:send']).ok).toBe(false)
   })
 })
 
@@ -134,14 +134,18 @@ describe('the /api/v1 surface', () => {
       const src = fs.readFileSync(f, 'utf8')
       const exported = [...src.matchAll(/export (?:const|async function) (GET|POST|PUT|PATCH|DELETE)\b/g)].map(m => m[1])
       expect(exported.length, f).toBeGreaterThan(0)
-      // Every exported method is built by v1(<scope>, …).
-      for (const m of exported) expect(src, `${f} ${m}`).toMatch(new RegExp(`export const ${m} = v1(<[^>]*>)?\\(`))
+      // Every read is built by v1(<scope>, …), every write by v1Write(<scope>, …).
+      for (const m of exported) expect(src, `${f} ${m}`).toMatch(new RegExp(`export const ${m} = ${m === 'GET' ? 'v1' : 'v1Write'}(<[^>]*>)?\\(`))
       expect(src, f).not.toMatch(/createAdminClient|adminDb|SERVICE_ROLE|requireAuth/)
     }
   })
 
-  it('Phase 2 has no writes', () => {
-    for (const f of routes) expect(fs.readFileSync(f, 'utf8'), f).not.toMatch(/export const (POST|PUT|PATCH|DELETE)/)
+  it('no route deletes anything, and every write names a write permission', () => {
+    for (const f of routes) {
+      const src = fs.readFileSync(f, 'utf8')
+      expect(src, f).not.toMatch(/export const (PUT|DELETE)\b/)
+      for (const m of src.matchAll(/v1Write(?:<[^>]*>)?\('([^']+)'/g)) expect(WRITE_SCOPES, `${f} ${m[1]}`).toContain(m[1])
+    }
   })
 
   it('only lib/agents/db.ts reads AGENT_API_DATABASE_URL', () => {
@@ -163,7 +167,7 @@ describe('the /api/v1 surface', () => {
 // ---------- withAgent against a fake pool: the order of every statement ----------
 
 type Q = { text: string; values?: unknown[] }
-function fakePool(opts: { auth?: Record<string, unknown> | null; tenant?: string | null; failOn?: RegExp }) {
+function fakePool(opts: { auth?: Record<string, unknown> | null; tenant?: string | null; failOn?: RegExp; idem?: Record<string, unknown> }) {
   const log: Q[] = []
   let released: unknown = 'not released'
   const client = {
@@ -171,6 +175,7 @@ function fakePool(opts: { auth?: Record<string, unknown> | null; tenant?: string
       log.push({ text, values })
       if (opts.failOn?.test(text)) throw new Error('boom')
       if (text.startsWith('select * from agent_authenticate')) return { rows: opts.auth ? [opts.auth] : [] }
+      if (text.startsWith('select * from agent_idempotency_claim')) return { rows: [opts.idem ?? { state: 'new', status_code: null, response: null }] }
       if (text.includes('get_user_tenant_id()')) return { rows: [{ t: opts.tenant ?? null }] }
       return { rows: [] }
     },
@@ -182,7 +187,7 @@ function fakePool(opts: { auth?: Record<string, unknown> | null; tenant?: string
 const T = '00000000-0000-4000-8000-00000000000a'
 const AG = '00000000-0000-4000-8000-0000000000a9'
 const TK = '00000000-0000-4000-8000-0000000000aa'
-const live = { ok: true, reason: null, token_id: TK, tenant_id: T, agent_id: AG, scopes: ['leads:read', 'events:read'] }
+const live = { ok: true, reason: null, token_id: TK, tenant_id: T, agent_id: AG, scopes: ['leads:read', 'events:read'], agent_name: 'CX' }
 const where = { method: 'GET', route: '/api/v1/leads' }
 
 describe('withAgent', () => {
@@ -193,12 +198,12 @@ describe('withAgent', () => {
     __setAgentPoolForTests(f.pool)
     const out = await withAgent('aut_agent_x', 'leads:read', where, async (tx, ctx) => {
       await tx.query('select 1 -- handler')
-      expect(ctx).toEqual({ tokenId: TK, tenantId: T, agentId: AG, scopes: ['leads:read', 'events:read'] })
+      expect(ctx).toEqual({ tokenId: TK, tenantId: T, agentId: AG, agentName: 'CX', scopes: ['leads:read', 'events:read'] })
       return { status: 200, body: { data: [] }, recordIds: ['r1'] }
     }, () => 'HASH')
     expect(out).toEqual({ kind: 'done', result: { status: 200, body: { data: [] }, recordIds: ['r1'] } })
     expect(f.log.map(q => q.text.split('\n')[0].trim())).toEqual([
-      'select * from agent_authenticate($1, $2)',
+      'select * from agent_authenticate($1, $2, $3, $4)',
       'BEGIN READ ONLY',
       'SET LOCAL ROLE authenticated',
       `select set_config('request.jwt.claims', $1, true)`,
@@ -208,7 +213,8 @@ describe('withAgent', () => {
       'select agent_record_activity($1, $2, $3, $4, $5, $6, $7)',
     ])
     expect(f.log[0].values?.[0]).toBe('HASH')
-    expect(JSON.parse(String(f.log[3].values?.[0]))).toEqual({ sub: AG, role: 'authenticated' })
+    expect(JSON.parse(String(f.log[3].values?.[0]))).toEqual({ sub: AG, role: 'authenticated', agent_scopes: ['leads:read', 'events:read'] })
+    expect(f.log[0].values?.slice(2)).toEqual([false, 300])
     expect(f.log[7].values).toEqual([TK, 'GET', '/api/v1/leads', 'leads:read', 200, ['r1'], expect.any(Number)])
     expect(f.released()).toBeUndefined()
   })
@@ -218,7 +224,7 @@ describe('withAgent', () => {
     const f = fakePool({ auth: { ok: false, reason: 'unknown_token', token_id: null } })
     __setAgentPoolForTests(f.pool)
     expect(await withAgent('t', 'leads:read', where, async () => ({ status: 200, body: null }), h => h)).toEqual({ kind: 'refused', reason: 'unknown_token' })
-    expect(f.log.map(q => q.text)).toEqual(['select * from agent_authenticate($1, $2)'])
+    expect(f.log.map(q => q.text)).toEqual(['select * from agent_authenticate($1, $2, $3, $4)'])
   })
 
   it('a revoked token is refused and the attempt is logged', async () => {
@@ -327,9 +333,9 @@ describe('Settings › Agents', () => {
 
   it('validateCreate: needs a name and grantable permissions; a preset fills them', () => {
     expect(validateCreate({ name: '', scopes: ['leads:read'] }).ok).toBe(false)
-    expect(validateCreate({ name: 'CX', scopes: ['quotes:write'] }).ok).toBe(false)
+    expect(validateCreate({ name: 'CX', scopes: ['messages:send'] }).ok).toBe(false)
     expect(validateCreate({ name: ' CX ', preset: 'tour_operations' })).toEqual({
-      ok: true, value: { name: 'CX', description: null, preset: 'tour_operations', scopes: ['bookings:read', 'events:read'] },
+      ok: true, value: { name: 'CX', description: null, preset: 'tour_operations', scopes: ['bookings:read', 'events:read', 'operations:write'] },
     })
   })
 
