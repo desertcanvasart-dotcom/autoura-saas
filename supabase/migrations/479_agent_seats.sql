@@ -114,7 +114,10 @@ BEGIN
     CREATE ROLE autoura_agent_api LOGIN NOINHERIT;
   END IF;
 END $$;
-ALTER ROLE autoura_agent_api NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+-- CREATE ROLE's defaults are already NOSUPERUSER NOCREATEDB NOCREATEROLE
+-- NOBYPASSRLS; hosted Supabase's postgres may not restate them (only a
+-- superuser may touch SUPERUSER/BYPASSRLS), so only NOINHERIT is reasserted.
+ALTER ROLE autoura_agent_api NOINHERIT;
 -- May switch to `authenticated`, never inherit what it can do.
 GRANT authenticated TO autoura_agent_api WITH INHERIT FALSE, SET TRUE;
 GRANT USAGE ON SCHEMA public TO autoura_agent_api;
