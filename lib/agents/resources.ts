@@ -119,6 +119,37 @@ export const V1_RESOURCES = {
     computed: { payment_kind: `'invoice'` },
     filters: ['invoice_id'],
   },
+  // ---------- rates:read — what the company sells, at sell prices ----------
+  'rates-tours': {
+    name: 'rates/tours', table: 'tour_templates', scope: 'rates:read',
+    columns: [
+      'id', 'template_code', 'template_name', 'short_description', 'tour_type', 'tour_theme', 'duration_days',
+      'duration_nights', 'duration_hours', 'cities_covered', 'highlights', 'inclusions', 'exclusions', 'meals_included',
+      'departure_days', 'guide_languages', 'meeting_point', 'pickup_required', 'physical_level', 'is_active',
+      'created_at', 'updated_at',
+    ],
+    // The approved public price(s) from the company's website, if any.
+    computed: {
+      public_rate: `(select coalesce(p.public_rates, case when p.public_rate is null then null else jsonb_build_array(p.public_rate) end) from public.publish_pages p where p.tour_template_id = tour_templates.id and p.kind = 'tour' and p.tenant_id = tour_templates.tenant_id and p.public_rate_approved_at is not null order by p.updated_at desc limit 1)`,
+      public_rate_approved_at: `(select p.public_rate_approved_at from public.publish_pages p where p.tour_template_id = tour_templates.id and p.kind = 'tour' and p.tenant_id = tour_templates.tenant_id and p.public_rate_approved_at is not null order by p.updated_at desc limit 1)`,
+    },
+    filters: ['tour_type', 'is_active'],
+  },
+  'rates-departures': {
+    name: 'rates/departures', table: 'tour_departures', scope: 'rates:read',
+    columns: [
+      'id', 'template_id', 'variation_id', 'tour_name', 'tour_code', 'duration_days', 'start_date', 'end_date',
+      'min_pax', 'max_pax', 'booked_pax', 'status', 'is_guaranteed', 'cutoff_days', 'price_per_person', 'currency',
+      'public_notes', 'created_at', 'updated_at',
+    ],
+    filters: ['template_id', 'status'],
+  },
+  'rates-extras': {
+    name: 'rates/extras', table: 'extras_catalogue', scope: 'rates:read',
+    columns: ['id', 'name', 'description', 'category', 'unit', 'selling_price', 'is_active', 'created_at', 'updated_at'],
+    costColumns: ['supplier_cost'],
+    filters: ['category', 'is_active'],
+  },
 } as const satisfies Record<string, V1Resource>
 
 export type V1ResourceKey = keyof typeof V1_RESOURCES
