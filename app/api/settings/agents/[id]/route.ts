@@ -1,6 +1,7 @@
-// Settings › Agents: suspend / resume / rename an agent, or remove it.
+// Settings › Agents: suspend / resume / rename an agent, change its
+// permissions (every live token, from its next call), or remove it.
 import { NextResponse } from 'next/server'
-import { agentAdmin, notEnabled, bad, removeAgent, setAgentStatus } from '@/lib/agents/admin'
+import { agentAdmin, notEnabled, bad, removeAgent, setAgentStatus, setAgentScopes } from '@/lib/agents/admin'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,6 +18,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const r = await setAgentStatus(ctx, id, body.status)
     if ('error' in r) return bad(r.error, r.status)
   }
+  let changed: { scopes: string[]; tokens: number } | null = null
+  if (body.scopes !== undefined) {
+    const r = await setAgentScopes(ctx, id, body.scopes, body.preset)
+    if ('error' in r) return bad(r.error, r.status)
+    changed = { scopes: r.scopes, tokens: r.tokens }
+  }
   const patch: Record<string, unknown> = {}
   if (typeof body.name === 'string') {
     const name = body.name.trim()
@@ -30,7 +37,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (error) return bad(error.message, 500)
     if (!data) return bad('No such agent.', 404)
   }
-  return NextResponse.json({ success: true })
+  return NextResponse.json({ success: true, data: changed ? { scopes: changed.scopes, tokens_updated: changed.tokens } : null })
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {

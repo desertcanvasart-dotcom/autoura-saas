@@ -5,7 +5,7 @@ import { newAgentToken, bearerAgentToken, hashAgentToken, TOKEN_TTL_DAYS } from 
 import { AGENT_SCOPES, AGENT_PRESETS, GRANTABLE_SCOPES, WRITE_SCOPES, normaliseScopes } from '@/lib/agents/scopes'
 import { V1_RESOURCES, selectList, encodeCursor, decodeCursor, type V1Resource } from '@/lib/agents/resources'
 import { withAgent, __setAgentPoolForTests, statusFor } from '@/lib/agents/db'
-import { validateCreate, MAX_AGENTS_PER_COMPANY, agentEmail, removeStrayCompany } from '@/lib/agents/admin'
+import { validateCreate, MAX_AGENTS_PER_COMPANY, agentEmail, removeStrayCompany, setAgentScopes } from '@/lib/agents/admin'
 import { checkRoleChange, checkActiveChange } from '@/lib/member-role'
 import { SELF_AUTH_API_PREFIXES } from '@/middleware'
 
@@ -328,6 +328,73 @@ describe('Settings › Agents', () => {
       const r = await removeStrayCompany(f.db, 'u', EMAIL)
       expect(r.error).toBeTruthy()
       expect(f.deleted).toEqual([])
+    })
+  })
+
+  describe('setAgentScopes (change permissions without removing the agent)', () => {
+    type Call = { table: string; op: string; patch?: unknown; f: Record<string, unknown> }
+    const fake = (opts: { agentExists?: boolean; liveTokens?: number }) => {
+      const calls: Call[] = []
+      const from = (table: string) => {
+        const c: Call = { table, op: 'select', f: {} }
+        calls.push(c)
+        const chain: Record<string, unknown> = {
+          select: () => chain,
+          update: (patch: unknown) => { c.op = 'update'; c.patch = patch; return chain },
+          eq: (k: string, v: unknown) => { c.f[k] = v; return chain },
+          is: (k: string, v: unknown) => { c.f[`${k} is`] = v; return chain },
+          gt: (k: string, v: unknown) => { c.f[`${k} >`] = v; return chain },
+          maybeSingle: async () => ({ data: opts.agentExists === false ? null : { id: 'A' }, error: null }),
+          then: (res: (v: unknown) => unknown) => res(table === 'agent_tokens'
+            ? { data: Array.from({ length: opts.liveTokens ?? 1 }, (_, i) => ({ id: `t${i}` })), error: null }
+            : { data: null, error: null }),
+        }
+        return chain
+      }
+      return { ctx: { tenantId: 'T', userId: 'U', enabled: true, db: { from, auth: { admin: {} } } } as never, calls }
+    }
+
+    it('rewrites only the live tokens of this agent in this company, and keeps a matching set', async () => {
+      const f = fake({ liveTokens: 2 })
+      const r = await setAgentScopes(f.ctx, 'A', ['operations:write', 'bookings:read', 'events:read'], 'tour_operations')
+      expect(r).toEqual({ ok: true, scopes: ['bookings:read', 'events:read', 'operations:write'], tokens: 2 })
+      const tok = f.calls.find(c => c.table === 'agent_tokens')!
+      expect(tok.op).toBe('update')
+      expect(tok.patch).toEqual({ scopes: ['bookings:read', 'events:read', 'operations:write'] })
+      expect(tok.f).toMatchObject({ agent_id: 'A', tenant_id: 'T', 'revoked_at is': null })
+      expect(tok.f['expires_at >']).toBeTruthy()
+      const agent = f.calls.filter(c => c.table === 'agents').find(c => c.op === 'update')!
+      expect((agent.patch as { preset: string | null }).preset).toBe('tour_operations')
+      expect(agent.f).toMatchObject({ id: 'A', tenant_id: 'T' })
+    })
+
+    it('a changed set is no longer the ready-made one', async () => {
+      const f = fake({})
+      await setAgentScopes(f.ctx, 'A', ['bookings:read', 'events:read'], 'tour_operations')
+      const agent = f.calls.filter(c => c.table === 'agents').find(c => c.op === 'update')!
+      expect((agent.patch as { preset: string | null }).preset).toBeNull()
+    })
+
+    it('refuses unknown or empty permissions, and touches nothing', async () => {
+      for (const bad of [['messages:send'], [], 'leads:read']) {
+        const f = fake({})
+        const r = await setAgentScopes(f.ctx, 'A', bad, null)
+        expect(r).toMatchObject({ status: 400 })
+        expect(f.calls).toEqual([])
+      }
+    })
+
+    it("another company's agent is not found", async () => {
+      const f = fake({ agentExists: false })
+      expect(await setAgentScopes(f.ctx, 'A', ['leads:read'], null)).toMatchObject({ status: 404 })
+      expect(f.calls.some(c => c.op === 'update')).toBe(false)
+    })
+
+    it('with no live token there is nothing to change: make a new token instead', async () => {
+      const f = fake({ liveTokens: 0 })
+      const r = await setAgentScopes(f.ctx, 'A', ['leads:read'], null)
+      expect(r).toMatchObject({ status: 409 })
+      expect(f.calls.some(c => c.table === 'agents' && c.op === 'update')).toBe(false)
     })
   })
 
