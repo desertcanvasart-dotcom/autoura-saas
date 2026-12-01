@@ -41,7 +41,7 @@ export default function AiAgentsPage() {
           <li>Click <strong>Add agent</strong>. Its token is shown once: <strong>Copy</strong> it into your agent now. It will not be shown again.</li>
         </ol>
         <p className="text-gray-600 mt-3">
-          Your agent sends the token with every call, as <code>Authorization: Bearer aut_agent_…</code>. A token lasts <strong>90 days</strong>; make a new one with <strong>New token</strong> before then. A new token keeps the agent&apos;s permissions.
+          Your agent sends the token with every call, as <code>Authorization: Bearer aut_agent_…</code>. A token lasts <strong>90 days</strong>; make a new one with <strong>New token</strong> before then. A new token keeps the agent&apos;s current permissions.
         </p>
         <p className="text-gray-600 mt-3">
           Each company has <strong>two agents, free</strong>. They do not use your plan&apos;s user seats, they never appear in Team &amp; roles, and they cannot sign in to the app. They work only through the API, and only for your company.
@@ -127,7 +127,7 @@ export default function AiAgentsPage() {
           </table>
         </div>
         <p className="text-gray-600">
-          Permissions are fixed when you add the agent. To change them, remove the agent and add it again with the permissions you want.
+          To change an agent&apos;s permissions, click <strong>Permissions</strong> on its card, tick or untick, and <strong>Save permissions</strong>. You are shown what is added and removed before it is saved. Every live token of the agent takes the new permissions from its next call; revoked and expired tokens keep what they had. An agent with no live token has no Permissions button: click <strong>New token</strong> and choose the permissions for the new token there.
         </p>
       </section>
 
