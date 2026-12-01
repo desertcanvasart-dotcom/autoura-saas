@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- a plain Node script, run by hand; pg is loaded from the repo given on the command line */
 // Phase 0 hosted checks 1 and 3 — one transaction, ALWAYS rolled back.
 const { Client } = require(process.argv[2] + '/node_modules/pg');
 (async () => {
