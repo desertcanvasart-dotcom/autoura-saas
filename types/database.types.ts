@@ -6,7 +6,7 @@
  *
  * Source: live production schema via PostgREST OpenAPI
  * (see scripts/generate-db-types.mjs for why not `supabase gen types`).
- * Tables: 189
+ * Tables: 190
  */
 
 export type Json =
@@ -533,6 +533,41 @@ export interface Database {
           at?: string
         }
         Relationships: []
+      }
+      agent_idempotency: {
+        Row: {
+          token_id: string
+          key: string
+          request_hash: string
+          status_code: number | null
+          response: Json | null
+          created_at: string
+        }
+        Insert: {
+          token_id: string
+          key: string
+          request_hash: string
+          status_code?: number | null
+          response?: Json | null
+          created_at?: string
+        }
+        Update: {
+          token_id?: string
+          key?: string
+          request_hash?: string
+          status_code?: number | null
+          response?: Json | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_idempotency_token_id_fkey"
+            columns: ["token_id"]
+            isOneToOne: false
+            referencedRelation: "agent_tokens"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       agent_memory: {
         Row: {
@@ -3089,6 +3124,8 @@ export interface Database {
           send_message_id: string | null
           send_error: string | null
           created_at: string
+          agent_id: string | null
+          agent_name: string | null
         }
         Insert: {
           id?: string
@@ -3113,6 +3150,8 @@ export interface Database {
           send_message_id?: string | null
           send_error?: string | null
           created_at?: string
+          agent_id?: string | null
+          agent_name?: string | null
         }
         Update: {
           id?: string
@@ -3137,6 +3176,8 @@ export interface Database {
           send_message_id?: string | null
           send_error?: string | null
           created_at?: string
+          agent_id?: string | null
+          agent_name?: string | null
         }
         Relationships: [
           {
@@ -3165,6 +3206,13 @@ export interface Database {
             columns: ["parent_draft_id"]
             isOneToOne: false
             referencedRelation: "communication_drafts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "communication_drafts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
             referencedColumns: ["id"]
           },
         ]
@@ -14083,6 +14131,34 @@ export interface Database {
         Args: {
           p_per_minute?: number
           p_token_hash?: string
+          p_write?: boolean
+          p_writes_per_hour?: number
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      agent_claim: {
+        Args: {
+          p_key?: string
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      agent_idempotency_claim: {
+        Args: {
+          p_hash?: string
+          p_key?: string
+          p_token?: string
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      agent_idempotency_store: {
+        Args: {
+          p_key?: string
+          p_response?: Json
+          p_status?: number
+          p_token?: string
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
@@ -14108,6 +14184,26 @@ export interface Database {
           p_scope?: string
           p_status?: number
           p_token_id?: string
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      agent_record_booking_payment: {
+        Args: {
+          p_amount?: number
+          p_booking_id?: string
+          p_notes?: string
+          p_payment_date?: string
+          p_payment_method?: string
+          p_payment_type?: string
+          p_transaction_reference?: string
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      agent_write_allowed: {
+        Args: {
+          p_scope?: string
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
