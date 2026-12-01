@@ -686,6 +686,13 @@ describe('migration replay from scratch', () => {
       is_staff_member: "answers only whether auth.uid() itself is a member-role (staff) login of the given company (457's task and follow-up policies call it)",
       publish_can_manage: "answers only whether auth.uid() itself is an owner/admin/manager of the given company (440's write policies call it)",
       publish_hostname_available: 'answers only taken/free for a hostname — public DNS information — never whose it is (440)',
+      // 481: an /api/v1 agent runs as `authenticated`, so it must be able to call
+      // these. Each refuses (or answers false) unless auth.uid() is an active
+      // agent of its own company, and agents can never get a browser JWT.
+      agent_write_allowed: 'false unless auth.uid() is an active agent inside a write the web service flagged (481); argument is a scope name',
+      agent_idempotency_claim: "raises unless auth.uid() is an active agent and the token is that agent's own (481)",
+      agent_idempotency_store: "raises unless auth.uid() is an active agent and the token is that agent's own (481)",
+      agent_record_booking_payment: "raises unless agent_write_allowed('payments:write'); the company is get_user_tenant_id(), never a parameter, and the booking must be in it (481)",
     }
     const exposed = await db.query(`
       SELECT DISTINCT p.proname,
