@@ -256,12 +256,25 @@ The files to reproduce it are in [`phase0/`](phase0/): `schema.sql` and `test.mj
 | 40 interleaved requests from both agents on a 4-connection pool | 0 cross-company rows |
 | **Control:** `set_config('request.jwt.claims', …, false)` (session-level) | **leaks into the next transaction**, which confirms the lint rule and test in the Risks section are needed |
 
-**Still to check on hosted Supabase**, before Phase 2 ships (a local database can't show these):
-1. **Can the `postgres` role create the grant?** Can the hosted project's `postgres` role run `GRANT authenticated TO autoura_agent_api WITH INHERIT FALSE, SET TRUE`? Since PostgreSQL 16 this needs the admin option on `authenticated`, which hosted `postgres` may not hold. If it can't, fall back to `GRANT authenticated TO autoura_agent_api` (plain), which keeps `NOINHERIT` on the login role. That gives the same effect, and the tests above still apply.
-2. **Can the pooler log in a custom role?** Can Supavisor in transaction mode (port 6543) log in a custom role as `autoura_agent_api.<project-ref>`, and does it keep `SET LOCAL ROLE` / `set_config(…, true)` working per transaction? Both are expected, but neither is verified.
-3. **Do the role and the migration match?** `tenant_members.role`'s CHECK must gain `agent` (the local test did this), and `lib/roles.ts` must match.
+### Phase 0 hosted checks (2026-12-01): all three pass
 
-These are about 30 minutes inside a transaction that's rolled back on production (it needs a fresh OK), or on a branch once the organisation is on Pro.
+Run on the production project (PostgreSQL 17.6), with the owner's OK. Checks 1 and 3 ran in one transaction that was rolled back. Check 2 needed a real login, so it used a temporary role, `autoura_agent_api_p0`, with a random password that was never printed, and dropped it straight after (`pg_roles` count 0 afterwards). Scripts: [`phase0/hosted-grant-and-check.cjs`](phase0/hosted-grant-and-check.cjs) and [`phase0/hosted-pooler-login.cjs`](phase0/hosted-pooler-login.cjs), run as `node <script> "$PWD"` with `DATABASE_URL` set.
+
+1. **Can hosted `postgres` create the grant? Yes.** `postgres` holds the admin option on `authenticated`, and `CREATE ROLE … LOGIN NOINHERIT` plus `GRANT authenticated … WITH INHERIT FALSE, SET TRUE` both succeed. No fallback is needed. One gotcha for the migration: since PostgreSQL 16, `postgres` can't `SET ROLE` into a role it just created unless it also grants that role to itself with `SET TRUE`. Phase 2 never needs to, since the API logs in as the role directly.
+2. **Can the pooler log in a custom role? Yes, in both modes.** Supavisor logs in `autoura_agent_api_p0.<project-ref>` on port 6543 (transaction mode) and on 5432 (session mode), with the same results on each:
+
+   | Check | Result |
+   |---|---|
+   | `session_user` / `current_user` | the agent role |
+   | Read `clients` with no role switch | refused |
+   | `SET ROLE postgres` / `service_role` / `anon` | all refused, outside and inside the transaction |
+   | `SET LOCAL ROLE authenticated` and `set_config('request.jwt.claims', …, true)` | `auth.uid()` returns the claimed user; Travel2Egypt's 143 clients visible, one company only |
+   | The next transaction | back to the agent role, no claims left, no access to `auth` or `clients` |
+   | 10 back-to-back transactions, each claiming a different user | 0 claims leaked |
+
+3. **Do the role and the migration match? The database side does.** Swapping `tenant_members_role_check` for one that also allows `agent` succeeds, and all existing rows pass it. `lib/roles.ts` (`MembershipRole`, `MEMBERSHIP_ROLES`) doesn't have `agent` yet: the Phase 2 migration and that file must change together.
+
+So the Phase 2 identity design stands as written. The only change: the migration creates the login role with `NOINHERIT` and the `WITH INHERIT FALSE, SET TRUE` grant, and stores its password as a Railway secret on the web service only.
 
 **Phase 1 — Events (5–7 days).**
 - Migration 478:
