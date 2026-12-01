@@ -82,6 +82,8 @@ interface Note {
   note_text: string
   created_at: string | null
   created_by?: string | null
+  /** The author's name when the note was written (migration 482); kept if the author is removed. */
+  created_by_name?: string | null
 }
 const supabase = createClient()
 
@@ -888,8 +890,8 @@ export default function ClientProfilePage() {
                       </div>
                     </div>
                     <p className="text-sm text-gray-700">{note.note_text}</p>
-                    {note.created_by && (
-                      <p className="text-xs text-gray-500 mt-2">By: {note.created_by}</p>
+                    {note.created_by_name && (
+                      <p className="text-xs text-gray-500 mt-2">By: {note.created_by_name}</p>
                     )}
                   </div>
                 ))}
