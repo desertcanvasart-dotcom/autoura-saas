@@ -216,7 +216,6 @@ export default defineRailway(() => {
     start: "npm run events:worker",
     replicas: { "asia-southeast1-eqsg3a": 1 },
     deploy: { restartPolicyType: "ALWAYS" },
-    networking: { privateNetworkEndpoint: "events-worker" },
     env: {
       CRON_TARGET_URL: preserve(),
       CRON_SECRET: preserve(),
@@ -249,7 +248,6 @@ export default defineRailway(() => {
     build: "npm run sites:build",
     start: "npm run sites:start",
     replicas: { "asia-southeast1-eqsg3a": 1 },
-    networking: { privateNetworkEndpoint: "publish-sites" },
     env: {
       PUBLISH_APP_URL: preserve(),
       PUBLISH_INTERNAL_SECRET: preserve(),
