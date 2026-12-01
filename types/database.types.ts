@@ -6,7 +6,7 @@
  *
  * Source: live production schema via PostgREST OpenAPI
  * (see scripts/generate-db-types.mjs for why not `supabase gen types`).
- * Tables: 186
+ * Tables: 189
  */
 
 export type Json =
@@ -492,6 +492,48 @@ export interface Database {
           },
         ]
       }
+      agent_activity: {
+        Row: {
+          id: number
+          tenant_id: string
+          agent_id: string
+          token_id: string
+          method: string
+          route: string
+          scope: string | null
+          status: number
+          record_ids: string[] | null
+          duration_ms: number | null
+          at: string
+        }
+        Insert: {
+          id?: number
+          tenant_id: string
+          agent_id: string
+          token_id: string
+          method: string
+          route: string
+          scope?: string | null
+          status: number
+          record_ids?: string[] | null
+          duration_ms?: number | null
+          at?: string
+        }
+        Update: {
+          id?: number
+          tenant_id?: string
+          agent_id?: string
+          token_id?: string
+          method?: string
+          route?: string
+          scope?: string | null
+          status?: number
+          record_ids?: string[] | null
+          duration_ms?: number | null
+          at?: string
+        }
+        Relationships: []
+      }
       agent_memory: {
         Row: {
           id: string
@@ -604,6 +646,107 @@ export interface Database {
             columns: ["itinerary_id"]
             isOneToOne: false
             referencedRelation: "itineraries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_tokens: {
+        Row: {
+          id: string
+          tenant_id: string
+          agent_id: string
+          prefix: string
+          token_hash: string
+          scopes: string[]
+          expires_at: string
+          last_used_at: string | null
+          revoked_at: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          agent_id: string
+          prefix: string
+          token_hash: string
+          scopes: string[]
+          expires_at: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          agent_id?: string
+          prefix?: string
+          token_hash?: string
+          scopes?: string[]
+          expires_at?: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_tokens_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_tokens_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agents: {
+        Row: {
+          id: string
+          tenant_id: string
+          name: string
+          description: string | null
+          preset: string | null
+          status: string
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id: string
+          tenant_id: string
+          name: string
+          description?: string | null
+          preset?: string | null
+          status?: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          name?: string
+          description?: string | null
+          preset?: string | null
+          status?: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agents_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
             referencedColumns: ["id"]
           },
         ]
@@ -11632,6 +11775,7 @@ export interface Database {
           default_quote_currency: string | null
           conversion_buffer_percent: number
           currencies_in_use: string[] | null
+          agents_enabled: boolean
         }
         Insert: {
           id?: string
@@ -11679,6 +11823,7 @@ export interface Database {
           default_quote_currency?: string | null
           conversion_buffer_percent?: number
           currencies_in_use?: string[] | null
+          agents_enabled?: boolean
         }
         Update: {
           id?: string
@@ -11726,6 +11871,7 @@ export interface Database {
           default_quote_currency?: string | null
           conversion_buffer_percent?: number
           currencies_in_use?: string[] | null
+          agents_enabled?: boolean
         }
         Relationships: []
       }
@@ -13933,6 +14079,39 @@ export interface Database {
     // every select('*') result to {}.
     Views: { [_ in never]: never }
     Functions: {
+      agent_authenticate: {
+        Args: {
+          p_per_minute?: number
+          p_token_hash?: string
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      agent_is_current: {
+        Args: Record<PropertyKey, never>
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      agent_prune_activity: {
+        Args: {
+          p_keep_days?: number
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      agent_record_activity: {
+        Args: {
+          p_duration_ms?: number
+          p_method?: string
+          p_record_ids?: string[]
+          p_route?: string
+          p_scope?: string
+          p_status?: number
+          p_token_id?: string
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
       attraction_alias_resolves: {
         Args: {
           p_canonical?: string
