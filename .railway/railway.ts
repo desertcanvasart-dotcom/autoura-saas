@@ -125,6 +125,9 @@ export default defineRailway(() => {
       PORTAL_VERIFY_SECRET: preserve(),
       TOKEN_ENCRYPTION_KEY: preserve(),
       EVENTS_SECRET_KEY: preserve(),
+      // AI agent seats (479): pooler URL for the autoura_agent_api login role.
+      // Web service ONLY — no other service may hold it.
+      AGENT_API_DATABASE_URL: preserve(),
     },
   });
   const cronexchangeRates = service("cron:exchange-rates", {
