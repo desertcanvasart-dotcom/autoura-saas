@@ -19,6 +19,7 @@ import { PGlite } from '@electric-sql/pglite'
 const read = (f: string) => fs.readFileSync(path.join(process.cwd(), 'supabase/migrations', f), 'utf8')
 const M478 = read('478_outbound_events.sql')
 const M479 = read('479_agent_seats.sql')
+const M480 = read('480_agent_signup_by_address.sql')
 
 const A = '00000000-0000-4000-8000-00000000000a'
 const B = '00000000-0000-4000-8000-00000000000b'
@@ -76,6 +77,8 @@ beforeAll(async () => {
   await db.exec(M478)
   await db.exec(M479)
   await db.exec(M479) // replays cleanly
+  await db.exec(M480)
+  await db.exec(M480)
 
   await db.exec(`
     insert into tenant_members(tenant_id, user_id, role) values
@@ -240,5 +243,17 @@ describe('signup trigger', () => {
     expect((await db.query<{ n: number }>(`select count(*)::int n from user_profiles where email like 'agent-%'`)).rows[0].n).toBe(0)
     await db.exec(`insert into auth.users(id, email) values (gen_random_uuid(), 'person@example.com')`)
     expect((await db.query<{ n: number }>(`select count(*)::int n from tenants`)).rows[0].n).toBe(before + 1)
+  })
+
+  it('480: recognises an agent by its address alone, as hosted auth inserts it (app_metadata comes later)', async () => {
+    const before = (await db.query<{ n: number }>(`select count(*)::int n from tenants`)).rows[0].n
+    // What Supabase's admin createUser really inserts: provider metadata only.
+    await db.exec(`insert into auth.users(id, email, raw_app_meta_data) values
+      (gen_random_uuid(), 'agent-1c93d034-ad5c-49b6-9f0e-16d51a73889b@agents.getautoura.net', '{"provider":"email","providers":["email"]}')`)
+    expect((await db.query<{ n: number }>(`select count(*)::int n from tenants`)).rows[0].n).toBe(before)
+    // Look-alikes are ordinary signups.
+    await db.exec(`insert into auth.users(id, email) values (gen_random_uuid(), 'agent-x@agents.getautoura.net.evil.com')`)
+    await db.exec(`insert into auth.users(id, email) values (gen_random_uuid(), 'someone@agents.getautoura.net')`)
+    expect((await db.query<{ n: number }>(`select count(*)::int n from tenants`)).rows[0].n).toBe(before + 2)
   })
 })
