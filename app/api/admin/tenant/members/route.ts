@@ -50,6 +50,7 @@ export async function GET(request: NextRequest) {
       .from('tenant_members')
       .select('*')
       .eq('tenant_id', tenant_id)
+      .neq('role', 'agent') // AI agents live under Settings › Agents (479)
       .order('joined_at', { ascending: false })
 
     if (error) throw error

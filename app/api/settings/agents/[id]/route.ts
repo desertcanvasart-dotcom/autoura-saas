@@ -1,0 +1,43 @@
+// Settings › Agents: suspend / resume / rename an agent, or remove it.
+import { NextResponse } from 'next/server'
+import { agentAdmin, notEnabled, bad, removeAgent, setAgentStatus } from '@/lib/agents/admin'
+
+export const dynamic = 'force-dynamic'
+
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await agentAdmin()
+  if (ctx instanceof NextResponse) return ctx
+  if (!ctx.enabled) return notEnabled()
+  const { id } = await params
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null
+  if (!body) return bad('Send a JSON object.')
+
+  if (body.status !== undefined) {
+    if (body.status !== 'active' && body.status !== 'suspended') return bad('status is active or suspended.')
+    const r = await setAgentStatus(ctx, id, body.status)
+    if ('error' in r) return bad(r.error, r.status)
+  }
+  const patch: Record<string, unknown> = {}
+  if (typeof body.name === 'string') {
+    const name = body.name.trim()
+    if (!name || name.length > 80) return bad('Give the agent a name (up to 80 characters).')
+    patch.name = name
+  }
+  if (body.description !== undefined) patch.description = typeof body.description === 'string' && body.description.trim() ? body.description.trim().slice(0, 300) : null
+  if (Object.keys(patch).length) {
+    const { data, error } = await ctx.db.from('agents').update({ ...patch, updated_at: new Date().toISOString() })
+      .eq('id', id).eq('tenant_id', ctx.tenantId).select('id').maybeSingle()
+    if (error) return bad(error.message, 500)
+    if (!data) return bad('No such agent.', 404)
+  }
+  return NextResponse.json({ success: true })
+}
+
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await agentAdmin()
+  if (ctx instanceof NextResponse) return ctx
+  const { id } = await params
+  const r = await removeAgent(ctx, id)
+  if ('error' in r) return bad(r.error, r.status)
+  return NextResponse.json({ success: true })
+}
