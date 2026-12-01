@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- a plain Node script, run by hand; pg is loaded from the repo given on the command line */
 // Phase 0 hosted check 2 — temporary login role through Supavisor; dropped in finally.
 const { Client } = require(process.argv[2] + '/node_modules/pg');
 const crypto = require('crypto');
