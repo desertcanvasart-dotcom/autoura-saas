@@ -62,8 +62,21 @@ Newest first. `?limit=` from 1 to 100 (default 25). Pass the `next_cursor` you w
 | `GET /api/v1/quotes?type=b2c\|b2b`, `/quotes/<id>` | `quotes:read` | `status`, `client_id` (b2c), `partner_id` (b2b), `itinerary_id` | `/quotes/<id>` finds the quote in either book; `quote_type` says which. |
 | `GET /api/v1/bookings`, `/bookings/<id>` | `bookings:read` | `status`, `client_id`, `quote_id` | |
 | `GET /api/v1/payments?kind=booking\|itinerary\|invoice`, `/payments/<id>` | `payments:read` | `status`, `booking_id`, `client_id`, `itinerary_id`, `invoice_id` (by kind) | `/payments/<id>` finds it in any ledger; `payment_kind` says which. |
+| `GET /api/v1/rates/tours`, `/rates/tours/<id>` | `rates:read` | `tour_type`, `is_active` | The company's tours: name, length, cities, inclusions, departure days, and `public_rate`, the price(s) approved for its website (null if none). |
+| `GET /api/v1/rates/departures`, `/rates/departures/<id>` | `rates:read` | `template_id`, `status` | Scheduled group departures, with `price_per_person` and seats booked. |
+| `GET /api/v1/rates/extras`, `/rates/extras/<id>` | `rates:read` | `category`, `is_active` | The extras catalogue at selling price (`supplier_cost` only with `rates:cost:read`). |
+| `GET /api/v1/finance/trips` | `finance:read` | `start_date`, `end_date` (YYYY-MM-DD), `status`, `itinerary_id`, `reporting_currency` | Per-trip profit and loss plus a `summary`, computed by the same code as the app's P&L report. Not paged; up to 500 trips (`meta.truncated`). |
+| `GET /api/v1/finance/trips/<itinerary_id>` | `finance:read` | `reporting_currency` | One trip's profit and loss. |
+| `GET /api/v1/finance/payables` | `finance:read` | `status` (`pending`/`approved`), `supplier_type` | Unpaid supplier costs, oldest first, with `due_date`, `days_past_due`, `aging_bucket` and `totals_by_currency`, by the Accounts Payable report's rules. |
 
-**Costs and margins** (net cost, margin, cost breakdowns on quotes and bookings) are added only when the token also has `rates:cost:read`. Only the *Finance (read)* set includes it.
+**Costs and margins** (net cost, margin, cost breakdowns on quotes, bookings and extras) are added only when the token also has `rates:cost:read`. `finance:read` is about costs and margins by nature. Only the *Finance (read)* set includes either.
+
+**Prices of a tour for a given group, date and tier** aren't here yet. Autoura's pricing engine computes them live, and `/v1/rates` returns only prices that are stored: approved website prices, departures and extras.
+
+**About trip P&L:**
+- Revenue is what was invoiced, and costs are what was recorded.
+- Each amount is converted at the rate of the day its money moved.
+- A cost that can't be converted is left out and listed under the trip's `holes`, with `complete: false`. It is never guessed.
 
 **Never returned:** passport details, dates of birth, internal notes, bank details, transaction references.
 

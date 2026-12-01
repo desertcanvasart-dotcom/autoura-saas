@@ -356,3 +356,80 @@ describe('Settings › Agents', () => {
     expect(src).toMatch(/role === 'agent'\)\s*\{\s*return \{ error: 'Agents use \/api\/v1', status: 403/)
   })
 })
+
+// ---------- rates:read and finance:read ----------
+
+describe('pgClient — the PostgREST-shaped builder finance reads through', async () => {
+  const { pgClient } = await import('@/lib/agents/pg-query')
+  const recorder = () => {
+    const log: Array<{ text: string; values: unknown[] }> = []
+    let active = 0, maxActive = 0
+    const tx = {
+      query: async (text: string, values: unknown[]) => {
+        active++; maxActive = Math.max(maxActive, active)
+        await new Promise(r => setTimeout(r, 5))
+        log.push({ text, values }); active--
+        return { rows: [{ ok: 1 }] }
+      },
+    }
+    return { db: pgClient(tx as never), log, maxActive: () => maxActive }
+  }
+
+  it('builds one parameterised SELECT, values never spliced into SQL', async () => {
+    const r = recorder()
+    const res = await r.db.from('invoices').select('itinerary_id, total_amount').in('itinerary_id', ['a', "b'; drop table x;--"]).eq('status', 'paid').order('id', { ascending: true }).range(1000, 1999)
+    expect(res).toEqual({ data: [{ ok: 1 }], error: null })
+    expect(r.log[0].text).toBe('select "itinerary_id", "total_amount" from public."invoices" where "itinerary_id"::text = any($1::text[]) and "status" = $2 order by "id" asc limit 1000 offset 1000')
+    expect(r.log[0].values).toEqual([['a', "b'; drop table x;--"], 'paid'])
+  })
+
+  it('refuses select *, embedded resources and odd names', () => {
+    const r = recorder()
+    expect(() => r.db.from('expenses').select('*')).toThrow()
+    expect(() => r.db.from('booking_extras').select('title, bookings!inner(itinerary_id)')).toThrow()
+    expect(() => r.db.from('invoices; drop').select('id')).toThrow()
+    expect(() => r.db.from('invoices').select('id').eq('x or 1=1', 1)).toThrow()
+  })
+
+  it('an empty IN matches nothing; maybeSingle; and Promise.all never overlaps queries on one connection', async () => {
+    const r = recorder()
+    await r.db.from('invoices').select('id').in('itinerary_id', [])
+    expect(r.log[0].text).toContain('where false')
+    expect((await r.db.from('tenants').select('default_currency').eq('id', 'x').maybeSingle()).data).toEqual({ ok: 1 })
+    await Promise.all([1, 2, 3, 4].map(() => r.db.from('expenses').select('id').limit(1)))
+    expect(r.maxActive()).toBe(1)
+  })
+})
+
+describe('payables ageing — the rules of GET /api/accounts-payable', async () => {
+  const { ageing } = await import('@/lib/agents/finance')
+  const today = new Date('2026-12-01T10:00:00Z')
+  const row = (expense_date: string, invoice_due: string | null = null) => ({ id: 'e', expense_date, invoice_due, invoice_number: invoice_due ? 'SI-1' : null })
+
+  it('without a supplier invoice, due 14 days after the cost', () => {
+    expect(ageing(row('2026-11-25'), today)).toMatchObject({ due_date: '2026-12-09', days_past_due: -8, aging_bucket: 'current', is_overdue: false, days_outstanding: 6, due_from_supplier_invoice: null })
+  })
+  it('a supplier invoice due date wins', () => {
+    expect(ageing(row('2026-11-25', '2026-11-26'), today)).toMatchObject({ due_date: '2026-11-26', days_past_due: 5, aging_bucket: '30', is_overdue: true, due_from_supplier_invoice: 'SI-1' })
+  })
+  it.each([['2026-10-15', '60'], ['2026-09-01', '90plus'], ['2026-11-10', '30']])('%s → %s', (d, bucket) => {
+    expect(ageing(row(d), today).aging_bucket).toBe(bucket)
+  })
+  it('never returns the internal join columns', () => {
+    const a = ageing(row('2026-11-25', '2026-11-26'), today) as Record<string, unknown>
+    expect('invoice_due' in a || 'invoice_number' in a).toBe(false)
+  })
+})
+
+describe('rates and finance permissions', () => {
+  it('are grantable now; Customer Experience can read sell prices, only Finance reads finance', () => {
+    expect(GRANTABLE_SCOPES).toEqual(expect.arrayContaining(['rates:read', 'finance:read']))
+    expect(AGENT_PRESETS.customer_experience.scopes).toContain('rates:read')
+    for (const [key, p] of Object.entries(AGENT_PRESETS)) expect((p.scopes as readonly string[]).includes('finance:read'), key).toBe(key === 'finance_read')
+  })
+
+  it('the finance routes and the rate routes each require their permission', () => {
+    for (const f of walk(path.join(root, 'app/api/v1/finance')).filter(x => x.endsWith('route.ts'))) expect(fs.readFileSync(f, 'utf8'), f).toMatch(/v1(<[^>]*>)?\('finance:read'/)
+    for (const f of walk(path.join(root, 'app/api/v1/rates')).filter(x => x.endsWith('route.ts'))) expect(fs.readFileSync(f, 'utf8'), f).toMatch(/v1(<[^>]*>)?\('rates:read'/)
+  })
+})
