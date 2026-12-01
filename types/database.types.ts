@@ -2708,6 +2708,7 @@ export interface Database {
           created_by: string | null
           created_at: string | null
           updated_at: string | null
+          created_by_name: string | null
         }
         Insert: {
           id?: string
@@ -2719,6 +2720,7 @@ export interface Database {
           created_by?: string | null
           created_at?: string | null
           updated_at?: string | null
+          created_by_name?: string | null
         }
         Update: {
           id?: string
@@ -2730,6 +2732,7 @@ export interface Database {
           created_by?: string | null
           created_at?: string | null
           updated_at?: string | null
+          created_by_name?: string | null
         }
         Relationships: [
           {
@@ -14229,6 +14232,13 @@ export interface Database {
       cancellation_tiers_valid: {
         Args: {
           t?: Json
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      client_note_author_name: {
+        Args: {
+          p_user?: string
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
