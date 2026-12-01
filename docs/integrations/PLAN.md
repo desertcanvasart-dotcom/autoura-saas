@@ -6,7 +6,8 @@
 - **Phase 0:** done (local, then hosted Supabase).
 - **Phase 1, outbound events:** live. desertcanvasart-dotcom/autoura-saas#858, migration 478; Settings › Webhooks.
 - **Phase 2, read-only agent seats:** live for Travel2Egypt. #860 and #861, migrations 479 and 480; Settings › AI agents; reference in [`AGENT-API.md`](AGENT-API.md).
-- **Not built yet:** the `rates:read` and `finance:read` endpoints, and Phase 3 (agent writes).
+- **`rates:read` and `finance:read`:** built 2026-12-01. Tours with approved public prices, departures, and extras at sell price; trip P&L through the app's own P&L code; payables. A live per-group tour price isn't built: it needs the pricing engine.
+- **Not built yet:** Phase 3 (agent writes).
 - **Decided:** D1 (always-on worker), D3 (Travel2Egypt pilot), D7 (2 free agent seats per company, outside people seats), D8 (30 days, as built).
 - **Still open:** D6 (agent sending).
 Revised 2026-11-30 after review: no JWT signing for agents; thin triggers with an off switch; each event's source named; idempotency keys and schema versions; company-scoped, light-on-personal-data events.
