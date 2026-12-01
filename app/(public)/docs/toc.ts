@@ -25,6 +25,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Bot,
   Briefcase,
   Building2,
   Calculator,
@@ -152,12 +153,13 @@ export const CATEGORIES: DocCategory[] = [
   {
     label: 'Settings',
     items: [
-      { href: '/docs/team-settings', icon: Settings, title: 'Team & Settings', description: 'The Settings area and its groups: your profile, email and notifications; Company, Team & roles, Supplier network and Billing; Pricing defaults and Currencies & rates; Destinations, Day blocks, Zones, Attraction names; Copilot, WhatsApp and blocked numbers.' },
+      { href: '/docs/team-settings', icon: Settings, title: 'Team & Settings', description: 'The Settings area and its groups: your profile, email and notifications; Company, Team & roles, Supplier network and Billing; Pricing defaults and Currencies & rates; Destinations, Day blocks, Zones, Attraction names; Copilot, WhatsApp and blocked numbers; Webhooks and AI agents.' },
       { href: '/docs/vocabulary', icon: BookOpen, title: 'Your Vocabulary', description: 'The 40 lists behind your dropdowns — tiers, supplier types, vehicles and more: rename, add, hide, reorder, delete or reset them.' },
       { href: '/docs/seasonal-premiums', icon: CalendarRange, title: 'Seasonal Premiums', description: 'Your peak dates as a premium on the selling price after margin, matched by departure date; applied in the B2B Calculator and every B2C quote.' },
       { href: '/docs/content-library', icon: Library, title: 'Content Library', description: 'Settings › Content & AI: reusable destination content, AI prompts, and house writing rules for generated itineraries.' },
       { href: '/docs/activity-summary', icon: Activity, title: 'Team Activity', description: 'Optional, transparent activity summaries: last seen, focused time, and work counts per member.' },
-      { href: '/integrations', icon: Link2, title: 'Integrations', description: 'WhatsApp (on Autoura’s account) and your own Gmail for the inbox, both live today. Accounting sync (QuickBooks, Xero) is planned for the first quarter of 2027.' },
+      { href: '/docs/ai-agents', icon: Bot, title: 'AI Agents & Webhooks', navLabel: 'AI Agents', description: 'Give your own AI agent a seat: a token with the permissions you choose to read leads, quotes, bookings and messages, add leads and notes, draft replies a person sends, move bookings on and record payments, every call logged. And webhooks that tell your systems when a lead, quote, booking or payment changes.' },
+      { href: '/integrations', icon: Link2, title: 'Integrations', description: 'WhatsApp (on Autoura’s account) and your own Gmail for the inbox, your own AI agents through the API, and webhooks, all live today. Accounting sync (QuickBooks, Xero) is planned for the first quarter of 2027.' },
     ],
   },
 ]
