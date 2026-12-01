@@ -49,11 +49,16 @@ async function getHandler(request: NextRequest) {
 
     const report = await runEventsCycle({ store, send: httpsSender, alertDisabled: alertSubscriptionDisabled })
     const pruned = await store.prune(KEEP_EVENTS_DAYS)
+    // AI agents' call log (479) is kept 90 days. A failure here is reported,
+    // never allowed to fail the events run.
+    const { data: agentPruned, error: agentPruneError } = await db.rpc('agent_prune_activity', { p_keep_days: 90 })
+    if (agentPruneError) console.error('[events] agent activity prune failed:', agentPruneError.message)
     return NextResponse.json({
       ...report,
       success: report.success,
       pruned,
       worker: stale ? (workerAlerted ? 'stopped (alerted)' : 'stopped') : 'alive',
+      agent_activity_pruned: agentPruneError ? null : agentPruned,
       summary: `${report.summary}; pruned ${pruned}; worker ${stale ? 'STOPPED' : 'alive'}`,
     })
   } catch (e) {

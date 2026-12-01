@@ -39,6 +39,7 @@ export async function GET(request: NextRequest) {
       .from('tenant_members')
       .select('user_id, status, role')
       .eq('tenant_id', authResult.tenant_id)
+      .neq('role', 'agent') // AI agents live under Settings › Agents (479)
 
     if (membersError) throw membersError
 

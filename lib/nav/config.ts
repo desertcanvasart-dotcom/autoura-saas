@@ -468,6 +468,11 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         keywords: ['integrations', 'events', 'api', 'zapier'],
         description: 'Tell your own systems when a lead, quote, booking or payment changes.',
       },
+      {
+        label: 'AI agents', href: '/settings/agents', icon: Bot, roles: A, adminOnly: true,
+        keywords: ['agents', 'api', 'tokens', 'my company', 'integrations'],
+        description: 'Give your own AI agent a seat: a token that reads leads, quotes and bookings through the API.',
+      },
     ],
   },
   {
