@@ -252,7 +252,8 @@ async function buildMessage(e: QueuedEvent, read: RowReader) {
     const msg = await read('whatsapp_messages', e.entity_id, ['conversation_id'])
     const wa = str(msg?.conversation_id)
     const unified = wa ? await read('unified_conversations', wa, ['id', 'client_id'], 'whatsapp_conversation_id') : null
-    const waConv = wa && !unified ? await read('whatsapp_conversations', wa, ['client_id']) : null
+    // The WhatsApp thread knows the client when the inbox conversation doesn't (yet) — migration 486.
+    const waConv = wa && !str(unified?.client_id) ? await read('whatsapp_conversations', wa, ['client_id']) : null
     return {
       message_id: e.entity_id, channel: 'whatsapp', direction,
       conversation_id: str(unified?.id), client_id: str(unified?.client_id) ?? str(waConv?.client_id),
