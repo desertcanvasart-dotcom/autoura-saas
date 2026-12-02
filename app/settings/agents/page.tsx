@@ -18,7 +18,7 @@ import { useConfirmDialog } from '@/components/ConfirmDialog'
 interface ScopeEntry { scope: string; label: string; detail: string }
 interface Preset { key: string; label: string; detail: string; scopes: string[] }
 interface Token { id: string; prefix: string; scopes: string[]; expires_at: string; last_used_at: string | null; revoked_at: string | null; created_at: string }
-interface Agent { id: string; name: string; description: string | null; preset: string | null; status: 'active' | 'suspended'; created_at: string; tokens: Token[] }
+interface Agent { id: string; name: string; description: string | null; preset: string | null; status: 'active' | 'suspended' | 'removed'; created_at: string; removed_at: string | null; tokens: Token[] }
 interface ActivityRow { id: number; method: string; route: string; scope: string | null; status: number; record_ids: string[] | null; duration_ms: number | null; at: string }
 interface Notice { kind: 'success' | 'error'; text: string }
 
@@ -103,6 +103,9 @@ export default function AgentsPage() {
     load()
   }
 
+  const current = agents.filter(a => a.status !== 'removed')
+  const removedAgents = agents.filter(a => a.status === 'removed')
+
   const scopeLabel = (s: string) => scopes.find(x => x.scope === s)?.label ?? s
 
   /** The permissions an agent works with now: its newest live token's, else its newest token's, else its set's. */
@@ -171,7 +174,7 @@ export default function AgentsPage() {
   const remove = async (a: Agent) => {
     const ok = await dialog.confirm({
       title: `Remove ${a.name}?`,
-      message: 'Its tokens stop working at once, and the agent and its seat are deleted. The activity log is kept for 90 days.',
+      message: 'Its tokens stop working at once and its seat is freed. It stays under Removed agents, with its activity, for 90 days.',
       confirmText: 'Remove', variant: 'danger',
     })
     if (!ok) return
@@ -193,7 +196,7 @@ export default function AgentsPage() {
             Up to {maxAgents} agents, free, and they don&apos;t use your plan&apos;s user seats.
           </p>
         </div>
-        {enabled && !adding && agents.length < maxAgents && (
+        {enabled && !adding && current.length < maxAgents && (
           <button onClick={() => setAdding(true)} className="px-3 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 inline-flex items-center gap-1.5 shrink-0">
             <Plus className="w-4 h-4" /> Add agent
           </button>
@@ -254,11 +257,11 @@ export default function AgentsPage() {
         </div>
       )}
 
-      {enabled && agents.length === 0 && !adding && (
+      {enabled && current.length === 0 && !adding && (
         <div className="p-6 text-center text-sm text-gray-500 border border-dashed border-gray-300 rounded-lg">No AI agents yet.</div>
       )}
 
-      {agents.map(a => {
+      {current.map(a => {
         const live = a.tokens.filter(tokenLive)
         return (
           <div key={a.id} className="p-4 border border-gray-200 rounded-lg bg-white space-y-3">
@@ -322,31 +325,59 @@ export default function AgentsPage() {
               {live.length === 0 && a.tokens.length > 0 && <div className="text-xs text-amber-800">No live token: this agent can&apos;t call the API until you make a new one. <strong>New token</strong> lets you choose its permissions.</div>}
             </div>
 
-            {open === a.id && (
-              <div className="border-t border-gray-100 pt-3">
-                {activity[a.id] === 'loading' && <div className="text-xs text-gray-500 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> Loading…</div>}
-                {Array.isArray(activity[a.id]) && (activity[a.id] as ActivityRow[]).length === 0 && <div className="text-xs text-gray-500">No calls yet.</div>}
-                {Array.isArray(activity[a.id]) && (activity[a.id] as ActivityRow[]).length > 0 && (
-                  <table className="w-full text-xs">
-                    <thead className="text-gray-500 text-left"><tr><th className="py-1">When</th><th>Call</th><th>Permission</th><th>Result</th><th>Records</th></tr></thead>
-                    <tbody>
-                      {(activity[a.id] as ActivityRow[]).map(r => (
-                        <tr key={r.id} className="border-t border-gray-50">
-                          <td className="py-1 pr-2 whitespace-nowrap">{when(r.at)}</td>
-                          <td className="pr-2"><code>{r.method} {r.route}</code></td>
-                          <td className="pr-2">{r.scope ?? '—'}</td>
-                          <td className={`pr-2 ${r.status < 300 ? 'text-green-700' : 'text-red-700'}`}>{r.status}{r.duration_ms != null ? ` · ${r.duration_ms} ms` : ''}</td>
-                          <td>{r.record_ids?.length ?? 0}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            )}
+            {open === a.id && <ActivityList rows={activity[a.id]} />}
           </div>
         )
       })}
+
+      {removedAgents.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-medium text-gray-700">Removed agents</h2>
+          <p className="text-xs text-gray-500">
+            They can no longer call the API and don&apos;t hold a seat. Their activity stays here for 90 days, then they are dropped.
+          </p>
+          {removedAgents.map(a => (
+            <div key={a.id} className="p-3 border border-gray-200 rounded-lg bg-gray-50 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-sm text-gray-700">
+                  <span className="font-medium">{a.name}</span>
+                  <span className="text-xs text-gray-500"> · removed {when(a.removed_at)}</span>
+                </div>
+                <button className={smallBtn} onClick={() => toggleOpen(a.id)}>
+                  {open === a.id ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />} <Activity className="w-3.5 h-3.5" /> Activity
+                </button>
+              </div>
+              {open === a.id && <ActivityList rows={activity[a.id]} />}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** An agent's last 100 calls, newest first. */
+function ActivityList({ rows }: { rows: ActivityRow[] | 'loading' | undefined }) {
+  return (
+    <div className="border-t border-gray-100 pt-3">
+      {rows === 'loading' && <div className="text-xs text-gray-500 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> Loading…</div>}
+      {Array.isArray(rows) && rows.length === 0 && <div className="text-xs text-gray-500">No calls yet.</div>}
+      {Array.isArray(rows) && rows.length > 0 && (
+        <table className="w-full text-xs">
+          <thead className="text-gray-500 text-left"><tr><th className="py-1">When</th><th>Call</th><th>Permission</th><th>Result</th><th>Records</th></tr></thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.id} className="border-t border-gray-50">
+                <td className="py-1 pr-2 whitespace-nowrap">{when(r.at)}</td>
+                <td className="pr-2"><code>{r.method} {r.route}</code></td>
+                <td className="pr-2">{r.scope ?? '—'}</td>
+                <td className={`pr-2 ${r.status < 300 ? 'text-green-700' : 'text-red-700'}`}>{r.status}{r.duration_ms != null ? ` · ${r.duration_ms} ms` : ''}</td>
+                <td>{r.record_ids?.length ?? 0}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   )
 }

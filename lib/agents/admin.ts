@@ -22,7 +22,7 @@ export const MAX_AGENTS_PER_COMPANY = 2
 /** Live (unrevoked, unexpired) tokens per agent: enough to rotate with overlap. */
 export const MAX_LIVE_TOKENS_PER_AGENT = 3
 
-export const AGENT_COLS = 'id, name, description, preset, status, created_at, updated_at'
+export const AGENT_COLS = 'id, name, description, preset, status, created_at, updated_at, removed_at'
 export const TOKEN_COLS = 'id, agent_id, prefix, scopes, expires_at, last_used_at, revoked_at, created_at'
 
 type Db = {
@@ -82,7 +82,8 @@ export async function issueToken(ctx: AgentAdmin, agentId: string, scopes: Agent
 
 /** Create the auth user, membership, agent row and first token — or none of them. */
 export async function createAgent(ctx: AgentAdmin, input: CreateInput): Promise<{ agent: unknown; token: string; tokenRow: unknown } | { error: string; status: number }> {
-  const { count } = await ctx.db.from('agents').select('id', { count: 'exact', head: true }).eq('tenant_id', ctx.tenantId)
+  // A removed agent stays listed with its activity (483) but no longer holds a seat.
+  const { count } = await ctx.db.from('agents').select('id', { count: 'exact', head: true }).eq('tenant_id', ctx.tenantId).neq('status', 'removed')
   if ((count ?? 0) >= MAX_AGENTS_PER_COMPANY) {
     return { error: `Your company already has ${MAX_AGENTS_PER_COMPANY} AI agents, the most allowed for now. Remove one first.`, status: 409 }
   }
@@ -158,14 +159,20 @@ export async function removeStrayCompany(db: Db, agentId: string, email: string)
   return { removed: strayIds.length }
 }
 
-/** Revoke every token, then remove the membership, the agent and its auth user. */
+/**
+ * Revoke every token, remove the membership and the agent's login, and mark
+ * the agent removed. The row stays (migration 483) so Settings can still show
+ * what it did; agent_authenticate refuses it, and agent_prune_activity drops
+ * it once its activity has aged out.
+ */
 export async function removeAgent(ctx: AgentAdmin, agentId: string): Promise<{ ok: true } | { error: string; status: number }> {
-  const { data: agent } = await ctx.db.from('agents').select('id').eq('id', agentId).eq('tenant_id', ctx.tenantId).maybeSingle()
+  const { data: agent } = await ctx.db.from('agents').select('id').eq('id', agentId).eq('tenant_id', ctx.tenantId).neq('status', 'removed').maybeSingle()
   if (!agent) return { error: 'No such agent.', status: 404 }
   const now = new Date().toISOString()
   await ctx.db.from('agent_tokens').update({ revoked_at: now }).eq('agent_id', agentId).eq('tenant_id', ctx.tenantId).is('revoked_at', null)
   await ctx.db.from('tenant_members').delete().eq('user_id', agentId).eq('tenant_id', ctx.tenantId).eq('role', 'agent')
-  const { error } = await ctx.db.from('agents').delete().eq('id', agentId).eq('tenant_id', ctx.tenantId)
+  const { error } = await ctx.db.from('agents').update({ status: 'removed', removed_at: now, removed_by: ctx.userId, updated_at: now })
+    .eq('id', agentId).eq('tenant_id', ctx.tenantId)
   if (error) return { error: error.message, status: 500 }
   await ctx.db.auth.admin.deleteUser(agentId).catch(() => {})
   return { ok: true }
@@ -185,7 +192,7 @@ export async function setAgentScopes(
 ): Promise<{ ok: true; scopes: AgentScope[]; tokens: number } | { error: string; status: number }> {
   const scopes = normaliseScopes(rawScopes)
   if (!scopes.ok) return { error: scopes.error, status: 400 }
-  const { data: agent } = await ctx.db.from('agents').select('id').eq('id', agentId).eq('tenant_id', ctx.tenantId).maybeSingle()
+  const { data: agent } = await ctx.db.from('agents').select('id').eq('id', agentId).eq('tenant_id', ctx.tenantId).neq('status', 'removed').maybeSingle()
   if (!agent) return { error: 'No such agent.', status: 404 }
 
   const { data: updated, error } = await ctx.db.from('agent_tokens').update({ scopes: scopes.scopes })
@@ -209,7 +216,7 @@ function sameScopes(a: readonly string[], b: readonly string[]): boolean {
 /** Suspend or resume: the agent row and its membership move together. */
 export async function setAgentStatus(ctx: AgentAdmin, agentId: string, status: 'active' | 'suspended'): Promise<{ ok: true } | { error: string; status: number }> {
   const { data, error } = await ctx.db.from('agents').update({ status, updated_at: new Date().toISOString() })
-    .eq('id', agentId).eq('tenant_id', ctx.tenantId).select('id').maybeSingle()
+    .eq('id', agentId).eq('tenant_id', ctx.tenantId).neq('status', 'removed').select('id').maybeSingle()
   if (error) return { error: error.message, status: 500 }
   if (!data) return { error: 'No such agent.', status: 404 }
   await ctx.db.from('tenant_members').update({ status }).eq('user_id', agentId).eq('tenant_id', ctx.tenantId).eq('role', 'agent')
