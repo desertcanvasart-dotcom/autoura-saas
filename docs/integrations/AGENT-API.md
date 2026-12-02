@@ -70,7 +70,7 @@ Newest first. `?limit=` from 1 to 100 (default 25). Pass the `next_cursor` you w
 | `GET /api/v1/quotes?type=b2c\|b2b`, `/quotes/<id>` | `quotes:read` | `status`, `client_id` (b2c), `partner_id` (b2b), `itinerary_id` | `/quotes/<id>` finds the quote in either book; `quote_type` says which. |
 | `GET /api/v1/bookings`, `/bookings/<id>` | `bookings:read` | `status`, `client_id`, `quote_id` | |
 | `GET /api/v1/payments?kind=booking\|itinerary\|invoice`, `/payments/<id>` | `payments:read` | `status`, `booking_id`, `client_id`, `itinerary_id`, `invoice_id` (by kind) | `/payments/<id>` finds it in any ledger; `payment_kind` says which. |
-| `GET /api/v1/rates/tours`, `/rates/tours/<id>` | `rates:read` | `tour_type`, `is_active` | The company's tours: name, length, cities, inclusions, departure days, and `public_rate`, the price(s) approved for its website (null if none). |
+| `GET /api/v1/rates/tours`, `/rates/tours/<id>` | `rates:read` | `tour_type`, `is_active` | The company's tours: name, length, cities, inclusions, departure days, `public_rate`, the price(s) approved for its website (null if none), and `variations` (id, name, tier, group type, min and max group size), the ids `POST /api/v1/quotes` prices. |
 | `GET /api/v1/rates/departures`, `/rates/departures/<id>` | `rates:read` | `template_id`, `status` | Scheduled group departures, with `price_per_person` and seats booked. |
 | `GET /api/v1/rates/extras`, `/rates/extras/<id>` | `rates:read` | `category`, `is_active` | The extras catalogue at selling price (`supplier_cost` only with `rates:cost:read`). |
 | `GET /api/v1/finance/trips` | `finance:read` | `start_date`, `end_date` (YYYY-MM-DD), `status`, `itinerary_id`, `reporting_currency` | Per-trip profit and loss plus a `summary`, computed by the same code as the app's P&L report. Not paged; up to 500 trips (`meta.truncated`). |
@@ -79,7 +79,7 @@ Newest first. `?limit=` from 1 to 100 (default 25). Pass the `next_cursor` you w
 
 **Costs and margins** (net cost, margin, cost breakdowns on quotes, bookings and extras) are added only when the token also has `rates:cost:read`. `finance:read` is about costs and margins by nature. Only the *Finance (read)* set includes either.
 
-**Prices of a tour for a given group, date and tier** aren't here yet. Autoura's pricing engine computes them live, and `/v1/rates` returns only prices that are stored: approved website prices, departures and extras.
+**Prices of a tour for a given group and date** come from `POST /api/v1/quotes/price` (below, permission `quotes:create`). `/v1/rates` returns only prices that are stored: approved website prices, departures and extras.
 
 **About trip P&L:**
 - Revenue is what was invoiced, and costs are what was recorded.
@@ -109,8 +109,18 @@ Every write:
 | `POST /api/v1/leads/<id>/stage` | `leads:write` | `stage`: `lead`, `active` or `inactive` | Never to `blocked`, and never out of it. |
 | `PATCH /api/v1/clients/<id>` | `clients:write` | contact details and preferences only | Not notes, passport details, birth dates, VIP status or consent. |
 | `POST /api/v1/quotes/<id>/status` | `quotes:write` | `status`: `expired` (from draft, sent or viewed) or `rejected` (from sent or viewed) | A quote becomes *sent* only by sending it, and *accepted* only by the customer or a person. |
+| `POST /api/v1/quotes` | `quotes:create` | as for `/quotes/price`, plus `client_id` or `client_name`, `client_email`, `client_phone`, `client_nationality`; `notes`; `valid_days` (1–365, default 30); `allow_incomplete` | Prices the tour (see below) and saves it as a **draft B2B quote**, marked *Drafted by &lt;agent&gt; (AI agent)* in Quotes. A person checks it and sends it. A price with a service that has no rate is refused (`422 incomplete`, with `holes`) unless `allow_incomplete: true`. |
 | `POST /api/v1/bookings/<booking>/services/<service>/transition` | `operations:write` | `to` (e.g. `requested`, `accepted`, `done`, `cancelled`), `note` | The app's own rules decide which moves are allowed (`409 conflict` otherwise). The supplier cost follows as it does for people. |
 | `POST /api/v1/bookings/<id>/payments` | `payments:write` | `amount` (in the booking's currency), `payment_type` (`deposit`, `installment`, `balance`, `full_payment`, `refund`, `penalty`), `payment_method`, `payment_date`, `reference`, `notes` | Recorded by the same function the app uses. The booking's paid, balance and status update. Overpaying is refused (`409`). |
+
+### Pricing a tour
+
+`POST /api/v1/quotes/price` (permission `quotes:create`, no `Idempotency-Key`: it saves nothing) and `POST /api/v1/quotes` price one of the company's tours with **the app's own pricing engine**, the one the B2B Calculator uses, with the company's rates.
+
+- Body: `variation_id` (required, from `/rates/tours` → `variations[].id`), `num_pax` (required, 1–100), `travel_date` (required, YYYY-MM-DD, not in the past), `is_eur_passport` (default true), `partner_id`, `language` (the guide's), `tour_leader_included`, `guide_grade` (`egyptologist` or `senior`; leave out for your usual guide), `guide_mode` (`spot` or `throughout`), `selected_optional_ids` (from a price's `optional_services`), `include_rate_sheet` (adds `rate_sheet`, the price per group size).
+- **The margin is never the agent's.** It is the company's default margin, or the partner's own when `partner_id` is given. A body with `margin_percent` or a price is refused.
+- The answer has `selling_price`, `price_per_person`, `currency`, `season`, the `services` by day, `optional_services` with their selling price, and `complete` with `holes` (services with no rate, counted at 0) and `warnings`. Costs, margin, single supplement and tour leader cost only with `rates:cost:read`.
+- `422 not_priced` when the tour has no rates for that date and group.
 
 ## Events
 

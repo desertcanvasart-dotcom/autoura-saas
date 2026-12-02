@@ -61,6 +61,8 @@ interface B2BQuote {
   client_email?: string | null
   client_phone?: string | null
   client_nationality?: string | null
+  /** Set when an AI agent made the quote (migration 484). */
+  agent_name?: string | null
   terms_and_conditions: string | null
   pdf_url: string | null
   services_snapshot?: unknown
@@ -425,6 +427,7 @@ export default function B2BQuoteDetailPage({ params: paramsPromise }: { params: 
               </div>
               <p className="text-sm text-gray-500">
                 Created {quote.created_at ? new Date(quote.created_at).toLocaleDateString() : '—'}
+                {quote.agent_name && ` • Drafted by ${quote.agent_name} (AI agent)`}
                 {quote.season && ` • ${quote.season}`}
               </p>
             </div>

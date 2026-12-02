@@ -19,6 +19,8 @@ import { csvCell } from '@/lib/finance-export'
 interface B2BQuote {
   id: string
   quote_number: string
+  /** Set when an AI agent made the quote (migration 484). */
+  agent_name?: string | null
   status: string
   tier: string
   tour_leader_included: boolean
@@ -962,6 +964,9 @@ export default function B2BQuotesPage() {
                           <div className="font-medium text-gray-900">
                             {quote.itineraries?.trip_name || (quote as any).trip_name || 'No itinerary'}
                           </div>
+                          {quote.agent_name && (
+                            <div className="text-xs text-gray-500 mt-0.5">Drafted by {quote.agent_name} (AI agent)</div>
+                          )}
                         </div>
 
                         <div>

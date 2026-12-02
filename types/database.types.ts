@@ -1201,6 +1201,8 @@ export interface Database {
           created_by: string | null
           guide_grade: string | null
           guide_mode: string | null
+          agent_id: string | null
+          agent_name: string | null
         }
         Insert: {
           id?: string
@@ -1259,6 +1261,8 @@ export interface Database {
           created_by?: string | null
           guide_grade?: string | null
           guide_mode?: string | null
+          agent_id?: string | null
+          agent_name?: string | null
         }
         Update: {
           id?: string
@@ -1317,6 +1321,8 @@ export interface Database {
           created_by?: string | null
           guide_grade?: string | null
           guide_mode?: string | null
+          agent_id?: string | null
+          agent_name?: string | null
         }
         Relationships: [
           {
@@ -1345,6 +1351,13 @@ export interface Database {
             columns: ["variation_id"]
             isOneToOne: false
             referencedRelation: "tour_variations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "b2b_quotes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
             referencedColumns: ["id"]
           },
         ]
