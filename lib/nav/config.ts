@@ -33,6 +33,7 @@ import {
   Settings,
   Shield,
   Sparkles,
+  ShieldCheck,
   Hotel,
   Ship,
   BedDouble,
@@ -145,7 +146,7 @@ export const RATE_GROUPS: RateGroup[] = [
   },
 ]
 
-export type NavBadge = 'email' | 'whatsapp' | 'leads'
+export type NavBadge = 'email' | 'whatsapp' | 'leads' | 'approvals'
 
 export interface NavItem {
   label: string
@@ -210,6 +211,10 @@ export const MAIN_NAV: NavSection[] = [
         keywords: ['concierge', 'briefs'],
       },
       { label: 'Copilot', href: '/copilot', icon: Sparkles, roles: ALL, keywords: ['drafts', 'review'] },
+      {
+        label: 'Approvals', href: '/approvals', icon: ShieldCheck, roles: ALL, badge: 'approvals',
+        keywords: ['ai agents', 'proposals', 'approve'],
+      },
       { label: 'Message templates', href: '/settings/message-templates', icon: MessageSquare, roles: ALL, keywords: ['templates'] },
     ],
   },

@@ -279,7 +279,7 @@ describe('worker cycle', () => {
     const r = await runEventsCycle({ store: f.store, send: okSend, alertDisabled: async () => {}, now })
     expect({ setAside: f.setAside, errors: r.errors }).toEqual({ setAside: [], errors: [] })
     expect(r.built).toBe(total)
-    expect(total).toBe(31)
+    expect(total).toBe(33)
   })
 
   it('sets aside an unknown type or a type from the wrong table — never retried', async () => {

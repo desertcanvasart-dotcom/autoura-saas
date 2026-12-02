@@ -110,10 +110,10 @@ describe('useTeamBadges', () => {
   beforeEach(() => { team = [] })
 
   it('reads WhatsApp and concierge counts together, one request', async () => {
-    const f = respond({ status: 200, whatsappUnread: 4, conciergeNew: 8 })
+    const f = respond({ status: 200, whatsappUnread: 4, conciergeNew: 8, approvalsWaiting: 3 })
     await act(async () => { root.render(createElement(TeamProbe, { notify: {} })) })
     await flush()
-    expect(team.at(-1)).toEqual({ whatsapp: 4, concierge: 8 })
+    expect(team.at(-1)).toEqual({ whatsapp: 4, concierge: 8, approvals: 3 })
     expect(f).toHaveBeenCalledWith('/api/badges')
     expect(f).toHaveBeenCalledTimes(1)
   })
@@ -135,6 +135,6 @@ describe('useTeamBadges', () => {
     respond({ status: 200, whatsappUnread: null, conciergeNew: 2 })
     await act(async () => { root.render(createElement(TeamProbe, { notify: {} })) })
     await flush()
-    expect(team.at(-1)).toEqual({ whatsapp: null, concierge: 2 })
+    expect(team.at(-1)).toEqual({ whatsapp: null, concierge: 2, approvals: null })
   })
 })

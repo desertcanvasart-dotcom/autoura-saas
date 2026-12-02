@@ -96,6 +96,10 @@ beforeAll(async () => {
   await db.exec(read('481_agent_writes.sql'))
   await db.exec(read('487_action_intents.sql'))
   await db.exec(read('487_action_intents.sql')) // replays cleanly
+  await db.exec(read('488_approvals_events.sql'))
+  await db.exec(read('488_approvals_events.sql')) // replays cleanly
+  await db.exec(`insert into event_subscriptions(id, tenant_id, url, event_types, secret_ciphertext)
+    values (gen_random_uuid(), '${A}', 'https://example.test/hook', array['intent.proposed','intent.decided'], 'x')`)
   await db.exec(`
     update tenants set agents_enabled = true;
     insert into tenant_members(tenant_id, user_id, role) values ('${A}', '${PERSON}', 'member'), ('${A}', '${VIEWER}', 'viewer'), ('${A}', '${AGENT}', 'agent'), ('${B}', '${AGENT_B}', 'agent');
@@ -227,5 +231,42 @@ describe('487: expiry', () => {
       const by = Object.fromEntries(rows.rows.map(r => [r.id, r.status]))
       expect(by).toEqual({ [due]: 'expired', [fresh]: 'proposed', [oldDone]: 'rejected' })
     } finally { await db.exec('rollback') }
+  })
+})
+
+describe('488: the bell stamp and the two events', () => {
+  const evs = async () => (await db.query<{ event_type: string; from_status: string | null; to_status: string | null; company_id: string }>(
+    `select event_type, from_status, to_status, company_id from outbound_event_log where entity_table = 'action_intents' order by id`)).rows
+
+  it('an agent\'s proposal is intent.proposed; each status move is intent.decided', async () => {
+    await db.exec('begin')
+    try {
+      await db.exec('delete from outbound_event_log')
+      const id = await seed(ins(A, AGENT, 'quote.send', '00000000-0000-4000-8000-0000000000f1'))
+      await db.query(`update action_intents set status = 'approved' where id = $1`, [id])
+      await db.query(`update action_intents set status = 'executed' where id = $1`, [id])
+      await db.query(`update action_intents set notified_at = now() where id = $1`, [id]) // not a status move
+      expect(await evs()).toEqual([
+        { event_type: 'intent.proposed', from_status: null, to_status: 'proposed', company_id: A },
+        { event_type: 'intent.decided', from_status: 'proposed', to_status: 'approved', company_id: A },
+        { event_type: 'intent.decided', from_status: 'approved', to_status: 'executed', company_id: A },
+      ])
+    } finally { await db.exec('rollback') }
+  })
+
+  it('a company nobody listens to gets no events', async () => {
+    await db.exec('begin')
+    try {
+      await db.exec('delete from outbound_event_log')
+      await seed(ins(B, AGENT_B, 'quote.send', '00000000-0000-4000-8000-0000000000f2'))
+      expect(await evs()).toEqual([])
+    } finally { await db.exec('rollback') }
+  })
+
+  it('an agent can\'t set the bell stamp, nor touch it when withdrawing', async () => {
+    expect((await as(AGENT, propose, ins(A, AGENT, 'quote.send', Q1, 'notified_at=now()'))).ok).toBe(false)
+    const id = await seed(ins(A, AGENT, 'quote.send', '00000000-0000-4000-8000-0000000000f3'))
+    expect(await as(AGENT, propose, `update action_intents set status = 'cancelled', notified_at = now() where id = '${id}' returning id`)).toMatchObject({ ok: false })
+    expect((await as(AGENT, propose, `update action_intents set status = 'cancelled' where id = '${id}' returning id`)).ok).toBe(true)
   })
 })

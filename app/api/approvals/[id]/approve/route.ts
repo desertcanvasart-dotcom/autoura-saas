@@ -22,5 +22,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     const limited = await sendGuard(channel === 'email' ? 'email' : 'messaging')
     if (limited) return limited
   }
-  return respond(await approveIntent(s.store, s.run, s.person, ready.intent, body))
+  const outcome = await approveIntent(s.store, s.run, s.person, ready.intent, body)
+  await s.settled()
+  return respond(outcome)
 }
