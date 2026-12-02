@@ -116,6 +116,10 @@ export default function AiAgentsPage() {
                 <td className={td}>Mark a quote expired or rejected. Sending and accepting a quote stay with people.</td>
               </tr>
               <tr className="border-b border-gray-100">
+                <td className={`${td} font-medium whitespace-nowrap`}>Make draft quotes</td>
+                <td className={td}>Price one of your tours for a group and date with your own rates &mdash; the same pricing as the <Link href="/docs/b2b-pricing" className="text-primary-600 hover:underline">B2B Calculator</Link> &mdash; and save it as a draft quote. The margin is always yours (your default, or the partner&apos;s own); the agent cannot set it. A price with a service that has no rate is not saved unless the agent says to keep it for a person to finish. The quote shows <strong>Drafted by &lt;agent name&gt; (AI agent)</strong> in Quotes; a person checks it and sends it.</td>
+              </tr>
+              <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className={`${td} font-medium whitespace-nowrap`}>Run operations</td>
                 <td className={td}>Move a booking&apos;s service lines on, following the same steps the app allows an operator.</td>
               </tr>
@@ -147,10 +151,11 @@ export default function AiAgentsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">What Keeps It Safe</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>It never sends and never deletes.</strong> No permission lets an agent message a client or delete anything.</li>
+          <li><strong>It never sends and never deletes.</strong> No permission lets an agent message a client, send a quote or delete anything.</li>
+          <li><strong>Never its own price.</strong> A quote an agent makes is priced by your rates and your margin; the agent picks the tour, the group, the date and the options, never the price.</li>
           <li><strong>Only what you ticked.</strong> Every call is checked against the token&apos;s permissions, and the database itself refuses an agent&apos;s change unless that check passed. Recording a payment and moving service lines on are checked again as manager-level actions, as they are for people.</li>
           <li><strong>Only your company.</strong> An agent cannot see or change another company&apos;s data.</li>
-          <li><strong>Everything is signed.</strong> Leads, notes and drafts an agent makes carry its name, and every call it makes &mdash; read or change &mdash; is listed under <strong>Activity</strong>, with the permission it used, the result and the records it touched. Activity is kept for 90 days.</li>
+          <li><strong>Everything is signed.</strong> Leads, notes, drafts and quotes an agent makes carry its name, and every call it makes &mdash; read or change &mdash; is listed under <strong>Activity</strong>, with the permission it used, the result and the records it touched. Activity is kept for 90 days.</li>
           <li><strong>No double changes.</strong> Every change the agent asks for carries a unique key. If it retries after a timeout, it gets the first answer back and nothing happens twice.</li>
           <li><strong>All or nothing.</strong> A change that is refused leaves nothing half-done.</li>
           <li><strong>Limits.</strong> 120 calls a minute, and 300 changes an hour, per token.</li>

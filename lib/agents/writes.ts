@@ -12,7 +12,7 @@
 //
 // Deliberately NOT here: deleting anything, blocking a client, marking a
 // quote "sent" without sending it, sending a message (D6 — an agent drafts,
-// a person sends), creating a priced quote (that needs the pricing engine).
+// a person sends). Priced draft quotes are lib/agents/quotes.ts.
 
 import type { PoolClient } from 'pg'
 import type { AgentContext, HandlerResult } from './db'
