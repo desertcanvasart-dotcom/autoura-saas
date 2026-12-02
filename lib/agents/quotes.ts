@@ -24,6 +24,7 @@
 import type { PoolClient } from 'pg'
 import type { AgentContext, HandlerResult } from './db'
 import { fail } from './http'
+import { quoteTripName } from '@/lib/quotes/trip-name'
 import { isUuid } from './queries'
 import { priceVariation, type PriceCalculationResult } from '@/lib/b2b/price-variation'
 import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
@@ -240,7 +241,7 @@ async function price(tx: PoolClient, ctx: AgentContext, body: Body, saving: bool
   if (!(p.total_cost > 0) || !(p.selling_price > 0)) {
     return { ok: false, result: fail(422, 'not_priced', 'This tour has no rates to price it from for that date and group.') }
   }
-  const tripName = [tour.template_name, tour.variation_name].filter(Boolean).join(' — ') || null
+  const tripName = quoteTripName(tour.template_name, tour.variation_name)
   return { ok: true, price: p, tripName, req: r }
 }
 
