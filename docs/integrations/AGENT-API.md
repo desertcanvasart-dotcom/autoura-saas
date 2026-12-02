@@ -122,6 +122,17 @@ Every write:
 - The answer has `selling_price`, `price_per_person`, `currency`, `season`, the `services` by day, `optional_services` with their selling price, and `complete` with `holes` (services with no rate, counted at 0) and `warnings`. Costs, margin, single supplement and tour leader cost only with `rates:cost:read`.
 - `422 not_priced` when the tour has no rates for that date and group.
 
+### Proposing an action for a person to approve
+
+An agent never sends to a customer or supplier. It can **propose** a send; the proposal waits in **Approvals** with a preview, and a person approves it (the app then does exactly what was proposed, as that person), switches the channel, or rejects it. A proposal nobody answers expires after 7 days.
+
+| Call | Permission | Body | Notes |
+|---|---|---|---|
+| `POST /api/v1/intents` | `quotes:propose` for `quote.send`, `suppliers:propose` for `supplier.request` | `kind`, `target_id` (the quote, or the booking's service line), `channel` (`email` or `whatsapp`), `reason` (up to 500 characters, shown to the approver as the agent's words) | `201` with the proposal and its `preview`. **The recipient is always the one on file** (the quote's client or partner, the line's supplier); a body naming one is refused. A quote must be draft, sent or viewed; a line must still need an answer (a line already asked becomes a reminder); a line covered by your own team is refused. One open proposal per record (`409 already_proposed`), at most 50 waiting in a company (`429 queue_full`). |
+| `GET /api/v1/intents?status=&limit=` | either propose permission | | The agent's own proposals, newest first, with how each was decided. |
+| `GET /api/v1/intents/<id>` | either propose permission | | One of its own. |
+| `POST /api/v1/intents/<id>/cancel` | either propose permission | `{}` | Withdraws its own proposal while it still waits. |
+
 ## Events
 
 Webhooks (Settings › Webhooks) push events to you. `GET /api/v1/events` is the same events, pulled, for catching up after downtime or for agents that can't take webhooks:
