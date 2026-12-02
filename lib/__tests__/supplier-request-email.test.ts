@@ -25,17 +25,16 @@ describe('the supplier request by email', () => {
   })
 
   it('the route sends only after a press, from the company sender, and marks Requested only once it has gone', () => {
-    const src = readFileSync('app/api/bookings/[id]/suppliers/[lineId]/request/route.ts', 'utf8')
-    // The request's email branch: after the request message is built (the
-    // "not needed" notice has its own email branch earlier in the file).
-    const from = src.indexOf("if (body.channel === 'email')", src.indexOf('const message = buildServiceRequestMessage'))
-    const branch = src.slice(from, src.indexOf('await supplierPhone(', from))
+    // The steps live in lib/bookings/supplier-request (shared with an approved agent proposal).
+    const src = readFileSync('lib/bookings/supplier-request.ts', 'utf8')
+    const route = readFileSync('app/api/bookings/[id]/suppliers/[lineId]/request/route.ts', 'utf8')
+    const branch = src.slice(src.indexOf('export async function emailRequest'))
     // After the request message is built (it needs the reply link), not in the not-needed notice.
-    expect(from).toBeGreaterThan(src.indexOf('const message = buildServiceRequestMessage'))
+    expect(route.indexOf('emailRequest(')).toBeGreaterThan(route.indexOf('await buildRequest('))
     expect(branch).toContain('resolveSender(')
     expect(branch.indexOf('if (!sent.success)')).toBeLessThan(branch.indexOf("to: 'requested'"))
     expect(branch).toContain("channel: 'email'")
-    expect(branch).toContain('supplierEmail(supabase, tenant_id,')
+    expect(branch).toContain('supplierEmail(db, actor.tenantId,')
     expect(src).toMatch(/async function supplierEmail[\s\S]*?\.eq\('tenant_id', tenantId\)/)
   })
 })

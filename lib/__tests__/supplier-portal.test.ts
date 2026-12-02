@@ -98,8 +98,8 @@ describe('the request and the supplier page work together', () => {
   })
 
   it('the request route looks up only that supplier’s active page at this agency', () => {
-    const route = readFileSync('app/api/bookings/[id]/suppliers/[lineId]/request/route.ts', 'utf8')
-    expect(route).toContain(".from('supplier_portal_links').select('token').eq('tenant_id', tenant_id).eq('supplier_id', line.supplier_id).is('revoked_at', null)")
+    const route = readFileSync('lib/bookings/supplier-request.ts', 'utf8')
+    expect(route).toContain(".from('supplier_portal_links').select('token').eq('tenant_id', tenantId).eq('supplier_id', line.supplier_id).is('revoked_at', null)")
   })
 
   it('a waiting line says whether the supplier has seen it', () => {
