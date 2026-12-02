@@ -14,8 +14,10 @@ import { EVENT_CATALOGUE, TRIGGER_TABLES, type EventType } from '@/lib/events/ca
 
 const MIG478 = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/478_outbound_events.sql'), 'utf8')
 const MIG485 = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/485_more_events.sql'), 'utf8')
-/** The trigger as it stands: 485 replaces 478's function. */
-const MIG = MIG478 + '\n' + MIG485
+const MIG488 = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/488_approvals_events.sql'), 'utf8')
+/** The trigger as it stands: 485 replaces 478's function; 488 adds action_intents' own (tested in action-intents-migration.test.ts). */
+const MIG = MIG478 + '\n' + MIG485 + '\n' + MIG488
+const OWN_TRIGGER_TABLES = ['action_intents']
 const A = '00000000-0000-4000-8000-00000000000a'
 const B = '00000000-0000-4000-8000-00000000000b'
 const SUB_A = '00000000-0000-4000-8000-0000000005a1'
@@ -62,7 +64,7 @@ const types = async () => (await events()).map(e => e.event_type)
 describe('478 triggers', () => {
   it('the tables with a trigger are exactly the catalogue\'s trigger tables', async () => {
     const { rows } = await db.query<{ t: string }>(`select distinct event_object_table as t from information_schema.triggers where trigger_name like 'events_change_%' order by 1`)
-    expect(rows.map(r => r.t)).toEqual([...TRIGGER_TABLES].sort())
+    expect(rows.map(r => r.t)).toEqual([...TRIGGER_TABLES].filter(t => !OWN_TRIGGER_TABLES.includes(t)).sort())
   })
 
   it('every trigger-sourced type is one the trigger can write, and no code type is', () => {

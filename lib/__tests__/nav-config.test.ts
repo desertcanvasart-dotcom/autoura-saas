@@ -63,7 +63,7 @@ describe('the main sidebar', () => {
 
   it('Communicate holds the Inbox and each channel; every finance list has its own link', () => {
     const comm = mainNavFor('member').find(s => s.key === 'communicate')!.items.map(i => i.label)
-    expect(comm).toEqual(['Inbox', 'Email', 'WhatsApp', 'Leads', 'Copilot', 'Message templates'])
+    expect(comm).toEqual(['Inbox', 'Email', 'WhatsApp', 'Leads', 'Copilot', 'Approvals', 'Message templates'])
     for (const h of ['/invoices?tab=unpaid', '/payments?tab=receipts', '/supplier-bills?tab=payables', '/supplier-bills']) expect(linksFor('admin')).toContain(h)
     expect(linksFor('member')).toContain('/payments?tab=receipts')
     expect(linksFor('member')).not.toContain('/invoices?tab=unpaid')

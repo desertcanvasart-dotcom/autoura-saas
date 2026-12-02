@@ -147,6 +147,7 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   // approve and publish (lib/publish/admin-route.ts).
   '/publish': ['admin', 'manager', 'member'],
   '/copilot': ['admin', 'manager', 'member'],
+  '/approvals': ['admin', 'manager', 'member'],
   // Receipts, invoices and contracts open from Payments and Itineraries.
   '/documents': ['admin', 'manager', 'member'],
   '/whatsapp-parser': ['admin', 'manager', 'member'],

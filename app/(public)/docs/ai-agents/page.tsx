@@ -120,6 +120,14 @@ export default function AiAgentsPage() {
                 <td className={td}>Price one of your tours for a group and date with your own rates &mdash; the same pricing as the <Link href="/docs/b2b-pricing" className="text-primary-600 hover:underline">B2B Calculator</Link> &mdash; and save it as a draft quote. The margin is always yours (your default, or the partner&apos;s own); the agent cannot set it. A price with a service that has no rate is not saved unless the agent says to keep it for a person to finish. The quote shows <strong>Drafted by &lt;agent name&gt; (AI agent)</strong> in Quotes; a person checks it and sends it.</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
+                <td className={`${td} font-medium whitespace-nowrap`}>Propose sending quotes</td>
+                <td className={td}>Ask for a quote to be sent to its client or partner, by email or WhatsApp. It waits in <strong>Approvals</strong> until a person approves it (see below).</td>
+              </tr>
+              <tr className="border-b border-gray-100">
+                <td className={`${td} font-medium whitespace-nowrap`}>Propose supplier requests</td>
+                <td className={td}>Ask for a booking&apos;s supplier to be asked to confirm a service (or reminded), by email or WhatsApp. It waits in <strong>Approvals</strong>.</td>
+              </tr>
+              <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className={`${td} font-medium whitespace-nowrap`}>Run operations</td>
                 <td className={td}>Move a booking&apos;s service lines on, following the same steps the app allows an operator.</td>
               </tr>
@@ -147,11 +155,31 @@ export default function AiAgentsPage() {
         <ScreenshotPlaceholder caption="The Copilot review panel with an agent's draft: the Agent draft reply heading and the Drafted by badge" />
       </section>
 
+      {/* Approvals */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Approvals</h2>
+        <p className="text-gray-600 mb-3">
+          An agent with a <strong>Propose</strong> permission can ask for a quote to be sent or a supplier to be asked. Nothing goes out: the proposal waits on the <strong>Approvals</strong> page (under Communicate, next to Copilot). The sidebar shows how many are waiting, and the bell tells your team when one arrives. Agents&apos; reply drafts are listed there too, with a link to Copilot.
+        </p>
+        <p className="text-gray-600 mb-3">
+          Each proposal shows what would be sent, to whom (always the client, partner or supplier on file &mdash; an agent cannot choose), the price, and the agent&apos;s note. You can:
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
+          <li><strong>Approve and send</strong> &mdash; the app sends exactly that, as you, the same way the Send button does. You may switch between email and WhatsApp first; that is the only change. A quote with services that have no price needs <strong>Send anyway</strong>, as it does on the quote.</li>
+          <li><strong>Approve &mdash; open WhatsApp</strong> for a supplier: the message opens in your own WhatsApp, ready to send. Press send there, then <strong>Mark sent</strong>, and the service line becomes Requested.</li>
+          <li><strong>Reject</strong>, with a note the agent can read.</li>
+        </ul>
+        <p className="text-gray-600 mb-3">
+          Only someone who could do it themselves can approve it: any staff member for a client quote, a manager or admin for a partner quote or a supplier request. If the quote or line changed after the agent proposed it &mdash; a new price, another address, a supplier already answered &mdash; nothing is sent and the proposal is marked <strong>Failed</strong>; the agent can propose again. A proposal nobody answers expires after 7 days. <strong>History</strong> shows every decision, by whom and when.
+        </p>
+        <ScreenshotPlaceholder caption="The Approvals page: a proposal to send a quote, with its price, recipient, the agent's note, and Approve and Reject" />
+      </section>
+
       {/* Safety */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">What Keeps It Safe</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>It never sends and never deletes.</strong> No permission lets an agent message a client, send a quote or delete anything.</li>
+          <li><strong>It never sends and never deletes.</strong> No permission lets an agent message a client, send a quote or delete anything. It can only propose; a person approves in Approvals.</li>
           <li><strong>Never its own price.</strong> A quote an agent makes is priced by your rates and your margin; the agent picks the tour, the group, the date and the options, never the price.</li>
           <li><strong>Only what you ticked.</strong> Every call is checked against the token&apos;s permissions, and the database itself refuses an agent&apos;s change unless that check passed. Recording a payment and moving service lines on are checked again as manager-level actions, as they are for people.</li>
           <li><strong>Only your company.</strong> An agent cannot see or change another company&apos;s data.</li>
