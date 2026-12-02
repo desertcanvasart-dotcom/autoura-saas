@@ -84,6 +84,7 @@ Triggers cover row changes, not everything. The table says which source each eve
 | `supplier.deadline_missed` | trigger | `service_booking_events` | the deadline job moved a requested line to `expired` (485) |
 | `expense.created` | trigger | `expenses` | insert (485) |
 | `document.generated` | trigger | `supplier_documents` | insert (485) |
+| `intent.proposed` / `intent.decided` | trigger | `action_intents` | insert; every status move (488) |
 | `itinerary.viewed` | **code** | `/api/share/[token]` (where the view count goes up) | the customer opens a shared trip; at most one event per share per hour |
 
 `quote.viewed` fires when a quote's status becomes `viewed` (485). Nothing marks a view automatically yet; a customer reads a proposal through the itinerary share, so `itinerary.viewed` is still the real signal.

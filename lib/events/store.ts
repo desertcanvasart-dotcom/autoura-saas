@@ -67,6 +67,8 @@ const READABLE_TABLES = new Set([
   // 485
   'whatsapp_messages', 'email_messages', 'unified_conversations', 'whatsapp_conversations', 'service_booking_events',
   'booking_supplier_status', 'expenses', 'supplier_documents',
+  // 488
+  'action_intents',
 ])
 const ROW_KEYS = new Set(['id', 'whatsapp_conversation_id'])
 

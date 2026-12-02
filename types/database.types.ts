@@ -413,6 +413,7 @@ export interface Database {
           expires_at: string
           created_at: string
           updated_at: string
+          notified_at: string | null
         }
         Insert: {
           id?: string
@@ -439,6 +440,7 @@ export interface Database {
           expires_at?: string
           created_at?: string
           updated_at?: string
+          notified_at?: string | null
         }
         Update: {
           id?: string
@@ -465,6 +467,7 @@ export interface Database {
           expires_at?: string
           created_at?: string
           updated_at?: string
+          notified_at?: string | null
         }
         Relationships: [
           {

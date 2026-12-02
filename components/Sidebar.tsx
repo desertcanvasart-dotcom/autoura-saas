@@ -52,12 +52,14 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
     notify: {
       whatsapp: !pathname.startsWith('/inbox'),
       concierge: !pathname.startsWith('/concierge-briefs'),
+      approvals: !pathname.startsWith('/approvals'),
     },
   })
   const badges: Record<NavBadge, number | null> = {
     email: inboxUnread || null,
     whatsapp: team.whatsapp || null,
     leads: team.concierge || null,
+    approvals: team.approvals || null,
   }
 
   const allItems = useMemo(() => sections.flatMap(sectionItems), [sections])

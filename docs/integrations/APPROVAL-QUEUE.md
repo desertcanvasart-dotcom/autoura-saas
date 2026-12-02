@@ -1,6 +1,6 @@
 # Approval queue: plan
 
-**Status:** decided 2026-12-02 (all five decisions as recommended: quotes and supplier requests first; agent reply drafts shown in Approvals too; anyone allowed to do it may approve; the channel is the only edit; 7 days). Stage A built (migration 487, `/api/v1/intents`); stage B built (approve / reject / sent routes, no migration); C next. This is step 4 of the My Company spec, "action intents".
+**Status:** decided 2026-12-02 (all five decisions as recommended: quotes and supplier requests first; agent reply drafts shown in Approvals too; anyone allowed to do it may approve; the channel is the only edit; 7 days). Stage A built (migration 487, `/api/v1/intents`); stage B built (approve / reject / sent routes, no migration); stage C built (the Approvals page, sidebar count, bell and expiry on the events worker's tick, `intent.proposed` / `intent.decided`, migration 488). This is step 4 of the My Company spec, "action intents".
 
 ## In one line
 

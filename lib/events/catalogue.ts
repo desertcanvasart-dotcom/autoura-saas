@@ -40,6 +40,9 @@ export const EVENT_TYPES = [
   'supplier.deadline_missed',
   'expense.created',
   'document.generated',
+  // 488 — the approval queue
+  'intent.proposed',
+  'intent.decided',
 ] as const
 export type EventType = (typeof EVENT_TYPES)[number]
 
@@ -71,7 +74,7 @@ interface EventDefinition {
   /** Tables an event of this type can come from. */
   tables: readonly string[]
   schemaVersion: number
-  group: 'Leads' | 'Quotes' | 'Bookings' | 'Payments' | 'Trips' | 'Messages' | 'Operations' | 'Finance'
+  group: 'Leads' | 'Quotes' | 'Bookings' | 'Payments' | 'Trips' | 'Messages' | 'Operations' | 'Finance' | 'Approvals'
   label: string
   description: string
   /** Every field the payload's `data` may carry — nothing else passes. */
@@ -178,6 +181,17 @@ const documentData = z.object({
   itinerary_id: optId,
   supplier_id: optId,
   status,
+}).strict()
+
+const intentData = z.object({
+  intent_id: id,
+  /** quote.send or supplier.request */
+  kind: z.string().max(40).nullable(),
+  /** The quote or service line it is about. */
+  target_id: optId,
+  agent_id: optId,
+  from: status,
+  to: status,
 }).strict()
 
 // ---------- builders ----------
@@ -311,6 +325,18 @@ async function buildDocument(e: QueuedEvent, read: RowReader) {
   }
 }
 
+async function buildIntent(e: QueuedEvent, read: RowReader) {
+  const row = await read('action_intents', e.entity_id, ['kind', 'target_id', 'agent_id'])
+  return {
+    intent_id: e.entity_id,
+    kind: str(row?.kind),
+    target_id: str(row?.target_id),
+    agent_id: str(row?.agent_id),
+    from: e.from_status,
+    to: e.to_status,
+  }
+}
+
 // ---------- the catalogue ----------
 
 const QUOTE_TABLES = ['b2c_quotes', 'b2b_quotes'] as const
@@ -407,6 +433,14 @@ export const EVENT_CATALOGUE = {
   'document.generated': {
     source: 'trigger', tables: ['supplier_documents'], schemaVersion: 1, group: 'Operations', label: 'Supplier document made',
     description: 'A voucher, service order or guide assignment was made for a supplier.', data: documentData, build: buildDocument,
+  },
+  'intent.proposed': {
+    source: 'trigger', tables: ['action_intents'], schemaVersion: 1, group: 'Approvals', label: 'Agent proposed an action',
+    description: 'An AI agent proposed sending a quote or asking a supplier; it waits in Approvals.', data: intentData, build: buildIntent,
+  },
+  'intent.decided': {
+    source: 'trigger', tables: ['action_intents'], schemaVersion: 1, group: 'Approvals', label: 'Proposal decided',
+    description: 'A proposal was approved, sent, failed, rejected, expired or withdrawn (`to` says which).', data: intentData, build: buildIntent,
   },
 } as const satisfies Record<EventType, EventDefinition>
 
