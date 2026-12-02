@@ -129,14 +129,14 @@ const activeIntegrations = [
   },
   {
     name: "Webhooks",
-    description: "Tell your own systems the moment something happens in Autoura: a new lead, a quote sent or accepted, a booking confirmed or cancelled, a payment recorded. Each event is a signed message to your address within seconds.",
+    description: "Tell your own systems the moment something happens in Autoura: a new lead, a quote sent or accepted, a booking confirmed, a payment recorded, a message in or out, a supplier's answer. Each event is a signed message to your address within seconds.",
     icon: WebhookIcon,
     color: "from-stone-600 to-stone-800",
     bgColor: "bg-stone-100",
     borderColor: "border-stone-300",
     status: "Live",
     features: [
-      "Leads, quotes, bookings, payments and shared-trip events",
+      "Leads, quotes, bookings, payments, messages, suppliers and expenses",
       "Signed, so your system knows it came from Autoura",
       "Failed deliveries retried for about two days",
       "Test, pause, resend and rotate the secret yourself"
