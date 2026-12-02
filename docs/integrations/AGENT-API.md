@@ -133,6 +133,8 @@ GET /api/v1/events?after=0&types=quote.accepted,booking.confirmed&limit=100
 
 Each `<event>` is byte-for-byte the webhook body (`id`, `type`, `schema_version`, `company_id`, `occurred_at`, `sequence`, `data`). Keep the last `next_after` and pass it next time. Ids are global, so you'll see gaps. That's expected. Events are kept for 30 days.
 
+The types: `lead.created`, `lead.converted`; `quote.created`, `quote.sent`, `quote.viewed`, `quote.accepted`, `quote.rejected`, `quote.expired`; `booking.created`, `booking.confirmed`, `booking.cancelled`; `payment.recorded`, `invoice.paid`; `itinerary.viewed`; `message.received`, `message.sent`; `service_line.transitioned`, `supplier.replied`, `supplier.deadline_missed`; `expense.created`; `document.generated`. A message event's `conversation_id` is the one `GET /api/v1/conversations/<id>` takes (it needs `messages:read`). A service-line event's `service_line_id` is one of `GET /api/v1/bookings/<booking_id>/services`.
+
 A company's events are recorded only while it has a webhook endpoint **or** a live agent token with `events:read`. Events from before that aren't there.
 
 ## The typical loop

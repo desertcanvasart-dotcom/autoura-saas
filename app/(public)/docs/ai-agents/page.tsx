@@ -25,7 +25,7 @@ export default function AiAgentsPage() {
       </p>
       <ul className="list-disc list-inside space-y-2 text-gray-700 mb-8">
         <li><strong>AI agents</strong> &mdash; give your own AI agent (or any program you run) a seat in your company. It reads your leads, quotes, bookings and messages through the Autoura API and, with the permissions you choose, adds leads and notes, drafts replies, moves bookings on and records payments. A person still sends every message.</li>
-        <li><strong>Webhooks</strong> &mdash; Autoura tells your system the moment something happens: a new lead, an accepted quote, a confirmed booking, a payment.</li>
+        <li><strong>Webhooks</strong> &mdash; Autoura tells your system the moment something happens: a new lead, a quote, a booking, a payment, a message in or out, a supplier&apos;s answer.</li>
       </ul>
       <p className="text-gray-600 mb-8">
         Both are in <strong>Settings &rsaquo; Messaging</strong>, for admins. AI agents are switched on for each company by the Autoura team; ask us if the page says they are not on yet.
@@ -176,10 +176,13 @@ export default function AiAgentsPage() {
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Leads</strong> &mdash; New lead, Lead became a customer</li>
-          <li><strong>Quotes</strong> &mdash; Quote sent, accepted, rejected or expired</li>
+          <li><strong>Quotes</strong> &mdash; Quote created, sent, viewed, accepted, rejected or expired</li>
           <li><strong>Bookings</strong> &mdash; Booking created, confirmed or cancelled</li>
           <li><strong>Payments</strong> &mdash; Payment recorded, Invoice paid</li>
           <li><strong>Trips</strong> &mdash; Shared trip opened (a client opened the trip link you sent)</li>
+          <li><strong>Messages</strong> &mdash; Message received, Message sent (WhatsApp and email; old mail brought in when a mailbox is first connected is not an event)</li>
+          <li><strong>Operations</strong> &mdash; Service line changed, Supplier replied (through its link, WhatsApp or email), Supplier missed its deadline, Supplier document made (voucher, service order, guide assignment)</li>
+          <li><strong>Finance</strong> &mdash; Expense recorded</li>
         </ul>
         <p className="text-gray-600 mt-3">
           Each event reaches your address within a few seconds as a signed <code>POST</code> carrying ids and status only &mdash; never client details. Your system reads the details through the API with an agent token. The signing secret is shown once when you add the endpoint; your system uses it to check the <code>X-Autoura-Signature</code> header.
