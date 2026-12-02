@@ -8,7 +8,8 @@
 //
 // Never available to an agent, at any phase: team and roles, billing,
 // Settings, integrations or webhooks, deletes, bulk operations, other agents'
-// tokens, sending to customers (D6).
+// tokens, sending to customers (D6). An agent may PROPOSE a send; a person
+// approves it in Approvals (docs/integrations/APPROVAL-QUEUE.md).
 
 export const AGENT_SCOPES = {
   'leads:read': { phase: 2, label: 'Read leads', detail: 'List and open leads: name, stage, source, dates. No contact details.' },
@@ -26,6 +27,8 @@ export const AGENT_SCOPES = {
   'leads:write': { phase: 3, label: 'Change leads', detail: 'Create a lead, add a note, move a client between lead, active and inactive (never blocked).' },
   'clients:write': { phase: 3, label: 'Edit client details', detail: 'Contact details and preferences. Not notes, passports, birth dates or consent.' },
   'quotes:write': { phase: 3, label: 'Close quotes', detail: 'Mark a quote expired or rejected. Sending and accepting stay with people.' },
+  'quotes:propose': { phase: 3, label: 'Propose sending quotes', detail: 'Ask for a quote to be sent to its client or partner, by email or WhatsApp. It waits in Approvals; a person approves and the app sends it.' },
+  'suppliers:propose': { phase: 3, label: 'Propose supplier requests', detail: 'Ask for a service line\'s supplier to be requested (or reminded). It waits in Approvals; a person approves and the app sends it.' },
   'quotes:create': { phase: 3, label: 'Make draft quotes', detail: 'Price one of your tours with your own rates and margin, and save it as a draft quote for a person to check and send.' },
   'operations:write': { phase: 3, label: 'Run operations', detail: 'Move a booking\'s service lines on (requested, accepted, done…), as an operator would.' },
   'payments:write': { phase: 3, label: 'Record payments', detail: 'Record a payment against a booking, in its currency. A manager-level action for people too.' },

@@ -8,7 +8,7 @@ import {
   assignWhat, buildServiceCancelMessage, buildServiceRequestMessage, generateReplyToken, refreshedLinkExpiry, replyLinkExpiry,
   messageEmailHtml, requestEmailHtml, requestEmailSubject,
 } from '@/lib/supplier-reply-link'
-import { REPLY_HOURS, REPLY_HOURS_SOON, SOON_HOURS, normalizeStatus } from '@/lib/bookings/service-booking-states'
+import { ASKABLE_STATUSES, REPLY_HOURS, REPLY_HOURS_SOON, SOON_HOURS, normalizeStatus } from '@/lib/bookings/service-booking-states'
 import { serviceStart, transitionServiceBooking } from '@/lib/bookings/service-booking-transition'
 import { recordServiceBookingEvent } from '@/lib/bookings/service-booking-events'
 import { REMINDER_SENT } from '@/lib/bookings/service-booking-deadlines'
@@ -33,7 +33,7 @@ import { resolveSender } from '@/lib/tenant-email-domain'
 
 type Ctx = { params: Promise<{ id: string; lineId: string }> }
 
-const ASKABLE = ['pending', 'requested', 'declined', 'expired']
+const ASKABLE = ASKABLE_STATUSES
 
 /** The supplier's WhatsApp number in international form, or none with a warning (lib/communication-utils). */
 async function supplierPhone(db: SupabaseClient, supplierId: string | null, linePhone: string | null, country: string | null) {

@@ -123,3 +123,6 @@ export function replyDeadline(requestedAt: Date, serviceStart: Date | null): Dat
   const hours = soon ? REPLY_HOURS_SOON : REPLY_HOURS
   return new Date(requestedAt.getTime() + hours * 3_600_000)
 }
+
+/** A line its supplier can be asked about (or reminded): not yet answered yes, not done or cancelled. */
+export const ASKABLE_STATUSES: readonly ServiceBookingStatus[] = ['pending', 'requested', 'declined', 'expired']
