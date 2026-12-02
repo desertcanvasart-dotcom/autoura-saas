@@ -33,7 +33,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (body.description !== undefined) patch.description = typeof body.description === 'string' && body.description.trim() ? body.description.trim().slice(0, 300) : null
   if (Object.keys(patch).length) {
     const { data, error } = await ctx.db.from('agents').update({ ...patch, updated_at: new Date().toISOString() })
-      .eq('id', id).eq('tenant_id', ctx.tenantId).select('id').maybeSingle()
+      .eq('id', id).eq('tenant_id', ctx.tenantId).neq('status', 'removed').select('id').maybeSingle()
     if (error) return bad(error.message, 500)
     if (!data) return bad('No such agent.', 404)
   }

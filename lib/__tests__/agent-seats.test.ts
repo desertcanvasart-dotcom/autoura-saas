@@ -5,7 +5,7 @@ import { newAgentToken, bearerAgentToken, hashAgentToken, TOKEN_TTL_DAYS } from 
 import { AGENT_SCOPES, AGENT_PRESETS, GRANTABLE_SCOPES, WRITE_SCOPES, normaliseScopes } from '@/lib/agents/scopes'
 import { V1_RESOURCES, selectList, encodeCursor, decodeCursor, type V1Resource } from '@/lib/agents/resources'
 import { withAgent, __setAgentPoolForTests, statusFor } from '@/lib/agents/db'
-import { validateCreate, MAX_AGENTS_PER_COMPANY, agentEmail, removeStrayCompany, setAgentScopes } from '@/lib/agents/admin'
+import { validateCreate, MAX_AGENTS_PER_COMPANY, agentEmail, removeStrayCompany, setAgentScopes, removeAgent } from '@/lib/agents/admin'
 import { checkRoleChange, checkActiveChange } from '@/lib/member-role'
 import { SELF_AUTH_API_PREFIXES } from '@/middleware'
 
@@ -344,6 +344,7 @@ describe('Settings › Agents', () => {
           eq: (k: string, v: unknown) => { c.f[k] = v; return chain },
           is: (k: string, v: unknown) => { c.f[`${k} is`] = v; return chain },
           gt: (k: string, v: unknown) => { c.f[`${k} >`] = v; return chain },
+          neq: (k: string, v: unknown) => { c.f[`${k} !=`] = v; return chain },
           maybeSingle: async () => ({ data: opts.agentExists === false ? null : { id: 'A' }, error: null }),
           then: (res: (v: unknown) => unknown) => res(table === 'agent_tokens'
             ? { data: Array.from({ length: opts.liveTokens ?? 1 }, (_, i) => ({ id: `t${i}` })), error: null }
@@ -395,6 +396,49 @@ describe('Settings › Agents', () => {
       const r = await setAgentScopes(f.ctx, 'A', ['leads:read'], null)
       expect(r).toMatchObject({ status: 409 })
       expect(f.calls.some(c => c.table === 'agents' && c.op === 'update')).toBe(false)
+    })
+  })
+
+  describe('removeAgent keeps the agent listed with its activity (483)', () => {
+    const fake = (exists = true) => {
+      const calls: Array<{ table: string; op: string; patch?: unknown; f: Record<string, unknown> }> = []
+      const deletedUsers: string[] = []
+      const from = (table: string) => {
+        const c = { table, op: 'select', patch: undefined as unknown, f: {} as Record<string, unknown> }
+        calls.push(c)
+        const chain: Record<string, unknown> = {
+          select: () => chain,
+          update: (patch: unknown) => { c.op = 'update'; c.patch = patch; return chain },
+          delete: () => { c.op = 'delete'; return chain },
+          eq: (k: string, v: unknown) => { c.f[k] = v; return chain },
+          neq: (k: string, v: unknown) => { c.f[`${k} !=`] = v; return chain },
+          is: (k: string, v: unknown) => { c.f[`${k} is`] = v; return chain },
+          maybeSingle: async () => ({ data: exists ? { id: 'A' } : null, error: null }),
+          then: (res: (v: unknown) => unknown) => res({ data: null, error: null }),
+        }
+        return chain
+      }
+      const ctx = { tenantId: 'T', userId: 'ADMIN', enabled: true, db: { from, auth: { admin: { deleteUser: async (id: string) => { deletedUsers.push(id) } } } } } as never
+      return { ctx, calls, deletedUsers }
+    }
+
+    it('revokes tokens, ends the membership and login, and marks the row removed instead of deleting it', async () => {
+      const f = fake()
+      expect(await removeAgent(f.ctx, 'A')).toEqual({ ok: true })
+      expect(f.calls.find(c => c.table === 'agent_tokens')).toMatchObject({ op: 'update', f: { agent_id: 'A', tenant_id: 'T', 'revoked_at is': null } })
+      expect(f.calls.find(c => c.table === 'tenant_members')).toMatchObject({ op: 'delete', f: { user_id: 'A', tenant_id: 'T', role: 'agent' } })
+      const agentWrites = f.calls.filter(c => c.table === 'agents' && c.op !== 'select')
+      expect(agentWrites).toHaveLength(1)
+      expect(agentWrites[0]).toMatchObject({ op: 'update', patch: { status: 'removed', removed_by: 'ADMIN' }, f: { id: 'A', tenant_id: 'T' } })
+      expect((agentWrites[0].patch as { removed_at: string }).removed_at).toBeTruthy()
+      expect(f.deletedUsers).toEqual(['A'])
+    })
+
+    it('an agent already removed, or in another company, is not found', async () => {
+      const f = fake(false)
+      expect(await removeAgent(f.ctx, 'A')).toMatchObject({ status: 404 })
+      expect(f.calls.some(c => c.op !== 'select')).toBe(false)
+      expect(f.calls[0].f).toMatchObject({ 'status !=': 'removed' })
     })
   })
 
