@@ -38,7 +38,7 @@ function headers(requestId: string): Record<string, string> {
 
 export type V1Handler<P> = (tx: PoolClient, ctx: AgentContext, req: Request, params: P) => Promise<HandlerResult>
 
-export function v1<P = Record<string, never>>(scope: AgentScope | null, handler: V1Handler<P>) {
+export function v1<P = Record<string, never>>(scope: AgentScope | readonly AgentScope[] | null, handler: V1Handler<P>) {
   return async (req: Request, routeCtx: { params: Promise<P> }): Promise<NextResponse> => {
     const requestId = randomUUID()
     const url = new URL(req.url)
@@ -74,7 +74,7 @@ const MAX_BODY = 64 * 1024
  * object body; the key and a hash of method + path + body make a retry safe.
  * A replayed answer carries `Idempotent-Replayed: true`.
  */
-export function v1Write<P = Record<string, never>>(scope: AgentScope, handler: V1WriteHandler<P>) {
+export function v1Write<P = Record<string, never>>(scope: AgentScope | readonly AgentScope[], handler: V1WriteHandler<P>) {
   return async (req: Request, routeCtx: { params: Promise<P> }): Promise<NextResponse> => {
     const requestId = randomUUID()
     const url = new URL(req.url)

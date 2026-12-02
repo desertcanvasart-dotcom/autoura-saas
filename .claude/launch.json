@@ -102,6 +102,50 @@
         "sites:dev"
       ],
       "port": 3001
+    },
+    {
+      "name": "nav-dev",
+      "runtimeExecutable": "/Users/islamhussein/.nvm/versions/node/v22.21.1/bin/npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/islamhussein/autoura-nav",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "3100"
+      ],
+      "port": 3100
+    },
+    {
+      "name": "t2e-batch-a",
+      "runtimeExecutable": "/Users/islamhussein/.nvm/versions/node/v22.21.1/bin/npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/islamhussein/t2e-wt-batch-a",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "3200"
+      ],
+      "port": 3200
+    },
+    {
+      "name": "t2e-listing",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "NODE_OPTIONS=--max-old-space-size=8192",
+        "/Users/islamhussein/.nvm/versions/node/v22.21.1/bin/npm",
+        "--prefix",
+        "/Users/islamhussein/t2e-wt-listing",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "3300"
+      ],
+      "port": 3300
     }
   ]
 }
