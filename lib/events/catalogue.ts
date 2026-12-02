@@ -21,7 +21,9 @@ import { z } from 'zod'
 export const EVENT_TYPES = [
   'lead.created',
   'lead.converted',
+  'quote.created',
   'quote.sent',
+  'quote.viewed',
   'quote.accepted',
   'quote.rejected',
   'quote.expired',
@@ -31,6 +33,13 @@ export const EVENT_TYPES = [
   'payment.recorded',
   'invoice.paid',
   'itinerary.viewed',
+  'message.received',
+  'message.sent',
+  'service_line.transitioned',
+  'supplier.replied',
+  'supplier.deadline_missed',
+  'expense.created',
+  'document.generated',
 ] as const
 export type EventType = (typeof EVENT_TYPES)[number]
 
@@ -51,15 +60,18 @@ export interface QueuedEvent {
   occurred_at: string
 }
 
-/** Reads one row of the entity's table (service role), only the columns named. */
-export type RowReader = (table: string, id: string, columns: readonly string[]) => Promise<Record<string, unknown> | null>
+/** Columns a builder may look a row up by (485: a WhatsApp conversation's unified conversation). */
+export type RowKey = 'id' | 'whatsapp_conversation_id'
+
+/** Reads one row of the entity's table (service role), only the columns named. By id unless `key` says otherwise. */
+export type RowReader = (table: string, id: string, columns: readonly string[], key?: RowKey) => Promise<Record<string, unknown> | null>
 
 interface EventDefinition {
   source: 'trigger' | 'code'
   /** Tables an event of this type can come from. */
   tables: readonly string[]
   schemaVersion: number
-  group: 'Leads' | 'Quotes' | 'Bookings' | 'Payments' | 'Trips'
+  group: 'Leads' | 'Quotes' | 'Bookings' | 'Payments' | 'Trips' | 'Messages' | 'Operations' | 'Finance'
   label: string
   description: string
   /** Every field the payload's `data` may carry — nothing else passes. */
@@ -129,6 +141,45 @@ const itineraryViewData = z.object({
   itinerary_id: optId,
 }).strict()
 
+const messageData = z.object({
+  /** The message's own id (an id, never its text). */
+  message_id: id,
+  channel: z.enum(['whatsapp', 'email']),
+  direction: z.enum(['inbound', 'outbound']),
+  /** The inbox conversation: GET /api/v1/conversations/<id>. */
+  conversation_id: optId,
+  client_id: optId,
+}).strict()
+
+const serviceLineData = z.object({
+  service_line_id: id,
+  booking_id: optId,
+  supplier_id: optId,
+  from: status,
+  to: status,
+  /** Who moved it: your team, the supplier (its link, WhatsApp or email), or a job. */
+  actor: z.enum(['operator', 'supplier', 'system']).nullable(),
+  channel: z.enum(['app', 'link', 'whatsapp', 'email', 'system']).nullable(),
+}).strict()
+
+const expenseData = z.object({
+  expense_id: id,
+  itinerary_id: optId,
+  supplier_id: optId,
+  service_line_id: optId,
+  category: z.string().max(60).nullable(),
+  status,
+}).strict()
+
+const documentData = z.object({
+  document_id: id,
+  /** service_order, hotel_voucher, transport_voucher, guide_assignment… */
+  document_type: z.string().max(60).nullable(),
+  itinerary_id: optId,
+  supplier_id: optId,
+  status,
+}).strict()
+
 // ---------- builders ----------
 
 async function buildLead(e: QueuedEvent, read: RowReader) {
@@ -195,6 +246,70 @@ async function buildItineraryView(e: QueuedEvent, read: RowReader) {
   return { share_id: e.entity_id, itinerary_id: str(row?.itinerary_id) }
 }
 
+async function buildMessage(e: QueuedEvent, read: RowReader) {
+  const direction = e.event_type === 'message.received' ? 'inbound' : 'outbound'
+  if (e.entity_table === 'whatsapp_messages') {
+    const msg = await read('whatsapp_messages', e.entity_id, ['conversation_id'])
+    const wa = str(msg?.conversation_id)
+    const unified = wa ? await read('unified_conversations', wa, ['id', 'client_id'], 'whatsapp_conversation_id') : null
+    const waConv = wa && !unified ? await read('whatsapp_conversations', wa, ['client_id']) : null
+    return {
+      message_id: e.entity_id, channel: 'whatsapp', direction,
+      conversation_id: str(unified?.id), client_id: str(unified?.client_id) ?? str(waConv?.client_id),
+    }
+  }
+  if (e.entity_table === 'email_messages') {
+    const msg = await read('email_messages', e.entity_id, ['unified_conversation_id'])
+    const conv = str(msg?.unified_conversation_id)
+    const unified = conv ? await read('unified_conversations', conv, ['client_id']) : null
+    return { message_id: e.entity_id, channel: 'email', direction, conversation_id: conv, client_id: str(unified?.client_id) }
+  }
+  throw new Error(`${e.event_type} from an unknown table: ${e.entity_table}`)
+}
+
+const ACTORS = ['operator', 'supplier', 'system']
+const CHANNELS = ['app', 'link', 'whatsapp', 'email', 'system']
+
+async function buildServiceLine(e: QueuedEvent, read: RowReader) {
+  const ev = await read('service_booking_events', e.entity_id, ['service_booking_id', 'booking_id', 'actor_kind', 'channel'])
+  const line = str(ev?.service_booking_id)
+  const row = line ? await read('booking_supplier_status', line, ['supplier_id']) : null
+  if (!line) throw new Error(`service line history ${e.entity_id} is gone`)
+  const actor = str(ev?.actor_kind), channel = str(ev?.channel)
+  return {
+    service_line_id: line,
+    booking_id: str(ev?.booking_id),
+    supplier_id: str(row?.supplier_id),
+    from: e.from_status,
+    to: e.to_status,
+    actor: actor && ACTORS.includes(actor) ? actor : null,
+    channel: channel && CHANNELS.includes(channel) ? channel : null,
+  }
+}
+
+async function buildExpense(e: QueuedEvent, read: RowReader) {
+  const row = await read('expenses', e.entity_id, ['itinerary_id', 'supplier_id', 'booking_supplier_status_id', 'category', 'status'])
+  return {
+    expense_id: e.entity_id,
+    itinerary_id: str(row?.itinerary_id),
+    supplier_id: str(row?.supplier_id),
+    service_line_id: str(row?.booking_supplier_status_id),
+    category: str(row?.category),
+    status: str(row?.status) ?? e.to_status,
+  }
+}
+
+async function buildDocument(e: QueuedEvent, read: RowReader) {
+  const row = await read('supplier_documents', e.entity_id, ['document_type', 'itinerary_id', 'supplier_id', 'status'])
+  return {
+    document_id: e.entity_id,
+    document_type: str(row?.document_type),
+    itinerary_id: str(row?.itinerary_id),
+    supplier_id: str(row?.supplier_id),
+    status: str(row?.status) ?? e.to_status,
+  }
+}
+
 // ---------- the catalogue ----------
 
 const QUOTE_TABLES = ['b2c_quotes', 'b2b_quotes'] as const
@@ -210,9 +325,17 @@ export const EVENT_CATALOGUE = {
     description: 'A lead booked for the first time and is now a customer.',
     data: leadData, build: buildLead,
   },
+  'quote.created': {
+    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: 'Quote created',
+    description: 'A quote was made, in either quote book (by your team, the calculator or an AI agent).', data: quoteData, build: buildQuote,
+  },
   'quote.sent': {
     source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: 'Quote sent',
     description: 'A quote was sent to the customer or agent.', data: quoteData, build: buildQuote,
+  },
+  'quote.viewed': {
+    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: 'Quote viewed',
+    description: 'A quote was marked as viewed by the customer.', data: quoteData, build: buildQuote,
   },
   'quote.accepted': {
     source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: 'Quote accepted',
@@ -252,6 +375,37 @@ export const EVENT_CATALOGUE = {
     source: 'code', tables: ['itinerary_shares'], schemaVersion: 1, group: 'Trips', label: 'Shared trip opened',
     description: 'The customer opened a shared trip link (at most once an hour per link).',
     data: itineraryViewData, build: buildItineraryView,
+  },
+  'message.received': {
+    source: 'trigger', tables: ['whatsapp_messages', 'email_messages'], schemaVersion: 1, group: 'Messages', label: 'Message received',
+    description: 'A WhatsApp or email message came in. Ids only: read the text through the API. Old mail filed by a mailbox sync is not an event.',
+    data: messageData, build: buildMessage,
+  },
+  'message.sent': {
+    source: 'trigger', tables: ['whatsapp_messages', 'email_messages'], schemaVersion: 1, group: 'Messages', label: 'Message sent',
+    description: 'A WhatsApp or email message went out.', data: messageData, build: buildMessage,
+  },
+  'service_line.transitioned': {
+    source: 'trigger', tables: ['service_booking_events'], schemaVersion: 1, group: 'Operations', label: 'Service line changed',
+    description: 'A booking\'s service line changed status (requested, accepted, assigned, done, declined, expired, cancelled). A new line is null → pending.',
+    data: serviceLineData, build: buildServiceLine,
+  },
+  'supplier.replied': {
+    source: 'trigger', tables: ['service_booking_events'], schemaVersion: 1, group: 'Operations', label: 'Supplier replied',
+    description: 'A supplier answered a request itself, through its link, WhatsApp or email.', data: serviceLineData, build: buildServiceLine,
+  },
+  'supplier.deadline_missed': {
+    source: 'trigger', tables: ['service_booking_events'], schemaVersion: 1, group: 'Operations', label: 'Supplier missed its deadline',
+    description: 'A requested service line passed its reply deadline with no answer and went back to your team.',
+    data: serviceLineData, build: buildServiceLine,
+  },
+  'expense.created': {
+    source: 'trigger', tables: ['expenses'], schemaVersion: 1, group: 'Finance', label: 'Expense recorded',
+    description: 'A supplier expense was recorded (no amounts in the event).', data: expenseData, build: buildExpense,
+  },
+  'document.generated': {
+    source: 'trigger', tables: ['supplier_documents'], schemaVersion: 1, group: 'Operations', label: 'Supplier document made',
+    description: 'A voucher, service order or guide assignment was made for a supplier.', data: documentData, build: buildDocument,
   },
 } as const satisfies Record<EventType, EventDefinition>
 
