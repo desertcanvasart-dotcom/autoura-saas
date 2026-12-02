@@ -6,7 +6,7 @@
  *
  * Source: live production schema via PostgREST OpenAPI
  * (see scripts/generate-db-types.mjs for why not `supabase gen types`).
- * Tables: 190
+ * Tables: 191
  */
 
 export type Json =
@@ -383,6 +383,102 @@ export interface Database {
             columns: ["property_id"]
             isOneToOne: false
             referencedRelation: "supplier_properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      action_intents: {
+        Row: {
+          id: string
+          tenant_id: string
+          agent_id: string | null
+          agent_name: string | null
+          kind: string
+          target_table: string
+          target_id: string
+          payload: Json
+          preview: Json
+          target_fingerprint: string
+          reason: string | null
+          status: string
+          decided_by: string | null
+          decided_by_name: string | null
+          decided_at: string | null
+          decision_note: string | null
+          edited: boolean
+          edit_diff: Json | null
+          executed_at: string | null
+          result: Json | null
+          error: string | null
+          expires_at: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          agent_id?: string | null
+          agent_name?: string | null
+          kind: string
+          target_table: string
+          target_id: string
+          payload: Json
+          preview: Json
+          target_fingerprint: string
+          reason?: string | null
+          status?: string
+          decided_by?: string | null
+          decided_by_name?: string | null
+          decided_at?: string | null
+          decision_note?: string | null
+          edited?: boolean
+          edit_diff?: Json | null
+          executed_at?: string | null
+          result?: Json | null
+          error?: string | null
+          expires_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          agent_id?: string | null
+          agent_name?: string | null
+          kind?: string
+          target_table?: string
+          target_id?: string
+          payload?: Json
+          preview?: Json
+          target_fingerprint?: string
+          reason?: string | null
+          status?: string
+          decided_by?: string | null
+          decided_by_name?: string | null
+          decided_at?: string | null
+          decision_note?: string | null
+          edited?: boolean
+          edit_diff?: Json | null
+          executed_at?: string | null
+          result?: Json | null
+          error?: string | null
+          expires_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "action_intents_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "action_intents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
             referencedColumns: ["id"]
           },
         ]
@@ -14149,6 +14245,18 @@ export interface Database {
     // every select('*') result to {}.
     Views: { [_ in never]: never }
     Functions: {
+      action_intent_scope: {
+        Args: {
+          p_kind?: string
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      action_intents_expire_due: {
+        Args: Record<PropertyKey, never>
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
       agent_authenticate: {
         Args: {
           p_per_minute?: number
