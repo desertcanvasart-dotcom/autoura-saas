@@ -49,7 +49,7 @@ describe('tokens', () => {
 
 describe('permissions', () => {
   it('every write permission is a Phase 3 one, and nothing grants a delete or a send', () => {
-    for (const s of GRANTABLE_SCOPES) expect(s, s).toMatch(/:(read|write|draft)$|^rates:cost:read$/)
+    for (const s of GRANTABLE_SCOPES) expect(s, s).toMatch(/:(read|write|draft|create)$|^rates:cost:read$/)
     expect(Object.keys(AGENT_SCOPES).some(s => /delete|send|admin|settings|billing/.test(s))).toBe(false)
   })
 
@@ -124,6 +124,8 @@ describe('what /api/v1 returns', () => {
 })
 
 describe('the /api/v1 surface', () => {
+  /** POSTs that only read (they run in a READ ONLY transaction). */
+  const READ_POSTS = ['app/api/v1/quotes/price/route.ts']
   const v1Dir = path.join(root, 'app/api/v1')
   const routes = walk(v1Dir).filter(f => f.endsWith('route.ts'))
 
@@ -135,7 +137,9 @@ describe('the /api/v1 surface', () => {
       const exported = [...src.matchAll(/export (?:const|async function) (GET|POST|PUT|PATCH|DELETE)\b/g)].map(m => m[1])
       expect(exported.length, f).toBeGreaterThan(0)
       // Every read is built by v1(<scope>, …), every write by v1Write(<scope>, …).
-      for (const m of exported) expect(src, `${f} ${m}`).toMatch(new RegExp(`export const ${m} = ${m === 'GET' ? 'v1' : 'v1Write'}(<[^>]*>)?\\(`))
+      // A price is asked for with a POST body but saves nothing: a read.
+      const readPost = READ_POSTS.some(r => f.endsWith(r))
+      for (const m of exported) expect(src, `${f} ${m}`).toMatch(new RegExp(`export const ${m} = ${m === 'GET' || readPost ? 'v1' : 'v1Write'}(<[^>]*>)?\\(`))
       expect(src, f).not.toMatch(/createAdminClient|adminDb|SERVICE_ROLE|requireAuth/)
     }
   })
@@ -146,6 +150,13 @@ describe('the /api/v1 surface', () => {
       expect(src, f).not.toMatch(/export const (PUT|DELETE)\b/)
       for (const m of src.matchAll(/v1Write(?:<[^>]*>)?\('([^']+)'/g)) expect(WRITE_SCOPES, `${f} ${m[1]}`).toContain(m[1])
     }
+  })
+
+  it("only lib/agents/quotes.ts reaches the pricing engine (it reads rates with the server's own client)", () => {
+    const users = walk(path.join(root, 'lib/agents')).concat(routes)
+      .filter(f => /b2b\/price-variation/.test(fs.readFileSync(f, 'utf8')))
+      .map(f => path.relative(root, f))
+    expect(users).toEqual(['lib/agents/quotes.ts'])
   })
 
   it('only lib/agents/db.ts reads AGENT_API_DATABASE_URL', () => {
