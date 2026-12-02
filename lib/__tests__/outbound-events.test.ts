@@ -224,6 +224,16 @@ describe('485 payloads', () => {
     expect(JSON.stringify(f.fanned)).not.toContain('passport')
   })
 
+  it("a WhatsApp message takes the thread's client when the inbox conversation has none yet", async () => {
+    const f = fakeStore([queued({ event_type: 'message.received', entity_table: 'whatsapp_messages', to_status: 'inbound' })], {
+      [`whatsapp_messages:${ENTITY}`]: { conversation_id: WA },
+      [`unified_conversations:${WA}`]: { id: UNI, client_id: null },
+      [`whatsapp_conversations:${WA}`]: { client_id: OTHER },
+    }, [])
+    await runEventsCycle({ store: f.store, send: okSend, alertDisabled: async () => {}, now })
+    expect(f.fanned[0].payload.data).toMatchObject({ conversation_id: UNI, client_id: OTHER })
+  })
+
   it('a service line change says who moved it and how', async () => {
     const f = fakeStore([queued({ event_type: 'supplier.replied', entity_table: 'service_booking_events', from_status: 'requested', to_status: 'accepted' })], {
       [`service_booking_events:${ENTITY}`]: { service_booking_id: LINE, booking_id: OTHER, actor_kind: 'supplier', channel: 'link', note: 'Car is booked for Ahmed' },
