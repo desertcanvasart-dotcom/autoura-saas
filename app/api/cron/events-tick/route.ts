@@ -5,6 +5,7 @@ import { supabaseEventsStore } from '@/lib/events/store'
 import { runEventsCycle } from '@/lib/events/worker'
 import { httpsSender } from '@/lib/events/deliver'
 import { alertSubscriptionDisabled } from '@/lib/events/alerts'
+import { approvalsTick } from '@/lib/approvals/tick'
 
 // ============================================
 // Outbound events — one tick of the always-on worker
@@ -25,10 +26,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   try {
-    const store = supabaseEventsStore(createAdminClient() as never)
+    const admin = createAdminClient()
+    const store = supabaseEventsStore(admin as never)
     const report = await runEventsCycle({ store, send: httpsSender, alertDisabled: alertSubscriptionDisabled })
     await store.beat(report.summary).catch(() => {})
-    return NextResponse.json(report)
+    // The approval queue rides the same tick: the bell within seconds, and
+    // proposals nobody answered in 7 days expire (lib/approvals/tick.ts).
+    // Its failure never stops the events.
+    const approvals = await approvalsTick(admin).catch(e => ({ error: e instanceof Error ? e.message : String(e) }))
+    return NextResponse.json({ ...report, approvals })
   } catch (e) {
     return NextResponse.json(
       { success: false, more: false, error: `Events tick could not run: ${e instanceof Error ? e.message : String(e)}` },

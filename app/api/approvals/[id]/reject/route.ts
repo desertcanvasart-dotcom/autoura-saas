@@ -12,5 +12,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   const body = await request.json().catch(() => ({}))
   const ready = await checkDecidable(s.store, s.person, id)
   if (!ready.ok) return respond(ready.outcome)
-  return respond(await rejectIntent(s.store, s.person, ready.intent, body))
+  const outcome = await rejectIntent(s.store, s.person, ready.intent, body)
+  await s.settled()
+  return respond(outcome)
 }

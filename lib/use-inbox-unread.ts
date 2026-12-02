@@ -10,6 +10,7 @@ import { showToast } from '@/app/contexts/ToastContext'
 //               POST /api/gmail/poll.
 //   whatsapp  — the team's unread WhatsApp messages.       GET /api/badges
 //   concierge — concierge leads still in "Needs review".    GET /api/badges
+//   approvals — AI agents' proposals waiting for a person.  GET /api/badges
 //
 // Each is checked every minute while the tab is visible, again the moment the
 // tab comes back into view, and on demand when a page reads, marks or moves
@@ -146,7 +147,7 @@ export function useInboxUnreadCount(
   return useLiveCounts(EMAIL_KEYS, userId ? read : null, EMAIL_TOASTS, notify).email
 }
 
-const TEAM_KEYS = ['whatsapp', 'concierge'] as const
+const TEAM_KEYS = ['whatsapp', 'concierge', 'approvals'] as const
 type TeamKey = (typeof TEAM_KEYS)[number]
 
 /** The team's unread WhatsApp messages and concierge leads awaiting review. */
@@ -160,11 +161,12 @@ export function useTeamBadges(
     if (bad) return bad
     const data = await res.json()
     const n = (v: unknown) => (typeof v === 'number' ? v : null)
-    return { whatsapp: n(data.whatsappUnread), concierge: n(data.conciergeNew) }
+    return { whatsapp: n(data.whatsappUnread), concierge: n(data.conciergeNew), approvals: n(data.approvalsWaiting) }
   }, [])
   // Per-key toast switches (e.g. no WhatsApp toast while on the WhatsApp page).
   const toasts: Partial<Record<TeamKey, (n: number) => string>> = {}
   if (notify.whatsapp) toasts.whatsapp = n => (n === 1 ? 'New WhatsApp message' : `${n} new WhatsApp messages`)
   if (notify.concierge) toasts.concierge = n => (n === 1 ? 'New concierge lead' : `${n} new concierge leads`)
+  if (notify.approvals) toasts.approvals = n => (n === 1 ? 'An AI agent is waiting for your approval' : `${n} new proposals waiting for approval`)
   return useLiveCounts(TEAM_KEYS, enabled ? read : null, toasts, true)
 }
