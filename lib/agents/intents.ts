@@ -52,6 +52,29 @@ export interface IntentTarget {
   fingerprint: string
 }
 
+// ---------- fingerprints ----------
+// A proposal remembers its record's state; approving re-reads the record
+// (through Supabase, not the agent's connection) and compares. Times and
+// money come back formatted differently by the two, so both are normalised.
+
+/** A timestamp as epoch seconds plus microseconds: '2026-12-01 10:00:00.5+00' and '2026-12-01T10:00:00.5+00:00' agree. */
+export function fpTime(s: string | null | undefined): string {
+  if (!s) return ''
+  const m = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d(?::?\d\d)?)?$/.exec(s.trim())
+  if (!m) return s
+  let tz = m[4] ?? 'Z'
+  if (tz !== 'Z') tz = tz.length === 3 ? `${tz}:00` : tz.length === 5 ? `${tz.slice(0, 3)}:${tz.slice(3)}` : tz
+  const secs = Date.parse(`${m[1]}T${m[2]}${tz}`) / 1000
+  return Number.isNaN(secs) ? s : `${secs}.${(m[3] ?? '').padEnd(6, '0').slice(0, 6)}`
+}
+
+/** A money amount whatever its form: '1200.00', 1200 and '1200' agree. */
+export function fpMoney(v: number | string | null | undefined): string {
+  if (v === null || v === undefined || v === '') return ''
+  const n = Number(v)
+  return Number.isFinite(n) ? String(n) : String(v)
+}
+
 // ---------- quotes ----------
 
 export interface QuoteSnapshot {
@@ -93,7 +116,7 @@ export function quoteTarget(q: QuoteSnapshot, channel: IntentChannel): { ok: tru
         selling_price: q.selling_price === null ? null : Number(q.selling_price), currency: q.currency,
         complete: completeness.complete, unpriced_services: completeness.gaps.length,
       },
-      fingerprint: ['quote', q.table, status, q.updated_at ?? '', String(q.selling_price ?? ''), q.currency ?? '', recipient].join('|'),
+      fingerprint: ['quote', q.table, status, fpTime(q.updated_at), fpMoney(q.selling_price), q.currency ?? '', recipient].join('|'),
     },
   }
 }
@@ -167,7 +190,7 @@ export function lineTarget(l: LineSnapshot, channel: IntentChannel): { ok: true;
         // WhatsApp to a supplier goes from your own phone, as today: approving opens it ready to send.
         sends: channel === 'email' ? 'on approval' : 'from the approver\'s WhatsApp',
       },
-      fingerprint: ['line', status, l.supplier_id ?? '', l.service_date ?? '', l.service_time ?? '', l.updated_at ?? '', recipient].join('|'),
+      fingerprint: ['line', status, l.supplier_id ?? '', l.service_date ?? '', l.service_time ?? '', fpTime(l.updated_at), recipient].join('|'),
     },
   }
 }

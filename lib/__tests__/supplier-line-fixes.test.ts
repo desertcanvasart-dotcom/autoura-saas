@@ -45,9 +45,9 @@ describe('SN-7: re-asking refreshes the reply link expiry', () => {
   })
 
   it('the request route updates a reused link with it', () => {
-    const r = read('app/api/bookings/[id]/suppliers/[lineId]/request/route.ts')
+    const r = read('app/api/bookings/[id]/suppliers/[lineId]/request/route.ts') + read('lib/bookings/supplier-request.ts')
     expect(r).toContain("select('token, expires_at')")
-    expect(r).toContain('refreshedLinkExpiry(existing.expires_at as string | null, line.service_date as string | null)')
+    expect(r).toContain('refreshedLinkExpiry(existing.expires_at as string | null, line.service_date)')
     expect(r).toContain(".update({ expires_at })")
   })
 })

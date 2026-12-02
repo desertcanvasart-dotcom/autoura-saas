@@ -1,0 +1,353 @@
+// ============================================
+// Send a quote to its client or partner — by email or WhatsApp
+// ============================================
+// The one place a quote is sent. Used by the Send buttons
+// (/api/quotes/[type]/[id]/send and /send-whatsapp) and by an approved agent
+// proposal (/api/approvals/[id]/approve). The caller has already checked who
+// may send (sendGuard + the quote type's role) — this checks the quote.
+//
+// Every answer is the JSON the Send routes have always returned, with its
+// HTTP status, so the routes stay a thin wrapper. An unexpected failure
+// (the quote can't be read) throws, as it did inside the routes.
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { renderToBuffer } from '@react-pdf/renderer'
+import { render } from '@react-email/render'
+import { createElement } from 'react'
+import { Resend } from 'resend'
+import { suppressedAmong } from '@/lib/email-suppression'
+import { formatMoney } from '@/lib/currency-totals'
+import { quoteSentUpdate } from '@/lib/quotes/quote-sent-update'
+import { loadDocumentIdentity } from '@/lib/document-identity'
+import { loadSenderTenant } from '@/lib/sender-tenant'
+import { checkQuoteRowDeliverable } from '@/lib/pricing-guards'
+import { freshQuotePdf } from '@/lib/quotes/fresh-quote-pdf'
+import { sendWhatsAppMessage } from '@/lib/whatsapp'
+import { resolveSender } from '@/lib/tenant-email-domain'
+import { quoteCompleteness, describeGaps } from '@/lib/pricing/quote-completeness'
+import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
+import B2BQuotePDF from '@/components/pdf/B2BQuotePDF'
+import B2CQuoteEmail from '@/components/emails/B2CQuoteEmail'
+import B2BQuoteEmail from '@/components/emails/B2BQuoteEmail'
+
+export type QuoteType = 'b2c' | 'b2b'
+
+export interface SendQuoteInput {
+  tenantId: string
+  type: QuoteType
+  id: string
+  /** The address or number to send to; the client's / partner's own when left out. */
+  to?: string | null
+  /** The person said they mean to send a quote with unpriced services. */
+  allowIncomplete: boolean
+}
+
+export interface SendQuoteResult {
+  ok: boolean
+  status: number
+  /** The JSON body the Send routes return. */
+  json: Record<string, unknown>
+}
+
+const answer = (status: number, json: Record<string, unknown>): SendQuoteResult => ({ ok: status < 300, status, json })
+
+// Lazy-initialized Resend client (avoids build-time errors when env vars unavailable)
+let _resend: Resend | null = null
+function getResend(): Resend {
+  if (!_resend) {
+    const apiKey = process.env.RESEND_API_KEY
+    if (!apiKey) throw new Error('RESEND_API_KEY is not defined in environment variables')
+    _resend = new Resend(apiKey)
+  }
+  return _resend
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- the quote row with its joins, as the routes read it */
+type QuoteRow = any
+
+interface Loaded { quote: QuoteRow; recipientName: string; email: string; phone: string }
+
+/** The quote with its client or partner, in this company. */
+async function loadQuote(db: SupabaseClient, tenantId: string, type: QuoteType, id: string): Promise<Loaded | SendQuoteResult> {
+  if (type === 'b2c') {
+    const { data, error } = await db
+      .from('b2c_quotes')
+      .select(`
+        *,
+        clients ( full_name, email, phone, nationality ),
+        itineraries ( itinerary_code, trip_name, start_date, end_date, total_days )
+      `)
+      .eq('id', id)
+      .eq('tenant_id', tenantId) // Multi-tenancy check
+      .single()
+    if (error) throw error
+    const quote = data as QuoteRow
+    if (!quote) return answer(404, { success: false, error: 'Quote not found' })
+    if (!quote.clients) return answer(400, { success: false, error: 'Quote has no associated client' })
+    return { quote, recipientName: quote.clients.full_name, email: quote.clients.email, phone: quote.clients.phone }
+  }
+  const { data, error } = await db
+    .from('b2b_quotes')
+    .select(`
+      *,
+      b2b_partners ( company_name, partner_code, contact_name, email, phone, country ),
+      itineraries ( itinerary_code, trip_name, start_date, total_days )
+    `)
+    .eq('id', id)
+    .eq('tenant_id', tenantId) // Multi-tenancy check
+    .single()
+  if (error) throw error
+  const quote = data as QuoteRow
+  if (!quote) return answer(404, { success: false, error: 'Quote not found' })
+  if (!quote.b2b_partners) return answer(400, { success: false, error: 'Quote has no associated partner' })
+  return {
+    quote,
+    recipientName: quote.b2b_partners.contact_name || quote.b2b_partners.company_name,
+    email: quote.b2b_partners.email,
+    phone: quote.b2b_partners.phone,
+  }
+}
+
+/** The completeness and deliverable-price gates both channels share. */
+function priceGates(quote: QuoteRow, type: QuoteType, allowIncomplete: boolean): SendQuoteResult | null {
+  // The same completeness gate as the PDF download: a quote with services
+  // still at no price was sent without a word. `allow_incomplete` is the
+  // operator saying they mean it (the page asks them first).
+  const completeness = quoteCompleteness(quote.services_snapshot)
+  if (!completeness.complete && !allowIncomplete) {
+    return answer(422, {
+      success: false,
+      error: `This quote has ${completeness.gaps.length} service(s) with no price: ${describeGaps(completeness.gaps)}.`,
+      gaps: completeness.gaps,
+    })
+  }
+  // Output gate (harness Layer 2): never send a non-deliverable price.
+  const priceCheck = checkQuoteRowDeliverable(quote, type)
+  if (!priceCheck.ok) {
+    return answer(422, {
+      success: false,
+      error: 'This quote cannot be sent — its price is not deliverable. Resolve the issues and re-price before sending.',
+      violations: priceCheck.violations,
+    })
+  }
+  return null
+}
+
+/** A draft becomes sent (lib/quotes/quote-sent-update). A failure here doesn't undo a send that went. */
+async function markSent(db: SupabaseClient, tenantId: string, type: QuoteType, id: string, status: string, via: 'email' | 'whatsapp') {
+  const updateData = quoteSentUpdate(type, status, via)
+  if (!updateData) return
+  const { error } = await db.from(type === 'b2c' ? 'b2c_quotes' : 'b2b_quotes').update(updateData).eq('id', id).eq('tenant_id', tenantId)
+  if (error) console.error('Quote update error:', error)
+}
+
+/** Email the quote with its PDF, from the company's sender. */
+export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
+  const { tenantId, type, id } = input
+  const loaded = await loadQuote(db, tenantId, type, id)
+  if ('json' in loaded) return loaded
+  const { quote, recipientName } = loaded
+
+  const toEmail = input.to || loaded.email
+  if (!toEmail) return answer(400, { success: false, error: 'No recipient email address found' })
+
+  const gate = priceGates(quote, type, input.allowIncomplete)
+  if (gate) return gate
+
+  // Who it is from: the tenant (Settings → Organization). The email said
+  // "AUTOURA" and "Egypt", listed the platform's own email and phone, and
+  // went from the platform's address with no reply-to the agency.
+  const { data: sender } = await db
+    .from('tenants')
+    .select('company_name, tagline, contact_email, company_phone, company_website, email_domain, email_from_local, email_domain_status')
+    .eq('id', tenantId)
+    .maybeSingle()
+  const company = {
+    name: sender?.company_name,
+    tagline: sender?.tagline,
+    email: sender?.contact_email,
+    phone: sender?.company_phone,
+    website: sender?.company_website,
+  }
+  // A calculator quote has no itinerary: its own trip_name (the tour).
+  const tripName = quote.itineraries?.trip_name || quote.trip_name || 'Your tour'
+
+  const identity = await loadDocumentIdentity(tenantId)
+  const pdfDoc = type === 'b2c'
+    ? createElement(B2CQuotePDF, { quote, company: identity })
+    : createElement(B2BQuotePDF, { quote, company: identity })
+  const pdfBuffer = await renderToBuffer(pdfDoc as any) as Buffer
+
+  // No "view online" link: /quotes/… is the staff page, and every client and
+  // partner who clicked it landed on /login. The quote is the attached PDF.
+  const viewQuoteUrl = undefined
+  const emailHtml = type === 'b2c'
+    ? await render(createElement(B2CQuoteEmail, {
+        clientName: recipientName,
+        quoteNumber: quote.quote_number,
+        tripName,
+        // No dates yet: the row is left out, not filled with today.
+        startDate: quote.itineraries?.start_date ?? null,
+        duration: quote.itineraries?.total_days || 0,
+        numTravelers: quote.num_travelers,
+        pricePerPerson: quote.price_per_person,
+        totalPrice: quote.selling_price,
+        currency: quote.currency,
+        validUntil: quote.valid_until,
+        clientNotes: quote.client_notes,
+        viewQuoteUrl,
+        company,
+      }))
+    : await render(createElement(B2BQuoteEmail, {
+        partnerName: quote.b2b_partners?.company_name || 'Partner',
+        contactName: quote.b2b_partners?.contact_name,
+        quoteNumber: quote.quote_number,
+        tripName,
+        startDate: quote.itineraries?.start_date ?? null,
+        duration: quote.itineraries?.total_days || 0,
+        tier: quote.tier,
+        tourLeaderIncluded: quote.tour_leader_included,
+        pricingTable: quote.pricing_table,
+        currency: quote.currency,
+        validFrom: quote.valid_from,
+        validUntil: quote.valid_until,
+        season: quote.season,
+        viewQuoteUrl,
+        company,
+      }))
+
+  const emailSubject = type === 'b2c'
+    ? `Your Travel Quote - ${quote.quote_number}`
+    : `B2B Rate Sheet - ${quote.quote_number} - ${tripName}`
+
+  // An address that bounced or complained before is not mailed again
+  // (migration 437): it is what gets the sending domain suspended.
+  if ((await suppressedAmong([toEmail])).size > 0) {
+    return answer(422, { success: false, error: `Not sent: ${toEmail} bounced or reported spam before. Check the address with the client.` })
+  }
+
+  const { data: emailData, error: emailError } = await getResend().emails.send({
+    // The tenant's own verified domain, else the platform address under
+    // the tenant's name (lib/tenant-email-domain) — as /api/send-email.
+    from: resolveSender(sender, process.env.RESEND_FROM_EMAIL || 'quotes@getautoura.net').from,
+    ...(sender?.contact_email ? { replyTo: sender.contact_email } : {}),
+    to: toEmail,
+    subject: emailSubject,
+    html: emailHtml,
+    attachments: [{ filename: `${quote.quote_number}.pdf`, content: pdfBuffer }],
+  })
+  if (emailError) {
+    console.error('Email sending error:', emailError)
+    throw new Error(`Failed to send email: ${emailError.message}`)
+  }
+
+  await markSent(db, tenantId, type, id, quote.status, 'email')
+  return answer(200, { success: true, message: 'Quote sent successfully', email: toEmail, emailId: emailData?.id })
+}
+
+/** WhatsApp the quote, with a fresh PDF, from the company's number. */
+export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
+  const { tenantId, type, id } = input
+  const loaded = await loadQuote(db, tenantId, type, id)
+  if ('json' in loaded) return loaded
+  const { quote, recipientName } = loaded
+
+  const toPhone = input.to || loaded.phone
+  if (!toPhone) return answer(400, { success: false, error: 'No recipient phone number found' })
+
+  const gate = priceGates(quote, type, input.allowIncomplete)
+  if (gate) return gate
+
+  // A fresh PDF for every send (lib/quotes/fresh-quote-pdf): it reused
+  // quote.pdf_url, which expired after 7 days or showed old prices.
+  const fresh = await freshQuotePdf(db, { type, quote, tenantId })
+  if (!fresh.ok) {
+    console.error('Error uploading PDF:', fresh.error)
+    return answer(500, { success: false, error: 'Failed to generate PDF for WhatsApp' })
+  }
+
+  // The tenant's own name and email (Settings → Organization) — the email
+  // was the platform's (BUSINESS_EMAIL, else hello@getautoura.net).
+  const senderTenant = await loadSenderTenant(tenantId)
+  const businessName = senderTenant?.company_name || ''
+  const businessEmail = senderTenant?.contact_email || ''
+  const tripName = quote.itineraries?.trip_name || quote.trip_name || 'Your tour'
+  // "8 November 2026", never toLocaleDateString()'s bare "11/8/2026"; money
+  // in its currency's decimals and separators, never "EUR 1,250.5".
+  const day = (d: string | null | undefined) => {
+    const t = d ? new Date(d) : null
+    return t && !Number.isNaN(t.getTime()) ? t.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null
+  }
+  const contactLines = businessEmail ? `📧 ${businessEmail}\n` : ''
+
+  let message: string
+  if (type === 'b2c') {
+    // No dates yet: no Dates line, never today's date.
+    const startDate = day(quote.itineraries?.start_date)
+    const endDate = day(quote.itineraries?.end_date)
+    message = (businessName ? `🌟 *${businessName}* 🌟\n\n` : '') +
+      `Dear ${recipientName},\n\n` +
+      `Thank you for your interest in travelling with us!\n\n` +
+      `📋 *Your Travel Quote - ${quote.quote_number}*\n` +
+      `━━━━━━━━━━━━━━━━━━━━\n` +
+      `🎯 *Tour:* ${tripName}\n` +
+      (startDate ? `📅 *Dates:* ${startDate}${endDate ? ` - ${endDate}` : ''}\n` : '') +
+      (quote.itineraries?.total_days ? `⏱️ *Duration:* ${quote.itineraries.total_days} days\n` : '') +
+      `👥 *Travelers:* ${quote.num_travelers} ${quote.num_travelers === 1 ? 'person' : 'people'}\n` +
+      `🏆 *Service Level:* ${quote.tier.charAt(0).toUpperCase() + quote.tier.slice(1)}\n\n` +
+      `💰 *TOTAL PRICE: ${formatMoney(quote.selling_price, quote.currency)}*\n` +
+      `💵 *Per Person: ${formatMoney(quote.price_per_person, quote.currency)}*\n\n` +
+      // What is included is in the attached quote — not a fixed list that
+      // promised a guide, entrance fees and meals whatever was quoted.
+      `📄 *Your detailed quote with what is included is attached as a PDF.*\n\n` +
+      (quote.valid_until ? `⏰ *This quote is valid until:* ${day(quote.valid_until)}\n\n` : '') +
+      (quote.client_notes ? `📝 *Special Notes:* ${quote.client_notes}\n\n` : '') +
+      `💳 *Ready to Book?*\n` +
+      `Reply to this message${businessEmail ? ' or contact us:' : '.'}\n` +
+      contactLines +
+      `We look forward to creating unforgettable memories with you! ✨\n\n` +
+      (businessName ? `Best regards,\n${businessName} Team` : 'Best regards,')
+  } else {
+    const paxCounts = Object.keys(quote.pricing_table).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b)
+    const minPax = paxCounts[0]
+    const maxPax = paxCounts[paxCounts.length - 1]
+    const lowestPP = quote.pricing_table[maxPax]?.pp || 0
+    message = `🌟 *${businessName ? `${businessName} - ` : ''}B2B Rate Sheet* 🌟\n\n` +
+      `Dear ${recipientName},\n\n` +
+      `Please find below your customized B2B rate sheet.\n\n` +
+      `📋 *Rate Sheet - ${quote.quote_number}*\n` +
+      `━━━━━━━━━━━━━━━━━━━━\n` +
+      `🎯 *Tour:* ${tripName}\n` +
+      (quote.itineraries?.total_days ? `⏱️ *Duration:* ${quote.itineraries.total_days} days\n` : '') +
+      `🏆 *Service Tier:* ${quote.tier.toUpperCase()}\n` +
+      `👥 *Pax Range:* ${minPax} - ${maxPax} pax\n` +
+      `${quote.tour_leader_included ? '✅ Tour Leader +1 Included\n' : ''}\n` +
+      `💰 *Best Rate (Per Person):* ${formatMoney(lowestPP, quote.currency)} @ ${maxPax} pax\n\n` +
+      `📄 *Complete multi-pax pricing table attached as PDF.*\n\n` +
+      (quote.season ? `🌞 *Season:* ${quote.season}\n` : '') +
+      (quote.valid_from && quote.valid_until ? `📅 *Valid:* ${day(quote.valid_from)} - ${day(quote.valid_until)}\n\n` : '\n') +
+      '\n' +
+      (businessEmail ? `For bookings or questions, please contact:\n${contactLines}\n` : '') +
+      `We look forward to working with you! 🤝\n\n` +
+      (businessName ? `Best regards,\n${businessName} B2B Team` : 'Best regards,')
+  }
+
+  const result = await sendWhatsAppMessage({
+    // A local number takes this tenant's country code (lib/whatsapp).
+    tenantId,
+    to: toPhone,
+    body: message,
+    mediaUrl: fresh.url,
+  })
+  if (!result.success) return answer(500, { success: false, error: result.error || 'Failed to send WhatsApp message' })
+
+  await markSent(db, tenantId, type, id, quote.status, 'whatsapp')
+  return answer(200, {
+    success: true,
+    message: 'Quote sent successfully via WhatsApp',
+    phone: toPhone,
+    messageId: result.messageId,
+    warning: result.warning,
+  })
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
