@@ -1,6 +1,6 @@
 # Approval queue: plan
 
-**Status:** decided 2026-12-02 (all five decisions as recommended: quotes and supplier requests first; agent reply drafts shown in Approvals too; anyone allowed to do it may approve; the channel is the only edit; 7 days). Stage A built (migration 487, `/api/v1/intents`); B and C next. This is step 4 of the My Company spec, "action intents".
+**Status:** decided 2026-12-02 (all five decisions as recommended: quotes and supplier requests first; agent reply drafts shown in Approvals too; anyone allowed to do it may approve; the channel is the only edit; 7 days). Stage A built (migration 487, `/api/v1/intents`); stage B built (approve / reject / sent routes, no migration); C next. This is step 4 of the My Company spec, "action intents".
 
 ## In one line
 
@@ -50,7 +50,9 @@ Text in a customer's or supplier's message can never change any of this. The che
 - **What runs:** the stored `payload`, through the **existing send code**, refactored from the two routes into `lib/` functions so the route and the queue share one path. The approver's send limits apply (`sendGuard`). The approver is the sender of record; the agent is named as the proposer.
 - **Checked again on approval:** the fingerprint, bounced addresses, completeness (a quote with gaps needs "send anyway", as today), and that the person may do it.
 - **Claimed before sending:** `proposed` → `approved` in one update, so a double click can't send twice (the pattern Copilot's WhatsApp send already uses).
-- **Failure:** `failed`, with the error shown. The approver can try again.
+- **Failure:** `failed`, with the error shown. A failed proposal is finished; the agent proposes again if it's still wanted. A quote with unpriced services is refused *before* it's claimed, so the person can approve it again with "send anyway".
+- **WhatsApp to a supplier** goes from the person's own phone, as the Ask button does: approving returns the chat ready to send (`approved`), and **Mark sent** finishes it (`executed`) and moves the line to Requested.
+- **Routes (people):** `POST /api/approvals/<id>/approve` `{channel?, allow_incomplete?, note?}`, `POST /api/approvals/<id>/reject` `{note?}`, `POST /api/approvals/<id>/sent`. The code is `lib/approvals/decide.ts`; the send code it shares with the buttons is `lib/quotes/send-quote.ts` and `lib/bookings/supplier-request.ts`.
 
 ## The screen
 

@@ -41,7 +41,7 @@ describe('a line with no supplier never borrows the service name', () => {
   })
 
   it('a line with no supplier cannot be requested — the screen says to choose who covers it', () => {
-    expect(read('app/api/bookings/[id]/suppliers/[lineId]/request/route.ts')).toContain('Choose who covers this line first')
+    expect(read('lib/bookings/supplier-request.ts')).toContain('Choose who covers this line first')
     expect(read('components/booking/BookingSuppliersPanel.tsx')).toContain('No supplier yet')
   })
 })
