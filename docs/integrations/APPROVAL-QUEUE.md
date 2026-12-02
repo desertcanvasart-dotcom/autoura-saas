@@ -1,6 +1,6 @@
 # Approval queue: plan
 
-**Status:** PLAN, 2026-12-02. Nothing built yet. This is step 4 of the My Company spec, "action intents".
+**Status:** decided 2026-12-02 (all five decisions as recommended: quotes and supplier requests first; agent reply drafts shown in Approvals too; anyone allowed to do it may approve; the channel is the only edit; 7 days). Building, stage A first. This is step 4 of the My Company spec, "action intents".
 
 ## In one line
 
