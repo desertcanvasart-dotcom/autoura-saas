@@ -98,8 +98,8 @@ export type AgentOutcome =
  */
 export async function withAgent(
   token: string | null,
-  /** null: any live token (GET /api/v1/me). */
-  scope: AgentScope | null,
+  /** null: any live token (GET /api/v1/me). A list: any one of them (the handler checks which). */
+  scope: AgentScope | readonly AgentScope[] | null,
   where: { method: string; route: string },
   fn: (tx: PoolClient, ctx: AgentContext) => Promise<HandlerResult>,
   hashOf: (t: string) => string,
@@ -107,6 +107,9 @@ export async function withAgent(
   write: WriteKey | null = null,
 ): Promise<AgentOutcome> {
   if (!token) return { kind: 'refused', reason: 'missing_token' }
+  const anyOf: readonly AgentScope[] | null = scope === null ? null : typeof scope === 'string' ? [scope] : scope
+  /** What the activity log records as the permission used. */
+  const label = anyOf ? anyOf.join(' | ') : null
   const p = agentPool()
   if (!p) return { kind: 'refused', reason: 'not_configured' }
 
@@ -120,13 +123,13 @@ export async function withAgent(
 
     if (!auth?.ok) {
       const reason = (auth?.reason ?? 'unknown_token') as AuthFailure
-      if (auth?.token_id) await record(client, auth.token_id, where.method, where.route, scope, statusFor(reason), undefined, Date.now() - started)
+      if (auth?.token_id) await record(client, auth.token_id, where.method, where.route, label, statusFor(reason), undefined, Date.now() - started)
       return { kind: 'refused', reason }
     }
     const ctx: AgentContext = { tokenId: auth.token_id!, tenantId: auth.tenant_id!, agentId: auth.agent_id!, agentName: auth.agent_name ?? 'AI agent', scopes: (auth.scopes ?? []) as AgentScope[] }
 
-    if (scope !== null && !ctx.scopes.includes(scope)) {
-      await record(client, ctx.tokenId, where.method, where.route, scope, 403, undefined, Date.now() - started)
+    if (anyOf !== null && !anyOf.some(s => ctx.scopes.includes(s))) {
+      await record(client, ctx.tokenId, where.method, where.route, label, 403, undefined, Date.now() - started)
       return { kind: 'refused', reason: 'missing_scope' }
     }
 
@@ -139,7 +142,7 @@ export async function withAgent(
       const claims: Record<string, unknown> = { sub: ctx.agentId, role: 'authenticated', agent_scopes: ctx.scopes }
       if (write) {
         claims.agent_write = true
-        if (scope !== null && MANAGE_SCOPES.includes(scope)) claims.agent_manage = true
+        if (anyOf?.some(s => MANAGE_SCOPES.includes(s) && ctx.scopes.includes(s))) claims.agent_manage = true
       }
       await client.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)])
       // The policies' own answer must be this token's company — otherwise the
@@ -147,7 +150,7 @@ export async function withAgent(
       const who = (await client.query<{ t: string | null }>('select get_user_tenant_id() as t')).rows[0]
       if (who?.t !== ctx.tenantId) {
         await client.query('ROLLBACK')
-        await record(client, ctx.tokenId, where.method, where.route, scope, 403, undefined, Date.now() - started)
+        await record(client, ctx.tokenId, where.method, where.route, label, 403, undefined, Date.now() - started)
         return { kind: 'refused', reason: 'membership' }
       }
 
@@ -159,13 +162,13 @@ export async function withAgent(
         )).rows[0]
         if (idem?.state === 'mismatch') {
           await client.query('ROLLBACK')
-          await record(client, ctx.tokenId, where.method, where.route, scope, 409, undefined, Date.now() - started)
+          await record(client, ctx.tokenId, where.method, where.route, label, 409, undefined, Date.now() - started)
           return { kind: 'done', result: { status: 409, body: { error: { code: 'idempotency_key_reused', message: 'This Idempotency-Key was already used for a different request.' } } } }
         }
         if (idem?.state === 'replay') {
           await client.query('ROLLBACK')
           const replayed = { status: idem.status_code ?? 200, body: idem.response, replayed: true }
-          await record(client, ctx.tokenId, where.method, where.route, scope, replayed.status, undefined, Date.now() - started)
+          await record(client, ctx.tokenId, where.method, where.route, label, replayed.status, undefined, Date.now() - started)
           return { kind: 'done', result: replayed }
         }
       }
@@ -182,10 +185,10 @@ export async function withAgent(
       await client.query('COMMIT')
     } catch (e) {
       await client.query('ROLLBACK').catch(() => { broken = true })
-      await record(client, ctx.tokenId, where.method, where.route, scope, 500, undefined, Date.now() - started)
+      await record(client, ctx.tokenId, where.method, where.route, label, 500, undefined, Date.now() - started)
       return { kind: 'error', message: (e as Error).message }
     }
-    await record(client, ctx.tokenId, where.method, where.route, scope, result.status, result.recordIds, Date.now() - started)
+    await record(client, ctx.tokenId, where.method, where.route, label, result.status, result.recordIds, Date.now() - started)
     return { kind: 'done', result }
   } catch (e) {
     broken = true

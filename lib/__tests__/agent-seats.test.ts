@@ -4,6 +4,7 @@ import path from 'path'
 import { newAgentToken, bearerAgentToken, hashAgentToken, TOKEN_TTL_DAYS } from '@/lib/agents/tokens'
 import { AGENT_SCOPES, AGENT_PRESETS, GRANTABLE_SCOPES, WRITE_SCOPES, normaliseScopes } from '@/lib/agents/scopes'
 import { V1_RESOURCES, selectList, encodeCursor, decodeCursor, type V1Resource } from '@/lib/agents/resources'
+import { PROPOSE_SCOPES } from '@/lib/agents/intents'
 import { withAgent, __setAgentPoolForTests, statusFor } from '@/lib/agents/db'
 import { validateCreate, MAX_AGENTS_PER_COMPANY, agentEmail, removeStrayCompany, setAgentScopes, removeAgent } from '@/lib/agents/admin'
 import { checkRoleChange, checkActiveChange } from '@/lib/member-role'
@@ -49,7 +50,7 @@ describe('tokens', () => {
 
 describe('permissions', () => {
   it('every write permission is a Phase 3 one, and nothing grants a delete or a send', () => {
-    for (const s of GRANTABLE_SCOPES) expect(s, s).toMatch(/:(read|write|draft|create)$|^rates:cost:read$/)
+    for (const s of GRANTABLE_SCOPES) expect(s, s).toMatch(/:(read|write|draft|create|propose)$|^rates:cost:read$/)
     expect(Object.keys(AGENT_SCOPES).some(s => /delete|send|admin|settings|billing/.test(s))).toBe(false)
   })
 
@@ -149,7 +150,10 @@ describe('the /api/v1 surface', () => {
       const src = fs.readFileSync(f, 'utf8')
       expect(src, f).not.toMatch(/export const (PUT|DELETE)\b/)
       for (const m of src.matchAll(/v1Write(?:<[^>]*>)?\('([^']+)'/g)) expect(WRITE_SCOPES, `${f} ${m[1]}`).toContain(m[1])
+      // The only other form: the proposal routes, which take any propose permission.
+      for (const m of src.matchAll(/v1Write(?:<[^>]*>)?\(([^',]+),/g)) expect(m[1].trim(), f).toBe('PROPOSE_SCOPES')
     }
+    for (const s of PROPOSE_SCOPES) expect(WRITE_SCOPES, s).toContain(s)
   })
 
   it("only lib/agents/quotes.ts reaches the pricing engine (it reads rates with the server's own client)", () => {

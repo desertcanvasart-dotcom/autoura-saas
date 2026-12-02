@@ -1,6 +1,6 @@
 # Approval queue: plan
 
-**Status:** decided 2026-12-02 (all five decisions as recommended: quotes and supplier requests first; agent reply drafts shown in Approvals too; anyone allowed to do it may approve; the channel is the only edit; 7 days). Building, stage A first. This is step 4 of the My Company spec, "action intents".
+**Status:** decided 2026-12-02 (all five decisions as recommended: quotes and supplier requests first; agent reply drafts shown in Approvals too; anyone allowed to do it may approve; the channel is the only edit; 7 days). Stage A built (migration 487, `/api/v1/intents`); B and C next. This is step 4 of the My Company spec, "action intents".
 
 ## In one line
 
@@ -62,7 +62,7 @@ Text in a customer's or supplier's message can never change any of this. The che
 
 ## The agent's side
 
-- `POST /api/v1/intents` with `{kind, target_id, channel, recipient?, reason?}`, and an `Idempotency-Key` like every write. The answer is `201 {id, status:'proposed', preview}`.
+- `POST /api/v1/intents` with `{kind, target_id, channel, reason?}` (the recipient is always the one on file; an agent can't name one), and an `Idempotency-Key` like every write. The answer is `201 {id, status:'proposed', preview}`.
 - `GET /api/v1/intents?status=` and `/intents/<id>`: the agent's own proposals and how each was decided.
 - `POST /api/v1/intents/<id>/cancel`: the agent withdraws its own open proposal.
 - **Events:** `intent.proposed` and `intent.decided` join the catalogue (no text in the payload).
