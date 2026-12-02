@@ -26,6 +26,7 @@ export const AGENT_SCOPES = {
   'leads:write': { phase: 3, label: 'Change leads', detail: 'Create a lead, add a note, move a client between lead, active and inactive (never blocked).' },
   'clients:write': { phase: 3, label: 'Edit client details', detail: 'Contact details and preferences. Not notes, passports, birth dates or consent.' },
   'quotes:write': { phase: 3, label: 'Close quotes', detail: 'Mark a quote expired or rejected. Sending and accepting stay with people.' },
+  'quotes:create': { phase: 3, label: 'Make draft quotes', detail: 'Price one of your tours with your own rates and margin, and save it as a draft quote for a person to check and send.' },
   'operations:write': { phase: 3, label: 'Run operations', detail: 'Move a booking\'s service lines on (requested, accepted, done…), as an operator would.' },
   'payments:write': { phase: 3, label: 'Record payments', detail: 'Record a payment against a booking, in its currency. A manager-level action for people too.' },
 

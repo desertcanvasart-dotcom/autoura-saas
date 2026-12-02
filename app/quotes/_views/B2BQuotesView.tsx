@@ -962,6 +962,9 @@ export default function B2BQuotesPage() {
                           <div className="font-medium text-gray-900">
                             {quote.itineraries?.trip_name || (quote as any).trip_name || 'No itinerary'}
                           </div>
+                          {(quote as any).agent_name && (
+                            <div className="text-xs text-gray-500 mt-0.5">Drafted by {(quote as any).agent_name} (AI agent)</div>
+                          )}
                         </div>
 
                         <div>
