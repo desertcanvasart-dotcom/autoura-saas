@@ -12,6 +12,8 @@ aut_agent_k3v9q2Xa_4mJ…(43 characters)
 
 It expires after 90 days. Make a new one from the same screen before then (an agent may hold up to 3 live tokens, so you can rotate without a gap), then revoke the old one. A company may have up to 2 agents; they don't use the plan's people seats.
 
+Removing an agent (Settings › AI agents › **Remove**) revokes its tokens, ends its membership and deletes its login, but keeps its row marked `removed` (migration 483), so its Activity stays readable until it ages out after 90 days. A removed agent doesn't count toward the two per company.
+
 To change an agent's permissions later, use **Permissions** on its card (`PATCH /api/settings/agents/<id>` with `{"scopes": [...], "preset"?}`, admins only). Every live token of the agent is rewritten, and `agent_authenticate` reads the scopes on every call, so the change holds from the agent's next call. Revoked and expired tokens keep their old scopes. With no live token the call answers 409: make a new token instead, which takes its own scopes.
 
 Every call is logged and shown on the agent's **Activity** list.
