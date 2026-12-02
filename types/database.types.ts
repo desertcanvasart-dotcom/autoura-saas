@@ -753,6 +753,8 @@ export interface Database {
           created_by: string | null
           created_at: string
           updated_at: string
+          removed_at: string | null
+          removed_by: string | null
         }
         Insert: {
           id: string
@@ -764,6 +766,8 @@ export interface Database {
           created_by?: string | null
           created_at?: string
           updated_at?: string
+          removed_at?: string | null
+          removed_by?: string | null
         }
         Update: {
           id?: string
@@ -775,6 +779,8 @@ export interface Database {
           created_by?: string | null
           created_at?: string
           updated_at?: string
+          removed_at?: string | null
+          removed_by?: string | null
         }
         Relationships: [
           {
