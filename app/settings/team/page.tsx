@@ -62,6 +62,7 @@ const ROLE_OPTIONS = [
 ]
 
 const ROLE_COLORS: Record<string, string> = {
+  owner: 'bg-amber-100 text-amber-800',
   admin: 'bg-primary-100 text-primary-700',
   manager: 'bg-blue-100 text-blue-700',
   member: 'bg-green-100 text-green-700',
@@ -450,7 +451,13 @@ export default function UserManagementPage() {
 
                     <div className="flex items-center gap-3">
                       {/* Role Badge/Selector */}
-                      {isAdmin ? (
+                      {/* The owner is not a choice in the list: shown as a
+                          select it read "Administrator" (the first option). */}
+                      {member.role === 'owner' ? (
+                        <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded ${ROLE_COLORS.owner}`}>
+                          <Crown className="w-3.5 h-3.5" /> Owner
+                        </span>
+                      ) : isAdmin ? (
                         <select
                           value={member.role}
                           onChange={(e) => updateMemberRole(member.id, e.target.value)}
