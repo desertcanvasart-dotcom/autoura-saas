@@ -210,6 +210,9 @@ export async function generateDraftReplies(args: SuggestArgs): Promise<SuggestRe
     businessName,
     channel, tone, ctx, retrievalContext, count: draftCount, parentDraftId, instruction,
     tenantSystemPrompt, ratesBlock,
+    // A person clicked Suggest Reply: they decided this email gets a reply, so
+    // NO_DRAFT (meant for automatic pre-writing) is not an answer here.
+    draftRequested: reviewerUserId !== null,
   })
 
   // Call Claude
@@ -606,6 +609,8 @@ export function buildPrompt(args: {
   tenantSystemPrompt?: string | null
   /** lib/copilot-rates buildRatesBlock — '' when no tour matched. */
   ratesBlock?: string
+  /** A team member asked for this draft (not pre-generation): always write one. */
+  draftRequested?: boolean
 }): { systemPrompt: string; userPromptParts: string[] } {
   const { businessName, channel, tone, ctx, retrievalContext, count, parentDraftId, instruction } = args
 
@@ -690,9 +695,13 @@ Generate exactly ${count} distinct draft option${count === 1 ? '' : 's'}. Each d
   if (retrievalContext) userPromptParts.push(`\n---\n${retrievalContext}\n---\nUse the knowledge above where it directly answers the customer. Do NOT copy past replies verbatim — use them as style and factual reference.`)
   if (instruction) userPromptParts.push(`\nAgent guidance for this round: ${instruction}`)
   if (parentDraftId) userPromptParts.push(`\nThe previous drafts were dismissed. Offer different angles this time.`)
+  if (args.draftRequested) userPromptParts.push(`\n${DRAFT_REQUESTED}`)
 
   return { systemPrompt, userPromptParts }
 }
+
+/** Added when a person asked for the draft: they have decided it gets a reply. */
+export const DRAFT_REQUESTED = 'A member of our team opened this email and asked for a draft reply, so write one. Do not answer NO_DRAFT, whatever kind of email this is (a supplier, a partner, an existing client): follow the instructions for that kind of sender.'
 
 type DraftReply =
   | { kind: 'skip'; reason: string }
