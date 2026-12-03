@@ -381,6 +381,7 @@ describe('Settings › Agents', () => {
       expect(tok.f['expires_at >']).toBeTruthy()
       const agent = f.calls.filter(c => c.table === 'agents').find(c => c.op === 'update')!
       expect((agent.patch as { preset: string | null }).preset).toBe('tour_operations')
+      expect((agent.patch as { scopes: string[] }).scopes).toEqual(['bookings:read', 'events:read', 'tasks:read', 'operations:write', 'tasks:write'])
       expect(agent.f).toMatchObject({ id: 'A', tenant_id: 'T' })
     })
 
@@ -406,11 +407,12 @@ describe('Settings › Agents', () => {
       expect(f.calls.some(c => c.op === 'update')).toBe(false)
     })
 
-    it('with no live token there is nothing to change: make a new token instead', async () => {
+    it('with no live token the agent still gets its permissions (they live on the agent, 492)', async () => {
       const f = fake({ liveTokens: 0 })
       const r = await setAgentScopes(f.ctx, 'A', ['leads:read'], null)
-      expect(r).toMatchObject({ status: 409 })
-      expect(f.calls.some(c => c.table === 'agents' && c.op === 'update')).toBe(false)
+      expect(r).toEqual({ ok: true, scopes: ['leads:read'], tokens: 0 })
+      const agent = f.calls.filter(c => c.table === 'agents').find(c => c.op === 'update')!
+      expect((agent.patch as { scopes: string[] }).scopes).toEqual(['leads:read'])
     })
   })
 
