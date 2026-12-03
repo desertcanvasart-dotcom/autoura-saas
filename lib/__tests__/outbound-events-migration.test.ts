@@ -15,9 +15,10 @@ import { EVENT_CATALOGUE, TRIGGER_TABLES, type EventType } from '@/lib/events/ca
 const MIG478 = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/478_outbound_events.sql'), 'utf8')
 const MIG485 = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/485_more_events.sql'), 'utf8')
 const MIG488 = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/488_approvals_events.sql'), 'utf8')
-/** The trigger as it stands: 485 replaces 478's function; 488 adds action_intents' own (tested in action-intents-migration.test.ts). */
-const MIG = MIG478 + '\n' + MIG485 + '\n' + MIG488
-const OWN_TRIGGER_TABLES = ['action_intents']
+const MIG490 = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/490_agent_tasks.sql'), 'utf8')
+/** The trigger as it stands: 485 replaces 478's function; 488 and 490 add action_intents' and tasks' own (tested in action-intents-migration.test.ts and agent-tasks-migration.test.ts). */
+const MIG = MIG478 + '\n' + MIG485 + '\n' + MIG488 + '\n' + MIG490
+const OWN_TRIGGER_TABLES = ['action_intents', 'tasks']
 const A = '00000000-0000-4000-8000-00000000000a'
 const B = '00000000-0000-4000-8000-00000000000b'
 const SUB_A = '00000000-0000-4000-8000-0000000005a1'
