@@ -43,6 +43,9 @@ export const EVENT_TYPES = [
   // 488 — the approval queue
   'intent.proposed',
   'intent.decided',
+  // 490 — seats and tasks
+  'task.assigned',
+  'task.completed',
 ] as const
 export type EventType = (typeof EVENT_TYPES)[number]
 
@@ -74,7 +77,7 @@ interface EventDefinition {
   /** Tables an event of this type can come from. */
   tables: readonly string[]
   schemaVersion: number
-  group: 'Leads' | 'Quotes' | 'Bookings' | 'Payments' | 'Trips' | 'Messages' | 'Operations' | 'Finance' | 'Approvals'
+  group: 'Leads' | 'Quotes' | 'Bookings' | 'Payments' | 'Trips' | 'Messages' | 'Operations' | 'Finance' | 'Approvals' | 'Tasks'
   label: string
   description: string
   /** Every field the payload's `data` may carry — nothing else passes. */
@@ -190,6 +193,24 @@ const intentData = z.object({
   /** The quote or service line it is about. */
   target_id: optId,
   agent_id: optId,
+  /** The task it is for, when the agent said (490). */
+  task_id: optId,
+  from: status,
+  to: status,
+}).strict()
+
+const taskData = z.object({
+  task_id: id,
+  /** Who has it now: agent, person or seat (task.assigned); null on task.completed. */
+  assignee_type: z.enum(['agent', 'person', 'seat']).nullable(),
+  assigned_agent_id: optId,
+  /** A team member's id (team_members), when a person has it. */
+  assigned_to: optId,
+  seat_id: optId,
+  department_id: optId,
+  linked_type: z.string().max(40).nullable(),
+  linked_id: optId,
+  completed_by_agent_id: optId,
   from: status,
   to: status,
 }).strict()
@@ -326,12 +347,38 @@ async function buildDocument(e: QueuedEvent, read: RowReader) {
 }
 
 async function buildIntent(e: QueuedEvent, read: RowReader) {
-  const row = await read('action_intents', e.entity_id, ['kind', 'target_id', 'agent_id'])
+  const row = await read('action_intents', e.entity_id, ['kind', 'target_id', 'agent_id', 'task_id'])
   return {
     intent_id: e.entity_id,
     kind: str(row?.kind),
     target_id: str(row?.target_id),
     agent_id: str(row?.agent_id),
+    task_id: str(row?.task_id),
+    from: e.from_status,
+    to: e.to_status,
+  }
+}
+
+const UUIDISH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+async function buildTask(e: QueuedEvent, read: RowReader) {
+  const row = await read('tasks', e.entity_id, [
+    'assigned_agent_id', 'assigned_to', 'seat_id', 'department_id', 'linked_type', 'linked_id', 'completed_by_agent_id',
+  ])
+  const linked = str(row?.linked_id)
+  const assignee = e.event_type === 'task.assigned' && (e.to_status === 'agent' || e.to_status === 'person' || e.to_status === 'seat')
+    ? e.to_status : null
+  return {
+    task_id: e.entity_id,
+    assignee_type: assignee,
+    assigned_agent_id: str(row?.assigned_agent_id),
+    assigned_to: str(row?.assigned_to),
+    seat_id: str(row?.seat_id),
+    department_id: str(row?.department_id),
+    linked_type: str(row?.linked_type),
+    // linked_id is free text on old tasks; only an id passes.
+    linked_id: linked && UUIDISH.test(linked) ? linked : null,
+    completed_by_agent_id: str(row?.completed_by_agent_id),
     from: e.from_status,
     to: e.to_status,
   }
@@ -441,6 +488,14 @@ export const EVENT_CATALOGUE = {
   'intent.decided': {
     source: 'trigger', tables: ['action_intents'], schemaVersion: 1, group: 'Approvals', label: 'Proposal decided',
     description: 'A proposal was approved, sent, failed, rejected, expired or withdrawn (`to` says which).', data: intentData, build: buildIntent,
+  },
+  'task.assigned': {
+    source: 'trigger', tables: ['tasks'], schemaVersion: 1, group: 'Tasks', label: 'Task assigned',
+    description: 'A task was given to a person, an AI agent or a seat (`to` says which), new or moved. How an agent hears it has work.', data: taskData, build: buildTask,
+  },
+  'task.completed': {
+    source: 'trigger', tables: ['tasks'], schemaVersion: 1, group: 'Tasks', label: 'Task completed',
+    description: 'A task was marked done, by a person or an AI agent (`completed_by_agent_id`).', data: taskData, build: buildTask,
   },
 } as const satisfies Record<EventType, EventDefinition>
 
