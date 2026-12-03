@@ -62,13 +62,15 @@ type Db = {
 }
 
 /** The tables a builder may read, and nothing else (defence in depth). */
-const READABLE_TABLES = new Set([
+export const READABLE_TABLES: ReadonlySet<string> = new Set([
   'clients', 'b2c_quotes', 'b2b_quotes', 'bookings', 'payments', 'booking_payments', 'invoice_payments', 'invoices', 'itinerary_shares',
   // 485
   'whatsapp_messages', 'email_messages', 'unified_conversations', 'whatsapp_conversations', 'service_booking_events',
   'booking_supplier_status', 'expenses', 'supplier_documents',
   // 488
   'action_intents',
+  // 490
+  'tasks',
 ])
 const ROW_KEYS = new Set(['id', 'whatsapp_conversation_id'])
 
