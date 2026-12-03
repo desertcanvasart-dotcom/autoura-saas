@@ -3,6 +3,7 @@
 // new holder unless `move_open_tasks: false`. Removing a seat keeps its tasks.
 import { NextResponse } from 'next/server'
 import { seatAdmin, notEnabled, bad, checkHolder, checkDepartment, releaseGenerated, moveOpenTasks } from '@/lib/seats/admin'
+import { createNotification } from '@/lib/notifications'
 import { SEAT_COLS, validateSeat, holderColumns, holderOf, sameHolder, seatWriteError, type SeatRow } from '@/lib/seats/seats'
 
 export const dynamic = 'force-dynamic'
@@ -61,6 +62,21 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     // The seat changed; a failed move is said, not undone.
     if ('error' in r) return NextResponse.json({ success: true, data: { seat: data, moved: 0, move_error: r.error } })
     moved = r.moved
+    // The new holder, if a person, hears once about the tasks that came with the seat.
+    if (moved > 0 && after.kind === 'person') {
+      const seatName = (data as { name?: string } | null)?.name ?? 'a seat'
+      try {
+        await createNotification({
+          team_member_id: after.id,
+          type: 'task_assigned',
+          title: `${moved} open task${moved === 1 ? '' : 's'} from ${seatName}`,
+          message: `You now hold the seat ${seatName}; its ${moved} open task${moved === 1 ? ' is' : 's are'} yours.`,
+          link: '/tasks',
+        })
+      } catch (err) {
+        console.error('[seats] notify new holder failed:', err)
+      }
+    }
   }
   return NextResponse.json({ success: true, data: { seat: data, moved } })
 }

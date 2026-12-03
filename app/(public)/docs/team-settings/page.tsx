@@ -190,6 +190,11 @@ export default function TeamSettingsPage() {
           (Admins and managers.) The teams tasks are routed to: each department names the kinds of service it handles, and the tasks generated for a trip go to the department that claims them.
         </p>
 
+        <h3 className="text-lg font-medium text-gray-900 mb-3">Seats (My Company)</h3>
+        <p className="text-gray-600 mb-4">
+          (Admins, where Autoura has switched My Company on for your company.) A seat is a named job inside a department &mdash; &ldquo;Reservations desk&rdquo; &mdash; held by one person, one <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI agent</Link>, or nobody. One seat per department can <strong>get generated tasks</strong>: its holder gets the department&apos;s tasks from a trip unless someone else is picked. Changing a seat&apos;s holder offers to move its open tasks along; a person who takes a seat is told about them once. With My Company on, the sidebar has a <strong>My Company</strong> group with <strong>Approvals</strong> and (for admins) <strong>Seats</strong>.
+        </p>
+
         <h3 className="text-lg font-medium text-gray-900 mb-3">Supplier network</h3>
         <p className="text-gray-600 mb-4">
           (Admins change it; managers can read it.) Where your agency books suppliers from &mdash; your own list, the Autoura network, or both &mdash; and the suppliers waiting for you to confirm their sign-in. The sign-in requests also show on <Link href="/docs/suppliers" className="text-primary-600 hover:underline">Suppliers</Link>, where you meet them day to day.

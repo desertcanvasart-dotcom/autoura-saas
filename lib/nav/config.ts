@@ -162,7 +162,15 @@ export interface NavItem {
   match?: string[]
   /** Extra words ⌘K matches on (old names, synonyms). */
   keywords?: string[]
+  /** Shown only when the company has this switched on (tenants.my_company_enabled). */
+  feature?: NavFeature
+  /** Hidden when the company has this switched on (it moved into that feature's group). */
+  hiddenWith?: NavFeature
 }
+
+/** Per-company switches that change the sidebar. */
+export type NavFeature = 'my_company'
+export type NavFeatures = Partial<Record<NavFeature, boolean>>
 
 /** A foldable group inside a section (the rate sheets). */
 export interface NavGroup {
@@ -214,9 +222,26 @@ export const MAIN_NAV: NavSection[] = [
       { label: 'Copilot', href: '/copilot', icon: Sparkles, roles: ALL, keywords: ['drafts', 'review'] },
       {
         label: 'Approvals', href: '/approvals', icon: ShieldCheck, roles: ALL, badge: 'approvals',
-        keywords: ['ai agents', 'proposals', 'approve'],
+        keywords: ['ai agents', 'proposals', 'approve'], hiddenWith: 'my_company',
       },
       { label: 'Message templates', href: '/settings/message-templates', icon: MessageSquare, roles: ALL, keywords: ['templates'] },
+    ],
+  },
+  // My Company (docs/integrations/SEATS-AND-TASKS.md, stage C): who holds each
+  // kind of work and what the AI agents ask to do. Only where it is switched on;
+  // Approvals then moves here from Communicate.
+  {
+    key: 'my-company',
+    title: 'My Company',
+    items: [
+      {
+        label: 'Approvals', href: '/approvals', icon: ShieldCheck, roles: ALL, badge: 'approvals',
+        keywords: ['ai agents', 'proposals', 'approve'], feature: 'my_company',
+      },
+      {
+        label: 'Seats', href: '/settings/seats', icon: Armchair, roles: A, feature: 'my_company',
+        keywords: ['my company', 'seats', 'jobs', 'agents', 'tasks'],
+      },
     ],
   },
   {
@@ -558,14 +583,22 @@ export function canSee(roles: PermissionRole[], role: PermissionRole): boolean {
   return roles.includes(role)
 }
 
+/** Shown for this company: its switches allow it. */
+export function featureAllows(item: Pick<NavItem, 'feature' | 'hiddenWith'>, features: NavFeatures): boolean {
+  if (item.feature && !features[item.feature]) return false
+  if (item.hiddenWith && features[item.hiddenWith]) return false
+  return true
+}
+
 /** The main sidebar for one role: hidden items dropped, empty sections dropped. */
-export function mainNavFor(role: PermissionRole): NavSection[] {
+export function mainNavFor(role: PermissionRole, features: NavFeatures = {}): NavSection[] {
+  const shown = (i: NavItem) => canSee(i.roles, role) && featureAllows(i, features)
   return MAIN_NAV
     .map(section => ({
       ...section,
-      items: section.items.filter(i => canSee(i.roles, role)),
+      items: section.items.filter(shown),
       groups: section.groups
-        ?.map(g => ({ ...g, items: g.items.filter(i => canSee(i.roles, role)) }))
+        ?.map(g => ({ ...g, items: g.items.filter(shown) }))
         .filter(g => g.items.length > 0),
     }))
     .filter(section => section.items.length > 0 || (section.groups?.length ?? 0) > 0)
