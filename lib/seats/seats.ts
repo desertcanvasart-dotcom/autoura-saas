@@ -9,7 +9,7 @@
 // The pure rules live here (tests: lib/__tests__/seats.test.ts); the routes
 // under app/api/settings/seats only read, check and write.
 
-export const SEAT_COLS = 'id, tenant_id, department_id, name, description, holder_member_id, holder_agent_id, takes_generated, sort_order, created_at, updated_at'
+export const SEAT_COLS = 'id, tenant_id, department_id, name, description, holder_member_id, holder_agent_id, backup_member_id, takes_generated, sort_order, created_at, updated_at'
 
 export interface SeatRow {
   id: string
@@ -19,6 +19,8 @@ export interface SeatRow {
   description: string | null
   holder_member_id: string | null
   holder_agent_id: string | null
+  /** Hears when the seat's agent hands a task back (493). */
+  backup_member_id?: string | null
   takes_generated: boolean
   sort_order: number
 }
@@ -62,6 +64,7 @@ export interface SeatInput {
   name?: string
   description?: string | null
   holder?: Holder
+  backup_member_id?: string | null
   takes_generated?: boolean
   sort_order?: number
 }
@@ -90,6 +93,11 @@ export function validateSeat(body: unknown, create: boolean): { ok: true; value:
     const h = parseHolder(b.holder)
     if (!h.ok) return h
     out.holder = h.holder
+  }
+  if (b.backup_member_id !== undefined) {
+    if (b.backup_member_id === null || b.backup_member_id === '') out.backup_member_id = null
+    else if (typeof b.backup_member_id === 'string' && UUID.test(b.backup_member_id)) out.backup_member_id = b.backup_member_id
+    else return { ok: false, error: 'Choose a backup person from your team, or none.' }
   }
   if (b.takes_generated !== undefined) {
     if (typeof b.takes_generated !== 'boolean') return { ok: false, error: 'takes_generated is true or false.' }

@@ -141,7 +141,7 @@ describe('startRun', () => {
 
 describe('executeRun', () => {
   beforeEach(() => { ai.replies = []; routes.calls = [] })
-  const started = { ok: true as const, runId: 'run-1', token: 'aut_agent_k', taskId: 'task-1', companyName: 'T2E', agent: { id: 'agent-1', name: 'Res agent', scopes: ['tasks:read', 'tasks:write'] as never, instructions: null } }
+  const started = { ok: true as const, runId: 'run-1', token: 'aut_agent_k', taskId: 'task-1', tenantId: 'T', companyName: 'T2E', agent: { id: 'agent-1', name: 'Res agent', scopes: ['tasks:read', 'tasks:write'] as never, instructions: null } }
   const use = (name: string, input: unknown, id = 'u1') => ({ stop_reason: 'tool_use', usage: { input_tokens: 100, output_tokens: 10 }, content: [{ type: 'tool_use', id, name, input }] })
   const end = (text: string) => ({ stop_reason: 'end_turn', usage: { input_tokens: 50, output_tokens: 5 }, content: [{ type: 'text', text }] })
 
@@ -164,6 +164,13 @@ describe('executeRun', () => {
     expect(JSON.parse(routes.calls[1].body)).toEqual({ note: 'Handed back to a person: No rate for the Cairo hotel.' })
     expect(f.writes.find(w => w.table === 'tasks')!.value).toEqual({ needs_person: true })
     expect(f.writes.filter(w => w.table === 'agent_task_runs').at(-1)!.value).toMatchObject({ status: 'handed_back' })
+  })
+
+  it('a hand-back rings the bell through the run\'s hook', async () => {
+    ai.replies = [use(HAND_BACK_TOOL.name, { reason: 'Client asked for a discount.' })]
+    const onHandBack = vi.fn(async () => {})
+    await executeRun(fakeDb({}).db, started, { onHandBack })
+    expect(onHandBack).toHaveBeenCalledWith(started, 'Client asked for a discount.')
   })
 
   it('a tool outside its permissions is refused without a call', async () => {

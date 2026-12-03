@@ -18,6 +18,7 @@ interface AgentRow { id: string; name: string; status: 'active' | 'suspended' }
 interface Seat {
   id: string; department_id: string; name: string; description: string | null
   holder_member_id: string | null; holder_agent_id: string | null
+  backup_member_id?: string | null
   takes_generated: boolean; sort_order: number; open_tasks: number
 }
 interface Notice { kind: 'success' | 'error'; text: string }
@@ -117,6 +118,11 @@ export default function SeatsPage() {
 
   const setGenerated = async (seat: Seat, on: boolean) => {
     const r = await send(seat.id, `/api/settings/seats/${seat.id}`, 'PATCH', { takes_generated: on })
+    if (r.ok) load()
+  }
+
+  const setBackup = async (seat: Seat, memberId: string) => {
+    const r = await send(seat.id, `/api/settings/seats/${seat.id}`, 'PATCH', { backup_member_id: memberId || null })
     if (r.ok) load()
   }
 
@@ -260,6 +266,16 @@ export default function SeatsPage() {
                       <input type="checkbox" checked={s.takes_generated} disabled={busy === s.id} onChange={e => setGenerated(s, e.target.checked)} />
                       Gets {d.name}’s generated tasks
                     </label>
+                    {s.holder_agent_id && (
+                      <label className="flex flex-wrap items-center gap-2 text-xs text-gray-700">
+                        If the agent hands a task back, tell
+                        <select aria-label={`${s.name} backup person`} value={s.backup_member_id ?? ''} disabled={busy === s.id}
+                          onChange={e => setBackup(s, e.target.value)} className={inputCls}>
+                          <option value="">Owners and admins</option>
+                          {people.filter(p => p.is_active !== false).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                        </select>
+                      </label>
+                    )}
                   </div>
                 ))}
 

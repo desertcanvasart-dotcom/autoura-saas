@@ -7,6 +7,7 @@ import { NextResponse, after } from 'next/server'
 import { requireAuth, createAuthenticatedClient, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { startRun, executeRun } from '@/lib/agents/runtime/run'
+import { ringHandBack } from '@/lib/agents/runtime/bell'
 
 const RUN_COLS = 'id, agent_id, trigger, status, model, steps, input_tokens, output_tokens, summary, error, started_at, ended_at'
 
@@ -28,7 +29,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const db = adminDb()
   const started = await startRun(db, { tenantId: auth.tenant_id, taskId: id, trigger: 'run_now', startedBy: auth.user.id })
   if (!started.ok) return NextResponse.json({ success: false, code: started.code, error: started.error }, { status: started.status })
-  after(() => executeRun(db, started))
+  after(() => executeRun(db, started, { onHandBack: (s, reason) => ringHandBack(db, s, reason).then(() => {}) }))
   return NextResponse.json({ success: true, data: { run_id: started.runId, agent_name: started.agent.name } }, { status: 202 })
 }
 

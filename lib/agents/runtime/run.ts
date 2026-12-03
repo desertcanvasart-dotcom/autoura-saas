@@ -32,7 +32,7 @@ type Db = {
 export type RunTrigger = 'run_now' | 'task.assigned' | 'follow_up'
 
 export interface RunAgent { id: string; name: string; scopes: AgentScope[]; instructions: string | null }
-export interface StartedRun { ok: true; runId: string; token: string; agent: RunAgent; taskId: string; companyName: string }
+export interface StartedRun { ok: true; runId: string; token: string; agent: RunAgent; taskId: string; tenantId: string; companyName: string }
 export interface Refusal { ok: false; status: number; code: string; error: string }
 
 const refuse = (status: number, code: string, error: string): Refusal => ({ ok: false, status, code, error })
@@ -112,7 +112,7 @@ export async function startRun(db: Db, args: { tenantId: string; taskId: string;
   if (args.trigger === 'run_now') await db.from('tasks').update({ needs_person: false }).eq('id', task.id).eq('tenant_id', args.tenantId)
 
   return {
-    ok: true, runId: run.id, token: key.token, taskId: task.id, companyName: tenant.name ?? 'the company',
+    ok: true, runId: run.id, token: key.token, taskId: task.id, tenantId: args.tenantId, companyName: tenant.name ?? 'the company',
     agent: { id: agent.id, name: agent.name, scopes: scopes.scopes, instructions: agent.instructions ?? null },
   }
 }
@@ -159,8 +159,13 @@ export function systemPrompt(agent: RunAgent, company: string, today: string): s
 
 interface Step { n: number; tool: string; input: string; status: number; ms: number }
 
+export interface RunHooks {
+  /** The task went back to a person (hand_back, or the step limit): ring the bell. */
+  onHandBack?: (started: StartedRun, reason: string) => Promise<void>
+}
+
 /** The tool-use loop. Never throws: the outcome is written to the run. */
-export async function executeRun(db: Db, started: StartedRun): Promise<void> {
+export async function executeRun(db: Db, started: StartedRun, hooks: RunHooks = {}): Promise<void> {
   const { runId, token, agent, taskId } = started
   const steps: Step[] = []
   let inputTokens = 0
@@ -193,6 +198,7 @@ export async function executeRun(db: Db, started: StartedRun): Promise<void> {
       if (steps.length >= MAX_STEPS || inputTokens >= RUN_INPUT_TOKEN_CEILING) {
         await note(`Stopped after ${steps.length} steps without finishing. A person should pick this up.`, 'stop')
         await db.from('tasks').update({ needs_person: true }).eq('id', taskId)
+        await hooks.onHandBack?.(started, `Stopped after ${steps.length} steps without finishing.`).catch(() => {})
         return await finish('stopped', null, steps.length >= MAX_STEPS ? `Reached ${MAX_STEPS} steps.` : 'Reached the run\'s AI token limit.')
       }
       const res = await createMessageWithRetry({ model: agentRunModel(), max_tokens: MAX_OUTPUT_TOKENS, system, tools: apiTools, messages })
@@ -213,6 +219,7 @@ export async function executeRun(db: Db, started: StartedRun): Promise<void> {
           await note(`Handed back to a person: ${reason}`, 'handback')
           await db.from('tasks').update({ needs_person: true }).eq('id', taskId)
           steps.push({ n: steps.length + 1, tool: use.name, input: clip(reason, STEP_INPUT_CHARS), status: 200, ms: Date.now() - t0 })
+          await hooks.onHandBack?.(started, reason).catch(() => {})
           return await finish('handed_back', reason)
         }
         const tool = byName.get(use.name)
