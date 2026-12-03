@@ -1014,15 +1014,16 @@ export default function ViewItineraryPage() {
                       {itinerary.tier.toUpperCase()}
                     </span>
                   )}
-                  {/* Linked records are links, not actions. */}
+                  {/* Linked records are links, not actions — coloured so they are
+                      found at a glance: the booking green, the invoice violet. */}
                   {booking && (
-                    <Link href={fromThisTrip(`/bookings/${booking.id}`)} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-gray-200 text-xs text-gray-700 hover:bg-gray-50">
-                      <BookOpen className="w-3 h-3" /> {booking.booking_number}
+                    <Link href={fromThisTrip(`/bookings/${booking.id}`)} title="Open the booking" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-300 bg-emerald-50 text-sm font-medium text-emerald-800 hover:bg-emerald-100 hover:border-emerald-400 transition-colors">
+                      <BookOpen className="w-3.5 h-3.5" /> Booking {booking.booking_number}
                     </Link>
                   )}
                   {existingInvoice && (
-                    <Link href={fromThisTrip(`/invoices/${existingInvoice.id}`)} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-gray-200 text-xs text-gray-700 hover:bg-gray-50">
-                      <Receipt className="w-3 h-3" /> {existingInvoice.invoice_number}
+                    <Link href={fromThisTrip(`/invoices/${existingInvoice.id}`)} title="Open the invoice" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-300 bg-violet-50 text-sm font-medium text-violet-800 hover:bg-violet-100 hover:border-violet-400 transition-colors">
+                      <Receipt className="w-3.5 h-3.5" /> Invoice {existingInvoice.invoice_number}
                     </Link>
                   )}
                 </p>
