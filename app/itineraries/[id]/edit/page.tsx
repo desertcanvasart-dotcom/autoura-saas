@@ -1014,25 +1014,45 @@ export default function ItineraryEditorPage() {
         </div>
       )}
 
-      {/* HEADER - Compact single row */}
+      {/* HEADER — two rows, as on the trip page. Row 1: back, the trip and
+          who it is for. Row 2: its status and booking, then the actions,
+          wrapping on a narrow screen. (One row overflowed: the global
+          `select { width: 100% }` made the status box take the whole row and
+          the buttons ran over each other.) */}
       <div className="bg-white rounded-xl p-4 mb-5 shadow-sm">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          {/* Left: Back, Status, Code, Client */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => router.push(`/itineraries/${itineraryId}`)}
-              className="p-2 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
-              title="Back to view"
-            >
-              <ArrowLeft size={18} className="text-gray-600" />
-            </button>
+        <div className="flex items-start gap-3 min-w-0">
+          <button
+            onClick={() => router.push(`/itineraries/${itineraryId}`)}
+            className="p-2 -ml-1 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
+            title="Back to view"
+          >
+            <ArrowLeft size={18} className="text-gray-600" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-semibold text-gray-900 truncate">{itinerary.trip_name || itinerary.itinerary_code}</h1>
+            <p className="mt-0.5 text-sm text-gray-600 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="font-mono text-gray-700">{itinerary.itinerary_code}</span>
+              {itinerary.client_name && <><span className="text-gray-300">•</span><span>{itinerary.client_name}</span></>}
+              <span className="text-gray-300">•</span>
+              <span>{days.length} {days.length === 1 ? 'day' : 'days'}</span>
+              <span className="text-gray-300">•</span>
+              <span>
+                {itinerary.num_adults} {itinerary.num_adults === 1 ? 'adult' : 'adults'}
+                {itinerary.num_children > 0 && `, ${itinerary.num_children} ${itinerary.num_children === 1 ? 'child' : 'children'}`}
+              </span>
+            </p>
+          </div>
+        </div>
 
-            {/* Status Dropdown */}
+        <div className="mt-3 pt-3 border-t border-gray-100 flex flex-wrap items-center gap-2">
+          {/* Status, its booking and FX: where the trip stands. */}
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={itinerary.status || 'draft'}
               onChange={(e) => updateStatus(e.target.value)}
               disabled={updatingStatus}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-primary-500 flex-shrink-0 ${
+              aria-label="Status"
+              className={`!w-auto !px-2.5 !py-1.5 !text-sm font-semibold !border-0 !rounded-lg cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-primary-500 flex-shrink-0 ${
                 STATUS_OPTIONS.find(s => s.value === itinerary.status)?.color || 'bg-gray-100 text-gray-700'
               }`}
             >
@@ -1046,7 +1066,7 @@ export default function ItineraryEditorPage() {
               returnTo={`/itineraries/${itineraryId}/edit`}
               status={itinerary.status}
               onStatusChange={status => setItinerary({ ...itinerary, status })}
-              className="!px-2.5 !py-1 !text-xs"
+              className="!rounded-lg"
             />
 
             {/* FX reprice — confirmed trips only; supplier costs, never the client price */}
@@ -1055,27 +1075,15 @@ export default function ItineraryEditorPage() {
                 onClick={repriceFx}
                 disabled={repricingFx}
                 title="Restate supplier costs of foreign-currency lines at today's exchange rates (logged; client price unchanged)"
-                className="px-2.5 py-1 rounded-md text-xs font-semibold border border-gray-200 text-gray-600 hover:text-primary-500 hover:border-primary-500/40 disabled:opacity-50 flex-shrink-0"
+                className="px-3 py-1.5 rounded-lg text-sm font-medium border border-gray-200 text-gray-600 hover:text-primary-500 hover:border-primary-500/40 disabled:opacity-50 flex-shrink-0"
               >
                 {repricingFx ? 'Repricing…' : 'Reprice FX'}
               </button>
             )}
-
-            {/* Itinerary Code */}
-            <h1 className="text-2xl font-semibold text-gray-900 whitespace-nowrap">{itinerary.itinerary_code}</h1>
-
-            {/* Separator */}
-            <span className="text-gray-300">|</span>
-
-            {/* Client Info */}
-            <span className="text-gray-600 text-sm whitespace-nowrap">
-              {itinerary.client_name} • {days.length} days • {itinerary.num_adults} adults
-              {itinerary.num_children > 0 && ` • ${itinerary.num_children} children`}
-            </span>
           </div>
 
-          {/* Right: Action Buttons */}
-          <div className="flex items-center gap-2 flex-wrap">
+          {/* The actions, to the right on a wide screen. */}
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
             {/* View Mode Button */}
             <Link
               href={`/itineraries/${itineraryId}`}
