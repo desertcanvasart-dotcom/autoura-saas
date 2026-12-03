@@ -305,7 +305,7 @@ export async function POST(
 async function generatedSeats(
   supabase: Awaited<ReturnType<typeof requireAuth>>['supabase'] & object,
   tenantId: string,
-): Promise<Array<GeneratedSeat & { name: string }>> {
+): Promise<Array<GeneratedSeat & { name: string; holder_agent_name: string | null }>> {
   const { data, error } = await supabase
     .from('seats')
     .select('id, name, department_id, holder_member_id, holder_agent_id')
@@ -316,15 +316,15 @@ async function generatedSeats(
   const memberIds = rows.map(r => r.holder_member_id).filter((x): x is string => !!x)
   const agentIds = rows.map(r => r.holder_agent_id).filter((x): x is string => !!x)
   const activeMembers = new Set<string>()
-  const activeAgents = new Set<string>()
+  const activeAgents = new Map<string, string>()
   if (memberIds.length) {
     const { data: m } = await supabase.from('team_members').select('id').eq('tenant_id', tenantId).eq('is_active', true).in('id', memberIds)
     for (const x of m ?? []) activeMembers.add(x.id)
   }
   if (agentIds.length) {
     // Agents are closed to the browser (479): read with the service role, this company only.
-    const { data: a } = await createAdminClient().from('agents').select('id').eq('tenant_id', tenantId).eq('status', 'active').in('id', agentIds)
-    for (const x of a ?? []) activeAgents.add(x.id)
+    const { data: a } = await createAdminClient().from('agents').select('id, name').eq('tenant_id', tenantId).eq('status', 'active').in('id', agentIds)
+    for (const x of a ?? []) activeAgents.set(x.id, x.name)
   }
   return rows.map(r => ({
     id: r.id,
@@ -332,5 +332,7 @@ async function generatedSeats(
     department_id: r.department_id,
     holder_member_id: r.holder_member_id && activeMembers.has(r.holder_member_id) ? r.holder_member_id : null,
     holder_agent_id: r.holder_agent_id && activeAgents.has(r.holder_agent_id) ? r.holder_agent_id : null,
+    // The generate dialog names the agent that would get the task (stage C).
+    holder_agent_name: r.holder_agent_id ? activeAgents.get(r.holder_agent_id) ?? null : null,
   }))
 }

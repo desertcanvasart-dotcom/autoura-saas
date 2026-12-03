@@ -26,6 +26,14 @@ interface TaskPreview {
     label: string
     service_count: number
     department: { id: string; name: string }
+    /** The department's "gets generated tasks" seat (migration 489), holder only if active. */
+    seat?: {
+      id: string
+      name: string
+      holder_member_id: string | null
+      holder_agent_id: string | null
+      holder_agent_name?: string | null
+    } | null
     due_date: string | null
   }>
   skipped: Array<{ service_type: string; label: string; service_count: number }>
@@ -96,9 +104,11 @@ export default function GenerateTasksButton({ itineraryId, openSignal = 0, hideT
         department_id: (m.department_id as string | null) ?? null,
       }))
 
-      // Pre-select the first member of each department that receives a task.
+      // A department whose seat has a holder: nothing picked, so the seat's
+      // holder gets the tasks. Otherwise pre-select its first member.
       const defaults: Record<string, string> = {}
       for (const task of (result as TaskPreview).tasks) {
+        if (task.seat?.holder_member_id || task.seat?.holder_agent_id) continue
         const first = list.find(m => m.department_id === task.department.id)
         if (first && !defaults[task.department.id]) defaults[task.department.id] = first.id
       }
@@ -134,6 +144,8 @@ export default function GenerateTasksButton({ itineraryId, openSignal = 0, hideT
       setBusy(false)
     }
   }
+
+  const seatOf = (deptId: string) => preview?.tasks.find(t => t.department.id === deptId)?.seat ?? null
 
   // Departments receiving a task, each listed once for assignment.
   const receiving = preview
@@ -220,13 +232,18 @@ export default function GenerateTasksButton({ itineraryId, openSignal = 0, hideT
 
               {receiving.length > 0 && (
                 <div className="space-y-3 pt-2 border-t border-gray-100">
-                  <p className="text-sm text-gray-500">Who should each department&apos;s new tasks go to? Tasks already assigned keep their assignee.</p>
+                  <p className="text-sm text-gray-500">Who should each department&apos;s new tasks go to? Left to the seat, its holder gets them. Tasks already assigned keep their assignee.</p>
                   {receiving.map(dept => {
                     const deptMembers = members.filter(m => m.department_id === dept.id)
+                    const seat = seatOf(dept.id)
+                    const holder = seat?.holder_member_id
+                      ? members.find(m => m.id === seat.holder_member_id)?.name ?? 'its holder'
+                      : seat?.holder_agent_id ? `${seat.holder_agent_name ?? 'AI agent'} (AI agent)` : null
                     return (
                       <div key={dept.id} className="flex items-center gap-3">
                         <label htmlFor={`assign-${dept.id}`} className="text-sm font-medium text-gray-700 w-28 shrink-0">
                           {dept.name}
+                          {seat && <span className="block text-xs font-normal text-gray-500 truncate" title={`Seat: ${seat.name}`}>Seat: {seat.name}</span>}
                         </label>
                         <select
                           id={`assign-${dept.id}`}
@@ -234,7 +251,7 @@ export default function GenerateTasksButton({ itineraryId, openSignal = 0, hideT
                           onChange={e => setAssignments(prev => ({ ...prev, [dept.id]: e.target.value }))}
                           className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                         >
-                          <option value="">Unassigned</option>
+                          <option value="">{holder ? `${holder} (holds the seat)` : seat ? 'Unassigned (seat is vacant)' : 'Unassigned'}</option>
                           {deptMembers.map(m => (
                             <option key={m.id} value={m.id}>{m.name}</option>
                           ))}
