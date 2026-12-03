@@ -44,6 +44,7 @@ import type { ChecklistItem, GenerationSnapshot } from '@/lib/tasks/itinerary-ta
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useRole } from '@/hooks/useRole'
 import { TaskWho, type TaskWhoFields } from '@/components/tasks/TaskWho'
+import { AgentRunControl } from '@/components/tasks/AgentRunControl'
 
 interface TeamMember {
   id: string
@@ -98,6 +99,8 @@ interface Task {
   completed_by_agent?: TaskWhoFields['completed_by_agent']
   seat?: TaskWhoFields['seat']
   deliverables?: TaskWhoFields['deliverables']
+  /** An agent handed it back (492). */
+  needs_person?: boolean | null
 }
 
 interface Summary {
@@ -1133,6 +1136,9 @@ export default function TasksPage() {
                         </td>
                         <td className="px-4 py-3">
                           <TaskWho task={task} />
+                          {task.assigned_agent && (
+                            <AgentRunControl taskId={task.id} status={task.status} needsPerson={task.needs_person} onDone={fetchTasks} />
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           {linkedConfig && task.linked_id ? (

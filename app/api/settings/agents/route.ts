@@ -18,7 +18,7 @@ export async function GET() {
 
   const [{ data: agents, error }, { data: tokens }] = await Promise.all([
     ctx.db.from('agents').select(AGENT_COLS).eq('tenant_id', ctx.tenantId).order('created_at'),
-    ctx.db.from('agent_tokens').select(TOKEN_COLS).eq('tenant_id', ctx.tenantId).order('created_at', { ascending: false }),
+    ctx.db.from('agent_tokens').select(TOKEN_COLS).eq('tenant_id', ctx.tenantId).is('run_id', null).order('created_at', { ascending: false }),
   ])
   if (error) return bad(error.message, 500)
   const byAgent = new Map<string, unknown[]>()
