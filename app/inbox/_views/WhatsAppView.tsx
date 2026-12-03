@@ -8,7 +8,7 @@ import {
   Sparkles, RefreshCw, Plus, CheckCheck, Check,
   AlertCircle, X, Languages, ChevronDown, Loader2,
   Trash2, UserPlus, Users, History, ArrowRight,
-  Settings, Filter, UserCheck, UserX, Ban
+  Settings, Filter, UserCheck, UserX, Ban, ArrowDown
 } from 'lucide-react'
 import CopilotSuggestPanel from '@/components/CopilotSuggestPanel'
 import { showToast } from '@/app/contexts/ToastContext'
@@ -25,6 +25,7 @@ import { findBlocked } from '@/lib/whatsapp-blocked'
 import MessageBox from '@/components/whatsapp/MessageBox'
 import PolishBar from '@/components/whatsapp/PolishBar'
 import FollowUpNotice from '@/components/whatsapp/FollowUpNotice'
+import { useStickToBottom } from '@/components/whatsapp/useStickToBottom'
 
 // Supported languages for translation
 const SUPPORTED_LANGUAGES = [
@@ -534,7 +535,6 @@ function AgentsManagementModal({
 // ============================================
 export default function WhatsAppInboxPage() {
   const router = useRouter()
-  const messagesEndRef = useRef<HTMLDivElement>(null)
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null)
   // Blocked numbers (migration 465): managers block a sender from the header.
@@ -549,6 +549,13 @@ export default function WhatsAppInboxPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [messagesLoading, setMessagesLoading] = useState(false)
+  // Stick to the newest message only while the reader is at the bottom (or sent it):
+  // the 15-second refetch must not drag someone reading older messages back down.
+  const chatScroll = useStickToBottom({
+    conversationId: selectedConversation?.id,
+    lastMessageId: messages.length ? messages[messages.length - 1].id : null,
+    loading: messagesLoading,
+  })
   const [sending, setSending] = useState(false)
   // WhatsApp's 24-hour window (components/whatsapp/FollowUpNotice): closed = a typed message would be refused.
   const [windowOpen, setWindowOpen] = useState(true)
@@ -831,6 +838,7 @@ export default function WhatsAppInboxPage() {
           showToast('error', data.error || 'The file could not be sent.')
           return
         }
+        chatScroll.followNext()
         setMessages(prev => [...prev, data.message])
         setAttachedFile(null)
         setNewMessage('')
@@ -847,6 +855,7 @@ export default function WhatsAppInboxPage() {
       })
       if (res.ok) {
         const data = await res.json()
+        chatScroll.followNext()
         setMessages(prev => [...prev, data.message])
         setNewMessage('')
         setTranslatedMessage('')
@@ -942,7 +951,6 @@ export default function WhatsAppInboxPage() {
   }
 
   // Effects
-  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
   useEffect(() => { fetchConversations(true); fetchAgents() }, [])
   useEffect(() => { const t = setTimeout(() => fetchConversations(false), 300); return () => clearTimeout(t) }, [searchQuery, filterMode])
   useEffect(() => {
@@ -1156,13 +1164,14 @@ export default function WhatsAppInboxPage() {
             </div>
 
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 bg-[#e5ddd5]" style={{ backgroundImage: 'url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAABKUlEQVR4nO2YQQ6CMBBF/924cKNXcOFGt3oKvYgLXegFPIArY7yJC1mY6E4MxKhgS0vRQL9k0oQ0M/nJn06BKIqiKIqiqH/BAIANAD+ICsADwArACYAJgH0AVwBaECUAngG4A7AEcATgGIBd+N4WwCWASwBXAB4h2gPwAMAnhN0BuAFwBeAGwCWEXQC4AXAB4QjAJYArAE8QzgGcQzgDcALh8gfuIdwDOIFwdgT3Ee4hHB3BHYRtCPsj2IawPYKvIdz8wE2E6yO4DWHV/0J9hJsjuIqwagT3EJaNYNUIHiPsNII7CMtEcP0/uQ9hZwRXIywTwXWEZSK4irD0H7mOsNQfuYGw1B+5hbDEH7mNsMgfuYuw8B+5j7DAH3mAsNMfuYuwwB95hLCg79EH3ANr+B8AAAAASUVORK5CYII=")' }}>
+            <div className="relative flex-1 min-h-0 flex flex-col">
+            <div ref={chatScroll.containerRef} className="flex-1 overflow-y-auto p-4 bg-[#e5ddd5]" style={{ backgroundImage: 'url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAABKUlEQVR4nO2YQQ6CMBBF/924cKNXcOFGt3oKvYgLXegFPIArY7yJC1mY6E4MxKhgS0vRQL9k0oQ0M/nJn06BKIqiKIqiqH/BAIANAD+ICsADwArACYAJgH0AVwBaECUAngG4A7AEcATgGIBd+N4WwCWASwBXAB4h2gPwAMAnhN0BuAFwBeAGwCWEXQC4AXAB4QjAJYArAE8QzgGcQzgDcALh8gfuIdwDOIFwdgT3Ee4hHB3BHYRtCPsj2IawPYKvIdz8wE2E6yO4DWHV/0J9hJsjuIqwagT3EJaNYNUIHiPsNII7CMtEcP0/uQ9hZwRXIywTwXWEZSK4irD0H7mOsNQfuYGw1B+5hbDEH7mNsMgfuYuw8B+5j7DAH3mAsNMfuYuwwB95hLCg79EH3ANr+B8AAAAASUVORK5CYII=")' }}>
               {messagesLoading ? (
                 <div className="flex items-center justify-center h-full"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#25D366]"></div></div>
               ) : messages.length === 0 ? (
                 <div className="flex items-center justify-center h-full"><p className="text-gray-500 bg-white/80 px-4 py-2 rounded-lg">No messages yet</p></div>
               ) : (
-                <div className="space-y-2">
+                <div ref={chatScroll.contentRef} className="space-y-2">
                   {messages.map((msg) => {
                     const isInbound = msg.direction === 'inbound'
                     const hasTranslation = isInbound && incomingTranslations[msg.id]
@@ -1192,9 +1201,18 @@ export default function WhatsAppInboxPage() {
                       </div>
                     )
                   })}
-                  <div ref={messagesEndRef} />
                 </div>
               )}
+            </div>
+            {chatScroll.hasNewBelow && (
+              <button
+                type="button"
+                onClick={chatScroll.scrollToBottom}
+                className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-gray-800 shadow-md ring-1 ring-gray-200 hover:bg-gray-50"
+              >
+                New messages <ArrowDown className="w-3.5 h-3.5" aria-hidden />
+              </button>
+            )}
             </div>
 
             {/* Translation Controls */}
@@ -1273,6 +1291,7 @@ export default function WhatsAppInboxPage() {
               refreshKey={messages.length}
               onWindowChange={setWindowOpen}
               onSent={saved => {
+                chatScroll.followNext()
                 setMessages(prev => [...prev, saved as Message])
                 setConversations(prev => prev.map(c =>
                   c.id === selectedConversation.id ? { ...c, last_message: (saved as Message).message_body, last_message_at: new Date().toISOString() } : c
@@ -1335,7 +1354,8 @@ export default function WhatsAppInboxPage() {
                   onActiveChange={setVoiceActive}
                   onError={msg => showToast('error', msg)}
                   onSent={saved => {
-                    setMessages(prev => [...prev, saved as Message])
+                    chatScroll.followNext()
+                setMessages(prev => [...prev, saved as Message])
                     setConversations(prev => prev.map(c =>
                       c.id === selectedConversation.id ? { ...c, last_message: `🎤 ${mediaLabel('audio/ogg')}`, last_message_at: new Date().toISOString() } : c
                     ))
