@@ -36,7 +36,7 @@ export default function TasksDeparturesPage() {
           The tab opens on <strong>My tasks</strong>: the tasks assigned to you, and the unassigned tasks of any seat you hold. <strong>All tasks</strong>, next to it, shows everything you may see; the cards count whichever you are on. If your login has no entry in the Staff directory, it opens on All tasks.
         </p>
         <p className="text-gray-600 mb-3">
-          Where your company uses seats (<strong>Settings &rsaquo; Seats</strong>), each task shows its seat. A task an AI agent works carries the agent&apos;s violet badge, and what the agent produced &mdash; a quote, a booking, a proposal waiting in Approvals &mdash; is listed on it as links. A task an agent finished says so. See <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI Agents</Link>.
+          Where your company uses seats (<strong>Settings &rsaquo; Seats</strong>), each task shows its seat. A task an AI agent works carries the agent&apos;s violet badge, and what the agent produced &mdash; a quote, a booking, a proposal waiting in Approvals &mdash; is listed on it as links. A task an agent finished says so. If Autoura runs the agent, <strong>Run now</strong> on the task starts it straight away and shows how the run ended; a task it handed back shows <strong>Needs a person</strong>. See <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI Agents</Link>.
         </p>
         <p className="text-gray-600 mb-3">
           The Tasks tab is the to-do board. Three views, by the icons at the top right: <strong>Kanban</strong> (the default, columns To Do, In Progress and Done), <strong>Table</strong> and <strong>List</strong>.
