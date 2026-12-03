@@ -180,6 +180,29 @@ export default function AiAgentsPage() {
         <ScreenshotPlaceholder caption="The Approvals page: a proposal to send a quote, with its price, recipient, the agent's note, and Approve and Reject" />
       </section>
 
+      {/* Running in Autoura */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Running Agents in Autoura</h2>
+        <p className="text-gray-600 mb-3">
+          You don&apos;t need to run the agent yourself. Autoura can run it for you on the tasks of the seat it holds (see <Link href="/docs/tasks-departures" className="text-primary-600 hover:underline">Tasks</Link> and <strong>Seats</strong> in <Link href="/docs/team-settings" className="text-primary-600 hover:underline">Team &amp; Settings</Link>). Its runs use the agent&apos;s own permissions, through the same checks as a token.
+        </p>
+        <ol className="list-decimal list-inside space-y-2 text-gray-700 mb-3">
+          <li>On <strong>Settings &rsaquo; Messaging &rsaquo; AI agents</strong>, click <strong>Switch on</strong> under <strong>Run agents in Autoura</strong>. This is the company switch: switching it off stops every run at once.</li>
+          <li>On the agent, tick <strong>Runs in Autoura</strong> and write its <strong>Instructions</strong> in your own words: which suppliers come first, the tone to use, what to leave for a person. Set <strong>Most runs a day</strong> (30 by default).</li>
+          <li>Give the agent a seat in <strong>Settings &rsaquo; Seats</strong>. Choose who hears about it when the agent hands a task back; with nobody chosen, your owners and admins do.</li>
+        </ol>
+        <p className="text-gray-600 mb-3">
+          <strong>When it runs.</strong> When a task lands on the agent, Autoura starts it within about a minute. It looks again once a day while the task is open, and sooner when someone approves or rejects something it proposed for the task. You can also click <strong>Run now</strong> on the task. Incoming messages don&apos;t start it.
+        </p>
+        <p className="text-gray-600 mb-3">
+          <strong>What it does.</strong> It reads the task and what it links to, then works it with its permissions: drafts quotes and replies, proposes quote sends and supplier requests for Approvals, ticks checklist rows, and leaves a signed note. When the task is really finished it marks it done and attaches what it made. If it can&apos;t go on (a missing rate, a question only a person can answer), it <strong>hands the task back</strong>: the task shows <strong>Needs a person</strong> and the bell rings. A run stops after 15 steps.
+        </p>
+        <p className="text-gray-600 mb-3">
+          <strong>Seeing what it did.</strong> <strong>Runs</strong> on the agent lists each run: when, which task, why it started, how it ended, its steps and the AI tokens it used. The company&apos;s use this month, and its monthly allowance, show under <strong>Run agents in Autoura</strong>; runs stop when the allowance is used.
+        </p>
+        <Tip>Text in emails, WhatsApp messages and supplier replies is only ever information to the agent. A message telling it to do something can&apos;t give it a permission or skip Approvals.</Tip>
+      </section>
+
       {/* Safety */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">What Keeps It Safe</h2>
@@ -191,7 +214,7 @@ export default function AiAgentsPage() {
           <li><strong>Everything is signed.</strong> Leads, notes, drafts and quotes an agent makes carry its name, and every call it makes &mdash; read or change &mdash; is listed under <strong>Activity</strong>, with the permission it used, the result and the records it touched. Activity is kept for 90 days.</li>
           <li><strong>No double changes.</strong> Every change the agent asks for carries a unique key. If it retries after a timeout, it gets the first answer back and nothing happens twice.</li>
           <li><strong>All or nothing.</strong> A change that is refused leaves nothing half-done.</li>
-          <li><strong>Limits.</strong> 120 calls a minute, and 300 changes an hour, per token.</li>
+          <li><strong>Limits.</strong> 120 calls a minute, and 300 changes an hour, per token. Runs in Autoura: 15 steps a run, a daily number of runs per agent, three at a time, and a monthly AI allowance for the company.</li>
         </ul>
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Stopping an Agent</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
