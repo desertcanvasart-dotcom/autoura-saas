@@ -143,4 +143,39 @@ describe('through the engine', () => {
     expect(r.complete).toBe(false)
     expect(r.holes.some(h => h.kind === 'transport' && /covers Pyramids of Giza \+ Egyptian Museum/.test(h.message))).toBe(true)
   })
+
+  // "Any area": one price for every area of the city (operator, 2026-12-03).
+  const anyArea = (extra: Row = {}) => (b: Row[]) => b.map(c => ({ ...c, zone: 'any', route_name: 'CAIRO ANY AREA', ...extra }))
+  it('an Any area card prices a hotel with no area, a default-area hotel and a 6th of October hotel alike', async () => {
+    const plain = await run()
+    for (const hotelZone of [null, 'cairo', 'october']) {
+      const r = await run({ hotelZone, cards: anyArea() })
+      expect(day2(r)!.serviceName, String(hotelZone)).toBe('CAIRO ANY AREA')
+      expect(day2(r)!.unitCost, String(hotelZone)).toBe(day2(plain)!.unitCost)
+      expect(r.holes.filter(h => h.kind === 'transport'), String(hotelZone)).toEqual([])
+    }
+  })
+  it('a card for the hotel\'s own area still wins over an Any area card', async () => {
+    const r = await run({ hotelZone: 'october', cards: b => [
+      ...anyArea()(b),
+      ...b.map(c => ({ ...c, id: `${c.id}-oct`, zone: 'october', route_name: 'CAIRO-DAY-TOUR-OCTOBER', base_rate_eur: Number(c.base_rate_eur) + 15 })),
+    ] })
+    expect(day2(r)!.serviceName).toBe('CAIRO-DAY-TOUR-OCTOBER')
+  })
+  it('sights: the area\'s card that covers them wins; when none does, the Any area card that does', async () => {
+    const r = await run({ cards: b => [
+      ...b.map(c => ({ ...c, id: `${c.id}-pyr`, route_name: 'PYRAMIDS ONLY', covers_sights: ['Pyramids of Giza'] })),
+      ...anyArea({ covers_sights: ['Pyramids of Giza', 'Egyptian Museum'] })(b),
+    ] })
+    expect(day2(r)!.serviceName).toBe('CAIRO ANY AREA')
+    expect(r.holes.filter(h => h.kind === 'transport')).toEqual([])
+  })
+  it('neither covers the day\'s sights: one gap naming every card it looked at', async () => {
+    const r = await run({ cards: b => [
+      ...b.map(c => ({ ...c, id: `${c.id}-pyr`, route_name: 'PYRAMIDS ONLY', covers_sights: ['Pyramids of Giza'] })),
+      ...anyArea({ covers_sights: ['Egyptian Museum'] })(b),
+    ] })
+    expect(r.complete).toBe(false)
+    expect(r.holes.some(h => h.kind === 'transport' && /PYRAMIDS ONLY, CAIRO ANY AREA/.test(h.message))).toBe(true)
+  })
 })
