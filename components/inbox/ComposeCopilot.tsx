@@ -126,7 +126,9 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
         <div className="flex items-center gap-2 text-xs">
           <Sparkles className="h-3.5 w-3.5 text-primary-600" />
           <span className="font-medium text-gray-700">AI Copilot</span>
-          {skipReason && drafts.length === 0 && <span className="text-amber-700">· {skipWasAuto ? `Not drafted automatically (${skipReason}). Suggest Reply writes one anyway.` : `Copilot did not draft: ${skipReason}`}</span>}
+          {/* Automatic pre-writing passing on an email (a supplier, a notice) is
+              not an error: say nothing; Suggest Reply always writes one. */}
+          {skipReason && !skipWasAuto && drafts.length === 0 && <span className="text-amber-700">· Copilot did not draft: {skipReason}</span>}
         </div>
         <button
           type="button"
