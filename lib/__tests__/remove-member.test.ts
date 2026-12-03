@@ -92,3 +92,11 @@ describe('wiring', () => {
     }
   })
 })
+
+describe('the owner row', () => {
+  it('reads Owner, not the first role in the list', () => {
+    const page = fs.readFileSync('app/settings/team/page.tsx', 'utf8')
+    expect(page).toContain("member.role === 'owner' ? (")
+    expect(page).toMatch(/<Crown className="w-3\.5 h-3\.5" \/> Owner/)
+  })
+})
