@@ -75,7 +75,7 @@ import { chooseEntranceFee, ambiguousFeeMessage } from '@/lib/pricing/entrance-f
 // The shared multi-pax rate-sheet primitive — the ONE engine both the pricing
 // grid and this service feed. See lib/pricing/pax-range.ts and STEP 10 below.
 import { priceAcrossPax } from '@/lib/pricing/pax-range'
-import { isNonDefaultZone, zoneLabel, type CityZone } from '@/lib/rates/city-zones'
+import { ANY_ZONE, isNonDefaultZone, zoneLabel, type CityZone } from '@/lib/rates/city-zones'
 import { chooseCardForSights, chooseNamedCard, pickupZoneFor } from '@/lib/pricing/transport-zone'
 import { rateServesMeal } from '@/lib/meals/meal-rate-meals'
 import { priceByBasis, toPricingBasis, unitsFor, type PricingBasis } from '@/lib/pricing/pricing-basis'
@@ -2874,24 +2874,44 @@ export async function getAirportTransferRate(
 /**
  * Smart transport rate lookup with fallbacks
  */
-export function findTransportRate(
-  cache: Map<string, TransportRate>,
-  params: {
-    serviceType: TransportServiceType
-    city: string
-    duration: TransportDuration
-    vehicleType: VehicleType
-    originCity?: string
-    destinationCity?: string
-    /** The pickup area (a zone key) — from the guests' hotel (lib/pricing/transport-zone). */
-    zone?: string | null
-    /** The day's sights, by fee-sheet name: picks among cards that list theirs. */
-    sights?: readonly string[]
-    /** The card the day names (ItineraryDay.transport_card): wins when this lookup has it. */
-    card?: string | null
+/** What a transport lookup asks for. */
+export type TransportLookup = {
+  serviceType: TransportServiceType
+  city: string
+  duration: TransportDuration
+  vehicleType: VehicleType
+  originCity?: string
+  destinationCity?: string
+  /** The pickup area (a zone key) — from the guests' hotel (lib/pricing/transport-zone). */
+  zone?: string | null
+  /** The day's sights, by fee-sheet name: picks among cards that list theirs. */
+  sights?: readonly string[]
+  /** The card the day names (ItineraryDay.transport_card): wins when this lookup has it. */
+  card?: string | null
+}
+
+/**
+ * The transport card for a lookup. The cards for the pickup area first; when
+ * that area has none that answers (none at all, or none covering the day's
+ * sights), a card marked "Any area" of the same city (ANY_ZONE: one price
+ * for every area, operator 2026-12-03); only then a nearby city's card.
+ */
+export function findTransportRate(cache: Map<string, TransportRate>, params: TransportLookup): TransportMatch | null {
+  if (isIntercity(params.serviceType)) return findTransportRateInArea(cache, params, true)
+  const inArea = findTransportRateInArea(cache, params, false)
+  if (inArea && inArea.source !== 'uncovered') return inArea
+  const anyArea = findTransportRateInArea(cache, { ...params, zone: ANY_ZONE }, false)
+  if (anyArea && anyArea.source !== 'uncovered') return anyArea
+  // Cards exist but none covers the day's sights: the gap names all of them.
+  if (inArea || anyArea) {
+    const gaps = [inArea, anyArea].filter((m): m is Extract<TransportMatch, { source: 'uncovered' }> => m?.source === 'uncovered')
+    return { ...gaps[0], cards: [...new Set(gaps.flatMap(g => g.cards))] }
   }
-): TransportMatch | null {
-  const found = findTransportRateRaw(cache, params)
+  return findTransportRateInArea(cache, params, true)
+}
+
+function findTransportRateInArea(cache: Map<string, TransportRate>, params: TransportLookup, nearby: boolean): TransportMatch | null {
+  const found = findTransportRateRaw(cache, params, nearby)
   // Several companies price this journey and none is starred: not a price.
   if (found && found.source === 'db' && found.rate.ambiguity) {
     return { rate: found.rate, source: 'ambiguous', ambiguity: found.rate.ambiguity }
@@ -2944,7 +2964,8 @@ export function transportHoleMessage(match: TransportMatch | null, what: string,
 
 function findTransportRateRaw(
   cache: Map<string, TransportRate>,
-  params: Parameters<typeof findTransportRate>[1]
+  params: TransportLookup,
+  nearby = true,
 ): { rate: TransportRate; source: 'db' | 'fuzzy' } | null {
   const { serviceType, city, duration, vehicleType, originCity, destinationCity } = params
   const cityLower = city.toLowerCase()
@@ -2989,6 +3010,7 @@ function findTransportRateRaw(
   // reached by the nearby-city rule below, as an approximate answer.)
 
   // Priority 5: Nearby-city substitution (e.g. Luxor for Edfu) — APPROXIMATE.
+  if (!nearby) return null
   const fallbackCities = ['luxor', 'aswan', 'cairo']
   for (const fallbackCity of fallbackCities) {
     if (fallbackCity === cityLower) continue

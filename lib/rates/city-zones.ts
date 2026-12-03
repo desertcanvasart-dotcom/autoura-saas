@@ -31,6 +31,16 @@ export const cityMatch = (city: unknown) => String(city ?? '').trim().toLowerCas
 
 const LABEL_MAX = 60
 
+/**
+ * A transport card for EVERY area of its city, at one price (operator,
+ * 2026-12-03: "from the West Bank or the East Bank, the price is the same").
+ * Stored as the card's zone. The engine uses it for any hotel area that has no
+ * card of its own (a card for that area wins). Never a hotel's zone, and no
+ * real zone may take the key.
+ */
+export const ANY_ZONE = 'any'
+export const ANY_ZONE_LABEL = 'Any area'
+
 /** "6th of October & Sheikh Zayed" → "6th_of_october_sheikh_zayed". */
 export function zoneKeyFromLabel(label: string): string {
   const base = label
@@ -45,6 +55,7 @@ export function zoneKeyFromLabel(label: string): string {
 /** A key not yet used in the city: "west_bank", then "west_bank_2", … */
 export function uniqueZoneKey(label: string, taken: Iterable<string>): string {
   const used = new Set(taken)
+  used.add(ANY_ZONE)
   const base = zoneKeyFromLabel(label)
   if (!used.has(base)) return base
   for (let n = 2; ; n++) if (!used.has(`${base}_${n}`)) return `${base}_${n}`
@@ -85,6 +96,7 @@ export function validateZone(
   if (!city) return { ok: false, error: 'Choose the city this zone is in.' }
   if (!label) return { ok: false, error: 'Give the zone a name, for example "West Bank".' }
   if (label.length > LABEL_MAX) return { ok: false, error: `Keep the name under ${LABEL_MAX} characters.` }
+  if (label.toLowerCase() === ANY_ZONE_LABEL.toLowerCase() || label.toLowerCase() === ANY_ZONE) return { ok: false, error: `"${label}" is kept for transport cards that serve every area of a city. Give the zone its own name.` }
   const clash = zonesOfCity(existing, city).find(z => z.id !== selfId && z.label.trim().toLowerCase() === label.toLowerCase())
   if (clash) return { ok: false, error: `${clash.city.trim()} already has a zone called "${clash.label}".` }
   return { ok: true, city, label }
@@ -102,7 +114,7 @@ export function resolveZoneChoice(
   zones: readonly Pick<CityZone, 'city' | 'key' | 'label'>[],
   city: unknown,
   value: unknown,
-  opts: { required?: boolean; what?: string } = {},
+  opts: { required?: boolean; what?: string; allowAny?: boolean } = {},
 ): ZoneChoice {
   const what = opts.what ?? 'hotel'
   const word = String(value ?? '').trim()
@@ -113,6 +125,11 @@ export function resolveZoneChoice(
       return { ok: false, error: `Choose the area of ${inCity[0].city.trim()} this ${what} is in (${inCity.map(z => z.label).join(', ')}).` }
     }
     return { ok: true, zone: null }
+  }
+  const lowerWord = word.toLowerCase()
+  if (opts.allowAny && (lowerWord === ANY_ZONE || lowerWord === ANY_ZONE_LABEL.toLowerCase())) {
+    // A city with no zones has only one area: the card is simply the city's.
+    return { ok: true, zone: inCity.length > 0 ? ANY_ZONE : null }
   }
   if (inCity.length === 0) {
     return { ok: false, error: cityName ? `${cityName} has no zones, so the ${what} cannot have the area "${word}". Add it under Settings → Zones, or leave the area empty.` : `Choose the ${what}'s city before its area.` }
@@ -126,6 +143,7 @@ export function resolveZoneChoice(
 /** The label to show for a stored zone key ('' when none or unknown). */
 export function zoneLabel(zones: readonly Pick<CityZone, 'city' | 'key' | 'label'>[], city: unknown, key: unknown): string {
   if (!key) return ''
+  if (key === ANY_ZONE) return ANY_ZONE_LABEL
   return zonesOfCity(zones, city).find(z => z.key === key)?.label ?? String(key)
 }
 

@@ -81,3 +81,26 @@ describe('migration 469', () => {
     expect(sql).toMatch(/city_zones_key_idx[\s\S]*lower\(btrim\(city\)\), key/)
   })
 })
+
+describe('Any area — one transport price for every area of a city (2026-12-03)', () => {
+  const zones = [
+    { city: 'Luxor', key: 'east_bank', label: 'East Bank' },
+    { city: 'Luxor', key: 'west_bank', label: 'West Bank' },
+  ]
+  it('a transport card may say Any area, by key or name; a hotel may not', async () => {
+    const { ANY_ZONE, resolveZoneChoice } = await import('@/lib/rates/city-zones')
+    expect(resolveZoneChoice(zones, 'luxor', 'Any area', { allowAny: true })).toEqual({ ok: true, zone: ANY_ZONE })
+    expect(resolveZoneChoice(zones, 'Luxor', 'ANY', { allowAny: true })).toEqual({ ok: true, zone: ANY_ZONE })
+    expect(resolveZoneChoice(zones, 'Luxor', 'Any area').ok).toBe(false)
+  })
+  it('a city with no zones has one area, so Any area is simply the city', async () => {
+    const { resolveZoneChoice } = await import('@/lib/rates/city-zones')
+    expect(resolveZoneChoice(zones, 'Aswan', 'any', { allowAny: true })).toEqual({ ok: true, zone: null })
+  })
+  it('shows as "Any area", and no real zone can take its key or name', async () => {
+    const { ANY_ZONE, zoneLabel } = await import('@/lib/rates/city-zones')
+    expect(zoneLabel(zones, 'Luxor', ANY_ZONE)).toBe('Any area')
+    expect(uniqueZoneKey('Any', [])).toBe('any_2')
+    expect(validateZone({ city: 'Luxor', label: 'Any area' }, []).ok).toBe(false)
+  })
+})
