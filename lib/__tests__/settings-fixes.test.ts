@@ -24,7 +24,9 @@ describe('activating and deactivating users', () => {
   it('the old member routes use the same rules (an admin could demote the owner there)', () => {
     const r = src('app/api/admin/tenant/members/[id]/route.ts')
     expect(r).toMatch(/checkRoleChange\(/)
-    expect(r).toMatch(/checkActiveChange\(/)
+    // Removing goes through the shared step, which applies checkActiveChange.
+    expect(r).toContain("import('@/lib/members/remove-member')")
+    expect(src('lib/members/remove-member.ts')).toMatch(/checkActiveChange\(/)
     expect(checkRoleChange({ callerId: 'a', callerRole: 'admin', targetId: 'o', targetRole: 'owner', newRole: 'viewer' })).toMatchObject({ ok: false })
   })
 })
