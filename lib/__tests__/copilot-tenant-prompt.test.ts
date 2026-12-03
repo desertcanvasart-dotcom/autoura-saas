@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { buildPrompt, fillTenantPrompt, readDraftReply } from '@/lib/copilot-suggest'
 
 // A company's own email-copilot system prompt (migration 474).
@@ -50,7 +52,7 @@ describe('buildPrompt — company system prompt', () => {
   it('keeps the knowledge results in the user prompt either way', () => {
     const own = buildPrompt({ ...base, tenantSystemPrompt: 'Own prompt' })
     expect(own.userPromptParts.join('\n')).toContain('[FAQ] Child rate: 50%')
-    expect(own.userPromptParts.join('\n')).toContain('Latest customer email to reply to')
+    expect(own.userPromptParts.join('\n')).toContain('Latest email to reply to')
   })
 
   it('never applies the company prompt to WhatsApp', () => {
@@ -77,5 +79,29 @@ describe('readDraftReply', () => {
 
   it('under the built-in prompt, plain text is still an error', () => {
     expect(() => readDraftReply('Dear Anna', { plainTextAllowed: false })).toThrow()
+  })
+})
+
+// Suppliers and partners email too (a hotel confirming a deposit was being
+// skipped as "not a traveller enquiry"). They get a draft, written as one
+// business to another, never with our selling prices.
+describe('supplier and partner emails', () => {
+  it('the built-in prompts draft for suppliers, on both channels', () => {
+    for (const channel of ['email', 'whatsapp'] as const) {
+      const { systemPrompt } = buildPrompt({ ...base, channel })
+      expect(systemPrompt).toContain('Not every sender is a customer')
+      expect(systemPrompt).toContain('never share what we charge our clients')
+    }
+  })
+
+  it("Travel to Egypt's prompt drafts for suppliers and keeps NO_DRAFT for mail needing no reply", () => {
+    const doc = readFileSync(path.join(process.cwd(), 'docs/copilot/copilot-system-prompt-travel2egypt.md'), 'utf8')
+    expect(doc).toContain('## Suppliers, partners and existing bookings')
+    expect(doc).toContain('Never share the prices in RATES')
+    const whenNot = doc.slice(doc.indexOf('## When not to draft'), doc.indexOf('## RATES'))
+    expect(whenNot).toContain('NO_DRAFT')
+    expect(whenNot).toContain('Suppliers, partners and existing clients always get a draft')
+    expect(whenNot).not.toMatch(/\(supplier,/)
+    expect(doc).toContain('{{RATES_BLOCK}}')
   })
 })

@@ -610,7 +610,7 @@ export function buildPrompt(args: {
   const { businessName, channel, tone, ctx, retrievalContext, count, parentDraftId, instruction } = args
 
   if (channel === 'whatsapp') {
-    const systemPrompt = `You are an AI reply assistant for a travel agency named "${businessName}". You help a human agent draft WhatsApp replies to customers.
+    const systemPrompt = `You are an AI reply assistant for a travel agency named "${businessName}". You help a human agent draft WhatsApp replies to customers and business partners.
 
 TONE: ${tone}
 ${toneInstructions(tone, 'whatsapp')}
@@ -618,6 +618,7 @@ ${toneInstructions(tone, 'whatsapp')}
 RULES
 - Write replies from the agent's perspective ("we", "our team"), not the customer's.
 - Keep replies to 2–5 short sentences unless the customer asked a complex question.
+- Not every sender is a customer. When the message comes from a supplier or partner (a hotel, cruise, guide, transport company or another agency) about a booking, availability, rates, a confirmation or a payment, reply as one business to another: confirm the details back, answer or ask for what is missing (e.g. a confirmation number), never share what we charge our clients, and do not agree to new rates, payment terms or cancellations — set "escalate.needed" when a person must decide that.
 - Do NOT invent prices, dates, availability, or itinerary details the transcript doesn't provide. If specific info is needed, ask a clarifying question or promise to follow up.
 - Match the customer's language (if they wrote in Arabic, reply in Arabic).
 - Never sign the message (the agent will add their signature manually).
@@ -636,7 +637,7 @@ Generate exactly ${count} distinct draft reply option${count === 1 ? '' : 's'}. 
 
     const userPromptParts: string[] = [
       `Conversation so far (most recent last):\n${ctx.transcript}`,
-      `\nLatest customer message to reply to:\n"${ctx.latestInboundText}"`,
+      `\nLatest message to reply to:\n"${ctx.latestInboundText}"`,
     ]
     if (retrievalContext) userPromptParts.push(`\n---\n${retrievalContext}\n---\nUse the knowledge above where it directly answers the customer. Do NOT copy past replies verbatim — use them as style and factual reference.`)
     if (instruction) userPromptParts.push(`\nAgent guidance for this round: ${instruction}`)
@@ -656,7 +657,7 @@ Generate exactly ${count} distinct draft reply option${count === 1 ? '' : 's'}. 
     ? fillTenantPrompt(args.tenantSystemPrompt, { businessName, tone, ratesBlock: args.ratesBlock ?? '' })
     : null
 
-  const systemPrompt = tenantPrompt ?? `You are an AI reply assistant for a travel agency named "${businessName}". You help a human agent draft email replies to customers.
+  const systemPrompt = tenantPrompt ?? `You are an AI reply assistant for a travel agency named "${businessName}". You help a human agent draft email replies to customers and business partners.
 
 TONE: ${tone}
 ${toneInstructions(tone, 'email')}
@@ -664,6 +665,7 @@ ${toneInstructions(tone, 'email')}
 RULES
 - Write each reply from the agent's perspective ("we", "our team"), not the customer's.
 - Emails run 2–5 short paragraphs. Use greeting + body + closing. No signature — the agent adds theirs.
+- Not every sender is a customer. When the message comes from a supplier or partner (a hotel, cruise, guide, transport company or another agency) about a booking, availability, rates, a confirmation or a payment, reply as one business to another: confirm the details back, answer or ask for what is missing (e.g. a confirmation number), never share what we charge our clients, and do not agree to new rates, payment terms or cancellations — set "escalate.needed" when a person must decide that.
 - Do NOT invent prices, dates, availability, or itinerary details the transcript doesn't provide. If specific info is needed, ask a clarifying question or promise to follow up.
 - Match the customer's language (if they wrote in Arabic, reply in Arabic).
 - Keep subject aligned with the thread subject. Default to "${replySubjectHint}" unless the topic clearly shifted.
@@ -683,7 +685,7 @@ Generate exactly ${count} distinct draft option${count === 1 ? '' : 's'}. Each d
   const userPromptParts: string[] = [
     `Thread subject: "${ctx.threadSubject || '(none)'}"`,
     `\nConversation so far (oldest to newest):\n${ctx.transcript}`,
-    `\nLatest customer email to reply to:\nSubject: ${ctx.latestInboundSubject || '(none)'}\n${ctx.latestInboundText}`,
+    `\nLatest email to reply to:\nSubject: ${ctx.latestInboundSubject || '(none)'}\n${ctx.latestInboundText}`,
   ]
   if (retrievalContext) userPromptParts.push(`\n---\n${retrievalContext}\n---\nUse the knowledge above where it directly answers the customer. Do NOT copy past replies verbatim — use them as style and factual reference.`)
   if (instruction) userPromptParts.push(`\nAgent guidance for this round: ${instruction}`)
