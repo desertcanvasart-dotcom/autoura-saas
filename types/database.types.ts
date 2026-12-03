@@ -6,7 +6,7 @@
  *
  * Source: live production schema via PostgREST OpenAPI
  * (see scripts/generate-db-types.mjs for why not `supabase gen types`).
- * Tables: 191
+ * Tables: 192
  */
 
 export type Json =
@@ -9692,6 +9692,80 @@ export interface Database {
         }
         Relationships: []
       }
+      seats: {
+        Row: {
+          id: string
+          tenant_id: string
+          department_id: string
+          name: string
+          description: string | null
+          holder_member_id: string | null
+          holder_agent_id: string | null
+          takes_generated: boolean
+          sort_order: number
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          department_id: string
+          name: string
+          description?: string | null
+          holder_member_id?: string | null
+          holder_agent_id?: string | null
+          takes_generated?: boolean
+          sort_order?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          department_id?: string
+          name?: string
+          description?: string | null
+          holder_member_id?: string | null
+          holder_agent_id?: string | null
+          takes_generated?: boolean
+          sort_order?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seats_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seats_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seats_holder_member_id_fkey"
+            columns: ["holder_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seats_holder_agent_id_fkey"
+            columns: ["holder_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       service_booking_events: {
         Row: {
           id: string
@@ -11146,6 +11220,10 @@ export interface Database {
           generation_snapshot: Json | null
           checklist: Json | null
           created_by: string | null
+          seat_id: string | null
+          assigned_agent_id: string | null
+          completed_by_agent_id: string | null
+          deliverables: Json
         }
         Insert: {
           id?: string
@@ -11169,6 +11247,10 @@ export interface Database {
           generation_snapshot?: Json | null
           checklist?: Json | null
           created_by?: string | null
+          seat_id?: string | null
+          assigned_agent_id?: string | null
+          completed_by_agent_id?: string | null
+          deliverables?: Json
         }
         Update: {
           id?: string
@@ -11192,6 +11274,10 @@ export interface Database {
           generation_snapshot?: Json | null
           checklist?: Json | null
           created_by?: string | null
+          seat_id?: string | null
+          assigned_agent_id?: string | null
+          completed_by_agent_id?: string | null
+          deliverables?: Json
         }
         Relationships: [
           {
@@ -11213,6 +11299,27 @@ export interface Database {
             columns: ["department_id"]
             isOneToOne: false
             referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_seat_id_fkey"
+            columns: ["seat_id"]
+            isOneToOne: false
+            referencedRelation: "seats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_completed_by_agent_id_fkey"
+            columns: ["completed_by_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
             referencedColumns: ["id"]
           },
         ]
@@ -11945,6 +12052,7 @@ export interface Database {
           conversion_buffer_percent: number
           currencies_in_use: string[] | null
           agents_enabled: boolean
+          my_company_enabled: boolean
         }
         Insert: {
           id?: string
@@ -11993,6 +12101,7 @@ export interface Database {
           conversion_buffer_percent?: number
           currencies_in_use?: string[] | null
           agents_enabled?: boolean
+          my_company_enabled?: boolean
         }
         Update: {
           id?: string
@@ -12041,6 +12150,7 @@ export interface Database {
           conversion_buffer_percent?: number
           currencies_in_use?: string[] | null
           agents_enabled?: boolean
+          my_company_enabled?: boolean
         }
         Relationships: []
       }
@@ -14785,6 +14895,15 @@ export interface Database {
       }
       seed_tour_type_day_range: {
         Args: Record<PropertyKey, never>
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      staff_reaches_task: {
+        Args: {
+          p_assigned_agent?: string
+          p_assigned_to?: string
+          p_seat?: string
+        }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
       }
