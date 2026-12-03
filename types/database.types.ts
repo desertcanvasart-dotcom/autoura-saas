@@ -6,7 +6,7 @@
  *
  * Source: live production schema via PostgREST OpenAPI
  * (see scripts/generate-db-types.mjs for why not `supabase gen types`).
- * Tables: 192
+ * Tables: 193
  */
 
 export type Json =
@@ -794,6 +794,82 @@ export interface Database {
           },
         ]
       }
+      agent_task_runs: {
+        Row: {
+          id: string
+          tenant_id: string
+          agent_id: string
+          task_id: string | null
+          trigger: string
+          started_by: string | null
+          status: string
+          model: string | null
+          steps: Json
+          input_tokens: number
+          output_tokens: number
+          summary: string | null
+          error: string | null
+          started_at: string
+          ended_at: string | null
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          agent_id: string
+          task_id?: string | null
+          trigger: string
+          started_by?: string | null
+          status?: string
+          model?: string | null
+          steps?: Json
+          input_tokens?: number
+          output_tokens?: number
+          summary?: string | null
+          error?: string | null
+          started_at?: string
+          ended_at?: string | null
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          agent_id?: string
+          task_id?: string | null
+          trigger?: string
+          started_by?: string | null
+          status?: string
+          model?: string | null
+          steps?: Json
+          input_tokens?: number
+          output_tokens?: number
+          summary?: string | null
+          error?: string | null
+          started_at?: string
+          ended_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_task_runs_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_task_runs_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_task_runs_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_tokens: {
         Row: {
           id: string
@@ -807,6 +883,7 @@ export interface Database {
           revoked_at: string | null
           created_by: string | null
           created_at: string
+          run_id: string | null
         }
         Insert: {
           id?: string
@@ -820,6 +897,7 @@ export interface Database {
           revoked_at?: string | null
           created_by?: string | null
           created_at?: string
+          run_id?: string | null
         }
         Update: {
           id?: string
@@ -833,6 +911,7 @@ export interface Database {
           revoked_at?: string | null
           created_by?: string | null
           created_at?: string
+          run_id?: string | null
         }
         Relationships: [
           {
@@ -847,6 +926,13 @@ export interface Database {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_tokens_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "agent_task_runs"
             referencedColumns: ["id"]
           },
         ]
@@ -864,6 +950,10 @@ export interface Database {
           updated_at: string
           removed_at: string | null
           removed_by: string | null
+          runs_in_autoura: boolean
+          scopes: string[] | null
+          instructions: string | null
+          daily_run_limit: number
         }
         Insert: {
           id: string
@@ -877,6 +967,10 @@ export interface Database {
           updated_at?: string
           removed_at?: string | null
           removed_by?: string | null
+          runs_in_autoura?: boolean
+          scopes?: string[] | null
+          instructions?: string | null
+          daily_run_limit?: number
         }
         Update: {
           id?: string
@@ -890,6 +984,10 @@ export interface Database {
           updated_at?: string
           removed_at?: string | null
           removed_by?: string | null
+          runs_in_autoura?: boolean
+          scopes?: string[] | null
+          instructions?: string | null
+          daily_run_limit?: number
         }
         Relationships: [
           {
@@ -11234,6 +11332,7 @@ export interface Database {
           assigned_agent_id: string | null
           completed_by_agent_id: string | null
           deliverables: Json
+          needs_person: boolean
         }
         Insert: {
           id?: string
@@ -11261,6 +11360,7 @@ export interface Database {
           assigned_agent_id?: string | null
           completed_by_agent_id?: string | null
           deliverables?: Json
+          needs_person?: boolean
         }
         Update: {
           id?: string
@@ -11288,6 +11388,7 @@ export interface Database {
           assigned_agent_id?: string | null
           completed_by_agent_id?: string | null
           deliverables?: Json
+          needs_person?: boolean
         }
         Relationships: [
           {
@@ -12063,6 +12164,8 @@ export interface Database {
           currencies_in_use: string[] | null
           agents_enabled: boolean
           my_company_enabled: boolean
+          agent_runs_enabled: boolean
+          agent_run_token_cap: number
         }
         Insert: {
           id?: string
@@ -12112,6 +12215,8 @@ export interface Database {
           currencies_in_use?: string[] | null
           agents_enabled?: boolean
           my_company_enabled?: boolean
+          agent_runs_enabled?: boolean
+          agent_run_token_cap?: number
         }
         Update: {
           id?: string
@@ -12161,6 +12266,8 @@ export interface Database {
           currencies_in_use?: string[] | null
           agents_enabled?: boolean
           my_company_enabled?: boolean
+          agent_runs_enabled?: boolean
+          agent_run_token_cap?: number
         }
         Relationships: []
       }
