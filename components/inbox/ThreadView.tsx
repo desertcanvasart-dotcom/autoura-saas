@@ -3,12 +3,13 @@
 import { useState } from 'react'
 import TranslatableEmail from './TranslatableEmail'
 import { emailHtmlToText } from '@/lib/email/polish-email'
-import { ChevronDown, Reply, ReplyAll, Forward, Printer, MailX } from 'lucide-react'
+import { ChevronDown, ChevronsUpDown, Reply, ReplyAll, Forward, Printer, MailX } from 'lucide-react'
 import { unsubscribeMethod, type UnsubscribeMethod } from '@/lib/email/unsubscribe'
 import AttachmentList from '@/components/AttachmentList'
 import ClientLinkButton from '@/components/ClientLinkButton'
 import type { Email } from './types'
 import type { ComposeMode } from './ComposeModal'
+import { hasQuotedHistory, foldedCount } from '@/lib/email/thread-fold'
 
 function nameOf(header: string): string {
   const m = header.match(/^\s*"?([^"<]*?)"?\s*</)
@@ -51,6 +52,19 @@ export default function ThreadView({
   const [open, setOpen] = useState<Set<string>>(
     () => new Set(messages.filter(m => m.id === lastId || m.isUnread).map(m => m.id))
   )
+  // Earlier messages beyond the last two fold into "N earlier messages"
+  // (an unread one always shows).
+  const [showAll, setShowAll] = useState(false)
+  const folded = showAll ? 0 : foldedCount(messages.length)
+  // Quoted history inside each email is hidden until asked for.
+  const [quotesShown, setQuotesShown] = useState<Set<string>>(() => new Set())
+  const toggleQuotes = (id: string) =>
+    setQuotesShown(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
   const toggle = (id: string) =>
     setOpen(prev => {
       const next = new Set(prev)
@@ -64,8 +78,21 @@ export default function ThreadView({
       {messages.length > 1 && (
         <p className="text-xs text-gray-500">{messages.length} messages in this conversation</p>
       )}
-      {messages.map(m => {
+      {folded > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="w-full flex items-center gap-2 px-4 py-2 text-xs text-gray-600 border border-dashed border-gray-300 rounded-lg hover:bg-gray-50"
+        >
+          <ChevronsUpDown className="w-3.5 h-3.5" />
+          {folded === 1 ? '1 earlier message' : `${folded} earlier messages`}
+        </button>
+      )}
+      {messages.map((m, i) => {
+        if (i < folded && !m.isUnread) return null
         const expanded = open.has(m.id)
+        const quoted = hasQuotedHistory(m.body)
+        const quotesFolded = quoted && !quotesShown.has(m.id)
         const mine = isOwn(m)
         return (
           <article key={m.id} className="border border-gray-200 rounded-lg bg-white thread-message">
@@ -124,6 +151,7 @@ export default function ThreadView({
                     />
                   </div>
                 )}
+                <div className={quotesFolded ? 'email-quotes-folded' : undefined}>
                 {mine ? (
                   <div className="email-body-content" dangerouslySetInnerHTML={{ __html: renderBody(m.body) }} />
                 ) : (
@@ -131,6 +159,17 @@ export default function ThreadView({
                   <TranslatableEmail text={emailHtmlToText(m.body || m.snippet || '')}>
                     <div className="email-body-content" dangerouslySetInnerHTML={{ __html: renderBody(m.body) }} />
                   </TranslatableEmail>
+                )}
+                </div>
+                {quoted && (
+                  <button
+                    type="button"
+                    onClick={() => toggleQuotes(m.id)}
+                    className="mt-2 px-2 py-0.5 text-xs text-gray-500 bg-gray-100 rounded hover:bg-gray-200 print-hide"
+                    title={quotesFolded ? 'Show the earlier emails quoted in this one' : 'Hide the quoted emails'}
+                  >
+                    {quotesFolded ? '··· Show quoted text' : 'Hide quoted text'}
+                  </button>
                 )}
                 {m.attachments && m.attachments.length > 0 && (
                   <AttachmentList attachments={m.attachments} messageId={m.id} userId={userId} />
