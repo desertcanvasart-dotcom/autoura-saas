@@ -94,6 +94,7 @@ beforeAll(async () => {
   await db.exec(read('483_removed_agents_kept.sql'))
   await db.exec(read('489_seats.sql'))
   await db.exec(read('489_seats.sql')) // replays cleanly
+  await db.exec(read('491_task_agent_guard_definer.sql'))
   await db.exec(`
     insert into tenant_members(tenant_id, user_id, role) values
       ('${A}', '${STAFF}', 'member'), ('${A}', '${OWNER}', 'owner'), ('${A}', '${OTHER_STAFF}', 'member'), ('${A}', '${AGENT}', 'agent'), ('${B}', '${AGENT_B}', 'agent');
@@ -161,6 +162,15 @@ describe('489 seats', () => {
 })
 
 describe('489 tasks', () => {
+  it('a person can give a task to the company\'s agent (491: the guard reads agents as its owner)', async () => {
+    await db.exec(`insert into tasks(id, tenant_id, title) values ('00000000-0000-4000-8000-0000000007f1', '${A}', 'to give')`)
+    const mine = await as(OWNER, `update tasks set assigned_agent_id = '${AGENT}' where id = '00000000-0000-4000-8000-0000000007f1' returning assigned_agent_id`)
+    expect(mine).toEqual({ ok: true, rows: [{ assigned_agent_id: AGENT }] })
+    expect(await as(OWNER, `update tasks set assigned_agent_id = '${AGENT_B}' where id = '00000000-0000-4000-8000-0000000007f1'`))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/not an agent of this company/) })
+    await db.exec(`delete from tasks where id = '00000000-0000-4000-8000-0000000007f1'`)
+  })
+
   it('a task has a person or an agent; deliverables are a short list', async () => {
     expect(await owner(`insert into tasks(tenant_id, assigned_to, assigned_agent_id) values ('${A}', '${TM_STAFF}', '${AGENT}')`)).toMatchObject({ ok: false, error: expect.stringMatching(/tasks_one_assignee/) })
     expect(await owner(`insert into tasks(tenant_id, assigned_agent_id) values ('${A}', '${AGENT_B}')`)).toMatchObject({ ok: false, error: expect.stringMatching(/not an agent of this company/) })
