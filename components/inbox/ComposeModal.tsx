@@ -18,6 +18,7 @@ import ComposeCopilot, { type UsedDraft } from './ComposeCopilot'
 import EmailPolishBar from './EmailPolishBar'
 import PricesUsed from '@/components/copilot/PricesUsed'
 import { plainTextToHtml } from '@/components/unified/RichReplyEditor'
+import { replyHasOwnText } from '@/lib/email/empty-reply'
 import { UNDO_SEND_MS, schedulePresets, toDateTimeLocal, scheduleTimeProblem } from '@/lib/email/scheduled-send'
 import type { Email, Attachment, EmailSignature, EmailTemplate, Client } from './types'
 
@@ -562,6 +563,12 @@ export default function ComposeModal({
   const readyToSend = (): boolean => {
     if (!to.trim() || !subject.trim() || !body) {
       setError('Add a recipient, a subject and a message')
+      return false
+    }
+    // A reply with nothing typed would arrive as just the signature over the
+    // quoted email (lib/email/empty-reply).
+    if ((mode === 'reply' || mode === 'replyAll') && !replyHasOwnText(body, signatures.map(sg => sg.content))) {
+      setError('Your reply has no message yet: only your signature and the quoted email would be sent. Write one, or click Use on a Copilot suggestion.')
       return false
     }
     // A template field nobody filled would reach the customer as "{{trip_name}}".
