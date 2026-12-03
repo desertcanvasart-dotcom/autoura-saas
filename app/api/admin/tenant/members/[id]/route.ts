@@ -1,4 +1,4 @@
-import { checkRoleChange, checkActiveChange } from '@/lib/member-role'
+import { checkRoleChange } from '@/lib/member-role'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { logActivity } from '@/lib/billing-middleware'
