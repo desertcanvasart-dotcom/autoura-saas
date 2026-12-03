@@ -93,7 +93,7 @@ export const V1_RESOURCES = {
       'payment_deadline', 'full_payment_date', 'cancellation_date', 'created_at', 'updated_at',
     ],
     costColumns: ['base_total_cost'],
-    filters: ['status', 'client_id', 'quote_id'],
+    filters: ['status', 'client_id', 'quote_id', 'itinerary_id'],
   },
   'payments-itinerary': {
     name: 'payments', table: 'payments', scope: 'payments:read',
