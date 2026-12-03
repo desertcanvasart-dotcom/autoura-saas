@@ -11,6 +11,15 @@
 
 export const CLAUDE_MODEL = 'claude-sonnet-5'
 
+/**
+ * Autoura's own agent runs (docs/integrations/RUNNING-AGENTS.md, decision 2).
+ * AGENT_RUN_MODEL overrides it on a server.
+ */
+export const AGENT_RUN_DEFAULT_MODEL = 'claude-sonnet-5-5'
+export function agentRunModel(): string {
+  return process.env.AGENT_RUN_MODEL || AGENT_RUN_DEFAULT_MODEL
+}
+
 /** The WhatsApp agent and copilot honour WHATSAPP_AI_MODEL when it is set. */
 export function whatsappModel(): string {
   return process.env.WHATSAPP_AI_MODEL || CLAUDE_MODEL
