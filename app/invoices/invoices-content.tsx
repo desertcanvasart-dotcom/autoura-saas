@@ -503,7 +503,9 @@ export default function InvoicesContent() {
       if (response.ok) {
         fetchInvoices()
       } else {
-        showToast('error', 'Failed to delete invoice')
+        // Say why (e.g. payments recorded on it), not just that it failed.
+        const err = await response.json().catch(() => ({}))
+        showToast('error', err.error || 'Failed to delete invoice')
       }
     } catch (error) {
       console.error('Error deleting invoice:', error)
