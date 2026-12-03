@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
+  Armchair,
   House,
   Webhook,
   Receipt,
@@ -377,6 +378,11 @@ export const SETTINGS_NAV: SettingsGroup[] = [
       {
         label: 'Departments', href: '/settings/departments', icon: Network, roles: AM,
         description: 'Group staff by the work they handle, and route generated tasks to them.',
+      },
+      {
+        label: 'Seats', href: '/settings/seats', icon: Armchair, roles: A, adminOnly: true,
+        keywords: ['my company', 'seats', 'roles', 'jobs', 'agents', 'tasks'],
+        description: 'Name the jobs in each department and who holds them, a person or an AI agent. A seat gets its department’s generated tasks.',
       },
       {
         label: 'Team & roles', href: '/settings/team', icon: UserCog, roles: A, adminOnly: true,
