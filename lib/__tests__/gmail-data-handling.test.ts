@@ -49,7 +49,9 @@ describe('disconnecting really disconnects', () => {
     expect(read('lib/gmail-revoke.ts')).toContain('createOAuthClient().revokeToken(token)')
   })
   it('removing a member or deleting a user clears their mailboxes', () => {
-    expect(read('app/api/admin/tenant/members/[id]/route.ts')).toContain('revokeAndForgetMailbox(removedUser, tenant_id)')
+    // Both remove routes go through lib/members/remove-member, which revokes the mailbox in this company.
+    expect(read('app/api/admin/tenant/members/[id]/route.ts')).toContain("import('@/lib/members/remove-member')")
+    expect(read('lib/members/remove-member.ts')).toContain('revokeAndForgetMailbox(u, t)')
     expect(read('app/api/super-admin/users/[id]/route.ts')).toContain('revokeAndForgetMailbox(id, null)')
     expect(read('supabase/migrations/432_gmail_tokens_follow_the_user.sql')).toContain('REFERENCES auth.users(id) ON DELETE CASCADE')
   })

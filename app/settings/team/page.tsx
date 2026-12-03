@@ -242,6 +242,32 @@ export default function UserManagementPage() {
     }
   }
 
+  // Remove from this company (DELETE /api/profiles/[id]). Deactivating kept
+  // the person listed with no way to take them off.
+  const removeMember = async (member: { id: string; full_name: string | null; email: string }) => {
+    const who = member.full_name || member.email
+    const ok = await dialog.confirm({
+      title: `Remove ${who}?`,
+      message: `${who} loses access to this company and leaves this list. Their email connection here is disconnected, seats they hold become vacant, and their open tasks become unassigned. What they did keeps their name, and their Autoura login still works for any other company. You can invite them again later.`,
+      confirmText: 'Remove',
+      cancelText: 'Cancel',
+      variant: 'danger',
+    })
+    if (!ok) return
+    try {
+      const response = await fetch(`/api/profiles/${member.id}`, { method: 'DELETE' })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok || !data.success) {
+        await dialog.alert('Not removed', data.error || 'This person could not be removed.', 'warning')
+        return
+      }
+      fetchMembers()
+    } catch (error) {
+      console.error('Error removing member:', error)
+      await dialog.alert('Not removed', 'This person could not be removed.', 'warning')
+    }
+  }
+
   const toggleMemberStatus = async (memberId: string, currentStatus: boolean) => {
     try {
       const response = await fetch(`/api/profiles/${memberId}`, {
@@ -454,6 +480,17 @@ export default function UserManagementPage() {
                           title={member.is_active ? 'Deactivate' : 'Activate'}
                         >
                           {member.is_active ? <XCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
+                        </button>
+                      )}
+                      {isAdmin && member.id !== user?.id && (
+                        <button
+                          type="button"
+                          onClick={() => removeMember(member)}
+                          className="p-1.5 rounded transition-colors text-gray-400 hover:text-red-600 hover:bg-red-50"
+                          title="Remove from company"
+                          aria-label={`Remove ${member.full_name || member.email} from company`}
+                        >
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       )}
                     </div>
