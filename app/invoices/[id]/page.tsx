@@ -38,6 +38,7 @@ import { formatMoney } from '@/lib/currency-totals'
 import { getCurrencySymbol } from '@/lib/currency'
 import { tripCostBreakdown } from '@/lib/invoices/trip-cost-breakdown'
 import { BackLink, TripBreadcrumb } from '@/components/nav/TripNav'
+import { useRole } from '@/hooks/useRole'
 
 interface Invoice {
   id: string
@@ -151,6 +152,10 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   const resolvedParams = use(params)
   const router = useRouter()
   const dialog = useConfirmDialog()
+  // Deleting an invoice is for managers and admins (the API's 'manage' gate).
+  const { isAdmin, isManager } = useRole()
+  const canDelete = isAdmin || isManager
+  const [deleting, setDeleting] = useState(false)
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [linkedInvoice, setLinkedInvoice] = useState<Invoice | null>(null)
   const [childInvoice, setChildInvoice] = useState<Invoice | null>(null)
@@ -280,6 +285,47 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
       showToast('error', 'Failed to record payment')
     } finally {
       setSavingPayment(false)
+    }
+  }
+
+  // Deleting is for invoices made by mistake or for testing. One with money
+  // recorded on it is refused (the API says so too): its payments go first.
+  const handleDeleteInvoice = async () => {
+    if (!invoice || deleting) return
+    if (Number(invoice.amount_paid || 0) > 0 || payments.length > 0) {
+      await dialog.alert(
+        'Delete the payments first',
+        `Payments are recorded on ${invoice.invoice_number}. Delete each one in Payment History (the bin icon), then delete the invoice.`,
+        'warning',
+      )
+      return
+    }
+    const linked = childInvoice
+      ? ` Its final invoice ${childInvoice.invoice_number} stays, no longer linked to it.`
+      : ''
+    if (!(await dialog.confirm({
+      title: `Delete ${invoice.invoice_number}?`,
+      message: `This invoice will be removed for good. Any booking extras it billed can be billed again.${linked}`,
+      variant: 'danger',
+      confirmText: 'Delete invoice',
+      cancelText: 'Keep it',
+    }))) return
+
+    setDeleting(true)
+    try {
+      const response = await fetch(`/api/invoices/${resolvedParams.id}`, { method: 'DELETE' })
+      if (response.ok) {
+        showToast('success', `${invoice.invoice_number} deleted`)
+        router.push('/invoices')
+        return
+      }
+      const err = await response.json().catch(() => ({}))
+      showToast('error', err.error || 'Could not delete the invoice')
+    } catch (error) {
+      console.error('Error deleting invoice:', error)
+      showToast('error', 'Could not delete the invoice')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -614,6 +660,18 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
             >
               <Plus className="h-4 w-4" />
               Record Payment
+            </button>
+          )}
+
+          {canDelete && (
+            <button
+              onClick={handleDeleteInvoice}
+              disabled={deleting}
+              className="flex items-center gap-2 px-4 py-2 text-sm font-medium border border-red-200 text-red-600 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-50"
+              title="Delete this invoice"
+            >
+              <Trash2 className="h-4 w-4" />
+              {deleting ? 'Deleting…' : 'Delete'}
             </button>
           )}
         </div>
