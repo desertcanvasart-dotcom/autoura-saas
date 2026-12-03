@@ -694,3 +694,22 @@ thead.bg-primary-600 th {
 .app-main { --app-chrome: 3.5rem; }
 .app-main .h-screen { height: calc(100vh - var(--app-chrome)); }
 .app-main .min-h-screen { min-height: calc(100vh - var(--app-chrome)); }
+
+/* Quoted text, folded out of sight (the email still carries it).
+   Reply box: the original quoted under the reply is the editor's last block
+   (or last but an empty line the editor adds). No :has() inside :has():
+   browsers drop the whole rule. */
+.email-quote-folded .ProseMirror > blockquote:last-child,
+.email-quote-folded .ProseMirror > blockquote:has(+ p:last-child),
+.email-quote-folded .ProseMirror > p:has(+ blockquote:last-child),
+.email-quote-folded .ProseMirror > p:has(+ blockquote + p:last-child) {
+  display: none;
+}
+/* An email in the thread: Gmail, Outlook and plain quoted history. */
+.email-quotes-folded .gmail_quote,
+.email-quotes-folded blockquote,
+.email-quotes-folded p:has(+ blockquote:last-child),
+.email-quotes-folded #divRplyFwdMsg,
+.email-quotes-folded #divRplyFwdMsg ~ * {
+  display: none;
+}
