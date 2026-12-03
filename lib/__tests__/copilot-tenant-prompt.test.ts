@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { buildPrompt, fillTenantPrompt, readDraftReply } from '@/lib/copilot-suggest'
+import { buildPrompt, fillTenantPrompt, readDraftReply, DRAFT_REQUESTED } from '@/lib/copilot-suggest'
 
 // A company's own email-copilot system prompt (migration 474).
 
@@ -103,5 +103,18 @@ describe('supplier and partner emails', () => {
     expect(whenNot).toContain('Suppliers, partners and existing clients always get a draft')
     expect(whenNot).not.toMatch(/\(supplier,/)
     expect(doc).toContain('{{RATES_BLOCK}}')
+  })
+})
+
+// A person clicking Suggest Reply has decided the email gets a reply: the
+// company prompt's NO_DRAFT is for automatic pre-writing only.
+describe('a draft a person asked for', () => {
+  it('tells the model not to answer NO_DRAFT, under the company prompt', () => {
+    const asked = buildPrompt({ ...base, tenantSystemPrompt: 'Own prompt. NO_DRAFT for suppliers.', draftRequested: true })
+    expect(asked.userPromptParts.join('\n')).toContain(DRAFT_REQUESTED)
+  })
+  it('pre-generation keeps the choice to skip', () => {
+    const auto = buildPrompt({ ...base, tenantSystemPrompt: 'Own prompt', draftRequested: false })
+    expect(auto.userPromptParts.join('\n')).not.toContain(DRAFT_REQUESTED)
   })
 })
