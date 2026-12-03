@@ -60,11 +60,11 @@ export default function AiAgentsPage() {
             <tbody className="text-gray-700">
               <tr className="border-b border-gray-100">
                 <td className={`${td} font-medium whitespace-nowrap`}>Customer Experience</td>
-                <td className={td}>Follows leads, quotes and conversations; adds leads and notes; drafts replies for a person to send. Sees selling prices, never costs.</td>
+                <td className={td}>Follows leads, quotes and conversations; adds leads and notes; drafts replies for a person to send; works the tasks given to it. Sees selling prices, never costs.</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className={`${td} font-medium whitespace-nowrap`}>Tour Operations</td>
-                <td className={td}>Follows bookings and moves their service lines on &mdash; requested, accepted, done &mdash; as an operator would.</td>
+                <td className={td}>Follows bookings and moves their service lines on &mdash; requested, accepted, done &mdash; as an operator would. Works the tasks given to it.</td>
               </tr>
               <tr>
                 <td className={`${td} font-medium whitespace-nowrap`}>Finance (read)</td>
@@ -89,6 +89,7 @@ export default function AiAgentsPage() {
           <li><strong>Read tours and sell prices</strong> &mdash; your tours with their approved public prices, scheduled departures and the extras catalogue.</li>
           <li><strong>Read finance</strong> &mdash; each trip&apos;s profit and loss and your supplier payables, the same figures as the app&apos;s own reports.</li>
           <li><strong>Read messages</strong> &mdash; WhatsApp and email conversations and their messages.</li>
+          <li><strong>Read its tasks</strong> &mdash; its own tasks only: the ones assigned to it, and the unassigned tasks of a seat it holds (<strong>Settings &rsaquo; Seats</strong>). Never anyone else&apos;s.</li>
           <li><strong>Read events</strong> &mdash; catch up on what happened since the agent last looked: the same events webhooks send.</li>
         </ul>
 
@@ -131,9 +132,13 @@ export default function AiAgentsPage() {
                 <td className={`${td} font-medium whitespace-nowrap`}>Run operations</td>
                 <td className={td}>Move a booking&apos;s service lines on, following the same steps the app allows an operator.</td>
               </tr>
-              <tr>
+              <tr className="border-b border-gray-100">
                 <td className={`${td} font-medium whitespace-nowrap`}>Record payments</td>
                 <td className={td}>Record a payment against a booking, in the booking&apos;s currency. A payment larger than the balance is refused, as it is for people.</td>
+              </tr>
+              <tr className="bg-gray-50/50">
+                <td className={`${td} font-medium whitespace-nowrap`}>Work its tasks</td>
+                <td className={td}>Move its own tasks to <strong>In progress</strong> and <strong>Done</strong> (never back), add a note signed with its name, tick checklist rows, and attach what it produced &mdash; a quote, a booking, a proposal. It cannot rename, re-date, reassign, create or delete a task. Taking an unassigned task of its seat makes it the agent&apos;s. A proposal it makes can say which task it is for.</td>
               </tr>
             </tbody>
           </table>
@@ -211,6 +216,8 @@ export default function AiAgentsPage() {
           <li><strong>Messages</strong> &mdash; Message received, Message sent (WhatsApp and email; old mail brought in when a mailbox is first connected is not an event)</li>
           <li><strong>Operations</strong> &mdash; Service line changed, Supplier replied (through its link, WhatsApp or email), Supplier missed its deadline, Supplier document made (voucher, service order, guide assignment)</li>
           <li><strong>Finance</strong> &mdash; Expense recorded</li>
+          <li><strong>Approvals</strong> &mdash; Agent proposed an action, Proposal decided</li>
+          <li><strong>Tasks</strong> &mdash; Task assigned (to a person, an AI agent or a seat), Task completed</li>
         </ul>
         <p className="text-gray-600 mt-3">
           Each event reaches your address within a few seconds as a signed <code>POST</code> carrying ids and status only &mdash; never client details. Your system reads the details through the API with an agent token. The signing secret is shown once when you add the endpoint; your system uses it to check the <code>X-Autoura-Signature</code> header.

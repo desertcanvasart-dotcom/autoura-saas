@@ -1,6 +1,6 @@
 # Seats and tasks: plan
 
-**Status:** stage A built 2026-12-03 (migration 489, Settings › Seats, generator by seat). Step 5 of the My Company spec. Owner decisions 2026-12-03:
+**Status:** stage A built 2026-12-03 (migration 489, Settings › Seats, generator by seat). Stage B built 2026-12-03 (migration 490, agent task API, `tasks:read` / `tasks:write`, task events). Step 5 of the My Company spec. Owner decisions 2026-12-03:
 
 1. **Extend what exists.** Departments and Tasks stay; seats are added to them. No second tasks system.
 2. **A module inside Autoura.** One login, shown as "My Company", switched on per company.
@@ -75,7 +75,7 @@ Staff (role `member`) also see tasks of seats they hold; owners, admins and mana
 | Stage | What | Migration | Size |
 |---|---|---|---|
 | **A** ✅ | `seats`, task columns, `my_company_enabled`, row security for people (staff reach their seats' tasks; browser reads seats, never writes), removing an agent vacates its seats, `/api/settings/seats`, Settings › Seats, generator assigns by seat, holder change moves open tasks | 489 | built 2026-12-03 |
-| **B** | Agent row security on tasks, agent task API and its two permissions, `action_intents.task_id`, `task.assigned` / `task.completed` events, docs (`AGENT-API.md`, the public AI agents page) | 490 | ~2 days |
+| **B** ✅ | Agent row security on tasks, agent task API and its two permissions, `action_intents.task_id`, `task.assigned` / `task.completed` events, docs (`AGENT-API.md`, the public AI agents page) | 490 | built 2026-12-03 |
 | **C** | Task inbox: My tasks, seat on tasks, agent badge and deliverables, bell on assignment, sidebar My Company group, site and docs | none expected | ~1–2 days |
 
 Done when, at Travel2Egypt: the Reservation department has a seat held by a test agent; generating tasks for an itinerary gives that agent its task; the agent reads it through the API, proposes the quote send *for that task*, a person approves in Approvals, the agent marks the task done with the quote as its deliverable, and both events appear in the event log.
