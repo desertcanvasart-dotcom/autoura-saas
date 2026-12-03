@@ -414,6 +414,7 @@ export interface Database {
           created_at: string
           updated_at: string
           notified_at: string | null
+          task_id: string | null
         }
         Insert: {
           id?: string
@@ -441,6 +442,7 @@ export interface Database {
           created_at?: string
           updated_at?: string
           notified_at?: string | null
+          task_id?: string | null
         }
         Update: {
           id?: string
@@ -468,6 +470,7 @@ export interface Database {
           created_at?: string
           updated_at?: string
           notified_at?: string | null
+          task_id?: string | null
         }
         Relationships: [
           {
@@ -482,6 +485,13 @@ export interface Database {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "action_intents_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
             referencedColumns: ["id"]
           },
         ]
@@ -14414,6 +14424,15 @@ export interface Database {
       agent_prune_activity: {
         Args: {
           p_keep_days?: number
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      agent_reaches_task: {
+        Args: {
+          p_assigned_agent?: string
+          p_assigned_to?: string
+          p_seat?: string
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
