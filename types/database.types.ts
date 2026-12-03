@@ -9814,6 +9814,7 @@ export interface Database {
           created_by: string | null
           created_at: string
           updated_at: string
+          backup_member_id: string | null
         }
         Insert: {
           id?: string
@@ -9828,6 +9829,7 @@ export interface Database {
           created_by?: string | null
           created_at?: string
           updated_at?: string
+          backup_member_id?: string | null
         }
         Update: {
           id?: string
@@ -9842,6 +9844,7 @@ export interface Database {
           created_by?: string | null
           created_at?: string
           updated_at?: string
+          backup_member_id?: string | null
         }
         Relationships: [
           {
@@ -9870,6 +9873,13 @@ export interface Database {
             columns: ["holder_agent_id"]
             isOneToOne: false
             referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seats_backup_member_id_fkey"
+            columns: ["backup_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
             referencedColumns: ["id"]
           },
         ]
