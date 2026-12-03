@@ -35,7 +35,7 @@ import { overnightProperty, overnightLabel } from '@/lib/itineraries/overnight-p
 import { effectiveItineraryTotal, itineraryClientTotal, resolveItineraryMargin, type PricedService } from '@/lib/itinerary-client-total'
 import { roundToCurrency } from '@/lib/currency-totals'
 import { normalizeItineraryForView, normalizeDaysForView } from '@/lib/itineraries/view-normalize'
-import { serviceLabel, serviceTypeLabel, splitSystemNote } from '@/lib/itineraries/display'
+import { byServiceKind, serviceLabel, serviceTypeLabel, splitSystemNote } from '@/lib/itineraries/display'
 import { buildTripAttention } from '@/lib/itineraries/attention'
 import { COVERAGE_LABELS, dayResources, type CoverageAssignment, type CoverageType, type DayResource } from '@/lib/itineraries/coverage'
 import CoverageGrid from '@/components/itineraries/CoverageGrid'
@@ -1470,7 +1470,7 @@ export default function ViewItineraryPage() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                          {day.services.map((service) => {
+                          {byServiceKind(day.services).map((service) => {
                             const rate = service.property_rate_status
                             const stale = rate === 'not_on_file' || rate === 'switched_off'
                             return (

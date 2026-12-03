@@ -57,6 +57,7 @@ import GenerateDocumentsButton from '@/app/components/GenerateDocumentsButton'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useRole } from '@/hooks/useRole'
 import ItineraryBookingAction from '@/components/ItineraryBookingAction'
+import { byServiceKind } from '@/lib/itineraries/display'
 import { effectiveItineraryTotal, itineraryClientTotal } from '@/lib/itinerary-client-total'
 import { dayBookings, includesFromLines, type DayBooking } from '@/lib/itineraries/day-bookings'
 import { daySavePlan, isSavedDayId, renumberDays } from '@/lib/itineraries/day-save-plan'
@@ -757,7 +758,10 @@ export default function ItineraryEditorPage() {
           ...(days.length > 0 ? { total_days: days.length } : {}),
           ...(days.length > 0 && plan.endDate ? { end_date: plan.endDate } : {}),
           ...(liveServices.length > 0 ? { total_cost: clientTotal } : {}),
-          status: itinerary.status, // Preserve the current status
+          // The status is never written here; it changes only through the status box (PUT
+          // /api/itineraries/[id], which books on confirm). Writing this
+          // page's copy undid a confirm still in flight — live
+          // ITN-S-2026-8527 went back to Draft with its booking made.
           updated_at: new Date().toISOString()
         })
         .eq('id', itineraryId)
@@ -954,7 +958,8 @@ export default function ItineraryEditorPage() {
 
   const servicesByDay = days.map(day => ({
     day,
-    services: services.filter(s => s.itinerary_day_id === day.id && !s.isDeleted)
+    // Grouped by kind, so tickets sit together (lib/itineraries/display).
+    services: byServiceKind(services.filter(s => s.itinerary_day_id === day.id && !s.isDeleted))
   }))
 
   const checkDays: CheckDay[] = days.map(d => ({
