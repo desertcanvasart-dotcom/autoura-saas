@@ -55,6 +55,10 @@ export async function POST(req: Request) {
     const holderError = await checkHolder(ctx, seat.holder)
     if (holderError) return bad(holderError)
   }
+  if (seat.backup_member_id) {
+    const e = await checkHolder(ctx, { kind: 'person', id: seat.backup_member_id })
+    if (e) return bad(e)
+  }
   if (seat.takes_generated) {
     const e = await releaseGenerated(ctx, seat.department_id!, null)
     if (e) return bad(e, 500)
@@ -65,6 +69,7 @@ export async function POST(req: Request) {
     name: seat.name,
     description: seat.description ?? null,
     ...holderColumns(seat.holder ?? { kind: 'vacant' }),
+    backup_member_id: seat.backup_member_id ?? null,
     takes_generated: seat.takes_generated ?? false,
     sort_order: seat.sort_order ?? 0,
     created_by: ctx.userId,

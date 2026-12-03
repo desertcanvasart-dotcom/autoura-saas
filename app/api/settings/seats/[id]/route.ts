@@ -43,12 +43,18 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (e) return bad(e, 500)
   }
 
+  if (change.backup_member_id) {
+    const e = await checkHolder(ctx, { kind: 'person', id: change.backup_member_id })
+    if (e) return bad(e)
+  }
+
   const fields: Record<string, unknown> = {}
   if (change.name !== undefined) fields.name = change.name
   if (change.description !== undefined) fields.description = change.description
   if (change.department_id !== undefined) fields.department_id = change.department_id
   if (change.takes_generated !== undefined) fields.takes_generated = change.takes_generated
   if (change.sort_order !== undefined) fields.sort_order = change.sort_order
+  if (change.backup_member_id !== undefined) fields.backup_member_id = change.backup_member_id
   if (holderChanged) Object.assign(fields, holderColumns(after))
   if (Object.keys(fields).length === 0) return NextResponse.json({ success: true, data: { seat: current, moved: 0 } })
 
