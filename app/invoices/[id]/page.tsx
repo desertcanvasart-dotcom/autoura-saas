@@ -329,7 +329,24 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     }
   }
 
-  const handleMarkAsSent = async () => {
+  // A payment needs a sent invoice (the payments route refuses a draft).
+  // On a draft, Record Payment offers to mark it sent first, instead of the
+  // button being hidden and the refusal naming a step nobody could find.
+  const openPayment = async () => {
+    if (invoice?.status === 'draft') {
+      const ok = await dialog.confirm({
+        title: 'Mark it as sent first?',
+        message: `${invoice.invoice_number} is still a draft. A payment can only be recorded on a sent invoice. Mark it as sent now and record the payment?`,
+        confirmText: 'Mark sent and continue',
+        cancelText: 'Cancel',
+      })
+      if (!ok) return
+      if (!(await handleMarkAsSent())) return
+    }
+    setShowPaymentModal(true)
+  }
+
+  const handleMarkAsSent = async (): Promise<boolean> => {
     try {
       const response = await fetch(`/api/invoices/${resolvedParams.id}`, {
         method: 'PUT',
@@ -337,14 +354,16 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         body: JSON.stringify({ status: 'sent', sent_at: new Date().toISOString() })
       })
       if (response.ok) {
-        fetchInvoice()
-      } else {
-        const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Could not mark the invoice sent')
+        await fetchInvoice()
+        return true
       }
+      const err = await response.json().catch(() => ({}))
+      showToast('error', err.error || 'Could not mark the invoice sent')
+      return false
     } catch (error) {
       console.error('Error updating invoice:', error)
       showToast('error', 'Could not mark the invoice sent')
+      return false
     }
   }
 
@@ -625,7 +644,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           
           {invoice.status === 'draft' && (
             <button
-              onClick={handleMarkAsSent}
+              onClick={() => { void handleMarkAsSent() }}
               className="flex items-center gap-2 px-4 py-2 text-sm font-medium border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
             >
               <Send className="h-4 w-4" />
@@ -653,9 +672,9 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
             </button>
           )}
 
-          {Number(invoice.balance_due) > 0 && invoice.status !== 'cancelled' && invoice.status !== 'draft' && (
+          {Number(invoice.balance_due) > 0 && invoice.status !== 'cancelled' && (
             <button
-              onClick={() => setShowPaymentModal(true)}
+              onClick={openPayment}
               className="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors"
             >
               <Plus className="h-4 w-4" />
@@ -906,9 +925,9 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               </div>
             </div>
 
-            {Number(invoice.balance_due) > 0 && invoice.status !== 'cancelled' && invoice.status !== 'draft' && (
+            {Number(invoice.balance_due) > 0 && invoice.status !== 'cancelled' && (
               <button
-                onClick={() => setShowPaymentModal(true)}
+                onClick={openPayment}
                 className="w-full mt-5 flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-500 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors"
               >
                 <Plus className="h-4 w-4" />
