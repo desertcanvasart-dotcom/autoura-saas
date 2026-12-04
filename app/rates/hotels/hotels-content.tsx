@@ -18,6 +18,7 @@ import PreferredStar, { type PreferredToggleResult } from '@/app/components/Pref
 import { TierBadge, TierPicker, VocabSelect, VocabLabel, useVocabulary } from '@/components/vocabulary'
 import { useDestinationCities } from '@/hooks/useDestinationCities'
 import { zoneLabel, zonesOfCity, type CityZone } from '@/lib/rates/city-zones'
+import ZoneSuggestionHint from '@/components/maps/ZoneSuggestionHint'
 import RateCurrencyField, { rateCurrencyPatch } from '@/app/components/RateCurrencyField'
 import RatePeriodsEditor from '@/app/components/RatePeriodsEditor'
 import { displayPpd } from '@/lib/rates/rate-seasons'
@@ -1739,6 +1740,14 @@ export default function HotelsContent() {
                         ))}
                       </select>
                       <p className="mt-1 text-xs text-gray-500">Where in {formData.city} the hotel is. Transfers to it are priced for this area.</p>
+                      <ZoneSuggestionHint
+                        propertyId={formData.property_id}
+                        city={formData.city}
+                        excludeRateId={editingRate?.id}
+                        current={formData.zone}
+                        zones={zones}
+                        onUse={key => setFormData(prev => ({ ...prev, zone: key }))}
+                      />
                     </div>
                   )}
                   <div>
