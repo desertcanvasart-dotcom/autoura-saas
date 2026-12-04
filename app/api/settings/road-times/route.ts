@@ -2,7 +2,9 @@
 // (docs/integrations/LOCATIONS.md, stage D; migration 497).
 //
 // GET    ?city=Luxor → every other city with its distance and time from Luxor,
-//        and where each figure comes from (yours / OpenStreetMap / estimate)
+//        and where each figure comes from (yours / OpenStreetMap / estimate);
+//        always the company's own figures as `rows`, for the drive checks
+//        (lib/maps/day-drives.ts)
 // PUT    { from, to, km, time } → keep the company's own figure for a pair
 // DELETE ?from=…&to=…          → drop it; the shared figure applies again
 //
@@ -40,7 +42,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     success: true,
-    data: { cities: CITY_NAMES, pairs, yours: yours.length, canWrite: roleAllows(auth.role, 'manage'), credit: ROAD_TIMES_CREDIT },
+    data: { cities: CITY_NAMES, pairs, yours: yours.length, rows: yours, canWrite: roleAllows(auth.role, 'manage'), credit: ROAD_TIMES_CREDIT },
   }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
