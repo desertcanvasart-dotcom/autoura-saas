@@ -56,7 +56,7 @@ export default function PositionPicker({ value, onChange, name, city }: {
     }
   }
 
-  const usePaste = () => {
+  const applyPaste = () => {
     if (isShortMapLink(paste)) { setNote('That short link hides its position. Open it, then copy the long address from the browser bar, or copy the coordinates.'); return }
     const got = parsePositionText(paste)
     if (!got) { setNote('No position found in that. Paste a Google Maps or OpenStreetMap link, or coordinates like 25.6872, 32.6396.'); return }
@@ -108,9 +108,9 @@ export default function PositionPicker({ value, onChange, name, city }: {
 
       <div className="flex gap-2">
         <input value={paste} onChange={e => setPaste(e.target.value)} placeholder="Or paste a map link, or coordinates (25.6872, 32.6396)"
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); usePaste() } }}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); applyPaste() } }}
           className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-sm" />
-        <button type="button" onClick={usePaste} disabled={!paste.trim()}
+        <button type="button" onClick={applyPaste} disabled={!paste.trim()}
           className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-60">Use</button>
       </div>
 
