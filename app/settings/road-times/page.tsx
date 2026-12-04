@@ -63,10 +63,9 @@ export default function RoadTimesPage() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="text-xl font-semibold text-gray-900">Road times</h1>
-      <p className="mt-1 text-sm text-gray-600">
-        How far and how long by road between cities. The figures come from map data and assume clear roads, so real drives are often longer.
-        Put in your own drivers&apos; times where you know them: yours are always used.
+      {/* The Settings frame shows the title and description (lib/nav/config.ts). */}
+      <p className="text-sm text-gray-600">
+        The figures assume clear roads, so real drives are often longer. Put in your own drivers&apos; times where you know them: yours are always used.
       </p>
 
       <div className="mt-4 flex items-center gap-3">
