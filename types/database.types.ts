@@ -10953,6 +10953,10 @@ export interface Database {
           created_at: string
           updated_at: string
           accommodation_type: string | null
+          lat: number | null
+          lng: number | null
+          position_source: string | null
+          position_set_at: string | null
         }
         Insert: {
           id?: string
@@ -10970,6 +10974,10 @@ export interface Database {
           created_at?: string
           updated_at?: string
           accommodation_type?: string | null
+          lat?: number | null
+          lng?: number | null
+          position_source?: string | null
+          position_set_at?: string | null
         }
         Update: {
           id?: string
@@ -10987,6 +10995,10 @@ export interface Database {
           created_at?: string
           updated_at?: string
           accommodation_type?: string | null
+          lat?: number | null
+          lng?: number | null
+          position_source?: string | null
+          position_set_at?: string | null
         }
         Relationships: [
           {
