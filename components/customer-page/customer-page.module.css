@@ -29,11 +29,16 @@
 .nav { display: flex; gap: 26px; margin-left: 32px; flex: 1; }
 .nav a { color: var(--cp-ink); text-decoration: none; font-size: 15px; white-space: nowrap; }
 .nav a:hover { color: var(--cp-primary); }
-.headerCta { margin-left: auto; }
+.headerCta { margin-left: auto; flex-shrink: 0; }
+.headerCta > * { white-space: nowrap; }
 @media (max-width: 860px) {
   .nav { display: none; }
-  .headerInner { height: 62px; }
+  .headerInner { height: 62px; gap: 12px; }
   .brandLogo { height: 34px; }
+}
+@media (max-width: 520px) {
+  .brandName { font-size: 18px; }
+  .headerCta > * { padding-left: 14px !important; padding-right: 14px !important; font-size: 13px !important; }
 }
 
 /* ---------- type ---------- */

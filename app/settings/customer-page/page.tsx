@@ -10,7 +10,7 @@
 // what each field means and what an empty one falls back to.
 
 import { useEffect, useMemo, useState } from 'react'
-import { Globe, Plus, Trash2, Save } from 'lucide-react'
+import { Plus, Trash2, Save } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import {
   resolveCustomerLook, lookCssVars, CUSTOMER_FONT_KEYS, CUSTOMER_FONTS,
@@ -125,11 +125,11 @@ export default function CustomerPageSettings() {
   const fonts = lookFonts(preview)
   const input = 'mt-1 block w-full rounded-md border-gray-300 text-sm disabled:bg-gray-50'
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6">
+    <div className="max-w-6xl">
+      {/* The Settings frame shows the title and description (lib/nav/config.ts). */}
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold text-gray-900"><Globe className="h-5 w-5 text-gray-500" />Customer pages</h1>
-          <p className="mt-1 text-sm text-gray-600 max-w-2xl">
+          <p className="text-sm text-gray-600 max-w-2xl">
             The look of the pages your customers open: the quote page you send with (or instead of) the PDF, and the itinerary page.
             Match your own website, so they know it is you. Anything left empty uses your company colour and logo.
           </p>

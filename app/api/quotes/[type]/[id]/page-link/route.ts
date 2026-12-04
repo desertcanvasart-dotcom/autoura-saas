@@ -40,7 +40,7 @@ export async function GET(request: NextRequest, { params }: Params) {
   if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
 
   const { data, error } = await supabase
-    .from('quote_links' as never)
+    .from('quote_links')
     .select(QUOTE_LINK_COLUMNS)
     .eq('quote_id', id)
     .eq('tenant_id', tenant_id)

@@ -6,7 +6,7 @@
  *
  * Source: live production schema via PostgREST OpenAPI
  * (see scripts/generate-db-types.mjs for why not `supabase gen types`).
- * Tables: 195
+ * Tables: 196
  */
 
 export type Json =
@@ -1697,6 +1697,8 @@ export interface Database {
           season_name: string | null
           season_percent: number
           season_premium: number
+          send_parts: Json
+          sent_parts: string | null
         }
         Insert: {
           id?: string
@@ -1730,6 +1732,8 @@ export interface Database {
           season_name?: string | null
           season_percent?: number
           season_premium?: number
+          send_parts?: Json
+          sent_parts?: string | null
         }
         Update: {
           id?: string
@@ -1763,6 +1767,8 @@ export interface Database {
           season_name?: string | null
           season_percent?: number
           season_premium?: number
+          send_parts?: Json
+          sent_parts?: string | null
         }
         Relationships: [
           {
@@ -9463,6 +9469,78 @@ export interface Database {
           },
         ]
       }
+      quote_links: {
+        Row: {
+          id: string
+          tenant_id: string
+          quote_id: string
+          price_fingerprint: string | null
+          token: string
+          created_by: string | null
+          created_at: string
+          expires_at: string
+          revoked_at: string | null
+          view_count: number
+          first_viewed_at: string | null
+          last_viewed_at: string | null
+          accepted_at: string | null
+          accepted_name: string | null
+          declined_at: string | null
+          decline_reason: string | null
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          quote_id: string
+          price_fingerprint?: string | null
+          token: string
+          created_by?: string | null
+          created_at?: string
+          expires_at: string
+          revoked_at?: string | null
+          view_count?: number
+          first_viewed_at?: string | null
+          last_viewed_at?: string | null
+          accepted_at?: string | null
+          accepted_name?: string | null
+          declined_at?: string | null
+          decline_reason?: string | null
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          quote_id?: string
+          price_fingerprint?: string | null
+          token?: string
+          created_by?: string | null
+          created_at?: string
+          expires_at?: string
+          revoked_at?: string | null
+          view_count?: number
+          first_viewed_at?: string | null
+          last_viewed_at?: string | null
+          accepted_at?: string | null
+          accepted_name?: string | null
+          declined_at?: string | null
+          decline_reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_links_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_links_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "b2c_quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quote_versions: {
         Row: {
           id: string
@@ -12282,6 +12360,7 @@ export interface Database {
           my_company_enabled: boolean
           agent_runs_enabled: boolean
           agent_run_token_cap: number
+          customer_page: Json | null
         }
         Insert: {
           id?: string
@@ -12333,6 +12412,7 @@ export interface Database {
           my_company_enabled?: boolean
           agent_runs_enabled?: boolean
           agent_run_token_cap?: number
+          customer_page?: Json | null
         }
         Update: {
           id?: string
@@ -12384,6 +12464,7 @@ export interface Database {
           my_company_enabled?: boolean
           agent_runs_enabled?: boolean
           agent_run_token_cap?: number
+          customer_page?: Json | null
         }
         Relationships: []
       }
