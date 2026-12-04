@@ -58,6 +58,7 @@ import {
   Blocks,
   Signpost,
   MapPinned,
+  Route,
   BookA,
   Library,
   PenLine,
@@ -473,6 +474,11 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         label: 'Zones', href: '/settings/zones', icon: MapPinned, roles: A, adminOnly: true,
         keywords: ['areas', 'districts', 'east bank', 'west bank', 'transfer price'],
         description: 'The parts of each city that change a transfer’s price, such as Luxor’s West Bank.',
+      },
+      {
+        label: 'Road times', href: '/settings/road-times', icon: Route, roles: A, adminOnly: true,
+        keywords: ['distance', 'driving time', 'km', 'hours', 'drive'],
+        description: 'How far and how long by road between cities, from map data or your own figures.',
       },
       {
         label: 'Attraction names', href: '/settings/attraction-names', icon: Signpost, roles: A, adminOnly: true,
