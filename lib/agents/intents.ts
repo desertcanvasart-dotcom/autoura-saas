@@ -18,6 +18,7 @@ import type { AgentContext, HandlerResult } from './db'
 import type { AgentScope } from './scopes'
 import { fail } from './http'
 import { isUuid } from './queries'
+import { isSendParts, SEND_PARTS } from '@/lib/quotes/send-parts'
 import { quoteCompleteness } from '@/lib/pricing/quote-completeness'
 import { ASKABLE_STATUSES, normalizeStatus } from '@/lib/bookings/service-booking-states'
 import { lineService, lineSupplier } from '@/lib/bookings/service-label'
@@ -213,9 +214,9 @@ export async function loadLine(tx: PoolClient, tenantId: string, id: string): Pr
 
 const OUT = 'id, kind, target_table, target_id, task_id, status, preview, reason, decision_note, decided_at, executed_at, error, expires_at, created_at, updated_at'
 
-/** POST /api/v1/intents {kind, target_id, channel, reason?, task_id?} */
+/** POST /api/v1/intents {kind, target_id, channel, reason?, task_id?, parts?} */
 export async function proposeIntent(tx: PoolClient, ctx: AgentContext, body: Body): Promise<HandlerResult> {
-  const extra = Object.keys(body).filter(k => !['kind', 'target_id', 'channel', 'reason', 'task_id'].includes(k))
+  const extra = Object.keys(body).filter(k => !['kind', 'target_id', 'channel', 'reason', 'task_id', 'parts'].includes(k))
   if (extra.length) return fail(400, 'unknown_field', `Not something an agent can set here: ${extra.slice(0, 5).join(', ')}. The recipient is always the one on file.`)
   if (!isIntentKind(body.kind)) return fail(400, 'invalid', `kind is one of ${Object.keys(INTENT_KINDS).join(', ')}.`)
   const kind = body.kind
@@ -250,6 +251,17 @@ export async function proposeIntent(tx: PoolClient, ctx: AgentContext, body: Bod
     built = lineTarget(l, channel as IntentChannel)
   }
   if (!built.ok) return fail(built.status, built.code, built.message)
+
+  // A quote send may say what goes (lib/quotes/send-parts): the web page, the
+  // PDF or both. Left out, the approved channel's default applies when it
+  // runs (lib/approvals/decide.ts). The page is for client quotes only.
+  if (body.parts !== undefined && body.parts !== null) {
+    if (kind !== 'quote.send') return fail(400, 'invalid', 'parts is for quote.send only.')
+    if (!isSendParts(body.parts)) return fail(400, 'invalid', `parts is one of ${SEND_PARTS.join(', ')}.`)
+    if (body.parts !== 'pdf' && built.target.payload.quote_type !== 'b2c') return fail(400, 'invalid', 'The quote web page is for client quotes only: parts is pdf.')
+    built.target.payload.parts = body.parts
+    built.target.preview.parts = body.parts
+  }
 
   const open = (await tx.query<{ id: string; agent_id: string | null }>(
     `select id, agent_id from public.action_intents where tenant_id = $1 and kind = $2 and target_id = $3 and status = 'proposed'`,

@@ -8,6 +8,7 @@
 // approves (the app then does exactly that, as them), switches the channel,
 // or rejects it. Agents' reply drafts wait in Copilot and are listed here too.
 
+import { CHANNEL_DEFAULT, isSendParts, SEND_PARTS_LABEL, type SendParts } from '@/lib/quotes/send-parts'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -33,9 +34,9 @@ interface Intent {
   decided_at: string | null
   decision_note: string | null
   edited: boolean
-  edit_diff: { channel?: { from: string; to: string } } | null
+  edit_diff: { channel?: { from: string; to: string }; parts?: { from: string; to: string } } | null
   executed_at: string | null
-  result: { whatsapp_url?: string } | null
+  result: { whatsapp_url?: string; ran?: { parts?: unknown } } | null
   error: string | null
   expires_at: string
   created_at: string
@@ -123,6 +124,8 @@ export default function ApprovalsPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [channel, setChannel] = useState<Record<string, Channel>>({})
   const [anyway, setAnyway] = useState<Record<string, boolean>>({})
+  // Quote sends: the web page, the PDF or both (lib/quotes/send-parts).
+  const [parts, setParts] = useState<Record<string, SendParts>>({})
   const [rejecting, setRejecting] = useState<string | null>(null)
   const [note, setNote] = useState('')
 
@@ -165,6 +168,7 @@ export default function ApprovalsPage() {
     const chosen = channel[i.id] ?? proposed
     const { ok, data } = await post(i.id, 'approve', {
       ...(chosen !== proposed ? { channel: chosen } : {}),
+      ...(i.kind === 'quote.send' && parts[i.id] ? { parts: parts[i.id] } : {}),
       ...(anyway[i.id] ? { allow_incomplete: true } : {}),
     })
     if (!ok) {
@@ -206,6 +210,9 @@ export default function ApprovalsPage() {
     const proposed = (i.payload.channel === 'whatsapp' ? 'whatsapp' : 'email') as Channel
     const chosen = channel[i.id] ?? proposed
     const incomplete = i.kind === 'quote.send' && i.preview.complete === false
+    const clientQuote = i.kind === 'quote.send' && i.payload.quote_type !== 'b2b'
+    const agentParts = isSendParts(i.payload.parts) ? i.payload.parts : null
+    const chosenParts: SendParts = parts[i.id] ?? agentParts ?? CHANNEL_DEFAULT[chosen]
     const link = recordLink(i)
     const waiting = i.status === 'proposed'
     const awaitingSend = i.status === 'approved' && !!i.result?.whatsapp_url
@@ -226,7 +233,7 @@ export default function ApprovalsPage() {
             </div>
             <div className="flex items-center gap-3 mt-1 text-xs text-gray-500 flex-wrap">
               <span className="flex items-center gap-1"><Bot className="h-3 w-3" />{i.agent_name || 'AI agent'} (AI agent)</span>
-              <span className="flex items-center gap-1"><ChannelIcon channel={i.payload.channel} />{i.payload.channel === 'whatsapp' ? 'WhatsApp' : 'Email'}</span>
+              <span className="flex items-center gap-1"><ChannelIcon channel={i.payload.channel} />{i.payload.channel === 'whatsapp' ? 'WhatsApp' : 'Email'}{clientQuote ? ` — ${SEND_PARTS_LABEL[isSendParts(i.result?.ran?.parts) ? i.result?.ran?.parts as SendParts : chosenParts]}` : ''}</span>
               <span className="flex items-center gap-1 text-gray-400"><Clock className="h-3 w-3" />{timeAgo(i.created_at)}</span>
               {link && <Link href={link} className="flex items-center gap-1 text-primary-600 hover:underline"><ExternalLink className="h-3 w-3" />Open</Link>}
             </div>
@@ -240,6 +247,7 @@ export default function ApprovalsPage() {
               <p className="mt-2 text-xs text-gray-500">
                 {i.decided_by_name ? `${i.status === 'rejected' ? 'Rejected' : 'Approved'} by ${i.decided_by_name} ${timeAgo(i.decided_at)}` : null}
                 {i.edited && i.edit_diff?.channel ? ` · channel changed to ${i.edit_diff.channel.to === 'whatsapp' ? 'WhatsApp' : 'email'}` : ''}
+                {i.edited && i.edit_diff?.parts && isSendParts(i.edit_diff.parts.to) ? ` · sent as ${SEND_PARTS_LABEL[i.edit_diff.parts.to]}` : ''}
                 {i.decision_note ? ` · “${i.decision_note}”` : ''}
                 {i.error ? <span className="block text-red-600 mt-1">{i.error}</span> : null}
               </p>
@@ -259,6 +267,20 @@ export default function ApprovalsPage() {
                   <option value="whatsapp">WhatsApp</option>
                 </select>
               </label>
+              {clientQuote && (
+                <label className="text-xs text-gray-500">
+                  What to send
+                  <select
+                    className="mt-1 block w-full rounded border-gray-300 text-sm"
+                    value={chosenParts}
+                    onChange={e => setParts(p => ({ ...p, [i.id]: e.target.value as SendParts }))}
+                  >
+                    <option value="page">Web page</option>
+                    <option value="pdf">PDF</option>
+                    <option value="both">Both</option>
+                  </select>
+                </label>
+              )}
               {incomplete && (
                 <label className="flex items-center gap-2 text-xs text-gray-700">
                   <input type="checkbox" checked={!!anyway[i.id]} onChange={e => setAnyway(a => ({ ...a, [i.id]: e.target.checked }))} />

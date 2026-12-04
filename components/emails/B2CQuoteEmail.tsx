@@ -28,9 +28,13 @@ interface B2CQuoteEmailProps {
   currency: string
   validUntil?: string
   clientNotes?: string
-  /** A page the recipient can open without an account. None exists yet:
-   *  the quote is the attached PDF, and the button is left out. */
+  /** The quote's web page (/q/[token], migration 498), when the person
+   *  sending chose to send it; the button is left out otherwise. */
   viewQuoteUrl?: string
+  /** The PDF is attached to this email (the person chose PDF or Both). */
+  pdfAttached?: boolean
+  /** The company's main colour (its customer-page look), for the button. */
+  accentColor?: string
   /** The tenant sending it (Settings → Organization). */
   company?: QuoteEmailCompany
 }
@@ -48,8 +52,11 @@ export default function B2CQuoteEmail({
   validUntil,
   clientNotes,
   viewQuoteUrl,
+  pdfAttached = true,
+  accentColor,
   company,
 }: B2CQuoteEmailProps) {
+  const ctaStyle = accentColor && /^#[0-9a-fA-F]{6}$/.test(accentColor) ? { ...button, backgroundColor: accentColor } : button
   const start = emailDate(startDate, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
   const contact = contactLine(company)
   return (
@@ -70,7 +77,22 @@ export default function B2CQuoteEmail({
             <Text style={text}>
               Thank you for your interest in travelling with us. We&apos;re excited to present your personalized travel quote.
             </Text>
+            {viewQuoteUrl && (
+              <Text style={text}>
+                Your trip, day by day, with its price and what is included, is on your own quote page.
+                {pdfAttached ? ' The full quote is also attached as a PDF.' : ''}
+              </Text>
+            )}
           </Section>
+
+          {/* The quote page first: the nicer first look (owner, 2026-12-04). */}
+          {viewQuoteUrl && (
+            <Section style={buttonSection}>
+              <Button style={ctaStyle} href={viewQuoteUrl}>
+                View your quote
+              </Button>
+            </Section>
+          )}
 
           {/* Quote Summary */}
           <Section style={quoteBox}>
@@ -151,13 +173,18 @@ export default function B2CQuoteEmail({
             </Section>
           )}
 
-          {/* CTA Button — only to a page the recipient can open. It linked the
-              staff quote page, which sent every client and partner to /login. */}
+          {/* The button links only a page the recipient can open (/q/…): it
+              once linked the staff quote page, which sent everyone to /login. */}
           {viewQuoteUrl && (
             <Section style={buttonSection}>
-              <Button style={button} href={viewQuoteUrl}>
-                View Full Quote Details
+              <Button style={ctaStyle} href={viewQuoteUrl}>
+                Open your quote page
               </Button>
+            </Section>
+          )}
+          {!viewQuoteUrl && pdfAttached && (
+            <Section style={content}>
+              <Text style={text}>Your detailed quote is attached as a PDF.</Text>
             </Section>
           )}
 
