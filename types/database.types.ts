@@ -6,7 +6,7 @@
  *
  * Source: live production schema via PostgREST OpenAPI
  * (see scripts/generate-db-types.mjs for why not `supabase gen types`).
- * Tables: 193
+ * Tables: 194
  */
 
 export type Json =
@@ -7665,6 +7665,56 @@ export interface Database {
             columns: ["supplier_id"]
             isOneToOne: false
             referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      map_sites: {
+        Row: {
+          id: string
+          name: string
+          city: string
+          match_key: string
+          lat: number | null
+          lng: number | null
+          position_source: string | null
+          position_set_at: string | null
+          set_by_tenant: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          city: string
+          match_key: string
+          lat?: number | null
+          lng?: number | null
+          position_source?: string | null
+          position_set_at?: string | null
+          set_by_tenant?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          city?: string
+          match_key?: string
+          lat?: number | null
+          lng?: number | null
+          position_source?: string | null
+          position_set_at?: string | null
+          set_by_tenant?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "map_sites_set_by_tenant_fkey"
+            columns: ["set_by_tenant"]
+            isOneToOne: false
+            referencedRelation: "tenants"
             referencedColumns: ["id"]
           },
         ]
