@@ -9,6 +9,8 @@ import TapButtons from './TapButtons'
 // holder of a link sees their own assignment and nothing else.
 
 export const dynamic = 'force-dynamic'
+// Private link: never in a search engine (lib/seo/token-links.js sends the header too).
+export const metadata = { robots: { index: false, follow: false } }
 
 export default async function StaffPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
