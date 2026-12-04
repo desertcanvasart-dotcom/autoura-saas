@@ -23,6 +23,8 @@ import GenerateDocumentsButton from '@/app/components/GenerateDocumentsButton'
 import PDFPreviewModal from '@/app/components/PDFPreviewModal'
 import ItineraryExpenses from '@/app/components/ItineraryExpenses'
 import TripTimeline from '@/app/components/TripTimeline'
+import ItineraryMap, { type MapTap } from '@/components/ItineraryMap'
+import type { MapCity } from '@/lib/maps/route'
 import TravellerChat from '@/app/components/TravellerChat'
 import { showToast } from '@/app/contexts/ToastContext'
 import ItineraryBookingAction from '@/components/ItineraryBookingAction'
@@ -243,6 +245,29 @@ export default function ViewItineraryPage() {
       fetchItinerary()
       checkExistingInvoice()
     }
+  }, [params.id])
+
+  // Route map (docs/integrations/LOCATIONS.md, stage A): the catalogue's city
+  // positions, and the GPS points from guide and driver taps.
+  const [mapCities, setMapCities] = useState<MapCity[]>([])
+  const [mapTaps, setMapTaps] = useState<MapTap[]>([])
+  useEffect(() => {
+    if (!params.id) return
+    let live = true
+    fetch('/api/destination-catalog').then(r => r.json()).then(j => {
+      if (!live || !j?.success) return
+      setMapCities((j.data ?? []).flatMap((d: { all_cities?: MapCity[] }) => d.all_cities ?? []))
+    }).catch(() => {})
+    fetch(`/api/trip-events?itinerary_id=${encodeURIComponent(String(params.id))}`, { cache: 'no-store' }).then(r => r.json()).then(j => {
+      if (!live || !Array.isArray(j?.events)) return
+      setMapTaps((j.events as Array<{ event_kind: string; occurred_at: string; lat: number | null; lng: number | null; actor_name?: string | null }>)
+        .filter(e => typeof e.lat === 'number' && typeof e.lng === 'number')
+        .map(e => ({
+          lat: e.lat as number, lng: e.lng as number,
+          label: `${e.event_kind.replace(/_/g, ' ')}${e.actor_name ? ` · ${e.actor_name}` : ''} · ${new Date(e.occurred_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
+        })))
+    }).catch(() => {})
+    return () => { live = false }
   }, [params.id])
 
   useEffect(() => {
@@ -1407,6 +1432,7 @@ export default function ViewItineraryPage() {
 
             {tab === 'itinerary' && (
               <div className="space-y-4">
+        <ItineraryMap days={days} cities={mapCities} taps={mapTaps} />
         {/* DAY CONTROLS */}
         <div className="flex flex-wrap justify-between items-center gap-2">
           <div>
