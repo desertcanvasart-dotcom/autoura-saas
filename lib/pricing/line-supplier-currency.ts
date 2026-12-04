@@ -48,23 +48,33 @@ export function supplierCurrencyFields(
 
 type Line = Record<string, unknown>
 
+/** A line's rate row: its pin, else the row it was priced from without one (a transport vehicle). */
+export type CurrencySources = Map<Line, { table: string; id: string }>
+
+function sourceOf(l: Line, sources?: CurrencySources): { table: string; id: string } | null {
+  if (typeof l.rate_table === 'string' && typeof l.rate_id === 'string') return { table: l.rate_table, id: l.rate_id }
+  return sources?.get(l) ?? null
+}
+
 /**
  * Add the supplier-currency fields to every saved line that names its rate
- * row (rate_table + rate_id). Reads each table's rate_currency for those rows
- * (this company only) and the company's exchange rates once. In place.
+ * row (rate_table + rate_id), or whose row `sources` gives — a transport
+ * vehicle, priced from a row it is never pinned to (rate-pin currencySource).
+ * Reads each table's rate_currency for those rows (this company only) and the
+ * company's exchange rates once. In place.
  */
 export async function recordSupplierCurrency(
   db: SupabaseClient,
   tenantId: string,
   tripCurrency: string,
   lines: Line[],
+  sources?: CurrencySources,
 ): Promise<void> {
   const byTable = new Map<string, Set<string>>()
   for (const l of lines) {
-    const table = typeof l.rate_table === 'string' ? l.rate_table : null
-    const id = typeof l.rate_id === 'string' ? l.rate_id : null
-    if (!table || !id || !(table in RATE_MONETARY_COLUMNS)) continue
-    byTable.set(table, (byTable.get(table) ?? new Set()).add(id))
+    const src = sourceOf(l, sources)
+    if (!src || !(src.table in RATE_MONETARY_COLUMNS)) continue
+    byTable.set(src.table, (byTable.get(src.table) ?? new Set()).add(src.id))
   }
   if (byTable.size === 0) return
 
@@ -86,7 +96,8 @@ export async function recordSupplierCurrency(
     return factorOf.get(cur) ?? null
   }
   for (const l of lines) {
-    const cur = currencyOf.get(`${l.rate_table}:${l.rate_id}`)
+    const src = sourceOf(l, sources)
+    const cur = src ? currencyOf.get(`${src.table}:${src.id}`) : undefined
     if (!cur) continue
     const fields = supplierCurrencyFields(l.unit_cost, cur, tripCurrency, factor(cur.trim().toUpperCase()))
     if (fields) Object.assign(l, fields)
