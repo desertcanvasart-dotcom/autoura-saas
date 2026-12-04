@@ -19,6 +19,8 @@
 --     from it. sent_parts — what the latest send carried.
 -- ============================================================================
 
+BEGIN;
+
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS customer_page JSONB;
 
 COMMENT ON COLUMN tenants.customer_page IS
@@ -89,3 +91,5 @@ COMMENT ON TABLE quote_links IS
   'Public links to a quote''s branded web page. Token-gated via /q/[token] '
   '(service role, allowlist projection) — never readable with the anon key. '
   'One live link per quote; revocation keeps the row, kills the link.';
+
+COMMIT;

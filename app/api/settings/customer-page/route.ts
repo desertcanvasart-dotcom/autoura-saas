@@ -20,7 +20,7 @@ export async function GET() {
   if (denied) return denied
 
   const admin = createAdminClient()
-  const { data } = await admin.from('tenants').select('customer_page' as never).eq('id', auth.tenant_id!).maybeSingle()
+  const { data } = await admin.from('tenants').select('customer_page').eq('id', auth.tenant_id!).maybeSingle()
   const look = await loadCustomerLook(admin as never, auth.tenant_id!)
   return NextResponse.json({
     success: true,
@@ -49,7 +49,7 @@ export async function PUT(request: NextRequest) {
   const value = Object.keys(parsed.data).length ? parsed.data : null
   const { error } = await createAdminClient()
     .from('tenants')
-    .update({ customer_page: value } as never)
+    .update({ customer_page: value as never })
     .eq('id', auth.tenant_id!)
   if (error) return NextResponse.json({ success: false, error: 'Could not save the look' }, { status: 500 })
   return NextResponse.json({ success: true })
