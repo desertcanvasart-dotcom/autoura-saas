@@ -46,7 +46,7 @@ export function tripFacts(days: StoryDay[], services: StoryService[]): TourFacts
     return {
       day: d.dayNumber,
       title: clean(d.title) || null,
-      city: clean(d.city) || null,
+      city: dayPlace(d, own),
       overnight: !!clean(d.overnightCity) && !d.isDeparture && !last,
       meals: { breakfast: false, lunch: d.lunchIncluded, dinner: d.dinnerIncluded },
       sights,
@@ -79,6 +79,17 @@ export function tripFacts(days: StoryDay[], services: StoryService[]): TourFacts
     price: { status: 'on_request', currency: 'USD', tierLabel: null, fromPrice: null, bands: [], indicative: [] },
     publishable: { ok: true, reasons: [] },
   }
+}
+
+/** Where a day is: its city, or "Aswan to Cairo" on a day with a flight, so
+ *  a morning visit before the flight is not written as being in the city
+ *  the day ends in (live draft, Q-2026-0025 day 7). */
+function dayPlace(d: StoryDay, own: StoryService[]): string | null {
+  const from = clean(d.flightFrom), to = clean(d.flightTo)
+  if (from && to) return `${from} to ${to}`
+  const flight = own.find(s => (s.type.toLowerCase() === 'flight' || s.kind === 'flights') && /\S+ to \S+/i.test(s.name))
+  if (flight) return clean(flight.name)
+  return clean(d.city) || null
 }
 
 /** What the engine is asked for, by the trip's length (§4's table). */
