@@ -105,10 +105,23 @@ Prices, inclusions and fees are never written by the AI. They come from the reco
 
 A and D can run side by side. B needs A. C can start after A.
 
-## 7. Still open
+## 7. Answered (2026-12-04)
 
-1. **Domain spelling:** `trips.travel2egypt.org`?
-2. **B2B partners:** a version with no price and no Travel2Egypt contacts, for a partner to show its own customers (what the Hostinger page was). Now, or later?
-3. **Who approves the writing:** any staff, or only admins?
-4. **When guide and driver appear:** 3 days before? Recommended 3.
-5. **How long after the trip the page stays open:** 30 days? Recommended 30.
+1. **Address:** `trips.travel2egypt.org`.
+2. **B2B partners:** B2C first. The B2B version is built with it if small: when creating the link the sender picks "without price", which hides the price, Accept and payment parts and keeps the design, days and chat. Showing the partner's own logo and colours instead of Travel2Egypt's is bigger and comes later.
+3. **Who approves the writing:** the person who sends the quote.
+4. **Guide and driver:** shown the moment operations adds them as resources on the booking. No waiting period.
+5. **After the trip:** the page stays open 30 days after the last day, then shows the closed page (§8).
+
+## 8. Crawling and indexing
+
+These pages carry a customer's name, dates and price. None may ever appear in a search engine, and none may send error signals that count against the company's own site.
+
+1. **Every response on a customer page says `noindex, nofollow`** in an `X-Robots-Tag` header and in the page's meta tag. robots.txt does **not** block these paths: a search engine that may not fetch a page never sees its noindex, and can still list the bare address if a link leaks.
+2. **The bare address** (`trips.travel2egypt.org/`) and any path that is not a customer page redirect permanently (301) to the company's site. No empty home page, no 404 to find.
+3. **An expired or closed link** shows a short page ("This trip page has ended. Contact us") and answers **410 Gone**, so it is dropped quickly.
+4. **Only customer paths are served** on the trip address: the page, its PDF and its chat. Login, dashboard and the rest of the app get the redirect, so no app page ever appears under the company's name.
+5. **No link from the public site** and no entry in any sitemap.
+6. **Link previews** (WhatsApp, email) show the trip name, company and photo. They never show the price or the customer's full name.
+7. **`Referrer-Policy: no-referrer`** on customer pages, so map tiles, images and other outside services never receive the page address.
+8. The same rules apply now to the existing `/q`, `/share` and `/portal` pages on getautoura.net. Before this, `/share` and `/portal` had no noindex and relied on the robots.txt block only.

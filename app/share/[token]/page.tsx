@@ -44,6 +44,8 @@ import type { RoadTimeRow } from '@/lib/maps/road-times'
 //     allowlist projection with tests proving the cost base cannot survive it.
 
 export const dynamic = 'force-dynamic'
+// Private link: never in a search engine (lib/seo/token-links.js sends the header too).
+export const metadata = { robots: { index: false, follow: false } }
 
 function admin() {
   return createClient(
