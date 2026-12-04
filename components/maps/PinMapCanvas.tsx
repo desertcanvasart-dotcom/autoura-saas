@@ -7,7 +7,7 @@ import 'leaflet/dist/leaflet.css'
 import { useEffect } from 'react'
 import { MapContainer, TileLayer, CircleMarker, useMap, useMapEvents } from 'react-leaflet'
 import type { Position } from '@/lib/maps/position'
-import type { TileSource } from '@/lib/maps/tiles'
+import { TILE_REFERRER_POLICY, type TileSource } from '@/lib/maps/tiles'
 
 function ClickToPin({ onPick }: { onPick: (p: Position) => void }) {
   useMapEvents({ click: e => onPick({ lat: e.latlng.lat, lng: e.latlng.lng }) })
@@ -35,7 +35,7 @@ export default function PinMapCanvas({ at, fallback, tiles, onPick, height = 260
   return (
     <div style={{ height }} className="relative z-0 rounded-lg overflow-hidden border border-gray-200">
       <MapContainer center={[centre.lat, centre.lng]} zoom={at ? 15 : fallback ? 12 : 5} style={{ height: '100%', width: '100%', cursor: 'crosshair' }}>
-        <TileLayer url={tiles.url} attribution={tiles.attribution} />
+        <TileLayer url={tiles.url} attribution={tiles.attribution} referrerPolicy={TILE_REFERRER_POLICY} />
         <ClickToPin onPick={onPick} />
         <Follow at={at} />
         {at && <CircleMarker center={[at.lat, at.lng]} radius={8} pathOptions={{ color: '#fff', weight: 2, fillColor: '#DC2626', fillOpacity: 1 }} />}
