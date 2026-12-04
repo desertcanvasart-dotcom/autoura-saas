@@ -516,6 +516,7 @@ export function groupVehicleRowsToTiers(
         // The vehicle's own row: a line priced from it by its row id (the AI
         // parser's) is found again when a save re-reads the rates.
         row_id: r.id,
+        row_table: 'transportation_rates',
         name: `${vlabel} (${capMin}-${capMax} pax) — ${label}`,
         rateEur: rate,
         rateNonEur: toNum(r.base_rate_non_eur) || rate,
@@ -570,6 +571,7 @@ export function packageVehicleTiers(
       options.push({
         id: `${r.id}__${t.key}`,
         row_id: r.id,
+        row_table: 'b2b_transport_packages',
         // They live in Tours → Transport Packages, not in Rates → Transportation,
         // so the name says where to find them.
         name: `${t.vlabel} (${t.capMin}-${t.capMax} pax) — Transport package: ${r.package_name} (${r.origin_city}→${r.destination_city}, ${r.duration_days}d)`,
