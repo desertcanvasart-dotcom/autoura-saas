@@ -10,7 +10,7 @@ import 'leaflet/dist/leaflet.css'
 import { MapContainer, TileLayer, Polyline, CircleMarker, Tooltip, Popup } from 'react-leaflet'
 import type { RouteStop, RouteSegment } from '@/lib/maps/route'
 import { daysLabel } from '@/lib/maps/route'
-import type { TileSource } from '@/lib/maps/tiles'
+import { TILE_REFERRER_POLICY, type TileSource } from '@/lib/maps/tiles'
 
 export interface MapTap { lat: number; lng: number; label: string }
 
@@ -32,7 +32,7 @@ export default function ItineraryMapCanvas({ stops, segments, taps, tiles, heigh
         style={{ height: '100%', width: '100%' }}
         scrollWheelZoom={false}
       >
-        <TileLayer url={tiles.url} attribution={tiles.attribution} />
+        <TileLayer url={tiles.url} attribution={tiles.attribution} referrerPolicy={TILE_REFERRER_POLICY} />
         {segments.map((seg, i) => (
           <Polyline key={i} positions={seg.points}
             pathOptions={{ color: seg.cruise ? CRUISE_COLOR : color, weight: 3, opacity: 0.75, dashArray: seg.cruise ? '8 6' : undefined }} />
