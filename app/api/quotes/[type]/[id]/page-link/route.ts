@@ -1,0 +1,85 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createAdminClient, requireAuth } from '@/lib/supabase-server'
+import { gateRole } from '@/lib/api-role-gate'
+import { appRedirectBase } from '@/lib/oauth-config'
+import { ensureQuoteLink, priceFingerprint, quotePageUrl, QUOTE_LINK_COLUMNS, type QuoteLinkRow } from '@/lib/quotes/quote-link'
+
+/**
+ * The quote's web page link, for its staff page (migration 498).
+ *   GET  — the latest link and what the customer did with it (views,
+ *          accepted, "not for me"). Row security: this company's links only.
+ *   POST — "Copy link": the live link, or a new one when there is none or
+ *          the price changed since. Sends nothing.
+ * Client (B2C) quotes only (owner decision 1).
+ */
+
+type Params = { params: Promise<{ type: string; id: string }> }
+
+function shape(link: QuoteLinkRow | null, base: string) {
+  if (!link) return null
+  return {
+    url: quotePageUrl(base, link.token),
+    created_at: link.created_at,
+    expires_at: link.expires_at,
+    revoked: !!link.revoked_at,
+    view_count: link.view_count,
+    first_viewed_at: link.first_viewed_at,
+    last_viewed_at: link.last_viewed_at,
+    accepted_at: link.accepted_at,
+    accepted_name: link.accepted_name,
+    declined_at: link.declined_at,
+    decline_reason: link.decline_reason,
+  }
+}
+
+export async function GET(request: NextRequest, { params }: Params) {
+  const { type, id } = await params
+  if (type !== 'b2c') return NextResponse.json({ success: true, link: null })
+  // Any member may read it (viewers included): row security limits it to the company.
+  const { supabase, tenant_id } = await requireAuth()
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+
+  const { data, error } = await supabase
+    .from('quote_links')
+    .select(QUOTE_LINK_COLUMNS)
+    .eq('quote_id', id)
+    .eq('tenant_id', tenant_id)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (error) return NextResponse.json({ success: false, error: 'Could not read the quote page link' }, { status: 500 })
+  const base = appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url)
+  return NextResponse.json({ success: true, link: shape(data as QuoteLinkRow | null, base) })
+}
+
+export async function POST(request: NextRequest, { params }: Params) {
+  const { type, id } = await params
+  if (type !== 'b2c') {
+    return NextResponse.json({ success: false, error: 'The quote web page is for client quotes only.' }, { status: 400 })
+  }
+  const gate = await gateRole('staff')
+  if (gate) return gate
+  const { user, tenant_id } = await requireAuth()
+  if (!user || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+
+  const admin = createAdminClient()
+  const { data: quote } = await admin
+    .from('b2c_quotes')
+    .select('id, selling_price, price_per_person, currency, num_travelers, tier, valid_until')
+    .eq('id', id)
+    .eq('tenant_id', tenant_id)
+    .maybeSingle()
+  if (!quote) return NextResponse.json({ success: false, error: 'Quote not found' }, { status: 404 })
+
+  const made = await ensureQuoteLink(admin as never, {
+    tenantId: tenant_id,
+    quoteId: id,
+    fingerprint: priceFingerprint(quote as Record<string, unknown>),
+    validUntil: (quote as { valid_until: string | null }).valid_until,
+    createdBy: user.id,
+    fresh: false,
+  })
+  if (!made.ok) return NextResponse.json({ success: false, error: 'The link could not be made' }, { status: 500 })
+  const base = appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url)
+  return NextResponse.json({ success: true, link: shape(made.link, base) })
+}

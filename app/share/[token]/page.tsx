@@ -17,6 +17,9 @@ import { overnightProperty } from '@/lib/itineraries/overnight-property'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { sharePriceDecision } from '@/lib/itineraries/share-approval'
 import { recordEvent, viewIsNewVisit } from '@/lib/events/record'
+import { loadCustomerLook } from '@/lib/customer-page/load-look'
+import type { CustomerLook } from '@/lib/customer-page/look'
+import CustomerFrame, { customerStyles as cs } from '@/components/customer-page/CustomerFrame'
 import ReportProblem from './ReportProblem'
 import TripChat from './TripChat'
 import ItineraryMap from '@/components/ItineraryMap'
@@ -60,7 +63,7 @@ interface Operator {
   timeZone: string
 }
 
-async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; operator: Operator; team: ClientTeamMember[]; events: ClientTripEvent[]; messages: ClientTripMessage[]; mapCities: MapCity[] } | null> {
+async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary: ClientItinerary; operator: Operator; team: ClientTeamMember[]; events: ClientTripEvent[]; messages: ClientTripMessage[]; mapCities: MapCity[] } | null> {
   if (!isValidShareToken(token)) return null
   const supabase = admin()
 
@@ -221,9 +224,13 @@ async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; o
     if (line) roadLines.set(drive.day_number, line)
   }
 
-  const brandHex = /^#[0-9a-fA-F]{6}$/.test(tenant?.primary_color || '') ? tenant!.primary_color! : '#647C47'
+  // The company's website look (Settings → Customer pages, migration 498):
+  // the same frame, colours and typefaces as its quote page.
+  const look = await loadCustomerLook(supabase as never, share.tenant_id)
+  const brandHex = look.palette.primary
 
   return {
+    look,
     // The property name is resolved HERE, from lines that stay in this
     // function: only the name is handed to the projection.
     itinerary: toClientItinerary(
@@ -283,7 +290,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   const data = await loadShare(token)
   if (!data) notFound()
 
-  const { itinerary: it, operator: op, team, events, messages, mapCities } = data
+  const { look, itinerary: it, operator: op, team, events, messages, mapCities } = data
   const EVENT_LABEL: Record<ClientTripEvent['kind'], string> = {
     departed: 'Departed', en_route: 'En route', arrived: 'Arrived',
     picked_up: 'Picked up', dropped_off: 'Dropped off',
@@ -318,27 +325,24 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   const travellers = it.numAdults + it.numChildren
 
   return (
-    <div className="min-h-screen bg-gray-50" style={{ ['--brand' as string]: op.brandHex }}>
-      {/* Header */}
-      <header className="text-white" style={{ background: op.brandHex }}>
-        <div className="max-w-3xl mx-auto px-5 py-10">
-          {op.logoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- remote tenant logo, size unknown
-            <img src={op.logoUrl} alt={op.name} className="h-12 mb-4 rounded bg-white/90 p-1" />
-          )}
-          <p className="text-sm uppercase tracking-widest opacity-80">{op.name}</p>
-          <h1 className="text-3xl sm:text-4xl font-bold mt-1 text-white">{it.tripName}</h1>
-          <p className="mt-3 text-sm opacity-90">
-            {fmtDate(it.startDate)}{it.endDate ? ` – ${fmtDate(it.endDate)}` : ''}
-            {it.totalDays ? ` · ${it.totalDays} days` : ''}
-            {travellers > 0 ? ` · ${travellers} traveller${travellers === 1 ? '' : 's'}` : ''}
-            {it.tier ? ` · ${it.tier}` : ''}
-          </p>
+    <CustomerFrame look={look}>
+      <div style={{ ['--brand' as string]: op.brandHex }}>
+      {/* Header, in the company's website look */}
+      <section className={cs.hero} style={{ paddingBottom: 24 }}>
+        <div className={cs.narrow}>
+          <p className={cs.eyebrow}>Your itinerary{it.code ? ` · ${it.code}` : ''}</p>
+          <h1 className={cs.display}>{it.tripName}</h1>
+          <div className={cs.facts}>
+            {it.startDate && <span className={cs.fact}>Dates<strong>{fmtDate(it.startDate)}{it.endDate ? ` – ${fmtDate(it.endDate)}` : ''}</strong></span>}
+            {it.totalDays ? <span className={cs.fact}>Length<strong>{it.totalDays} days</strong></span> : null}
+            {travellers > 0 && <span className={cs.fact}>Travellers<strong>{travellers}</strong></span>}
+            {it.tier && <span className={cs.fact}>Service level<strong>{it.tier.charAt(0).toUpperCase() + it.tier.slice(1)}</strong></span>}
+          </div>
         </div>
-      </header>
+      </section>
 
       {/* Days */}
-      <main className="max-w-3xl mx-auto px-5 py-8">
+      <div className="max-w-3xl mx-auto px-5 pb-12">
         <div className="mb-6">
           <ItineraryMap
             defaultExpanded
@@ -524,26 +528,12 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
 
         {/* Report a problem — lands as an urgent task in the operator's app */}
         <ReportProblem token={token} brandHex={op.brandHex} />
-      </main>
 
-      {/* Operator footer */}
-      <footer className="border-t border-gray-200 bg-white">
-        <div className="max-w-3xl mx-auto px-5 py-6 text-sm text-gray-600">
-          <p className="font-semibold text-gray-900">{op.name}</p>
-          <p className="mt-1 space-x-3">
-            {op.email && <a className="underline" href={`mailto:${op.email}`}>{op.email}</a>}
-            {op.phone && <a className="underline" href={`tel:${op.phone.replace(/\s+/g, '')}`}>{op.phone}</a>}
-            {op.website && (
-              <a className="underline" href={op.website.startsWith('http') ? op.website : `https://${op.website}`} target="_blank" rel="noopener noreferrer">
-                {op.website}
-              </a>
-            )}
-          </p>
-          <p className="mt-3 text-xs text-gray-400">
-            This page always shows the latest version of your itinerary.
-          </p>
-        </div>
-      </footer>
-    </div>
+        <p className="mt-8 text-xs" style={{ opacity: 0.6 }}>
+          This page always shows the latest version of your itinerary.
+        </p>
+      </div>
+      </div>
+    </CustomerFrame>
   )
 }

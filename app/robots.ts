@@ -28,7 +28,7 @@ export const PUBLIC_PATHS = [
 ]
 
 export const PRIVATE_PATHS = [
-  '/api/', '/share/', '/staff/', '/portal/', '/invite/',
+  '/api/', '/share/', '/q/', '/staff/', '/portal/', '/invite/',
   '/dashboard', '/settings', '/super-admin', '/onboarding',
 ]
 

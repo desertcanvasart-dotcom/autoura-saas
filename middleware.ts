@@ -36,6 +36,9 @@ export const SELF_AUTH_API_PREFIXES = [
   // Traveller report endpoint on the share page: same shape — the unrevoked
   // share token in the path IS the auth. The route 404s anything else.
   '/api/share/',
+  // Quote web page endpoints (498): view, accept, decline, PDF — the live
+  // quote_links token in the path IS the auth. The routes 404 anything else.
+  '/api/q/',
   // Customer portal endpoints (C1a): the portal token in the path IS the
   // auth (isValidPortalToken + unrevoked/unexpired booking_portal_links row;
   // mutating routes additionally demand the verified-gate cookie).
@@ -257,6 +260,10 @@ export async function middleware(request: NextRequest) {
     // the page itself 404s any token that does not resolve to an unrevoked
     // share (app/share/[token]/page.tsx, service-role lookup).
     '/share',
+    // The quote web page (498) — same model: token-gated, service-role
+    // lookup, page 404s any token that does not resolve to a live quote_link
+    // (app/q/[token]/page.tsx).
+    '/q',
     // Staff tap-link pages — same model: token-gated, service-role lookup,
     // page 404s any token that does not resolve to an active staff_link
     // (app/staff/[token]/page.tsx).

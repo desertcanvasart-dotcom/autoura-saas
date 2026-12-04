@@ -116,7 +116,8 @@ export function approvalExecutors(admin: SupabaseClient, userDb: SupabaseClient,
   return {
     sendQuote(channel, input) {
       const send = channel === 'email' ? sendQuoteEmail : sendQuoteWhatsApp
-      return send(admin, { tenantId: actor.tenantId, ...input })
+      // appBase: the quote page link (/q/…) when the send carries the page.
+      return send(admin, { tenantId: actor.tenantId, ...input, appBase, sentBy: actor.userId })
     },
 
     async emailSupplier({ bookingId, lineId, to }) {
