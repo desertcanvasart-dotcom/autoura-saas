@@ -106,7 +106,7 @@ function fakeDb(rows: Record<string, unknown>, counts: Record<string, number> = 
 }
 
 const okRows = {
-  tenants: { name: 'T2E', agents_enabled: true, agent_runs_enabled: true, agent_run_token_cap: 2000000 },
+  tenants: { company_name: 'T2E', agents_enabled: true, agent_runs_enabled: true, agent_run_token_cap: 2000000 },
   tasks: { id: 'task-1', status: 'todo', archived: false, assigned_to: null, assigned_agent_id: 'agent-1', seat_id: null },
   agents: { id: 'agent-1', name: 'Res agent', status: 'active', runs_in_autoura: true, scopes: ['tasks:read', 'tasks:write'], instructions: null, daily_run_limit: 30 },
 }
