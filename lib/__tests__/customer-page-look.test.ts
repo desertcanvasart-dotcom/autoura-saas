@@ -94,4 +94,8 @@ describe('waDigits', () => {
     expect(waDigits('+20 155 177 2258')).toBe('201551772258')
     expect(waDigits('call us')).toBeNull()
   })
+  it('a local number (no country code) gives no link; 00 is international', () => {
+    expect(waDigits('01067417040')).toBeNull()
+    expect(waDigits('0020 155 177 2258')).toBe('201551772258')
+  })
 })

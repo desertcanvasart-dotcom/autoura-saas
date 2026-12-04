@@ -17,6 +17,7 @@ import { overnightProperty } from '@/lib/itineraries/overnight-property'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { sharePriceDecision } from '@/lib/itineraries/share-approval'
 import { recordEvent, viewIsNewVisit } from '@/lib/events/record'
+import { whatsappRecipient } from '@/lib/communication-utils'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import type { CustomerLook } from '@/lib/customer-page/look'
 import CustomerFrame, { customerStyles as cs } from '@/components/customer-page/CustomerFrame'
@@ -61,6 +62,8 @@ interface Operator {
   website: string | null
   /** IANA zone the trip's times are shown in. */
   timeZone: string
+  /** Settings → Organization: completes local numbers (trunk 0) for wa.me / tel:. */
+  operatingCountry: string | null
 }
 
 async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary: ClientItinerary; operator: Operator; team: ClientTeamMember[]; events: ClientTripEvent[]; messages: ClientTripMessage[]; mapCities: MapCity[] } | null> {
@@ -97,7 +100,7 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
     })(),
     supabase
       .from('tenants')
-      .select('company_name, logo_url, primary_color, contact_email, company_phone, company_website, timezone')
+      .select('company_name, logo_url, primary_color, contact_email, company_phone, company_website, timezone, operating_country')
       .eq('id', share.tenant_id)
       .maybeSingle(),
     // CONFIRMED only — a pending assignment is an internal plan, not a promise.
@@ -266,6 +269,7 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
       // The agency's own clock (Settings). This page renders on a UTC server:
       // a 09:00 Cairo check-in showed as "07:00", and "today" was UTC's.
       timeZone: validTimeZone((tenant as { timezone?: string | null } | null)?.timezone) ?? 'UTC',
+      operatingCountry: (tenant as { operating_country?: string | null } | null)?.operating_country ?? null,
     },
   }
 }
@@ -312,7 +316,18 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   const todayStr = dayIn(new Date())
   const withYouToday = (m: ClientTeamMember) =>
     !!m.startDate && m.startDate <= todayStr && (!m.endDate || todayStr <= m.endDate)
-  const waLink = (n: string) => `https://wa.me/${n.replace(/\D/g, '')}`
+  // Guides' and drivers' numbers are often saved locally ("010…"): wa.me needs
+  // the country code, or it opens a chat with nobody. No link when no country
+  // can complete the number (lib/communication-utils whatsappRecipient).
+  const waLink = (n: string) => {
+    const { phone } = whatsappRecipient(n, op.operatingCountry)
+    return phone ? `https://wa.me/${phone}` : null
+  }
+  // A traveller's phone is usually foreign: dial in international form too.
+  const telLink = (n: string) => {
+    const { phone } = whatsappRecipient(n, op.operatingCountry)
+    return `tel:${phone ? '+' + phone : n.replace(/\s+/g, '')}`
+  }
   const TEAM_META: Record<ClientTeamMember['type'], { emoji: string; label: string }> = {
     guide: { emoji: '🧭', label: 'Your guide' },
     vehicle: { emoji: '🚐', label: 'Your driver' },
@@ -489,14 +504,14 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                     </p>
                     {(m.whatsapp || m.phone) && (
                       <p className="mt-2 flex gap-2">
-                        {m.whatsapp && (
-                          <a href={waLink(m.whatsapp)} target="_blank" rel="noopener noreferrer"
+                        {m.whatsapp && waLink(m.whatsapp) && (
+                          <a href={waLink(m.whatsapp)!} target="_blank" rel="noopener noreferrer"
                              className="text-xs px-2.5 py-1 rounded-full text-white font-medium" style={{ background: '#25D366' }}>
                             WhatsApp
                           </a>
                         )}
                         {m.phone && (
-                          <a href={`tel:${m.phone.replace(/\s+/g, '')}`}
+                          <a href={telLink(m.phone)}
                              className="text-xs px-2.5 py-1 rounded-full border border-gray-300 text-gray-700 font-medium">
                             Call
                           </a>
