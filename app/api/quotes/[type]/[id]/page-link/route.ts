@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { gateRole } from '@/lib/api-role-gate'
 import { appRedirectBase } from '@/lib/oauth-config'
+import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { ensureQuoteLink, priceFingerprint, quotePageUrl, QUOTE_LINK_COLUMNS, type QuoteLinkRow } from '@/lib/quotes/quote-link'
 
 /**
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     .limit(1)
     .maybeSingle()
   if (error) return NextResponse.json({ success: false, error: 'Could not read the quote page link' }, { status: 500 })
-  const base = appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url)
+  const base = await customerLinkBaseFor(createAdminClient() as never, tenant_id, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
   return NextResponse.json({ success: true, link: shape(data as QuoteLinkRow | null, base) })
 }
 
@@ -80,6 +81,6 @@ export async function POST(request: NextRequest, { params }: Params) {
     fresh: false,
   })
   if (!made.ok) return NextResponse.json({ success: false, error: 'The link could not be made' }, { status: 500 })
-  const base = appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url)
+  const base = await customerLinkBaseFor(admin as never, tenant_id, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
   return NextResponse.json({ success: true, link: shape(made.link, base) })
 }

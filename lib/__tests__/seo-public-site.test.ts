@@ -217,8 +217,8 @@ describe('migration 419', () => {
 })
 
 describe('crawlers', () => {
-  it('robots names the AI assistants and search engines, and closes the app to all', () => {
-    const r = robots()
+  it('robots names the AI assistants and search engines, and closes the app to all', async () => {
+    const r = await robots()
     const rules = Array.isArray(r.rules) ? r.rules : [r.rules]
     for (const bot of ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Googlebot', 'Bingbot']) {
       expect(AI_AND_SEARCH_CRAWLERS).toContain(bot)

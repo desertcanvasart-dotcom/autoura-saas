@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { isConfirmedSuperAdmin } from '@/lib/super-admin-shared'
 import { toPermissionRole } from '@/lib/roles'
 import { INACTIVE_MEMBER_STATUSES } from '@/lib/member-status'
+import { tripHostRedirect } from '@/lib/customer-page/hosts'
 
 // ============================================
 // API ROUTES THAT SELF-AUTHENTICATE
@@ -178,6 +179,12 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
 }
 
 export async function middleware(request: NextRequest) {
+  // A company's trip address (trips.travel2egypt.org) serves its customer
+  // pages only; everything else goes, permanently, to the company's site
+  // (lib/customer-page/hosts.ts, docs/plans/TRIP-PAGE.md §8).
+  const away = tripHostRedirect(request.headers.get('x-forwarded-host') ?? request.headers.get('host'), request.nextUrl.pathname)
+  if (away) return NextResponse.redirect(away, 301)
+
   let response = NextResponse.next({
     request: {
       headers: request.headers,

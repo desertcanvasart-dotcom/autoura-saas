@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { mintOrReusePassengerLink } from '@/lib/booking-portal'
+import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { roleDenied } from '@/lib/api-role-gate'
 
 export async function POST(
@@ -51,7 +52,7 @@ export async function POST(
       success: true,
       // An absolute link even where NEXT_PUBLIC_APP_URL is unset: a bare
       // "/portal/…" pasted into WhatsApp opened nothing.
-      url: `${process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin}/portal/${minted.token}`,
+      url: `${await customerLinkBaseFor(createAdminClient() as never, tenant_id, process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin)}/portal/${minted.token}`,
       created: minted.created,
     })
   } catch (error) {
