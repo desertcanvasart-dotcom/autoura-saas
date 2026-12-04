@@ -224,7 +224,7 @@ describe('crawlers', () => {
       expect(AI_AND_SEARCH_CRAWLERS).toContain(bot)
     }
     for (const rule of rules) {
-      for (const p of ['/api/', '/share/', '/staff/', '/portal/', '/super-admin']) expect(rule.disallow).toContain(p)
+      for (const p of ['/api/', '/share/', '/q/', '/staff/', '/portal/', '/super-admin']) expect(rule.disallow).toContain(p)
       expect(rule.allow).toContain('/llms.txt')
     }
     expect(PRIVATE_PATHS).not.toContain('/blog')
