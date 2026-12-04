@@ -75,6 +75,8 @@ describe('rules', () => {
     expect(p).toMatch(/never send anything/)
     expect(p).toMatch(/Ask Steigenberger first\.$/)
     expect(systemPrompt({ id: 'a', name: 'X', scopes: [], instructions: null }, 'T2E', 'd')).toMatch(/None\.$/)
+    // Autoura shows each note's author and time; the agent signed its notes too (pilot).
+    expect(systemPrompt({ id: 'a', name: 'X', scopes: [], instructions: null }, 'T2E', 'd')).toMatch(/Never sign notes/)
     expect(clip('abcdef', 3)).toBe('abc… [cut: 3 more characters]')
   })
 

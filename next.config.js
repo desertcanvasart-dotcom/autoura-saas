@@ -61,6 +61,12 @@ const nextConfig = {
         source: '/:path*',
         headers: securityHeaders,
       },
+      {
+        // Settings answers change the moment someone saves; a browser must
+        // never reuse an old copy (AI agents / Seats showed stale lists).
+        source: '/api/settings/:path*',
+        headers: [{ key: 'Cache-Control', value: 'no-store' }],
+      },
     ]
   },
 }

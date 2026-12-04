@@ -978,6 +978,9 @@ export default function TasksPage() {
                               </Link>
                             )}
                           </div>
+                          {task.assigned_agent && (
+                            <AgentRunControl taskId={task.id} status={task.status} needsPerson={task.needs_person} onDone={fetchTasks} />
+                          )}
 
                           {/* Quick Status Change */}
                           {status.value !== 'done' && (
@@ -1324,6 +1327,9 @@ export default function TasksPage() {
                         )}
 
                         <TaskWho task={task} compact />
+                        {task.assigned_agent && (
+                          <AgentRunControl inline taskId={task.id} status={task.status} needsPerson={task.needs_person} onDone={fetchTasks} />
+                        )}
 
                         {linkedConfig && task.linked_id && (
                           <Link
