@@ -54,7 +54,7 @@ export function taskAgent(task: { assigned_agent_id: string | null; assigned_to:
 /** Check, record and key a run. Service-role client; everything filtered by the company. */
 export async function startRun(db: Db, args: { tenantId: string; taskId: string; trigger: RunTrigger; startedBy: string | null; now?: Date }): Promise<StartedRun | Refusal> {
   const now = args.now ?? new Date()
-  const { data: tenant } = await db.from('tenants').select('name, agents_enabled, agent_runs_enabled, agent_run_token_cap').eq('id', args.tenantId).maybeSingle()
+  const { data: tenant } = await db.from('tenants').select('company_name, agents_enabled, agent_runs_enabled, agent_run_token_cap').eq('id', args.tenantId).maybeSingle()
   if (!tenant?.agents_enabled) return refuse(403, 'agents_disabled', 'AI agents are not switched on for this company.')
   if (!tenant.agent_runs_enabled) return refuse(403, 'runs_disabled', 'Running agents in Autoura is switched off for this company.')
 
@@ -112,7 +112,7 @@ export async function startRun(db: Db, args: { tenantId: string; taskId: string;
   if (args.trigger === 'run_now') await db.from('tasks').update({ needs_person: false }).eq('id', task.id).eq('tenant_id', args.tenantId)
 
   return {
-    ok: true, runId: run.id, token: key.token, taskId: task.id, tenantId: args.tenantId, companyName: tenant.name ?? 'the company',
+    ok: true, runId: run.id, token: key.token, taskId: task.id, tenantId: args.tenantId, companyName: tenant.company_name ?? 'the company',
     agent: { id: agent.id, name: agent.name, scopes: scopes.scopes, instructions: agent.instructions ?? null },
   }
 }
