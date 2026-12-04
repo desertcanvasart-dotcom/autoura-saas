@@ -61,7 +61,10 @@ import { byServiceKind } from '@/lib/itineraries/display'
 import { effectiveItineraryTotal, itineraryClientTotal } from '@/lib/itinerary-client-total'
 import { dayBookings, includesFromLines, type DayBooking } from '@/lib/itineraries/day-bookings'
 import { daySavePlan, isSavedDayId, renumberDays } from '@/lib/itineraries/day-save-plan'
-import { hotelRateIdOf, nightFromBooking, tripChecks, tripStays, type CheckDay } from '@/lib/itineraries/trip-checks'
+import { hotelRateIdOf, nightFromBooking, tripChecks, tripStays, type CheckDay, type TripCheck } from '@/lib/itineraries/trip-checks'
+import { dayDrives, longDriveMessage, ticketLine } from '@/lib/maps/day-drives'
+import { formatDriveTime } from '@/lib/maps/road-times'
+import { useRoadTimes } from '@/components/maps/useRoadTimes'
 
 // ============================================
 // TYPES
@@ -95,6 +98,10 @@ interface ItineraryDay {
   attractions: string[]
   services: DayService
   flight_from?: string | null
+  /** Read only here: how the day moves, for the drive check (lib/maps/day-drives). */
+  intercity?: string | null
+  transport_type?: string | null
+  is_cruise_day?: boolean | null
   /** The number the database holds for this day (day-save-plan.ts). */
   saved_number?: number
 }
@@ -232,6 +239,7 @@ export default function ItineraryEditorPage() {
   const [calculating, setCalculating] = useState(false)
   const [itinerary, setItinerary] = useState<Itinerary | null>(null)
   const [days, setDays] = useState<ItineraryDay[]>([])
+  const roadRows = useRoadTimes()
   const { cities: destinationCities } = useDestinationCities()
   // Saved days removed since the last save: the save deletes them.
   const [removedDayIds, setRemovedDayIds] = useState<string[]>([])
@@ -358,6 +366,9 @@ export default function ItineraryEditorPage() {
           tips: true
         },
         flight_from: day.flight_from,
+        intercity: day.intercity,
+        transport_type: day.transport_type,
+        is_cruise_day: day.is_cruise_day,
         saved_number: day.day_number,
       }))
 
@@ -971,7 +982,16 @@ export default function ItineraryEditorPage() {
   }))
   const sellsHotels = !['tours-only', 'day-trips', 'cruise-package', 'shore-excursions'].includes(itinerary?.package_type ?? '')
   const stays = tripStays(checkDays, lineCities)
-  const checks = tripChecks(checkDays, lineCities, { sellsHotels })
+  // A long day on the road (lib/maps/day-drives), with what disagrees.
+  const drives = dayDrives(days.map(d => ({
+    day_number: d.day_number, city: d.city, overnight_city: nightOf(d),
+    intercity: d.intercity, transport_type: d.transport_type, is_cruise_day: d.is_cruise_day,
+    ticket: services.some(sv => sv.itinerary_day_id === d.id && !sv.isDeleted && ticketLine(sv.service_type)),
+  })), roadRows)
+  const driveOf = (dayNumber: number) => drives.find(d => d.day_number === dayNumber)
+  const longDrives: TripCheck[] = drives.filter(d => d.long).map(d => ({ day_number: d.day_number, kind: 'long-drive', message: longDriveMessage(d) }))
+  const checks = [...tripChecks(checkDays, lineCities, { sellsHotels }), ...longDrives]
+    .sort((a, b) => a.day_number - b.day_number)
   const checksOf = (dayNumber: number) => checks.filter(c => c.day_number === dayNumber)
 
   const totalServicesCost = services
@@ -1258,8 +1278,9 @@ export default function ItineraryEditorPage() {
 
           {/* Where each night is slept, from the booked hotels; and what
               disagrees (lib/itineraries/trip-checks). */}
-          {stays.length > 0 && (
+          {(stays.length > 0 || checks.length > 0) && (
             <div className="bg-white rounded-xl mb-3 shadow-sm border border-gray-200 p-4">
+              {stays.length > 0 && <>
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Stays</p>
               <div className="flex flex-wrap gap-2">
                 {stays.map(st => (
@@ -1276,8 +1297,9 @@ export default function ItineraryEditorPage() {
                   </span>
                 ))}
               </div>
+              </>}
               {checks.length > 0 && (
-                <div className="mt-3 pt-3 border-t border-gray-100">
+                <div className={stays.length > 0 ? 'mt-3 pt-3 border-t border-gray-100' : ''}>
                   <p className="text-xs font-semibold text-amber-800 mb-1">Check before sending</p>
                   <ul className="space-y-0.5">
                     {checks.map(c => (
@@ -1325,6 +1347,16 @@ export default function ItineraryEditorPage() {
                     </span>
                     {day.flight_from && <span className="flex items-center gap-1"><Plane size={12} /> from {day.flight_from}</span>}
                     {nightOf(day) && <span className="flex items-center gap-1"><Moon size={12} /> {nightOf(day)}</span>}
+                    {(() => {
+                      const drive = driveOf(day.day_number)
+                      if (!drive) return null
+                      const route = drive.kind === 'day-trip' ? `${drive.from} ↔ ${drive.to}, there and back` : drive.legs.map(l => l.from).concat(drive.to).join(' → ')
+                      return (
+                        <span className={`flex items-center gap-1 ${drive.long ? 'text-amber-700' : ''}`} title={`${route}${drive.estimate ? ' (rough estimate)' : ''}. Settings → Road times.`}>
+                          <Car size={12} /> {formatDriveTime(drive.minutes)} by road
+                        </span>
+                      )
+                    })()}
                     {checksOf(day.day_number).length > 0 && (
                       <span className="flex items-center gap-1 text-amber-700"><AlertTriangle size={12} /> Check</span>
                     )}

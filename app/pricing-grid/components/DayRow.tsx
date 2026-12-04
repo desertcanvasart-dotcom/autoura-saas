@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { BookmarkPlus, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, BookmarkPlus, Car, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
 import type { GridDay, GridConfig, AllRates, SlotValue, DayCalc, SelectedItem, DayType, Intercity, SlotDefinition } from '../types'
 import { GROUP_SLOTS, PP_SLOTS, DAY_TYPES, DAY_TYPE_LABELS, DEFAULT_DAY_TYPE, DAY_TYPE_DEFAULTS } from '../types'
 import { calculateDay, convertAmount } from '../lib/calculator'
@@ -11,6 +11,8 @@ import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { getCurrencySymbol } from '@/lib/currency'
 import { optionCities } from '../lib/option-filters'
+import { longDriveMessage, type DayDrive } from '@/lib/maps/day-drives'
+import { formatDriveTime } from '@/lib/maps/road-times'
 
 /** A day block on a day: laid on it, suggested for it, or none fitting. */
 export interface BlockNote {
@@ -48,6 +50,8 @@ interface DayRowProps {
   rewriting?: boolean
   /** The library entries the day's text was written from. */
   writtenFrom?: WrittenSource[]
+  /** The day's time on the road (lib/maps/day-drives), when it has any. */
+  drive?: DayDrive
 }
 
 /** A Content Library entry a day's text was written from. */
@@ -58,7 +62,7 @@ export interface LibraryGap { dayNumber: number; kind: string; name: string }
 /** Services offered "Apply to all days" — a daily item, not a one-off. */
 const APPLY_TO_ALL_SLOTS = new Set(['water'])
 
-export default function DayRow({ day, allDays, config, rates, onToggleExpand, onUpdateSlot, onUpdateDay, onRemoveDay, onApplyToAllDays, blocks, onApplyBlock, blockNote, onDismissBlockNote, onSaveAsBlock, onRewriteDescription, rewriting, writtenFrom }: DayRowProps) {
+export default function DayRow({ day, allDays, config, rates, onToggleExpand, onUpdateSlot, onUpdateDay, onRemoveDay, onApplyToAllDays, blocks, onApplyBlock, blockNote, onDismissBlockNote, onSaveAsBlock, onRewriteDescription, rewriting, writtenFrom, drive }: DayRowProps) {
   const calc: DayCalc = calculateDay(day, config)
   const cv = (n: number) => convertAmount(n, config.exchangeRate)
   // The app's own symbols for all 12 currencies (it knew three).
@@ -362,7 +366,19 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
               aria-label="City"
               className="text-xs text-gray-500 bg-transparent border-none focus:outline-none focus:ring-1 focus:ring-blue-300 rounded px-1 w-28"
             />
+            {drive && (
+              <span
+                className={`flex items-center gap-1 text-xs ${drive.long ? 'text-amber-700 font-medium' : 'text-gray-500'}`}
+                title={drive.long ? longDriveMessage(drive) : `${drive.kind === 'day-trip' ? `${drive.from} ↔ ${drive.to}, there and back` : drive.legs.map(l => l.from).concat(drive.to).join(' → ')}${drive.estimate ? ' (rough estimate)' : ''}`}
+              >
+                {drive.long ? <AlertTriangle className="w-3 h-3" /> : <Car className="w-3 h-3" />}
+                {formatDriveTime(drive.minutes)} by road
+              </span>
+            )}
           </div>
+          {drive?.long && day.isExpanded && (
+            <p className="mt-1 text-xs text-amber-700">{longDriveMessage(drive)}</p>
+          )}
           {/* Collapsed: what the day has, at a glance */}
           {!day.isExpanded && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1">

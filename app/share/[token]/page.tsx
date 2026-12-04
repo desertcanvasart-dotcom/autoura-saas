@@ -24,6 +24,8 @@ import ReportProblem from './ReportProblem'
 import TripChat from './TripChat'
 import ItineraryMap from '@/components/ItineraryMap'
 import type { MapCity } from '@/lib/maps/route'
+import { dayDrives, documentDriveLine, ticketLine, type DriveDay } from '@/lib/maps/day-drives'
+import type { RoadTimeRow } from '@/lib/maps/road-times'
 
 // ============================================
 // THE SHAREABLE ITINERARY PAGE — public, token-gated
@@ -204,6 +206,24 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
     approvedGaps: (share as { incomplete_approved_gaps?: unknown }).incomplete_approved_gaps,
   })
 
+  // "About 3h30 by road from Luxor" on the days that drive (lib/maps/day-drives),
+  // with the company's own road times where it keeps them (migration 497).
+  const { data: roadRows } = await supabase
+    .from('road_times').select('city_a, city_b, km, minutes').eq('tenant_id', share.tenant_id)
+  // A flight day often says so only in its flight line: which days have one.
+  // Explicit columns: these rows carry costs, which never reach this page.
+  const dayIds = (days ?? []).map(d => d.id)
+  const { data: ticketRows } = dayIds.length
+    ? await supabase.from('itinerary_services').select('itinerary_day_id, service_type').in('itinerary_day_id', dayIds)
+    : { data: [] as Array<{ itinerary_day_id: string; service_type: string }> }
+  const ticketDays = new Set((ticketRows ?? []).filter(r => ticketLine(r.service_type)).map(r => r.itinerary_day_id))
+  const roadLines = new Map<number, string>()
+  const driveDays = (days ?? []).map(d => ({ ...d, ticket: ticketDays.has(d.id) })) as DriveDay[]
+  for (const drive of dayDrives(driveDays, (roadRows ?? []) as RoadTimeRow[])) {
+    const line = documentDriveLine(drive)
+    if (line) roadLines.set(drive.day_number, line)
+  }
+
   // The company's website look (Settings → Customer pages, migration 498):
   // the same frame, colours and typefaces as its quote page.
   const look = await loadCustomerLook(supabase as never, share.tenant_id)
@@ -221,6 +241,7 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
         ...d,
         overnight_property:
           overnightProperty((stayLines ?? []).filter(l => l.itinerary_day_id === d.id))?.name ?? null,
+        road_line: roadLines.get(d.day_number) ?? null,
       }))
     ),
     mapCities: (cityRows ?? []) as MapCity[],
@@ -358,6 +379,9 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
               </div>
 
               <div className="px-5 pb-4 pt-3 sm:pl-[68px]">
+                {day.roadLine && (
+                  <p className="mb-2 text-xs text-gray-500">{day.roadLine}</p>
+                )}
                 {day.description && (
                   <p className="text-sm text-gray-700 whitespace-pre-line">{day.description}</p>
                 )}

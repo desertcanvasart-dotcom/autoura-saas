@@ -38,6 +38,10 @@ import { readbackDays, readbackText } from './lib/readback'
 import { nightTextMismatches, fixNightText, mismatchLine, type NightProperty } from '@/lib/pricing/night-text'
 import { isStructuredItinerary, parseStructuredItinerary, readStructuredHeader, itineraryTemplate, namesList } from './lib/structured-itinerary'
 import type { LibraryGap, WrittenSource } from './components/DayRow'
+import { resolveComponents } from './lib/grid-completeness'
+import { overnightCitiesFor } from '@/lib/itineraries/grid-overnight'
+import { dayDrives } from '@/lib/maps/day-drives'
+import { useRoadTimes } from '@/components/maps/useRoadTimes'
 
 // ============================================
 // LOCAL STORAGE PERSISTENCE
@@ -559,6 +563,33 @@ function PricingGridContent() {
   // night: the PDF and the share page print both, so the quote contradicts
   // itself. Said here, with the priced name one click away.
   const nightMismatches = useMemo(() => nightTextMismatches(days, nightProperties), [days, nightProperties])
+
+  // Each day's time on the road (lib/maps/day-drives): a chip on the day, and
+  // a warning on a long one — the AI generator's trips land here. The night is
+  // where the picked hotel is (lib/itineraries/grid-overnight), so a day trip
+  // to a hotel picked back in the stay city reads as out and back.
+  const roadRows = useRoadTimes()
+  const drives = useMemo(() => {
+    const nights = overnightCitiesFor(days, {
+      hotelCity: new Map((rates?.accommodation ?? []).map(r => [r.id, r.city ?? null])),
+      cruiseShip: new Map((rates?.cruise ?? []).map(r => [r.id, r.name ?? null])),
+    })
+    const picked = (d: GridDay, slotId: string) => (d.slots?.find(s => s.slotId === slotId)?.selectedItems?.length ?? 0) > 0
+    return dayDrives(days.map(d => ({
+      day_number: d.dayNumber,
+      city: d.city,
+      // Until a hotel is picked, a new city reads as a move, not a day trip
+      // back to last night's city: an unpriced Cairo → Luxor day is a drive
+      // there, not 15 hours out and back.
+      overnight_city: resolveComponents(d).overnight && !picked(d, 'accommodation') && !picked(d, 'cruise')
+        ? d.city || null
+        : nights.get(d.dayNumber) ?? null,
+      intercity: resolveComponents(d).intercity,
+      // A flight, train or sleeper ticket moves the party, not the road.
+      transport_type: picked(d, 'flights') ? 'flight' : null,
+      is_cruise_day: d.dayType === 'cruise' || picked(d, 'cruise'),
+    })), roadRows)
+  }, [days, rates, roadRows])
   const fixNightNames = (dayNumbers?: number[]) => setDays(prev => fixNightText(prev, nightProperties, dayNumbers))
   const writeDescriptions = async (mode: 'fill' | 'rewrite', dayNumbers?: number[]) => {
     if (writing !== null || days.length === 0) return
@@ -1386,6 +1417,7 @@ function PricingGridContent() {
                 onRewriteDescription={() => rewriteDay(day)}
                 rewriting={writing === day.dayNumber || writing === 'all'}
                 writtenFrom={writtenFrom[day.dayNumber]}
+                drive={drives.find(dr => dr.day_number === day.dayNumber)}
               />
             ))}
           </div>
