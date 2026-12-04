@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { toApprovedGaps } from '@/lib/itineraries/share-approval'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { allowsIncomplete, describeGaps } from '@/lib/pricing/quote-completeness'
-import { requireAuth } from '@/lib/supabase-server'
+import { createAdminClient, requireAuth } from '@/lib/supabase-server'
+import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { checkAmountDeliverable } from '@/lib/pricing-guards'
 import { generateShareToken } from '@/lib/itinerary-share'
 import { appRedirectBase } from '@/lib/oauth-config'
@@ -146,7 +147,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // Absolute URL off the configured app origin — request.url is the container
   // address on Railway (the OAuth-callback lesson).
-  const base = appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url)
+  // The company's trip address when it has one (lib/customer-page/hosts.ts).
+  const base = await customerLinkBaseFor(createAdminClient() as never, tenant_id!, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
   return NextResponse.json({
     success: true,
     token,
@@ -190,6 +192,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     .is('revoked_at', null)
     .maybeSingle()
   if (!data?.token) return NextResponse.json({ success: true, url: null })
-  const base = appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url)
+  const base = await customerLinkBaseFor(createAdminClient() as never, auth.tenant_id!, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
   return NextResponse.json({ success: true, token: data.token, url: new URL(`/share/${data.token}`, base).toString() })
 }

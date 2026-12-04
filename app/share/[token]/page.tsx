@@ -2,6 +2,7 @@ import { effectiveItineraryTotal, totalWithBookingExtras } from '@/lib/itinerary
 import { formatMoney } from '@/lib/currency-totals'
 import { createClient } from '@supabase/supabase-js'
 import { notFound } from 'next/navigation'
+import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import {
   isValidShareToken,
   toClientItinerary,
@@ -78,6 +79,8 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
     .eq('token', token)
     .maybeSingle()
   if (!share || share.revoked_at) return null
+  // On a company's trip address, only its own pages (lib/customer-page/hosts.ts).
+  if (!(await pageAllowedHere(supabase as never, share.tenant_id))) return null
 
   const [
     { data: itinerary }, { data: days }, { data: stayLines }, { data: tenant }, { data: resources },
