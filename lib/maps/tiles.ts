@@ -9,6 +9,17 @@
 
 export interface TileSource { url: string; attribution: string }
 
+/**
+ * What each map picture tells the tile service about the page asking for it:
+ * the site's address only (https://trips.travel2egypt.org/), never the full
+ * link. Stadia checks this against the account's domains and refuses a
+ * request without it, while the client's pages send nothing at all
+ * (Referrer-Policy: no-referrer, lib/seo/token-links.js) so their private
+ * token never leaves the page. Set on each tile, it overrides the page's
+ * policy for map pictures only.
+ */
+export const TILE_REFERRER_POLICY = 'origin' as const
+
 const OSM_DEV: TileSource = {
   url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
