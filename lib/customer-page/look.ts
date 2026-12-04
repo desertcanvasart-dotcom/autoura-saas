@@ -204,8 +204,12 @@ export function lookCssVars(look: CustomerLook): Record<string, string> {
   }
 }
 
-/** The WhatsApp number as wa.me wants it (digits only), or null. */
+/** The WhatsApp number as wa.me wants it (digits only), or null. A local
+ *  number (trunk 0, "010…") has no country code, so wa.me would open a chat
+ *  with nobody: no link rather than a broken one. "00…" is international. */
 export function waDigits(phone: string | null | undefined): string | null {
-  const digits = (phone ?? '').replace(/[^\d]/g, '')
-  return digits.length >= 8 ? digits : null
+  let digits = (phone ?? '').replace(/[^\d]/g, '')
+  if (digits.startsWith('00')) digits = digits.slice(2)
+  else if (digits.startsWith('0')) return null
+  return digits.length >= 8 && digits.length <= 15 ? digits : null
 }
