@@ -103,7 +103,13 @@ export async function POST(request: NextRequest, { params }: Params) {
       case 'draft': {
         if (!checkRateLimit(`trip-writing:${user.id}`, 'ai').success) return bad('Too many drafts — please wait a minute.', 429)
         if (ctx.facts.days.length === 0) return bad('The itinerary has no days yet.')
-        const r = await draftTripWriting(ctx)
+        let r: Awaited<ReturnType<typeof draftTripWriting>>
+        try {
+          r = await draftTripWriting(ctx)
+        } catch (err) {
+          console.error('[trip-writing draft]', err)
+          return bad('The writing service is not available right now. Please try again later.', 503)
+        }
         if (!r.draft.overview && !r.draft.days) return bad(r.notes[0] ?? 'The draft could not be written. Please try again.', 502)
         const check = checkDraft(r.draft, ctx.facts, { tripName: ctx.tripName, companyName: ctx.companyName })
         return await save({ draft: r.draft, draft_check: check, draft_notes: r.notes, draft_model: r.model, drafted_by: user.id, drafted_at: now })
