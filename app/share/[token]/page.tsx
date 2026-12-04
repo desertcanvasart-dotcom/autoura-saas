@@ -19,6 +19,8 @@ import { sharePriceDecision } from '@/lib/itineraries/share-approval'
 import { recordEvent, viewIsNewVisit } from '@/lib/events/record'
 import ReportProblem from './ReportProblem'
 import TripChat from './TripChat'
+import ItineraryMap from '@/components/ItineraryMap'
+import type { MapCity } from '@/lib/maps/route'
 
 // ============================================
 // THE SHAREABLE ITINERARY PAGE — public, token-gated
@@ -56,7 +58,7 @@ interface Operator {
   timeZone: string
 }
 
-async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; operator: Operator; team: ClientTeamMember[]; events: ClientTripEvent[]; messages: ClientTripMessage[] } | null> {
+async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; operator: Operator; team: ClientTeamMember[]; events: ClientTripEvent[]; messages: ClientTripMessage[]; mapCities: MapCity[] } | null> {
   if (!isValidShareToken(token)) return null
   const supabase = admin()
 
@@ -69,7 +71,7 @@ async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; o
 
   const [
     { data: itinerary }, { data: days }, { data: stayLines }, { data: tenant }, { data: resources },
-    { data: eventRows }, { data: messageRows },
+    { data: eventRows }, { data: messageRows }, { data: cityRows },
   ] = await Promise.all([
     supabase.from('itineraries').select('*').eq('id', share.itinerary_id).maybeSingle(),
     supabase.from('itinerary_days').select('*').eq('itinerary_id', share.itinerary_id),
@@ -117,6 +119,12 @@ async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; o
       .eq('itinerary_id', share.itinerary_id)
       .order('created_at', { ascending: false })
       .limit(50),
+    // City positions for the route map: public facts from the shared catalogue.
+    supabase
+      .from('destination_cities')
+      .select('name, aliases, lat, lng')
+      .eq('is_active', true)
+      .not('lat', 'is', null),
   ])
   if (!itinerary) return null
 
@@ -208,6 +216,7 @@ async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; o
           overnightProperty((stayLines ?? []).filter(l => l.itinerary_day_id === d.id))?.name ?? null,
       }))
     ),
+    mapCities: (cityRows ?? []) as MapCity[],
     messages: toClientTripMessages((messageRows ?? []) as Array<Record<string, unknown>>),
     events: toClientTripEvents(
       (eventRows ?? []) as Array<Record<string, unknown>>,
@@ -253,7 +262,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   const data = await loadShare(token)
   if (!data) notFound()
 
-  const { itinerary: it, operator: op, team, events, messages } = data
+  const { itinerary: it, operator: op, team, events, messages, mapCities } = data
   const EVENT_LABEL: Record<ClientTripEvent['kind'], string> = {
     departed: 'Departed', en_route: 'En route', arrived: 'Arrived',
     picked_up: 'Picked up', dropped_off: 'Dropped off',
@@ -309,6 +318,19 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
 
       {/* Days */}
       <main className="max-w-3xl mx-auto px-5 py-8">
+        <div className="mb-6">
+          <ItineraryMap
+            defaultExpanded
+            title="Your route"
+            color={op.brandHex}
+            cities={mapCities}
+            days={it.days.map(d => ({ day_number: d.dayNumber, city: d.city, overnight_city: d.overnightCity, is_cruise_day: d.isCruiseDay }))}
+            taps={events.filter(e => e.lat !== null && e.lng !== null).map(e => ({
+              lat: e.lat as number, lng: e.lng as number,
+              label: `${e.teamMemberName || 'Your team'} — ${EVENT_LABEL[e.kind]} · ${fmtTime(e.occurredAt)}`,
+            }))}
+          />
+        </div>
         <ol className="space-y-6">
           {it.days.map((day) => (
             <li key={day.dayNumber} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
