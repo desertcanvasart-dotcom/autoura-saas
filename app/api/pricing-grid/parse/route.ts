@@ -13,6 +13,7 @@ import { PACKAGE_TYPE_CONFIGS } from '@/lib/package-types'
 import { packageRules } from '@/lib/ai/package-prompt-rules'
 import { gridHotelRate } from '@/lib/rates/grid-hotel-rate'
 import { hotelsMentioned, namedHotelFor } from '@/lib/pricing/hotel-mentions'
+import { shipsNamedOffTier } from '@/lib/pricing/night-text'
 import { isLayoverRoute, plainTransferFor, LAYOVER_TEXT } from '@/lib/rates/layover-route'
 import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyText } from '@/lib/ai/anthropic-client'
 import { CLAUDE_MODEL } from '@/lib/ai/models'
@@ -637,6 +638,26 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
       }
       for (const [name, savedTier] of usedOtherTier) {
         notes.push(`${name} is saved as "${savedTier}" in Rates → Hotels, not "${tier}" — it is used because the text names it. Correct its tier there if it is wrong.`)
+      }
+    }
+
+    // 4d. A NAMED SHIP OF ANOTHER TIER — the cruise list above is the chosen
+    // tier's, as the grid's own is, so a ship the text names but that is saved
+    // under another tier could not be picked: the nights went to another ship
+    // and nothing said why (ITN-S-2026-7981: Mövenpick Hamees named, CROWN III
+    // priced). Said here; the operator switches the tier or keeps the pick.
+    if (pkg.includes.cruise || pkg.includes.accommodation) {
+      const { data: everyShip, error: shipError } = await getSupabaseAdmin()
+        .from('nile_cruises').select('ship_name, tier').eq('tenant_id', tenant_id).eq('is_active', true)
+      if (shipError) console.error('[pricing-grid/parse] ship names:', shipError.message)
+      const offTier = shipsNamedOffTier(
+        text,
+        ((everyShip ?? []) as Array<{ ship_name: string | null; tier: string | null }>)
+          .filter(r => r.ship_name).map(r => ({ name: String(r.ship_name), tier: r.tier })),
+        tier,
+      )
+      for (const ship of offTier) {
+        notes.push(`The text names ${ship.name}, which is saved as "${ship.tiers.join('" / "')}" in Rates → Cruises, not "${tier}" — it could not be picked, so check the ship on the cruise nights (or change the tier).`)
       }
     }
 

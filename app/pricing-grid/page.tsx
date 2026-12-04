@@ -35,6 +35,7 @@ import { displayRate } from './lib/display-rate'
 import { takeConversation } from '@/lib/grid-handoff'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { readbackDays, readbackText } from './lib/readback'
+import { nightTextMismatches, fixNightText, mismatchLine, type NightProperty } from '@/lib/pricing/night-text'
 import { isStructuredItinerary, parseStructuredItinerary, readStructuredHeader, itineraryTemplate, namesList } from './lib/structured-itinerary'
 import type { LibraryGap, WrittenSource } from './components/DayRow'
 
@@ -209,6 +210,8 @@ function PricingGridContent() {
   // for travels with them, so the hotel swap below never reads another tier's.
   const ratesRequestRef = useRef(0)
   const [ratesTier, setRatesTier] = useState<string | null>(null)
+  // Every hotel and ship in Rates by name, every tier (lib/pricing/night-text).
+  const [nightProperties, setNightProperties] = useState<NightProperty[]>([])
   const fetchRates = useCallback(async (tier: string, startDate: string, mode: 'missing' | 'all' = 'missing') => {
     const requestId = ++ratesRequestRef.current
     try {
@@ -221,6 +224,7 @@ function PricingGridContent() {
       if (data.success) {
         setRates(data.data)
         setRatesTier(tier)
+        setNightProperties(Array.isArray(data.nightProperties) ? data.nightProperties : [])
         // A draft restored from this browser may hold items with no price, or
         // water as a hidden amount (hydrate-rates.ts) — fill them from the rates.
         // After a save that repriced ('all'), every item takes today's rate.
@@ -551,6 +555,11 @@ function PricingGridContent() {
   const [showReadback, setShowReadback] = useState(false)
   const readback = useMemo(() => (showReadback ? readbackDays(days) : []), [showReadback, days])
   const [offerWrite, setOfferWrite] = useState(false)
+  // A day whose text names a hotel or ship other than the one priced that
+  // night: the PDF and the share page print both, so the quote contradicts
+  // itself. Said here, with the priced name one click away.
+  const nightMismatches = useMemo(() => nightTextMismatches(days, nightProperties), [days, nightProperties])
+  const fixNightNames = (dayNumbers?: number[]) => setDays(prev => fixNightText(prev, nightProperties, dayNumbers))
   const writeDescriptions = async (mode: 'fill' | 'rewrite', dayNumbers?: number[]) => {
     if (writing !== null || days.length === 0) return
     setWriting(dayNumbers?.length === 1 ? dayNumbers[0] : 'all')
@@ -984,6 +993,12 @@ function PricingGridContent() {
       return
     }
 
+    if (nightMismatches.length > 0 && !(await dialog.confirm({
+      title: 'The text names another hotel or ship',
+      message: `${nightMismatches.map(mismatchLine).join(' ')} The client reads both in the PDF. Save anyway?`,
+      confirmText: 'Save anyway',
+    }))) return
+
     try {
       setIsSaving(true)
       setSaveMessage(null)
@@ -1249,6 +1264,30 @@ function PricingGridContent() {
               <p className="font-medium mb-1">Check before pricing</p>
               <ul className="space-y-0.5 list-disc pl-4">
                 {parseNotes.map((n, i) => <li key={i}>{n}</li>)}
+              </ul>
+            </div>
+          )}
+          {nightMismatches.length > 0 && (
+            <div role="status" className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
+              <div className="flex items-center justify-between gap-3 mb-1">
+                <p className="font-medium">The text names a hotel or ship that is not the one priced</p>
+                {nightMismatches.length > 1 && (
+                  <button type="button" onClick={() => fixNightNames()}
+                    className="shrink-0 px-2.5 py-1 font-medium text-white bg-[#556B2F] rounded-md hover:bg-[#465a26]">
+                    Use the priced names
+                  </button>
+                )}
+              </div>
+              <ul className="space-y-1">
+                {nightMismatches.map(m => (
+                  <li key={`${m.dayNumber}-${m.kind}-${m.named}`} className="flex items-center justify-between gap-3">
+                    <span>{mismatchLine(m)}</span>
+                    <button type="button" onClick={() => fixNightNames([m.dayNumber])}
+                      className="shrink-0 text-[#556B2F] font-medium hover:underline">
+                      Write {m.priced} in the text
+                    </button>
+                  </li>
+                ))}
               </ul>
             </div>
           )}
