@@ -3,6 +3,7 @@
 // lib/seats; docs/integrations/SEATS-AND-TASKS.md (stage A).
 import { NextResponse } from 'next/server'
 import { seatAdmin, notEnabled, bad, checkHolder, checkDepartment, releaseGenerated, OPEN_STATUSES } from '@/lib/seats/admin'
+import { AGENT_EMAIL_DOMAIN } from '@/lib/agents/admin'
 import { SEAT_COLS, validateSeat, holderColumns, seatWriteError } from '@/lib/seats/seats'
 
 export const dynamic = 'force-dynamic'
@@ -15,7 +16,8 @@ export async function GET() {
   const [departments, seats, people, agents] = await Promise.all([
     ctx.db.from('departments').select('id, name, is_active').eq('tenant_id', ctx.tenantId).order('name'),
     ctx.db.from('seats').select(SEAT_COLS).eq('tenant_id', ctx.tenantId).order('sort_order').order('created_at'),
-    ctx.db.from('team_members').select('id, name, is_active, department_id').eq('tenant_id', ctx.tenantId).order('name'),
+    // AI agents are listed as agents, never as people (migration 494).
+    ctx.db.from('team_members').select('id, name, is_active, department_id').eq('tenant_id', ctx.tenantId).or(`email.is.null,email.not.ilike.*@${AGENT_EMAIL_DOMAIN}`).order('name'),
     ctx.db.from('agents').select('id, name, status').eq('tenant_id', ctx.tenantId).neq('status', 'removed').order('name'),
   ])
   const failed = [departments, seats, people, agents].find(r => r.error)
