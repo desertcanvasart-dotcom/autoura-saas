@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { SITE_URL } from '@/lib/seo/site'
+import { tripHost } from '@/lib/customer-page/hosts'
+import { requestHost } from '@/lib/customer-page/host-check'
 import { TOKEN_LINK_PREFIXES } from '@/lib/seo/token-links.js'
 
 // Public marketing pages are crawlable; the operator app is not. Without
@@ -39,7 +41,10 @@ export const PRIVATE_PATHS = [
 /** Token-link API paths inside /api/: fetchable, so their noindex is seen. */
 export const TOKEN_API_PATHS: string[] = (TOKEN_LINK_PREFIXES as string[]).filter(p => p.startsWith('/api')).map(p => `${p}/`)
 
-export default function robots(): MetadataRoute.Robots {
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  // A company's trip address: fetchable, so every page's noindex is seen
+  // (docs/plans/TRIP-PAGE.md §8). No sitemap: nothing there is for search.
+  if (tripHost(await requestHost())) return { rules: { userAgent: '*', allow: '/' } }
   const rule = { allow: [...PUBLIC_PATHS, ...TOKEN_API_PATHS], disallow: PRIVATE_PATHS }
   return {
     rules: [

@@ -8,6 +8,7 @@ import { waDigits } from '@/lib/customer-page/look'
 import CustomerFrame, { customerStyles as s } from '@/components/customer-page/CustomerFrame'
 import t from '@/components/customer-page/trip-story.module.css'
 import { readTripThread } from '@/lib/trips/trip-thread'
+import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import { tripFacts, tripWriting } from '@/lib/trip-page/writing'
 import {
   atAGlance, coverIncluded, coverNotIncluded, dayStory, nightsCount, tripChapters, tripCities, welcomeText,
@@ -103,6 +104,8 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
   const { token } = await params
   const data = await load(token)
   if (!data) notFound()
+  // On a company's trip address, only its own pages (lib/customer-page/hosts.ts).
+  if (!(await pageAllowedHere(adminDb(), data.link.tenant_id))) notFound()
 
   const { look, quote, state, days, heroImageUrl, link, services } = data
   const staff = await isCompanyMember(link.tenant_id)

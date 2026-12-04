@@ -26,6 +26,7 @@ import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { resolveSender } from '@/lib/tenant-email-domain'
 import { quoteCompleteness, describeGaps } from '@/lib/pricing/quote-completeness'
 import { ensureQuoteLink, priceFingerprint, quotePageUrl } from '@/lib/quotes/quote-link'
+import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { includesPage, includesPdf, type SendParts } from '@/lib/quotes/send-parts'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
@@ -190,7 +191,9 @@ async function pageLink(db: SupabaseClient, input: SendQuoteInput, quote: QuoteR
     console.error('Quote page link error:', made.error)
     return answer(500, { success: false, error: 'The quote page link could not be made. Try again, or send the PDF.' })
   }
-  return { url: quotePageUrl((input.appBase || process.env.NEXT_PUBLIC_APP_URL)!, made.link.token) }
+  // The company's trip address when it has one (lib/customer-page/hosts.ts).
+  const base = await customerLinkBaseFor(db, input.tenantId, (input.appBase || process.env.NEXT_PUBLIC_APP_URL)!)
+  return { url: quotePageUrl(base, made.link.token) }
 }
 
 /** Email the quote — its page, its PDF or both — from the company's sender. */
