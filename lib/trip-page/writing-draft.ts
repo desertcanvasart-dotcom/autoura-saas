@@ -98,6 +98,7 @@ export async function draftTripWriting(ctx: WritingContext, callModel: ModelCall
     brand: ctx.brand,
     sources: ctx.sources,
     glossary: [],
+    noSlots: true,
   }
   const [overview, days]: DraftResult[] = await Promise.all([
     draftNarrative({ ...base, kind: 'overview', task: tasks.overview }, callModel),
