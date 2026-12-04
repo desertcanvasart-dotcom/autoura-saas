@@ -15,7 +15,11 @@ const ENDED: Record<string, string> = {
   failed: 'Failed',
 }
 
-export function AgentRunControl({ taskId, status, needsPerson, onDone }: { taskId: string; status: string; needsPerson?: boolean | null; onDone?: () => void }) {
+export function AgentRunControl({ taskId, status, needsPerson, onDone, inline = false }: {
+  taskId: string; status: string; needsPerson?: boolean | null; onDone?: () => void
+  /** On one line, for the compact list; the table and board stack it under the holder. */
+  inline?: boolean
+}) {
   const [run, setRun] = useState<Run | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -52,7 +56,9 @@ export function AgentRunControl({ taskId, status, needsPerson, onDone }: { taskI
 
   const closed = status === 'done' || status === 'cancelled'
   return (
-    <div className="mt-1 flex flex-col gap-1 text-xs">
+    // Board cards open and drag on click: the control's clicks stay its own.
+    <div className={inline ? 'flex flex-wrap items-center gap-2 text-xs' : 'mt-1 flex flex-col gap-1 text-xs'}
+      onClick={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}>
       {needsPerson && !busy && (
         <span className="inline-flex w-fit items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-amber-700" title="The agent handed this task back">
           <Hand className="h-3 w-3" /> Needs a person

@@ -49,7 +49,7 @@ export default function SeatsPage() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/settings/seats')
+      const res = await fetch('/api/settings/seats', { cache: 'no-store' })
       const json = await res.json()
       if (!json.success) throw new Error(json.error)
       setEnabled(json.data.enabled)

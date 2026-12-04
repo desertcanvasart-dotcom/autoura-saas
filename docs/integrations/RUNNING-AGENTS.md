@@ -74,6 +74,13 @@ Around a week, like the spec says. Each stage is its own PR. Live writes and the
 
 At Travel2Egypt, like steps 4 and 5: one agent, **Reservations agent**, holding the Reservation seat, preset Tour Operations. A generated hotel or transport task for a test trip should end with supplier requests proposed in Approvals, a note, and the task left in progress or handed back. Then everything is removed as in the step 5 check.
 
+**Result (2026-12-04): passed.** The tick woke the agent seconds after the task was assigned; it read the task and the trip's bookings, left a note and handed back (4 steps, about 5k tokens); the owner and admins were told; the run key was revoked. Four things to fix came out of it, fixed together (migration 494):
+
+1. Run now and "Needs a person" showed only in the Tasks table; they now show on the board cards and the compact list too.
+2. AI agents and Seats could show an old copy after a change; their lists now always come fresh from the server (`Cache-Control: no-store` on `/api/settings/*`).
+3. Every agent got a staff row when it joined (the trigger of migration 264), so removed agents still showed as people. Migration 494 stops that, switches off the rows already made, and the Seats people list leaves agents out.
+4. The agent signed its notes, which Autoura already labels with the author; its rules now say not to.
+
 ## Decisions for you
 
 1. **Where runs happen.** *Recommended:* inside the existing always-on worker (one more call per tick, its own time budget). The other way is a separate Railway service, which costs more but keeps slow AI runs away from webhook delivery.

@@ -171,6 +171,9 @@ export async function removeAgent(ctx: AgentAdmin, agentId: string): Promise<{ o
   const now = new Date().toISOString()
   await ctx.db.from('agent_tokens').update({ revoked_at: now }).eq('agent_id', agentId).eq('tenant_id', ctx.tenantId).is('revoked_at', null)
   await ctx.db.from('tenant_members').delete().eq('user_id', agentId).eq('tenant_id', ctx.tenantId).eq('role', 'agent')
+  // An agent made before migration 494 also got a staff row; switch it off so
+  // the removed agent stops showing up as a person.
+  await ctx.db.from('team_members').update({ is_active: false }).eq('user_id', agentId).eq('tenant_id', ctx.tenantId)
   const { error } = await ctx.db.from('agents').update({ status: 'removed', removed_at: now, removed_by: ctx.userId, updated_at: now })
     .eq('id', agentId).eq('tenant_id', ctx.tenantId)
   if (error) return { error: error.message, status: 500 }
