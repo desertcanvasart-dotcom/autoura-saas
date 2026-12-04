@@ -47,6 +47,9 @@ export interface DraftInput {
    *  opening shaped by the trip's length (lib/trip-page/writing.ts). The
    *  rule, the facts given and the post-check stay the same. */
   task?: string | null
+  /** Offer no fact slots: the trip page shows its length itself, and a
+   *  slot placed as an adjective read "a 10 days adventure". */
+  noSlots?: boolean
 }
 
 export type EngineContent =
@@ -249,7 +252,7 @@ export function segmentsOf(content: EngineContent): Segment[] {
 
 export async function draftNarrative(input: DraftInput, callModel: ModelCall): Promise<DraftResult> {
   if (!(input.language in SUPPORTED_LANGUAGES)) throw new Error(`the engine does not write "${input.language}" yet`)
-  const slots = input.kind === 'seo' ? [] : availableSlots(input.facts)
+  const slots = input.kind === 'seo' || input.noSlots ? [] : availableSlots(input.facts)
   const sourceIds = input.sources.map(s => s.id)
   const dayNumbers = input.facts.days.map(d => d.day)
   if (input.kind === 'days' && dayNumbers.length === 0) {
