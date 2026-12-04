@@ -8,6 +8,7 @@ import { waDigits } from '@/lib/customer-page/look'
 import CustomerFrame, { customerStyles as s } from '@/components/customer-page/CustomerFrame'
 import t from '@/components/customer-page/trip-story.module.css'
 import { readTripThread } from '@/lib/trips/trip-thread'
+import { tripFacts, tripWriting } from '@/lib/trip-page/writing'
 import {
   atAGlance, coverIncluded, coverNotIncluded, dayStory, nightsCount, tripChapters, tripCities, welcomeText,
   type StoryDay,
@@ -123,6 +124,8 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
   const chapters = tripChapters(storyDays, services)
   const welcome = welcomeText({ firstName: quote.firstName, travellers: quote.numTravelers, totalDays: quote.totalDays ?? storyDays.length, cities })
   const glance = atAGlance({ totalDays: quote.totalDays ?? (storyDays.length || null), travellers: quote.numTravelers, language: data.language, tier: quote.tier, nights })
+  // The approved written story, only the parts still true to the trip today.
+  const writing = tripWriting(data.writing, tripFacts(storyDays, services))
   const included = coverIncluded(storyDays, services, data.inclusions)
   const includedList = included.length ? included : quote.included.map(heading => ({ heading, text: null }))
   const notIncluded = coverNotIncluded(data.exclusions)
@@ -189,10 +192,14 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
               ))}
             </div>
           )}
-          {welcome && (
+          {(writing.opening || welcome) && (
             <div className={t.welcome}>
-              <h2 className={t.welcomeTitle}>{welcome.heading}</h2>
-              <p className={t.welcomeText}>{welcome.text}</p>
+              <h2 className={t.welcomeTitle}>{welcome?.heading ?? (totalDays > 1 ? 'Your journey.' : 'Your day.')}</h2>
+              <div>
+                {(writing.opening ?? [welcome!.text]).map((p, i) => (
+                  <p key={i} className={i === 0 ? t.welcomeText : t.welcomeMore}>{p}</p>
+                ))}
+              </div>
             </div>
           )}
           {chapters.length > 0 && (
@@ -231,7 +238,9 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
                       {st.facts.length > 0 && <div className={t.dayFacts}>{st.facts.join(' · ')}</div>}
                     </div>
                   </header>
-                  {st.description && <p className={t.dayText}>{st.description}</p>}
+                  {writing.days.has(d.dayNumber)
+                    ? writing.days.get(d.dayNumber)!.map((p, j) => <p key={j} className={t.dayText}>{p}</p>)
+                    : st.description && <p className={t.dayText}>{st.description}</p>}
                   {st.timeline.length > 0 && (
                     <ol className={t.timeline}>
                       {st.timeline.map((stop, j) => (

@@ -6,7 +6,7 @@
  *
  * Source: live production schema via PostgREST OpenAPI
  * (see scripts/generate-db-types.mjs for why not `supabase gen types`).
- * Tables: 196
+ * Tables: 197
  */
 
 export type Json =
@@ -13729,6 +13729,69 @@ export interface Database {
             columns: ["team_member_id"]
             isOneToOne: false
             referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trip_page_writing: {
+        Row: {
+          id: string
+          tenant_id: string
+          itinerary_id: string
+          draft: Json | null
+          draft_check: Json | null
+          draft_notes: Json
+          draft_model: string | null
+          drafted_by: string | null
+          drafted_at: string | null
+          approved: Json | null
+          approved_by: string | null
+          approved_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          itinerary_id: string
+          draft?: Json | null
+          draft_check?: Json | null
+          draft_notes?: Json
+          draft_model?: string | null
+          drafted_by?: string | null
+          drafted_at?: string | null
+          approved?: Json | null
+          approved_by?: string | null
+          approved_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          itinerary_id?: string
+          draft?: Json | null
+          draft_check?: Json | null
+          draft_notes?: Json
+          draft_model?: string | null
+          drafted_by?: string | null
+          drafted_at?: string | null
+          approved?: Json | null
+          approved_by?: string | null
+          approved_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_page_writing_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_page_writing_itinerary_id_fkey"
+            columns: ["itinerary_id"]
+            isOneToOne: false
+            referencedRelation: "itineraries"
             referencedColumns: ["id"]
           },
         ]

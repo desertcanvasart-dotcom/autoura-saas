@@ -15,6 +15,7 @@ import ConvertToBookingButton from '@/components/quotes/ConvertToBookingButton'
 import { postQuoteSend } from '@/lib/quotes/send-quote-client'
 import SendQuoteDialog from '@/components/quotes/SendQuoteDialog'
 import QuotePageLinkCard from '@/components/quotes/QuotePageLinkCard'
+import TripWritingCard from '@/components/quotes/TripWritingCard'
 import { initialSendParts, SEND_PARTS_LABEL, type SendChannel, type SendParts } from '@/lib/quotes/send-parts'
 
 interface CostBreakdown {
@@ -574,6 +575,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           {/* Right Column - Quick Actions & Metadata */}
           <div className="space-y-6">
             <QuotePageLinkCard quoteId={quote.id} refreshKey={linkRefresh} onLink={setPageUrl} />
+            {quote.itineraries?.id && <TripWritingCard quoteId={quote.id} />}
             {/* Quick Actions */}
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <h3 className="text-sm font-bold text-gray-900 mb-3">Quick Actions</h3>
