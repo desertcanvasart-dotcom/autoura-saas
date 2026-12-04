@@ -43,6 +43,10 @@ export interface DraftInput {
   glossary: GlossaryEntry[]
   /** A reviewer's note on a rejected draft — the next draft's instruction. */
   instruction?: string | null
+  /** The task in place of the kind's default — the trip page asks for an
+   *  opening shaped by the trip's length (lib/trip-page/writing.ts). The
+   *  rule, the facts given and the post-check stay the same. */
+  task?: string | null
 }
 
 export type EngineContent =
@@ -166,7 +170,7 @@ export function draftPrompt(input: DraftInput, slots: SlotKey[]): string {
       ? `The agency's own notes (use them; cite their ids):\n${input.sources.map(s => `[${s.id}] ${s.title}\n${s.text}`).join('\n\n')}`
       : '',
     input.instruction ? `The reviewer asked for this change: ${input.instruction}` : '',
-    `Task: ${TASKS[input.kind]}`,
+    `Task: ${input.task || TASKS[input.kind]}`,
   ]
   return parts.filter(Boolean).join('\n\n')
 }
