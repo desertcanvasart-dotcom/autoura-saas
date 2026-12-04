@@ -6,15 +6,25 @@ import { formatMoney } from '@/lib/currency-totals'
 import { loadQuotePage } from '@/lib/quotes/quote-page-data'
 import { waDigits } from '@/lib/customer-page/look'
 import CustomerFrame, { customerStyles as s } from '@/components/customer-page/CustomerFrame'
+import t from '@/components/customer-page/trip-story.module.css'
+import { readTripThread } from '@/lib/trips/trip-thread'
+import {
+  atAGlance, coverIncluded, coverNotIncluded, dayStory, nightsCount, tripChapters, tripCities, welcomeText,
+  type StoryDay,
+} from '@/lib/trip-page/story'
 import QuoteActions from './QuoteActions'
+import QuoteChat from './QuoteChat'
 import ViewPing from './ViewPing'
 
 // ============================================
 // THE QUOTE WEB PAGE — public, token-gated
 // ============================================
-// docs/plans/QUOTE-WEB-PAGE-ASSESSMENT.md. The customer's first look at their
-// quote, in the company's own website look (lib/customer-page/look.ts). Sent
-// with the PDF, or instead of it, as the person sending chose.
+// docs/plans/QUOTE-WEB-PAGE-ASSESSMENT.md and TRIP-PAGE.md (stage A). The
+// customer's first look at their trip, in the company's own website look
+// (lib/customer-page/look.ts) and an editorial layout: opening, at a glance,
+// welcome, chapters, day by day with a timeline, the price with Accept, what
+// it covers, and a closing with the chat. Every line is made from the trip's
+// facts (lib/trip-page/story); the written story comes in stage B.
 //
 // Security shape (migration 498), as the itinerary share page:
 //   * public through the middleware allowlist, but only for a token that
@@ -75,17 +85,25 @@ async function isCompanyMember(tenantId: string): Promise<boolean> {
 
 const day = (d: string | null | undefined, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) => {
   if (!d) return null
-  const t = new Date(`${d.slice(0, 10)}T12:00:00Z`)
-  return Number.isNaN(t.getTime()) ? null : t.toLocaleDateString('en-GB', { ...opts, timeZone: 'UTC' })
+  const x = new Date(`${d.slice(0, 10)}T12:00:00Z`)
+  return Number.isNaN(x.getTime()) ? null : x.toLocaleDateString('en-GB', { ...opts, timeZone: 'UTC' })
 }
-const title = (v: string | null) => (v ? v.charAt(0).toUpperCase() + v.slice(1) : null)
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** "17 — 27 August 2026", or the two full dates when the months differ. */
+function dateSpan(a: string | null, b: string | null): string | null {
+  if (!a) return null
+  if (!b || a.slice(0, 10) === b.slice(0, 10)) return day(a)
+  const sameMonth = a.slice(0, 7) === b.slice(0, 7)
+  return sameMonth ? `${day(a, { day: 'numeric' })} — ${day(b)}` : `${day(a)} — ${day(b)}`
+}
 
 export default async function QuotePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
   const data = await load(token)
   if (!data) notFound()
 
-  const { look, quote, state, days, heroImageUrl, link } = data
+  const { look, quote, state, days, heroImageUrl, link, services } = data
   const staff = await isCompanyMember(link.tenant_id)
   const showPrice = state === 'open' || state === 'accepted' || state === 'closed'
   const canAccept = state === 'open'
@@ -96,7 +114,21 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
     : look.email
       ? `mailto:${look.email}?subject=${encodeURIComponent(`Quote ${quote.quoteNumber}`)}`
       : null
-  const dates = [day(quote.startDate), day(quote.endDate)].filter(Boolean).join(' – ')
+  const messages = data.itineraryId ? await readTripThread(adminDb(), data.itineraryId).catch(() => []) : []
+
+  // The story, from the trip's facts.
+  const storyDays: StoryDay[] = [...days].sort((a, b) => a.dayNumber - b.dayNumber)
+  const cities = tripCities(storyDays)
+  const nights = nightsCount(storyDays)
+  const chapters = tripChapters(storyDays, services)
+  const welcome = welcomeText({ firstName: quote.firstName, travellers: quote.numTravelers, totalDays: quote.totalDays ?? storyDays.length, cities })
+  const glance = atAGlance({ totalDays: quote.totalDays ?? (storyDays.length || null), travellers: quote.numTravelers, language: data.language, tier: quote.tier, nights })
+  const included = coverIncluded(storyDays, services, data.inclusions)
+  const includedList = included.length ? included : quote.included.map(heading => ({ heading, text: null }))
+  const notIncluded = coverNotIncluded(data.exclusions)
+  const dates = dateSpan(quote.startDate, quote.endDate)
+  const totalDays = quote.totalDays ?? storyDays.length
+  const party = quote.numTravelers ? `${quote.numTravelers} ${quote.numTravelers === 1 ? 'guest' : 'guests'}${data.language ? ` · ${data.language}` : ''}` : null
 
   return (
     <CustomerFrame
@@ -108,69 +140,144 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
     >
       {!staff && <ViewPing token={token} />}
 
-      {/* Hero */}
-      <section className={s.hero}>
-        <div className={`${s.container} ${s.heroGrid}`}>
-          <div>
-            <p className={s.eyebrow}>Your quote · {quote.quoteNumber}</p>
-            <h1 className={s.display}>{quote.tripName}</h1>
-            <p className={s.lede}>
-              {quote.firstName ? `Dear ${quote.firstName}, ` : ''}here is the trip we have planned for you, with everything it includes and its price.
-            </p>
-            <div className={s.facts}>
-              {dates && <span className={s.fact}>Dates<strong>{dates}</strong></span>}
-              {quote.totalDays ? <span className={s.fact}>Length<strong>{quote.totalDays} days</strong></span> : null}
-              {quote.numTravelers ? <span className={s.fact}>Travellers<strong>{quote.numTravelers}</strong></span> : null}
-              {quote.tier && <span className={s.fact}>Service level<strong>{title(quote.tier)}</strong></span>}
-            </div>
+      {/* Opening */}
+      <section className={t.hero}>
+        {heroImageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- the company's own photo, any host
+          <img className={t.heroImage} src={heroImageUrl} alt="" />
+        )}
+        <div className={t.heroShade} />
+        <div className={t.heroInner}>
+          <div className={t.heroTop}>
+            <span className={t.heroTopBrand}>{look.companyName}</span>
+            <span className={t.heroTopRef}>Private travel programme · Ref. {quote.quoteNumber}</span>
           </div>
-          <div className={s.heroMedia}>
-            {heroImageUrl
-              // eslint-disable-next-line @next/next/no-img-element -- the company's own photo, any host
-              ? <img src={heroImageUrl} alt={quote.tripName} />
-              : <div className={s.heroPanel}>{quote.tripName}</div>}
+          <div className={t.heroCenter}>
+            <p className={t.ruledEyebrow}>{quote.firstName ? `Prepared for ${quote.firstName}` : 'Your proposal'}</p>
+            <h1 className={t.heroTitle}>{quote.tripName}</h1>
+            {cities.length > 1 && <p className={t.heroCities}>{cities.slice(0, 7).join(' · ')}</p>}
+            <p className={t.heroLede}>
+              {totalDays > 1
+                ? `${totalDays} days, planned around you: every day below, then the price and everything it covers.`
+                : 'Your day, planned around you: the plan below, then the price and everything it covers.'}
+            </p>
+            <p className={t.heroSign}>Planned with care by {look.companyName || 'our team'}</p>
+          </div>
+          <div className={t.heroFacts}>
+            <div className={t.heroFact}>Dates<strong>{dates ?? 'To be confirmed'}</strong></div>
+            <div className={t.heroFact}>Prepared for<strong>{quote.firstName ?? 'You'}</strong></div>
+            <div className={t.heroFact}>Party<strong>{party ?? '—'}</strong></div>
           </div>
         </div>
       </section>
 
-      {/* Price */}
-      <section id="your-price" className={`${s.section} ${s.band}`}>
-        <div className={s.narrow}>
-          <p className={s.eyebrow}>Your price</p>
-          <div className={s.priceCard}>
-            {state === 'expired' && (
-              <p className={s.notice}>This quote has expired. Contact us and we will send you an updated price.</p>
-            )}
-            {state === 'updated' && (
-              <p className={s.notice}>This quote has been updated since this link was sent. Contact us for the latest version.</p>
-            )}
-            {state === 'declined' && (
-              <p className={s.notice}>You told us this quote is not for you. If you change your mind, just contact us.</p>
-            )}
-            {showPrice && (
-              <>
-                <div className={s.priceRow}>
-                  <div>
-                    <div className={s.priceBig}>{formatMoney(quote.totalPrice, quote.currency)}</div>
-                    <div className={`${s.muted} ${s.small}`} style={{ marginTop: 8 }}>
-                      Total for {quote.numTravelers ?? ''} {quote.numTravelers === 1 ? 'traveller' : 'travellers'}
-                      {quote.pricePerPerson ? ` · ${formatMoney(quote.pricePerPerson, quote.currency)} per person` : ''}
-                    </div>
-                  </div>
-                  {quote.validUntil && state === 'open' && (
-                    <div className={`${s.small} ${s.muted}`}>Valid until<br /><strong style={{ color: 'var(--cp-ink)' }}>{day(quote.validUntil)}</strong></div>
-                  )}
+      {/* At a glance, welcome, chapters */}
+      <section className={t.section}>
+        <div className={t.wrap}>
+          <div className={t.head}>
+            <p className={s.eyebrow}>At a glance</p>
+            <h2 className={t.headTitle}>Programme overview</h2>
+          </div>
+          {glance.length > 0 && (
+            <div className={t.glance}>
+              {glance.map(g => (
+                <div key={g.label} className={t.glanceCell}>
+                  <div className={t.glanceLabel}>{g.label}</div>
+                  <div className={t.glanceValue}>{g.value}</div>
+                  {g.note && <div className={t.glanceNote}>{g.note}</div>}
                 </div>
-                {state === 'accepted' && (
-                  <p className={s.notice} style={{ marginTop: 22 }}>
-                    Thank you{link.accepted_name ? `, ${link.accepted_name}` : ''}. You accepted this quote on {day(link.accepted_at)}. We will be in touch with the next steps.
-                  </p>
-                )}
-                {state === 'closed' && (
-                  <p className={s.notice} style={{ marginTop: 22 }}>This quote is closed. Contact us if you have any questions.</p>
-                )}
-              </>
+              ))}
+            </div>
+          )}
+          {welcome && (
+            <div className={t.welcome}>
+              <h2 className={t.welcomeTitle}>{welcome.heading}</h2>
+              <p className={t.welcomeText}>{welcome.text}</p>
+            </div>
+          )}
+          {chapters.length > 0 && (
+            <div className={t.chapters}>
+              {chapters.map(c => (
+                <div key={c.numeral} className={t.chapter}>
+                  <div className={t.chapterNum}>{c.numeral}</div>
+                  <h3 className={t.chapterTitle}>{c.title}</h3>
+                  {c.summary && <p className={t.chapterText}>{c.summary}</p>}
+                  <div className={t.chapterDays}>{c.firstDay === c.lastDay ? `Day ${c.firstDay}` : `Days ${c.firstDay} — ${c.lastDay}`}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Day by day */}
+      {storyDays.length > 0 && (
+        <section className={t.sectionTight}>
+          <div className={t.wrap}>
+            <div className={t.head}>
+              <p className={s.eyebrow}>Day by day</p>
+              <h2 className={t.headTitle}>Your journey</h2>
+            </div>
+            {storyDays.map((d, i) => {
+              const st = dayStory(d, services, i === 0, i === storyDays.length - 1)
+              return (
+                <article key={d.dayNumber} className={t.day}>
+                  <header className={t.dayHead}>
+                    <div className={t.dayNumber}>{pad(d.dayNumber)}</div>
+                    <div>
+                      {st.date && <div className={t.dayDate}>{day(st.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })?.replace(/,/g, ' ·')}</div>}
+                      <h3 className={t.dayTitle}>{st.title}</h3>
+                      {st.subtitle && <p className={t.daySubtitle}>{st.subtitle}</p>}
+                      {st.facts.length > 0 && <div className={t.dayFacts}>{st.facts.join(' · ')}</div>}
+                    </div>
+                  </header>
+                  {st.description && <p className={t.dayText}>{st.description}</p>}
+                  {st.timeline.length > 0 && (
+                    <ol className={t.timeline}>
+                      {st.timeline.map((stop, j) => (
+                        <li key={j} className={t.stop}>
+                          <div className={t.stopLabel}>{stop.label}</div>
+                          <div className={t.stopRail}><span className={`${t.stopDot} ${stop.label ? '' : t.stopDotQuiet}`} /></div>
+                          <div className={t.stopBody}>
+                            <p className={t.stopHeading}>{stop.heading}</p>
+                            {stop.text && <p className={t.stopText}>{stop.text}</p>}
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </article>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Price */}
+      <section id="your-price" className={`${t.section} ${t.price}`}>
+        <div className={t.priceInner}>
+          <p className={s.eyebrow}>Your price</p>
+          <h2 className={t.priceTitle}>Everything above, for one price</h2>
+          {showPrice && (
+            <>
+              <div className={t.priceFigure}>{formatMoney(quote.totalPrice, quote.currency)}</div>
+              <div className={t.priceSub}>
+                Total for {quote.numTravelers ?? ''} {quote.numTravelers === 1 ? 'traveller' : 'travellers'}
+                {quote.pricePerPerson ? ` · ${formatMoney(quote.pricePerPerson, quote.currency)} per person` : ''}
+              </div>
+              {quote.validUntil && state === 'open' && <div className={t.priceValid}>Valid until {day(quote.validUntil)}</div>}
+            </>
+          )}
+          <div className={t.priceBox}>
+            {state === 'expired' && <p className={s.notice}>This quote has expired. Contact us and we will send you an updated price.</p>}
+            {state === 'updated' && <p className={s.notice}>This quote has been updated since this link was sent. Contact us for the latest version.</p>}
+            {state === 'declined' && <p className={s.notice}>You told us this quote is not for you. If you change your mind, just contact us.</p>}
+            {state === 'accepted' && (
+              <p className={s.notice}>
+                Thank you{link.accepted_name ? `, ${link.accepted_name}` : ''}. You accepted this quote on {day(link.accepted_at)}. We will be in touch with the next steps.
+              </p>
             )}
+            {state === 'closed' && <p className={s.notice}>This quote is closed. Contact us if you have any questions.</p>}
             <QuoteActions
               token={token}
               canAccept={canAccept && !staff}
@@ -183,64 +290,69 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
         </div>
       </section>
 
-      {/* Day by day */}
-      {days.length > 0 && (
-        <section className={s.section}>
-          <div className={s.narrow}>
-            <p className={s.eyebrow}>Day by day</p>
-            <h2 className={s.h2}>Your itinerary</h2>
-            <ol className={s.days}>
-              {days.map(d => {
-                const chips = [
-                  ...d.attractions,
-                  d.lunchIncluded ? 'Lunch' : null,
-                  d.dinnerIncluded ? 'Dinner' : null,
-                  d.overnightCity && !d.isDeparture ? `Night in ${d.overnightCity}` : null,
-                  d.isCruiseDay ? 'On the Nile' : null,
-                ].filter((c): c is string => !!c)
-                return (
-                  <li key={d.dayNumber} className={s.day}>
-                    <div className={s.dayNum}>Day<strong>{d.dayNumber}</strong></div>
-                    <div>
-                      <h3 className={s.h3}>{d.title || d.city || `Day ${d.dayNumber}`}</h3>
-                      {(d.date || d.city) && (
-                        <div className={`${s.small} ${s.muted}`} style={{ marginTop: 4 }}>
-                          {[day(d.date, { weekday: 'long', day: 'numeric', month: 'long' }), d.city].filter(Boolean).join(' · ')}
-                        </div>
-                      )}
-                      {d.description && <p className={s.dayText}>{d.description}</p>}
-                      {chips.length > 0 && (
-                        <div className={s.chips}>{chips.map(c => <span key={c} className={s.chip}>{c}</span>)}</div>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ol>
+      {/* What the price covers */}
+      {includedList.length > 0 && (
+        <section className={t.section}>
+          <div className={t.wrap}>
+            <div className={t.head}>
+              <p className={s.eyebrow}>In the price</p>
+              <h2 className={t.headTitle}>What is included</h2>
+            </div>
+            <div className={t.cover}>
+              {includedList.map(c => (
+                <div key={c.heading} className={t.coverItem}>
+                  <span className={`${t.coverMark} ${t.coverMarkYes}`} aria-hidden>✓</span>
+                  <div>
+                    <p className={t.coverHeading}>{c.heading}</p>
+                    {c.text && <p className={t.coverText}>{c.text}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
       )}
-
-      {/* Included, notes */}
-      {(quote.included.length > 0 || quote.clientNotes) && (
-        <section className={`${s.section} ${s.band}`}>
-          <div className={s.narrow}>
-            {quote.included.length > 0 && (
-              <>
-                <p className={s.eyebrow}>What the price covers</p>
-                <h2 className={s.h2}>Included</h2>
-                <ul className={s.included}>{quote.included.map(i => <li key={i}>{i}</li>)}</ul>
-              </>
-            )}
-            {quote.clientNotes && (
-              <div style={{ marginTop: quote.included.length > 0 ? 40 : 0 }}>
-                <p className={s.eyebrow}>A note for you</p>
-                <p style={{ whiteSpace: 'pre-line', margin: 0 }}>{quote.clientNotes}</p>
+      <section className={t.sectionTight}>
+        <div className={t.wrap}>
+          <div className={t.head}>
+            <p className={s.eyebrow}>Please note</p>
+            <h2 className={t.headTitle}>What is not included</h2>
+          </div>
+          <div className={t.cover}>
+            {notIncluded.map(c => (
+              <div key={c.heading} className={t.coverItem}>
+                <span className={t.coverMark} aria-hidden>×</span>
+                <div>
+                  <p className={t.coverHeading}>{c.heading}</p>
+                  {c.text && <p className={t.coverText}>{c.text}</p>}
+                </div>
               </div>
-            )}
+            ))}
           </div>
-        </section>
-      )}
+          {quote.clientNotes && (
+            <div style={{ marginTop: 48 }}>
+              <p className={s.eyebrow}>A note for you</p>
+              <p style={{ whiteSpace: 'pre-line', margin: 0 }}>{quote.clientNotes}</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Closing and chat */}
+      <section className={`${t.section} ${t.closing}`} style={{ background: 'var(--cp-band)' }}>
+        <div className={t.wrap}>
+          <div className={t.ornament} aria-hidden>✦</div>
+          <h2 className={t.closingTitle}>We look forward to welcoming you.</h2>
+          <p className={t.closingText}>
+            Anything you would like to change, add or ask about, tell us here or on {wa ? 'WhatsApp' : 'email'}: we will shape the trip with you.
+          </p>
+          <p className={t.closingNote}>Dietary needs, mobility, celebrations: they are best shared with us in advance.</p>
+          {data.itineraryId && (
+            <QuoteChat token={token} companyName={look.companyName} initialMessages={messages} disabled={staff} />
+          )}
+          <div className={t.closingName}>{look.companyName}</div>
+        </div>
+      </section>
     </CustomerFrame>
   )
 }
