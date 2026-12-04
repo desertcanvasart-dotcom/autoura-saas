@@ -9,6 +9,7 @@
 
 import { cookies } from 'next/headers'
 import { createAdminClient } from '@/lib/supabase-server'
+import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import {
   isValidPortalToken,
   isPortalVerified,
@@ -46,6 +47,8 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
     .eq('token', token)
     .maybeSingle()
   if (!link || !portalLinkState(link).usable) return <NotFound />
+  // On a company's trip address, only its own pages (lib/customer-page/hosts.ts).
+  if (!(await pageAllowedHere(supabase as never, link.tenant_id))) return <NotFound />
 
   const { data: booking } = await supabase
     .from('bookings')
