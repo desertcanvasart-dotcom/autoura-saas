@@ -19,6 +19,8 @@ import VerifyGate from './VerifyGate'
 import PortalContent from './PortalContent'
 
 export const dynamic = 'force-dynamic'
+// Private link: never in a search engine (lib/seo/token-links.js sends the header too).
+export const metadata = { robots: { index: false, follow: false } }
 
 function NotFound() {
   return (
