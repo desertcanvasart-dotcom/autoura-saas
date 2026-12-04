@@ -45,6 +45,11 @@ describe('tripFacts — what the engine may mention', () => {
     expect(facts.accommodation).toContainEqual({ kind: 'cruise', name: 'CROWN III', city: null })
     expect(facts.accommodation).toContainEqual({ kind: 'hotel', name: 'Hotel in Aswan', city: 'Aswan' })
   })
+  it('a flight day is "from to", so a morning visit is not placed in the evening city', () => {
+    const f = tripFacts([d(1, { city: 'Cairo' }), d(2, { city: 'Cairo', overnightCity: 'Cairo' })], [sv(2, 'flight', 'Aswan to Cairo', 'flights'), sv(2, 'entrance_fee', 'Philae Temple')])
+    expect(f.days[1].city).toBe('Aswan to Cairo')
+    expect(tripFacts([d(1, { flightFrom: 'Cairo', flightTo: 'Luxor' })], []).days[0].city).toBe('Cairo to Luxor')
+  })
   it('no price, so no price slot: only the duration', () => {
     expect(facts.price.status).toBe('on_request')
     expect(availableSlots(facts)).toEqual(['duration'])
@@ -133,5 +138,7 @@ describe('draftTripWriting', () => {
     expect(r.draft.days?.days.map(x => x.day)).toEqual([2])
     expect(prompts.some(p => p.includes('one paragraph of three or four sentences'))).toBe(true)
     expect(prompts.join('\n')).not.toMatch(/price_from|\$|USD/)
+    // No slots at all: the page shows the trip's length itself ("a 10 days adventure").
+    expect(prompts.every(p => p.includes('No fact slots are available'))).toBe(true)
   })
 })
