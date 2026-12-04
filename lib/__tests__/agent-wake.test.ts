@@ -55,7 +55,7 @@ function tickDb(rows: Record<string, unknown[]>, counts: Record<string, number> 
 }
 
 const single = {
-  tenants: { name: 'T2E', agents_enabled: true, agent_runs_enabled: true, agent_run_token_cap: 2000000 },
+  tenants: { company_name: 'T2E', agents_enabled: true, agent_runs_enabled: true, agent_run_token_cap: 2000000 },
   tasks: { id: 't1', status: 'todo', archived: false, assigned_to: null, assigned_agent_id: 'A', seat_id: null },
   agents: { id: 'A', name: 'Res agent', status: 'active', runs_in_autoura: true, scopes: ['tasks:read', 'tasks:write'], instructions: null, daily_run_limit: 30 },
 }
