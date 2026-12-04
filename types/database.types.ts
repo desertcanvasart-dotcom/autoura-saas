@@ -6,7 +6,7 @@
  *
  * Source: live production schema via PostgREST OpenAPI
  * (see scripts/generate-db-types.mjs for why not `supabase gen types`).
- * Tables: 194
+ * Tables: 195
  */
 
 export type Json =
@@ -9688,6 +9688,50 @@ export interface Database {
         Relationships: [
           {
             foreignKeyName: "restaurant_contacts_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      road_times: {
+        Row: {
+          id: string
+          tenant_id: string
+          city_a: string
+          city_b: string
+          km: number
+          minutes: number
+          updated_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          city_a: string
+          city_b: string
+          km: number
+          minutes: number
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          city_a?: string
+          city_b?: string
+          km?: number
+          minutes?: number
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "road_times_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
