@@ -85,6 +85,8 @@
   float: left; font-family: var(--cp-font-display); font-size: 4.2em; line-height: .82;
   padding: 6px 12px 0 0; color: var(--cp-accent);
 }
+/* The approved opening's later paragraphs: no drop cap. */
+.welcomeMore { margin: 18px 0 0; font-size: 17px; line-height: 1.85; }
 @media (max-width: 760px) { .welcome { grid-template-columns: 1fr; gap: 20px; margin-top: 52px; } }
 
 /* ---------- chapters ---------- */
@@ -113,6 +115,7 @@
   margin: 30px 0 8px; max-width: 70ch; padding-left: 24px; border-left: 2px solid var(--cp-accent);
   font-family: var(--cp-font-display); font-style: italic; font-size: 1.2rem; line-height: 1.6; color: color-mix(in srgb, var(--cp-ink) 86%, transparent);
 }
+.dayText + .dayText { margin-top: 12px; }
 .timeline { list-style: none; margin: 26px 0 0; padding: 0; }
 .stop { display: grid; grid-template-columns: 150px 28px 1fr; gap: 0 18px; }
 .stopLabel { text-align: right; padding-top: 8px; font-family: var(--cp-font-ui); font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--cp-accent); }

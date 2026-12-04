@@ -11,6 +11,8 @@ import { toClientItinerary, type ClientDay } from '@/lib/itinerary-share'
 import { dayDrives, documentDriveLine, ticketLine, type DriveDay } from '@/lib/maps/day-drives'
 import type { RoadTimeRow } from '@/lib/maps/road-times'
 import type { StoryService } from '@/lib/trip-page/story'
+import { loadTripRows, type TripRows } from '@/lib/trip-page/load'
+import type { NarrativeBundle } from '@/lib/publish/narrative'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import type { CustomerLook } from '@/lib/customer-page/look'
 import {
@@ -37,24 +39,11 @@ export interface QuotePageData {
   language: string | null
   /** The trip the quote prices: its chat thread (lib/trips/trip-thread). */
   itineraryId: string | null
+  /** The approved written story (migration 499), checked against the facts on the page. */
+  writing: NarrativeBundle | null
 }
 
-/** The pricing grid tags its lines "[pricing-grid:entrance_fees] …": the tag
- *  classifies a line; the rest of the description never leaves the server. */
-export function gridKind(description: unknown): string | null {
-  const m = typeof description === 'string' ? description.match(/\[pricing-grid:([a-z_]+)\]/i) : null
-  return m ? m[1].toLowerCase() : null
-}
-
-/** A service line as the trip page may use it. Hotel and supplier lines keep
- *  only their type: their names are not shown (owner decision 5, #907). */
-export function toStoryService(row: Record<string, unknown>, dayNumber: number): StoryService | null {
-  const type = typeof row.service_type === 'string' ? row.service_type : ''
-  if (!type) return null
-  const hidden = ['accommodation', 'hotel', 'cruise', 'tip', 'tipping'].includes(type.toLowerCase())
-  const name = !hidden && typeof row.service_name === 'string' ? row.service_name.slice(0, 160) : ''
-  return { dayNumber, type, name, kind: gridKind(row.description) }
-}
+export { gridKind, toStoryService } from '@/lib/trip-page/load'
 
 const strList = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map(x => x.trim()) : []
@@ -84,14 +73,9 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
 
   const itineraryId = typeof row.itinerary_id === 'string' ? row.itinerary_id : null
   const quote = toClientQuote(row)
-  const [look, daysResult, tourResult, itinResult, roadResult] = await Promise.all([
+  const [look, daysResult, tourResult, itinResult, roadResult, writingResult] = await Promise.all([
     loadCustomerLook(admin, link.tenant_id),
-    itineraryId
-      ? admin
-          .from('itinerary_days')
-          .select('id, day_number, date, title, description, city, overnight_city, intercity, transport_type, attractions, lunch_included, dinner_included, hotel_included, is_arrival, is_departure, is_free_day, is_cruise_day, flight_from, flight_to')
-          .eq('itinerary_id', itineraryId)
-      : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
+    itineraryId ? loadTripRows(admin, itineraryId) : Promise.resolve({ dayRows: [], serviceRows: [], services: [] } as TripRows),
     // The tour's own photo, when the trip is one of the company's tours by name.
     admin
       .from('tour_templates')
@@ -104,25 +88,14 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
       ? admin.from('itineraries').select('inclusions, exclusions, language').eq('id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
       : Promise.resolve({ data: null }),
     admin.from('road_times').select('city_a, city_b, km, minutes').eq('tenant_id', link.tenant_id),
+    itineraryId
+      ? admin.from('trip_page_writing').select('approved').eq('itinerary_id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
+      : Promise.resolve({ data: null }),
   ])
 
-  // The trip's priced lines, by its days (itinerary_services.itinerary_id is
-  // not always set). Explicit columns: these rows carry costs and suppliers,
-  // which never reach this process's result.
-  const dayRows = (daysResult.data ?? []) as Array<Record<string, unknown>>
-  const dayNumberById = new Map(dayRows.map(d => [String(d.id), Number(d.day_number)]))
-  const { data: serviceRows } = dayNumberById.size
-    ? await admin
-        .from('itinerary_services')
-        .select('itinerary_day_id, service_type, service_name, description')
-        .in('itinerary_day_id', [...dayNumberById.keys()])
-    : { data: [] as Array<Record<string, unknown>> }
-  const services = ((serviceRows ?? []) as Array<Record<string, unknown>>)
-    .map(r => toStoryService(r, dayNumberById.get(String(r.itinerary_day_id)) ?? 0))
-    .filter((x): x is StoryService => !!x && x.dayNumber > 0)
-
+  const { dayRows, serviceRows, services } = daysResult
   // "About 3h30 by road from Luxor", as the itinerary page shows it.
-  const ticketDays = new Set(((serviceRows ?? []) as Array<Record<string, unknown>>)
+  const ticketDays = new Set(serviceRows
     .filter(r => ticketLine(r.service_type as string)).map(r => String(r.itinerary_day_id)))
   const roadLines = new Map<number, string>()
   const driveDays = dayRows.map(d => ({ ...d, ticket: ticketDays.has(String(d.id)) })) as unknown as DriveDay[]
@@ -149,5 +122,6 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
     exclusions: strList(itin?.exclusions),
     language: typeof itin?.language === 'string' && itin.language.trim() ? itin.language.trim() : null,
     itineraryId,
+    writing: ((writingResult.data as { approved?: unknown } | null)?.approved ?? null) as NarrativeBundle | null,
   }
 }
