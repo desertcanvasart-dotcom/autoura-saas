@@ -58,7 +58,7 @@ export default function AgentsPage() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/settings/agents')
+      const res = await fetch('/api/settings/agents', { cache: 'no-store' })
       const json = await res.json()
       if (!json.success) throw new Error(json.error)
       setEnabled(json.data.enabled)
@@ -93,14 +93,14 @@ export default function AgentsPage() {
 
   const loadActivity = async (id: string) => {
     setActivity(a => ({ ...a, [id]: 'loading' }))
-    const res = await fetch(`/api/settings/agents/${id}/activity`).then(r => r.json()).catch(() => null)
+    const res = await fetch(`/api/settings/agents/${id}/activity`, { cache: 'no-store' }).then(r => r.json()).catch(() => null)
     setActivity(a => ({ ...a, [id]: res?.success ? res.data.activity : [] }))
   }
   const toggleRuns = async (id: string) => {
     if (openRuns === id) return setOpenRuns(null)
     setOpenRuns(id)
     setRunRows(r => ({ ...r, [id]: 'loading' }))
-    const res = await fetch(`/api/settings/agents/${id}/runs`).then(r => r.json()).catch(() => null)
+    const res = await fetch(`/api/settings/agents/${id}/runs`, { cache: 'no-store' }).then(r => r.json()).catch(() => null)
     setRunRows(r => ({ ...r, [id]: res?.success ? res.data.runs : [] }))
   }
   const setCompanyRuns = async (on: boolean) => {

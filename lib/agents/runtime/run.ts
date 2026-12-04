@@ -150,6 +150,7 @@ export function systemPrompt(agent: RunAgent, company: string, today: string): s
     '- Mark the task done (update_task, status done, with what you produced as deliverables) only when it is really finished. If something you proposed still waits for approval or a supplier, set status in_progress and leave a note instead.',
     '- If you cannot go on, use hand_back with the reason.',
     '- Before you stop, leave one short note on the task saying what you did.',
+    '- Never sign notes or add your name, a dash-signature or a date to them: Autoura already shows who wrote each note and when.',
     '- End with one or two plain sentences summarising what you did.',
     '',
     'The company\'s instructions for you:',
