@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { cityLocator, routeStops, routeSegments, daysLabel } from '@/lib/maps/route'
-import { mapTiles } from '@/lib/maps/tiles'
+import { mapTiles, TILE_REFERRER_POLICY } from '@/lib/maps/tiles'
 
 // Trip route map (docs/integrations/LOCATIONS.md, stage A).
 
@@ -58,6 +58,11 @@ describe('daysLabel', () => {
 })
 
 describe('mapTiles', () => {
+  it('tiles tell the tile service the site, never the full link', () => {
+    // Stadia refuses a tile with no referrer; a full one would carry the client's token.
+    expect(TILE_REFERRER_POLICY).toBe('origin')
+  })
+
   it('production shows no map until a tile service is set', () => {
     expect(mapTiles({ nodeEnv: 'production' })).toBeNull()
     expect(mapTiles({ nodeEnv: 'production', url: 'http://insecure/{z}/{x}/{y}.png' })).toBeNull()
