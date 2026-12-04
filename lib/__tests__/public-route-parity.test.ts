@@ -30,6 +30,11 @@ describe('customer-facing routes are public in BOTH senses', () => {
     expect(layout).toContain('TOKEN_PREFIXES.some(p => pathname.startsWith(p))')
   })
 
+  it('/q (the quote web page) is access-public and chrome-free', () => {
+    expect(middleware).toContain("'/q'")
+    expect(layout).toContain("'/q/'")
+  })
+
   it('every marketing route public in one is public in the other', () => {
     // These are pages a signed-out visitor lands on; a sidebar there is a bug.
     // /pricing used to be exempted here as "marketing-only" — which is exactly

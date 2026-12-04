@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
+  Palette,
   Armchair,
   House,
   Webhook,
@@ -400,6 +401,11 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         label: 'Company', href: '/settings/company', icon: Building, roles: A, adminOnly: true,
         keywords: ['organization', 'tenant', 'logo', 'branding'],
         description: 'Your company’s name, brand and contact details.',
+      },
+      {
+        label: 'Customer pages', href: '/settings/customer-page', icon: Palette, roles: A, adminOnly: true,
+        keywords: ['quote page', 'web page', 'website look', 'colours', 'fonts', 'branding', 'itinerary page'],
+        description: 'Make your quote and itinerary pages look like your website.',
       },
       {
         label: 'Departments', href: '/settings/departments', icon: Network, roles: AM,
