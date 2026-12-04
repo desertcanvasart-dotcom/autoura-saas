@@ -1,6 +1,6 @@
 # Locations: maps, positions, zones and road times — plan
 
-**Status:** decisions taken 2026-12-04, all as recommended (below). Stage A built 2026-12-04 (no migration): the trip route map on the trip page and the client's page. It shows on the live site once `NEXT_PUBLIC_MAP_TILE_URL` is set: both MapTiler's and Stadia's free plans exclude commercial use, so this needs a paid plan (about $20–30 a month), which the owner signs up for.
+**Status:** decisions taken 2026-12-04, all as recommended (below). Stage A built 2026-12-04 (no migration): the trip route map on the trip page and the client's page. It shows on the live site once `NEXT_PUBLIC_MAP_TILE_URL` is set: both MapTiler's and Stadia's free plans exclude commercial use, so this needs a paid plan (about $20–30 a month), which the owner signs up for. Stage B part 1 built 2026-12-04 (migration 495): hotels, ship docks and train stations get a position (search through OpenStreetMap, a pasted map link or coordinates, a click on the map, or the CSV's Latitude/Longitude columns); the properties list shows which are missing. Still to do in stage B: the shared list of sites, and hotel pins on the trip map (trips don't yet record which hotel each night is in).
 
 ## Where we are (checked on the live database, 2026-12-04)
 

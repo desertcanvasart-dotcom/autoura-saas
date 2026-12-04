@@ -12,6 +12,7 @@
 // is REFUSED with the reason named — it is never guessed at, and never dropped
 // without a word.
 
+import { positionFields } from '@/lib/maps/position'
 import { propertyTypesForRoles, type PropertyType } from '@/lib/supplier-properties'
 import { resolveVocabularyKey } from '@/lib/vocabulary'
 import {
@@ -39,6 +40,9 @@ export interface ExistingProperty {
   supplier_id: string
   property_type: string
   name: string
+  /** Where it is now (migration 495): an unchanged position is left as it is. */
+  lat?: number | null
+  lng?: number | null
 }
 
 export interface PropertyPlan {
@@ -200,6 +204,17 @@ export function planPropertyCsv(opts: {
       patch[field] = value === '' ? null : value
     }
     if (rowFailed) continue
+
+    // The position (migration 495). Only when the sheet has the columns, and
+    // only when it changes: re-importing an export must not turn a pin a
+    // person placed into an "import".
+    if ('lat' in raw || 'lng' in raw) {
+      const pos = positionFields({ lat: cell('lat'), lng: cell('lng'), position_source: 'import' })
+      if (!pos.ok) { refuse(`${pos.error} (Latitude "${cell('lat')}", Longitude "${cell('lng')}")`); continue }
+      const same = pos.value && target
+        && (pos.value.lat ?? null) === (target.lat ?? null) && (pos.value.lng ?? null) === (target.lng ?? null)
+      if (pos.value && !same && (target || pos.value.lat !== null)) Object.assign(patch, pos.value)
+    }
 
     if (target) plan.updates.push({ id: target.id, patch })
     else plan.creates.push({ tenant_id: tenantId, supplier_id: supplier.id, ...patch })
