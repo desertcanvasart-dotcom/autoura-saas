@@ -199,7 +199,7 @@ describe('⌘K jump-to', () => {
 
   it('the sidebar is built from the config, not written by hand', () => {
     const src = readFileSync(path.join(process.cwd(), 'components/Sidebar.tsx'), 'utf8')
-    expect(src).toContain('mainNavFor(role)')
+    expect(src).toContain('mainNavFor(role, { my_company: myCompany })')
     expect(src).not.toMatch(/href=["']\/(?!settings)/)
   })
 })

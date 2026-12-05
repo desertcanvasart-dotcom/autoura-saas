@@ -68,7 +68,7 @@ Newest first. `?limit=` from 1 to 100 (default 25). Pass the `next_cursor` you w
 | `GET /api/v1/leads`, `/leads/<id>` | `leads:read` | `lead_source` | Clients still at the lead stage. Contact details only if the token also has `clients:read`. |
 | `GET /api/v1/clients`, `/clients/<id>` | `clients:read` | `lead_source` | Every client, with email, phone and WhatsApp. |
 | `GET /api/v1/quotes?type=b2c\|b2b`, `/quotes/<id>` | `quotes:read` | `status`, `client_id` (b2c), `partner_id` (b2b), `itinerary_id` | `/quotes/<id>` finds the quote in either book; `quote_type` says which. |
-| `GET /api/v1/bookings`, `/bookings/<id>` | `bookings:read` | `status`, `client_id`, `quote_id` | |
+| `GET /api/v1/bookings`, `/bookings/<id>` | `bookings:read` | `status`, `client_id`, `quote_id`, `itinerary_id` | |
 | `GET /api/v1/payments?kind=booking\|itinerary\|invoice`, `/payments/<id>` | `payments:read` | `status`, `booking_id`, `client_id`, `itinerary_id`, `invoice_id` (by kind) | `/payments/<id>` finds it in any ledger; `payment_kind` says which. |
 | `GET /api/v1/rates/tours`, `/rates/tours/<id>` | `rates:read` | `tour_type`, `is_active` | The company's tours: name, length, cities, inclusions, departure days, `public_rate`, the price(s) approved for its website (null if none), and `variations` (id, name, tier, group type, min and max group size), the ids `POST /api/v1/quotes` prices. |
 | `GET /api/v1/rates/departures`, `/rates/departures/<id>` | `rates:read` | `template_id`, `status` | Scheduled group departures, with `price_per_person` and seats booked. |
@@ -91,6 +91,7 @@ Newest first. `?limit=` from 1 to 100 (default 25). Pass the `next_cursor` you w
 | `GET /api/v1/conversations`, `/conversations/<id>` | `messages:read` | `status`, `client_id` | Inbox conversations (WhatsApp and email together). |
 | `GET /api/v1/conversations/<id>/messages?before=&limit=` | `messages:read` | | The conversation's messages, newest first: channel, direction, text, subject, sent time. Never media paths, BCC lists or Twilio metadata. |
 | `GET /api/v1/bookings/<id>/services` | `bookings:read` | `status` | The booking's service lines and their status (costs only with `rates:cost:read`). |
+| `GET /api/v1/tasks`, `/tasks/<id>` | `tasks:read` | `status`, `linked_type`, `linked_id`, `seat_id` | **Its own tasks only**: assigned to the agent, or nobody's task of a seat it holds (docs/integrations/SEATS-AND-TASKS.md). Never other people's. Title, description, status, priority, due date, what it is linked to, checklist, `deliverables`. Not the task's notes. |
 
 ## Writes
 
@@ -122,13 +123,19 @@ Every write:
 - The answer has `selling_price`, `price_per_person`, `currency`, `season`, the `services` by day, `optional_services` with their selling price, and `complete` with `holes` (services with no rate, counted at 0) and `warnings`. Costs, margin, single supplement and tour leader cost only with `rates:cost:read`.
 - `422 not_priced` when the tour has no rates for that date and group.
 
+### Working its tasks
+
+| Call | Permission | Body | Notes |
+|---|---|---|---|
+| `PATCH /api/v1/tasks/<id>` | `tasks:write` | any of `status` (`in_progress` or `done`), `note` (up to 2000 characters), `checklist` (a list of `{key, booked}` or `{key, confirmation}`), `deliverables` (a list of `{type, id}`, type one of `quote`, `itinerary`, `booking`, `intent`, `draft`, `document`) | Only its own tasks (`404` otherwise). Status moves `todo` → `in_progress` → `done`, never back (`409 bad_status_move`). Working a nobody's seat task makes it the agent's. A note is added to the task's notes, signed with the agent's name. Ticks move a checklist task on as they do for people; `done` ticks every row, and is refused while a row that left the itinerary still has to be cancelled (`409 to_cancel`, a person does that). Deliverables are added to the ones there, at most 10. It can't change the title, due date, priority, who has it or its seat, and can't create or delete a task. Finishing records the agent as `completed_by_agent_id`. |
+
 ### Proposing an action for a person to approve
 
 An agent never sends to a customer or supplier. It can **propose** a send; the proposal waits in **Approvals** with a preview, and a person approves it (the app then does exactly what was proposed, as that person), switches the channel, or rejects it. A proposal nobody answers expires after 7 days.
 
 | Call | Permission | Body | Notes |
 |---|---|---|---|
-| `POST /api/v1/intents` | `quotes:propose` for `quote.send`, `suppliers:propose` for `supplier.request` | `kind`, `target_id` (the quote, or the booking's service line), `channel` (`email` or `whatsapp`), `reason` (up to 500 characters, shown to the approver as the agent's words) | `201` with the proposal and its `preview`. **The recipient is always the one on file** (the quote's client or partner, the line's supplier); a body naming one is refused. A quote must be draft, sent or viewed; a line must still need an answer (a line already asked becomes a reminder); a line covered by your own team is refused. One open proposal per record (`409 already_proposed`), at most 50 waiting in a company (`429 queue_full`). |
+| `POST /api/v1/intents` | `quotes:propose` for `quote.send`, `suppliers:propose` for `supplier.request` | `kind`, `target_id` (the quote, or the booking's service line), `channel` (`email` or `whatsapp`), `reason` (up to 500 characters, shown to the approver as the agent's words), `task_id` (optional: one of its own tasks this is for) | `201` with the proposal and its `preview`. **The recipient is always the one on file** (the quote's client or partner, the line's supplier); a body naming one is refused. A quote must be draft, sent or viewed; a line must still need an answer (a line already asked becomes a reminder); a line covered by your own team is refused. One open proposal per record (`409 already_proposed`), at most 50 waiting in a company (`429 queue_full`). |
 | `GET /api/v1/intents?status=&limit=` | either propose permission | | The agent's own proposals, newest first, with how each was decided. |
 | `GET /api/v1/intents/<id>` | either propose permission | | One of its own. |
 | `POST /api/v1/intents/<id>/cancel` | either propose permission | `{}` | Withdraws its own proposal while it still waits. |
@@ -144,7 +151,7 @@ GET /api/v1/events?after=0&types=quote.accepted,booking.confirmed&limit=100
 
 Each `<event>` is byte-for-byte the webhook body (`id`, `type`, `schema_version`, `company_id`, `occurred_at`, `sequence`, `data`). Keep the last `next_after` and pass it next time. Ids are global, so you'll see gaps. That's expected. Events are kept for 30 days.
 
-The types: `lead.created`, `lead.converted`; `quote.created`, `quote.sent`, `quote.viewed`, `quote.accepted`, `quote.rejected`, `quote.expired`; `booking.created`, `booking.confirmed`, `booking.cancelled`; `payment.recorded`, `invoice.paid`; `itinerary.viewed`; `message.received`, `message.sent`; `service_line.transitioned`, `supplier.replied`, `supplier.deadline_missed`; `expense.created`; `document.generated`; `intent.proposed`, `intent.decided` (an agent's proposal, and each move of it: `to` is approved, executed, failed, rejected, expired or cancelled). A message event's `conversation_id` is the one `GET /api/v1/conversations/<id>` takes (it needs `messages:read`). A service-line event's `service_line_id` is one of `GET /api/v1/bookings/<booking_id>/services`.
+The types: `lead.created`, `lead.converted`; `quote.created`, `quote.sent`, `quote.viewed`, `quote.accepted`, `quote.rejected`, `quote.expired`; `booking.created`, `booking.confirmed`, `booking.cancelled`; `payment.recorded`, `invoice.paid`; `itinerary.viewed`; `message.received`, `message.sent`; `service_line.transitioned`, `supplier.replied`, `supplier.deadline_missed`; `expense.created`; `document.generated`; `intent.proposed`, `intent.decided` (an agent's proposal, and each move of it: `to` is approved, executed, failed, rejected, expired or cancelled; `task_id` when it was for a task); `task.assigned` (a task given to a person, an agent or a seat, new or moved: `to` and `assignee_type` say which, with `assigned_agent_id`, `seat_id`, `department_id`), `task.completed` (marked done; `completed_by_agent_id` when an agent finished it). An agent hears it has work from `task.assigned` with its own `assigned_agent_id`, or its seat's `seat_id`. A message event's `conversation_id` is the one `GET /api/v1/conversations/<id>` takes (it needs `messages:read`). A service-line event's `service_line_id` is one of `GET /api/v1/bookings/<booking_id>/services`.
 
 A company's events are recorded only while it has a webhook endpoint **or** a live agent token with `events:read`. Events from before that aren't there.
 

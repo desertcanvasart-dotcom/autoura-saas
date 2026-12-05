@@ -1,12 +1,12 @@
 import { effectiveItineraryTotal, totalWithBookingExtras } from '@/lib/itinerary-client-total'
 import { formatMoney } from '@/lib/currency-totals'
 import { createClient } from '@supabase/supabase-js'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
+import { openTripLinkForItinerary } from '@/lib/trip-page/one-link'
+import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import {
   isValidShareToken,
   toClientItinerary,
-  toClientTeam,
-  toClientTripEvents,
   toClientTripMessages,
   type ClientItinerary,
   type ClientTeamMember,
@@ -17,8 +17,17 @@ import { overnightProperty } from '@/lib/itineraries/overnight-property'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { sharePriceDecision } from '@/lib/itineraries/share-approval'
 import { recordEvent, viewIsNewVisit } from '@/lib/events/record'
-import ReportProblem from './ReportProblem'
+import { whatsappRecipient } from '@/lib/communication-utils'
+import { loadCustomerLook } from '@/lib/customer-page/load-look'
+import type { CustomerLook } from '@/lib/customer-page/look'
+import CustomerFrame, { customerStyles as cs } from '@/components/customer-page/CustomerFrame'
+import ReportProblem from '@/components/customer-page/ReportProblem'
+import { loadTripTeam } from '@/lib/trip-page/team'
 import TripChat from './TripChat'
+import ItineraryMap from '@/components/ItineraryMap'
+import type { MapCity } from '@/lib/maps/route'
+import { dayDrives, documentDriveLine, ticketLine, type DriveDay } from '@/lib/maps/day-drives'
+import type { RoadTimeRow } from '@/lib/maps/road-times'
 
 // ============================================
 // THE SHAREABLE ITINERARY PAGE — public, token-gated
@@ -36,6 +45,8 @@ import TripChat from './TripChat'
 //     allowlist projection with tests proving the cost base cannot survive it.
 
 export const dynamic = 'force-dynamic'
+// Private link: never in a search engine (lib/seo/token-links.js sends the header too).
+export const metadata = { robots: { index: false, follow: false } }
 
 function admin() {
   return createClient(
@@ -54,9 +65,11 @@ interface Operator {
   website: string | null
   /** IANA zone the trip's times are shown in. */
   timeZone: string
+  /** Settings → Organization: completes local numbers (trunk 0) for wa.me / tel:. */
+  operatingCountry: string | null
 }
 
-async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; operator: Operator; team: ClientTeamMember[]; events: ClientTripEvent[]; messages: ClientTripMessage[] } | null> {
+async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary: ClientItinerary; operator: Operator; team: ClientTeamMember[]; events: ClientTripEvent[]; messages: ClientTripMessage[]; mapCities: MapCity[] } | null> {
   if (!isValidShareToken(token)) return null
   const supabase = admin()
 
@@ -66,10 +79,12 @@ async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; o
     .eq('token', token)
     .maybeSingle()
   if (!share || share.revoked_at) return null
+  // On a company's trip address, only its own pages (lib/customer-page/hosts.ts).
+  if (!(await pageAllowedHere(supabase as never, share.tenant_id))) return null
 
   const [
-    { data: itinerary }, { data: days }, { data: stayLines }, { data: tenant }, { data: resources },
-    { data: eventRows }, { data: messageRows },
+    { data: itinerary }, { data: days }, { data: stayLines }, { data: tenant }, tripTeam,
+    { data: messageRows }, { data: cityRows },
   ] = await Promise.all([
     supabase.from('itineraries').select('*').eq('id', share.itinerary_id).maybeSingle(),
     supabase.from('itinerary_days').select('*').eq('itinerary_id', share.itinerary_id),
@@ -90,25 +105,12 @@ async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; o
     })(),
     supabase
       .from('tenants')
-      .select('company_name, logo_url, primary_color, contact_email, company_phone, company_website, timezone')
+      .select('company_name, logo_url, primary_color, contact_email, company_phone, company_website, timezone, operating_country')
       .eq('id', share.tenant_id)
       .maybeSingle(),
-    // CONFIRMED only — a pending assignment is an internal plan, not a promise.
-    // Explicit columns: this table also carries cost_eur/cost_non_eur/notes,
-    // which must never even reach this process's memory for the page.
-    supabase
-      .from('itinerary_resources')
-      .select('id, resource_type, resource_id, resource_name, start_date, end_date')
-      .eq('itinerary_id', share.itinerary_id)
-      .eq('status', 'confirmed'),
-    // Checkpoint log — explicit columns; `note` and `actor_name` are INTERNAL
-    // and are not even fetched for this page.
-    supabase
-      .from('trip_events')
-      .select('event_kind, occurred_at, itinerary_resource_id, lat, lng')
-      .eq('itinerary_id', share.itinerary_id)
-      .order('occurred_at', { ascending: false })
-      .limit(30),
+    // Guide, driver and the rest of the team: confirmed assignments, their
+    // contacts and the checkpoint log (lib/trip-page/team, shared with /q).
+    loadTripTeam(supabase, share.tenant_id, share.itinerary_id),
     // The trip thread (mig 291) — explicit columns; ids, team_member_id and
     // is_read are internal and are not even fetched for this page.
     supabase
@@ -117,38 +119,14 @@ async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; o
       .eq('itinerary_id', share.itinerary_id)
       .order('created_at', { ascending: false })
       .limit(50),
+    // City positions for the route map: public facts from the shared catalogue.
+    supabase
+      .from('destination_cities')
+      .select('name, aliases, lat, lng')
+      .eq('is_active', true)
+      .not('lat', 'is', null),
   ])
   if (!itinerary) return null
-
-  // Contacts for the assigned people. Explicit columns again — guides carry
-  // daily_rate and emergency_contact_*, none of which crosses this boundary.
-  const idsOf = (t: string) =>
-    (resources ?? []).filter((r) => r.resource_type === t && typeof r.resource_id === 'string').map((r) => r.resource_id as string)
-  // supabase-js cannot type a dynamic column string; rows go straight into the
-  // allowlist sanitizer, which is the real type boundary here.
-  const fetchContacts = async (table: string, cols: string, ids: string[]): Promise<Array<Record<string, unknown>>> =>
-    ids.length === 0
-      ? []
-      // This share's tenant only: an assignment's resource_id is whatever was
-      // saved on it, and another tenant's guide would bring their phone.
-      : (((await supabase.from(table).select(cols).in('id', ids).eq('tenant_id', share.tenant_id)).data ?? []) as unknown as Array<Record<string, unknown>>)
-  // Guides live in SUPPLIERS (supplier_type='guide') — the guides table is
-  // legacy. Assignment ids may reference either, so fetch both and let the
-  // sanitizer's id-match pick whichever exists; supplier rows are mapped to
-  // the guide contact shape (contact_phone is their alternate phone column).
-  const [guideRows, guideSupplierRows, airportRows, hotelStaffRows, vehicleRows] = await Promise.all([
-    fetchContacts('guides', 'id, name, full_name, phone, whatsapp, profile_photo_url', idsOf('guide')),
-    fetchContacts('suppliers', 'id, name, phone, contact_phone, whatsapp', idsOf('guide')),
-    fetchContacts('airport_staff', 'id, name, phone, whatsapp', idsOf('airport_staff')),
-    fetchContacts('hotel_staff', 'id, name, phone, whatsapp', idsOf('hotel_staff')),
-    fetchContacts('vehicles', 'id, name, vehicle_type, default_driver_name, default_driver_phone, photo_url', idsOf('vehicle')),
-  ])
-  const mergedGuideRows = [
-    ...guideRows,
-    ...guideSupplierRows.map((s) => ({
-      id: s.id, name: s.name, phone: s.phone ?? s.contact_phone, whatsapp: s.whatsapp,
-    })),
-  ]
 
   // Engagement signal, best-effort — a failed count must never break the page.
   // Read-modify-write is fine at this fidelity; it is a signal, not a ledger.
@@ -193,9 +171,31 @@ async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; o
     approvedGaps: (share as { incomplete_approved_gaps?: unknown }).incomplete_approved_gaps,
   })
 
-  const brandHex = /^#[0-9a-fA-F]{6}$/.test(tenant?.primary_color || '') ? tenant!.primary_color! : '#647C47'
+  // "About 3h30 by road from Luxor" on the days that drive (lib/maps/day-drives),
+  // with the company's own road times where it keeps them (migration 497).
+  const { data: roadRows } = await supabase
+    .from('road_times').select('city_a, city_b, km, minutes').eq('tenant_id', share.tenant_id)
+  // A flight day often says so only in its flight line: which days have one.
+  // Explicit columns: these rows carry costs, which never reach this page.
+  const dayIds = (days ?? []).map(d => d.id)
+  const { data: ticketRows } = dayIds.length
+    ? await supabase.from('itinerary_services').select('itinerary_day_id, service_type').in('itinerary_day_id', dayIds)
+    : { data: [] as Array<{ itinerary_day_id: string; service_type: string }> }
+  const ticketDays = new Set((ticketRows ?? []).filter(r => ticketLine(r.service_type)).map(r => r.itinerary_day_id))
+  const roadLines = new Map<number, string>()
+  const driveDays = (days ?? []).map(d => ({ ...d, ticket: ticketDays.has(d.id) })) as DriveDay[]
+  for (const drive of dayDrives(driveDays, (roadRows ?? []) as RoadTimeRow[])) {
+    const line = documentDriveLine(drive)
+    if (line) roadLines.set(drive.day_number, line)
+  }
+
+  // The company's website look (Settings → Customer pages, migration 498):
+  // the same frame, colours and typefaces as its quote page.
+  const look = await loadCustomerLook(supabase as never, share.tenant_id)
+  const brandHex = look.palette.primary
 
   return {
+    look,
     // The property name is resolved HERE, from lines that stay in this
     // function: only the name is handed to the projection.
     itinerary: toClientItinerary(
@@ -206,19 +206,13 @@ async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; o
         ...d,
         overnight_property:
           overnightProperty((stayLines ?? []).filter(l => l.itinerary_day_id === d.id))?.name ?? null,
+        road_line: roadLines.get(d.day_number) ?? null,
       }))
     ),
+    mapCities: (cityRows ?? []) as MapCity[],
     messages: toClientTripMessages((messageRows ?? []) as Array<Record<string, unknown>>),
-    events: toClientTripEvents(
-      (eventRows ?? []) as Array<Record<string, unknown>>,
-      (resources ?? []) as Array<Record<string, unknown>>
-    ),
-    team: toClientTeam((resources ?? []) as Array<Record<string, unknown>>, {
-      guides: mergedGuideRows,
-      airportStaff: airportRows,
-      hotelStaff: hotelStaffRows,
-      vehicles: vehicleRows,
-    }),
+    events: tripTeam.events,
+    team: tripTeam.team,
     operator: {
       name: tenant?.company_name || '',
       logoUrl: tenant?.logo_url || null,
@@ -229,8 +223,21 @@ async function loadShare(token: string): Promise<{ itinerary: ClientItinerary; o
       // The agency's own clock (Settings). This page renders on a UTC server:
       // a 09:00 Cairo check-in showed as "07:00", and "today" was UTC's.
       timeZone: validTimeZone((tenant as { timezone?: string | null } | null)?.timezone) ?? 'UTC',
+      operatingCountry: (tenant as { operating_country?: string | null } | null)?.operating_country ?? null,
     },
   }
+}
+
+async function tripPageForShare(token: string): Promise<string | null> {
+  if (!isValidShareToken(token)) return null
+  const supabase = admin()
+  const { data: share } = await supabase
+    .from('itinerary_shares')
+    .select('itinerary_id, tenant_id, revoked_at')
+    .eq('token', token)
+    .maybeSingle()
+  if (!share || share.revoked_at) return null
+  return openTripLinkForItinerary(supabase as never, share.tenant_id, share.itinerary_id, new Date()).catch(() => null)
 }
 
 function validTimeZone(tz: string | null | undefined): string | null {
@@ -250,10 +257,14 @@ function fmtDate(d: string | null): string {
 
 export default async function SharedItineraryPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
+  // One link (docs/plans/TRIP-PAGE.md stage C): when a client quote made from
+  // this itinerary has a page that still opens, the customer goes there.
+  const tripToken = await tripPageForShare(token)
+  if (tripToken) redirect(`/q/${tripToken}`)
   const data = await loadShare(token)
   if (!data) notFound()
 
-  const { itinerary: it, operator: op, team, events, messages } = data
+  const { look, itinerary: it, operator: op, team, events, messages, mapCities } = data
   const EVENT_LABEL: Record<ClientTripEvent['kind'], string> = {
     departed: 'Departed', en_route: 'En route', arrived: 'Arrived',
     picked_up: 'Picked up', dropped_off: 'Dropped off',
@@ -275,7 +286,18 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   const todayStr = dayIn(new Date())
   const withYouToday = (m: ClientTeamMember) =>
     !!m.startDate && m.startDate <= todayStr && (!m.endDate || todayStr <= m.endDate)
-  const waLink = (n: string) => `https://wa.me/${n.replace(/\D/g, '')}`
+  // Guides' and drivers' numbers are often saved locally ("010…"): wa.me needs
+  // the country code, or it opens a chat with nobody. No link when no country
+  // can complete the number (lib/communication-utils whatsappRecipient).
+  const waLink = (n: string) => {
+    const { phone } = whatsappRecipient(n, op.operatingCountry)
+    return phone ? `https://wa.me/${phone}` : null
+  }
+  // A traveller's phone is usually foreign: dial in international form too.
+  const telLink = (n: string) => {
+    const { phone } = whatsappRecipient(n, op.operatingCountry)
+    return `tel:${phone ? '+' + phone : n.replace(/\s+/g, '')}`
+  }
   const TEAM_META: Record<ClientTeamMember['type'], { emoji: string; label: string }> = {
     guide: { emoji: '🧭', label: 'Your guide' },
     vehicle: { emoji: '🚐', label: 'Your driver' },
@@ -288,27 +310,37 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   const travellers = it.numAdults + it.numChildren
 
   return (
-    <div className="min-h-screen bg-gray-50" style={{ ['--brand' as string]: op.brandHex }}>
-      {/* Header */}
-      <header className="text-white" style={{ background: op.brandHex }}>
-        <div className="max-w-3xl mx-auto px-5 py-10">
-          {op.logoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- remote tenant logo, size unknown
-            <img src={op.logoUrl} alt={op.name} className="h-12 mb-4 rounded bg-white/90 p-1" />
-          )}
-          <p className="text-sm uppercase tracking-widest opacity-80">{op.name}</p>
-          <h1 className="text-3xl sm:text-4xl font-bold mt-1 text-white">{it.tripName}</h1>
-          <p className="mt-3 text-sm opacity-90">
-            {fmtDate(it.startDate)}{it.endDate ? ` – ${fmtDate(it.endDate)}` : ''}
-            {it.totalDays ? ` · ${it.totalDays} days` : ''}
-            {travellers > 0 ? ` · ${travellers} traveller${travellers === 1 ? '' : 's'}` : ''}
-            {it.tier ? ` · ${it.tier}` : ''}
-          </p>
+    <CustomerFrame look={look}>
+      <div style={{ ['--brand' as string]: op.brandHex }}>
+      {/* Header, in the company's website look */}
+      <section className={cs.hero} style={{ paddingBottom: 24 }}>
+        <div className={cs.narrow}>
+          <p className={cs.eyebrow}>Your itinerary{it.code ? ` · ${it.code}` : ''}</p>
+          <h1 className={cs.display}>{it.tripName}</h1>
+          <div className={cs.facts}>
+            {it.startDate && <span className={cs.fact}>Dates<strong>{fmtDate(it.startDate)}{it.endDate ? ` – ${fmtDate(it.endDate)}` : ''}</strong></span>}
+            {it.totalDays ? <span className={cs.fact}>Length<strong>{it.totalDays} days</strong></span> : null}
+            {travellers > 0 && <span className={cs.fact}>Travellers<strong>{travellers}</strong></span>}
+            {it.tier && <span className={cs.fact}>Service level<strong>{it.tier.charAt(0).toUpperCase() + it.tier.slice(1)}</strong></span>}
+          </div>
         </div>
-      </header>
+      </section>
 
       {/* Days */}
-      <main className="max-w-3xl mx-auto px-5 py-8">
+      <div className="max-w-3xl mx-auto px-5 pb-12">
+        <div className="mb-6">
+          <ItineraryMap
+            defaultExpanded
+            title="Your route"
+            color={op.brandHex}
+            cities={mapCities}
+            days={it.days.map(d => ({ day_number: d.dayNumber, city: d.city, overnight_city: d.overnightCity, is_cruise_day: d.isCruiseDay }))}
+            taps={events.filter(e => e.lat !== null && e.lng !== null).map(e => ({
+              lat: e.lat as number, lng: e.lng as number,
+              label: `${e.teamMemberName || 'Your team'} — ${EVENT_LABEL[e.kind]} · ${fmtTime(e.occurredAt)}`,
+            }))}
+          />
+        </div>
         <ol className="space-y-6">
           {it.days.map((day) => (
             <li key={day.dayNumber} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
@@ -332,6 +364,9 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
               </div>
 
               <div className="px-5 pb-4 pt-3 sm:pl-[68px]">
+                {day.roadLine && (
+                  <p className="mb-2 text-xs text-gray-500">{day.roadLine}</p>
+                )}
                 {day.description && (
                   <p className="text-sm text-gray-700 whitespace-pre-line">{day.description}</p>
                 )}
@@ -439,14 +474,14 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                     </p>
                     {(m.whatsapp || m.phone) && (
                       <p className="mt-2 flex gap-2">
-                        {m.whatsapp && (
-                          <a href={waLink(m.whatsapp)} target="_blank" rel="noopener noreferrer"
+                        {m.whatsapp && waLink(m.whatsapp) && (
+                          <a href={waLink(m.whatsapp)!} target="_blank" rel="noopener noreferrer"
                              className="text-xs px-2.5 py-1 rounded-full text-white font-medium" style={{ background: '#25D366' }}>
                             WhatsApp
                           </a>
                         )}
                         {m.phone && (
-                          <a href={`tel:${m.phone.replace(/\s+/g, '')}`}
+                          <a href={telLink(m.phone)}
                              className="text-xs px-2.5 py-1 rounded-full border border-gray-300 text-gray-700 font-medium">
                             Call
                           </a>
@@ -477,27 +512,13 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         <TripChat token={token} brandHex={op.brandHex} operatorName={op.name} initialMessages={messages} />
 
         {/* Report a problem — lands as an urgent task in the operator's app */}
-        <ReportProblem token={token} brandHex={op.brandHex} />
-      </main>
+        <ReportProblem endpoint={`/api/share/${token}/report`} brandHex={op.brandHex} />
 
-      {/* Operator footer */}
-      <footer className="border-t border-gray-200 bg-white">
-        <div className="max-w-3xl mx-auto px-5 py-6 text-sm text-gray-600">
-          <p className="font-semibold text-gray-900">{op.name}</p>
-          <p className="mt-1 space-x-3">
-            {op.email && <a className="underline" href={`mailto:${op.email}`}>{op.email}</a>}
-            {op.phone && <a className="underline" href={`tel:${op.phone.replace(/\s+/g, '')}`}>{op.phone}</a>}
-            {op.website && (
-              <a className="underline" href={op.website.startsWith('http') ? op.website : `https://${op.website}`} target="_blank" rel="noopener noreferrer">
-                {op.website}
-              </a>
-            )}
-          </p>
-          <p className="mt-3 text-xs text-gray-400">
-            This page always shows the latest version of your itinerary.
-          </p>
-        </div>
-      </footer>
-    </div>
+        <p className="mt-8 text-xs" style={{ opacity: 0.6 }}>
+          This page always shows the latest version of your itinerary.
+        </p>
+      </div>
+      </div>
+    </CustomerFrame>
   )
 }

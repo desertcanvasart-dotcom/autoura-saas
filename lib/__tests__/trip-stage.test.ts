@@ -17,6 +17,11 @@ describe('the next thing to do', () => {
     expect(nextAction(facts({ status: 'confirmed', hasBooking: true, hasInvoice: true, invoiced: 100, paid: 100, today: '2026-11-02' }))?.kind).toBe('open_trip_log')
   })
 
+  it('a booked trip never offers Send quote, even with its status back at draft (live ITN-S-2026-8527)', () => {
+    expect(nextAction(facts({ status: 'draft', hasBooking: true }))?.kind).toBe('create_invoice')
+    expect(nextAction(facts({ status: '', hasBooking: true }))?.kind).toBe('create_invoice')
+  })
+
   it('a trip that has ended is closed out, whatever else is open', () => {
     expect(nextAction(facts({ status: 'confirmed', hasBooking: true, today: '2026-11-05' }))).toEqual({ kind: 'close_out', label: 'Close out trip' })
   })
@@ -96,5 +101,16 @@ describe('which section opens', () => {
     expect(defaultTab(facts({ today: '2026-11-02' }))).toBe('operations')
     expect(defaultTab(facts({ today: '2026-11-05' }))).toBe('finance')
     expect(defaultTab(facts({ status: 'cancelled', today: '2026-11-05' }))).toBe('itinerary')
+  })
+})
+
+describe('the edit page save', () => {
+  it('never writes the status: only the status box changes it', async () => {
+    const fs = await import('fs')
+    const src = fs.readFileSync('app/itineraries/[id]/edit/page.tsx', 'utf8')
+    const start = src.indexOf('const saveDraft = async')
+    const body = src.slice(start, src.indexOf('// 2. The days', start))
+    expect(start).toBeGreaterThan(-1)
+    expect(body).not.toMatch(/\bstatus:/)
   })
 })

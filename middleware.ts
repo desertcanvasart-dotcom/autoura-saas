@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { isConfirmedSuperAdmin } from '@/lib/super-admin-shared'
 import { toPermissionRole } from '@/lib/roles'
 import { INACTIVE_MEMBER_STATUSES } from '@/lib/member-status'
+import { tripHostRedirect } from '@/lib/customer-page/hosts'
 
 // ============================================
 // API ROUTES THAT SELF-AUTHENTICATE
@@ -36,6 +37,9 @@ export const SELF_AUTH_API_PREFIXES = [
   // Traveller report endpoint on the share page: same shape — the unrevoked
   // share token in the path IS the auth. The route 404s anything else.
   '/api/share/',
+  // Quote web page endpoints (498): view, accept, decline, PDF — the live
+  // quote_links token in the path IS the auth. The routes 404 anything else.
+  '/api/q/',
   // Customer portal endpoints (C1a): the portal token in the path IS the
   // auth (isValidPortalToken + unrevoked/unexpired booking_portal_links row;
   // mutating routes additionally demand the verified-gate cookie).
@@ -175,6 +179,12 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
 }
 
 export async function middleware(request: NextRequest) {
+  // A company's trip address (trips.travel2egypt.org) serves its customer
+  // pages only; everything else goes, permanently, to the company's site
+  // (lib/customer-page/hosts.ts, docs/plans/TRIP-PAGE.md §8).
+  const away = tripHostRedirect(request.headers.get('x-forwarded-host') ?? request.headers.get('host'), request.nextUrl.pathname)
+  if (away) return NextResponse.redirect(away, 301)
+
   let response = NextResponse.next({
     request: {
       headers: request.headers,
@@ -257,6 +267,10 @@ export async function middleware(request: NextRequest) {
     // the page itself 404s any token that does not resolve to an unrevoked
     // share (app/share/[token]/page.tsx, service-role lookup).
     '/share',
+    // The quote web page (498) — same model: token-gated, service-role
+    // lookup, page 404s any token that does not resolve to a live quote_link
+    // (app/q/[token]/page.tsx).
+    '/q',
     // Staff tap-link pages — same model: token-gated, service-role lookup,
     // page 404s any token that does not resolve to an active staff_link
     // (app/staff/[token]/page.tsx).

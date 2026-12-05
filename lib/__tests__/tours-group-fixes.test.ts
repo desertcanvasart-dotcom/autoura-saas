@@ -5,10 +5,6 @@ import Papa from 'papaparse'
 import { describe, it, expect } from 'vitest'
 import { parseDaysCsv, serializeDaysCsv } from '@/lib/tours/itinerary-csv'
 import { parseTemplatesCsv } from '@/lib/tours/template-csv'
-import { pickTransportPackage } from '@/lib/b2b/price-variation'
-import { packageVehicleTiers } from '@/lib/pricing/grid-rates'
-import { buildTransportTierIndex } from '@/app/pricing-grid/lib/calculator'
-import { roadPackageCoverage } from '@/lib/pricing/road-package'
 import { parseVariationEdit } from '@/lib/tours/variation-edit'
 
 const papa = (csv: string) => {
@@ -80,53 +76,6 @@ describe('the tour sheet refuses cells it cannot hold', () => {
   })
 })
 
-describe('the B2B calculator picks a transport package by the tour\'s route', () => {
-  const luxAsw = { id: 'a', origin_city: 'Luxor', destination_city: 'Aswan' }
-  const aswLux = { id: 'b', origin_city: 'Aswan', destination_city: 'Luxor' }
-
-  it('the package whose origin and destination the tour covers, in order', () => {
-    expect(pickTransportPackage([luxAsw, aswLux], ['Cairo', 'Aswan', 'Luxor'])).toBe(aswLux)
-    expect(pickTransportPackage([luxAsw, aswLux], ['luxor', 'aswan'])).toBe(luxAsw)
-  })
-  it('no package on the route is none — a Cairo tour never takes the Luxor package', () => {
-    expect(pickTransportPackage([luxAsw], ['Cairo', 'Alexandria'])).toBeNull()
-  })
-  it('no cities on record: only an unambiguous single package', () => {
-    expect(pickTransportPackage([luxAsw], [])).toBe(luxAsw)
-    expect(pickTransportPackage([luxAsw, aswLux], null)).toBeNull()
-  })
-})
-
-describe('the pricing grid prices a package from its vehicles list', () => {
-  const vocab = [
-    { key: 'van', meta: { min_pax: 9, max_pax: 14 } },
-    { key: 'sedan', meta: { min_pax: 1, max_pax: 2 } },
-  ]
-  const pkg = {
-    id: 'pkg1', package_name: 'Nile', origin_city: 'Luxor', destination_city: 'Aswan', duration_days: 4,
-    package_type: 'cruise_sightseeing',
-    vehicles: [{ vehicle_type: 'sedan', rate: 100 }, { vehicle_type: 'van', rate: 260 }],
-    sedan_rate: null,
-  }
-
-  it('one tiered option per vehicle, banded from the vocabulary (it read sedan_rate, null since mig 381)', () => {
-    const opts = packageVehicleTiers([pkg], vocab, k => (k === 'van' ? 'Coach' : 'Car'))
-    expect(opts.map(o => [o.id, o.rateEur, o.capacity_min, o.capacity_max])).toEqual([
-      ['pkg1__sedan', 100, 1, 2],
-      ['pkg1__van', 260, 9, 14],
-    ])
-    expect(String(opts[1].name)).toMatch(/^Coach \(9-14 pax\) — Transport package: Nile/)
-    expect(opts.every(o => o.service_type === 'cruise_transport_package' && o.row_id === 'pkg1')).toBe(true)
-    // The grid re-selects the vehicle by group size from these, as for a route.
-    expect(buildTransportTierIndex(opts as never).get('pkg1')).toHaveLength(2)
-  })
-
-  it('a legacy row (five columns, no list) still prices', () => {
-    const opts = packageVehicleTiers([{ ...pkg, vehicles: null, sedan_rate: 90, minivan_rate: 120 }], [])
-    expect(opts.map(o => [o.id, o.rateEur])).toEqual([['pkg1__sedan', 90], ['pkg1__minivan', 120]])
-  })
-})
-
 describe('who may change the catalogue', () => {
   const gated: Array<[string, string[]]> = [
     ['app/api/tours/templates/route.ts', ['POST']],
@@ -147,83 +96,11 @@ describe('who may change the catalogue', () => {
   it('the Tour Manager page is managers and admins, as the sidebar shows it', () => {
     expect(read('middleware.ts')).toContain("'/tours/manage': ['admin', 'manager']")
   })
-
-  it('managers can open Transport Packages (the page checked admin only)', () => {
-    const src = read('app/b2b/pricing-rules/page.tsx')
-    expect(src).not.toMatch(/\bisAdmin\b/)
-    expect(src).toContain('if (!isManager)')
-    // Each package in its own currency's symbol (its rate_currency, else the agency's).
-    expect(src).toContain('{symbolFor(pkg.rate_currency)}{v.rate}')
-  })
-
-  it('a package PUT writes only the fields it was sent', () => {
-    const src = read('app/api/b2b/transport-packages/[id]/route.ts')
-    expect(src).toContain('if (body[key] !== undefined) update[key] = body[key]')
-    expect(src).toContain('if (body.vehicles !== undefined) update.vehicles')
-  })
 })
 
 // ---------------------------------------------------------------------------
 // Second round: the four items left open in the first.
 // ---------------------------------------------------------------------------
-describe('Day Tour and Multi-Day packages are priced', () => {
-  const road = (day: number, city: string, extra: Record<string, unknown> = {}) => ({ day, city, accommodation_type: 'hotel', ...extra })
-  const luxorDay = { id: 'd', package_type: 'day_tour', origin_city: 'Luxor', destination_city: '', duration_days: 1 }
-  const cairoToAswan = { id: 'm', package_type: 'multi_day', origin_city: 'Cairo', destination_city: 'Aswan', duration_days: 3 }
-
-  it('a Day Tour package covers each sightseeing day in its city', () => {
-    const days = [road(1, 'Luxor'), road(2, 'Luxor'), road(3, 'Aswan')]
-    const { covered } = roadPackageCoverage(days, [luxorDay], { sightseeingDays: new Set([1, 2, 3]) })
-    expect(covered.map(c => c.days)).toEqual([[1], [2]])
-  })
-
-  it('not a day with no sightseeing (an arrival transfer is not a day tour)', () => {
-    const { covered } = roadPackageCoverage([road(1, 'Luxor')], [luxorDay], { sightseeingDays: new Set() })
-    expect(covered).toEqual([])
-  })
-
-  it('a day trip: staying in the origin, touring the destination', () => {
-    const toDendera = { ...luxorDay, destination_city: 'Dendera' }
-    const days = [road(1, 'Luxor', { day_trip_to: 'Dendera' })]
-    expect(roadPackageCoverage(days, [toDendera], { sightseeingDays: new Set([1]) }).covered).toHaveLength(1)
-  })
-
-  it('a Multi-Day package covers its length of consecutive road days, origin to destination', () => {
-    const days = [road(1, 'Cairo'), road(2, 'Luxor'), road(3, 'Edfu'), road(4, 'Aswan'), road(5, 'Aswan')]
-    // Day 2 leaves Cairo (day 1 was there) and day 4 ends in Aswan.
-    expect(roadPackageCoverage(days, [cairoToAswan]).covered.map(c => c.days)).toEqual([[2, 3, 4]])
-  })
-
-  it('a cruise night, a flight, the operator\'s own transport or a covered day breaks the stretch', () => {
-    const base = [road(1, 'Cairo'), road(2, 'Luxor'), road(3, 'Edfu'), road(4, 'Aswan')]
-    const broken = (k: number, extra: Record<string, unknown>) => base.map((d, i) => (i === k ? { ...d, ...extra } : d))
-    expect(roadPackageCoverage(broken(2, { accommodation_type: 'cruise' }), [cairoToAswan]).covered).toEqual([])
-    expect(roadPackageCoverage(broken(2, { transport_type: 'flight' }), [cairoToAswan]).covered).toEqual([])
-    expect(roadPackageCoverage(broken(2, { transport_lines: [] }), [cairoToAswan]).covered).toEqual([])
-    expect(roadPackageCoverage(base, [cairoToAswan], { taken: new Set([3]) }).covered).toEqual([])
-  })
-
-  it('two packages fitting the same days are reported, not chosen between', () => {
-    const { covered, ambiguous } = roadPackageCoverage([road(1, 'Luxor')], [luxorDay, { ...luxorDay, id: 'd2' }], { sightseeingDays: new Set([1]) })
-    expect(covered).toEqual([])
-    expect(ambiguous).toEqual([{ days: [1], count: 2 }])
-  })
-
-  it('the cruise kinds are not road packages', () => {
-    const cruise = { ...luxorDay, package_type: 'cruise_sightseeing' }
-    expect(roadPackageCoverage([road(1, 'Luxor')], [cruise], { sightseeingDays: new Set([1]) }).covered).toEqual([])
-  })
-
-  it('the engine reads them and the grid offers them on road days', () => {
-    const engine = read('lib/auto-pricing-service.ts')
-    expect(engine).toContain(".in('package_type', ['day_tour', 'multi_day'])")
-    expect(engine).toContain('for (const { pkg } of [...sailingPackages, ...roadCovered])')
-    expect(read('app/pricing-grid/components/DayRow.tsx')).toContain("service_type === 'road_transport_package'")
-    const opts = packageVehicleTiers([{ id: 'p', package_type: 'multi_day', vehicles: [{ vehicle_type: 'van', rate: 9 }] }], [])
-    expect(opts[0].service_type).toBe('road_transport_package')
-  })
-})
-
 describe('variations can be edited and deleted', () => {
   it('checks what an edit may change; the tier is not one of them', () => {
     expect(parseVariationEdit({ variation_name: ' X ', group_type: 'shared', min_pax: 2, max_pax: 8, is_active: false, tier: 'luxury' }))

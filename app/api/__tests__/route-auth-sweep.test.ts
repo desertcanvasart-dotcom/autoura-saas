@@ -93,6 +93,10 @@ const SELF_AUTH_PROOF: Record<string, string[] | null> = {
   // design; the secret share token in the path IS the credential. The handler
   // validates its shape and looks up an unrevoked itinerary_shares row by it.
   '/api/share/': ['isValidShareToken', 'revoked_at'],
+  // The quote web page (498) — the customer has no session by design; the
+  // token in the path IS the credential. Every handler checks its shape, then
+  // loadQuoteLink resolves an unrevoked, unexpired quote_links row.
+  '/api/q/': ['isValidQuoteToken', 'loadQuoteLink'],
   // Customer portal — the portal token in the path IS the credential. Every
   // handler validates its shape and resolves an unrevoked, unexpired
   // booking_portal_links row (portalLinkState) before touching anything.

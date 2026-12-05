@@ -273,13 +273,15 @@ describe('worker cycle', () => {
       // 485
       conversation_id: OTHER, unified_conversation_id: OTHER, service_booking_id: OTHER, actor_kind: 'supplier', channel: 'link',
       supplier_id: OTHER, booking_supplier_status_id: OTHER, category: 'transport', document_type: 'service_order',
+      // 490
+      assigned_agent_id: OTHER, seat_id: OTHER, department_id: OTHER, linked_type: 'itinerary', linked_id: OTHER, completed_by_agent_id: OTHER, task_id: OTHER,
     }]))
     const total = all.length
     const f = fakeStore(all, rows, [])
     const r = await runEventsCycle({ store: f.store, send: okSend, alertDisabled: async () => {}, now })
     expect({ setAside: f.setAside, errors: r.errors }).toEqual({ setAside: [], errors: [] })
     expect(r.built).toBe(total)
-    expect(total).toBe(33)
+    expect(total).toBe(35)
   })
 
   it('sets aside an unknown type or a type from the wrong table — never retried', async () => {

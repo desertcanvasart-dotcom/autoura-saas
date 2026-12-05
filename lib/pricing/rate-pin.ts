@@ -39,3 +39,31 @@ export function ratePin(slotId: string, rateId: unknown): { rate_table: string; 
   return { rate_table: table, rate_id: rowId }
 }
 
+
+/**
+ * The rate row a line's SUPPLIER CURRENCY is read from — wider than the pin.
+ * A transport option's id is synthetic (`<route keeper row>__<vehicle>`) and
+ * the route slot merges two tables, so it is never pinned (a re-price picks
+ * the vehicle again by group size). But the option names the vehicle's own
+ * row and its table (`row_id`, `row_table`), and that row's rate_currency is
+ * what the transport company is paid in: EGP, not the quote's currency. Boat
+ * rides are activity_rates rows. Only the currency is read from it; the pin
+ * (and everything that re-prices from the pin) is unchanged.
+ */
+export function currencySource(
+  slotId: string,
+  rateId: unknown,
+  routeOptions: Array<{ id: string; row_id?: string; row_table?: string }> = [],
+): { table: string; id: string } | null {
+  const pin = ratePin(slotId, rateId)
+  if ('rate_table' in pin) return { table: pin.rate_table, id: pin.rate_id }
+  if (typeof rateId !== 'string' || !rateId) return null
+  if (slotId === 'route') {
+    // By option id, or by the vehicle's own row id (an AI-parsed line).
+    const o = routeOptions.find(x => x.id === rateId) ?? routeOptions.find(x => x.row_id === rateId)
+    if (!o?.row_id || !o.row_table || !UUID_RE.test(o.row_id)) return null
+    return { table: o.row_table, id: o.row_id }
+  }
+  if (slotId === 'boat_rides' && UUID_RE.test(rateId)) return { table: 'activity_rates', id: rateId }
+  return null
+}

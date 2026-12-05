@@ -18,6 +18,7 @@ import type { AgentContext, HandlerResult } from './db'
 import type { AgentScope } from './scopes'
 import { fail } from './http'
 import { isUuid } from './queries'
+import { isSendParts, SEND_PARTS } from '@/lib/quotes/send-parts'
 import { quoteCompleteness } from '@/lib/pricing/quote-completeness'
 import { ASKABLE_STATUSES, normalizeStatus } from '@/lib/bookings/service-booking-states'
 import { lineService, lineSupplier } from '@/lib/bookings/service-label'
@@ -211,11 +212,11 @@ export async function loadLine(tx: PoolClient, tenantId: string, id: string): Pr
 
 // ---------- handlers ----------
 
-const OUT = 'id, kind, target_table, target_id, status, preview, reason, decision_note, decided_at, executed_at, error, expires_at, created_at, updated_at'
+const OUT = 'id, kind, target_table, target_id, task_id, status, preview, reason, decision_note, decided_at, executed_at, error, expires_at, created_at, updated_at'
 
-/** POST /api/v1/intents {kind, target_id, channel, reason?} */
+/** POST /api/v1/intents {kind, target_id, channel, reason?, task_id?, parts?} */
 export async function proposeIntent(tx: PoolClient, ctx: AgentContext, body: Body): Promise<HandlerResult> {
-  const extra = Object.keys(body).filter(k => !['kind', 'target_id', 'channel', 'reason'].includes(k))
+  const extra = Object.keys(body).filter(k => !['kind', 'target_id', 'channel', 'reason', 'task_id', 'parts'].includes(k))
   if (extra.length) return fail(400, 'unknown_field', `Not something an agent can set here: ${extra.slice(0, 5).join(', ')}. The recipient is always the one on file.`)
   if (!isIntentKind(body.kind)) return fail(400, 'invalid', `kind is one of ${Object.keys(INTENT_KINDS).join(', ')}.`)
   const kind = body.kind
@@ -228,6 +229,14 @@ export async function proposeIntent(tx: PoolClient, ctx: AgentContext, body: Bod
     return fail(400, 'invalid', 'reason is text, up to 500 characters.')
   }
   const reason = typeof body.reason === 'string' ? body.reason.trim() || null : null
+  if (body.task_id !== undefined && body.task_id !== null && !isUuid(body.task_id)) return fail(400, 'invalid', 'task_id is the id of one of this agent\'s tasks.')
+  const taskId = typeof body.task_id === 'string' ? body.task_id : null
+  if (taskId) {
+    // Row security returns only this agent's own tasks (migration 490); the
+    // action_intents_task_guard trigger checks it again on insert.
+    const own = await tx.query('select 1 from public.tasks where id = $1 and tenant_id = $2', [taskId, ctx.tenantId])
+    if (!own.rows[0]) return fail(404, 'task_not_found', 'No such task among this agent\'s tasks.')
+  }
 
   await tx.query('select public.action_intents_expire_due()')
 
@@ -243,6 +252,17 @@ export async function proposeIntent(tx: PoolClient, ctx: AgentContext, body: Bod
   }
   if (!built.ok) return fail(built.status, built.code, built.message)
 
+  // A quote send may say what goes (lib/quotes/send-parts): the web page, the
+  // PDF or both. Left out, the approved channel's default applies when it
+  // runs (lib/approvals/decide.ts). The page is for client quotes only.
+  if (body.parts !== undefined && body.parts !== null) {
+    if (kind !== 'quote.send') return fail(400, 'invalid', 'parts is for quote.send only.')
+    if (!isSendParts(body.parts)) return fail(400, 'invalid', `parts is one of ${SEND_PARTS.join(', ')}.`)
+    if (body.parts !== 'pdf' && built.target.payload.quote_type !== 'b2c') return fail(400, 'invalid', 'The quote web page is for client quotes only: parts is pdf.')
+    built.target.payload.parts = body.parts
+    built.target.preview.parts = body.parts
+  }
+
   const open = (await tx.query<{ id: string; agent_id: string | null }>(
     `select id, agent_id from public.action_intents where tenant_id = $1 and kind = $2 and target_id = $3 and status = 'proposed'`,
     [ctx.tenantId, kind, body.target_id])).rows[0]
@@ -255,9 +275,9 @@ export async function proposeIntent(tx: PoolClient, ctx: AgentContext, body: Bod
 
   const t = built.target
   const { rows } = await tx.query(
-    `insert into public.action_intents (tenant_id, agent_id, agent_name, kind, target_table, target_id, payload, preview, target_fingerprint, reason)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning ${OUT}`,
-    [ctx.tenantId, ctx.agentId, ctx.agentName, kind, t.targetTable, body.target_id, JSON.stringify(t.payload), JSON.stringify(t.preview), t.fingerprint, reason],
+    `insert into public.action_intents (tenant_id, agent_id, agent_name, kind, target_table, target_id, payload, preview, target_fingerprint, reason, task_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning ${OUT}`,
+    [ctx.tenantId, ctx.agentId, ctx.agentName, kind, t.targetTable, body.target_id, JSON.stringify(t.payload), JSON.stringify(t.preview), t.fingerprint, reason, taskId],
   )
   return { status: 201, body: { data: rows[0] }, recordIds: [rows[0].id, body.target_id] }
 }

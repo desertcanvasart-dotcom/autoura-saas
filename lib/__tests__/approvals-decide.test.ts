@@ -31,6 +31,7 @@ function intentFor(kind: 'quote.send' | 'supplier.request', channel: 'email' | '
 
 function fakes(intent: IntentRow | null, now: { quote?: QuoteSnapshot | null; line?: LineSnapshot | null; claimWins?: boolean } = {}) {
   const log: string[] = []
+  const parts: string[] = []
   const finished: Record<string, unknown>[] = []
   const claimed: Record<string, unknown>[] = []
   const store: ApprovalStore = {
@@ -45,12 +46,12 @@ function fakes(intent: IntentRow | null, now: { quote?: QuoteSnapshot | null; li
     async line() { return now.line === undefined ? line({ updated_at: '2026-12-01T10:00:00+00:00' }) : now.line },
   }
   const run: Executors = {
-    async sendQuote(channel, input) { log.push(`quote:${channel}:${input.to}:${input.allowIncomplete}`); return { ok: true, status: 200, json: { success: true } } },
+    async sendQuote(channel, input) { log.push(`quote:${channel}:${input.to}:${input.allowIncomplete}`); parts.push(input.parts); return { ok: true, status: 200, json: { success: true } } },
     async emailSupplier(input) { log.push(`supplier:email:${input.to}`); return { ok: true, detail: { emailed: input.to } } },
     async prepareSupplierWhatsApp(input) { log.push(`supplier:wa:${input.to}`); return { ok: true, whatsapp_url: `https://wa.me/${input.to}`, message: 'm' } },
     async markSupplierSent() { log.push('supplier:sent'); return { ok: true, detail: { reminded: false } } },
   }
-  return { store, run, log, finished, claimed }
+  return { store, run, log, parts, finished, claimed }
 }
 
 const manager: Person = { id: 'u1', name: 'Mona', role: 'manager', tenantId: T }
@@ -214,5 +215,47 @@ describe('routes', () => {
     expect(store).toContain('sendQuoteEmail')
     expect(store).toContain('emailRequest(userDb')
     expect(store).toContain('markRequestSent(userDb')
+  })
+})
+
+describe('what an approved quote send carries (migration 498)', () => {
+  const b2cQuote = quote({ table: 'b2c_quotes' })
+  const b2c = (channel: 'email' | 'whatsapp', payload: Record<string, unknown> = {}): IntentRow => {
+    const built = quoteTarget(b2cQuote, channel)
+    if (!built.ok) throw new Error('fixture')
+    return {
+      ...intentFor('quote.send', channel), target_table: 'b2c_quotes',
+      payload: { ...built.target.payload, ...payload }, preview: built.target.preview, target_fingerprint: built.target.fingerprint,
+    }
+  }
+  const store = (i: IntentRow) => fakes(i, { quote: quote({ table: 'b2c_quotes', updated_at: '2026-12-01T10:00:00.123456+00:00', selling_price: 1200 }) })
+
+  it('the channel default when nobody chose: both by email, the page by WhatsApp', async () => {
+    for (const [channel, parts] of [['email', 'both'], ['whatsapp', 'page']] as const) {
+      const i = b2c(channel)
+      const f = store(i)
+      const r = await approveIntent(f.store, f.run, manager, i, {}, NOW)
+      expect(r.status).toBe(200)
+      expect(f.parts).toEqual([parts])
+    }
+  })
+
+  it("the agent's choice, then the approver's, recorded as an edit", async () => {
+    const i = b2c('email', { parts: 'pdf' })
+    let f = store(i)
+    await approveIntent(f.store, f.run, manager, i, {}, NOW)
+    expect(f.parts).toEqual(['pdf'])
+    f = store(i)
+    await approveIntent(f.store, f.run, manager, i, { parts: 'page' }, NOW)
+    expect(f.parts).toEqual(['page'])
+    expect(f.claimed[0]).toMatchObject({ edited: true, edit_diff: { parts: { from: 'pdf', to: 'page' } } })
+  })
+
+  it('a partner rate sheet is always the PDF, and nonsense is refused', async () => {
+    const i = intentFor('quote.send', 'whatsapp')
+    const f = fakes(i)
+    await approveIntent(f.store, f.run, manager, i, { parts: 'page' }, NOW)
+    expect(f.parts).toEqual(['pdf'])
+    expect((await approveIntent(fakes(i).store, fakes(i).run, manager, i, { parts: 'fax' }, NOW)).status).toBe(400)
   })
 })

@@ -34,6 +34,9 @@ export const normaliseText = (s: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()} `
 
+/** A word that says nothing about which property it is (generic or a chain's name). */
+export const isFillerWord = (word: string): boolean => GENERIC.has(word) || BRANDS.has(word)
+
 /** The words that identify this property, or '' when nothing distinctive is left. */
 export function distinctiveHotelName(name: string): string {
   const words = normaliseText(name).trim().split(' ').filter(Boolean)

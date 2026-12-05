@@ -11,14 +11,21 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Activity, AlertCircle, Bot, ShieldCheck, CheckCircle2, ChevronDown, ChevronRight, Copy, KeyRound, Loader2, Pause, Play, Plus, Trash2, X,
+  Activity, AlertCircle, Bot, Cpu, ShieldCheck, CheckCircle2, ChevronDown, ChevronRight, Copy, KeyRound, Loader2, Pause, Play, Plus, Trash2, X,
 } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 
 interface ScopeEntry { scope: string; label: string; detail: string }
 interface Preset { key: string; label: string; detail: string; scopes: string[] }
 interface Token { id: string; prefix: string; scopes: string[]; expires_at: string; last_used_at: string | null; revoked_at: string | null; created_at: string }
-interface Agent { id: string; name: string; description: string | null; preset: string | null; status: 'active' | 'suspended' | 'removed'; created_at: string; removed_at: string | null; tokens: Token[] }
+interface Agent {
+  id: string; name: string; description: string | null; preset: string | null; status: 'active' | 'suspended' | 'removed'; created_at: string; removed_at: string | null; tokens: Token[]
+  /** Running in Autoura (migration 492). */
+  runs_in_autoura?: boolean; scopes?: string[] | null; instructions?: string | null; daily_run_limit?: number
+  month?: { runs: number; tokens: number }
+}
+interface RunsInfo { enabled: boolean; token_cap: number; tokens_this_month: number }
+interface RunRow { id: string; task_id: string | null; task_title: string | null; trigger: string; status: string; steps: unknown[]; input_tokens: number; output_tokens: number; summary: string | null; error: string | null; started_at: string; ended_at: string | null }
 interface ActivityRow { id: number; method: string; route: string; scope: string | null; status: number; record_ids: string[] | null; duration_ms: number | null; at: string }
 interface Notice { kind: 'success' | 'error'; text: string }
 
@@ -42,13 +49,16 @@ export default function AgentsPage() {
   const [shownToken, setShownToken] = useState<{ forName: string; value: string } | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [activity, setActivity] = useState<Record<string, ActivityRow[] | 'loading'>>({})
+  const [runsInfo, setRunsInfo] = useState<RunsInfo | null>(null)
+  const [openRuns, setOpenRuns] = useState<string | null>(null)
+  const [runRows, setRunRows] = useState<Record<string, RunRow[] | 'loading'>>({})
   // Changing an agent's permissions ('edit'), or choosing them for a new token
   // when the agent has no live one left ('token').
   const [editing, setEditing] = useState<{ agentId: string; mode: 'edit' | 'token'; preset: string; scopes: string[] } | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/settings/agents')
+      const res = await fetch('/api/settings/agents', { cache: 'no-store' })
       const json = await res.json()
       if (!json.success) throw new Error(json.error)
       setEnabled(json.data.enabled)
@@ -56,6 +66,7 @@ export default function AgentsPage() {
       setScopes(json.data.scopes)
       setPresets(json.data.presets)
       setMaxAgents(json.data.max_agents)
+      setRunsInfo(json.data.runs ?? null)
       setState('ready')
     } catch {
       setState('failed')
@@ -82,8 +93,25 @@ export default function AgentsPage() {
 
   const loadActivity = async (id: string) => {
     setActivity(a => ({ ...a, [id]: 'loading' }))
-    const res = await fetch(`/api/settings/agents/${id}/activity`).then(r => r.json()).catch(() => null)
+    const res = await fetch(`/api/settings/agents/${id}/activity`, { cache: 'no-store' }).then(r => r.json()).catch(() => null)
     setActivity(a => ({ ...a, [id]: res?.success ? res.data.activity : [] }))
+  }
+  const toggleRuns = async (id: string) => {
+    if (openRuns === id) return setOpenRuns(null)
+    setOpenRuns(id)
+    setRunRows(r => ({ ...r, [id]: 'loading' }))
+    const res = await fetch(`/api/settings/agents/${id}/runs`, { cache: 'no-store' }).then(r => r.json()).catch(() => null)
+    setRunRows(r => ({ ...r, [id]: res?.success ? res.data.runs : [] }))
+  }
+  const setCompanyRuns = async (on: boolean) => {
+    const json = await call('company-runs', '/api/settings/agents', { method: 'PATCH', body: JSON.stringify({ runs_enabled: on }) },
+      on ? 'Agents can now run in Autoura.' : 'Agent runs are switched off. Nothing runs until you switch them back on.')
+    if (json) load()
+  }
+  const saveRunSettings = async (a: Agent, patch: Record<string, unknown>, ok: string) => {
+    const json = await call(`run-${a.id}`, `/api/settings/agents/${a.id}`, { method: 'PATCH', body: JSON.stringify(patch) }, ok)
+    if (json) load()
+    return Boolean(json)
   }
   const toggleOpen = (id: string) => {
     if (open === id) return setOpen(null)
@@ -111,6 +139,7 @@ export default function AgentsPage() {
   /** The permissions an agent works with now: its newest live token's, else its newest token's, else its set's. */
   const currentScopes = (a: Agent): string[] => {
     const newest = [...a.tokens].sort((x, y) => y.created_at.localeCompare(x.created_at))
+    if (a.scopes?.length) return a.scopes
     return newest.find(tokenLive)?.scopes ?? newest[0]?.scopes ?? presets.find(p => p.key === a.preset)?.scopes ?? []
   }
 
@@ -193,6 +222,7 @@ export default function AgentsPage() {
             Give your own AI agent a seat. It gets a token with the permissions you choose and reads your leads, quotes, bookings and
             payments through <code>/api/v1</code>, only for your company. With write permissions it can add leads and notes, draft
             replies for you to approve, and move bookings on, but it never deletes anything or sends a message itself. Every call it makes is logged here.
+            Autoura can also run the agent for you on the tasks of the seat it holds: switch on <strong>Runs in Autoura</strong> and give it instructions.
             Up to {maxAgents} agents, free, and they don&apos;t use your plan&apos;s user seats.
           </p>
         </div>
@@ -257,6 +287,26 @@ export default function AgentsPage() {
         </div>
       )}
 
+      {enabled && runsInfo && (
+        <div className="p-4 border border-gray-200 rounded-lg bg-white flex flex-wrap items-center justify-between gap-3">
+          <div className="text-sm">
+            <div className="font-medium text-gray-900 flex items-center gap-2"><Cpu className="w-4 h-4" /> Run agents in Autoura</div>
+            <div className="text-gray-600 max-w-xl">
+              Autoura wakes an agent when a task lands on it, and follows up once a day. It drafts and proposes; a person approves anything a client or supplier sees.
+              Switching this off stops every run at once. Your own keys keep working.
+            </div>
+            <div className="text-xs text-gray-500 mt-1">
+              This month: {formatTokens(runsInfo.tokens_this_month)} of {formatTokens(runsInfo.token_cap)} AI tokens used. Runs stop when the allowance is used.
+            </div>
+          </div>
+          <button onClick={() => setCompanyRuns(!runsInfo.enabled)} disabled={busy !== null}
+            className={`px-3 py-2 text-sm rounded-lg inline-flex items-center gap-1.5 ${runsInfo.enabled ? 'border border-gray-300 text-gray-800 hover:bg-gray-50' : 'bg-primary-600 text-white hover:bg-primary-700'}`}>
+            {busy === 'company-runs' && <Loader2 className="w-4 h-4 animate-spin" />}
+            {runsInfo.enabled ? 'On · switch off' : 'Switch on'}
+          </button>
+        </div>
+      )}
+
       {enabled && current.length === 0 && !adding && (
         <div className="p-6 text-center text-sm text-gray-500 border border-dashed border-gray-300 rounded-lg">No AI agents yet.</div>
       )}
@@ -276,10 +326,11 @@ export default function AgentsPage() {
                 {a.description && <div className="text-sm text-gray-600">{a.description}</div>}
               </div>
               <div className="flex flex-wrap gap-1.5 justify-end">
-                {live.length > 0 && (
-                  <button className={smallBtn} disabled={busy !== null || editing?.agentId === a.id} onClick={() => openEditor(a, 'edit')}><ShieldCheck className="w-3.5 h-3.5" /> Permissions</button>
-                )}
+                <button className={smallBtn} disabled={busy !== null || editing?.agentId === a.id} onClick={() => openEditor(a, 'edit')}><ShieldCheck className="w-3.5 h-3.5" /> Permissions</button>
                 <button className={smallBtn} disabled={busy !== null || editing?.agentId === a.id} onClick={() => newToken(a)}><KeyRound className="w-3.5 h-3.5" /> New token</button>
+                <button className={smallBtn} onClick={() => toggleRuns(a.id)}>
+                  {openRuns === a.id ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />} <Cpu className="w-3.5 h-3.5" /> Runs
+                </button>
                 {a.status === 'active'
                   ? <button className={smallBtn} disabled={busy !== null} onClick={() => setStatus(a, 'suspended')}><Pause className="w-3.5 h-3.5" /> Suspend</button>
                   : <button className={smallBtn} disabled={busy !== null} onClick={() => setStatus(a, 'active')}><Play className="w-3.5 h-3.5" /> Resume</button>}
@@ -298,7 +349,7 @@ export default function AgentsPage() {
                 <PermissionPicker presets={presets} scopes={scopes} value={{ preset: editing.preset, scopes: editing.scopes }}
                   onChange={v => setEditing(e => (e ? { ...e, ...v } : e))} />
                 {editing.mode === 'edit' && (
-                  <p className="text-xs text-gray-600">Every live token of this agent takes these permissions from its next call. Its revoked and expired tokens keep what they had.</p>
+                  <p className="text-xs text-gray-600">The agent keeps these permissions: its runs in Autoura use them, and every live token takes them from its next call. Revoked and expired tokens keep what they had.</p>
                 )}
                 <div className="flex justify-end gap-2">
                   <button className={smallBtn} onClick={() => setEditing(null)}>Cancel</button>
@@ -325,6 +376,8 @@ export default function AgentsPage() {
               {live.length === 0 && a.tokens.length > 0 && <div className="text-xs text-amber-800">No live token: this agent can&apos;t call the API until you make a new one. <strong>New token</strong> lets you choose its permissions.</div>}
             </div>
 
+            <RunSettings agent={a} busy={busy === `run-${a.id}`} companyOn={Boolean(runsInfo?.enabled)} onSave={(patch, ok) => saveRunSettings(a, patch, ok)} />
+            {openRuns === a.id && <RunList rows={runRows[a.id]} />}
             {open === a.id && <ActivityList rows={activity[a.id]} />}
           </div>
         )
@@ -357,6 +410,88 @@ export default function AgentsPage() {
 }
 
 /** An agent's last 100 calls, newest first. */
+const formatTokens = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${Math.round(n / 1_000)}k` : String(n))
+
+const TRIGGER: Record<string, string> = { run_now: 'Run now', 'task.assigned': 'New task', follow_up: 'Follow-up' }
+const RUN_STATUS: Record<string, { label: string; cls: string }> = {
+  running: { label: 'Working', cls: 'text-primary-700' },
+  finished: { label: 'Finished', cls: 'text-green-700' },
+  handed_back: { label: 'Handed back', cls: 'text-amber-700' },
+  stopped: { label: 'Stopped', cls: 'text-amber-700' },
+  failed: { label: 'Failed', cls: 'text-red-700' },
+}
+
+/** The agent's switch, daily limit and instructions for its runs in Autoura. */
+function RunSettings({ agent, busy, companyOn, onSave }: {
+  agent: Agent; busy: boolean; companyOn: boolean
+  onSave: (patch: Record<string, unknown>, ok: string) => Promise<boolean>
+}) {
+  const [text, setText] = useState(agent.instructions ?? '')
+  const [limit, setLimit] = useState(String(agent.daily_run_limit ?? 30))
+  useEffect(() => { setText(agent.instructions ?? ''); setLimit(String(agent.daily_run_limit ?? 30)) }, [agent.instructions, agent.daily_run_limit])
+  const on = Boolean(agent.runs_in_autoura)
+  const changed = text.trim() !== (agent.instructions ?? '') || Number(limit) !== (agent.daily_run_limit ?? 30)
+  return (
+    <div className="border-t border-gray-100 pt-3 space-y-2">
+      <label className="flex items-center gap-2 text-sm text-gray-800">
+        <input type="checkbox" checked={on} disabled={busy || agent.status !== 'active'}
+          onChange={e => onSave({ runs_in_autoura: e.target.checked }, e.target.checked ? `${agent.name} now runs in Autoura.` : `${agent.name} no longer runs in Autoura.`)} />
+        Runs in Autoura
+        {on && !companyOn && <span className="text-xs text-amber-700">(switched off for the company above)</span>}
+        {agent.month && agent.month.runs > 0 && <span className="text-xs text-gray-500">· {agent.month.runs} run{agent.month.runs === 1 ? '' : 's'}, {formatTokens(agent.month.tokens)} tokens this month</span>}
+      </label>
+      {on && (
+        <div className="space-y-2">
+          <label className="block text-sm space-y-1">
+            <span className="text-gray-700">Instructions, in your own words</span>
+            <textarea className={inputCls} rows={4} maxLength={4000} value={text} onChange={e => setText(e.target.value)}
+              placeholder="e.g. Ask our usual hotels first. Leave anything about refunds to a person." />
+          </label>
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <label className="text-sm space-y-1">
+              <span className="text-gray-700">Most runs a day</span>
+              <input className={`${inputCls} w-24`} type="number" min={1} max={200} value={limit} onChange={e => setLimit(e.target.value)} />
+            </label>
+            <button disabled={busy || !changed} onClick={() => onSave({ instructions: text, daily_run_limit: Number(limit) }, 'Saved.')}
+              className="px-3 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 inline-flex items-center gap-1.5 disabled:opacity-40">
+              {busy && <Loader2 className="w-4 h-4 animate-spin" />} Save
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function RunList({ rows }: { rows: RunRow[] | 'loading' | undefined }) {
+  return (
+    <div className="border-t border-gray-100 pt-3">
+      {rows === 'loading' && <div className="text-xs text-gray-500 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> Loading…</div>}
+      {Array.isArray(rows) && rows.length === 0 && <div className="text-xs text-gray-500">No runs yet.</div>}
+      {Array.isArray(rows) && rows.length > 0 && (
+        <table className="w-full text-xs">
+          <thead className="text-gray-500 text-left"><tr><th className="py-1">When</th><th>Task</th><th>Why</th><th>Result</th><th>Steps</th><th>Tokens</th></tr></thead>
+          <tbody>
+            {rows.map(r => {
+              const st = RUN_STATUS[r.status] ?? { label: r.status, cls: 'text-gray-700' }
+              return (
+                <tr key={r.id} className="border-t border-gray-50 align-top">
+                  <td className="py-1 pr-2 whitespace-nowrap">{when(r.started_at)}</td>
+                  <td className="pr-2">{r.task_title ?? '—'}</td>
+                  <td className="pr-2 whitespace-nowrap">{TRIGGER[r.trigger] ?? r.trigger}</td>
+                  <td className="pr-2"><span className={st.cls}>{st.label}</span>{(r.summary || r.error) && <div className="text-gray-600">{r.summary ?? r.error}</div>}</td>
+                  <td className="pr-2">{Array.isArray(r.steps) ? r.steps.length : 0}</td>
+                  <td>{formatTokens(r.input_tokens + r.output_tokens)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
+
 function ActivityList({ rows }: { rows: ActivityRow[] | 'loading' | undefined }) {
   return (
     <div className="border-t border-gray-100 pt-3">

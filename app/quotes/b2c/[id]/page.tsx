@@ -13,6 +13,10 @@ import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import ConvertToBookingButton from '@/components/quotes/ConvertToBookingButton'
 import { postQuoteSend } from '@/lib/quotes/send-quote-client'
+import SendQuoteDialog from '@/components/quotes/SendQuoteDialog'
+import QuotePageLinkCard from '@/components/quotes/QuotePageLinkCard'
+import TripWritingCard from '@/components/quotes/TripWritingCard'
+import { initialSendParts, SEND_PARTS_LABEL, type SendChannel, type SendParts } from '@/lib/quotes/send-parts'
 
 interface CostBreakdown {
   accommodation?: number
@@ -30,6 +34,8 @@ interface B2CQuote {
   id: string
   quote_number: string
   status: string
+  /** The Send dialog's last choice per channel (migration 498). */
+  send_parts?: unknown
   num_travelers: number
   tier: string
   total_cost: number
@@ -87,6 +93,10 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
   const [error, setError] = useState<string | null>(null)
   const [pdfGenerating, setPdfGenerating] = useState(false)
   const [sending, setSending] = useState(false)
+  // The Send dialog (web page, PDF or both) and the quote page link.
+  const [sendChannel, setSendChannel] = useState<SendChannel | null>(null)
+  const [pageUrl, setPageUrl] = useState<string | null>(null)
+  const [linkRefresh, setLinkRefresh] = useState(0)
 
   useEffect(() => {
     fetchQuote()
@@ -163,74 +173,57 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
     }
   }
 
-  const handleSendQuote = async (method: 'email' | 'whatsapp' = 'email') => {
-    if (method === 'email') {
-      if (!quote || !quote.clients?.email) {
-        showToast('error', 'Cannot send quote: No client email address found')
-        return
-      }
+  /** Opens the Send dialog: the person chooses the web page, the PDF or both. */
+  const handleSendQuote = (method: SendChannel = 'email') => {
+    if (!quote) return
+    if (method === 'email' && !quote.clients?.email) {
+      showToast('error', 'Cannot send quote: No client email address found')
+      return
+    }
+    if (method === 'whatsapp' && !quote.clients?.phone) {
+      showToast('error', 'Cannot send quote: No client phone number found')
+      return
+    }
+    setSendChannel(method)
+  }
 
-      const confirmed = await dialog.confirm({
-        message: `Send this quote to ${quote.clients.full_name} via email at ${quote.clients.email}?`
-      })
+  const doSend = async (method: SendChannel, parts: SendParts) => {
+    if (!quote) return
+    try {
+      setSending(true)
+      // Unpriced services: ask, then send anyway only if confirmed.
+      const url = method === 'email' ? `/api/quotes/b2c/${quote.id}/send` : `/api/quotes/b2c/${quote.id}/send-whatsapp`
+      const sent = await postQuoteSend(url, (message) => dialog.confirm({ message }), { parts })
+      if (sent.cancelled) return
+      const { response, data } = sent
+      if (!response.ok) throw new Error(data.error || 'Failed to send quote')
 
-      if (!confirmed) return
+      setSendChannel(null)
+      const what = SEND_PARTS_LABEL[parts]
+      showToast('success', method === 'email'
+        ? `Quote sent by email to ${data.email} (${what}).`
+        : `Quote sent by WhatsApp to ${data.phone} (${what}).${data.warning ? '\n\nNote: ' + data.warning : ''}`)
+      setLinkRefresh(n => n + 1)
+      await fetchQuote()
+    } catch (err: any) {
+      showToast('error', `Error sending quote${method === 'whatsapp' ? ' via WhatsApp' : ''}: ${err.message}`)
+    } finally {
+      setSending(false)
+    }
+  }
 
-      try {
-        setSending(true)
-
-        // Unpriced services: ask, then send anyway only if confirmed.
-        const sent = await postQuoteSend(`/api/quotes/b2c/${quote.id}/send`, (message) => dialog.confirm({ message }))
-        if (sent.cancelled) return
-        const { response, data } = sent
-
-        if (!response.ok) {
-          throw new Error(data.error || 'Failed to send quote')
-        }
-
-        showToast('success', `Quote sent successfully via email to ${data.email}!`)
-
-        // Refresh quote data to update status
-        await fetchQuote()
-      } catch (err: any) {
-        showToast('error', `Error sending quote: ${err.message}`)
-      } finally {
-        setSending(false)
-      }
-    } else {
-      // WhatsApp
-      if (!quote || !quote.clients?.phone) {
-        showToast('error', 'Cannot send quote: No client phone number found')
-        return
-      }
-
-      const confirmed = await dialog.confirm({
-        message: `Send this quote to ${quote.clients.full_name} via WhatsApp at ${quote.clients.phone}?`
-      })
-
-      if (!confirmed) return
-
-      try {
-        setSending(true)
-
-        // Unpriced services: ask, then send anyway only if confirmed.
-        const sent = await postQuoteSend(`/api/quotes/b2c/${quote.id}/send-whatsapp`, (message) => dialog.confirm({ message }))
-        if (sent.cancelled) return
-        const { response, data } = sent
-
-        if (!response.ok) {
-          throw new Error(data.error || 'Failed to send quote')
-        }
-
-        showToast('success', `Quote sent successfully via WhatsApp to ${data.phone}!${data.warning ? '\n\nNote: ' + data.warning : ''}`)
-
-        // Refresh quote data to update status
-        await fetchQuote()
-      } catch (err: any) {
-        showToast('error', `Error sending quote via WhatsApp: ${err.message}`)
-      } finally {
-        setSending(false)
-      }
+  /** "Preview the page" before any link exists: make one (sends nothing). */
+  const previewPage = async () => {
+    if (!quote) return
+    try {
+      const res = await fetch(`/api/quotes/b2c/${quote.id}/page-link`, { method: 'POST' })
+      const data = await res.json()
+      if (!res.ok || !data.success) throw new Error(data.error || 'The link could not be made')
+      setPageUrl(data.link.url)
+      setLinkRefresh(n => n + 1)
+      window.open(data.link.url, '_blank', 'noopener')
+    } catch (e) {
+      showToast('error', (e as Error).message)
     }
   }
 
@@ -270,6 +263,20 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
 
   return (
     <>
+      {sendChannel && (
+        <SendQuoteDialog
+          open
+          channel={sendChannel}
+          recipientName={quote.clients?.full_name || 'the client'}
+          recipient={(sendChannel === 'email' ? quote.clients?.email : quote.clients?.phone) || ''}
+          initialParts={initialSendParts(sendChannel, quote.send_parts)}
+          pagePreviewUrl={pageUrl}
+          onPreviewPage={previewPage}
+          busy={sending}
+          onSend={parts => doSend(sendChannel, parts)}
+          onClose={() => setSendChannel(null)}
+        />
+      )}
       <div className="min-h-screen bg-gray-50">
         {/* Header */}
         <div className="bg-white border-b border-gray-200">
@@ -567,6 +574,8 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
 
           {/* Right Column - Quick Actions & Metadata */}
           <div className="space-y-6">
+            <QuotePageLinkCard quoteId={quote.id} refreshKey={linkRefresh} onLink={setPageUrl} />
+            {quote.itineraries?.id && <TripWritingCard quoteId={quote.id} />}
             {/* Quick Actions */}
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <h3 className="text-sm font-bold text-gray-900 mb-3">Quick Actions</h3>

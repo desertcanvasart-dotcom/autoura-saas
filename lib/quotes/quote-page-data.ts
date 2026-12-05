@@ -1,0 +1,129 @@
+// ============================================
+// Everything the quote web page shows, read on the server
+// ============================================
+// Service role, explicit columns, and only projections leave this file:
+// toClientQuote (lib/quotes/quote-link.ts) and toClientItinerary
+// (lib/itinerary-share.ts). The quote row's cost base, margin, season figures
+// and internal notes are not even selected.
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { toClientItinerary, type ClientDay } from '@/lib/itinerary-share'
+import { dayDrives, documentDriveLine, ticketLine, type DriveDay } from '@/lib/maps/day-drives'
+import type { RoadTimeRow } from '@/lib/maps/road-times'
+import type { StoryService } from '@/lib/trip-page/story'
+import { loadTripRows, type TripRows } from '@/lib/trip-page/load'
+import { quoteLinkOpens } from '@/lib/trip-page/one-link'
+import type { NarrativeBundle } from '@/lib/publish/narrative'
+import { loadCustomerLook } from '@/lib/customer-page/load-look'
+import type { CustomerLook } from '@/lib/customer-page/look'
+import {
+  isValidQuoteToken, quotePageState, toClientQuote, QUOTE_LINK_COLUMNS,
+  type ClientQuote, type QuoteLinkRow, type QuotePageState,
+} from './quote-link'
+
+/** The quote columns the page reads — and the price fingerprint needs. */
+export const QUOTE_PAGE_COLUMNS =
+  'id, tenant_id, quote_number, num_travelers, tier, selling_price, price_per_person, currency, valid_until, client_notes, cost_breakdown, status, itinerary_id, clients ( full_name ), itineraries ( trip_name, start_date, end_date, total_days )'
+
+export interface QuotePageData {
+  link: QuoteLinkRow
+  look: CustomerLook
+  quote: ClientQuote
+  state: QuotePageState
+  days: ClientDay[]
+  heroImageUrl: string | null
+  /** The trip's priced lines, reduced to type + place name (lib/trip-page/story). */
+  services: StoryService[]
+  /** Itinerary-level lists the office typed, when it did. */
+  inclusions: string[]
+  exclusions: string[]
+  language: string | null
+  /** The trip the quote prices: its chat thread (lib/trips/trip-thread). */
+  itineraryId: string | null
+  /** The approved written story (migration 499), checked against the facts on the page. */
+  writing: NarrativeBundle | null
+}
+
+export { gridKind, toStoryService } from '@/lib/trip-page/load'
+
+const strList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map(x => x.trim()) : []
+
+export async function loadQuoteLink(admin: SupabaseClient, token: string, now: Date): Promise<QuoteLinkRow | null> {
+  if (!isValidQuoteToken(token)) return null
+  const { data } = await admin.from('quote_links').select(QUOTE_LINK_COLUMNS).eq('token', token).maybeSingle()
+  const link = data as QuoteLinkRow | null
+  // Within its own dates, or once booked until the trip page closes (lib/trip-page/one-link).
+  return link && (await quoteLinkOpens(admin, link, now)) ? link : null
+}
+
+export async function loadQuoteRow(admin: SupabaseClient, link: QuoteLinkRow): Promise<Record<string, unknown> | null> {
+  const { data } = await admin
+    .from('b2c_quotes')
+    .select(QUOTE_PAGE_COLUMNS)
+    .eq('id', link.quote_id)
+    .eq('tenant_id', link.tenant_id)
+    .maybeSingle()
+  return (data ?? null) as Record<string, unknown> | null
+}
+
+export async function loadQuotePage(admin: SupabaseClient, token: string, now = new Date()): Promise<QuotePageData | null> {
+  const link = await loadQuoteLink(admin, token, now)
+  if (!link) return null
+  const row = await loadQuoteRow(admin, link)
+  if (!row) return null
+
+  const itineraryId = typeof row.itinerary_id === 'string' ? row.itinerary_id : null
+  const quote = toClientQuote(row)
+  const [look, daysResult, tourResult, itinResult, roadResult, writingResult] = await Promise.all([
+    loadCustomerLook(admin, link.tenant_id),
+    itineraryId ? loadTripRows(admin, itineraryId) : Promise.resolve({ dayRows: [], serviceRows: [], services: [] } as TripRows),
+    // The tour's own photo, when the trip is one of the company's tours by name.
+    admin
+      .from('tour_templates')
+      .select('image_url, gallery_urls')
+      .eq('tenant_id', link.tenant_id)
+      .ilike('template_name', quote.tripName.replace(/[%_\\]/g, ''))
+      .limit(1)
+      .maybeSingle(),
+    itineraryId
+      ? admin.from('itineraries').select('inclusions, exclusions, language').eq('id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    admin.from('road_times').select('city_a, city_b, km, minutes').eq('tenant_id', link.tenant_id),
+    itineraryId
+      ? admin.from('trip_page_writing').select('approved').eq('itinerary_id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ])
+
+  const { dayRows, serviceRows, services } = daysResult
+  // "About 3h30 by road from Luxor", as the itinerary page shows it.
+  const ticketDays = new Set(serviceRows
+    .filter(r => ticketLine(r.service_type as string)).map(r => String(r.itinerary_day_id)))
+  const roadLines = new Map<number, string>()
+  const driveDays = dayRows.map(d => ({ ...d, ticket: ticketDays.has(String(d.id)) })) as unknown as DriveDay[]
+  for (const drive of dayDrives(driveDays, (roadResult.data ?? []) as RoadTimeRow[])) {
+    const line = documentDriveLine(drive)
+    if (line) roadLines.set(drive.day_number, line)
+  }
+
+  const days = toClientItinerary({}, dayRows.map(d => ({ ...d, road_line: roadLines.get(Number(d.day_number)) ?? null }))).days
+  const itin = (itinResult.data ?? null) as Record<string, unknown> | null
+  const tour = tourResult.data as { image_url?: unknown; gallery_urls?: unknown } | null
+  const tourPhoto = [tour?.image_url, ...(Array.isArray(tour?.gallery_urls) ? tour.gallery_urls : [])]
+    .find((u): u is string => typeof u === 'string' && u.startsWith('https://')) ?? null
+
+  return {
+    link,
+    look,
+    quote,
+    state: quotePageState(link, row, now),
+    days,
+    heroImageUrl: tourPhoto ?? look.heroImageUrl,
+    services,
+    inclusions: strList(itin?.inclusions),
+    exclusions: strList(itin?.exclusions),
+    language: typeof itin?.language === 'string' && itin.language.trim() ? itin.language.trim() : null,
+    itineraryId,
+    writing: ((writingResult.data as { approved?: unknown } | null)?.approved ?? null) as NarrativeBundle | null,
+  }
+}
