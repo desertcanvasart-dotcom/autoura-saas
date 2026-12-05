@@ -23,6 +23,8 @@ import PortalContent from '@/app/portal/[token]/PortalContent'
 import { loadBookedTrip, tripPhase, asConfirmation } from '@/lib/trip-page/booked'
 import { loadTripTeam } from '@/lib/trip-page/team'
 import TripTeam from '@/components/customer-page/TripTeam'
+import TripDocuments from '@/components/customer-page/TripDocuments'
+import { listTripDocuments } from '@/lib/trip-page/documents'
 import ReportProblem from '@/components/customer-page/ReportProblem'
 import { isPortalVerified, portalVerifyCookieName } from '@/lib/booking-portal'
 import { confirmationLines } from '@/lib/bookings/confirmation-message'
@@ -149,6 +151,13 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
         operatingCountry: (org as { operating_country?: string | null } | null)?.operating_country ?? null,
         timeZone: validTimeZone((org as { timezone?: string | null } | null)?.timezone) ?? 'UTC',
       })).catch(() => null)
+    : null
+  // The trip's invoices and receipts, behind the door check too.
+  const documents = booked && verified
+    ? await listTripDocuments(adminDb(), {
+        tenantId: link.tenant_id, itineraryId: data.itineraryId,
+        bookingId: booked.booking.id, bookingNumber: booked.booking.booking_number,
+      }).catch(() => [])
     : null
   const messages = data.itineraryId ? await readTripThread(adminDb(), data.itineraryId).catch(() => []) : []
 
@@ -348,6 +357,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
                   ))}
                 </div>
                 {tripTeam && <TripTeam {...tripTeam} />}
+                {documents && <TripDocuments token={token} docs={documents} />}
                 <div className={t.tripPanel}>
                   <PortalContent token={booked.portalToken} scope="booking" />
                 </div>
