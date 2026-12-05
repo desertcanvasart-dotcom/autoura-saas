@@ -14,6 +14,7 @@ import { packageRules } from '@/lib/ai/package-prompt-rules'
 import { gridHotelRate } from '@/lib/rates/grid-hotel-rate'
 import { hotelsMentioned, namedHotelFor } from '@/lib/pricing/hotel-mentions'
 import { cruisePicksAgainstTier } from '@/lib/pricing/night-text'
+import { gridCruiseRate } from '@/lib/rates/grid-cruise-rate'
 import { isLayoverRoute, plainTransferFor, LAYOVER_TEXT } from '@/lib/rates/layover-route'
 import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyText } from '@/lib/ai/anthropic-client'
 import { CLAUDE_MODEL } from '@/lib/ai/models'
@@ -85,7 +86,7 @@ async function fetchAllRates(tenantId: string) {
     // Every tier, as the grid's own cruise search (#919): a ship the text
     // NAMES is that ship whatever tier it is saved under (M/S A SARA is
     // Budget); the prompt steers an unnamed pick to the selected tier.
-    admin.from('nile_cruises').select('id, ship_name, cabin_type, tier, route_name, embark_city, disembark_city, ppd_eur, ppd_non_eur, single_supplement_eur, duration_nights, meals_included, sightseeing_included, rate_currency').eq('tenant_id', tenantId).eq('is_active', true),
+    admin.from('nile_cruises').select('id, ship_name, cabin_type, tier, route_name, embark_city, disembark_city, ppd_eur, ppd_non_eur, single_supplement_eur, single_supplement_non_eur, rate_double_eur, rate_low_double_eur, rate_low_double_non_eur, seasons, duration_nights, meals_included, sightseeing_included, rate_currency').eq('tenant_id', tenantId).eq('is_active', true),
     admin.from('sleeping_train_rates').select('id, origin_city, destination_city, cabin_type, rate_oneway_eur, operator_name, rate_currency').eq('tenant_id', tenantId).eq('is_active', true),
   ])
 
@@ -203,7 +204,9 @@ function buildRateCatalog(rates: Record<string, any[]>, tier: string, startDate:
   if (rates.cruises.length > 0) {
     catalog += `\n## NILE CRUISES (per person per night). Selected tier: ${tier}. When the text names a ship, use THAT ship whatever its tier; otherwise pick a ship of the selected tier.\n`
     for (const r of rates.cruises) {
-      catalog += `ID: ${r.id} | ${r.ship_name} | tier: ${r.tier || 'standard'} | ${r.cabin_type || ''} | ${r.route_name || ''} | PPD: €${r.ppd_eur || 0} | Supp: €${r.single_supplement_eur || 0}\n`
+      // The period covering the trip's start date (grid-cruise-rate.ts).
+      const price = gridCruiseRate(r, startDate)
+      catalog += `ID: ${r.id} | ${r.ship_name} | tier: ${r.tier || 'standard'} | ${r.cabin_type || ''} | ${r.route_name || ''} | PPD: €${price.ppdEur || 'unpriced'} | Supp: €${price.singleSuppEur || 0}\n`
     }
   }
 
@@ -268,7 +271,10 @@ function buildRateMap(rates: Record<string, any[]>, startDate: string | null): M
     map.set(r.id, { rate: Number(r.base_rate_eur) || 0, rateNonEur: Number(r.base_rate_non_eur) || 0, label: r.activity_name, table: 'activities' })
   }
   for (const r of rates.cruises) {
-    map.set(r.id, { rate: Number(r.ppd_eur) || 0, rateNonEur: Number(r.ppd_non_eur) || 0, label: `${r.ship_name} ${r.cabin_type || ''}`, table: 'cruise' })
+    // Priced as the grid lists it: the period covering the trip's start date,
+    // not the first period the base columns mirror (grid-cruise-rate.ts).
+    const price = gridCruiseRate(r, startDate)
+    map.set(r.id, { rate: price.ppdEur, rateNonEur: price.ppdNonEur, label: `${r.ship_name} ${r.cabin_type || ''}`, table: 'cruise' })
   }
   for (const r of rates.airport_staff) {
     map.set(r.id, { rate: Number(r.rate_eur) || 0, rateNonEur: Number(r.rate_eur) || 0, label: `${r.service_type} ${r.airport_code}`, table: 'airport_staff' })
