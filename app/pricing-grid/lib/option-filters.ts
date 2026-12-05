@@ -145,8 +145,9 @@ function oneEdit(a: string, b: string): boolean {
  * Does a search find this option? The exact text as before, or every word of
  * the search in its words: the start of one ("sar" → "SARA"), or one letter
  * off for words of four letters or more ("Sarah" → "M/S A SARA" — the ship
- * the grid could not find, 2026-12-05). Punctuation and accents are ignored
- * ("m/s" = "ms", "Mövenpick" = "movenpick").
+ * the grid could not find, 2026-12-05). A slip is never in the first letter:
+ * "Sarah" is not FARAH (operator, 2026-12-05). Punctuation and accents are
+ * ignored ("m/s" = "ms", "Mövenpick" = "movenpick").
  */
 export function searchMatches(text: string, query: string): boolean {
   const lower = text.toLowerCase()
@@ -157,7 +158,7 @@ export function searchMatches(text: string, query: string): boolean {
   if (want.length === 0) return false
   const joined = have.join('')
   return want.every(w =>
-    have.some(h => h.startsWith(w) || (w.length >= 4 && h.length >= 3 && oneEdit(w, h))) ||
+    have.some(h => h.startsWith(w) || (w.length >= 4 && h.length >= 3 && h[0] === w[0] && oneEdit(w, h))) ||
     // "ms" for "M/S", "kom ombo" typed as "komombo"
     (w.length >= 2 && joined.includes(w)))
 }
