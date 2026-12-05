@@ -12269,6 +12269,7 @@ export interface Database {
           agent_runs_enabled: boolean
           agent_run_token_cap: number
           customer_page: Json | null
+          public_rate_excludes_flights: boolean
         }
         Insert: {
           id?: string
@@ -12321,6 +12322,7 @@ export interface Database {
           agent_runs_enabled?: boolean
           agent_run_token_cap?: number
           customer_page?: Json | null
+          public_rate_excludes_flights?: boolean
         }
         Update: {
           id?: string
@@ -12373,6 +12375,7 @@ export interface Database {
           agent_runs_enabled?: boolean
           agent_run_token_cap?: number
           customer_page?: Json | null
+          public_rate_excludes_flights?: boolean
         }
         Relationships: []
       }

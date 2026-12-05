@@ -16,6 +16,9 @@
 //     none does, so the manager sees what is missing);
 //   · a count that does not resolve is a GAP and blocks approval: the page
 //     never guesses a price for it;
+//   · land-only when the company says so (tenants.public_rate_excludes_flights,
+//     migration 502; Travel2Egypt, 2026-12-01): the travellers' flight fares
+//     are left out, airport assistance, transfers and guide stay in;
 //   · a manager approves the proposal; the approved bands are the public
 //     rate until a newer proposal is approved. When the engine's answer
 //     moves, the admin says so — the website keeps the approved rate.
@@ -286,13 +289,33 @@ export async function houseMarginPercent(db: Db, tenantId: string): Promise<numb
   return Number.isFinite(margin) && margin >= 0 ? margin : DEFAULT_MARGIN_PERCENT
 }
 
+/** Whether the company's public rate is land-only (migration 502). */
+export async function publicRateExcludesFlights(db: Db, tenantId: string): Promise<boolean> {
+  const { data, error } = await db.from('tenants').select('public_rate_excludes_flights').eq('id', tenantId).maybeSingle()
+  if (error) throw new Error(`reading the company: ${error.message}`)
+  return data?.public_rate_excludes_flights === true
+}
+
+/**
+ * The engine options every public rate is priced with — the ONE place they
+ * are decided, so Publish and anything that mirrors it ask the same question.
+ */
+export async function publicRateEngineOptions(db: Db, tenantId: string, language = 'en'): Promise<{ marginPercent: number; language: string; flightsNotIncluded: boolean }> {
+  const [marginPercent, flightsNotIncluded] = await Promise.all([
+    houseMarginPercent(db, tenantId),
+    publicRateExcludesFlights(db, tenantId),
+  ])
+  return { marginPercent, language: guideLanguageFor(language), flightsNotIncluded }
+}
+
 /**
  * The engine's answer for a tour: every tier, both bases, house margin,
  * lowest season — with a guide of `language` (a page language code; English
- * when absent, as before per-language rates).
+ * when absent, as before per-language rates) — land-only when the company
+ * says so.
  */
 export async function runEngine(db: Db, tenantId: string, templateId: string, language = 'en'): Promise<EngineRuns> {
-  const marginPercent = await houseMarginPercent(db, tenantId)
+  const options = await publicRateEngineOptions(db, tenantId, language)
 
   const [currency, tiers, tierLabels] = await Promise.all([
     getTenantRunCurrency(db, tenantId),
@@ -301,7 +324,6 @@ export async function runEngine(db: Db, tenantId: string, templateId: string, la
   ])
   // The engine reads rates through the service role itself; no travel date
   // = lowest season. The guide is asked for by language, as a quote does.
-  const options = { marginPercent, language: guideLanguageFor(language) }
   const [eu, other] = await Promise.all([
     calculateMultiTierPricing(templateId, tenantId, tiers, HEADLINE_PAX, true, options),
     calculateMultiTierPricing(templateId, tenantId, tiers, HEADLINE_PAX, false, options),

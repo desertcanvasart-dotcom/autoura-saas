@@ -91,3 +91,20 @@ export function transportLinesFromCell(cell: unknown): TransportLine[] | undefin
     return { service_type: p }
   }))
 }
+
+/** The sightseeing car routes, by the day's length (four hours, eight, twelve). */
+export const SIGHTSEEING_SERVICE_TYPES = ['half_day', 'day_tour', 'long_day_tour'] as const
+export type SightseeingLength = typeof SIGHTSEEING_SERVICE_TYPES[number]
+
+/**
+ * A day's own lines after its sightseeing length changes: each sightseeing
+ * car line becomes the route of the new length, everything else is kept as
+ * it is. The length IS the route the car is priced from, so a list set by
+ * hand must not keep the old one — a 12-hour day priced from the 8-hour card
+ * (Travel2Egypt PKG-07 day 6, 2026-12-01) and the editor showing one length
+ * while pricing another. '' (no length chosen) is the default full day.
+ */
+export function withSightseeingLength(lines: TransportLine[], length: SightseeingLength | ''): TransportLine[] {
+  const route: SightseeingLength = length || 'day_tour'
+  return lines.map(l => ((SIGHTSEEING_SERVICE_TYPES as readonly string[]).includes(l.service_type) ? { ...l, service_type: route } : l))
+}
