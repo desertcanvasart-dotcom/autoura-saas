@@ -12,11 +12,12 @@ import { dayDrives, documentDriveLine, ticketLine, type DriveDay } from '@/lib/m
 import type { RoadTimeRow } from '@/lib/maps/road-times'
 import type { StoryService } from '@/lib/trip-page/story'
 import { loadTripRows, type TripRows } from '@/lib/trip-page/load'
+import { quoteLinkOpens } from '@/lib/trip-page/one-link'
 import type { NarrativeBundle } from '@/lib/publish/narrative'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import type { CustomerLook } from '@/lib/customer-page/look'
 import {
-  isValidQuoteToken, linkIsLive, quotePageState, toClientQuote, QUOTE_LINK_COLUMNS,
+  isValidQuoteToken, quotePageState, toClientQuote, QUOTE_LINK_COLUMNS,
   type ClientQuote, type QuoteLinkRow, type QuotePageState,
 } from './quote-link'
 
@@ -52,7 +53,8 @@ export async function loadQuoteLink(admin: SupabaseClient, token: string, now: D
   if (!isValidQuoteToken(token)) return null
   const { data } = await admin.from('quote_links').select(QUOTE_LINK_COLUMNS).eq('token', token).maybeSingle()
   const link = data as QuoteLinkRow | null
-  return link && linkIsLive(link, now) ? link : null
+  // Within its own dates, or once booked until the trip page closes (lib/trip-page/one-link).
+  return link && (await quoteLinkOpens(admin, link, now)) ? link : null
 }
 
 export async function loadQuoteRow(admin: SupabaseClient, link: QuoteLinkRow): Promise<Record<string, unknown> | null> {

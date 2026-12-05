@@ -168,6 +168,24 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
   const totalDays = quote.totalDays ?? storyDays.length
   const party = quote.numTravelers ? `${quote.numTravelers} ${quote.numTravelers === 1 ? 'guest' : 'guests'}${data.language ? ` · ${data.language}` : ''}` : null
 
+  // Some weeks after the trip (docs/plans/TRIP-PAGE.md §7.5): a short page,
+  // no itinerary, no booking details, no chat.
+  if (booked?.closed) {
+    return (
+      <CustomerFrame look={look} staffPreview={staff} headerCta={askHref ? <a className={`${s.button} ${s.buttonSmall}`} href={askHref}>Contact us</a> : null}>
+        <section className={`${t.section} ${t.price}`}>
+          <div className={t.priceInner}>
+            <p className={s.eyebrow}>{quote.tripName}</p>
+            <h2 className={t.priceTitle}>This trip page has ended</h2>
+            <p className={s.notice} style={{ marginTop: 34 }}>
+              Thank you for travelling with {look.companyName || 'us'}. For anything about this trip, or your next one, just contact us.
+            </p>
+          </div>
+        </section>
+      </CustomerFrame>
+    )
+  }
+
   return (
     <CustomerFrame
       look={look}

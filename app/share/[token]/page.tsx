@@ -1,7 +1,8 @@
 import { effectiveItineraryTotal, totalWithBookingExtras } from '@/lib/itinerary-client-total'
 import { formatMoney } from '@/lib/currency-totals'
 import { createClient } from '@supabase/supabase-js'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
+import { openTripLinkForItinerary } from '@/lib/trip-page/one-link'
 import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import {
   isValidShareToken,
@@ -227,6 +228,18 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
   }
 }
 
+async function tripPageForShare(token: string): Promise<string | null> {
+  if (!isValidShareToken(token)) return null
+  const supabase = admin()
+  const { data: share } = await supabase
+    .from('itinerary_shares')
+    .select('itinerary_id, tenant_id, revoked_at')
+    .eq('token', token)
+    .maybeSingle()
+  if (!share || share.revoked_at) return null
+  return openTripLinkForItinerary(supabase as never, share.tenant_id, share.itinerary_id, new Date()).catch(() => null)
+}
+
 function validTimeZone(tz: string | null | undefined): string | null {
   if (!tz) return null
   try { new Intl.DateTimeFormat('en-GB', { timeZone: tz }); return tz } catch { return null }
@@ -244,6 +257,10 @@ function fmtDate(d: string | null): string {
 
 export default async function SharedItineraryPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
+  // One link (docs/plans/TRIP-PAGE.md stage C): when a client quote made from
+  // this itinerary has a page that still opens, the customer goes there.
+  const tripToken = await tripPageForShare(token)
+  if (tripToken) redirect(`/q/${tripToken}`)
   const data = await loadShare(token)
   if (!data) notFound()
 

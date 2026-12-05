@@ -3,6 +3,7 @@ import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { gateRole } from '@/lib/api-role-gate'
 import { appRedirectBase } from '@/lib/oauth-config'
 import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
+import { quoteBooking } from '@/lib/trip-page/one-link'
 import { ensureQuoteLink, priceFingerprint, quotePageUrl, QUOTE_LINK_COLUMNS, type QuoteLinkRow } from '@/lib/quotes/quote-link'
 
 /**
@@ -79,6 +80,8 @@ export async function POST(request: NextRequest, { params }: Params) {
     validUntil: (quote as { valid_until: string | null }).valid_until,
     createdBy: user.id,
     fresh: false,
+    // Booked: the link the customer holds is the trip's page; never swap it.
+    booked: !!(await quoteBooking(admin as never, tenant_id, id)),
   })
   if (!made.ok) return NextResponse.json({ success: false, error: 'The link could not be made' }, { status: 500 })
   const base = await customerLinkBaseFor(admin as never, tenant_id, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
