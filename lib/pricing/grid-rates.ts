@@ -91,7 +91,9 @@ export async function loadGridRates(
     fetchEveryRow('accommodation_rates', () => supabase.from('accommodation_rates').select('*').eq('is_active', true).eq('tier', tier)),
     fetchEveryRow('entrance_fees', () => supabase.from('entrance_fees').select('*').eq('is_active', true)),
     fetchEveryRow('meal_rates', () => supabase.from('meal_rates').select('*').eq('is_active', true)),
-    fetchEveryRow('nile_cruises', () => supabase.from('nile_cruises').select('*').eq('is_active', true).eq('tier', tier)),
+    // Every tier: the trip's tier is the list, the others are found by search
+    // (M/S A SARA is Budget; a Standard trip could not find it — 2026-12-05).
+    fetchEveryRow('nile_cruises', () => supabase.from('nile_cruises').select('*').eq('is_active', true)),
     fetchEveryRow('flight_rates', () => supabase.from('flight_rates').select('*').eq('is_active', true)),
     // Water is priced from the company's "Water Bottle" fixed cost (Rates →
     // Fixed costs), the same rate the pricing engine uses — the grid used a
@@ -347,7 +349,21 @@ export async function loadGridRates(
       }
     ],
 
-    cruise: (cruiseRates || []).map((r: any) => ({
+    cruise: (cruiseRates || []).filter((r: any) => (r.tier || 'standard') === tier).map(cruiseOption),
+    cruise_other_tiers: (cruiseRates || []).filter((r: any) => (r.tier || 'standard') !== tier).map(cruiseOption),
+  }
+  return rates
+}
+
+/** The first stored period's guide cabin rate; 0 means none entered (as firstPeriodGuideRate). */
+function firstCruiseGuideRate(seasons: unknown): number | null {
+  const rate = parseSeasons(seasons, 'cruise')?.[0]?.rates.guide_rate_eur
+  return typeof rate === 'number' && rate > 0 ? rate : null
+}
+
+/** A cruise rate row as a grid option. */
+function cruiseOption(r: any): RateOption & Record<string, unknown> {
+  return ({
       id: r.id,
       name: `${r.ship_name} (${r.duration_nights}N, ${r.cabin_type})`,
       // PER PERSON PER NIGHT — the one cruise basis. The slot is picked on
@@ -366,10 +382,10 @@ export async function loadGridRates(
       destination_city: r.disembark_city || undefined,
       category: r.cabin_type || undefined,
       // The throughout guide's cabin per night, first-period rate (B3).
-      guide_rate_eur: firstPeriodGuideRate(r.seasons, 'cruise'),
-    })),
-  }
-  return rates
+      guide_rate_eur: firstCruiseGuideRate(r.seasons),
+      sightseeing_included: r.sightseeing_included === true,
+      tier: r.tier || undefined,
+  })
 }
 
 /** A rate row's pricing basis for the grid (lib/pricing/pricing-basis.ts). */
