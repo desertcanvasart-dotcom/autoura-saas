@@ -321,6 +321,13 @@ export interface DayPricingParams {
    *  multi-pax sheet keeps the line at all counts — a documented
    *  approximation, exactly as in the sibling. */
   requestedPax?: number
+  /** Land-only price: the travellers' flight fares are left out (each flight
+   *  is listed at 0, marked `excluded`). Everything on the ground stays in —
+   *  airport assistance at either end, transfers, the guide. A throughout
+   *  guide's own flight seat is the agency's staff cost and stays in too.
+   *  The public rate asks for this when the company's setting says so
+   *  (tenants.public_rate_excludes_flights). */
+  flightsNotIncluded?: boolean
 }
 
 // Any key of the agency's Guide grades vocabulary. It was 'egyptologist' |
@@ -372,6 +379,9 @@ export interface PricedService {
   unpriced?: boolean
   /** Already paid for inside another line (breakfast in the hotel rate). */
   included?: boolean
+  /** Not part of this price at all: a flight in a land-only price
+   *  (flightsNotIncluded). Listed at 0 so the day still shows the flight. */
+  excluded?: boolean
   /** The operator-facing reason for an unpriced or included line. */
   issue?: string
   /** A hotel or ship the customer stays on, by name — for pages that show
@@ -3003,7 +3013,8 @@ export async function calculateDayBasedPricing(
     marginPercent = 25,
     guideGrade: askedGrade,
     guideMode = 'spot',
-    requestedPax
+    requestedPax,
+    flightsNotIncluded = false
   } = params
   const throughoutGuide = guideMode === 'throughout'
 
@@ -3674,7 +3685,8 @@ export async function calculateDayBasedPricing(
       return normalizeRateRows(getSupabaseAdmin(), table, (data ?? []) as unknown as Record<string, unknown>[], runCurrencyForTickets, catalogScope.tenantId)
     }
     const [flightRows, trainRows, sleeperRows] = await Promise.all([
-      ticketLegs.some(l => l.mode === 'flight') ? fetchMode('flight_rates') : Promise.resolve([]),
+      // A land-only price needs a flight row only for a throughout guide's seat.
+      ticketLegs.some(l => l.mode === 'flight') && (!flightsNotIncluded || throughoutGuide) ? fetchMode('flight_rates') : Promise.resolve([]),
       ticketLegs.some(l => l.mode === 'train') ? fetchMode('train_rates') : Promise.resolve([]),
       ticketLegs.some(l => l.mode === 'sleeping_train') ? fetchMode('sleeping_train_rates') : Promise.resolve([]),
     ])
@@ -3716,7 +3728,26 @@ export async function calculateDayBasedPricing(
           message,
         })
 
-      if (leg.mode === 'flight') {
+      if (leg.mode === 'flight' && flightsNotIncluded && !throughoutGuide) {
+        // Land-only: the flight is the travellers' own purchase. The leg is
+        // still a flight — its airport assistance and transfers are priced
+        // from ticketLegs below — only the fare is left out, and a missing
+        // fare is no gap in a price that does not contain it.
+        services.push({
+          id: `day${leg.dayNumber}-flight-not-included`,
+          dayNumber: leg.dayNumber,
+          serviceType: 'flight',
+          serviceName: `Flight ${route} — not included in this price`,
+          quantity: 1,
+          quantityMode: 'per_pax',
+          unitCost: 0,
+          lineTotal: 0,
+          rateSource: 'none',
+          isPerPax: true,
+          isOptional: false,
+          excluded: true,
+        })
+      } else if (leg.mode === 'flight') {
         // Always the ECONOMY cabin; legacy rows with no cabin_class count
         // as economy — a premium row never auto-resolves.
         const candidates = (flightRows as unknown as FlightTicketRow[]).filter(
@@ -3743,19 +3774,22 @@ export async function calculateDayBasedPricing(
         }
         const tax = passengerFare(r.tax_eur, r.tax_non_eur) ?? 0
         const farePerPax = base + tax
-        ticketFaresPerPax += farePerPax
+        // Land-only with a throughout guide: the row was read for the guide's
+        // seat below; the travellers' fare stays out of the price.
+        if (!flightsNotIncluded) ticketFaresPerPax += farePerPax
         services.push({
           id: `day${leg.dayNumber}-flight-${r.id}`,
           dayNumber: leg.dayNumber,
           serviceType: 'flight',
-          serviceName: `Flight ${airlineLabel(r.airline)}${r.flight_number ? ` ${r.flight_number}` : ''} ${route} (economy)`,
+          serviceName: `Flight ${airlineLabel(r.airline)}${r.flight_number ? ` ${r.flight_number}` : ''} ${route} (economy)${flightsNotIncluded ? ' — not included in this price' : ''}`,
           quantity: 1,
           quantityMode: 'per_pax',
-          unitCost: farePerPax,
-          lineTotal: farePerPax,
+          unitCost: flightsNotIncluded ? 0 : farePerPax,
+          lineTotal: flightsNotIncluded ? 0 : farePerPax,
           rateSource: 'flight_rates',
           isPerPax: true,
           isOptional: false,
+          ...(flightsNotIncluded ? { excluded: true } : {}),
         })
         if (throughoutGuide) {
           const seat = typeof r.guide_rate === 'number' ? r.guide_rate : farePerPax
@@ -5156,6 +5190,8 @@ export interface PricingParams {
   /** Guide grade/mode (B-item 1) — see DayPricingParams. */
   guideGrade?: GuideGrade
   guideMode?: GuideMode
+  /** Land-only price — see DayPricingParams.flightsNotIncluded. */
+  flightsNotIncluded?: boolean
 }
 
 export interface PricingResult {
@@ -5252,7 +5288,8 @@ export async function calculateAutoPricing(params: PricingParams): Promise<Prici
     guideGrade: params.guideGrade,
     guideMode: params.guideMode,
     // The throughout guide's meal rule prices at the requested party size.
-    requestedPax: numPax
+    requestedPax: numPax,
+    flightsNotIncluded: params.flightsNotIncluded,
   })
 
   if (!dayResult.success) {

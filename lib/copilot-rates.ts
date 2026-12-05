@@ -14,13 +14,14 @@
 //
 // The date-specific line is the engine for that date and party, on both
 // nationality bases, keeping the HIGHER — the same rule runEngine applies to
-// the public rate, at the approved rate's tier and the house margin.
+// the public rate, at the approved rate's tier, the house margin, and
+// land-only when the public rate is.
 //
 // A per-car pickup surcharge line is not written: no setting for one exists
 // in Autoura yet, and the system prompt treats a missing line as unavailable.
 
 import { calculateAutoPricing } from '@/lib/auto-pricing-service'
-import { houseMarginPercent, priceFor, readSavedRate, type Band } from '@/lib/publish/public-rate'
+import { publicRateEngineOptions, priceFor, readSavedRate, type Band } from '@/lib/publish/public-rate'
 
 type Db = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -82,10 +83,12 @@ export async function publicRateForDate(db: Db, input: {
   price?: typeof calculateAutoPricing
 }): Promise<{ perPerson: number; currency: string } | null> {
   const price = input.price ?? calculateAutoPricing
-  const marginPercent = await houseMarginPercent(db, input.tenantId)
+  // The public rate's own options (house margin, land-only when the company
+  // says so): a date-specific line must be the same kind of price.
+  const { marginPercent, flightsNotIncluded } = await publicRateEngineOptions(db, input.tenantId)
   const base = {
     templateId: input.templateId, tenantId: input.tenantId, tier: input.tier,
-    numPax: input.pax, travelDate: input.travelDate, marginPercent,
+    numPax: input.pax, travelDate: input.travelDate, marginPercent, flightsNotIncluded,
   }
   const [eu, other] = await Promise.all([
     price({ ...base, isEurPassport: true }),

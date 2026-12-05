@@ -262,16 +262,16 @@ describe('loadTourFacts', () => {
   it('runs the engine on both bases for 2 travellers at the company\'s house margin (for what the tier includes)', async () => {
     await loadTourFacts(fakeDb(tables(32)) as never, { tenantId: T, templateId: 'tour-1', language: 'en', indicativeCurrencies: [], today: TODAY })
     expect(engine.mock.calls).toEqual([
-      ['tour-1', T, ['standard'], 2, true, { marginPercent: 32, language: 'English' }],
-      ['tour-1', T, ['standard'], 2, false, { marginPercent: 32, language: 'English' }],
+      ['tour-1', T, ['standard'], 2, true, { marginPercent: 32, language: 'English', flightsNotIncluded: false }],
+      ['tour-1', T, ['standard'], 2, false, { marginPercent: 32, language: 'English', flightsNotIncluded: false }],
     ])
   })
   it('25% only when the company has no house margin — never 0% by accident; a set 0% is kept', async () => {
     await loadTourFacts(fakeDb(tables(null)) as never, { tenantId: T, templateId: 'tour-1', language: 'en', indicativeCurrencies: [], today: TODAY })
-    expect(engine.mock.calls[0][5]).toEqual({ marginPercent: 25, language: 'English' })
+    expect(engine.mock.calls[0][5]).toEqual({ marginPercent: 25, language: 'English', flightsNotIncluded: false })
     engine.mockClear()
     await loadTourFacts(fakeDb(tables(0)) as never, { tenantId: T, templateId: 'tour-1', language: 'en', indicativeCurrencies: [], today: TODAY })
-    expect(engine.mock.calls[0][5]).toEqual({ marginPercent: 0, language: 'English' })
+    expect(engine.mock.calls[0][5]).toEqual({ marginPercent: 0, language: 'English', flightsNotIncluded: false })
   })
   it('a tour\'s own cancellation policy wins over the company default', async () => {
     const own = await loadTourFacts(fakeDb(tables(30, 'p-own')) as never, { tenantId: T, templateId: 'tour-1', language: 'en', indicativeCurrencies: [], today: TODAY })

@@ -12,14 +12,18 @@ import { SettingsCard, SettingsRow, Segmented, NumberStepper, Note, SaveBar, use
 import { sellingPrice, marginFromMarkup, markupForMargin, pct, SEASON_FORMULA } from '@/lib/pricing/markup-wording'
 
 // Settings › Pricing defaults: the company's cost mode, service tier and
-// markup for every new quote and itinerary (migration 456). The layout gives
+// markup for every new quote and itinerary (migration 456), and whether the
+// public price leaves flights out (migration 502). The layout gives
 // the page its title and description; one sticky bar saves.
 
 interface Defaults {
   default_cost_mode: 'auto' | 'manual'
   default_tier: string | null
   default_margin_percent: number | null
+  public_rate_excludes_flights: boolean
 }
+
+const FIELDS = ['default_cost_mode', 'default_tier', 'default_margin_percent', 'public_rate_excludes_flights'] as const
 
 const MAX_MARKUP = 200
 
@@ -46,7 +50,7 @@ export default function PricingDefaultsPage() {
 
   const changes = useMemo(() => {
     if (!saved || !draft) return 0
-    return (['default_cost_mode', 'default_tier', 'default_margin_percent'] as const).filter(k => saved[k] !== draft[k]).length
+    return FIELDS.filter(k => saved[k] !== draft[k]).length
   }, [saved, draft])
   useUnsavedGuard(changes > 0)
 
@@ -72,7 +76,7 @@ export default function PricingDefaultsPage() {
     setSaveError(null)
     try {
       const body: Partial<Defaults> = {}
-      for (const k of ['default_cost_mode', 'default_tier', 'default_margin_percent'] as const) {
+      for (const k of FIELDS) {
         if (saved[k] !== draft[k]) Object.assign(body, { [k]: draft[k] })
       }
       const res = await fetch('/api/settings/pricing', {
@@ -145,6 +149,21 @@ export default function PricingDefaultsPage() {
             {draft.default_margin_percent === null && (
               <p className="mt-1 text-gray-500">Not set yet: new quotes start at {pct(DEFAULT_MARGIN_PERCENT)}%.</p>
             )}
+          </Note>
+        </SettingsRow>
+
+        <SettingsRow label="Flights in the public price" description="The price your website shows for each tour (Publish). Quotes and itineraries always price what you sell.">
+          <Segmented
+            label="Flights in the public price"
+            disabled={readOnly}
+            value={draft.public_rate_excludes_flights ? 'excluded' : 'included'}
+            onChange={v => set({ public_rate_excludes_flights: v === 'excluded' })}
+            options={[{ value: 'included', label: 'Included' }, { value: 'excluded', label: 'Not included' }]}
+          />
+          <Note>
+            Not included: a tour that flies keeps its flight in the programme, so it is still booked, but the public price
+            leaves the fare out. Airport assistance at both ends, transfers and the guide stay in the price. Approved public
+            prices do not change by themselves: Publish shows each tour’s new price for you to approve.
           </Note>
         </SettingsRow>
 
