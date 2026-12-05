@@ -10,10 +10,12 @@
 // The old links (/share for the itinerary, /portal for the whole booking)
 // send the customer here when the trip has such a link, so nothing already
 // sent breaks and the customer sees one page in one look.
+//
+// Edge-safe (the middleware imports it): no Node imports here or below.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { linkIsLive, QUOTE_LINK_COLUMNS, type QuoteLinkRow } from '@/lib/quotes/quote-link'
-import { pickBooking, type BookedTripRow } from '@/lib/trip-page/booked'
+import { isValidQuoteToken, linkIsLive, QUOTE_LINK_COLUMNS, type QuoteLinkRow } from '@/lib/quotes/quote-link'
+import { pickBooking, type PickableBooking } from '@/lib/trip-page/pick-booking'
 
 export const TRIP_PAGE_DAYS_AFTER = 30
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -40,7 +42,7 @@ export async function quoteBooking(admin: SupabaseClient, tenantId: string, quot
     .select(BOOKING_WINDOW_COLUMNS)
     .eq('tenant_id', tenantId)
     .eq('quote_id', quoteId)
-  return pickBooking((data ?? []) as unknown as BookedTripRow[], tenantId, quoteId)
+  return pickBooking((data ?? []) as unknown as Array<PickableBooking & { start_date: string | null; end_date: string | null }>, tenantId, quoteId)
 }
 
 /**
@@ -82,4 +84,38 @@ export async function openTripLinkForItinerary(admin: SupabaseClient, tenantId: 
     if (token) return token
   }
   return null
+}
+
+/**
+ * Why a quote link no longer opens (docs/plans/TRIP-PAGE.md §8.3):
+ *   revoked — a newer link was sent for the quote, or staff took it back;
+ *   expired — the quote's own dates passed and it was never booked;
+ *   ended   — booked, and the trip page closed some weeks after the trip.
+ */
+export type QuoteLinkGoneReason = 'revoked' | 'expired' | 'ended'
+
+/**
+ * A link that exists but no longer opens: the page answers 410 Gone with a
+ * short page saying so, so search engines drop it and the customer knows
+ * what happened. Null for a link that opens, and for a token that was never
+ * a link (that stays a plain 404).
+ */
+export async function quoteLinkGone(
+  admin: SupabaseClient, token: string, now: Date,
+): Promise<{ reason: QuoteLinkGoneReason; link: QuoteLinkRow } | null> {
+  if (!isValidQuoteToken(token)) return null
+  const { data } = await admin.from('quote_links').select(QUOTE_LINK_COLUMNS).eq('token', token).maybeSingle()
+  const link = (data ?? null) as QuoteLinkRow | null
+  if (!link) return null
+  if (link.revoked_at) return { reason: 'revoked', link }
+  if (linkIsLive(link, now)) return null
+  const booking = await quoteBooking(admin, link.tenant_id, link.quote_id)
+  if (!booking) return { reason: 'expired', link }
+  return tripPageOpen(booking, now) ? null : { reason: 'ended', link }
+}
+
+/** The quote page's own path, "/q/<token>", and its token; null for anything else. */
+export function quotePagePathToken(pathname: string): string | null {
+  const m = /^\/q\/([^/]+)\/?$/.exec(pathname)
+  return m && isValidQuoteToken(m[1]) ? m[1] : null
 }

@@ -5,6 +5,8 @@ import { isConfirmedSuperAdmin } from '@/lib/super-admin-shared'
 import { toPermissionRole } from '@/lib/roles'
 import { INACTIVE_MEMBER_STATUSES } from '@/lib/member-status'
 import { tripHostRedirect } from '@/lib/customer-page/hosts'
+import { createClient } from '@supabase/supabase-js'
+import { quoteLinkGone, quotePagePathToken } from '@/lib/trip-page/one-link'
 
 // ============================================
 // API ROUTES THAT SELF-AUTHENTICATE
@@ -181,12 +183,36 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   '/notifications': ['admin', 'manager', 'member', 'viewer'],
 }
 
+/**
+ * A quote page whose link exists but no longer opens (replaced, expired, or
+ * the trip page closed) answers 410 Gone, so search engines drop it quickly
+ * (docs/plans/TRIP-PAGE.md §8.3). A page cannot set its own status, so the
+ * check is here; the page itself shows the short "has ended" text. Fails
+ * open: on any error the page answers as it would anyway.
+ */
+async function quotePageGone(token: string): Promise<boolean> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) return false
+  try {
+    const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+    return !!(await quoteLinkGone(db, token, new Date()))
+  } catch {
+    return false
+  }
+}
+
 export async function middleware(request: NextRequest) {
   // A company's trip address (trips.travel2egypt.org) serves its customer
   // pages only; everything else goes, permanently, to the company's site
   // (lib/customer-page/hosts.ts, docs/plans/TRIP-PAGE.md §8).
   const away = tripHostRedirect(request.headers.get('x-forwarded-host') ?? request.headers.get('host'), request.nextUrl.pathname)
   if (away) return NextResponse.redirect(away, 301)
+
+  const quoteToken = request.method === 'GET' || request.method === 'HEAD' ? quotePagePathToken(request.nextUrl.pathname) : null
+  if (quoteToken && (await quotePageGone(quoteToken))) {
+    return NextResponse.rewrite(request.nextUrl, { status: 410, headers: { 'X-Robots-Tag': 'noindex, nofollow' } })
+  }
 
   let response = NextResponse.next({
     request: {

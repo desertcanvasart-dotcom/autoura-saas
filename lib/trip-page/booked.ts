@@ -18,6 +18,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { mintOrReusePassengerLink, portalLinkState } from '@/lib/booking-portal'
 import type { ConfirmationBooking } from '@/lib/bookings/confirmation-message'
 import { tripPageOpen } from '@/lib/trip-page/one-link'
+import { pickBooking } from '@/lib/trip-page/pick-booking'
 
 /** What the page reads from the booking. Its notes, costs and margin are not selected. */
 export const BOOKED_TRIP_COLUMNS =
@@ -42,17 +43,7 @@ export interface BookedTripRow {
   created_at: string | null
 }
 
-/**
- * The booking that carries this quote, if there is one still going. A
- * cancelled booking does not turn the page into a trip: the quote's own
- * state (accepted, closed) shows instead. With several, the newest.
- */
-export function pickBooking(rows: BookedTripRow[], tenantId: string, quoteId: string): BookedTripRow | null {
-  const live = rows
-    .filter(r => r.tenant_id === tenantId && r.quote_id === quoteId && r.status !== 'cancelled')
-    .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))
-  return live[0] ?? null
-}
+export { pickBooking } from '@/lib/trip-page/pick-booking'
 
 export type TripPhase = 'before' | 'during' | 'after'
 
