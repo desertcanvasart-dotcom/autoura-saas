@@ -52,6 +52,12 @@ export default function TopBar({ variant = 'app', sidebarOpen, onToggleSidebar }
   const { tenant } = useTenant()
   const [paletteOpen, setPaletteOpen] = useState(false)
 
+  // The company's uploaded logo when it has one; the Autoura icon otherwise,
+  // and also if that logo fails to load, so the slot never shows a broken image.
+  const tenantLogo = tenant?.logo_url || null
+  const [failedLogo, setFailedLogo] = useState<string | null>(null)
+  const brandSrc = tenantLogo && tenantLogo !== failedLogo ? tenantLogo : '/get-autoura-icon.png'
+
   // ⌘K / Ctrl+K anywhere, the Settings area included.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -85,8 +91,13 @@ export default function TopBar({ variant = 'app', sidebarOpen, onToggleSidebar }
       )}
 
       <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 sm:shrink-0 lg:w-[232px]">
-        {/* Icon-only mark beside the tenant's own name: this slot is theirs. */}
-        <img src="/get-autoura-icon.png" alt="" className="w-7 h-7 object-contain shrink-0" />
+        {/* The tenant's own logo beside their name: this slot is theirs. */}
+        <img
+          src={brandSrc}
+          alt=""
+          className="h-7 w-auto max-w-[7rem] object-contain shrink-0"
+          onError={() => { if (brandSrc === tenantLogo) setFailedLogo(tenantLogo) }}
+        />
         <span className="flex items-center gap-1.5 min-w-0">
           {tenant && <span className="text-[15px] font-semibold text-gray-900 truncate">{tenant.company_name}</span>}
           {APP_LABEL && (
