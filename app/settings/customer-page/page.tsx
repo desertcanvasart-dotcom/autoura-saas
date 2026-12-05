@@ -38,6 +38,7 @@ type Form = {
   heroImageUrl: string
   footerNote: string
   whatsapp: string
+  reviewUrl: string
   nav: Array<{ label: string; url: string }>
 }
 
@@ -50,6 +51,7 @@ const toForm = (st: StoredLook): Form => ({
   heroImageUrl: st.heroImageUrl ?? '',
   footerNote: st.footerNote ?? '',
   whatsapp: st.whatsapp ?? '',
+  reviewUrl: st.reviewUrl ?? '',
   nav: st.nav ?? [],
 })
 
@@ -61,7 +63,7 @@ function toStored(f: Form): StoredLook {
   const fonts = Object.fromEntries(Object.entries(f.fonts).filter(([, v]) => v))
   if (Object.keys(fonts).length) out.fonts = fonts
   if (f.corners) out.corners = f.corners
-  for (const k of ['logoUrl', 'websiteUrl', 'heroImageUrl', 'footerNote', 'whatsapp'] as const) {
+  for (const k of ['logoUrl', 'websiteUrl', 'heroImageUrl', 'footerNote', 'whatsapp', 'reviewUrl'] as const) {
     if (f[k].trim()) out[k] = f[k].trim()
   }
   const nav = f.nav.filter(l => l.label.trim() && l.url.trim()).map(l => ({ label: l.label.trim(), url: l.url.trim() }))
@@ -249,6 +251,7 @@ export default function CustomerPageSettings() {
               ['heroImageUrl', 'Main picture (https://…)', 'Used at the top of a page when the trip has no photo of its own'],
               ['whatsapp', 'WhatsApp number for customers', 'For "Ask a question"; else your company phone'],
               ['footerNote', 'Footer line', 'Licence, registration, memberships'],
+              ['reviewUrl', 'Review link (https://…)', 'Google, TripAdvisor or your own page: offered on the trip page after the trip'],
             ] as const).map(([key, label, hint]) => (
               <label key={key} className="block text-xs text-gray-600">{label}
                 <input className={input} value={form[key]} placeholder={hint} onChange={e => set({ [key]: e.target.value } as Partial<Form>)} />

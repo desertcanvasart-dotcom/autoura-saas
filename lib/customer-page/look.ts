@@ -74,6 +74,8 @@ export interface CustomerLook {
   footerNote: string | null
   /** WhatsApp number shown to the customer ("Ask a question"). */
   whatsapp: string | null
+  /** Where the company's customers leave a review (Google, TripAdvisor…): the trip page offers it after the trip. */
+  reviewUrl: string | null
   email: string | null
   phone: string | null
 }
@@ -97,6 +99,7 @@ export const storedLookSchema = z.object({
   heroImageUrl: httpsUrl.optional(),
   footerNote: shortText(300).optional(),
   whatsapp: shortText(40).optional(),
+  reviewUrl: httpsUrl.optional(),
 })
 export type StoredLook = z.infer<typeof storedLookSchema>
 
@@ -119,7 +122,7 @@ export const DEFAULT_LOOK: Omit<CustomerLook, 'companyName'> = {
   fonts: { display: 'playfair', body: 'source_sans', ui: 'inter' },
   corners: 'rounded',
   logoUrl: null, websiteUrl: null, nav: [], heroImageUrl: null, footerNote: null,
-  whatsapp: null, email: null, phone: null,
+  whatsapp: null, reviewUrl: null, email: null, phone: null,
 }
 
 export interface LookSources {
@@ -183,6 +186,7 @@ export function resolveCustomerLook({ tenant, publishBrand }: LookSources): Cust
     heroImageUrl: field(httpsUrl, raw.heroImageUrl) ?? null,
     footerNote: field(shortText(300), raw.footerNote) ?? null,
     whatsapp: field(shortText(40), raw.whatsapp) ?? null,
+    reviewUrl: field(httpsUrl, raw.reviewUrl) ?? null,
     email: str(t.contact_email),
     phone: str(t.company_phone),
   }
