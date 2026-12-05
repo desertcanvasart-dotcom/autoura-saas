@@ -266,6 +266,46 @@ export function shipsNamedOffTier(
     .map(e => ({ name: e.name, tiers: [...e.tiers].sort() }))
 }
 
+/**
+ * The cruises the parser picked, read against the trip's tier. The parser now
+ * sees every tier's ships (as the grid does), so a ship the text names is
+ * used whatever its tier: such a pick is said ("used because the text names
+ * it"), a named ship of another tier that still was not picked is said, and
+ * an off-tier ship the text does not name (the model ignoring the tier) is
+ * said too, so the operator checks it.
+ */
+export function cruisePicksAgainstTier(
+  text: string,
+  ships: ReadonlyArray<{ name: string; tier: string | null }>,
+  picked: ReadonlyArray<{ name: string; tier: string | null }>,
+  tier: string,
+): {
+  usedNamed: Array<{ name: string; tier: string }>
+  missedNamed: Array<{ name: string; tiers: string[] }>
+  unnamedOffTier: Array<{ name: string; tier: string }>
+} {
+  const key = (name: string) => nightNameWords(name, 'ship').join(' ')
+  const named = shipsNamedOffTier(text, ships, tier)
+  const namedKeys = new Set(named.map(n => key(n.name)))
+  const usedNamed = new Map<string, { name: string; tier: string }>()
+  const unnamedOffTier = new Map<string, { name: string; tier: string }>()
+  const pickedKeys = new Set<string>()
+  for (const p of picked) {
+    const k = key(p.name)
+    if (!k) continue
+    pickedKeys.add(k)
+    const t = p.tier || 'standard'
+    if (t === tier) continue
+    if (namedKeys.has(k)) usedNamed.set(k, { name: p.name.trim(), tier: t })
+    else unnamedOffTier.set(k, { name: p.name.trim(), tier: t })
+  }
+  return {
+    usedNamed: [...usedNamed.values()],
+    missedNamed: named.filter(n => !pickedKeys.has(key(n.name))),
+    unnamedOffTier: [...unnamedOffTier.values()],
+  }
+}
+
 // ── The catalog ─────────────────────────────────────────────────────────────
 
 interface NameReader {
