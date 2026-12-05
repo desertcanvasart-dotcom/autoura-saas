@@ -30,6 +30,8 @@ import DayRow from './components/DayRow'
 import GridSummary from './components/GridSummary'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useTenant } from '@/app/contexts/TenantContext'
+import { useAuth } from '@/app/contexts/AuthContext'
+import { draftDecision, gridPath, type ServerTrip } from './lib/device-draft'
 import type { ExchangeRate } from '@/lib/currency'
 import { displayRate } from './lib/display-rate'
 import { takeConversation } from '@/lib/grid-handoff'
@@ -941,6 +943,7 @@ function PricingGridContent() {
         ...(itn.nationality ? { nationality: itn.nationality } : {}),
         itineraryId: itn.id,
         itineraryCode: itn.itinerary_code,
+        serverUpdatedAt: itn.updated_at ?? null,
         // A saved trip's guides are its own; the language follows them
         // (guide-language.ts), not the last trip's choice.
         guideLanguage: '',
@@ -1010,12 +1013,74 @@ function PricingGridContent() {
     if (hasLoadedItineraryParam.current) return
     const itineraryParam = searchParams?.get('itinerary')
     if (!itineraryParam) return
+    // The same trip this browser already has open (a reload): the draft
+    // check below decides, so unsaved edits survive unless a newer save exists.
+    if (itineraryParam === config.itineraryId) return
     hasLoadedItineraryParam.current = true
     handleLoadItinerary(itineraryParam)
-    // Clean the URL so a reload doesn't reload-by-param.
-    window.history.replaceState({}, '', '/pricing-grid')
+    // The id stays in the address: a reload, or the same link on another
+    // computer, opens the trip as saved (lib/device-draft).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams])
+
+  // This browser's draft against the saved trip and the signed-in user
+  // (lib/device-draft): another person's draft is cleared, a newer save made
+  // on another computer is opened, an unsaved quote is kept.
+  const { user } = useAuth()
+  const draftChecked = useRef(false)
+  // The address as the page was opened: the hand-off effect clears it.
+  const openedWith = useRef(typeof window === 'undefined' ? '' : window.location.search)
+  useEffect(() => {
+    if (draftChecked.current || !user) return
+    draftChecked.current = true
+    const claim = () => setConfig(prev => (prev.ownerId === user.id ? prev : { ...prev, ownerId: user.id }))
+    // A hand-off, a client's "New booking" or a trip opened by link sets its
+    // own state; it is this user's from here.
+    const opened = new URLSearchParams(openedWith.current)
+    const flows = ['handoff', 'conversation', 'clientId', 'type'].some(k => opened.get(k))
+    if (flows || hasLoadedItineraryParam.current) { claim(); return }
+
+    const local = { itineraryId: config.itineraryId, serverUpdatedAt: config.serverUpdatedAt, ownerId: config.ownerId }
+    const decide = (server: ServerTrip | undefined) => {
+      const decision = draftDecision(local, user.id, server)
+      if (decision === 'clear') {
+        clearStorage()
+        setDays([])
+        setSaveMessage(null)
+        setSavedQuoteId(null)
+        setSavedQuoteNumber(null)
+        setConfig(prev => ({ ...DEFAULT_CONFIG, currency: prev.currency, exchangeRate: prev.exchangeRate, ownerId: user.id }))
+        window.history.replaceState(window.history.state, '', gridPath(null))
+        return
+      }
+      if (decision === 'reload' && local.itineraryId) {
+        hasLoadedItineraryParam.current = true
+        void handleLoadItinerary(local.itineraryId).then(() => showToast('info', 'Opened the latest saved version of this trip.'))
+      }
+      claim()
+    }
+    if (!local.itineraryId) { decide(undefined); return }
+    fetch(`/api/itineraries/${local.itineraryId}`)
+      .then(async r => {
+        if (r.status === 404 || r.status === 403) return decide(null)
+        const j = r.ok ? await r.json().catch(() => null) : null
+        decide(j?.success && j.data ? { updated_at: j.data.updated_at ?? null } : undefined)
+      })
+      .catch(() => decide(undefined))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user])
+
+  // The address follows the open trip: a saved one carries its id, so a
+  // reload or the link on another computer opens it (lib/device-draft).
+  useEffect(() => {
+    const want = gridPath(config.itineraryId)
+    if (window.location.pathname + window.location.search === want) return
+    // Only a bare grid address or one naming a trip is ours to change; a
+    // hand-off's parameters are read and cleared by their own effect.
+    const params = new URLSearchParams(window.location.search)
+    if ([...params.keys()].some(k => k !== 'itinerary')) return
+    window.history.replaceState(window.history.state, '', want)
+  }, [config.itineraryId])
 
   // --- Save to Database ---
   const handleSave = async () => {
@@ -1060,6 +1125,12 @@ function PricingGridContent() {
         // is the one stored.
         if (data.repricedLines > 0) fetchRates(config.tier, config.startDate, 'all')
         if (typeof data.sellingTotal === 'number') setSavedSellingTotal(data.sellingTotal)
+        // When the server last saved it, so another computer's later save is
+        // noticed here (lib/device-draft).
+        fetch(`/api/itineraries/${data.itineraryId}`)
+          .then(r => (r.ok ? r.json() : null))
+          .then(j => { if (j?.success && j.data?.updated_at) setConfig(prev => prev.itineraryId === data.itineraryId ? { ...prev, serverUpdatedAt: j.data.updated_at } : prev) })
+          .catch(() => {})
 
         // For B2B: create quote + template, then redirect to /tours/manage
         if (config.clientType === 'b2b') {
