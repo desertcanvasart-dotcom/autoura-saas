@@ -131,3 +131,22 @@ describe('shipsNamedOffTier', () => {
     expect(shipsNamedOffTier('4 nights aboard Crown III', ships, 'standard')).toEqual([])
   })
 })
+
+describe('cruisePicksAgainstTier', () => {
+  const ships = [
+    { name: 'CROWN III', tier: 'standard' },
+    { name: 'M/S A SARA', tier: 'budget' },
+    { name: 'MÖVENPICK HAMEES', tier: 'deluxe' },
+  ]
+  it('says a named ship of another tier that was used, one that was missed, and an unnamed off-tier pick', async () => {
+    const { cruisePicksAgainstTier } = await import('@/lib/pricing/night-text')
+    expect(cruisePicksAgainstTier('3 nights aboard M/S A Sara', ships, [{ name: 'M/S A SARA', tier: 'budget' }], 'standard'))
+      .toEqual({ usedNamed: [{ name: 'M/S A SARA', tier: 'budget' }], missedNamed: [], unnamedOffTier: [] })
+    expect(cruisePicksAgainstTier('3 nights aboard M/S A Sara', ships, [{ name: 'CROWN III', tier: 'standard' }], 'standard'))
+      .toEqual({ usedNamed: [], missedNamed: [{ name: 'M/S A SARA', tiers: ['budget'] }], unnamedOffTier: [] })
+    expect(cruisePicksAgainstTier('3 nights on a Nile cruise', ships, [{ name: 'MÖVENPICK HAMEES', tier: 'deluxe' }], 'standard'))
+      .toEqual({ usedNamed: [], missedNamed: [], unnamedOffTier: [{ name: 'MÖVENPICK HAMEES', tier: 'deluxe' }] })
+    expect(cruisePicksAgainstTier('3 nights aboard Crown III', ships, [{ name: 'CROWN III', tier: 'standard' }], 'standard'))
+      .toEqual({ usedNamed: [], missedNamed: [], unnamedOffTier: [] })
+  })
+})
