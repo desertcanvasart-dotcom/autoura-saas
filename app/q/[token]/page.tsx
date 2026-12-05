@@ -21,6 +21,9 @@ import ViewPing from './ViewPing'
 import VerifyGate from '@/app/portal/[token]/VerifyGate'
 import PortalContent from '@/app/portal/[token]/PortalContent'
 import { loadBookedTrip, tripPhase, asConfirmation } from '@/lib/trip-page/booked'
+import { quoteLinkGone, type QuoteLinkGoneReason } from '@/lib/trip-page/one-link'
+import { loadCustomerLook } from '@/lib/customer-page/load-look'
+import type { CustomerLook } from '@/lib/customer-page/look'
 import { loadTripTeam } from '@/lib/trip-page/team'
 import TripTeam from '@/components/customer-page/TripTeam'
 import TripDocuments from '@/components/customer-page/TripDocuments'
@@ -53,11 +56,65 @@ export const dynamic = 'force-dynamic'
 
 const load = cache((token: string) => loadQuotePage(adminDb(), token))
 
+/** A link that exists but no longer opens; the middleware answers 410 for it. */
+const loadGone = cache(async (token: string) => {
+  const gone = await quoteLinkGone(adminDb(), token, new Date()).catch(() => null)
+  if (!gone) return null
+  const [look, { data: quote }] = await Promise.all([
+    loadCustomerLook(adminDb(), gone.link.tenant_id),
+    adminDb().from('b2c_quotes').select('quote_number, itineraries ( trip_name )').eq('id', gone.link.quote_id).eq('tenant_id', gone.link.tenant_id).maybeSingle(),
+  ])
+  const q = quote as { quote_number?: string | null; itineraries?: { trip_name?: string | null } | Array<{ trip_name?: string | null }> | null } | null
+  const itin = Array.isArray(q?.itineraries) ? q?.itineraries[0] : q?.itineraries
+  return { reason: gone.reason, tenantId: gone.link.tenant_id, look, tripName: itin?.trip_name ?? null, quoteNumber: q?.quote_number ?? null }
+})
+
+const GONE_TEXT: Record<QuoteLinkGoneReason, { title: string; body: (company: string) => string }> = {
+  ended: {
+    title: 'This trip page has ended',
+    body: c => `Thank you for travelling with ${c}. For anything about this trip, or your next one, just contact us.`,
+  },
+  expired: {
+    title: 'This quote has expired',
+    body: c => `Its prices were valid for a limited time. Contact ${c} and we will gladly send you an up-to-date quote.`,
+  },
+  revoked: {
+    title: 'This link is no longer in use',
+    body: c => `${c} has sent you a newer link for this trip. Please use the latest one, or contact us and we will send it again.`,
+  },
+}
+
+function contactHref(look: CustomerLook, subject: string): string | null {
+  const wa = waDigits(look.whatsapp ?? look.phone)
+  if (wa) return `https://wa.me/${wa}?text=${encodeURIComponent(`Hello ${look.companyName}, about ${subject}: `)}`
+  return look.email ? `mailto:${look.email}?subject=${encodeURIComponent(subject)}` : null
+}
+
+/** The short page for a link that no longer opens: no trip details, no prices, no chat. */
+function GonePage({ look, reason, tripName, contact }: { look: CustomerLook; reason: QuoteLinkGoneReason; tripName: string | null; contact: string | null }) {
+  const text = GONE_TEXT[reason]
+  return (
+    <CustomerFrame look={look} headerCta={contact ? <a className={`${s.button} ${s.buttonSmall}`} href={contact}>Contact us</a> : null}>
+      <section className={`${t.section} ${t.price}`}>
+        <div className={t.priceInner}>
+          {tripName && <p className={s.eyebrow}>{tripName}</p>}
+          <h2 className={t.priceTitle}>{text.title}</h2>
+          <p className={s.notice} style={{ marginTop: 34 }}>{text.body(look.companyName || 'us')}</p>
+        </div>
+      </section>
+    </CustomerFrame>
+  )
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params
   const data = await load(token)
   const robots = { index: false, follow: false }
-  if (!data) return { title: 'Not found', robots }
+  if (!data) {
+    const gone = await loadGone(token)
+    if (gone) return { title: `${GONE_TEXT[gone.reason].title}${gone.look.companyName ? ` — ${gone.look.companyName}` : ''}`, robots, referrer: 'no-referrer' }
+    return { title: 'Not found', robots }
+  }
   const title = `${data.quote.tripName} — ${data.look.companyName || 'Your quote'}`
   const description = `Your quote ${data.quote.quoteNumber}${data.look.companyName ? ` from ${data.look.companyName}` : ''}.`
   return {
@@ -119,7 +176,14 @@ function validTimeZone(tz: string | null | undefined): string | null {
 export default async function QuotePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
   const data = await load(token)
-  if (!data) notFound()
+  if (!data) {
+    // A link that exists but no longer opens: a short page saying why (the
+    // middleware has already answered 410 Gone for it).
+    const gone = await loadGone(token)
+    if (!gone || !(await pageAllowedHere(adminDb(), gone.tenantId))) notFound()
+    const subject = gone.quoteNumber ? `quote ${gone.quoteNumber}${gone.tripName ? ` (${gone.tripName})` : ''}` : (gone.tripName ?? 'my trip')
+    return <GonePage look={gone.look} reason={gone.reason} tripName={gone.tripName} contact={contactHref(gone.look, subject)} />
+  }
   // On a company's trip address, only its own pages (lib/customer-page/hosts.ts).
   if (!(await pageAllowedHere(adminDb(), data.link.tenant_id))) notFound()
 
@@ -177,22 +241,11 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
   const totalDays = quote.totalDays ?? storyDays.length
   const party = quote.numTravelers ? `${quote.numTravelers} ${quote.numTravelers === 1 ? 'guest' : 'guests'}${data.language ? ` · ${data.language}` : ''}` : null
 
-  // Some weeks after the trip (docs/plans/TRIP-PAGE.md §7.5): a short page,
-  // no itinerary, no booking details, no chat.
+  // Some weeks after the trip (docs/plans/TRIP-PAGE.md §7.5) the link no
+  // longer opens, so load() is null and the GonePage above answers. This
+  // stays for the moment the link and the booking disagree.
   if (booked?.closed) {
-    return (
-      <CustomerFrame look={look} staffPreview={staff} headerCta={askHref ? <a className={`${s.button} ${s.buttonSmall}`} href={askHref}>Contact us</a> : null}>
-        <section className={`${t.section} ${t.price}`}>
-          <div className={t.priceInner}>
-            <p className={s.eyebrow}>{quote.tripName}</p>
-            <h2 className={t.priceTitle}>This trip page has ended</h2>
-            <p className={s.notice} style={{ marginTop: 34 }}>
-              Thank you for travelling with {look.companyName || 'us'}. For anything about this trip, or your next one, just contact us.
-            </p>
-          </div>
-        </section>
-      </CustomerFrame>
-    )
+    return <GonePage look={look} reason="ended" tripName={quote.tripName} contact={askHref} />
   }
 
   return (
