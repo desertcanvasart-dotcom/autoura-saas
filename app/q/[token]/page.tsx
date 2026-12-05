@@ -21,7 +21,7 @@ import ViewPing from './ViewPing'
 import VerifyGate from '@/app/portal/[token]/VerifyGate'
 import PortalContent from '@/app/portal/[token]/PortalContent'
 import { loadBookedTrip, tripPhase, asConfirmation } from '@/lib/trip-page/booked'
-import { quoteLinkGone, type QuoteLinkGoneReason } from '@/lib/trip-page/one-link'
+import { quoteLinkGone, tripPageClosesAt, type QuoteLinkGoneReason } from '@/lib/trip-page/one-link'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import type { CustomerLook } from '@/lib/customer-page/look'
 import { loadTripTeam } from '@/lib/trip-page/team'
@@ -259,7 +259,9 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
     <CustomerFrame
       look={look}
       staffPreview={staff}
-      headerCta={booked
+      headerCta={phase === 'after' && look.reviewUrl
+        ? <a className={`${s.button} ${s.buttonSmall}`} href={look.reviewUrl} target="_blank" rel="noopener noreferrer">Leave a review</a>
+        : booked
         ? <a className={`${s.button} ${s.buttonSmall}`} href="#your-trip">Your trip</a>
         : canAccept
         ? <a className={`${s.button} ${s.buttonSmall}`} href="#your-price">Accept this quote</a>
@@ -290,7 +292,9 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
             <h1 className={t.heroTitle}>{quote.tripName}</h1>
             {cities.length > 1 && <p className={t.heroCities}>{cities.slice(0, 7).join(' · ')}</p>}
             <p className={t.heroLede}>
-              {booked
+              {phase === 'after'
+                ? 'Every day of your trip, as you travelled it, stays here for a few more weeks.'
+                : booked
                 ? 'Every day of your trip below, always up to date, then your payments and your travellers\' details.'
                 : noPrice
                 ? (totalDays > 1 ? `${totalDays} days, planned around you: every day below, and everything the trip includes.` : 'Your day, planned around you: the plan below, and everything it includes.')
@@ -307,6 +311,33 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
           </div>
         </div>
       </section>
+
+      {/* After the trip (stage E): a thank-you, and the company's review page
+          when it has one (Settings → Customer pages → Review link). */}
+      {phase === 'after' && booked && (
+        <section id="thank-you" className={`${t.section} ${t.price}`}>
+          <div className={t.priceInner}>
+            <p className={s.eyebrow}>After your trip</p>
+            <h2 className={t.priceTitle}>Thank you for travelling with us</h2>
+            <p className={s.notice} style={{ marginTop: 34 }}>
+              {quote.firstName ? `${quote.firstName}, we` : 'We'} hope {quote.tripName ? `${quote.tripName} gave` : 'your trip gave'} you memories to keep.
+              {look.reviewUrl
+                ? ' If you have a moment, a few words about your trip help other travellers find us, and tell our team what they did well.'
+                : ' We would love to hear how it went: just write to us.'}
+            </p>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 24 }}>
+              {look.reviewUrl && (
+                <a className={s.button} href={look.reviewUrl} target="_blank" rel="noopener noreferrer">Leave a review</a>
+              )}
+              {askHref && <a className={look.reviewUrl ? s.buttonGhost : s.button} href={askHref}>Write to us</a>}
+            </div>
+            {(() => {
+              const closes = tripPageClosesAt(booked.booking.start_date, booked.booking.end_date)
+              return closes ? <p className={`${s.small} ${s.muted}`} style={{ marginTop: 18 }}>This page stays open until {day(closes.toISOString())}.</p> : null
+            })()}
+          </div>
+        </section>
+      )}
 
       {/* At a glance, welcome, chapters */}
       <section className={t.section}>
@@ -402,7 +433,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
           <div className={t.priceInner}>
             <p className={s.eyebrow}>Your trip</p>
             <h2 className={t.priceTitle}>
-              {phase === 'after' ? 'Thank you for travelling with us' : 'Your booking, payments and travellers'}
+              Your booking, payments and travellers
             </h2>
             {!booked.portalToken ? (
               <p className={s.notice} style={{ marginTop: 34 }}>
