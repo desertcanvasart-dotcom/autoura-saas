@@ -347,12 +347,12 @@ const NUMBER_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
 export const inWords = (n: number) => NUMBER_WORDS[n] ?? String(n)
 
 /** The welcome under the hero, from facts only. None for a one-day trip. */
-export function welcomeText(input: { firstName: string | null; travellers: number | null; totalDays: number | null; cities: string[]; booked?: boolean }): { heading: string; text: string } | null {
+export function welcomeText(input: { firstName: string | null; travellers: number | null; totalDays: number | null; cities: string[]; booked?: boolean; noPrice?: boolean }): { heading: string; text: string } | null {
   if (!input.totalDays || input.totalDays < 2) return null
   const party = !input.travellers || input.travellers === 1 ? 'you' : `your party of ${inWords(input.travellers)}`
   const through = input.cities.length ? ` through ${listWords(input.cities.slice(0, 6))}` : ''
   return {
     heading: input.firstName ? `Welcome, ${input.firstName}.` : 'Welcome.',
-    text: `For ${party} we have planned ${inWords(input.totalDays)} days${through}. Every day is set out below: where you go, what you see and where you stay, followed by ${input.booked ? 'your payments and your travellers\' details' : 'the price and everything it covers'}.`,
+    text: `For ${party} we have planned ${inWords(input.totalDays)} days${through}. Every day is set out below: where you go, what you see and where you stay, followed by ${input.booked ? 'your payments and your travellers\' details' : input.noPrice ? 'everything the trip includes' : 'the price and everything it covers'}.`,
   }
 }

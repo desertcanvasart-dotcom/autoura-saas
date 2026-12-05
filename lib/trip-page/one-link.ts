@@ -63,6 +63,8 @@ export async function openTripLinkToken(admin: SupabaseClient, tenantId: string,
     .select(QUOTE_LINK_COLUMNS)
     .eq('tenant_id', tenantId)
     .eq('quote_id', quoteId)
+    // The client's own link: a link without the price is never the trip page.
+    .eq('hide_price', false)
     .is('revoked_at', null)
     .order('created_at', { ascending: false })
     .limit(1)
