@@ -6,9 +6,10 @@ import { useState } from 'react'
 // ground goes wrong. Collapsed by default so it never competes with the
 // itinerary; one textarea, one optional name, one send. The POST lands as an
 // urgent task in the operator's app, so the promise in the success message
-// ("your operator has been notified") is literal.
+// ("your operator has been notified") is literal. Used by the share page
+// (/api/share/<token>/report) and the trip page (/api/q/<token>/report).
 
-export default function ReportProblem({ token, brandHex }: { token: string; brandHex: string }) {
+export default function ReportProblem({ endpoint, brandHex }: { endpoint: string; brandHex: string }) {
   const [open, setOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [name, setName] = useState('')
@@ -21,7 +22,7 @@ export default function ReportProblem({ token, brandHex }: { token: string; bran
     setBusy(true)
     setError(null)
     try {
-      const res = await fetch(`/api/share/${token}/report`, {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: message.trim(), name: name.trim() || null }),
