@@ -91,7 +91,7 @@ describe('wiring', () => {
     expect(g).not.toMatch(/assigned_to: assigneeFor\(/)
   })
   it('Seats sits after Departments in Settings, for owners and admins; every route checks the switch', () => {
-    const org = SETTINGS_NAV.find(s => s.key === 'organization')!.items
+    const org = SETTINGS_NAV.find(s => s.key === 'team')!.items
     const i = org.findIndex(x => x.href === '/settings/seats')
     expect(org[i - 1]?.href).toBe('/settings/departments')
     expect(org[i].adminOnly).toBe(true)
