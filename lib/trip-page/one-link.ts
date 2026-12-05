@@ -1,0 +1,85 @@
+// ============================================
+// One link from quote to the end of the trip (docs/plans/TRIP-PAGE.md stage C)
+// ============================================
+// A quote link normally stops opening some weeks after the quote's "valid
+// until" date. Once the quote is booked, the same link is the trip's page,
+// so it must keep opening until the trip is over: it stays open until
+// TRIP_PAGE_DAYS_AFTER days after the trip's last day (§7.5), then the page
+// shows "This trip page has ended".
+//
+// The old links (/share for the itinerary, /portal for the whole booking)
+// send the customer here when the trip has such a link, so nothing already
+// sent breaks and the customer sees one page in one look.
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { linkIsLive, QUOTE_LINK_COLUMNS, type QuoteLinkRow } from '@/lib/quotes/quote-link'
+import { pickBooking, type BookedTripRow } from '@/lib/trip-page/booked'
+
+export const TRIP_PAGE_DAYS_AFTER = 30
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** The end of the last day the booked trip's page opens; null for a trip with no dates (it stays open). */
+export function tripPageClosesAt(start: string | null, end: string | null): Date | null {
+  const last = (end ?? start)?.slice(0, 10)
+  if (!last) return null
+  const d = new Date(`${last}T23:59:59Z`)
+  return Number.isNaN(d.getTime()) ? null : new Date(d.getTime() + TRIP_PAGE_DAYS_AFTER * DAY_MS)
+}
+
+export function tripPageOpen(b: { start_date: string | null; end_date: string | null }, now: Date): boolean {
+  const closes = tripPageClosesAt(b.start_date, b.end_date)
+  return !closes || now.getTime() <= closes.getTime()
+}
+
+const BOOKING_WINDOW_COLUMNS = 'id, tenant_id, quote_id, status, start_date, end_date, created_at'
+
+/** The quote's live booking (not cancelled, newest), or null. */
+export async function quoteBooking(admin: SupabaseClient, tenantId: string, quoteId: string) {
+  const { data } = await admin
+    .from('bookings')
+    .select(BOOKING_WINDOW_COLUMNS)
+    .eq('tenant_id', tenantId)
+    .eq('quote_id', quoteId)
+  return pickBooking((data ?? []) as unknown as BookedTripRow[], tenantId, quoteId)
+}
+
+/**
+ * Whether a quote link still opens: unrevoked, and either within its own
+ * dates or, once the quote is booked, until the trip page closes.
+ */
+export async function quoteLinkOpens(admin: SupabaseClient, link: Pick<QuoteLinkRow, 'tenant_id' | 'quote_id' | 'revoked_at' | 'expires_at'>, now: Date): Promise<boolean> {
+  if (link.revoked_at) return false
+  if (linkIsLive(link, now)) return true
+  const booking = await quoteBooking(admin, link.tenant_id, link.quote_id)
+  return !!booking && tripPageOpen(booking, now)
+}
+
+/** The quote's link token when it still opens, for the old links to send the customer to. */
+export async function openTripLinkToken(admin: SupabaseClient, tenantId: string, quoteId: string, now: Date): Promise<string | null> {
+  const { data } = await admin
+    .from('quote_links')
+    .select(QUOTE_LINK_COLUMNS)
+    .eq('tenant_id', tenantId)
+    .eq('quote_id', quoteId)
+    .is('revoked_at', null)
+    .order('created_at', { ascending: false })
+    .limit(1)
+  const link = (data?.[0] ?? null) as QuoteLinkRow | null
+  return link && (await quoteLinkOpens(admin, link, now)) ? link.token : null
+}
+
+/** For an itinerary share: the trip page of a quote made from the same itinerary, when one opens. */
+export async function openTripLinkForItinerary(admin: SupabaseClient, tenantId: string, itineraryId: string, now: Date): Promise<string | null> {
+  const { data: quotes } = await admin
+    .from('b2c_quotes')
+    .select('id, created_at')
+    .eq('tenant_id', tenantId)
+    .eq('itinerary_id', itineraryId)
+    .order('created_at', { ascending: false })
+    .limit(5)
+  for (const q of (quotes ?? []) as Array<{ id: string }>) {
+    const token = await openTripLinkToken(admin, tenantId, q.id, now)
+    if (token) return token
+  }
+  return null
+}

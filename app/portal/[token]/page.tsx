@@ -8,6 +8,8 @@
 // the verified cookie.
 
 import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { openTripLinkToken } from '@/lib/trip-page/one-link'
 import { createAdminClient } from '@/lib/supabase-server'
 import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import {
@@ -52,10 +54,20 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
 
   const { data: booking } = await supabase
     .from('bookings')
-    .select('id, booking_number, trip_name, start_date, end_date, total_days, num_travelers, status, tenant_id')
+    .select('id, booking_number, trip_name, start_date, end_date, total_days, num_travelers, status, tenant_id, quote_id')
     .eq('id', link.booking_id)
     .maybeSingle()
   if (!booking || booking.tenant_id !== link.tenant_id) return <NotFound />
+
+  // One link (docs/plans/TRIP-PAGE.md stage C): the whole-booking link of a
+  // booking made from a client quote opens the trip's page, where the same
+  // forms sit behind the same door check. A traveller's own private link
+  // (passenger_id) stays here: it shows that traveller's form only.
+  const quoteId = (booking as { quote_id?: string | null }).quote_id
+  if (!link.passenger_id && quoteId) {
+    const tripToken = await openTripLinkToken(supabase as never, link.tenant_id, quoteId, new Date()).catch(() => null)
+    if (tripToken) redirect(`/q/${tripToken}#your-trip`)
+  }
 
   const { data: tenant } = await supabase
     .from('tenants')
