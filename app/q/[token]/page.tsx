@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
+import { cookies } from 'next/headers'
 import { adminDb, createAuthenticatedClient } from '@/lib/supabase-server'
 import { formatMoney } from '@/lib/currency-totals'
 import { loadQuotePage } from '@/lib/quotes/quote-page-data'
@@ -17,6 +18,11 @@ import {
 import QuoteActions from './QuoteActions'
 import QuoteChat from './QuoteChat'
 import ViewPing from './ViewPing'
+import VerifyGate from '@/app/portal/[token]/VerifyGate'
+import PortalContent from '@/app/portal/[token]/PortalContent'
+import { loadBookedTrip, tripPhase, asConfirmation } from '@/lib/trip-page/booked'
+import { isPortalVerified, portalVerifyCookieName } from '@/lib/booking-portal'
+import { confirmationLines } from '@/lib/bookings/confirmation-message'
 
 // ============================================
 // THE QUOTE WEB PAGE — public, token-gated
@@ -109,6 +115,12 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
 
   const { look, quote, state, days, heroImageUrl, link, services } = data
   const staff = await isCompanyMember(link.tenant_id)
+  // Stage C: once the quote is booked, the same link is the trip's page.
+  const booked = await loadBookedTrip(adminDb(), link.tenant_id, link.quote_id).catch(() => null)
+  const phase = booked ? tripPhase(booked.booking.start_date, booked.booking.end_date, new Date()) : null
+  const cookieStore = await cookies()
+  const verified = !!booked?.portalToken &&
+    isPortalVerified(booked.portalToken, cookieStore.get(portalVerifyCookieName(booked.portalToken))?.value)
   const showPrice = state === 'open' || state === 'accepted' || state === 'closed'
   const canAccept = state === 'open'
   const wa = waDigits(look.whatsapp ?? look.phone)
@@ -140,11 +152,14 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
     <CustomerFrame
       look={look}
       staffPreview={staff}
-      headerCta={canAccept
+      headerCta={booked
+        ? <a className={`${s.button} ${s.buttonSmall}`} href="#your-trip">Your trip</a>
+        : canAccept
         ? <a className={`${s.button} ${s.buttonSmall}`} href="#your-price">Accept this quote</a>
         : askHref ? <a className={`${s.button} ${s.buttonSmall}`} href={askHref}>Contact us</a> : null}
     >
-      {!staff && <ViewPing token={token} />}
+      {/* A booked trip's visits are the traveller's own business: no "viewed" alerts. */}
+      {!staff && !booked && <ViewPing token={token} />}
 
       {/* Opening */}
       <section className={t.hero}>
@@ -159,11 +174,18 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
             <span className={t.heroTopRef}>Private travel programme · Ref. {quote.quoteNumber}</span>
           </div>
           <div className={t.heroCenter}>
-            <p className={t.ruledEyebrow}>{quote.firstName ? `Prepared for ${quote.firstName}` : 'Your proposal'}</p>
+            <p className={t.ruledEyebrow}>
+              {phase === 'after' ? 'Thank you for travelling with us'
+                : phase === 'during' ? 'Your trip is under way'
+                : booked ? 'Your trip'
+                : quote.firstName ? `Prepared for ${quote.firstName}` : 'Your proposal'}
+            </p>
             <h1 className={t.heroTitle}>{quote.tripName}</h1>
             {cities.length > 1 && <p className={t.heroCities}>{cities.slice(0, 7).join(' · ')}</p>}
             <p className={t.heroLede}>
-              {totalDays > 1
+              {booked
+                ? 'Every day of your trip below, always up to date, then your payments and your travellers\' details.'
+                : totalDays > 1
                 ? `${totalDays} days, planned around you: every day below, then the price and everything it covers.`
                 : 'Your day, planned around you: the plan below, then the price and everything it covers.'}
             </p>
@@ -265,8 +287,47 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
         </section>
       )}
 
+      {/* Your trip (booked): payments, then travellers behind the door check */}
+      {booked && (
+        <section id="your-trip" className={`${t.section} ${t.price}`}>
+          <div className={t.priceInner}>
+            <p className={s.eyebrow}>Your trip</p>
+            <h2 className={t.priceTitle}>
+              {phase === 'after' ? 'Thank you for travelling with us' : 'Your booking, payments and travellers'}
+            </h2>
+            {!booked.portalToken ? (
+              <p className={s.notice} style={{ marginTop: 34 }}>
+                Your booking details are no longer shown here. Contact us for anything you need.
+              </p>
+            ) : verified ? (
+              <>
+                <div className={t.tripLines}>
+                  {confirmationLines(asConfirmation(booked.booking)).map(l => (
+                    <div key={l.label} className={t.tripLine}>
+                      <span className={t.tripLineLabel}>{l.label}</span>
+                      <span className={t.tripLineValue}>{l.value}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className={t.tripPanel}>
+                  <PortalContent token={booked.portalToken} scope="booking" />
+                </div>
+              </>
+            ) : (
+              <div className={t.tripGate}>
+                <h3 className={t.tripGateTitle}>Confirm it&rsquo;s you</h3>
+                <p className={t.tripGateText}>
+                  Your payments and your travellers&rsquo; details, passports included, open once you enter the booking number or the lead traveller&rsquo;s family name.
+                </p>
+                <VerifyGate token={booked.portalToken} />
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* Price */}
-      <section id="your-price" className={`${t.section} ${t.price}`}>
+      {!booked && <section id="your-price" className={`${t.section} ${t.price}`}>
         <div className={t.priceInner}>
           <p className={s.eyebrow}>Your price</p>
           <h2 className={t.priceTitle}>Everything above, for one price</h2>
@@ -300,7 +361,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
             />
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* What the price covers */}
       {includedList.length > 0 && (
