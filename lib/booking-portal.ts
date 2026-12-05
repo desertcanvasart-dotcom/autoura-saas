@@ -221,6 +221,8 @@ type Chain = {
   eq(col: string, v: unknown): Chain
   is(col: string, v: unknown): Chain
   maybeSingle(): PromiseLike<{ data: Record<string, unknown> | null }>
+  order(col: string, opts: { ascending: boolean }): Chain
+  limit(n: number): PromiseLike<{ data: Record<string, unknown>[] | null }>
   insert(row: Record<string, unknown>): { select(cols: string): { single(): PromiseLike<{ data: Record<string, unknown>; error: { message: string } | null }> } }
   update(patch: Record<string, unknown>): Chain
 }
@@ -245,10 +247,15 @@ export async function mintOrReusePassengerLink(
     .eq('booking_id', opts.bookingId)
     .eq('tenant_id', opts.tenantId)
     .is('revoked_at', null)
-  const { data: existing } = await (opts.passengerId
+  // The oldest live link, not "the only one": two first visits at the same
+  // moment can both mint, and a single-row read would then find "none" and
+  // mint again on every later visit, each with a token the visitor's
+  // door-check cookie no longer fits. Oldest-first keeps every caller on one.
+  const { data: live } = await (opts.passengerId
     ? base.eq('passenger_id', opts.passengerId)
     : base.is('passenger_id', null)
-  ).maybeSingle()
+  ).order('created_at', { ascending: true }).limit(1)
+  const existing = live?.[0]
 
   if (existing) return { token: existing.token as string, created: false }
 
