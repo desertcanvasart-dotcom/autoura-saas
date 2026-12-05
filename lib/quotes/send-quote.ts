@@ -31,6 +31,7 @@ import { quoteBooking } from '@/lib/trip-page/one-link'
 import { includesPage, includesPdf, type SendParts } from '@/lib/quotes/send-parts'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
+import { loadPdfStory } from '@/lib/trip-page/pdf-story'
 import B2BQuotePDF from '@/components/pdf/B2BQuotePDF'
 import B2CQuoteEmail from '@/components/emails/B2CQuoteEmail'
 import B2BQuoteEmail from '@/components/emails/B2BQuoteEmail'
@@ -237,7 +238,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
   if (includesPdf(parts)) {
     const identity = await loadDocumentIdentity(tenantId)
     const pdfDoc = type === 'b2c'
-      ? createElement(B2CQuotePDF, { quote, company: identity })
+      ? createElement(B2CQuotePDF, { quote, company: identity, story: await loadPdfStory(db, tenantId, quote as Record<string, unknown>) })
       : createElement(B2BQuotePDF, { quote, company: identity })
     pdfBuffer = await renderToBuffer(pdfDoc as any) as Buffer
   }
