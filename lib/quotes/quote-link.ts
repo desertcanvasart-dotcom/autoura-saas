@@ -76,6 +76,8 @@ export async function ensureQuoteLink(
     validUntil: string | null
     createdBy?: string | null
     fresh: boolean
+    /** The quote is booked: its unrevoked link is the trip's page and is never replaced, by a send or by "Copy link". */
+    booked?: boolean
     now?: Date
   }
 ): Promise<{ ok: true; link: QuoteLinkRow } | { ok: false; error: string }> {
@@ -93,6 +95,11 @@ export async function ensureQuoteLink(
   if (current && !opts.fresh && linkIsLive(current, now) && current.price_fingerprint === opts.fingerprint) {
     return { ok: true, link: current }
   }
+  // Booked: the customer already holds this link for the whole trip (it
+  // stays open until after the trip, lib/trip-page/one-link). A new send, a
+  // new price or a passed quote date must not swap it for another: once
+  // booked, the page shows the booking's payments, not the quote's price.
+  if (current && opts.booked) return { ok: true, link: current }
   if (current) {
     const { error } = await admin.from('quote_links').update({ revoked_at: now.toISOString() }).eq('id', current.id)
     if (error) return { ok: false, error: error.message }

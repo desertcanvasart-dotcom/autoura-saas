@@ -17,6 +17,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { mintOrReusePassengerLink, portalLinkState } from '@/lib/booking-portal'
 import type { ConfirmationBooking } from '@/lib/bookings/confirmation-message'
+import { tripPageOpen } from '@/lib/trip-page/one-link'
 
 /** What the page reads from the booking. Its notes, costs and margin are not selected. */
 export const BOOKED_TRIP_COLUMNS =
@@ -86,10 +87,12 @@ export interface BookedTrip {
   booking: BookedTripRow
   /** The booking-level portal link behind the door check, or null when it is closed (expired, revoked). */
   portalToken: string | null
+  /** The trip ended more than TRIP_PAGE_DAYS_AFTER days ago: the page shows that it has ended. */
+  closed: boolean
 }
 
 /** The quote's booking and its door, or null while the quote is not booked. */
-export async function loadBookedTrip(admin: SupabaseClient, tenantId: string, quoteId: string): Promise<BookedTrip | null> {
+export async function loadBookedTrip(admin: SupabaseClient, tenantId: string, quoteId: string, now = new Date()): Promise<BookedTrip | null> {
   const { data } = await admin
     .from('bookings')
     .select(BOOKED_TRIP_COLUMNS)
@@ -97,19 +100,23 @@ export async function loadBookedTrip(admin: SupabaseClient, tenantId: string, qu
     .eq('quote_id', quoteId)
   const booking = pickBooking((data ?? []) as BookedTripRow[], tenantId, quoteId)
   if (!booking) return null
+  // Past the trip page's last day: nothing is opened or made for it any more.
+  if (!tripPageOpen(booking, now)) return { booking, portalToken: null, closed: true }
 
   const minted = await mintOrReusePassengerLink(admin, {
     tenantId,
     bookingId: booking.id,
     passengerId: null,
-    startDate: booking.start_date,
+    // The door stays open as long as the page (30 days after the LAST day);
+    // the helper adds its 30 days to the date it is given.
+    startDate: booking.end_date ?? booking.start_date,
     createdBy: null,
   })
-  if ('error' in minted) return { booking, portalToken: null }
+  if ('error' in minted) return { booking, portalToken: null, closed: false }
   const { data: link } = await admin
     .from('booking_portal_links')
     .select('revoked_at, expires_at')
     .eq('token', minted.token)
     .maybeSingle()
-  return { booking, portalToken: portalLinkState(link as { revoked_at: string | null; expires_at: string | null } | null).usable ? minted.token : null }
+  return { booking, portalToken: portalLinkState(link as { revoked_at: string | null; expires_at: string | null } | null).usable ? minted.token : null, closed: false }
 }
