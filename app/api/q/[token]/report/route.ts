@@ -26,7 +26,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const admin = adminDb()
     const link = await loadQuoteLink(admin, token, new Date())
-    if (!link) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    // A link without the price (migration 501) has no booked-trip parts.
+    if (!link || link.hide_price) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
     const { data: quote } = await admin
       .from('b2c_quotes')
       .select('itinerary_id')

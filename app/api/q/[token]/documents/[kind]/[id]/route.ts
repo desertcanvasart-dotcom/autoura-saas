@@ -37,7 +37,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     const admin = adminDb()
     const link = await loadQuoteLink(admin, token, new Date())
-    if (!link) return notFound()
+    // A link without the price (migration 501) has no booked-trip parts.
+    if (!link || link.hide_price) return notFound()
     const booked = await loadBookedTrip(admin, link.tenant_id, link.quote_id)
     const portalToken = booked?.portalToken
     if (!booked || !portalToken || !isPortalVerified(portalToken, request.cookies.get(portalVerifyCookieName(portalToken))?.value)) {

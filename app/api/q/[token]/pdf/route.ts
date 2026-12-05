@@ -23,7 +23,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const admin = adminDb()
   const now = new Date()
   const link = await loadQuoteLink(admin, token, now)
-  if (!link) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  // A link without the price (migration 501): the PDF carries the price.
+  if (!link || link.hide_price) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   // The PDF's own columns (as lib/quotes/send-quote.ts reads the quote).
   const { data: quote } = await admin
