@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { currencySource, ratePin } from '@/lib/pricing/rate-pin'
 import { recordSupplierCurrency } from '@/lib/pricing/line-supplier-currency'
 import { supplierLinesFromServices } from '@/lib/bookings/booking-suppliers'
-import { groupVehicleRowsToTiers, packageVehicleTiers } from '@/lib/pricing/grid-rates'
+import { groupVehicleRowsToTiers } from '@/lib/pricing/grid-rates'
 
 // A transport line was saved in the quote's currency only: the route slot's
 // option ids are synthetic (`<keeper row>__<vehicle>`), so it was never pinned
@@ -12,7 +12,6 @@ import { groupVehicleRowsToTiers, packageVehicleTiers } from '@/lib/pricing/grid
 
 const KEEPER = '2f734be0-d49d-461c-b185-032fdd5a0105'
 const VEHICLE = '11111111-2222-4333-8444-555555555555'
-const PKG = '99999999-8888-4777-8666-555555555555'
 
 describe('the row a line’s supplier currency is read from', () => {
   const routeOptions = [{ id: `${KEEPER}__sedan`, row_id: VEHICLE, row_table: 'transportation_rates' }]
@@ -43,12 +42,6 @@ describe('route options name the table their row is in', () => {
       { id: VEHICLE, created_at: '2026-01-01', vehicle_type: 'sedan', base_rate_eur: 40, service_type: 'day_tour', city: 'Luxor', route_name: 'West Bank' },
     ] as never)
     expect(opts[0]).toMatchObject({ row_id: VEHICLE, row_table: 'transportation_rates' })
-  })
-  it('a transport package → b2b_transport_packages', () => {
-    const opts = packageVehicleTiers([
-      { id: PKG, package_name: 'P', origin_city: 'Luxor', destination_city: 'Aswan', duration_days: 3, vehicles: [{ vehicle_type: 'sedan', rate: 100 }] },
-    ] as never, [])
-    expect(opts[0]).toMatchObject({ row_id: PKG, row_table: 'b2b_transport_packages' })
   })
 })
 

@@ -18,7 +18,6 @@ import {
   Folder,
   Mountain,
   Package,
-  Bus,
   Plus,
   Globe,
   Truck,
@@ -277,7 +276,6 @@ export const MAIN_NAV: NavSection[] = [
     items: [
       { label: 'Tours', href: '/tours/manage', icon: Mountain, roles: AM, keywords: ['tour manager'] },
       { label: 'Inventory', href: '/tours', icon: Package, roles: AM, keywords: ['tour inventory'] },
-      { label: 'Transport packages', href: '/b2b/pricing-rules', icon: Bus, roles: AM },
       { label: 'Extras', href: '/rates/extras', icon: Plus, roles: AM, keywords: ['add-ons'] },
       { label: 'Website', href: '/publish', icon: Globe, roles: ALL, keywords: ['publish', 'site'] },
     ],

@@ -39,7 +39,6 @@ const STAFF_LEVEL = new Set([
 
 const OTHER_COST_READS = [
   'app/api/pricing-grid/rates/route.ts',
-  'app/api/b2b/transport-packages/route.ts',
   'app/api/extras-catalogue/route.ts',
 ]
 
