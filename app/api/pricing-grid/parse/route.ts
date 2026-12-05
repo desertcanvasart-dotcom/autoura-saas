@@ -58,7 +58,7 @@ const HOTEL_COLUMNS = 'id, hotel_name, property_name, city, room_type, tier, boa
 const hotelNameOf = (r: { property_name?: string | null; hotel_name?: string | null }) =>
   String(r.property_name || r.hotel_name || '').trim()
 
-async function fetchAllRates(tenantId: string, tier: string) {
+async function fetchAllRates(tenantId: string) {
   const admin = getSupabaseAdmin()
 
   const [
@@ -367,7 +367,7 @@ export async function POST(request: NextRequest) {
     // The company's own country (Settings → Organization), not Egypt for all.
     const country = await operatingCountryOf(tenant_id)
     const glossary = isEgypt(country) ? EGYPT_GLOSSARY : ''
-    const rates = await fetchAllRates(tenant_id, tier)
+    const rates = await fetchAllRates(tenant_id)
     const rateCatalog = buildRateCatalog(rates, tier, startDate)
     const rateMap = buildRateMap(rates, startDate)
 
