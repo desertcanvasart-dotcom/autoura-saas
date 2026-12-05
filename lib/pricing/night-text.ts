@@ -68,6 +68,27 @@ const broken = (text: string, a: Token, b: Token) => /[.!?;:,()\n]/.test(text.sl
 const leads = (word: string, kind: NightKind) =>
   !JOINING.has(word) && (isFillerWord(word) || (kind === 'ship' && SHIP_PREFIX.has(word)))
 
+// Words that say the text means a ship: "MS Roman", "Roman cruise", "aboard the Roman".
+const SHIP_CUE = new Set([...SHIP_FILLER, 'aboard', 'onboard', 'board', 'embark', 'embarks', 'disembark', 'sail', 'sails', 'sailing'])
+
+/**
+ * A ship whose name is one word ("ROMAN", "AGATHA") is also an ordinary word:
+ * "a Roman chapel", "Agatha Christie". Such a name counts only where the text
+ * plainly means the ship: after the rest of its name ("MS", a chain), written
+ * in capitals as the rates have it, or next to a ship word — before it (up to
+ * three words back) or right after it.
+ */
+function meansShip(text: string, toks: Token[], i: number): boolean {
+  const raw = text.slice(toks[i].start, toks[i].end)
+  if (raw.length >= 3 && raw === raw.toUpperCase() && raw !== raw.toLowerCase()) return true
+  for (let k = i - 1; k >= Math.max(0, i - 3); k--) {
+    if (broken(text, toks[k], toks[k + 1])) break
+    if (SHIP_CUE.has(toks[k].word)) return true
+  }
+  const next = toks[i + 1]
+  return !!next && !broken(text, toks[i], next) && SHIP_CUE.has(next.word)
+}
+
 function tokens(text: string): Token[] {
   const out: Token[] = []
   for (const m of text.matchAll(/[\p{L}\p{N}]+/gu)) {
@@ -108,6 +129,9 @@ export function nameSpans(text: string, words: string[], kind: NightKind): Array
     // ("… Hotel & Resort"). Never a joining word, never past a full stop.
     let first = i
     while (first > 0 && leads(toks[first - 1].word, kind) && !broken(text, toks[first - 1], toks[first])) first--
+    // A one-word ship name with nothing of the name before it ("MÖVENPICK",
+    // "MS") must plainly mean the ship.
+    if (kind === 'ship' && words.length === 1 && first === i && !meansShip(text, toks, i)) continue
     let last = at
     while (kind === 'hotel' && last + 1 < toks.length && leads(toks[last + 1].word, kind) && !broken(text, toks[last], toks[last + 1])) last++
     spans.push({ start: toks[first].start, end: toks[last].end })

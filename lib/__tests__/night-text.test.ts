@@ -88,6 +88,25 @@ describe('nameSpans', () => {
   })
 })
 
+describe('a one-word ship name that is also an ordinary word', () => {
+  const ships: NightProperty[] = [...catalog, { id: 's-roman', name: 'ROMAN', kind: 'ship' }, { id: 's-agatha', name: 'AGATHA', kind: 'ship' }]
+  const words = nightNameWords('ROMAN', 'ship')
+
+  it('is not the ship in "a Roman chapel" (ITN-S-2026-7981 day 2, 2026-12-05)', () => {
+    const d = [day(2, 'Luxor Temple, with a Roman chapel and an active mosque within its walls. Tonight you stay aboard the CROWN III.', { ship: ['s-crown3', 'CROWN III (4N, standard)'] })]
+    expect(nightTextMismatches(d, ships)).toEqual([])
+    expect(nameSpans('Built by Agatha Christie fans? No: a Roman theatre.', nightNameWords('AGATHA', 'ship'), 'ship')).toEqual([])
+  })
+
+  it('is the ship where the text plainly means it', () => {
+    for (const text of ['Embark the ROMAN in Luxor.', 'Four nights aboard the Roman.', 'Sail on MS Roman to Aswan.', 'The Roman cruise sails at noon.']) {
+      expect(nameSpans(text, words, 'ship'), text).toHaveLength(1)
+    }
+    const d = [day(3, 'Return aboard the Roman and continue south.', { ship: ['s-crown3', 'CROWN III (4N, standard)'] })]
+    expect(nightTextMismatches(d, ships).map(m => m.named)).toEqual(['ROMAN'])
+  })
+})
+
 describe('fixNightText', () => {
   it('writes the priced name in place of the other, whole name as written', () => {
     const fixed = fixNightText(trip, catalog)
