@@ -262,7 +262,10 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
       const data = await res.json().catch(() => ({}))
       if (res.ok && data.success) {
         try { await navigator.clipboard.writeText(data.url) } catch {}
-        showToast('success', `${data.created ? 'Portal link created' : 'Existing portal link'} — copied: ${data.url}`)
+        // A booking made from a client quote hands out the one trip page link.
+        showToast('success', data.kind === 'trip'
+          ? `Trip page link copied (payments and travellers' details behind the door check): ${data.url}`
+          : `${data.created ? 'Portal link created' : 'Existing portal link'} — copied: ${data.url}`)
       } else {
         showToast('error', data.error || 'Could not create the portal link')
       }

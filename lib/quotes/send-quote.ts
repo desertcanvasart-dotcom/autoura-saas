@@ -27,6 +27,7 @@ import { resolveSender } from '@/lib/tenant-email-domain'
 import { quoteCompleteness, describeGaps } from '@/lib/pricing/quote-completeness'
 import { ensureQuoteLink, priceFingerprint, quotePageUrl } from '@/lib/quotes/quote-link'
 import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
+import { quoteBooking } from '@/lib/trip-page/one-link'
 import { includesPage, includesPdf, type SendParts } from '@/lib/quotes/send-parts'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
@@ -177,7 +178,7 @@ function partsFor(input: SendQuoteInput): { parts: SendParts } | SendQuoteResult
   return { parts }
 }
 
-/** A new link to the quote's page for this send; the one before stops working. */
+/** A new link to the quote's page for this send; the one before stops working. Once booked, the same link (the trip's page). */
 async function pageLink(db: SupabaseClient, input: SendQuoteInput, quote: QuoteRow): Promise<{ url: string } | SendQuoteResult> {
   const made = await ensureQuoteLink(db, {
     tenantId: input.tenantId,
@@ -186,6 +187,7 @@ async function pageLink(db: SupabaseClient, input: SendQuoteInput, quote: QuoteR
     validUntil: quote.valid_until ?? null,
     createdBy: input.sentBy ?? null,
     fresh: true,
+    booked: !!(await quoteBooking(db, input.tenantId, input.id)),
   })
   if (!made.ok) {
     console.error('Quote page link error:', made.error)
