@@ -7,9 +7,8 @@
 // read is filtered to the authenticated user's tenant.
 
 import { perMealEntries, type MealRateMeals } from '@/lib/meals/meal-rate-meals'
-import { cruisePpdNightEur, cruisePpdNightNonEur } from '@/lib/rates/cruise-ppd'
+import { gridCruiseRate } from '@/lib/rates/grid-cruise-rate'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
-import { parseSeasons } from '@/lib/rates/rate-seasons'
 import { gridHotelRate } from '@/lib/rates/grid-hotel-rate'
 import { priceSupplements, supplementSeason } from '@/lib/rates/hotel-supplements'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
@@ -341,21 +340,17 @@ export async function loadGridRates(
       }
     ],
 
-    cruise: (cruiseRates || []).filter((r: { tier?: string | null }) => (r.tier || 'standard') === tier).map(cruiseOption),
-    cruise_other_tiers: (cruiseRates || []).filter((r: { tier?: string | null }) => (r.tier || 'standard') !== tier).map(cruiseOption),
+    cruise: (cruiseRates || []).filter((r: { tier?: string | null }) => (r.tier || 'standard') === tier).map(r => cruiseOption(r, startDate)),
+    cruise_other_tiers: (cruiseRates || []).filter((r: { tier?: string | null }) => (r.tier || 'standard') !== tier).map(r => cruiseOption(r, startDate)),
   }
   return rates
 }
 
-/** The first stored period's guide cabin rate (B-item 3); 0 in a period means
- *  "no concession entered" (the sanitizer stores blanks as 0) → null. */
-function firstCruiseGuideRate(seasons: unknown): number | null {
-  const rate = parseSeasons(seasons, 'cruise')?.[0]?.rates.guide_rate_eur
-  return typeof rate === 'number' && rate > 0 ? rate : null
-}
-
-/** A cruise rate row as a grid option. */
-function cruiseOption(r: any): RateOption & Record<string, unknown> {
+/** A cruise rate row as a grid option, priced for the trip's start date
+ *  (lib/rates/grid-cruise-rate.ts): the period covering it, not the first. */
+function cruiseOption(r: any, startDate: string | null): RateOption & Record<string, unknown> {
+  const price = gridCruiseRate(r, startDate)
+  const note = price.gapDate ? ` | no rate period covers ${price.gapDate}` : price.periodName ? ` | ${price.periodName}` : ''
   return ({
       id: r.id,
       name: `${r.ship_name} (${r.duration_nights}N, ${r.cabin_type})`,
@@ -363,19 +358,19 @@ function cruiseOption(r: any): RateOption & Record<string, unknown> {
       // each cruise night, so a 3-night cruise multiplies by 3 naturally.
       // This used to expose the legacy whole-trip DOUBLE-CABIN rate, so a
       // cruise picked across its nights charged nights x trip x cabin.
-      rateEur: cruisePpdNightEur(r),
-      rateNonEur: cruisePpdNightNonEur(r),
-      details: `${r.route_name || ''} | ${r.tier || ''} | ${r.cabin_type || 'Standard'} | per person/night`,
-      single_rate_eur: toNum(r.single_supplement_eur),
-      single_rate_non_eur: toNum(r.single_supplement_non_eur),
+      rateEur: price.ppdEur,
+      rateNonEur: price.ppdNonEur,
+      details: `${r.route_name || ''} | ${r.tier || ''} | ${r.cabin_type || 'Standard'} | per person/night${note}`,
+      single_rate_eur: price.singleSuppEur,
+      single_rate_non_eur: price.singleSuppNonEur,
       duration_nights: r.duration_nights,
       ship_category: r.ship_category,
       // The dropdown filters by the ports and the cabin.
       origin_city: r.embark_city || undefined,
       destination_city: r.disembark_city || undefined,
       category: r.cabin_type || undefined,
-      // The throughout guide's cabin per night, first-period rate (B3).
-      guide_rate_eur: firstCruiseGuideRate(r.seasons),
+      // The throughout guide's cabin per night, from the same period (B3).
+      guide_rate_eur: price.guideRateEur,
       sightseeing_included: r.sightseeing_included === true,
       tier: r.tier || undefined,
   })
