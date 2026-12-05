@@ -9,7 +9,7 @@
 
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { openTripLinkToken } from '@/lib/trip-page/one-link'
+import { openTripLinkForItinerary, openTripLinkToken } from '@/lib/trip-page/one-link'
 import { createAdminClient } from '@/lib/supabase-server'
 import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import {
@@ -54,7 +54,7 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
 
   const { data: booking } = await supabase
     .from('bookings')
-    .select('id, booking_number, trip_name, start_date, end_date, total_days, num_travelers, status, tenant_id, quote_id')
+    .select('id, booking_number, trip_name, start_date, end_date, total_days, num_travelers, status, tenant_id, quote_id, itinerary_id')
     .eq('id', link.booking_id)
     .maybeSingle()
   if (!booking || booking.tenant_id !== link.tenant_id) return <NotFound />
@@ -63,9 +63,15 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
   // booking made from a client quote opens the trip's page, where the same
   // forms sit behind the same door check. A traveller's own private link
   // (passenger_id) stays here: it shows that traveller's form only.
+  // A booking made straight from the itinerary has no quote: the trip page of
+  // a quote made from the same itinerary, when one opens.
   const quoteId = (booking as { quote_id?: string | null }).quote_id
-  if (!link.passenger_id && quoteId) {
-    const tripToken = await openTripLinkToken(supabase as never, link.tenant_id, quoteId, new Date()).catch(() => null)
+  const itineraryId = (booking as { itinerary_id?: string | null }).itinerary_id
+  if (!link.passenger_id && (quoteId || itineraryId)) {
+    const tripToken = await (quoteId
+      ? openTripLinkToken(supabase as never, link.tenant_id, quoteId, new Date())
+      : openTripLinkForItinerary(supabase as never, link.tenant_id, itineraryId as string, new Date())
+    ).catch(() => null)
     if (tripToken) redirect(`/q/${tripToken}#your-trip`)
   }
 

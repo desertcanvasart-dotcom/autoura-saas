@@ -10,11 +10,13 @@ export interface PickableBooking {
 }
 
 /**
- * The booking that carries this quote, if there is one still going. A
+ * The booking that carries this quote, if there is one still going. With
+ * quoteId null: a booking tied to no quote (made straight from the
+ * itinerary), which lib/trip-page/one-link findQuoteBooking falls back to. A
  * cancelled booking does not turn the page into a trip: the quote's own
  * state (accepted, closed) shows instead. With several, the newest.
  */
-export function pickBooking<T extends PickableBooking>(rows: T[], tenantId: string, quoteId: string): T | null {
+export function pickBooking<T extends PickableBooking>(rows: T[], tenantId: string, quoteId: string | null): T | null {
   const live = rows
     .filter(r => r.tenant_id === tenantId && r.quote_id === quoteId && r.status !== 'cancelled')
     .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))
