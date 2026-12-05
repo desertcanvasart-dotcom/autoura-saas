@@ -12245,7 +12245,6 @@ export interface Database {
           email_domain_status: string
           email_domain_verified_at: string | null
           default_margin_percent: number | null
-          public_rate_excludes_flights: boolean
           rates_currency: string | null
           deposit_percent: number | null
           deposit_due_days: number | null
@@ -12270,6 +12269,7 @@ export interface Database {
           agent_runs_enabled: boolean
           agent_run_token_cap: number
           customer_page: Json | null
+          public_rate_excludes_flights: boolean
         }
         Insert: {
           id?: string
@@ -12298,7 +12298,6 @@ export interface Database {
           email_domain_status?: string
           email_domain_verified_at?: string | null
           default_margin_percent?: number | null
-          public_rate_excludes_flights?: boolean
           rates_currency?: string | null
           deposit_percent?: number | null
           deposit_due_days?: number | null
@@ -12323,6 +12322,7 @@ export interface Database {
           agent_runs_enabled?: boolean
           agent_run_token_cap?: number
           customer_page?: Json | null
+          public_rate_excludes_flights?: boolean
         }
         Update: {
           id?: string
@@ -12351,7 +12351,6 @@ export interface Database {
           email_domain_status?: string
           email_domain_verified_at?: string | null
           default_margin_percent?: number | null
-          public_rate_excludes_flights?: boolean
           rates_currency?: string | null
           deposit_percent?: number | null
           deposit_due_days?: number | null
@@ -12376,6 +12375,7 @@ export interface Database {
           agent_runs_enabled?: boolean
           agent_run_token_cap?: number
           customer_page?: Json | null
+          public_rate_excludes_flights?: boolean
         }
         Relationships: []
       }
