@@ -17,7 +17,9 @@ async function resolve(token: string) {
   if (!isValidQuoteToken(token)) return null
   const admin = adminDb()
   const link = await loadQuoteLink(admin, token, new Date())
-  if (!link) return null
+  // A link without the price (migration 501) has no chat: the trip's one
+  // thread is the client's conversation, not for a partner's customers.
+  if (!link || link.hide_price) return null
   const { data: quote } = await admin
     .from('b2c_quotes')
     .select('itinerary_id')

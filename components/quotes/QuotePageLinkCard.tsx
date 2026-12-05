@@ -5,9 +5,11 @@
 // ============================================
 // Reads /api/quotes/b2c/[id]/page-link. "Copy link" makes or reuses the live
 // link and sends nothing — for a message typed by hand in the Inbox.
+// "Link without price" is a second link (migration 501) for a B2B partner to
+// show their own customers: the trip without the price, Accept, PDF or chat.
 
 import { useCallback, useEffect, useState } from 'react'
-import { Globe, Copy, Eye, CheckCircle2, XCircle, ExternalLink } from 'lucide-react'
+import { Globe, Copy, Eye, CheckCircle2, XCircle, ExternalLink, EyeOff } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 
 export interface PageLinkInfo {
@@ -22,6 +24,7 @@ export interface PageLinkInfo {
   accepted_name: string | null
   declined_at: string | null
   decline_reason: string | null
+  no_price?: boolean
 }
 
 function ago(iso: string | null): string {
@@ -43,7 +46,9 @@ export default function QuotePageLinkCard({ quoteId, refreshKey, onLink }: {
   onLink?: (url: string | null) => void
 }) {
   const [link, setLink] = useState<PageLinkInfo | null>(null)
+  const [noPriceLink, setNoPriceLink] = useState<PageLinkInfo | null>(null)
   const [busy, setBusy] = useState(false)
+  const [busyNoPrice, setBusyNoPrice] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -51,6 +56,7 @@ export default function QuotePageLinkCard({ quoteId, refreshKey, onLink }: {
       const data = await res.json()
       if (data.success) {
         setLink(data.link)
+        setNoPriceLink(data.noPriceLink ?? null)
         onLink?.(data.link && !data.link.revoked ? data.link.url : null)
       }
     } catch { /* the card is extra; the page works without it */ }
@@ -75,6 +81,25 @@ export default function QuotePageLinkCard({ quoteId, refreshKey, onLink }: {
     }
   }
 
+  const copyNoPrice = async () => {
+    setBusyNoPrice(true)
+    try {
+      const res = await fetch(`/api/quotes/b2c/${quoteId}/page-link`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ noPrice: true }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) throw new Error(data.error || 'The link could not be made')
+      await navigator.clipboard.writeText(data.link.url).catch(() => {})
+      setNoPriceLink(data.link)
+      showToast('success', 'Link without price copied. It shows the trip only: no price, Accept, PDF or chat.')
+    } catch (e) {
+      showToast('error', (e as Error).message)
+    } finally {
+      setBusyNoPrice(false)
+    }
+  }
+
+  const noPriceLive = noPriceLink && !noPriceLink.revoked && new Date(noPriceLink.expires_at).getTime() > Date.now()
   const live = link && !link.revoked && new Date(link.expires_at).getTime() > Date.now()
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
@@ -109,6 +134,28 @@ export default function QuotePageLinkCard({ quoteId, refreshKey, onLink }: {
       <button onClick={copy} disabled={busy} className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
         <Copy className="h-3.5 w-3.5" />{busy ? 'Making the link…' : 'Copy link'}
       </button>
+
+      <div className="mt-4 border-t border-gray-100 pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-800"><EyeOff className="h-3.5 w-3.5 text-gray-500" />Link without price</p>
+          {noPriceLive && (
+            <a href={noPriceLink.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary-600 hover:underline">
+              <ExternalLink className="h-3 w-3" />Open
+            </a>
+          )}
+        </div>
+        <p className="mt-1 text-xs text-gray-500">For a partner to show their own customers: the trip and its days, with no price, Accept, PDF or chat.</p>
+        {noPriceLink && (
+          <p className="mt-1 flex items-center gap-1 text-xs text-gray-600">
+            <Eye className="h-3.5 w-3.5" />
+            {noPriceLink.view_count > 0 ? `Viewed ${noPriceLink.view_count}× · last ${ago(noPriceLink.last_viewed_at)}` : 'Not opened yet'}
+          </p>
+        )}
+        {noPriceLink && !noPriceLive && <p className="mt-1 text-xs text-gray-400">This link no longer opens. Copy a new one.</p>}
+        <button onClick={copyNoPrice} disabled={busyNoPrice} className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+          <Copy className="h-3.5 w-3.5" />{busyNoPrice ? 'Making the link…' : 'Copy link without price'}
+        </button>
+      </div>
     </div>
   )
 }

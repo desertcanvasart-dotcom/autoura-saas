@@ -51,10 +51,12 @@ export interface QuoteLinkRow {
   declined_at: string | null
   decline_reason: string | null
   created_at: string
+  /** A link without the price, for a partner to show their own customers (migration 501). */
+  hide_price: boolean
 }
 
 export const QUOTE_LINK_COLUMNS =
-  'id, tenant_id, quote_id, price_fingerprint, token, expires_at, revoked_at, view_count, first_viewed_at, last_viewed_at, accepted_at, accepted_name, declined_at, decline_reason, created_at'
+  'id, tenant_id, quote_id, price_fingerprint, token, expires_at, revoked_at, view_count, first_viewed_at, last_viewed_at, accepted_at, accepted_name, declined_at, decline_reason, created_at, hide_price'
 
 /** Whether a link still opens. */
 export function linkIsLive(link: Pick<QuoteLinkRow, 'revoked_at' | 'expires_at'>, now: Date): boolean {
@@ -78,6 +80,8 @@ export async function ensureQuoteLink(
     fresh: boolean
     /** The quote is booked: its unrevoked link is the trip's page and is never replaced, by a send or by "Copy link". */
     booked?: boolean
+    /** The link without the price (migration 501). It lives beside the priced link: one of each per quote. */
+    noPrice?: boolean
     now?: Date
   }
 ): Promise<{ ok: true; link: QuoteLinkRow } | { ok: false; error: string }> {
@@ -87,10 +91,17 @@ export async function ensureQuoteLink(
     .select(QUOTE_LINK_COLUMNS)
     .eq('quote_id', opts.quoteId)
     .eq('tenant_id', opts.tenantId)
+    .eq('hide_price', !!opts.noPrice)
     .is('revoked_at', null)
     .maybeSingle()
   if (readError) return { ok: false, error: readError.message }
   const current = live as QuoteLinkRow | null
+
+  // Without the price, a new price changes nothing on the page: the live
+  // link is kept as long as it opens.
+  if (opts.noPrice && current && !opts.fresh && linkIsLive(current, now)) {
+    return { ok: true, link: current }
+  }
 
   if (current && !opts.fresh && linkIsLive(current, now) && current.price_fingerprint === opts.fingerprint) {
     return { ok: true, link: current }
@@ -99,7 +110,7 @@ export async function ensureQuoteLink(
   // stays open until after the trip, lib/trip-page/one-link). A new send, a
   // new price or a passed quote date must not swap it for another: once
   // booked, the page shows the booking's payments, not the quote's price.
-  if (current && opts.booked) return { ok: true, link: current }
+  if (current && opts.booked && !opts.noPrice) return { ok: true, link: current }
   if (current) {
     const { error } = await admin.from('quote_links').update({ revoked_at: now.toISOString() }).eq('id', current.id)
     if (error) return { ok: false, error: error.message }
@@ -112,6 +123,7 @@ export async function ensureQuoteLink(
       price_fingerprint: opts.fingerprint,
       token: generateShareToken(),
       created_by: opts.createdBy ?? null,
+      hide_price: !!opts.noPrice,
       expires_at: linkExpiresAt(opts.validUntil, now).toISOString(),
     })
     .select(QUOTE_LINK_COLUMNS)

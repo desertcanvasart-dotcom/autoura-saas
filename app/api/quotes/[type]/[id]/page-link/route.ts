@@ -9,9 +9,12 @@ import { ensureQuoteLink, priceFingerprint, quotePageUrl, QUOTE_LINK_COLUMNS, ty
 /**
  * The quote's web page link, for its staff page (migration 498).
  *   GET  — the latest link and what the customer did with it (views,
- *          accepted, "not for me"). Row security: this company's links only.
+ *          accepted, "not for me"), and the latest link without the price.
+ *          Row security: this company's links only.
  *   POST — "Copy link": the live link, or a new one when there is none or
- *          the price changed since. Sends nothing.
+ *          the price changed since. Sends nothing. { noPrice: true } — the
+ *          link without the price, for a partner to show their own
+ *          customers (migration 501); it never touches the client's link.
  * Client (B2C) quotes only (owner decision 1).
  */
 
@@ -31,27 +34,34 @@ function shape(link: QuoteLinkRow | null, base: string) {
     accepted_name: link.accepted_name,
     declined_at: link.declined_at,
     decline_reason: link.decline_reason,
+    no_price: link.hide_price === true,
   }
 }
 
 export async function GET(request: NextRequest, { params }: Params) {
   const { type, id } = await params
-  if (type !== 'b2c') return NextResponse.json({ success: true, link: null })
+  if (type !== 'b2c') return NextResponse.json({ success: true, link: null, noPriceLink: null })
   // Any member may read it (viewers included): row security limits it to the company.
   const { supabase, tenant_id } = await requireAuth()
   if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
 
-  const { data, error } = await supabase
+  const latest = (noPrice: boolean) => supabase
     .from('quote_links')
     .select(QUOTE_LINK_COLUMNS)
     .eq('quote_id', id)
     .eq('tenant_id', tenant_id)
+    .eq('hide_price', noPrice)
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()
-  if (error) return NextResponse.json({ success: false, error: 'Could not read the quote page link' }, { status: 500 })
+  const [priced, bare] = await Promise.all([latest(false), latest(true)])
+  if (priced.error || bare.error) return NextResponse.json({ success: false, error: 'Could not read the quote page link' }, { status: 500 })
   const base = await customerLinkBaseFor(createAdminClient() as never, tenant_id, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
-  return NextResponse.json({ success: true, link: shape(data as QuoteLinkRow | null, base) })
+  return NextResponse.json({
+    success: true,
+    link: shape(priced.data as QuoteLinkRow | null, base),
+    noPriceLink: shape(bare.data as QuoteLinkRow | null, base),
+  })
 }
 
 export async function POST(request: NextRequest, { params }: Params) {
@@ -63,6 +73,9 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (gate) return gate
   const { user, tenant_id } = await requireAuth()
   if (!user || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+
+  const body = await request.json().catch(() => null) as { noPrice?: unknown } | null
+  const noPrice = body?.noPrice === true
 
   const admin = createAdminClient()
   const { data: quote } = await admin
@@ -80,8 +93,9 @@ export async function POST(request: NextRequest, { params }: Params) {
     validUntil: (quote as { valid_until: string | null }).valid_until,
     createdBy: user.id,
     fresh: false,
+    noPrice,
     // Booked: the link the customer holds is the trip's page; never swap it.
-    booked: !!(await quoteBooking(admin as never, tenant_id, id)),
+    booked: noPrice ? false : !!(await quoteBooking(admin as never, tenant_id, id)),
   })
   if (!made.ok) return NextResponse.json({ success: false, error: 'The link could not be made' }, { status: 500 })
   const base = await customerLinkBaseFor(admin as never, tenant_id, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))

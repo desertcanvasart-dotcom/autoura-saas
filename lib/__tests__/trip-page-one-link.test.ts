@@ -36,7 +36,7 @@ function fakeDb(rows: Rows) {
 const now = new Date('2027-05-10T12:00:00Z')
 const link = (over: Record<string, unknown> = {}) => ({
   id: 'l1', tenant_id: 't1', quote_id: 'q1', token: 'T'.repeat(32), revoked_at: null,
-  expires_at: '2027-02-01T00:00:00Z', price_fingerprint: 'old', created_at: '2027-01-01T00:00:00Z', ...over,
+  expires_at: '2027-02-01T00:00:00Z', price_fingerprint: 'old', created_at: '2027-01-01T00:00:00Z', hide_price: false, ...over,
 })
 const booking = (over: Record<string, unknown> = {}) => ({
   id: 'b1', tenant_id: 't1', quote_id: 'q1', status: 'confirmed', start_date: '2027-04-01', end_date: '2027-04-10', created_at: '2027-01-05T00:00:00Z', ...over,
@@ -104,5 +104,38 @@ describe('the booked trip, once the page has closed', () => {
     expect(got?.closed).toBe(false)
     const minted = writes.find(w => w.table === 'booking_portal_links' && w.op === 'insert')?.row as Record<string, unknown>
     expect(minted.expires_at).toBe('2027-05-10T23:59:59.000Z')
+  })
+})
+
+describe('the link without the price (migration 501)', () => {
+  const base = { tenantId: 't1', quoteId: 'q1', fingerprint: 'new', validUntil: '2027-12-31', now }
+
+  it('lives beside the client\'s link: making it never revokes the priced one', async () => {
+    const { db, writes } = fakeDb({ quote_links: [link({ expires_at: '2027-12-01T00:00:00Z' })] })
+    const got = await ensureQuoteLink(db, { ...base, fresh: false, noPrice: true })
+    expect(got.ok).toBe(true)
+    expect(writes.filter(w => w.op === 'update')).toHaveLength(0)
+    expect(writes.find(w => w.op === 'insert')?.row).toMatchObject({ hide_price: true })
+  })
+
+  it('a new price keeps the live no-price link (it shows no price)', async () => {
+    const bare = link({ id: 'l2', hide_price: true, expires_at: '2027-12-01T00:00:00Z', price_fingerprint: 'old' })
+    const { db, writes } = fakeDb({ quote_links: [bare] })
+    const got = await ensureQuoteLink(db, { ...base, fresh: false, noPrice: true })
+    expect(got.ok && got.link.id).toBe('l2')
+    expect(writes).toHaveLength(0)
+  })
+
+  it('the client\'s link is made apart and leaves the no-price link alone', async () => {
+    const bare = link({ id: 'l2', hide_price: true, expires_at: '2027-12-01T00:00:00Z' })
+    const { db, writes } = fakeDb({ quote_links: [bare] })
+    await ensureQuoteLink(db, { ...base, fresh: true })
+    expect(writes.filter(w => w.op === 'update')).toHaveLength(0)
+    expect(writes.find(w => w.op === 'insert')?.row).toMatchObject({ hide_price: false })
+  })
+
+  it('is never the trip page the old links send customers to', async () => {
+    const bare = link({ id: 'l2', hide_price: true, expires_at: '2027-12-01T00:00:00Z' })
+    expect(await openTripLinkToken(fakeDb({ quote_links: [bare] }).db, 't1', 'q1', now)).toBeNull()
   })
 })

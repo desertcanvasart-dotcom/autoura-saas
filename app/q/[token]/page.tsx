@@ -66,7 +66,7 @@ const loadGone = cache(async (token: string) => {
   ])
   const q = quote as { quote_number?: string | null; itineraries?: { trip_name?: string | null } | Array<{ trip_name?: string | null }> | null } | null
   const itin = Array.isArray(q?.itineraries) ? q?.itineraries[0] : q?.itineraries
-  return { reason: gone.reason, tenantId: gone.link.tenant_id, look, tripName: itin?.trip_name ?? null, quoteNumber: q?.quote_number ?? null }
+  return { reason: gone.reason, noPrice: gone.link.hide_price === true, tenantId: gone.link.tenant_id, look, tripName: itin?.trip_name ?? null, quoteNumber: q?.quote_number ?? null }
 })
 
 const GONE_TEXT: Record<QuoteLinkGoneReason, { title: string; body: (company: string) => string }> = {
@@ -91,8 +91,11 @@ function contactHref(look: CustomerLook, subject: string): string | null {
 }
 
 /** The short page for a link that no longer opens: no trip details, no prices, no chat. */
-function GonePage({ look, reason, tripName, contact }: { look: CustomerLook; reason: QuoteLinkGoneReason; tripName: string | null; contact: string | null }) {
-  const text = GONE_TEXT[reason]
+function GonePage({ look, reason, tripName, contact, noPrice }: { look: CustomerLook; reason: QuoteLinkGoneReason; tripName: string | null; contact: string | null; noPrice?: boolean }) {
+  // A link without the price never speaks of prices, even once it is over.
+  const text = noPrice && reason === 'expired'
+    ? { title: 'This page is no longer available', body: (c: string) => `Contact ${c} and we will gladly send you an up-to-date programme.` }
+    : GONE_TEXT[reason]
   return (
     <CustomerFrame look={look} headerCta={contact ? <a className={`${s.button} ${s.buttonSmall}`} href={contact}>Contact us</a> : null}>
       <section className={`${t.section} ${t.price}`}>
@@ -182,21 +185,25 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
     const gone = await loadGone(token)
     if (!gone || !(await pageAllowedHere(adminDb(), gone.tenantId))) notFound()
     const subject = gone.quoteNumber ? `quote ${gone.quoteNumber}${gone.tripName ? ` (${gone.tripName})` : ''}` : (gone.tripName ?? 'my trip')
-    return <GonePage look={gone.look} reason={gone.reason} tripName={gone.tripName} contact={contactHref(gone.look, subject)} />
+    return <GonePage look={gone.look} reason={gone.reason} tripName={gone.tripName} contact={contactHref(gone.look, subject)} noPrice={gone.noPrice} />
   }
   // On a company's trip address, only its own pages (lib/customer-page/hosts.ts).
   if (!(await pageAllowedHere(adminDb(), data.link.tenant_id))) notFound()
 
   const { look, quote, state, days, heroImageUrl, link, services } = data
   const staff = await isCompanyMember(link.tenant_id)
+  // A link without the price (migration 501), for a partner to show their
+  // own customers: the design, the days and the story; no price, Accept,
+  // PDF, chat, booking or payments.
+  const noPrice = link.hide_price === true
   // Stage C: once the quote is booked, the same link is the trip's page.
-  const booked = await loadBookedTrip(adminDb(), link.tenant_id, link.quote_id).catch(() => null)
+  const booked = noPrice ? null : await loadBookedTrip(adminDb(), link.tenant_id, link.quote_id).catch(() => null)
   const phase = booked ? tripPhase(booked.booking.start_date, booked.booking.end_date, new Date()) : null
   const cookieStore = await cookies()
   const verified = !!booked?.portalToken &&
     isPortalVerified(booked.portalToken, cookieStore.get(portalVerifyCookieName(booked.portalToken))?.value)
   const showPrice = state === 'open' || state === 'accepted' || state === 'closed'
-  const canAccept = state === 'open'
+  const canAccept = state === 'open' && !noPrice
   const wa = waDigits(look.whatsapp ?? look.phone)
   const askText = `Hello ${look.companyName}, about my quote ${quote.quoteNumber} (${quote.tripName}): `
   const askHref = wa
@@ -223,14 +230,14 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
         bookingId: booked.booking.id, bookingNumber: booked.booking.booking_number,
       }).catch(() => [])
     : null
-  const messages = data.itineraryId ? await readTripThread(adminDb(), data.itineraryId).catch(() => []) : []
+  const messages = data.itineraryId && !noPrice ? await readTripThread(adminDb(), data.itineraryId).catch(() => []) : []
 
   // The story, from the trip's facts.
   const storyDays: StoryDay[] = [...days].sort((a, b) => a.dayNumber - b.dayNumber)
   const cities = tripCities(storyDays)
   const nights = nightsCount(storyDays)
   const chapters = tripChapters(storyDays, services)
-  const welcome = welcomeText({ firstName: quote.firstName, travellers: quote.numTravelers, totalDays: quote.totalDays ?? storyDays.length, cities, booked: !!booked })
+  const welcome = welcomeText({ firstName: quote.firstName, travellers: quote.numTravelers, totalDays: quote.totalDays ?? storyDays.length, cities, booked: !!booked, noPrice })
   const glance = atAGlance({ totalDays: quote.totalDays ?? (storyDays.length || null), travellers: quote.numTravelers, language: data.language, tier: quote.tier, nights })
   // The approved written story, only the parts still true to the trip today.
   const writing = tripWriting(data.writing, tripFacts(storyDays, services))
@@ -285,6 +292,8 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
             <p className={t.heroLede}>
               {booked
                 ? 'Every day of your trip below, always up to date, then your payments and your travellers\' details.'
+                : noPrice
+                ? (totalDays > 1 ? `${totalDays} days, planned around you: every day below, and everything the trip includes.` : 'Your day, planned around you: the plan below, and everything it includes.')
                 : totalDays > 1
                 ? `${totalDays} days, planned around you: every day below, then the price and everything it covers.`
                 : 'Your day, planned around you: the plan below, then the price and everything it covers.'}
@@ -432,7 +441,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
       )}
 
       {/* Price */}
-      {!booked && <section id="your-price" className={`${t.section} ${t.price}`}>
+      {!booked && !noPrice && <section id="your-price" className={`${t.section} ${t.price}`}>
         <div className={t.priceInner}>
           <p className={s.eyebrow}>Your price</p>
           <h2 className={t.priceTitle}>Everything above, for one price</h2>
@@ -473,7 +482,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
         <section className={t.section}>
           <div className={t.wrap}>
             <div className={t.head}>
-              <p className={s.eyebrow}>In the price</p>
+              <p className={s.eyebrow}>{noPrice ? 'Your trip' : 'In the price'}</p>
               <h2 className={t.headTitle}>What is included</h2>
             </div>
             <div className={t.cover}>
@@ -522,10 +531,10 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
           <div className={t.ornament} aria-hidden>✦</div>
           <h2 className={t.closingTitle}>We look forward to welcoming you.</h2>
           <p className={t.closingText}>
-            Anything you would like to change, add or ask about, tell us here or on {wa ? 'WhatsApp' : 'email'}: we will shape the trip with you.
+            Anything you would like to change, add or ask about, tell us {noPrice ? '' : 'here or '}on {wa ? 'WhatsApp' : 'email'}: we will shape the trip with you.
           </p>
           <p className={t.closingNote}>Dietary needs, mobility, celebrations: they are best shared with us in advance.</p>
-          {data.itineraryId && (
+          {data.itineraryId && !noPrice && (
             <QuoteChat token={token} companyName={look.companyName} initialMessages={messages} disabled={staff} />
           )}
           <div className={t.closingName}>{look.companyName}</div>
