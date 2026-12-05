@@ -110,7 +110,7 @@ describe('itineraries', () => {
   })
   it('the share menu knows the link the trip already has', () => {
     expect(src('app/api/itineraries/[id]/share/route.ts')).toContain('export async function GET(')
-    expect(src('app/itineraries/[id]/page.tsx')).toContain('.then(d => { if (d?.success) setShareUrl(d.url ?? null) })')
+    expect(src('app/itineraries/[id]/page.tsx')).toContain('if (d?.success) { setShareUrl(d.url ?? null)')
   })
   it('sending with no days says why; the messages point to where client details are edited', () => {
     const page = src('app/itineraries/[id]/page.tsx')

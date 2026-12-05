@@ -592,12 +592,15 @@ export default function ViewItineraryPage() {
 
   const [sharing, setSharing] = useState(false)
   const [shareUrl, setShareUrl] = useState<string | null>(null)
+  // 'trip' = the client's trip page (a quote made from this itinerary has
+  // one): copied as is, and never revoked from here — it is the quote's link.
+  const [shareKind, setShareKind] = useState<'trip' | 'share' | null>(null)
   // The link the trip already has, so the menu offers Copy and Revoke for it.
   useEffect(() => {
     if (!itinerary?.id) return
     fetch(`/api/itineraries/${itinerary.id}/share`)
       .then(r => r.json())
-      .then(d => { if (d?.success) setShareUrl(d.url ?? null) })
+      .then(d => { if (d?.success) { setShareUrl(d.url ?? null); setShareKind(d.url ? (d.kind === 'trip' ? 'trip' : 'share') : null) } })
       .catch(() => undefined)
   }, [itinerary?.id])
 
@@ -614,9 +617,13 @@ export default function ViewItineraryPage() {
         showToast('error', data.error || 'Could not create the share link')
         return
       }
+      const kind = data.kind === 'trip' ? 'trip' : 'share'
       setShareUrl(data.url)
+      setShareKind(kind)
       await navigator.clipboard.writeText(data.url)
-      showToast('success', 'Share link copied — send it to your client')
+      showToast('success', kind === 'trip'
+        ? 'Trip page link copied — the same page your client already has'
+        : 'Share link copied — send it to your client')
     } catch {
       showToast('error', 'Could not create the share link')
     } finally {
@@ -630,6 +637,7 @@ export default function ViewItineraryPage() {
     const data = await res.json()
     if (data.success) {
       setShareUrl(null)
+      setShareKind(null)
       showToast('success', 'Share link revoked — the old URL no longer works')
     } else {
       showToast('error', data.error || 'Could not revoke the link')
@@ -1064,8 +1072,10 @@ export default function ViewItineraryPage() {
                 icon={<Send className="w-4 h-4" />}
                 items={[
                   { label: 'Send quote', icon: <Send className="w-4 h-4" />, onSelect: () => setShowSendModal(true) },
-                  { label: sharing ? 'Sharing…' : shareUrl ? 'Copy share link' : 'Create share link', icon: <Share2 className="w-4 h-4" />, onSelect: handleShare, disabled: sharing, title: 'A client-facing link to this itinerary' },
-                  shareUrl ? { label: 'Revoke share link', danger: true, onSelect: handleRevokeShare } : null,
+                  shareKind === 'trip'
+                    ? { label: sharing ? 'Copying…' : 'Copy trip page link', icon: <Share2 className="w-4 h-4" />, onSelect: handleShare, disabled: sharing, title: 'The trip page your client already has from the quote' }
+                    : { label: sharing ? 'Sharing…' : shareUrl ? 'Copy share link' : 'Create share link', icon: <Share2 className="w-4 h-4" />, onSelect: handleShare, disabled: sharing, title: 'A client-facing link to this itinerary' },
+                  shareUrl && shareKind === 'share' ? { label: 'Revoke share link', danger: true, onSelect: handleRevokeShare } : null,
                 ]}
               />
               <HeaderMenu
