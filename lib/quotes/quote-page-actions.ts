@@ -48,7 +48,9 @@ export async function recordQuoteView(admin: SupabaseClient, link: QuoteLinkRow,
     })
     .eq('id', link.id)
 
-  if (!newVisit) return
+  // A link without the price is for a partner's customers: their visits are
+  // counted on the link only, and say nothing about the client's quote.
+  if (!newVisit || link.hide_price) return
   const row = await loadQuoteRow(admin, link)
   if (!row) return
   // sent → viewed (fires quote.viewed). A quote already further on keeps its status.

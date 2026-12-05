@@ -19,7 +19,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const admin = adminDb()
   const link = await loadQuoteLink(admin, token, new Date())
-  if (!link) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  // A link without the price (migration 501) shows the trip only.
+  if (!link || link.hide_price) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const result = await declineQuote(admin, link, cleanClientText(body.reason, 1000))
