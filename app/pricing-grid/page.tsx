@@ -38,6 +38,7 @@ import { takeConversation } from '@/lib/grid-handoff'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { readbackDays, readbackText } from './lib/readback'
 import { nightTextMismatches, fixNightText, mismatchLine, type NightProperty } from '@/lib/pricing/night-text'
+import { cruiseDirectionMismatches, directionLine, type ShipSailing } from '@/lib/pricing/cruise-direction'
 import { isStructuredItinerary, parseStructuredItinerary, readStructuredHeader, itineraryTemplate, namesList } from './lib/structured-itinerary'
 import type { LibraryGap, WrittenSource } from './components/DayRow'
 import { resolveComponents } from './lib/grid-completeness'
@@ -565,6 +566,16 @@ function PricingGridContent() {
   // night: the PDF and the share page print both, so the quote contradicts
   // itself. Said here, with the priced name one click away.
   const nightMismatches = useMemo(() => nightTextMismatches(days, nightProperties), [days, nightProperties])
+  // A cruise day whose text sails the other way than the priced ship (or calls
+  // a one-way sailing a round trip): said here and before saving
+  // (lib/pricing/cruise-direction).
+  const directionMismatches = useMemo(() => {
+    const ships = new Map<string, ShipSailing>()
+    for (const o of [...(rates?.cruise ?? []), ...(rates?.cruise_other_tiers ?? [])]) {
+      ships.set(o.id, { name: String(o.name ?? '').replace(/\s*\(.*\)\s*$/, '') || 'The ship', from: (o as { origin_city?: string }).origin_city ?? null, to: (o as { destination_city?: string }).destination_city ?? null })
+    }
+    return cruiseDirectionMismatches(days, ships)
+  }, [days, rates])
 
   // Each day's time on the road (lib/maps/day-drives): a chip on the day, and
   // a warning on a long one — the AI generator's trips land here. The night is
@@ -1095,6 +1106,12 @@ function PricingGridContent() {
       confirmText: 'Save anyway',
     }))) return
 
+    if (directionMismatches.length > 0 && !(await dialog.confirm({
+      title: 'The text sails the other way',
+      message: `${directionMismatches.map(directionLine).join(' ')} The client reads the text in the PDF. Save anyway?`,
+      confirmText: 'Save anyway',
+    }))) return
+
     try {
       setIsSaving(true)
       setSaveMessage(null)
@@ -1389,6 +1406,16 @@ function PricingGridContent() {
                       Write {m.priced} in the text
                     </button>
                   </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {directionMismatches.length > 0 && (
+            <div role="status" className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
+              <p className="font-medium mb-1">The text sails the other way than the priced cruise</p>
+              <ul className="space-y-1">
+                {directionMismatches.map(m => (
+                  <li key={`${m.dayNumber}-${m.kind}-${m.said}`}>{directionLine(m)}</li>
                 ))}
               </ul>
             </div>
