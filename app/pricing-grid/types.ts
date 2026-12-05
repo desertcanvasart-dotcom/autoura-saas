@@ -51,6 +51,11 @@ export interface GridConfig {
   // Linked itinerary (set after save or load)
   itineraryId: string | null
   itineraryCode: string | null
+  /** The server's updated_at for that trip when this browser last loaded or
+   *  saved it: a newer save elsewhere is opened instead (lib/device-draft). */
+  serverUpdatedAt?: string | null
+  /** The signed-in user this browser draft belongs to (lib/device-draft). */
+  ownerId?: string | null
   // B2B partner (when clientType === 'b2b')
   partnerId: string | null
   partnerName: string
@@ -230,6 +235,10 @@ export interface RateOption {
   city?: string
   category?: string
   details?: string  // e.g., "4★", "Standard cabin", "Aswan → Luxor"
+  /** Cruises: the rate already includes the sightseeing (entrance fees). */
+  sightseeing_included?: boolean
+  /** Cruises: the trip's own tier first; other tiers are offered after it. */
+  tier?: string
   /** Guides: the language, in the agency's word (a dropdown filter). */
   language?: string
   /** Guides: every city one price covers (migration 463); empty = any city. */
@@ -255,6 +264,9 @@ export interface RateOption {
   /** Transport only: the vehicle's own transportation_rates row (the option
    *  id is the route's keeper row + the vehicle). */
   row_id?: string
+  /** Transport only: the table row_id is in (transportation_rates) — where the line's
+   *  supplier currency is read (lib/pricing/rate-pin currencySource). */
+  row_table?: string
   /** The throughout guide's rate on this option (B-item 3): a hotel/cruise
    *  option's FIRST-period guide bed (null = no concession — an amber
    *  unpriced night, never a silent zero), or a flight's negotiated guide
@@ -286,6 +298,8 @@ export interface AllRates {
   meals: RateOption[]
   water: RateOption[]
   cruise: RateOption[]
+  /** Cruises of the other tiers: found by the cruise search, listed after the trip's own. */
+  cruise_other_tiers?: RateOption[]
 }
 
 // --- Calculation Results ---

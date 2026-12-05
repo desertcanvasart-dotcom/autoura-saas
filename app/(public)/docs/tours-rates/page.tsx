@@ -115,6 +115,9 @@ export default function ToursRatesPage() {
           cruise day) can state its own <strong>Pickup Zone</strong>, otherwise the city&apos;s default area is used. With
           no card for the hotel&apos;s area, the quote shows a gap naming the area (&ldquo;&hellip; in Luxor for West
           Bank hotels&rdquo;). It never falls back to the city&apos;s price. A city with no zones prices exactly as before.
+          When a trip costs the same wherever the guests stay, set the card&apos;s Pickup area to{' '}
+          <strong>Any area</strong>: one card then prices hotels in every area of the city, and day tours with no hotel.
+          A card for a particular area still wins for hotels in that area.
         </p>
         <p className="text-gray-600 mb-3">
           <strong>Sights a card covers.</strong> A day-tour or half-day card can list its <strong>Sights covered</strong>,
@@ -165,7 +168,7 @@ export default function ToursRatesPage() {
         <p className="text-gray-600">
           Amounts are in your rates currency (Settings &rsaquo; Organization &rsaquo; Company) unless a rate says otherwise:
           each form&rsquo;s <strong>Rate currency</strong> lets one contract be entered in, say, EUR while
-          the rest are in EGP. B2B transport packages have it too, and the list shows each package in its own currency. The amount is stored as you typed it; pricing converts it with your
+          the rest are in EGP. The amount is stored as you typed it; pricing converts it with your
           exchange rates.
         </p>
 

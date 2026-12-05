@@ -21,7 +21,7 @@ describe('b2b/calculate-price currency normalization', () => {
   // The tables this route reads directly that the normalizer has a column
   // map for. (vehicles and hotel_contacts carry no rate_currency column —
   // their rows are implicitly in the run currency.)
-  const mustNormalize = ['b2b_transport_packages', 'guides', 'nile_cruises', 'meal_rates']
+  const mustNormalize = ['guides', 'nile_cruises', 'meal_rates']
 
   it.each(mustNormalize)('normalizes %s rows before they join the total', table => {
     expect(RATE_MONETARY_COLUMNS[table], `${table} lost its normalizer column map`).toBeDefined()

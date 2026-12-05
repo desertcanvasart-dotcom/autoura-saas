@@ -6,9 +6,11 @@
 - **Phase 0:** done (local, then hosted Supabase).
 - **Phase 1, outbound events:** live. desertcanvasart-dotcom/autoura-saas#858, migration 478; Settings › Webhooks.
 - **Phase 2, read-only agent seats:** live for Travel2Egypt. #860 and #861, migrations 479 and 480; Settings › AI agents; reference in [`AGENT-API.md`](AGENT-API.md).
-- **`rates:read` and `finance:read`:** built 2026-12-01. Tours with approved public prices, departures, and extras at sell price; trip P&L through the app's own P&L code; payables. A live per-group tour price isn't built: it needs the pricing engine.
-- **Phase 3, agent writes:** built 2026-12-01 (migration 481). Drafts into Copilot, leads, notes and stages, client details, quote expiry or rejection, service-line moves, booking payments. All need an `Idempotency-Key`, have an hourly budget, are stamped with the agent, and never delete or send. Not built: creating a priced quote (needs the pricing engine) and assigning a resource.
+- **`rates:read` and `finance:read`:** live 2026-12-01 (#862). Tours with approved public prices, departures, and extras at sell price; trip P&L through the app's own P&L code; payables. A live per-group tour price: see agent quotes below.
+- **Phase 3, agent writes:** live 2026-12-01 (#863, migration 481; live write check passed at Travel2Egypt for leads, notes, stages and a Copilot draft; service lines and payments not yet tried live, as there are no bookings there). Public docs: /docs/ai-agents. Drafts into Copilot, leads, notes and stages, client details, quote expiry or rejection, service-line moves, booking payments. All need an `Idempotency-Key`, have an hourly budget, are stamped with the agent, and never delete or send. Not built: assigning a resource.
+- **Agent quotes (`quotes:create`):** built 2026-12-02 (migration 484). `POST /api/v1/quotes/price` and `POST /api/v1/quotes` price a tour variation through the app's own engine (priceVariation, run for the token's company; the margin is the company's or the partner's, never the agent's) and save a draft B2B quote marked with the agent.
 - **Decided:** D1 (always-on worker), D3 (Travel2Egypt pilot), D7 (2 free agent seats per company, outside people seats), D8 (30 days, as built).
+- **Phase 4, more events:** built 2026-12-02 (migration 485): quote created and viewed, messages in and out, service-line changes, supplier replies and missed deadlines, expenses, supplier documents.
 - **Still open:** D6 (agent sending).
 Revised 2026-11-30 after review: no JWT signing for agents; thin triggers with an off switch; each event's source named; idempotency keys and schema versions; company-scoped, light-on-personal-data events.
 
@@ -68,20 +70,28 @@ Triggers cover row changes, not everything. The table says which source each eve
 |---|---|---|---|
 | `lead.created` | trigger | `clients` | insert with stage `lead` (email sync, WhatsApp webhook, website form, manual) |
 | `lead.converted` | trigger | `clients` | stage `lead` → `active` (set by the booking trigger, migration 352) |
+| `quote.created` | trigger | `b2c_quotes`, `b2b_quotes` | insert (485) |
 | `quote.sent` | trigger | `b2c_quotes`, `b2b_quotes` | status → `sent` |
+| `quote.viewed` | trigger | both quote tables | status → `viewed` (485) |
 | `quote.accepted` / `quote.rejected` / `quote.expired` | trigger | both quote tables | status → that value |
 | `booking.confirmed` | trigger | `bookings` | insert or status → `confirmed` (statuses: `lib/bookings/booking-status.ts`) |
 | `booking.cancelled` | trigger | `bookings` | status → `cancelled` |
 | `payment.recorded` | trigger | `payments`, `invoice_payments` | insert with status `completed`, or status → `completed` |
 | `invoice.paid` | trigger | `invoices` | status → `paid` |
+| `message.received` / `message.sent` | trigger | `whatsapp_messages`, `email_messages` | insert, by direction; a message more than a day older than its arrival (mail sync catching up) makes no event (485) |
+| `service_line.transitioned` | trigger | `service_booking_events` | every status change of a service line, including a new line (null → pending) (485) |
+| `supplier.replied` | trigger | `service_booking_events` | the supplier itself moved the line (actor `supplier`) (485) |
+| `supplier.deadline_missed` | trigger | `service_booking_events` | the deadline job moved a requested line to `expired` (485) |
+| `expense.created` | trigger | `expenses` | insert (485) |
+| `document.generated` | trigger | `supplier_documents` | insert (485) |
+| `intent.proposed` / `intent.decided` | trigger | `action_intents` | insert; every status move (488) |
 | `itinerary.viewed` | **code** | `/api/share/[token]` (where the view count goes up) | the customer opens a shared trip; at most one event per share per hour |
 
-`quote.viewed` is **left out of v1**, because nothing records a quote view today (see above). A customer reads a proposal through the itinerary share, so `itinerary.viewed` is the real signal. `quote.viewed` arrives only if a customer-facing quote page is built, and it would be code-sourced too.
+`quote.viewed` fires when a quote's status becomes `viewed` (485). Nothing marks a view automatically yet; a customer reads a proposal through the itinerary share, so `itinerary.viewed` is still the real signal.
 
-Phase 4 adds:
-- `service_line.status_changed`: trigger on `service_booking_events` (supplier confirmed, assigned, done).
+Phase 4 (migration 485, 2026-12-02) added the rows marked 485 above, the events the My Company spec lists. `message.received` became a trigger rather than code, so every way a message is saved is caught. Still to come:
+- `lead.classified`: nothing stores a classification as a change yet.
 - `trip.checkpoint`: trigger on trip events (driver/guide taps).
-- `message.received`: code, in the WhatsApp webhook and email sync, after the message is saved.
 - `departure.status_changed`: trigger on `tour_departures`.
 
 A test keeps the catalogue honest: every type is marked `trigger` or `code`. Each trigger type must have a trigger in the migrations that writes it, and each code type must have a `recordEvent()` call site.
@@ -309,7 +319,7 @@ Done when: "My Company" reacts to `quote.accepted` by fetching the quote through
 
 **Phase 3 — Agent writes (4–6 days).** `leads:write`, `quotes:write` (drafts and status), `operations:write`, `messages:draft`, with per-token limits and the `agent_idempotency` table (required `Idempotency-Key` on every write). Done when: the CX agent drafts a reply that appears in the Copilot queue, attributed to the agent, and a person sends it.
 
-**Phase 4 — More events.** Service lines, trip checkpoints, inbound messages, departures. Later: a customer payment provider so `payment.received` can be real; `messages:send` if D6 changes.
+**Phase 4 — More events.** Built (485): service lines, supplier replies and deadlines, messages in and out, quote created and viewed, expenses, supplier documents. Left: trip checkpoints, departures, lead classification. Later: a customer payment provider so `payment.received` can be real; `messages:send` if D6 changes.
 
 ## Risks
 

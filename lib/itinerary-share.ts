@@ -50,6 +50,8 @@ export interface ClientDay {
   isCruiseDay: boolean
   flightFrom: string | null
   flightTo: string | null
+  /** "About 3h30 by road from Luxor" (lib/maps/day-drives), worked out before the projection. */
+  roadLine: string | null
 }
 
 /** 24 crypto-random bytes as base64url — 192 bits, URL-safe, no padding. */
@@ -123,6 +125,8 @@ export function toClientItinerary(
         isCruiseDay: d.is_cruise_day === true,
         flightFrom: str(d.flight_from),
         flightTo: str(d.flight_to),
+        // Text only, resolved by the page from the trip's cities (day-drives.ts).
+        roadLine: str(d.road_line),
       })),
   }
 }

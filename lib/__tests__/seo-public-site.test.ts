@@ -217,17 +217,33 @@ describe('migration 419', () => {
 })
 
 describe('crawlers', () => {
-  it('robots names the AI assistants and search engines, and closes the app and token links to all', () => {
-    const r = robots()
+  it('robots names the AI assistants and search engines, and closes the app to all', async () => {
+    const r = await robots()
     const rules = Array.isArray(r.rules) ? r.rules : [r.rules]
     for (const bot of ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Googlebot', 'Bingbot']) {
       expect(AI_AND_SEARCH_CRAWLERS).toContain(bot)
     }
     for (const rule of rules) {
-      for (const p of ['/api/', '/share/', '/staff/', '/portal/', '/super-admin']) expect(rule.disallow).toContain(p)
+      for (const p of ['/api/', '/dashboard', '/super-admin']) expect(rule.disallow).toContain(p)
       expect(rule.allow).toContain('/llms.txt')
+      // Token links are fetchable so their noindex header is seen (TRIP-PAGE.md §8).
+      for (const p of ['/share/', '/q/', '/staff/', '/portal/']) expect(rule.disallow).not.toContain(p)
+      expect(rule.allow).toContain('/api/q/')
     }
     expect(PRIVATE_PATHS).not.toContain('/blog')
+  })
+
+  it('every token link answers noindex and no-referrer, after the site-wide headers', async () => {
+    const { tokenLinkHeaderRules, TOKEN_LINK_PREFIXES } = await import('@/lib/seo/token-links.js')
+    const rules = tokenLinkHeaderRules() as { source: string; headers: { key: string; value: string }[] }[]
+    for (const p of ['/q', '/share', '/portal', '/staff', '/api/q']) {
+      expect(TOKEN_LINK_PREFIXES).toContain(p)
+      const r = rules.find(x => x.source === `${p}/:path*`)
+      expect(r?.headers).toContainEqual({ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' })
+      expect(r?.headers).toContainEqual({ key: 'Referrer-Policy', value: 'no-referrer' })
+    }
+    // '/supplier' must not catch the public supplier login page.
+    expect(rules.some(x => x.source.startsWith('/supplier-'))).toBe(false)
   })
 
   it('the sitemap lists every docs page from the table of contents', async () => {

@@ -22,7 +22,7 @@ export const MAX_AGENTS_PER_COMPANY = 2
 /** Live (unrevoked, unexpired) tokens per agent: enough to rotate with overlap. */
 export const MAX_LIVE_TOKENS_PER_AGENT = 3
 
-export const AGENT_COLS = 'id, name, description, preset, status, created_at, updated_at'
+export const AGENT_COLS = 'id, name, description, preset, status, created_at, updated_at, removed_at, runs_in_autoura, scopes, instructions, daily_run_limit'
 export const TOKEN_COLS = 'id, agent_id, prefix, scopes, expires_at, last_used_at, revoked_at, created_at'
 
 type Db = {
@@ -82,7 +82,8 @@ export async function issueToken(ctx: AgentAdmin, agentId: string, scopes: Agent
 
 /** Create the auth user, membership, agent row and first token — or none of them. */
 export async function createAgent(ctx: AgentAdmin, input: CreateInput): Promise<{ agent: unknown; token: string; tokenRow: unknown } | { error: string; status: number }> {
-  const { count } = await ctx.db.from('agents').select('id', { count: 'exact', head: true }).eq('tenant_id', ctx.tenantId)
+  // A removed agent stays listed with its activity (483) but no longer holds a seat.
+  const { count } = await ctx.db.from('agents').select('id', { count: 'exact', head: true }).eq('tenant_id', ctx.tenantId).neq('status', 'removed')
   if ((count ?? 0) >= MAX_AGENTS_PER_COMPANY) {
     return { error: `Your company already has ${MAX_AGENTS_PER_COMPANY} AI agents, the most allowed for now. Remove one first.`, status: 409 }
   }
@@ -118,7 +119,7 @@ export async function createAgent(ctx: AgentAdmin, input: CreateInput): Promise<
   if (memberErr) { await undo(); return { error: memberErr.message, status: 500 } }
 
   const { data: agent, error: agentErr } = await ctx.db.from('agents').insert({
-    id: agentId, tenant_id: ctx.tenantId, name: input.name, description: input.description, preset: input.preset, created_by: ctx.userId,
+    id: agentId, tenant_id: ctx.tenantId, name: input.name, description: input.description, preset: input.preset, scopes: input.scopes, created_by: ctx.userId,
   }).select(AGENT_COLS).single()
   if (agentErr) { await undo(); return { error: agentErr.message, status: 500 } }
 
@@ -158,23 +159,77 @@ export async function removeStrayCompany(db: Db, agentId: string, email: string)
   return { removed: strayIds.length }
 }
 
-/** Revoke every token, then remove the membership, the agent and its auth user. */
+/**
+ * Revoke every token, remove the membership and the agent's login, and mark
+ * the agent removed. The row stays (migration 483) so Settings can still show
+ * what it did; agent_authenticate refuses it, and agent_prune_activity drops
+ * it once its activity has aged out.
+ */
 export async function removeAgent(ctx: AgentAdmin, agentId: string): Promise<{ ok: true } | { error: string; status: number }> {
-  const { data: agent } = await ctx.db.from('agents').select('id').eq('id', agentId).eq('tenant_id', ctx.tenantId).maybeSingle()
+  const { data: agent } = await ctx.db.from('agents').select('id').eq('id', agentId).eq('tenant_id', ctx.tenantId).neq('status', 'removed').maybeSingle()
   if (!agent) return { error: 'No such agent.', status: 404 }
   const now = new Date().toISOString()
   await ctx.db.from('agent_tokens').update({ revoked_at: now }).eq('agent_id', agentId).eq('tenant_id', ctx.tenantId).is('revoked_at', null)
   await ctx.db.from('tenant_members').delete().eq('user_id', agentId).eq('tenant_id', ctx.tenantId).eq('role', 'agent')
-  const { error } = await ctx.db.from('agents').delete().eq('id', agentId).eq('tenant_id', ctx.tenantId)
+  // An agent made before migration 494 also got a staff row; switch it off so
+  // the removed agent stops showing up as a person.
+  await ctx.db.from('team_members').update({ is_active: false }).eq('user_id', agentId).eq('tenant_id', ctx.tenantId)
+  const { error } = await ctx.db.from('agents').update({ status: 'removed', removed_at: now, removed_by: ctx.userId, updated_at: now })
+    .eq('id', agentId).eq('tenant_id', ctx.tenantId)
   if (error) return { error: error.message, status: 500 }
   await ctx.db.auth.admin.deleteUser(agentId).catch(() => {})
   return { ok: true }
 }
 
+/**
+ * Change an agent's permissions without removing it. They live on the agent
+ * (agents.scopes, migration 492: what Autoura's runs use) and on each token,
+ * so this saves them on the agent and rewrites every LIVE token (not revoked,
+ * not expired); agent_authenticate reads them on every call, so the change
+ * holds from the agent's next call. Revoked and expired tokens keep the
+ * scopes they had: they are history. The ready-made set is kept only while
+ * the scopes still match it exactly.
+ */
+export async function setAgentScopes(
+  ctx: AgentAdmin, agentId: string, rawScopes: unknown, rawPreset: unknown,
+): Promise<{ ok: true; scopes: AgentScope[]; tokens: number } | { error: string; status: number }> {
+  const scopes = normaliseScopes(rawScopes)
+  if (!scopes.ok) return { error: scopes.error, status: 400 }
+  const { data: agent } = await ctx.db.from('agents').select('id').eq('id', agentId).eq('tenant_id', ctx.tenantId).neq('status', 'removed').maybeSingle()
+  if (!agent) return { error: 'No such agent.', status: 404 }
+
+  const { data: updated, error } = await ctx.db.from('agent_tokens').update({ scopes: scopes.scopes })
+    .eq('agent_id', agentId).eq('tenant_id', ctx.tenantId).is('revoked_at', null).gt('expires_at', new Date().toISOString())
+    .select('id')
+  if (error) return { error: error.message, status: 500 }
+  const n = Array.isArray(updated) ? updated.length : 0
+
+  const preset = typeof rawPreset === 'string' && rawPreset in AGENT_PRESETS ? rawPreset as keyof typeof AGENT_PRESETS : null
+  const sameAsPreset = preset !== null && sameScopes(AGENT_PRESETS[preset].scopes, scopes.scopes)
+  await ctx.db.from('agents').update({ scopes: scopes.scopes, preset: sameAsPreset ? preset : null, updated_at: new Date().toISOString() })
+    .eq('id', agentId).eq('tenant_id', ctx.tenantId)
+  return { ok: true, scopes: scopes.scopes, tokens: n }
+}
+
+/**
+ * Decision 8 (RUNNING-AGENTS.md): a key never has more than its agent. An
+ * agent with no saved permissions yet (made before 492, no live key) takes
+ * the key's.
+ */
+export function keyScopesAllowed(agentScopes: readonly string[] | null, keyScopes: readonly string[]): string | null {
+  if (!agentScopes?.length) return null
+  const extra = keyScopes.filter(s => !agentScopes.includes(s))
+  return extra.length ? `A key can't have permissions its agent doesn't (${extra.join(', ')}). Change the agent's permissions first.` : null
+}
+
+function sameScopes(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every(s => b.includes(s))
+}
+
 /** Suspend or resume: the agent row and its membership move together. */
 export async function setAgentStatus(ctx: AgentAdmin, agentId: string, status: 'active' | 'suspended'): Promise<{ ok: true } | { error: string; status: number }> {
   const { data, error } = await ctx.db.from('agents').update({ status, updated_at: new Date().toISOString() })
-    .eq('id', agentId).eq('tenant_id', ctx.tenantId).select('id').maybeSingle()
+    .eq('id', agentId).eq('tenant_id', ctx.tenantId).neq('status', 'removed').select('id').maybeSingle()
   if (error) return { error: error.message, status: 500 }
   if (!data) return { error: 'No such agent.', status: 404 }
   await ctx.db.from('tenant_members').update({ status }).eq('user_id', agentId).eq('tenant_id', ctx.tenantId).eq('role', 'agent')

@@ -203,7 +203,7 @@ export async function POST(request: NextRequest) {
       const { record, errors } = resolveRecordKeys(row, vocab, vocabColumns)
       for (const message of errors) vocabErrors.push({ row: lineOf(i), column: message.split(':')[0], message })
       if (hotelZones && 'zone' in record) {
-        const choice = resolveZoneChoice(hotelZones, record.city, record.zone)
+        const choice = resolveZoneChoice(hotelZones, record.city, record.zone, { allowAny: config.tableName === 'transportation_rates' })
         if (choice.ok) record.zone = choice.zone ?? ''
         else vocabErrors.push({ row: lineOf(i), column: 'zone', message: `zone: ${choice.error}` })
       }

@@ -13,6 +13,8 @@ import { PACKAGE_TYPE_CONFIGS } from '@/lib/package-types'
 import { packageRules } from '@/lib/ai/package-prompt-rules'
 import { gridHotelRate } from '@/lib/rates/grid-hotel-rate'
 import { hotelsMentioned, namedHotelFor } from '@/lib/pricing/hotel-mentions'
+import { cruisePicksAgainstTier } from '@/lib/pricing/night-text'
+import { gridCruiseRate } from '@/lib/rates/grid-cruise-rate'
 import { isLayoverRoute, plainTransferFor, LAYOVER_TEXT } from '@/lib/rates/layover-route'
 import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyText } from '@/lib/ai/anthropic-client'
 import { CLAUDE_MODEL } from '@/lib/ai/models'
@@ -57,7 +59,7 @@ const HOTEL_COLUMNS = 'id, hotel_name, property_name, city, room_type, tier, boa
 const hotelNameOf = (r: { property_name?: string | null; hotel_name?: string | null }) =>
   String(r.property_name || r.hotel_name || '').trim()
 
-async function fetchAllRates(tenantId: string, tier: string) {
+async function fetchAllRates(tenantId: string) {
   const admin = getSupabaseAdmin()
 
   const [
@@ -81,7 +83,10 @@ async function fetchAllRates(tenantId: string, tier: string) {
     admin.from('entrance_fees').select('id, attraction_name, city, eur_rate, non_eur_rate, category, rate_currency').eq('tenant_id', tenantId),
     admin.from('flight_rates').select('id, route_from, route_to, route_name, airline, base_rate_eur, base_rate_non_eur, rate_currency').eq('tenant_id', tenantId).eq('is_active', true),
     admin.from('meal_rates').select('id, restaurant_name, meal_type, other_meal_types, city, base_rate_eur, base_rate_non_eur, rate_currency').eq('tenant_id', tenantId),
-    admin.from('nile_cruises').select('id, ship_name, cabin_type, tier, route_name, embark_city, disembark_city, ppd_eur, ppd_non_eur, single_supplement_eur, duration_nights, meals_included, sightseeing_included, rate_currency').eq('tenant_id', tenantId).eq('is_active', true).eq('tier', tier),
+    // Every tier, as the grid's own cruise search (#919): a ship the text
+    // NAMES is that ship whatever tier it is saved under (M/S A SARA is
+    // Budget); the prompt steers an unnamed pick to the selected tier.
+    admin.from('nile_cruises').select('id, ship_name, cabin_type, tier, route_name, embark_city, disembark_city, ppd_eur, ppd_non_eur, single_supplement_eur, single_supplement_non_eur, rate_double_eur, rate_low_double_eur, rate_low_double_non_eur, seasons, duration_nights, meals_included, sightseeing_included, rate_currency').eq('tenant_id', tenantId).eq('is_active', true),
     admin.from('sleeping_train_rates').select('id, origin_city, destination_city, cabin_type, rate_oneway_eur, operator_name, rate_currency').eq('tenant_id', tenantId).eq('is_active', true),
   ])
 
@@ -197,9 +202,11 @@ function buildRateCatalog(rates: Record<string, any[]>, tier: string, startDate:
   }
 
   if (rates.cruises.length > 0) {
-    catalog += '\n## NILE CRUISES (per person per night, filtered by tier)\n'
+    catalog += `\n## NILE CRUISES (per person per night). Selected tier: ${tier}. When the text names a ship, use THAT ship whatever its tier; otherwise pick a ship of the selected tier.\n`
     for (const r of rates.cruises) {
-      catalog += `ID: ${r.id} | ${r.ship_name} | ${r.cabin_type || ''} | ${r.route_name || ''} | PPD: €${r.ppd_eur || 0} | Supp: €${r.single_supplement_eur || 0}\n`
+      // The period covering the trip's start date (grid-cruise-rate.ts).
+      const price = gridCruiseRate(r, startDate)
+      catalog += `ID: ${r.id} | ${r.ship_name} | tier: ${r.tier || 'standard'} | ${r.cabin_type || ''} | ${r.route_name || ''} | PPD: €${price.ppdEur || 'unpriced'} | Supp: €${price.singleSuppEur || 0}\n`
     }
   }
 
@@ -264,7 +271,10 @@ function buildRateMap(rates: Record<string, any[]>, startDate: string | null): M
     map.set(r.id, { rate: Number(r.base_rate_eur) || 0, rateNonEur: Number(r.base_rate_non_eur) || 0, label: r.activity_name, table: 'activities' })
   }
   for (const r of rates.cruises) {
-    map.set(r.id, { rate: Number(r.ppd_eur) || 0, rateNonEur: Number(r.ppd_non_eur) || 0, label: `${r.ship_name} ${r.cabin_type || ''}`, table: 'cruise' })
+    // Priced as the grid lists it: the period covering the trip's start date,
+    // not the first period the base columns mirror (grid-cruise-rate.ts).
+    const price = gridCruiseRate(r, startDate)
+    map.set(r.id, { rate: price.ppdEur, rateNonEur: price.ppdNonEur, label: `${r.ship_name} ${r.cabin_type || ''}`, table: 'cruise' })
   }
   for (const r of rates.airport_staff) {
     map.set(r.id, { rate: Number(r.rate_eur) || 0, rateNonEur: Number(r.rate_eur) || 0, label: `${r.service_type} ${r.airport_code}`, table: 'airport_staff' })
@@ -363,7 +373,7 @@ export async function POST(request: NextRequest) {
     // The company's own country (Settings → Organization), not Egypt for all.
     const country = await operatingCountryOf(tenant_id)
     const glossary = isEgypt(country) ? EGYPT_GLOSSARY : ''
-    const rates = await fetchAllRates(tenant_id, tier)
+    const rates = await fetchAllRates(tenant_id)
     const rateCatalog = buildRateCatalog(rates, tier, startDate)
     const rateMap = buildRateMap(rates, startDate)
 
@@ -637,6 +647,39 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
       }
       for (const [name, savedTier] of usedOtherTier) {
         notes.push(`${name} is saved as "${savedTier}" in Rates → Hotels, not "${tier}" — it is used because the text names it. Correct its tier there if it is wrong.`)
+      }
+    }
+
+    // 4d. A SHIP OF ANOTHER TIER — the cruise list is every tier's, as the
+    // grid's own search is (#919), so a ship the text names is picked
+    // whatever tier it is saved under (M/S A SARA, Budget, on a Standard
+    // trip). Said either way, so the operator fixes a wrong tier in Rates →
+    // Cruises, and an unnamed ship of another tier (the model ignoring the
+    // tier) is said so it is checked. Before, a named ship of another tier
+    // could not be picked at all (ITN-S-2026-7981).
+    if (pkg.includes.cruise || pkg.includes.accommodation) {
+      const ships = (rates.cruises as Array<{ id: string; ship_name?: string | null; tier?: string | null }>)
+        .filter(r => r.ship_name)
+      const shipById = new Map(ships.map(r => [String(r.id), r]))
+      const picked = (days as Array<{ slots: Array<{ slotId: string; selectedItems?: unknown[] }> }>)
+        .flatMap(d => (d.slots.find(s => s.slotId === 'cruise')?.selectedItems ?? []) as Array<{ rateId?: string }>)
+        .map(it => (it?.rateId ? shipById.get(String(it.rateId)) : undefined))
+        .filter((r): r is { id: string; ship_name: string; tier?: string | null } => !!r)
+        .map(r => ({ name: r.ship_name, tier: r.tier ?? null }))
+      const check = cruisePicksAgainstTier(
+        text,
+        ships.map(r => ({ name: String(r.ship_name), tier: r.tier ?? null })),
+        picked,
+        tier,
+      )
+      for (const ship of check.usedNamed) {
+        notes.push(`${ship.name} is saved as "${ship.tier}" in Rates → Cruises, not "${tier}" — it is used because the text names it. Correct its tier there if it is wrong.`)
+      }
+      for (const ship of check.missedNamed) {
+        notes.push(`The text names ${ship.name} ("${ship.tiers.join('" / "')}" in Rates → Cruises), but it was not picked — check the ship on the cruise nights.`)
+      }
+      for (const ship of check.unnamedOffTier) {
+        notes.push(`${ship.name} was picked for the cruise but is saved as "${ship.tier}", not "${tier}" — check the ship on the cruise nights.`)
       }
     }
 

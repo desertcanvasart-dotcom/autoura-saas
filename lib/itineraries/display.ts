@@ -55,3 +55,24 @@ export function splitSystemNote(notes: string | null | undefined): { source: str
   const rest = text.slice(m[0].length).trim()
   return { source: parts.join(' · '), note: rest || null }
 }
+
+// A day's services, grouped by kind: how the day runs (flight, the night,
+// the car, the guide), then what is visited, eaten and tipped, then the rest.
+// Lines were listed in the order they were added, so a ticket added later sat
+// after the guide (live ITN-S-2026-8527).
+const KIND_ORDER = [
+  'flight', 'accommodation', 'hotel', 'cruise',
+  'transportation', 'transfer', 'airport_service', 'hotel_service',
+  'guide', 'entrance', 'entrance_fee', 'activity',
+  'meal', 'lunch', 'dinner', 'tipping', 'other',
+]
+
+/** Stable: inside a kind, lines keep the order they had. Unknown kinds go
+ *  just before "other". */
+export function byServiceKind<T extends { service_type?: string | null }>(lines: T[]): T[] {
+  const rank = (t: string | null | undefined) => {
+    const i = KIND_ORDER.indexOf(String(t ?? '').toLowerCase())
+    return i === -1 ? KIND_ORDER.length - 1.5 : i
+  }
+  return lines.map((l, i) => ({ l, i })).sort((a, b) => rank(a.l.service_type) - rank(b.l.service_type) || a.i - b.i).map(x => x.l)
+}

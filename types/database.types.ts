@@ -6,7 +6,7 @@
  *
  * Source: live production schema via PostgREST OpenAPI
  * (see scripts/generate-db-types.mjs for why not `supabase gen types`).
- * Tables: 190
+ * Tables: 196
  */
 
 export type Json =
@@ -387,6 +387,115 @@ export interface Database {
           },
         ]
       }
+      action_intents: {
+        Row: {
+          id: string
+          tenant_id: string
+          agent_id: string | null
+          agent_name: string | null
+          kind: string
+          target_table: string
+          target_id: string
+          payload: Json
+          preview: Json
+          target_fingerprint: string
+          reason: string | null
+          status: string
+          decided_by: string | null
+          decided_by_name: string | null
+          decided_at: string | null
+          decision_note: string | null
+          edited: boolean
+          edit_diff: Json | null
+          executed_at: string | null
+          result: Json | null
+          error: string | null
+          expires_at: string
+          created_at: string
+          updated_at: string
+          notified_at: string | null
+          task_id: string | null
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          agent_id?: string | null
+          agent_name?: string | null
+          kind: string
+          target_table: string
+          target_id: string
+          payload: Json
+          preview: Json
+          target_fingerprint: string
+          reason?: string | null
+          status?: string
+          decided_by?: string | null
+          decided_by_name?: string | null
+          decided_at?: string | null
+          decision_note?: string | null
+          edited?: boolean
+          edit_diff?: Json | null
+          executed_at?: string | null
+          result?: Json | null
+          error?: string | null
+          expires_at?: string
+          created_at?: string
+          updated_at?: string
+          notified_at?: string | null
+          task_id?: string | null
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          agent_id?: string | null
+          agent_name?: string | null
+          kind?: string
+          target_table?: string
+          target_id?: string
+          payload?: Json
+          preview?: Json
+          target_fingerprint?: string
+          reason?: string | null
+          status?: string
+          decided_by?: string | null
+          decided_by_name?: string | null
+          decided_at?: string | null
+          decision_note?: string | null
+          edited?: boolean
+          edit_diff?: Json | null
+          executed_at?: string | null
+          result?: Json | null
+          error?: string | null
+          expires_at?: string
+          created_at?: string
+          updated_at?: string
+          notified_at?: string | null
+          task_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "action_intents_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "action_intents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "action_intents_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       activity_rates: {
         Row: {
           id: string
@@ -685,6 +794,82 @@ export interface Database {
           },
         ]
       }
+      agent_task_runs: {
+        Row: {
+          id: string
+          tenant_id: string
+          agent_id: string
+          task_id: string | null
+          trigger: string
+          started_by: string | null
+          status: string
+          model: string | null
+          steps: Json
+          input_tokens: number
+          output_tokens: number
+          summary: string | null
+          error: string | null
+          started_at: string
+          ended_at: string | null
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          agent_id: string
+          task_id?: string | null
+          trigger: string
+          started_by?: string | null
+          status?: string
+          model?: string | null
+          steps?: Json
+          input_tokens?: number
+          output_tokens?: number
+          summary?: string | null
+          error?: string | null
+          started_at?: string
+          ended_at?: string | null
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          agent_id?: string
+          task_id?: string | null
+          trigger?: string
+          started_by?: string | null
+          status?: string
+          model?: string | null
+          steps?: Json
+          input_tokens?: number
+          output_tokens?: number
+          summary?: string | null
+          error?: string | null
+          started_at?: string
+          ended_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_task_runs_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_task_runs_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_task_runs_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_tokens: {
         Row: {
           id: string
@@ -698,6 +883,7 @@ export interface Database {
           revoked_at: string | null
           created_by: string | null
           created_at: string
+          run_id: string | null
         }
         Insert: {
           id?: string
@@ -711,6 +897,7 @@ export interface Database {
           revoked_at?: string | null
           created_by?: string | null
           created_at?: string
+          run_id?: string | null
         }
         Update: {
           id?: string
@@ -724,6 +911,7 @@ export interface Database {
           revoked_at?: string | null
           created_by?: string | null
           created_at?: string
+          run_id?: string | null
         }
         Relationships: [
           {
@@ -740,6 +928,13 @@ export interface Database {
             referencedRelation: "agents"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "agent_tokens_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "agent_task_runs"
+            referencedColumns: ["id"]
+          },
         ]
       }
       agents: {
@@ -753,6 +948,12 @@ export interface Database {
           created_by: string | null
           created_at: string
           updated_at: string
+          removed_at: string | null
+          removed_by: string | null
+          runs_in_autoura: boolean
+          scopes: string[] | null
+          instructions: string | null
+          daily_run_limit: number
         }
         Insert: {
           id: string
@@ -764,6 +965,12 @@ export interface Database {
           created_by?: string | null
           created_at?: string
           updated_at?: string
+          removed_at?: string | null
+          removed_by?: string | null
+          runs_in_autoura?: boolean
+          scopes?: string[] | null
+          instructions?: string | null
+          daily_run_limit?: number
         }
         Update: {
           id?: string
@@ -775,6 +982,12 @@ export interface Database {
           created_by?: string | null
           created_at?: string
           updated_at?: string
+          removed_at?: string | null
+          removed_by?: string | null
+          runs_in_autoura?: boolean
+          scopes?: string[] | null
+          instructions?: string | null
+          daily_run_limit?: number
         }
         Relationships: [
           {
@@ -1195,6 +1408,8 @@ export interface Database {
           created_by: string | null
           guide_grade: string | null
           guide_mode: string | null
+          agent_id: string | null
+          agent_name: string | null
         }
         Insert: {
           id?: string
@@ -1253,6 +1468,8 @@ export interface Database {
           created_by?: string | null
           guide_grade?: string | null
           guide_mode?: string | null
+          agent_id?: string | null
+          agent_name?: string | null
         }
         Update: {
           id?: string
@@ -1311,6 +1528,8 @@ export interface Database {
           created_by?: string | null
           guide_grade?: string | null
           guide_mode?: string | null
+          agent_id?: string | null
+          agent_name?: string | null
         }
         Relationships: [
           {
@@ -1341,99 +1560,11 @@ export interface Database {
             referencedRelation: "tour_variations"
             referencedColumns: ["id"]
           },
-        ]
-      }
-      b2b_transport_packages: {
-        Row: {
-          id: string
-          package_code: string
-          package_name: string
-          package_type: string
-          origin_city: string | null
-          destination_city: string | null
-          duration_days: number | null
-          sedan_rate: number | null
-          sedan_capacity: number | null
-          minivan_rate: number | null
-          minivan_capacity: number | null
-          van_rate: number | null
-          van_capacity: number | null
-          minibus_rate: number | null
-          minibus_capacity: number | null
-          bus_rate: number | null
-          bus_capacity: number | null
-          description: string | null
-          includes: string | null
-          notes: string | null
-          is_active: boolean | null
-          created_at: string | null
-          updated_at: string | null
-          tenant_id: string | null
-          rate_currency: string | null
-          vehicles: Json
-        }
-        Insert: {
-          id?: string
-          package_code: string
-          package_name: string
-          package_type: string
-          origin_city?: string | null
-          destination_city?: string | null
-          duration_days?: number | null
-          sedan_rate?: number | null
-          sedan_capacity?: number | null
-          minivan_rate?: number | null
-          minivan_capacity?: number | null
-          van_rate?: number | null
-          van_capacity?: number | null
-          minibus_rate?: number | null
-          minibus_capacity?: number | null
-          bus_rate?: number | null
-          bus_capacity?: number | null
-          description?: string | null
-          includes?: string | null
-          notes?: string | null
-          is_active?: boolean | null
-          created_at?: string | null
-          updated_at?: string | null
-          tenant_id?: string | null
-          rate_currency?: string | null
-          vehicles?: Json
-        }
-        Update: {
-          id?: string
-          package_code?: string
-          package_name?: string
-          package_type?: string
-          origin_city?: string | null
-          destination_city?: string | null
-          duration_days?: number | null
-          sedan_rate?: number | null
-          sedan_capacity?: number | null
-          minivan_rate?: number | null
-          minivan_capacity?: number | null
-          van_rate?: number | null
-          van_capacity?: number | null
-          minibus_rate?: number | null
-          minibus_capacity?: number | null
-          bus_rate?: number | null
-          bus_capacity?: number | null
-          description?: string | null
-          includes?: string | null
-          notes?: string | null
-          is_active?: boolean | null
-          created_at?: string | null
-          updated_at?: string | null
-          tenant_id?: string | null
-          rate_currency?: string | null
-          vehicles?: Json
-        }
-        Relationships: [
           {
-            foreignKeyName: "b2b_transport_packages_tenant_id_fkey"
-            columns: ["tenant_id"]
+            foreignKeyName: "b2b_quotes_agent_id_fkey"
+            columns: ["agent_id"]
             isOneToOne: false
-            referencedRelation: "tenants"
+            referencedRelation: "agents"
             referencedColumns: ["id"]
           },
         ]
@@ -1471,6 +1602,8 @@ export interface Database {
           season_name: string | null
           season_percent: number
           season_premium: number
+          send_parts: Json
+          sent_parts: string | null
         }
         Insert: {
           id?: string
@@ -1504,6 +1637,8 @@ export interface Database {
           season_name?: string | null
           season_percent?: number
           season_premium?: number
+          send_parts?: Json
+          sent_parts?: string | null
         }
         Update: {
           id?: string
@@ -1537,6 +1672,8 @@ export interface Database {
           season_name?: string | null
           season_percent?: number
           season_premium?: number
+          send_parts?: Json
+          sent_parts?: string | null
         }
         Relationships: [
           {
@@ -2708,6 +2845,7 @@ export interface Database {
           created_by: string | null
           created_at: string | null
           updated_at: string | null
+          created_by_name: string | null
         }
         Insert: {
           id?: string
@@ -2719,6 +2857,7 @@ export interface Database {
           created_by?: string | null
           created_at?: string | null
           updated_at?: string | null
+          created_by_name?: string | null
         }
         Update: {
           id?: string
@@ -2730,6 +2869,7 @@ export interface Database {
           created_by?: string | null
           created_at?: string | null
           updated_at?: string | null
+          created_by_name?: string | null
         }
         Relationships: [
           {
@@ -7440,6 +7580,56 @@ export interface Database {
           },
         ]
       }
+      map_sites: {
+        Row: {
+          id: string
+          name: string
+          city: string
+          match_key: string
+          lat: number | null
+          lng: number | null
+          position_source: string | null
+          position_set_at: string | null
+          set_by_tenant: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          city: string
+          match_key: string
+          lat?: number | null
+          lng?: number | null
+          position_source?: string | null
+          position_set_at?: string | null
+          set_by_tenant?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          city?: string
+          match_key?: string
+          lat?: number | null
+          lng?: number | null
+          position_source?: string | null
+          position_set_at?: string | null
+          set_by_tenant?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "map_sites_set_by_tenant_fkey"
+            columns: ["set_by_tenant"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meal_rates: {
         Row: {
           id: string
@@ -9184,6 +9374,81 @@ export interface Database {
           },
         ]
       }
+      quote_links: {
+        Row: {
+          id: string
+          tenant_id: string
+          quote_id: string
+          price_fingerprint: string | null
+          token: string
+          created_by: string | null
+          created_at: string
+          expires_at: string
+          revoked_at: string | null
+          view_count: number
+          first_viewed_at: string | null
+          last_viewed_at: string | null
+          accepted_at: string | null
+          accepted_name: string | null
+          declined_at: string | null
+          decline_reason: string | null
+          hide_price: boolean
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          quote_id: string
+          price_fingerprint?: string | null
+          token: string
+          created_by?: string | null
+          created_at?: string
+          expires_at: string
+          revoked_at?: string | null
+          view_count?: number
+          first_viewed_at?: string | null
+          last_viewed_at?: string | null
+          accepted_at?: string | null
+          accepted_name?: string | null
+          declined_at?: string | null
+          decline_reason?: string | null
+          hide_price?: boolean
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          quote_id?: string
+          price_fingerprint?: string | null
+          token?: string
+          created_by?: string | null
+          created_at?: string
+          expires_at?: string
+          revoked_at?: string | null
+          view_count?: number
+          first_viewed_at?: string | null
+          last_viewed_at?: string | null
+          accepted_at?: string | null
+          accepted_name?: string | null
+          declined_at?: string | null
+          decline_reason?: string | null
+          hide_price?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_links_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_links_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "b2c_quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quote_versions: {
         Row: {
           id: string
@@ -9416,6 +9681,50 @@ export interface Database {
           },
         ]
       }
+      road_times: {
+        Row: {
+          id: string
+          tenant_id: string
+          city_a: string
+          city_b: string
+          km: number
+          minutes: number
+          updated_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          city_a: string
+          city_b: string
+          km: number
+          minutes: number
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          city_a?: string
+          city_b?: string
+          km?: number
+          minutes?: number
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "road_times_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       scheduled_emails: {
         Row: {
           id: string
@@ -9570,6 +9879,90 @@ export interface Database {
           applied_at?: string
         }
         Relationships: []
+      }
+      seats: {
+        Row: {
+          id: string
+          tenant_id: string
+          department_id: string
+          name: string
+          description: string | null
+          holder_member_id: string | null
+          holder_agent_id: string | null
+          takes_generated: boolean
+          sort_order: number
+          created_by: string | null
+          created_at: string
+          updated_at: string
+          backup_member_id: string | null
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          department_id: string
+          name: string
+          description?: string | null
+          holder_member_id?: string | null
+          holder_agent_id?: string | null
+          takes_generated?: boolean
+          sort_order?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+          backup_member_id?: string | null
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          department_id?: string
+          name?: string
+          description?: string | null
+          holder_member_id?: string | null
+          holder_agent_id?: string | null
+          takes_generated?: boolean
+          sort_order?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+          backup_member_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seats_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seats_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seats_holder_member_id_fkey"
+            columns: ["holder_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seats_holder_agent_id_fkey"
+            columns: ["holder_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seats_backup_member_id_fkey"
+            columns: ["backup_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       service_booking_events: {
         Row: {
@@ -10640,6 +11033,10 @@ export interface Database {
           created_at: string
           updated_at: string
           accommodation_type: string | null
+          lat: number | null
+          lng: number | null
+          position_source: string | null
+          position_set_at: string | null
         }
         Insert: {
           id?: string
@@ -10657,6 +11054,10 @@ export interface Database {
           created_at?: string
           updated_at?: string
           accommodation_type?: string | null
+          lat?: number | null
+          lng?: number | null
+          position_source?: string | null
+          position_set_at?: string | null
         }
         Update: {
           id?: string
@@ -10674,6 +11075,10 @@ export interface Database {
           created_at?: string
           updated_at?: string
           accommodation_type?: string | null
+          lat?: number | null
+          lng?: number | null
+          position_source?: string | null
+          position_set_at?: string | null
         }
         Relationships: [
           {
@@ -11025,6 +11430,11 @@ export interface Database {
           generation_snapshot: Json | null
           checklist: Json | null
           created_by: string | null
+          seat_id: string | null
+          assigned_agent_id: string | null
+          completed_by_agent_id: string | null
+          deliverables: Json
+          needs_person: boolean
         }
         Insert: {
           id?: string
@@ -11048,6 +11458,11 @@ export interface Database {
           generation_snapshot?: Json | null
           checklist?: Json | null
           created_by?: string | null
+          seat_id?: string | null
+          assigned_agent_id?: string | null
+          completed_by_agent_id?: string | null
+          deliverables?: Json
+          needs_person?: boolean
         }
         Update: {
           id?: string
@@ -11071,6 +11486,11 @@ export interface Database {
           generation_snapshot?: Json | null
           checklist?: Json | null
           created_by?: string | null
+          seat_id?: string | null
+          assigned_agent_id?: string | null
+          completed_by_agent_id?: string | null
+          deliverables?: Json
+          needs_person?: boolean
         }
         Relationships: [
           {
@@ -11092,6 +11512,27 @@ export interface Database {
             columns: ["department_id"]
             isOneToOne: false
             referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_seat_id_fkey"
+            columns: ["seat_id"]
+            isOneToOne: false
+            referencedRelation: "seats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_completed_by_agent_id_fkey"
+            columns: ["completed_by_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
             referencedColumns: ["id"]
           },
         ]
@@ -11804,6 +12245,7 @@ export interface Database {
           email_domain_status: string
           email_domain_verified_at: string | null
           default_margin_percent: number | null
+          public_rate_excludes_flights: boolean
           rates_currency: string | null
           deposit_percent: number | null
           deposit_due_days: number | null
@@ -11824,7 +12266,10 @@ export interface Database {
           conversion_buffer_percent: number
           currencies_in_use: string[] | null
           agents_enabled: boolean
-          public_rate_excludes_flights: boolean
+          my_company_enabled: boolean
+          agent_runs_enabled: boolean
+          agent_run_token_cap: number
+          customer_page: Json | null
         }
         Insert: {
           id?: string
@@ -11853,6 +12298,7 @@ export interface Database {
           email_domain_status?: string
           email_domain_verified_at?: string | null
           default_margin_percent?: number | null
+          public_rate_excludes_flights?: boolean
           rates_currency?: string | null
           deposit_percent?: number | null
           deposit_due_days?: number | null
@@ -11873,7 +12319,10 @@ export interface Database {
           conversion_buffer_percent?: number
           currencies_in_use?: string[] | null
           agents_enabled?: boolean
-          public_rate_excludes_flights?: boolean
+          my_company_enabled?: boolean
+          agent_runs_enabled?: boolean
+          agent_run_token_cap?: number
+          customer_page?: Json | null
         }
         Update: {
           id?: string
@@ -11902,6 +12351,7 @@ export interface Database {
           email_domain_status?: string
           email_domain_verified_at?: string | null
           default_margin_percent?: number | null
+          public_rate_excludes_flights?: boolean
           rates_currency?: string | null
           deposit_percent?: number | null
           deposit_due_days?: number | null
@@ -11922,7 +12372,10 @@ export interface Database {
           conversion_buffer_percent?: number
           currencies_in_use?: string[] | null
           agents_enabled?: boolean
-          public_rate_excludes_flights?: boolean
+          my_company_enabled?: boolean
+          agent_runs_enabled?: boolean
+          agent_run_token_cap?: number
+          customer_page?: Json | null
         }
         Relationships: []
       }
@@ -13191,6 +13644,69 @@ export interface Database {
           },
         ]
       }
+      trip_page_writing: {
+        Row: {
+          id: string
+          tenant_id: string
+          itinerary_id: string
+          draft: Json | null
+          draft_check: Json | null
+          draft_notes: Json
+          draft_model: string | null
+          drafted_by: string | null
+          drafted_at: string | null
+          approved: Json | null
+          approved_by: string | null
+          approved_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          itinerary_id: string
+          draft?: Json | null
+          draft_check?: Json | null
+          draft_notes?: Json
+          draft_model?: string | null
+          drafted_by?: string | null
+          drafted_at?: string | null
+          approved?: Json | null
+          approved_by?: string | null
+          approved_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          itinerary_id?: string
+          draft?: Json | null
+          draft_check?: Json | null
+          draft_notes?: Json
+          draft_model?: string | null
+          drafted_by?: string | null
+          drafted_at?: string | null
+          approved?: Json | null
+          approved_by?: string | null
+          approved_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_page_writing_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_page_writing_itinerary_id_fkey"
+            columns: ["itinerary_id"]
+            isOneToOne: false
+            referencedRelation: "itineraries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       unified_conversations: {
         Row: {
           id: string
@@ -14130,6 +14646,18 @@ export interface Database {
     // every select('*') result to {}.
     Views: { [_ in never]: never }
     Functions: {
+      action_intent_scope: {
+        Args: {
+          p_kind?: string
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      action_intents_expire_due: {
+        Args: Record<PropertyKey, never>
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
       agent_authenticate: {
         Args: {
           p_per_minute?: number
@@ -14174,6 +14702,15 @@ export interface Database {
       agent_prune_activity: {
         Args: {
           p_keep_days?: number
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      agent_reaches_task: {
+        Args: {
+          p_assigned_agent?: string
+          p_assigned_to?: string
+          p_seat?: string
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
@@ -14232,6 +14769,13 @@ export interface Database {
       cancellation_tiers_valid: {
         Args: {
           t?: Json
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      client_note_author_name: {
+        Args: {
+          p_user?: string
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
@@ -14648,6 +15192,15 @@ export interface Database {
       }
       seed_tour_type_day_range: {
         Args: Record<PropertyKey, never>
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      staff_reaches_task: {
+        Args: {
+          p_assigned_agent?: string
+          p_assigned_to?: string
+          p_seat?: string
+        }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
       }

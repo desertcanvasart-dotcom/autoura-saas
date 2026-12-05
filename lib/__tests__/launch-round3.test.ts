@@ -187,7 +187,7 @@ describe('round 3 — reliability', () => {
 
   it('a bounced address is not mailed again, and its reminders pause', () => {
     expect(read('lib/email-send.ts')).toContain('suppressedAmong(recipients)')
-    expect(read('app/api/quotes/[type]/[id]/send/route.ts')).toContain('suppressedAmong([toEmail])')
+    expect(read('lib/quotes/send-quote.ts')).toContain('suppressedAmong([toEmail])')
     const cron = read('app/api/cron/send-reminders/route.ts')
     expect(cron).toMatch(/if \(result\.suppressed\) \{\s*await supabase\.from\('invoices'\)\.update\(\{ reminder_paused: true \}\)/)
   })

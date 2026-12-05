@@ -1,10 +1,14 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { bearerMatches } from '@/lib/support/probe-auth'
 import { createAdminClient } from '@/lib/supabase-server'
 import { supabaseEventsStore } from '@/lib/events/store'
 import { runEventsCycle } from '@/lib/events/worker'
 import { httpsSender } from '@/lib/events/deliver'
 import { alertSubscriptionDisabled } from '@/lib/events/alerts'
+import { approvalsTick } from '@/lib/approvals/tick'
+import { agentsTick } from '@/lib/agents/runtime/tick'
+import { executeRun } from '@/lib/agents/runtime/run'
+import { ringHandBack } from '@/lib/agents/runtime/bell'
 
 // ============================================
 // Outbound events — one tick of the always-on worker
@@ -25,10 +29,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   try {
-    const store = supabaseEventsStore(createAdminClient() as never)
+    const admin = createAdminClient()
+    const store = supabaseEventsStore(admin as never)
     const report = await runEventsCycle({ store, send: httpsSender, alertDisabled: alertSubscriptionDisabled })
     await store.beat(report.summary).catch(() => {})
-    return NextResponse.json(report)
+    // The approval queue rides the same tick: the bell within seconds, and
+    // proposals nobody answered in 7 days expire (lib/approvals/tick.ts).
+    // Its failure never stops the events.
+    const approvals = await approvalsTick(admin).catch(e => ({ error: e instanceof Error ? e.message : String(e) }))
+    // Agents Autoura runs wake here too (docs/integrations/RUNNING-AGENTS.md,
+    // stage B). A run takes minutes, so it works after this answer; the tick
+    // only starts it.
+    const agents = await agentsTick(admin as never).catch(e => ({ started: [], error: e instanceof Error ? e.message : String(e) }))
+    if (agents.started.length) {
+      after(() => Promise.all(agents.started.map(s => executeRun(admin as never, s, { onHandBack: (st, reason) => ringHandBack(admin as never, st, reason).then(() => {}) }))))
+    }
+    return NextResponse.json({ ...report, approvals, agents: { started: agents.started.length, ...('error' in agents ? { error: agents.error } : {}) } })
   } catch (e) {
     return NextResponse.json(
       { success: false, more: false, error: `Events tick could not run: ${e instanceof Error ? e.message : String(e)}` },

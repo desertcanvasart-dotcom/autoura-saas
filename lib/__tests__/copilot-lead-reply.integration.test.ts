@@ -183,7 +183,7 @@ describe('copilot lead reply — company prompt + live rates', () => {
       // The company prompt went out verbatim with the RATES block in place of
       // {{RATES_BLOCK}} — and no built-in prompt text.
       const draftCall = ai.calls.find(c => !c.system.startsWith('You match'))!
-      expect(draftCall.system).toContain('Sign as Islam Hussein')
+      expect(draftCall.system).toContain('Sign traveller replies as Islam Hussein')
       expect(draftCall.system).toContain('4 pax 74')
       expect(draftCall.system).not.toContain('{{RATES_BLOCK}}')
       expect(draftCall.system).not.toContain('You are an AI reply assistant')

@@ -87,7 +87,7 @@ describe('PDFs sent by WhatsApp', () => {
       expect(src, f).not.toContain('getPublicUrl')
       expect(src, f).toContain('uploadShareablePdf(')
     }
-    for (const f of ['app/api/quotes/[type]/[id]/send-whatsapp/route.ts', 'lib/whatsapp-ai-agent.ts']) {
+    for (const f of ['lib/quotes/send-quote.ts', 'lib/whatsapp-ai-agent.ts']) {
       const src = code(read(f))
       expect(src, f).not.toContain('getPublicUrl')
       expect(src, f).toContain('freshQuotePdf(')

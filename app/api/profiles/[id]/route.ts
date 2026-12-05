@@ -270,3 +270,47 @@ export async function PUT(
     )
   }
 }
+
+/**
+ * DELETE /api/profiles/[id] — remove this person from the company
+ * (Settings › Team). Their account and other companies are untouched; see
+ * lib/members/remove-member.ts for what goes with them.
+ */
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const authResult = await requireAuth()
+    if (authResult.error !== null) {
+      return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
+    }
+    const { id } = await params
+    const { removeMember } = await import('@/lib/members/remove-member')
+    type MemberDb = import('@/lib/members/remove-member').MemberDb
+    const result = await removeMember({
+      db: authResult.supabase as unknown as MemberDb,
+      admin: createAdminClient() as unknown as MemberDb,
+      tenantId: authResult.tenant_id!,
+      callerId: authResult.user.id,
+      callerRole: authResult.role,
+      targetUserId: id,
+    })
+    if (!result.ok) return NextResponse.json({ success: false, error: result.error }, { status: result.status })
+
+    const { logActivity } = await import('@/lib/billing-middleware')
+    await logActivity(authResult.tenant_id!, authResult.user.id, 'team.member_removed', {
+      resourceType: 'tenant_member',
+      resourceId: id,
+      details: { member_id: id, member_role: result.role },
+    }).catch(() => {})
+
+    return NextResponse.json({
+      success: true,
+      data: { seats_vacated: result.seatsVacated, tasks_unassigned: result.tasksUnassigned, mailbox_cleared: result.mailboxError === null },
+    })
+  } catch (error) {
+    console.error('Error removing member:', error)
+    return NextResponse.json({ success: false, error: 'Failed to remove this person' }, { status: 500 })
+  }
+}

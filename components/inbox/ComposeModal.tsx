@@ -7,6 +7,7 @@ import { replacePlaceholders, getPlaceholders, templateBodyHtml, unfilledPlaceho
 import {
   X, AlertCircle, File, Minus, Image, FileText, FileImage, FileArchive, Signature,
   Users, Building2, Loader2, Paperclip, Send, Clock, ChevronDown, User, Hotel, ClipboardList,
+  Maximize2, Minimize2, CornerUpLeft, Forward as ForwardIcon,
 } from 'lucide-react'
 import { sanitizeEmailHtml } from '@/lib/sanitize-html'
 import {
@@ -17,6 +18,7 @@ import ComposeCopilot, { type UsedDraft } from './ComposeCopilot'
 import EmailPolishBar from './EmailPolishBar'
 import PricesUsed from '@/components/copilot/PricesUsed'
 import { plainTextToHtml } from '@/components/unified/RichReplyEditor'
+import { replyHasOwnText } from '@/lib/email/empty-reply'
 import { UNDO_SEND_MS, schedulePresets, toDateTimeLocal, scheduleTimeProblem } from '@/lib/email/scheduled-send'
 import type { Email, Attachment, EmailSignature, EmailTemplate, Client } from './types'
 
@@ -98,7 +100,8 @@ export default function ComposeModal({
   ownAddresses = [],
   onSent,
   onScheduled,
-  clients = []
+  clients = [],
+  inline = false,
 }: {
   onClose: () => void
   userId: string
@@ -115,6 +118,9 @@ export default function ComposeModal({
   /** Called once the message is scheduled, with when it will go. */
   onScheduled?: (sendAt: Date) => void
   clients?: Client[]
+  /** Written below the open conversation instead of over it (a reply or
+   *  forward in the Email tab). It can still pop out to the large window. */
+  inline?: boolean
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
@@ -147,6 +153,17 @@ export default function ComposeModal({
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isExpanded, setIsExpanded] = useState(false)
+  // Inline: under the conversation until popped out to the large window.
+  const [poppedOut, setPoppedOut] = useState(false)
+  const docked = inline && !poppedOut
+  // Docked, the recipients and subject fold to one line until clicked.
+  const [showFields, setShowFields] = useState(false)
+  // The quoted original stays in the message, folded out of sight.
+  const [showQuote, setShowQuote] = useState(false)
+  const dockRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (inline) dockRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [inline])
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [signatures, setSignatures] = useState<EmailSignature[]>([])
   const [templates, setTemplates] = useState<EmailTemplate[]>([])
@@ -286,9 +303,19 @@ export default function ComposeModal({
 
   const markDirty = () => { dirty.current = true }
 
+  // Leaving without closing (an inline reply when another email is opened)
+  // keeps what was written, as closing does. Sent and scheduled messages
+  // clear `dirty` first, so nothing is saved after them.
+  const saveOnLeave = useRef(saveDraft)
+  saveOnLeave.current = saveDraft
+  useEffect(() => () => { if (dirty.current) void saveOnLeave.current() }, [])
+
   // Closing keeps what was written: the draft is saved first.
   const handleClose = () => {
-    if (dirty.current && !sending) void saveDraft()
+    if (dirty.current && !sending) {
+      dirty.current = false // saved here: the save-on-leave below must not save it twice
+      void saveDraft()
+    }
     onClose()
   }
 
@@ -538,6 +565,12 @@ export default function ComposeModal({
       setError('Add a recipient, a subject and a message')
       return false
     }
+    // A reply with nothing typed would arrive as just the signature over the
+    // quoted email (lib/email/empty-reply).
+    if ((mode === 'reply' || mode === 'replyAll') && !replyHasOwnText(body, signatures.map(sg => sg.content))) {
+      setError('Your reply has no message yet: only your signature and the quoted email would be sent. Write one, or click Use on a Copilot suggestion.')
+      return false
+    }
     // A template field nobody filled would reach the customer as "{{trip_name}}".
     const unfilled = unfilledPlaceholders(subject, body)
     if (unfilled.length) {
@@ -669,18 +702,40 @@ export default function ComposeModal({
     )
   }
 
+  const recipientNames = to.split(',').map(a => a.trim()).filter(Boolean)
+    .map(a => (a.match(/^\s*"?([^"<]*?)"?\s*</)?.[1] || a).trim())
+  const foldFields = docked && mode !== 'new' && !showFields
+  const hasQuote = (mode === 'reply' || mode === 'replyAll') && Boolean(initial.quote)
+
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
-      <div className={`bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full transition-all duration-300 ${
-        isExpanded ? 'sm:max-w-4xl sm:h-[85vh]' : 'sm:max-w-2xl'
-      } max-h-[95vh] flex flex-col`}>
+    <div ref={dockRef} className={docked ? 'mt-4 scroll-mb-4' : 'fixed inset-0 bg-black/40 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4'}>
+      <div className={docked
+        ? 'bg-white rounded-xl border border-gray-300 shadow-sm w-full flex flex-col'
+        : `bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full transition-all duration-300 ${
+          isExpanded ? 'sm:max-w-4xl sm:h-[85vh]' : 'sm:max-w-2xl'
+        } max-h-[95vh] flex flex-col`}>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
+        <div className={`flex items-center justify-between border-b border-gray-200 ${docked ? 'px-4 py-2' : 'px-5 py-3'}`}>
           <div className="flex items-center gap-3 min-w-0">
-            <h3 className="text-sm font-semibold text-gray-900">
-              {openingDraft ? 'Draft' : COMPOSE_TITLES[mode]}
-            </h3>
+            {foldFields ? (
+              // One line: who it goes to. A click opens To, Cc, Bcc and Subject.
+              <button
+                type="button"
+                onClick={() => setShowFields(true)}
+                className="flex items-center gap-1.5 min-w-0 text-sm text-gray-700 hover:text-gray-900"
+                title="Edit recipients and subject"
+              >
+                {mode === 'forward' ? <ForwardIcon className="w-4 h-4 flex-shrink-0 text-gray-500" /> : <CornerUpLeft className="w-4 h-4 flex-shrink-0 text-gray-500" />}
+                <span className="font-medium flex-shrink-0">{mode === 'forward' ? 'Forward' : mode === 'replyAll' ? 'Reply all to' : 'Reply to'}</span>
+                <span className="truncate">{recipientNames.length ? recipientNames.join(', ') : 'add recipients'}</span>
+                <span className="flex-shrink-0 text-xs text-gray-400">· Cc, Bcc, subject</span>
+              </button>
+            ) : (
+              <h3 className="text-sm font-semibold text-gray-900">
+                {openingDraft ? 'Draft' : COMPOSE_TITLES[mode]}
+              </h3>
+            )}
             {/* Where the autosave stands — the person can see their work is kept. */}
             <span className="text-xs text-gray-400" aria-live="polite">
               {loadingDraft ? 'Opening draft…'
@@ -691,13 +746,24 @@ export default function ComposeModal({
             </span>
           </div>
           <div className="flex items-center gap-1">
-            <button 
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors hidden sm:block"
-              title={isExpanded ? 'Minimize' : 'Expand'}
-            >
-              <Minus className="w-4 h-4 text-gray-500" />
-            </button>
+            {inline ? (
+              <button
+                type="button"
+                onClick={() => setPoppedOut(v => !v)}
+                className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors hidden sm:block"
+                title={poppedOut ? 'Back under the email' : 'Open in a larger window'}
+              >
+                {poppedOut ? <Minimize2 className="w-4 h-4 text-gray-500" /> : <Maximize2 className="w-4 h-4 text-gray-500" />}
+              </button>
+            ) : (
+              <button
+                onClick={() => setIsExpanded(!isExpanded)}
+                className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors hidden sm:block"
+                title={isExpanded ? 'Minimize' : 'Expand'}
+              >
+                <Minus className="w-4 h-4 text-gray-500" />
+              </button>
+            )}
             <button
               onClick={handleClose}
               className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors"
@@ -720,7 +786,8 @@ export default function ComposeModal({
         )}
 
         {/* Form */}
-        <div className="flex-1 overflow-y-auto flex flex-col">
+        <div className={`flex-1 flex flex-col ${docked ? '' : 'overflow-y-auto'}`}>
+          {!foldFields && (<>
           <RecipientInput
             label="To"
             value={to}
@@ -754,6 +821,7 @@ export default function ComposeModal({
               placeholder="Email subject"
             />
           </div>
+          </>)}
 
                {/* Polish, Templates & Signatures */}
 <div className="flex items-center justify-end gap-1 px-4 py-2 border-b border-gray-100 bg-gray-50/50">
@@ -879,14 +947,29 @@ export default function ComposeModal({
           {/* The editor re-formats content it is given (the signature, the
               quoted original) and reports that as a change, so only the
               person's own typing, pasting or dropping counts as an edit. */}
-          <div className="flex-1 p-4" onKeyDown={markDirty} onPaste={markDirty} onDrop={markDirty}>
+          <div
+            className={`flex-1 ${docked ? 'px-4 pt-3 pb-2' : 'p-4'} ${hasQuote && !showQuote ? 'email-quote-folded' : ''}`}
+            onKeyDown={markDirty} onPaste={markDirty} onDrop={markDirty}
+          >
             <RichTextEditor
               content={body}
               onChange={setBody}
               placeholder="Write your message..."
-              minHeight={isExpanded ? '350px' : '200px'}
-              maxHeight={isExpanded ? '500px' : '300px'}
+              minHeight={docked ? '140px' : isExpanded ? '350px' : '200px'}
+              maxHeight={docked ? '480px' : isExpanded ? '500px' : '300px'}
             />
+            {/* The original stays in the message (it is sent); folded here so
+                the reply is what fills the box. */}
+            {hasQuote && (
+              <button
+                type="button"
+                onClick={() => setShowQuote(v => !v)}
+                className="mt-1 px-2 py-0.5 text-xs text-gray-500 bg-gray-100 rounded hover:bg-gray-200"
+                title={showQuote ? 'Hide the quoted email' : 'Show the quoted email'}
+              >
+                {showQuote ? 'Hide quoted text' : '··· Show quoted text'}
+              </button>
+            )}
           </div>
 
           {/* The forwarded message's own attachments — sent with it unless removed. */}
@@ -957,7 +1040,7 @@ export default function ComposeModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-5 py-3 border-t border-gray-200 bg-gray-50/80">
+        <div className={`flex items-center justify-between border-t border-gray-200 bg-gray-50/80 ${docked ? 'px-3 py-2 rounded-b-xl' : 'px-5 py-3'}`}>
           <div className="flex items-center gap-1">
             <input 
               ref={fileInputRef} 

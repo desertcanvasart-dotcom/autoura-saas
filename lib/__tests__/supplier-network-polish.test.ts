@@ -15,8 +15,9 @@ describe('WhatsApp never opens a chat with a number missing its country code', (
     expect(whatsappRecipient(null, null)).toEqual({ phone: null, warning: null })
   })
   it('the request, the client message and the supplier page link all use it and pass the warning on', () => {
-    for (const f of ['app/api/bookings/[id]/suppliers/[lineId]/request/route.ts', 'app/api/bookings/[id]/client-day-message/route.ts', 'app/api/suppliers/[id]/portal-link/route.ts']) {
-      const s = readFileSync(f, 'utf8')
+    for (const f of ['lib/bookings/supplier-request.ts', 'app/api/bookings/[id]/client-day-message/route.ts', 'app/api/suppliers/[id]/portal-link/route.ts']) {
+      // The request's steps are in lib/bookings/supplier-request; its route passes the warning on.
+      const s = readFileSync(f, 'utf8') + (f.startsWith('lib/bookings') ? readFileSync('app/api/bookings/[id]/suppliers/[lineId]/request/route.ts', 'utf8') : '')
       expect(s, f).toContain('whatsappRecipient(')
       expect(s, f).toContain('phone_warning')
       expect(s, f).not.toContain('formatPhoneForWhatsApp(')

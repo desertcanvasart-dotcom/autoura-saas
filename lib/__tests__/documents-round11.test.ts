@@ -76,7 +76,9 @@ describe('smaller round 11 fixes', () => {
     expect(r).toContain('total_cost: tripTotal')
   })
   it("the share page reads only this tenant's staff contacts", () => {
-    expect(src('app/share/[token]/page.tsx')).toContain(".in('id', ids).eq('tenant_id', share.tenant_id)")
+    // The loader moved to lib/trip-page/team (shared with the trip page).
+    expect(src('app/share/[token]/page.tsx')).toContain('loadTripTeam(supabase, share.tenant_id, share.itinerary_id)')
+    expect(src('lib/trip-page/team.ts')).toContain(".in('id', ids).eq('tenant_id', tenantId)")
   })
   it("a voucher takes the supplier's WhatsApp number", () => {
     expect(src('lib/documents/plan-supplier-documents.ts')).toContain('supplier?.whatsapp || supplier?.contact_phone')

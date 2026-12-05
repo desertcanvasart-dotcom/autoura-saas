@@ -29,7 +29,7 @@ export default function CommunicationPage() {
         <li><strong>Message templates</strong> (<Link href="/docs/message-templates" className="text-primary-600 hover:underline">guide</Link>)</li>
       </ul>
       <p className="text-gray-600 mb-4">
-        The setup behind them is in <strong>Settings</strong>: <strong>Email &amp; signature</strong> (your Gmail connection and signatures, under Account), <strong>WhatsApp</strong> (under Messaging, admins), and the Content Library, Writing rules, AI prompts and Copilot knowledge (under Content &amp; AI, admins and managers &mdash; <Link href="/docs/content-library" className="text-primary-600 hover:underline">guide</Link>).
+        The setup behind them is in <strong>Settings</strong>: <strong>Email &amp; signature</strong> (your Gmail connection and signatures, under Account), <strong>WhatsApp</strong> (under Messaging &amp; integrations, admins), and the Content Library, Writing rules, AI prompts and Copilot knowledge (under AI &amp; content, admins and managers &mdash; <Link href="/docs/content-library" className="text-primary-600 hover:underline">guide</Link>).
       </p>
       <p className="text-gray-600 mb-8">
         Viewers do not see the Communicate section.

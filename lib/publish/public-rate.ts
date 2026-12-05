@@ -17,7 +17,7 @@
 //   · a count that does not resolve is a GAP and blocks approval: the page
 //     never guesses a price for it;
 //   · land-only when the company says so (tenants.public_rate_excludes_flights,
-//     migration 482; Travel2Egypt, 2026-12-01): the travellers' flight fares
+//     migration 502; Travel2Egypt, 2026-12-01): the travellers' flight fares
 //     are left out, airport assistance, transfers and guide stay in;
 //   · a manager approves the proposal; the approved bands are the public
 //     rate until a newer proposal is approved. When the engine's answer
@@ -289,7 +289,7 @@ export async function houseMarginPercent(db: Db, tenantId: string): Promise<numb
   return Number.isFinite(margin) && margin >= 0 ? margin : DEFAULT_MARGIN_PERCENT
 }
 
-/** Whether the company's public rate is land-only (migration 482). */
+/** Whether the company's public rate is land-only (migration 502). */
 export async function publicRateExcludesFlights(db: Db, tenantId: string): Promise<boolean> {
   const { data, error } = await db.from('tenants').select('public_rate_excludes_flights').eq('id', tenantId).maybeSingle()
   if (error) throw new Error(`reading the company: ${error.message}`)

@@ -74,7 +74,7 @@ export const V1_RESOURCES = {
     columns: [
       'id', 'quote_number', 'partner_id', 'itinerary_id', 'trip_name', 'tier', 'currency', 'status', 'valid_from',
       'valid_until', 'season', 'version', 'travel_date', 'num_adults', 'num_children', 'selling_price',
-      'price_per_person', 'created_at', 'updated_at',
+      'price_per_person', 'source', 'agent_id', 'agent_name', 'created_at', 'updated_at',
     ],
     costColumns: [
       'total_cost', 'margin_percent', 'margin_amount', 'pricing_table', 'tour_leader_cost', 'ppd_accommodation',
@@ -93,7 +93,7 @@ export const V1_RESOURCES = {
       'payment_deadline', 'full_payment_date', 'cancellation_date', 'created_at', 'updated_at',
     ],
     costColumns: ['base_total_cost'],
-    filters: ['status', 'client_id', 'quote_id'],
+    filters: ['status', 'client_id', 'quote_id', 'itinerary_id'],
   },
   'payments-itinerary': {
     name: 'payments', table: 'payments', scope: 'payments:read',
@@ -152,6 +152,8 @@ export const V1_RESOURCES = {
     // The approved public price(s) from the company's website, if any.
     computed: {
       public_rate: `(select coalesce(p.public_rates, case when p.public_rate is null then null else jsonb_build_array(p.public_rate) end) from public.publish_pages p where p.tour_template_id = tour_templates.id and p.kind = 'tour' and p.tenant_id = tour_templates.tenant_id and p.public_rate_approved_at is not null order by p.updated_at desc limit 1)`,
+      // What POST /api/v1/quotes prices: one of these ids (migration 484 era).
+      variations: `(select coalesce(jsonb_agg(jsonb_build_object('id', v.id, 'variation_name', v.variation_name, 'tier', v.tier, 'group_type', v.group_type, 'min_pax', v.min_pax, 'max_pax', v.max_pax) order by v.min_pax nulls first, v.variation_name), '[]'::jsonb) from public.tour_variations v where v.template_id = tour_templates.id and v.tenant_id = tour_templates.tenant_id and v.is_active is not false)`,
       public_rate_approved_at: `(select p.public_rate_approved_at from public.publish_pages p where p.tour_template_id = tour_templates.id and p.kind = 'tour' and p.tenant_id = tour_templates.tenant_id and p.public_rate_approved_at is not null order by p.updated_at desc limit 1)`,
     },
     filters: ['tour_type', 'is_active'],
@@ -170,6 +172,18 @@ export const V1_RESOURCES = {
     columns: ['id', 'name', 'description', 'category', 'unit', 'selling_price', 'is_active', 'created_at', 'updated_at'],
     costColumns: ['supplier_cost'],
     filters: ['category', 'is_active'],
+  },
+  // An agent's own tasks (migration 490): row security returns only tasks
+  // assigned to it, or nobody's tasks of a seat it holds.
+  tasks: {
+    name: 'tasks', table: 'tasks', scope: 'tasks:read',
+    columns: [
+      'id', 'title', 'description', 'status', 'priority', 'due_date', 'linked_type', 'linked_id',
+      'service_type', 'department_id', 'seat_id', 'assigned_agent_id', 'checklist', 'deliverables',
+      'completed_at', 'completed_by_agent_id', 'created_at', 'updated_at',
+    ],
+    where: 'coalesce(archived, false) = false',
+    filters: ['status', 'linked_type', 'linked_id', 'seat_id'],
   },
 } as const satisfies Record<string, V1Resource>
 

@@ -11,8 +11,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { PROPERTY_TYPES, type PropertyType } from '@/lib/supplier-properties'
+import { positionFields } from '@/lib/maps/position'
 
-const COLS = 'id, tenant_id, supplier_id, property_type, name, city, category, accommodation_type, contact_name, contact_phone, contact_email, notes, is_active, created_at, updated_at'
+const COLS = 'id, tenant_id, supplier_id, property_type, name, city, category, accommodation_type, contact_name, contact_phone, contact_email, notes, is_active, lat, lng, position_source, position_set_at, created_at, updated_at'
 
 const WRITABLE = ['property_type', 'name', 'city', 'category', 'accommodation_type', 'contact_name', 'contact_phone', 'contact_email', 'notes', 'is_active'] as const
 
@@ -66,6 +67,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const name = String(record.name ?? '').trim()
     if (!name) return NextResponse.json({ success: false, error: 'Property name is required' }, { status: 400 })
+    const pos = positionFields(body)
+    if (!pos.ok) return NextResponse.json({ success: false, error: pos.error }, { status: 400 })
     if (!PROPERTY_TYPES.includes(record.property_type as PropertyType)) {
       return NextResponse.json({ success: false, error: `property_type must be one of: ${PROPERTY_TYPES.join(', ')}` }, { status: 400 })
     }
@@ -92,6 +95,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         contact_email: (record.contact_email as string | null) ?? null,
         notes: (record.notes as string | null) ?? null,
         is_active: record.is_active === undefined ? true : Boolean(record.is_active),
+        ...(pos.value ?? {}),
       })
       .select(COLS)
       .single()

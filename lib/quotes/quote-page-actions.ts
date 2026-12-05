@@ -1,0 +1,132 @@
+// ============================================
+// What the customer does on the quote page: view, accept, decline
+// ============================================
+// Called by the token routes under app/api/q/[token]. The quote's status
+// moves through its usual values, so the existing trigger (migration 485)
+// fires quote.viewed / quote.accepted / quote.rejected to the company's
+// webhooks with no new event code. The team hears through the bell.
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { notifyTeam } from '@/lib/notifications'
+import { quotePageState, VISIT_GAP_MS, type QuoteLinkRow } from './quote-link'
+import { loadQuoteRow } from './quote-page-data'
+
+type Result = { ok: true } | { ok: false; status: number; error: string }
+
+const quoteLabel = (row: Record<string, unknown>) => {
+  const client = (row.clients ?? null) as { full_name?: unknown } | null
+  const who = typeof client?.full_name === 'string' && client.full_name.trim() ? client.full_name.trim() : 'The customer'
+  return { who, number: String(row.quote_number ?? '') }
+}
+
+async function bell(tenantId: string, quoteId: string, kind: string, title: string, message: string) {
+  try {
+    await notifyTeam({
+      tenant_id: tenantId,
+      dedupe_key: `quote-page:${kind}:${quoteId}`,
+      type: 'quote',
+      title,
+      message,
+      link: `/quotes/b2c/${quoteId}`,
+    })
+  } catch (e) {
+    console.error('quote page alert failed:', (e as Error).message)
+  }
+}
+
+/** A page view, counted from the browser (ViewPing). Best-effort. */
+export async function recordQuoteView(admin: SupabaseClient, link: QuoteLinkRow, now = new Date()): Promise<void> {
+  const last = link.last_viewed_at ? new Date(link.last_viewed_at).getTime() : null
+  const newVisit = last === null || now.getTime() - last > VISIT_GAP_MS
+
+  await admin
+    .from('quote_links')
+    .update({
+      view_count: (link.view_count ?? 0) + 1,
+      last_viewed_at: now.toISOString(),
+      ...(link.first_viewed_at ? {} : { first_viewed_at: now.toISOString() }),
+    })
+    .eq('id', link.id)
+
+  // A link without the price is for a partner's customers: their visits are
+  // counted on the link only, and say nothing about the client's quote.
+  if (!newVisit || link.hide_price) return
+  const row = await loadQuoteRow(admin, link)
+  if (!row) return
+  // sent → viewed (fires quote.viewed). A quote already further on keeps its status.
+  if (row.status === 'sent') {
+    await admin
+      .from('b2c_quotes')
+      .update({ status: 'viewed', viewed_at: now.toISOString() })
+      .eq('id', link.quote_id)
+      .eq('tenant_id', link.tenant_id)
+      .eq('status', 'sent')
+  }
+  const { who, number } = quoteLabel(row)
+  await bell(link.tenant_id, link.quote_id, 'viewed', `${who} opened quote ${number}`,
+    link.first_viewed_at ? 'They came back to look at it again.' : 'They are looking at it for the first time.')
+}
+
+/** "Accept this quote". Marks it accepted and tells the team; no booking, no payment. */
+export async function acceptQuote(admin: SupabaseClient, link: QuoteLinkRow, name: string, now = new Date()): Promise<Result> {
+  const row = await loadQuoteRow(admin, link)
+  if (!row) return { ok: false, status: 404, error: 'Not found' }
+  const state = quotePageState(link, row, now)
+  if (state !== 'open') {
+    return { ok: false, status: 409, error: state === 'accepted' ? 'You have already accepted this quote.' : 'This quote can no longer be accepted. Please contact us.' }
+  }
+
+  // Only once, even if two taps race: the row must still be unanswered.
+  const { data: marked, error } = await admin
+    .from('quote_links')
+    .update({ accepted_at: now.toISOString(), accepted_name: name })
+    .eq('id', link.id)
+    .is('accepted_at', null)
+    .is('declined_at', null)
+    .is('revoked_at', null)
+    .select('id')
+  if (error) return { ok: false, status: 500, error: 'Something went wrong. Please try again.' }
+  if (!marked?.length) return { ok: false, status: 409, error: 'This quote has already been answered.' }
+
+  await admin
+    .from('b2c_quotes')
+    .update({ status: 'accepted' })
+    .eq('id', link.quote_id)
+    .eq('tenant_id', link.tenant_id)
+
+  const { number } = quoteLabel(row)
+  await bell(link.tenant_id, link.quote_id, 'accepted', `${name} accepted quote ${number}`,
+    'Accepted on the quote page. Confirm availability and convert it to a booking.')
+  return { ok: true }
+}
+
+/** "Not for me", with an optional reason. */
+export async function declineQuote(admin: SupabaseClient, link: QuoteLinkRow, reason: string | null, now = new Date()): Promise<Result> {
+  const row = await loadQuoteRow(admin, link)
+  if (!row) return { ok: false, status: 404, error: 'Not found' }
+  if (quotePageState(link, row, now) !== 'open') {
+    return { ok: false, status: 409, error: 'This quote has already been answered.' }
+  }
+  const { data: marked, error } = await admin
+    .from('quote_links')
+    .update({ declined_at: now.toISOString(), decline_reason: reason })
+    .eq('id', link.id)
+    .is('accepted_at', null)
+    .is('declined_at', null)
+    .is('revoked_at', null)
+    .select('id')
+  if (error) return { ok: false, status: 500, error: 'Something went wrong. Please try again.' }
+  if (!marked?.length) return { ok: false, status: 409, error: 'This quote has already been answered.' }
+
+  await admin
+    .from('b2c_quotes')
+    .update({ status: 'rejected' })
+    .eq('id', link.quote_id)
+    .eq('tenant_id', link.tenant_id)
+    .in('status', ['sent', 'viewed'])
+
+  const { who, number } = quoteLabel(row)
+  await bell(link.tenant_id, link.quote_id, 'declined', `${who} said quote ${number} is not for them`,
+    reason ? `What they would change: ${reason.slice(0, 200)}` : 'They gave no reason. A follow-up message may help.')
+  return { ok: true }
+}

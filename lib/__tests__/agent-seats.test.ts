@@ -4,8 +4,9 @@ import path from 'path'
 import { newAgentToken, bearerAgentToken, hashAgentToken, TOKEN_TTL_DAYS } from '@/lib/agents/tokens'
 import { AGENT_SCOPES, AGENT_PRESETS, GRANTABLE_SCOPES, WRITE_SCOPES, normaliseScopes } from '@/lib/agents/scopes'
 import { V1_RESOURCES, selectList, encodeCursor, decodeCursor, type V1Resource } from '@/lib/agents/resources'
+import { PROPOSE_SCOPES } from '@/lib/agents/intents'
 import { withAgent, __setAgentPoolForTests, statusFor } from '@/lib/agents/db'
-import { validateCreate, MAX_AGENTS_PER_COMPANY, agentEmail, removeStrayCompany } from '@/lib/agents/admin'
+import { validateCreate, MAX_AGENTS_PER_COMPANY, agentEmail, removeStrayCompany, setAgentScopes, removeAgent } from '@/lib/agents/admin'
 import { checkRoleChange, checkActiveChange } from '@/lib/member-role'
 import { SELF_AUTH_API_PREFIXES } from '@/middleware'
 
@@ -49,7 +50,7 @@ describe('tokens', () => {
 
 describe('permissions', () => {
   it('every write permission is a Phase 3 one, and nothing grants a delete or a send', () => {
-    for (const s of GRANTABLE_SCOPES) expect(s, s).toMatch(/:(read|write|draft)$|^rates:cost:read$/)
+    for (const s of GRANTABLE_SCOPES) expect(s, s).toMatch(/:(read|write|draft|create|propose)$|^rates:cost:read$/)
     expect(Object.keys(AGENT_SCOPES).some(s => /delete|send|admin|settings|billing/.test(s))).toBe(false)
   })
 
@@ -124,6 +125,8 @@ describe('what /api/v1 returns', () => {
 })
 
 describe('the /api/v1 surface', () => {
+  /** POSTs that only read (they run in a READ ONLY transaction). */
+  const READ_POSTS = ['app/api/v1/quotes/price/route.ts']
   const v1Dir = path.join(root, 'app/api/v1')
   const routes = walk(v1Dir).filter(f => f.endsWith('route.ts'))
 
@@ -135,7 +138,9 @@ describe('the /api/v1 surface', () => {
       const exported = [...src.matchAll(/export (?:const|async function) (GET|POST|PUT|PATCH|DELETE)\b/g)].map(m => m[1])
       expect(exported.length, f).toBeGreaterThan(0)
       // Every read is built by v1(<scope>, …), every write by v1Write(<scope>, …).
-      for (const m of exported) expect(src, `${f} ${m}`).toMatch(new RegExp(`export const ${m} = ${m === 'GET' ? 'v1' : 'v1Write'}(<[^>]*>)?\\(`))
+      // A price is asked for with a POST body but saves nothing: a read.
+      const readPost = READ_POSTS.some(r => f.endsWith(r))
+      for (const m of exported) expect(src, `${f} ${m}`).toMatch(new RegExp(`export const ${m} = ${m === 'GET' || readPost ? 'v1' : 'v1Write'}(<[^>]*>)?\\(`))
       expect(src, f).not.toMatch(/createAdminClient|adminDb|SERVICE_ROLE|requireAuth/)
     }
   })
@@ -145,7 +150,17 @@ describe('the /api/v1 surface', () => {
       const src = fs.readFileSync(f, 'utf8')
       expect(src, f).not.toMatch(/export const (PUT|DELETE)\b/)
       for (const m of src.matchAll(/v1Write(?:<[^>]*>)?\('([^']+)'/g)) expect(WRITE_SCOPES, `${f} ${m[1]}`).toContain(m[1])
+      // The only other form: the proposal routes, which take any propose permission.
+      for (const m of src.matchAll(/v1Write(?:<[^>]*>)?\(([^',]+),/g)) expect(m[1].trim(), f).toBe('PROPOSE_SCOPES')
     }
+    for (const s of PROPOSE_SCOPES) expect(WRITE_SCOPES, s).toContain(s)
+  })
+
+  it("only lib/agents/quotes.ts reaches the pricing engine (it reads rates with the server's own client)", () => {
+    const users = walk(path.join(root, 'lib/agents')).concat(routes)
+      .filter(f => /b2b\/price-variation/.test(fs.readFileSync(f, 'utf8')))
+      .map(f => path.relative(root, f))
+    expect(users).toEqual(['lib/agents/quotes.ts'])
   })
 
   it('only lib/agents/db.ts reads AGENT_API_DATABASE_URL', () => {
@@ -331,11 +346,124 @@ describe('Settings › Agents', () => {
     })
   })
 
+  describe('setAgentScopes (change permissions without removing the agent)', () => {
+    type Call = { table: string; op: string; patch?: unknown; f: Record<string, unknown> }
+    const fake = (opts: { agentExists?: boolean; liveTokens?: number }) => {
+      const calls: Call[] = []
+      const from = (table: string) => {
+        const c: Call = { table, op: 'select', f: {} }
+        calls.push(c)
+        const chain: Record<string, unknown> = {
+          select: () => chain,
+          update: (patch: unknown) => { c.op = 'update'; c.patch = patch; return chain },
+          eq: (k: string, v: unknown) => { c.f[k] = v; return chain },
+          is: (k: string, v: unknown) => { c.f[`${k} is`] = v; return chain },
+          gt: (k: string, v: unknown) => { c.f[`${k} >`] = v; return chain },
+          neq: (k: string, v: unknown) => { c.f[`${k} !=`] = v; return chain },
+          maybeSingle: async () => ({ data: opts.agentExists === false ? null : { id: 'A' }, error: null }),
+          then: (res: (v: unknown) => unknown) => res(table === 'agent_tokens'
+            ? { data: Array.from({ length: opts.liveTokens ?? 1 }, (_, i) => ({ id: `t${i}` })), error: null }
+            : { data: null, error: null }),
+        }
+        return chain
+      }
+      return { ctx: { tenantId: 'T', userId: 'U', enabled: true, db: { from, auth: { admin: {} } } } as never, calls }
+    }
+
+    it('rewrites only the live tokens of this agent in this company, and keeps a matching set', async () => {
+      const f = fake({ liveTokens: 2 })
+      const r = await setAgentScopes(f.ctx, 'A', ['operations:write', 'tasks:write', 'bookings:read', 'events:read', 'tasks:read'], 'tour_operations')
+      expect(r).toEqual({ ok: true, scopes: ['bookings:read', 'events:read', 'tasks:read', 'operations:write', 'tasks:write'], tokens: 2 })
+      const tok = f.calls.find(c => c.table === 'agent_tokens')!
+      expect(tok.op).toBe('update')
+      expect(tok.patch).toEqual({ scopes: ['bookings:read', 'events:read', 'tasks:read', 'operations:write', 'tasks:write'] })
+      expect(tok.f).toMatchObject({ agent_id: 'A', tenant_id: 'T', 'revoked_at is': null })
+      expect(tok.f['expires_at >']).toBeTruthy()
+      const agent = f.calls.filter(c => c.table === 'agents').find(c => c.op === 'update')!
+      expect((agent.patch as { preset: string | null }).preset).toBe('tour_operations')
+      expect((agent.patch as { scopes: string[] }).scopes).toEqual(['bookings:read', 'events:read', 'tasks:read', 'operations:write', 'tasks:write'])
+      expect(agent.f).toMatchObject({ id: 'A', tenant_id: 'T' })
+    })
+
+    it('a changed set is no longer the ready-made one', async () => {
+      const f = fake({})
+      await setAgentScopes(f.ctx, 'A', ['bookings:read', 'events:read'], 'tour_operations')
+      const agent = f.calls.filter(c => c.table === 'agents').find(c => c.op === 'update')!
+      expect((agent.patch as { preset: string | null }).preset).toBeNull()
+    })
+
+    it('refuses unknown or empty permissions, and touches nothing', async () => {
+      for (const bad of [['messages:send'], [], 'leads:read']) {
+        const f = fake({})
+        const r = await setAgentScopes(f.ctx, 'A', bad, null)
+        expect(r).toMatchObject({ status: 400 })
+        expect(f.calls).toEqual([])
+      }
+    })
+
+    it("another company's agent is not found", async () => {
+      const f = fake({ agentExists: false })
+      expect(await setAgentScopes(f.ctx, 'A', ['leads:read'], null)).toMatchObject({ status: 404 })
+      expect(f.calls.some(c => c.op === 'update')).toBe(false)
+    })
+
+    it('with no live token the agent still gets its permissions (they live on the agent, 492)', async () => {
+      const f = fake({ liveTokens: 0 })
+      const r = await setAgentScopes(f.ctx, 'A', ['leads:read'], null)
+      expect(r).toEqual({ ok: true, scopes: ['leads:read'], tokens: 0 })
+      const agent = f.calls.filter(c => c.table === 'agents').find(c => c.op === 'update')!
+      expect((agent.patch as { scopes: string[] }).scopes).toEqual(['leads:read'])
+    })
+  })
+
+  describe('removeAgent keeps the agent listed with its activity (483)', () => {
+    const fake = (exists = true) => {
+      const calls: Array<{ table: string; op: string; patch?: unknown; f: Record<string, unknown> }> = []
+      const deletedUsers: string[] = []
+      const from = (table: string) => {
+        const c = { table, op: 'select', patch: undefined as unknown, f: {} as Record<string, unknown> }
+        calls.push(c)
+        const chain: Record<string, unknown> = {
+          select: () => chain,
+          update: (patch: unknown) => { c.op = 'update'; c.patch = patch; return chain },
+          delete: () => { c.op = 'delete'; return chain },
+          eq: (k: string, v: unknown) => { c.f[k] = v; return chain },
+          neq: (k: string, v: unknown) => { c.f[`${k} !=`] = v; return chain },
+          is: (k: string, v: unknown) => { c.f[`${k} is`] = v; return chain },
+          maybeSingle: async () => ({ data: exists ? { id: 'A' } : null, error: null }),
+          then: (res: (v: unknown) => unknown) => res({ data: null, error: null }),
+        }
+        return chain
+      }
+      const ctx = { tenantId: 'T', userId: 'ADMIN', enabled: true, db: { from, auth: { admin: { deleteUser: async (id: string) => { deletedUsers.push(id) } } } } } as never
+      return { ctx, calls, deletedUsers }
+    }
+
+    it('revokes tokens, ends the membership and login, and marks the row removed instead of deleting it', async () => {
+      const f = fake()
+      expect(await removeAgent(f.ctx, 'A')).toEqual({ ok: true })
+      expect(f.calls.find(c => c.table === 'agent_tokens')).toMatchObject({ op: 'update', f: { agent_id: 'A', tenant_id: 'T', 'revoked_at is': null } })
+      expect(f.calls.find(c => c.table === 'tenant_members')).toMatchObject({ op: 'delete', f: { user_id: 'A', tenant_id: 'T', role: 'agent' } })
+      const agentWrites = f.calls.filter(c => c.table === 'agents' && c.op !== 'select')
+      expect(agentWrites).toHaveLength(1)
+      expect(agentWrites[0]).toMatchObject({ op: 'update', patch: { status: 'removed', removed_by: 'ADMIN' }, f: { id: 'A', tenant_id: 'T' } })
+      expect((agentWrites[0].patch as { removed_at: string }).removed_at).toBeTruthy()
+      expect(f.deletedUsers).toEqual(['A'])
+    })
+
+    it('an agent already removed, or in another company, is not found', async () => {
+      const f = fake(false)
+      expect(await removeAgent(f.ctx, 'A')).toMatchObject({ status: 404 })
+      expect(f.calls.some(c => c.op !== 'select')).toBe(false)
+      expect(f.calls[0].f).toMatchObject({ 'status !=': 'removed' })
+    })
+  })
+
   it('validateCreate: needs a name and grantable permissions; a preset fills them', () => {
     expect(validateCreate({ name: '', scopes: ['leads:read'] }).ok).toBe(false)
     expect(validateCreate({ name: 'CX', scopes: ['messages:send'] }).ok).toBe(false)
     expect(validateCreate({ name: ' CX ', preset: 'tour_operations' })).toEqual({
-      ok: true, value: { name: 'CX', description: null, preset: 'tour_operations', scopes: ['bookings:read', 'events:read', 'operations:write'] },
+      ok: true, value: { name: 'CX', description: null, preset: 'tour_operations', scopes: ['bookings:read', 'events:read', 'tasks:read', 'operations:write', 'tasks:write'] },
     })
   })
 

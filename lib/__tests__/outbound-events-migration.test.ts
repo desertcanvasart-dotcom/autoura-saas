@@ -12,7 +12,13 @@ import { EVENT_CATALOGUE, TRIGGER_TABLES, type EventType } from '@/lib/events/ca
 // docs/integrations/PLAN.md, Part A.
 // ============================================================================
 
-const MIG = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/478_outbound_events.sql'), 'utf8')
+const MIG478 = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/478_outbound_events.sql'), 'utf8')
+const MIG485 = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/485_more_events.sql'), 'utf8')
+const MIG488 = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/488_approvals_events.sql'), 'utf8')
+const MIG490 = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/490_agent_tasks.sql'), 'utf8')
+/** The trigger as it stands: 485 replaces 478's function; 488 and 490 add action_intents' and tasks' own (tested in action-intents-migration.test.ts and agent-tasks-migration.test.ts). */
+const MIG = MIG478 + '\n' + MIG485 + '\n' + MIG488 + '\n' + MIG490
+const OWN_TRIGGER_TABLES = ['action_intents', 'tasks']
 const A = '00000000-0000-4000-8000-00000000000a'
 const B = '00000000-0000-4000-8000-00000000000b'
 const SUB_A = '00000000-0000-4000-8000-0000000005a1'
@@ -33,9 +39,16 @@ beforeAll(async () => {
     create table booking_payments(id uuid primary key default gen_random_uuid(), tenant_id uuid not null, status text not null default 'pending');
     create table invoice_payments(id uuid primary key default gen_random_uuid(), tenant_id uuid not null);
     create table invoices(id uuid primary key default gen_random_uuid(), tenant_id uuid not null, status text not null default 'draft');
+    -- 485
+    create table whatsapp_messages(id uuid primary key default gen_random_uuid(), tenant_id uuid, direction text, status text, sent_at timestamptz, created_at timestamptz default now());
+    create table email_messages(id uuid primary key default gen_random_uuid(), tenant_id uuid not null, direction text, received_at timestamptz, sent_at timestamptz, created_at timestamptz default now());
+    create table service_booking_events(id uuid primary key default gen_random_uuid(), tenant_id uuid not null, actor_kind text not null, from_status text, to_status text);
+    create table expenses(id uuid primary key default gen_random_uuid(), tenant_id uuid not null, status text default 'pending');
+    create table supplier_documents(id uuid primary key default gen_random_uuid(), tenant_id uuid not null, status text default 'draft');
   `)
-  await db.exec(MIG)
-  await db.exec(MIG) // replays cleanly
+  await db.exec(MIG478)
+  await db.exec(MIG485)
+  await db.exec(MIG485) // replays cleanly
   await db.exec(`insert into event_subscriptions(id, tenant_id, url, event_types, secret_ciphertext)
     values ('${SUB_A}', '${A}', 'https://example.test/hook', array['lead.created','quote.accepted','booking.confirmed'], 'x')`)
 }, 60_000)
@@ -52,7 +65,7 @@ const types = async () => (await events()).map(e => e.event_type)
 describe('478 triggers', () => {
   it('the tables with a trigger are exactly the catalogue\'s trigger tables', async () => {
     const { rows } = await db.query<{ t: string }>(`select distinct event_object_table as t from information_schema.triggers where trigger_name like 'events_change_%' order by 1`)
-    expect(rows.map(r => r.t)).toEqual([...TRIGGER_TABLES].sort())
+    expect(rows.map(r => r.t)).toEqual([...TRIGGER_TABLES].filter(t => !OWN_TRIGGER_TABLES.includes(t)).sort())
   })
 
   it('every trigger-sourced type is one the trigger can write, and no code type is', () => {
@@ -74,15 +87,18 @@ describe('478 triggers', () => {
     ])
   })
 
-  it('quotes: sent / accepted / rejected / expired, on both quote tables; draft and viewed are not events', async () => {
+  it('quotes: created, sent / viewed / accepted / rejected / expired, on both quote tables; draft is not a move', async () => {
     const { rows } = await db.query<{ id: string }>(`insert into b2c_quotes(tenant_id) values ('${A}') returning id`)
     const q = rows[0].id
     for (const s of ['sent', 'viewed', 'Accepted']) await db.exec(`update b2c_quotes set status = '${s}' where id = '${q}'`)
     await db.exec(`update b2c_quotes set status = 'accepted' where id = '${q}'`) // same status, different case: no event
     await db.exec(`insert into b2b_quotes(tenant_id, status) values ('${A}', 'rejected')`)
     expect((await events()).map(e => [e.event_type, e.entity_table, e.from_status, e.to_status])).toEqual([
+      ['quote.created', 'b2c_quotes', null, 'draft'],
       ['quote.sent', 'b2c_quotes', 'draft', 'sent'],
+      ['quote.viewed', 'b2c_quotes', 'sent', 'viewed'],
       ['quote.accepted', 'b2c_quotes', 'viewed', 'accepted'],
+      ['quote.created', 'b2b_quotes', null, 'rejected'],
       ['quote.rejected', 'b2b_quotes', null, 'rejected'],
     ])
   })
@@ -108,6 +124,45 @@ describe('478 triggers', () => {
       ['payment.recorded', 'booking_payments'],
       ['payment.recorded', 'invoice_payments'],
     ])
+  })
+
+  it('485 messages: in and out on both channels; old mail filed by a sync is not news', async () => {
+    await db.exec(`insert into whatsapp_messages(tenant_id, direction) values ('${A}', 'inbound'), ('${A}', 'outbound')`)
+    await db.exec(`insert into email_messages(tenant_id, direction, received_at) values ('${A}', 'inbound', now() - interval '2 hours')`)
+    await db.exec(`insert into email_messages(tenant_id, direction, received_at) values ('${A}', 'inbound', now() - interval '3 days')`)
+    await db.exec(`insert into email_messages(tenant_id, direction, sent_at) values ('${A}', 'outbound', now())`)
+    await db.exec(`update whatsapp_messages set status = 'delivered'`) // not a new message
+    expect((await events()).map(e => [e.event_type, e.entity_table])).toEqual([
+      ['message.received', 'whatsapp_messages'],
+      ['message.sent', 'whatsapp_messages'],
+      ['message.received', 'email_messages'],
+      ['message.sent', 'email_messages'],
+    ])
+  })
+
+  it('485 service lines: every change; a supplier\'s own answer and a missed deadline are named too', async () => {
+    await db.exec(`insert into service_booking_events(tenant_id, actor_kind, from_status, to_status) values
+      ('${A}', 'system', null, 'pending'),
+      ('${A}', 'operator', 'pending', 'requested'),
+      ('${A}', 'supplier', 'requested', 'accepted'),
+      ('${A}', 'operator', 'accepted', 'accepted'),
+      ('${A}', 'system', 'requested', 'expired')`)
+    expect((await events()).map(e => [e.event_type, e.from_status, e.to_status])).toEqual([
+      ['service_line.transitioned', null, 'pending'],
+      ['service_line.transitioned', 'pending', 'requested'],
+      ['service_line.transitioned', 'requested', 'accepted'],
+      ['supplier.replied', 'requested', 'accepted'],
+      ['service_line.transitioned', 'requested', 'expired'],
+      ['supplier.deadline_missed', 'requested', 'expired'],
+    ])
+  })
+
+  it('485 expenses and supplier documents: one event when made, none on later changes', async () => {
+    const { rows } = await db.query<{ id: string }>(`insert into expenses(tenant_id) values ('${A}') returning id`)
+    await db.exec(`update expenses set status = 'paid' where id = '${rows[0].id}'`)
+    await db.exec(`insert into supplier_documents(tenant_id) values ('${A}')`)
+    await db.exec(`update supplier_documents set status = 'confirmed'`)
+    expect((await events()).map(e => [e.event_type, e.to_status])).toEqual([['expense.created', 'pending'], ['document.generated', 'draft']])
   })
 
   it('invoice.paid when an invoice is paid', async () => {
@@ -160,7 +215,8 @@ describe('478 worker functions', () => {
       values ('${B}', 'https://b.test/hook', array['lead.created'], 'y')`)
     await db.exec(`insert into clients(tenant_id) values ('${A}')`)
     await db.exec(`insert into bookings(tenant_id) values ('${A}')`) // booking.created: SUB_A does not listen
-    const claimed = (await db.query<{ id: number; event_type: string }>(`select * from events_claim_unbuilt(10, 60)`)).rows
+    // UPDATE … RETURNING has no order of its own: sort by id, as the queue is.
+    const claimed = (await db.query<{ id: number; event_type: string }>(`select * from events_claim_unbuilt(10, 60) order by id`)).rows
     expect(claimed.map(r => r.event_type)).toEqual(['lead.created', 'booking.created'])
     // Leased: a second claim gets nothing.
     expect((await db.query(`select * from events_claim_unbuilt(10, 60)`)).rows).toEqual([])

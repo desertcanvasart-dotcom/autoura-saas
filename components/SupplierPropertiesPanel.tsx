@@ -14,7 +14,9 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-import { Loader2, Pencil, Plus, Ship, Building2, TrainFront, Trash2, X } from 'lucide-react'
+import { Loader2, Pencil, Plus, Ship, Building2, TrainFront, Trash2, X, MapPin } from 'lucide-react'
+import PositionPicker, { type PickedPosition } from '@/components/maps/PositionPicker'
+import { googleMapsLink } from '@/lib/maps/position'
 import CitySelect from '@/components/CitySelect'
 import { VocabSelect, VocabLabel } from '@/components/vocabulary'
 import {
@@ -47,11 +49,13 @@ type Draft = {
   contact_name: string
   contact_phone: string
   contact_email: string
+  /** Where it is (migration 495); null = not on the map. */
+  position: PickedPosition | null
 }
 
 const EMPTY = (type: PropertyType): Draft => ({
   property_type: type, name: '', city: '', category: '', accommodation_type: '',
-  contact_name: '', contact_phone: '', contact_email: '',
+  contact_name: '', contact_phone: '', contact_email: '', position: null,
 })
 
 export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: Props) {
@@ -65,6 +69,7 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
   const [draft, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [onlyMissing, setOnlyMissing] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -93,7 +98,13 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
       const res = await fetch(url, {
         method: draft.id ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(draft),
+        body: JSON.stringify({
+          ...draft,
+          position: undefined,
+          lat: draft.position?.lat ?? null,
+          lng: draft.position?.lng ?? null,
+          position_source: draft.position?.position_source ?? null,
+        }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) {
@@ -134,18 +145,28 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
       )}
 
       {properties.length > 0 && (
+        <div className="flex items-center justify-end gap-2 text-xs text-gray-600">
+          <span>{properties.filter(p => p.lat == null).length} of {properties.length} not on the map</span>
+          <label className="inline-flex items-center gap-1">
+            <input type="checkbox" checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} /> Missing only
+          </label>
+        </div>
+      )}
+
+      {properties.length > 0 && (
         <table className="w-full">
           <thead>
             <tr className="bg-gray-50">
               <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Name</th>
               <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Kind</th>
               <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">City</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Map</th>
               <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Contact</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody>
-            {properties.map(p => {
+            {properties.filter(p => !onlyMissing || p.lat == null).map(p => {
               const Icon = TYPE_ICONS[p.property_type] ?? Ship
               return (
                 <tr key={p.id} className={`border-t border-gray-100 ${p.is_active ? '' : 'opacity-50'}`}>
@@ -160,6 +181,11 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
                     )}
                   </td>
                   <td className="px-3 py-2 text-sm text-gray-600">{p.city || '—'}</td>
+                  <td className="px-3 py-2 text-sm">
+                    {p.lat != null && p.lng != null
+                      ? <a href={googleMapsLink({ lat: p.lat, lng: p.lng })} target="_blank" rel="noopener noreferrer" title="On the map: check it" className="inline-flex text-emerald-600"><MapPin className="w-4 h-4" /></a>
+                      : <span className="text-xs text-amber-700" title="Not on the map yet">Missing</span>}
+                  </td>
                   <td className="px-3 py-2 text-sm text-gray-600">
                     {p.contact_name || '—'}
                     {p.contact_phone && <span className="text-xs text-gray-400 block">{p.contact_phone}</span>}
@@ -169,6 +195,7 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
                       id: p.id, property_type: p.property_type, name: p.name,
                       city: p.city || '', category: p.category || '', accommodation_type: p.accommodation_type || '',
                       contact_name: p.contact_name || '', contact_phone: p.contact_phone || '', contact_email: p.contact_email || '',
+                      position: p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng, position_source: (p.position_source as PickedPosition['position_source']) || 'pin' } : null,
                     })} className="p-1.5 text-gray-400 hover:text-primary-600" title="Edit">
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -239,6 +266,10 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
             <div className="col-span-2">
               <label className="block text-xs font-medium text-gray-600 mb-1">Contact email</label>
               <input type="email" value={draft.contact_email} onChange={e => setDraft({ ...draft, contact_email: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-xs font-medium text-gray-600 mb-1">Where it is</label>
+              <PositionPicker value={draft.position} onChange={position => setDraft({ ...draft, position })} name={draft.name} city={draft.city} />
             </div>
           </div>
           <div className="flex justify-end gap-2">

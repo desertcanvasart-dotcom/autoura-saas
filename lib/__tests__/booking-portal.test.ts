@@ -120,25 +120,36 @@ describe('pickWritableFields', () => {
 })
 
 describe('mintOrReusePassengerLink', () => {
-  function fakeDb(existingToken: string | null) {
+  function fakeDb(existing: string | string[] | null) {
     const inserts: Record<string, unknown>[] = []
+    const rows = (existing === null ? [] : Array.isArray(existing) ? existing : [existing]).map(token => ({ token }))
+    const asked: { order?: [string, boolean]; limit?: number } = {}
     const builder = {
       select: () => builder,
       eq: () => builder,
       is: () => builder,
-      maybeSingle: async () => ({ data: existingToken ? { token: existingToken } : null }),
+      order: (col: string, o: { ascending: boolean }) => { asked.order = [col, o.ascending]; return builder },
+      limit: async (n: number) => { asked.limit = n; return { data: asked.order?.[1] === false ? [...rows].reverse().slice(0, n) : rows.slice(0, n) } },
       insert: (row: Record<string, unknown>) => {
         inserts.push(row)
         return { select: () => ({ single: async () => ({ data: { token: row.token }, error: null }) }) }
       },
     }
-    return { db: { from: () => builder }, inserts }
+    return { db: { from: () => builder }, inserts, asked }
   }
 
   it('reuses the one live link instead of minting a second', async () => {
     const { db, inserts } = fakeDb('existing-token-existing-token-abc')
     const r = await mintOrReusePassengerLink(db, { tenantId: 't', bookingId: 'b', passengerId: null, startDate: null })
     expect(r).toEqual({ token: 'existing-token-existing-token-abc', created: false })
+    expect(inserts).toHaveLength(0)
+  })
+
+  it('with two live links (a race), keeps reusing the oldest and mints no third', async () => {
+    const { db, inserts, asked } = fakeDb(['oldest-token-oldest-token-oldest1', 'second-token-second-token-second1'])
+    const r = await mintOrReusePassengerLink(db, { tenantId: 't', bookingId: 'b', passengerId: null, startDate: null })
+    expect(r).toEqual({ token: 'oldest-token-oldest-token-oldest1', created: false })
+    expect(asked).toEqual({ order: ['created_at', true], limit: 1 })
     expect(inserts).toHaveLength(0)
   })
 

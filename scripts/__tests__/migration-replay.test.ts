@@ -684,6 +684,8 @@ describe('migration replay from scratch', () => {
       reset_tenant_vocabulary: 'scopes to get_user_tenant_id(); argument is a vocabulary kind',
       member_can_write: "answers only whether auth.uid() itself is a non-viewer member of the given company (424's write policies call it)",
       is_staff_member: "answers only whether auth.uid() itself is a member-role (staff) login of the given company (457's task and follow-up policies call it)",
+      agent_reaches_task: "answers only whether the task is assigned to auth.uid() itself, or is nobody's and of a seat auth.uid() holds (490's agent task policies call it); reveals nothing about other people",
+      staff_reaches_task: "answers only whether a task is nobody's, or its assignee or seat holder is auth.uid() itself (489's staff task policies call it); reveals nothing about other people",
       publish_can_manage: "answers only whether auth.uid() itself is an owner/admin/manager of the given company (440's write policies call it)",
       publish_hostname_available: 'answers only taken/free for a hostname — public DNS information — never whose it is (440)',
       // 481: an /api/v1 agent runs as `authenticated`, so it must be able to call

@@ -956,6 +956,50 @@ ${bodyText}`
     return email.from
   }
 
+  // A reply or forward of a message in the open conversation is written
+  // under it (ComposeModal inline), not over it.
+  const composeInline = Boolean(
+    compose && compose.mode !== 'new' && compose.source && selectedEmail &&
+    compose.source.threadId === selectedEmail.threadId
+  )
+  const renderCompose = (inline: boolean) => compose && (
+        <ComposeModal
+          inline={inline}
+          key={`${compose.mode}:${compose.source?.id ?? ''}:${compose.draftMessageId ?? ''}`}
+          onClose={() => {
+            setCompose(null)
+            // A closed message is kept in Drafts: show it there.
+            if (folder === 'drafts') fetchEmails()
+            if (folder === 'scheduled') setScheduledVersion(v => v + 1)
+          }}
+          userId={user?.id || ''}
+          mode={compose.mode}
+          source={compose.source}
+          draftMessageId={compose.draftMessageId}
+          draftGmailId={compose.draftGmailId ?? null}
+          ownAddresses={connectedEmail ? [connectedEmail] : []}
+          onScheduled={at => {
+            setNotice({
+              text: `Scheduled for ${at.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
+              scheduled: true,
+            })
+            setScheduledVersion(v => v + 1)
+          }}
+          onSent={() => {
+            setCompose(null)
+            fetchEmails()
+            if (selectedEmail) void loadThread(selectedEmail)
+          }}
+          clients={clients}
+        />
+  )
+  // Opening another email closes an inline reply; it is saved to Drafts.
+  const composeThread = compose?.source?.threadId ?? null
+  useEffect(() => {
+    if (compose && compose.mode !== 'new' && composeThread && selectedEmail?.threadId !== composeThread) setCompose(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedEmail?.threadId])
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -1243,7 +1287,7 @@ ${bodyText}`
         </div>
 
         {/* Email List */}
-        <div className={`${selectedEmail ? 'w-2/5' : 'flex-1'} bg-white border-r border-gray-200 overflow-y-auto`}>
+        <div className={`${selectedEmail ? 'w-80 xl:w-96 flex-shrink-0' : 'flex-1'} bg-white border-r border-gray-200 overflow-y-auto`}>
           {folder === 'scheduled' ? (
             <ScheduledList
               userId={user!.id}
@@ -1645,6 +1689,7 @@ ${bodyText}`
                 onPrint={m => printThread([m])}
                 onUnsubscribe={unsubscribe}
               />
+              {composeInline && renderCompose(true)}
             </div>
           </div>
         )}
@@ -1788,37 +1833,9 @@ ${bodyText}`
   </div>
 )}
 
-{/* Compose Modal */}
-{compose && (
-        <ComposeModal
-          key={`${compose.mode}:${compose.source?.id ?? ''}:${compose.draftMessageId ?? ''}`}
-          onClose={() => {
-            setCompose(null)
-            // A closed message is kept in Drafts: show it there.
-            if (folder === 'drafts') fetchEmails()
-            if (folder === 'scheduled') setScheduledVersion(v => v + 1)
-          }}
-          userId={user?.id || ''}
-          mode={compose.mode}
-          source={compose.source}
-          draftMessageId={compose.draftMessageId}
-          draftGmailId={compose.draftGmailId ?? null}
-          ownAddresses={connectedEmail ? [connectedEmail] : []}
-          onScheduled={at => {
-            setNotice({
-              text: `Scheduled for ${at.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
-              scheduled: true,
-            })
-            setScheduledVersion(v => v + 1)
-          }}
-          onSent={() => {
-            setCompose(null)
-            fetchEmails()
-            if (selectedEmail) void loadThread(selectedEmail)
-          }}
-          clients={clients}
-        />
-      )}
+{/* Compose: a new message or a reopened draft opens over the page; a
+    reply or forward in the open conversation is written below it. */}
+{compose && !composeInline && renderCompose(false)}
 
       {rulesPanel && (
         <RulesPanel
