@@ -158,7 +158,10 @@ export default function PublishEmbedPage() {
           <p className="text-sm text-gray-600">A key is in use (starts <span className="font-mono">{feed.prefix}…</span>{feed.createdAt ? `, made ${new Date(feed.createdAt).toLocaleDateString()}` : ''}).</p>
         ) : null}
         {settings.rendererUrl && (
-          <Snippet label="Example" help="Your tours, in English" code={`curl -H "Authorization: Bearer <your key>" "${typeof window !== 'undefined' ? window.location.origin : ''}/api/publish/feed/v1/tours?lang=en"`} />
+          <Snippet label="Example" help="Your tours, in English — prices are each tour’s public price for an English-speaking guide; ?lang=es gives the Spanish-speaking guide’s" code={`curl -H "Authorization: Bearer <your key>" "${typeof window !== 'undefined' ? window.location.origin : ''}/api/publish/feed/v1/tours?lang=en"`} />
+        )}
+        {settings.rendererUrl && (
+          <Snippet label="Peak dates" help="Your Seasonal Premiums: on a date inside one, each per-person price goes up by its %" code={`curl -H "Authorization: Bearer <your key>" "${typeof window !== 'undefined' ? window.location.origin : ''}/api/publish/feed/v1/seasons?date=2026-12-31"`} />
         )}
         {canManage && (
           <button type="button" onClick={makeFeedKey} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-md border border-gray-300">

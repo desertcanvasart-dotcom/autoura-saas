@@ -17,7 +17,7 @@
 // loadTourFacts() gathers its inputs.
 
 import type { TourFacts } from './contract'
-import { fromPriceOf, readSavedRate, runEngine, type SavedRate, type TierResults } from './public-rate'
+import { fromPriceOf, rateForLanguage, runEngine, type SavedRate, type TierResults } from './public-rate'
 
 export type { TierResults }
 import { readDayMeals, type DayMeals } from '@/lib/tours/day-meals'
@@ -94,7 +94,8 @@ export interface FactsInput {
   /** The engine's answer (both bases) — for what a tier includes, never for the price. */
   eu: TierResults
   other: TierResults
-  /** The approved public rate, if any (publish_pages.public_rate). */
+  /** The approved public rate for THIS page language's guide, if any
+   *  (publish_pages.public_rates[language]) — never another language's. */
   publicRate: SavedRate | null
   /** The page's questions and answers by language (publish_pages.faq). */
   faq?: unknown
@@ -167,6 +168,9 @@ function faqOf(v: unknown, language: string): Array<{ question: string; answer: 
   })
 }
 
+const noRateReason = (guide: string) =>
+  `The tour has no public price for ${/^[AEIOU]/.test(guide) ? 'an' : 'a'} ${guide}-speaking guide yet — review the price and publish it.`
+
 // ---------- assembly ----------
 
 export function assembleTourFacts(input: FactsInput): TourFacts {
@@ -198,11 +202,12 @@ export function assembleTourFacts(input: FactsInput): TourFacts {
         status: 'available',
         currency: rate.currency,
         tierLabel: input.tierLabels.get(rate.tier) ?? rate.tier,
+        guideLanguage: input.language,
         fromPrice: fromPriceOf(rate.bands),
         bands: rate.bands.map(b => ({ ...b })),
         indicative: indicative(input),
       }
-    : { status: 'on_request', currency: input.currency, tierLabel: null, fromPrice: null, bands: [], indicative: [] }
+    : { status: 'on_request', currency: input.currency, tierLabel: null, guideLanguage: input.language, fromPrice: null, bands: [], indicative: [] }
 
   // The rate's tier; before one is approved, the cheapest complete one.
   let cheapest: { tier: string; perPerson: number } | null = null
@@ -253,7 +258,7 @@ export function assembleTourFacts(input: FactsInput): TourFacts {
   const reasons: string[] = []
   if (days.length === 0) reasons.push('The tour has no days.')
   if (inclusions.length === 0) reasons.push('The tour lists nothing it includes.')
-  if (price.status !== 'available') reasons.push(input.publicRate ? 'The public price was approved in another currency — review it and publish it again.' : 'The tour has no public price yet — review the price and publish it.')
+  if (price.status !== 'available') reasons.push(input.publicRate ? 'The public price was approved in another currency — review it and publish it again.' : noRateReason(languageNames([input.language], 'en')[0] ?? input.language))
   if (t.is_active === false) reasons.push('The tour is switched off.')
 
   return {
@@ -297,6 +302,16 @@ type Db = {
 
 const TEMPLATE_COLUMNS = 'id, tenant_id, duration_days, duration_nights, image_url, gallery_urls, itinerary, main_attractions, highlights, inclusions, exclusions, departure_days, is_active, cancellation_policy_id, duration_hours, tour_type, pickup_required, transportation_city, meeting_point, guide_languages'
 
+/** The language's most recently approved rate across the tour's pages (a tour may be on more than one site). */
+function latestRate(pages: Array<{ public_rates: unknown }>, language: string): SavedRate | null {
+  let best: (SavedRate & { approvedAt: string | null }) | null = null
+  for (const p of pages) {
+    const r = rateForLanguage(p.public_rates, language)
+    if (r && (!best || (r.approvedAt ?? '') > (best.approvedAt ?? ''))) best = r
+  }
+  return best ? { tier: best.tier, currency: best.currency, bands: best.bands } : null
+}
+
 /**
  * Everything assembleTourFacts needs, read for one tour. Throws when a read
  * fails: a page built on a half-read tour would state less than is true, so
@@ -325,14 +340,15 @@ export async function loadTourFacts(db: Db, input: {
     db.from('tour_departures').select('start_date, end_date, status, max_pax, booked_pax')
       .eq('template_id', input.templateId).eq('tenant_id', input.tenantId).gte('start_date', today.toISOString().slice(0, 10)),
     db.from('cancellation_policies').select('id, is_default, tiers, wording').eq('tenant_id', input.tenantId),
-    db.from('publish_pages').select('public_rate, faq').eq('tenant_id', input.tenantId).eq('tour_template_id', input.templateId)
-      .order('public_rate_approved_at', { ascending: false, nullsFirst: false }).limit(1).maybeSingle(),
+    db.from('publish_pages').select('public_rates, faq, updated_at').eq('tenant_id', input.tenantId).eq('tour_template_id', input.templateId)
+      .order('updated_at', { ascending: false }).limit(10),
   ])
   check('the variations', variations.error)
   check('the departures', departures.error)
   check('the cancellation policies', policyRows.error)
   check('the tour page', page.error)
 
+  const pages = (page.data ?? []) as Array<{ public_rates: unknown; faq: unknown }>
   const policies = (policyRows.data ?? []) as Array<PolicyRow & { id: string; is_default: boolean }>
   const policy = policies.find(p => p.id === template.cancellation_policy_id) ?? policies.find(p => p.is_default) ?? null
 
@@ -366,8 +382,8 @@ export async function loadTourFacts(db: Db, input: {
     tourTypeLabels,
     eu,
     other,
-    publicRate: readSavedRate(page.data?.public_rate),
-    faq: page.data?.faq,
+    publicRate: latestRate(pages, input.language),
+    faq: pages[0]?.faq,
     indicativeCurrencies: wanted,
     fx,
     today,

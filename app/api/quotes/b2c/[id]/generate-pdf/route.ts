@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loadDocumentIdentity } from '@/lib/document-identity'
-import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server';
+import { createAdminClient, createAuthenticatedClient, requireAuth } from '@/lib/supabase-server';
 import { renderToBuffer } from '@react-pdf/renderer';
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF';
+import { loadPdfStory } from '@/lib/trip-page/pdf-story';
 import React from 'react';
 import type { Json, Tables } from '@/types/database.types';
 import { gateRole } from '@/lib/api-role-gate'
@@ -126,7 +127,11 @@ export async function POST(
 
     // Generate PDF using React PDF renderer
     const pdfBuffer = await renderToBuffer(
-      React.createElement(B2CQuotePDF, { quote: toPdfQuote(quote), company: await loadDocumentIdentity(tenantId) }) as any
+      React.createElement(B2CQuotePDF, {
+        quote: toPdfQuote(quote),
+        company: await loadDocumentIdentity(tenantId),
+        story: await loadPdfStory(createAdminClient() as never, tenantId, quote as Record<string, unknown>),
+      }) as any
     );
 
     // Generate storage path
@@ -249,7 +254,11 @@ export async function GET(
 
     // Generate PDF using React PDF renderer
     const pdfBuffer = await renderToBuffer(
-      React.createElement(B2CQuotePDF, { quote: toPdfQuote(quote), company: await loadDocumentIdentity(tenantId) }) as any
+      React.createElement(B2CQuotePDF, {
+        quote: toPdfQuote(quote),
+        company: await loadDocumentIdentity(tenantId),
+        story: await loadPdfStory(createAdminClient() as never, tenantId, quote as Record<string, unknown>),
+      }) as any
     );
 
     // Return PDF as downloadable file

@@ -1,3 +1,6 @@
+import { extFor } from '@/lib/whatsapp/attachments'
+import { keepTwilioMedia } from '@/lib/whatsapp/keep-inbound-media'
+import { uploadWhatsAppMedia } from '@/lib/whatsapp/voice-note-storage'
 import { inboundAiAllowed } from '@/lib/ai-guard'
 import { maskPhone } from '@/lib/log-mask'
 // ============================================
@@ -28,11 +31,13 @@ import {
   type MetaStatusUpdate
 } from '@/lib/whatsapp-cloud-api'
 import { generateDraftReplies } from '@/lib/copilot-suggest'
+import { transcribeMessage, transcriptionEnabled, VOICE_ROW_COLS, type VoiceRow } from '@/lib/whatsapp/transcribe'
 import { whatsappModel } from '@/lib/ai/models'
 import { notifyTeam, bellSnippet } from '@/lib/notifications'
 import { pickInboundClient, type InboundClientMatch } from '@/lib/whatsapp-inbound-client'
 import { toConversationPhone, conversationPhoneKeys } from '@/lib/whatsapp-phone'
 import { tenantForWhatsAppNumber } from '@/lib/whatsapp-tenant'
+import { inboundIsBlocked } from '@/lib/whatsapp-blocked'
 import { matchWaRef } from '@/lib/publish/enquiries'
 import { previousStatusesFor, type WhatsAppMessageStatus } from '@/lib/whatsapp-status'
 
@@ -125,8 +130,24 @@ async function handleTwilioWebhook(request: NextRequest, rawBody: string) {
       // Twilio hosts this one itself; we never copied it into our bucket.
       mediaUrl: params['MediaUrl0'] || null,
       mediaStoragePath: null,
-      mediaType: params['MediaContentType0'] || null
+      mediaType: params['MediaContentType0'] || null,
+      // Twilio gives no file name for an inbound document.
+      mediaFilename: null
     })
+
+    // Keep our own copy of the file (lib/whatsapp/keep-inbound-media): fire
+    // and forget, so Twilio gets its answer at once. The Twilio link stays on
+    // the row as the fallback until the copy lands.
+    if (params['MediaUrl0'] && params['MessageSid']) {
+      const svc = getServiceClient()
+      if (svc) {
+        void keepTwilioMedia(svc as never, {
+          message_sid: params['MessageSid'],
+          media_url: params['MediaUrl0'],
+          media_type: params['MediaContentType0'] || null,
+        }).then(r => { if (!r.ok) console.warn('⚠️ WhatsApp media not copied:', r.reason) })
+      }
+    }
 
     // Respond to Twilio with 200 OK
     return twimlResponse(200)
@@ -194,7 +215,8 @@ async function handleMetaWebhook(request: NextRequest, rawBody: string) {
         // URL to keep, and Meta's own download link expires in ~5 minutes.
         mediaUrl: null,
         mediaStoragePath,
-        mediaType: msg.mediaType || null
+        mediaType: msg.mediaType || null,
+        mediaFilename: msg.mediaFilename ?? null
       })
     }
 
@@ -260,16 +282,6 @@ async function applyMetaStatuses(statuses: MetaStatusUpdate[]) {
 
 const MEDIA_BUCKET = 'whatsapp-media'
 
-const EXTENSION_BY_MIME: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'application/pdf': 'pdf',
-  'audio/ogg': 'ogg',
-  'audio/mpeg': 'mp3',
-  'video/mp4': 'mp4'
-}
-
 let _serviceClient: ReturnType<typeof createServiceClient> | null = null
 
 function getServiceClient() {
@@ -297,24 +309,16 @@ async function persistInboundMedia(
     const admin = getServiceClient()
     if (!admin) return null
 
-    const ext = EXTENSION_BY_MIME[media.contentType] || EXTENSION_BY_MIME[mimeType || ''] || 'bin'
+    // "audio/ogg; codecs=opus" is how Meta labels a voice note: the parameters
+    // are dropped before the lookup, or it was stored as .bin.
+    // The shared type list (lib/whatsapp/attachments): Word, Excel, CSV and
+    // the rest keep their real extension instead of being stored as .bin.
+    const ext = extFor(media.contentType) !== 'bin' ? extFor(media.contentType) : extFor(mimeType)
     const safeSid = messageSid.replace(/[^a-zA-Z0-9_-]/g, '_')
     const filePath = `inbound/${safeSid}.${ext}`
 
-    let upload = await admin.storage
-      .from(MEDIA_BUCKET)
-      .upload(filePath, media.buffer, { contentType: media.contentType, upsert: true })
-    if (upload.error && /bucket.*not.*found/i.test(upload.error.message)) {
-      // PRIVATE. This holds whatever a customer sent into a WhatsApp thread —
-      // a passport page, a payment receipt. A public bucket would serve every
-      // one of them to anyone holding the URL, and the path carries no tenant
-      // prefix to scope even a guess. Reads go through
-      // GET /api/whatsapp/media/[id], which re-checks permission and signs.
-      await admin.storage.createBucket(MEDIA_BUCKET, { public: false })
-      upload = await admin.storage
-        .from(MEDIA_BUCKET)
-        .upload(filePath, media.buffer, { contentType: media.contentType, upsert: true })
-    }
+    // Creates the PRIVATE bucket on first use (lib/whatsapp/voice-note-storage).
+    const upload = await uploadWhatsAppMedia(admin as never, filePath, media.buffer, { contentType: media.contentType, upsert: true })
     if (upload.error) {
       console.error('❌ Error storing inbound WhatsApp media:', upload.error)
       return null
@@ -344,6 +348,8 @@ interface InboundWhatsAppMessage {
    *  ourselves (Meta hands us an id whose URL expires in ~5 minutes). */
   mediaStoragePath: string | null
   mediaType: string | null
+  /** A document's own file name (Meta gives one; Twilio does not). */
+  mediaFilename: string | null
   /** The sender's WhatsApp profile name (Twilio ProfileName, Meta contacts[].profile.name); null when absent. */
   senderName: string | null
 }
@@ -401,6 +407,7 @@ async function processInboundWhatsAppMessage({
   mediaUrl,
   mediaStoragePath,
   mediaType,
+  mediaFilename,
   senderName
 }: InboundWhatsAppMessage) {
   // The service connection. The provider calls with no user session, and the
@@ -467,6 +474,36 @@ async function processInboundWhatsAppMessage({
     clientId = existingClient.id
     clientName = existingClient.full_name
     clientTenantId = existingClient.tenant_id
+  }
+
+  // ============================================
+  // STEP 1c: A number this company blocked (migration 465)
+  // ============================================
+  // The company the message would be filed under — its own number, else the
+  // conversation's, else the client's — decides. Blocked: nothing is stored
+  // (no conversation, message, bell, CRM lead or AI reply); the block row
+  // only counts it. Checked before anything is created below.
+  const receivingTenantId = ownerTenantId ?? existingConversation?.tenant_id ?? existingClient?.tenant_id ?? null
+  if (receivingTenantId) {
+    let blocked = false
+    try {
+      blocked = await inboundIsBlocked(supabase as never, receivingTenantId, phoneNumber)
+    } catch (error) {
+      storeFailed('blocked-number check', error as Error)
+    }
+    if (blocked) {
+      console.log(`🚫 WhatsApp from a blocked number ${maskPhone(phoneNumber)} — ignored`)
+      // Meta's media was already copied into our bucket; a blocked sender's
+      // file is not kept either. Best-effort.
+      if (mediaStoragePath) {
+        try {
+          await getServiceClient()?.storage.from(MEDIA_BUCKET).remove([mediaStoragePath])
+        } catch (e) {
+          console.error('Blocked sender media not removed:', (e as Error).message)
+        }
+      }
+      return
+    }
   }
 
   // A first message to a company's own number: the sender becomes its
@@ -558,6 +595,7 @@ async function processInboundWhatsAppMessage({
         media_url: mediaUrl,
         media_storage_path: mediaStoragePath,
         media_type: mediaType,
+        media_filename: mediaFilename,
         status: 'delivered',
         sent_at: new Date().toISOString()
       })
@@ -765,7 +803,10 @@ async function processInboundWhatsAppMessage({
   // Respond to the provider first, then run suggest-reply post-response so
   // the webhook doesn't block. Drafts go into communication_drafts with
   // status='pending' — NOT auto-sent. Gated by copilot_pregenerate_enabled.
-  if (tenantId && conversationId && body) {
+  // `deferred`: already running after the response (the voice-note path),
+  // so generate now instead of scheduling another after().
+  const pregenerateDrafts = async (deferred = false) => {
+    if (!tenantId || !conversationId) return
     try {
       const { data: features } = await supabase
         .from('tenant_features')
@@ -774,7 +815,7 @@ async function processInboundWhatsAppMessage({
         .single()
 
       if (features?.copilot_pregenerate_enabled) {
-        after(async () => {
+        const run = async () => {
           if (!(await inboundAiAllowed(tenantId, `wa:${conversationId}`))) return
           try {
             await generateDraftReplies({
@@ -789,11 +830,37 @@ async function processInboundWhatsAppMessage({
           } catch (err: any) {
             console.error('Pre-generation (whatsapp) failed:', err?.message || err)
           }
-        })
+        }
+        if (deferred) await run()
+        else after(run)
       }
     } catch (flagErr) {
       console.error('Pregenerate flag check failed:', flagErr)
     }
+  }
+  if (body) await pregenerateDrafts()
+
+  // ============================================
+  // STEP 6: A voice note becomes text (2026-11-07)
+  // ============================================
+  // After the reply to the provider: transcribe it (lib/whatsapp/transcribe,
+  // the agency's OpenAI key) and save the words on the message, where the
+  // inbox, the copilot and summaries read them. A voice note has no typed
+  // text, so the copilot drafts (above) wait for its transcript.
+  if (tenantId && conversationId && !msgError && (mediaType || '').startsWith('audio/') && transcriptionEnabled()) {
+    after(async () => {
+      const admin = getServiceClient()
+      if (!admin) return
+      const { data: row } = await admin
+        .from('whatsapp_messages')
+        .select(VOICE_ROW_COLS)
+        .eq('tenant_id', tenantId)
+        .eq('message_sid', messageSid)
+        .maybeSingle()
+      if (!row) return
+      const out = await transcribeMessage(admin as never, row as VoiceRow)
+      if (!body && out.ok && out.transcript.status === 'done' && out.transcript.text) await pregenerateDrafts(true)
+    })
   }
 }
 

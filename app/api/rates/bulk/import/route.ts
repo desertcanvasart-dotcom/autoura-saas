@@ -5,16 +5,19 @@ import { RATE_TABLE_CONFIGS, validateImportData, isExampleRow, importRowKey, par
 import type { ImportResult } from '@/lib/bulk-rate-service'
 import Papa from 'papaparse'
 import { detectPeriodsCsv, parsePeriodsCsv, PERIODS_CSV_TABLES, keepStoredPeriods } from '@/lib/rates/periods-csv'
+import { cruiseImportWarnings } from '@/lib/rates/cruise-import-checks'
 import { usesOneSheet, detectOneSheet, parseOneSheet, oneSheetEntity } from '@/lib/rates/rate-sheet'
 import { parseSailingDaysCell } from '@/lib/rates/cruise-sailing'
 import { parseTiersCell } from '@/lib/rates/activity-tiers'
-import { sanitizeSeasons, legacyColumnMirror, type RateSeason } from '@/lib/rates/rate-seasons'
+import { sanitizeSeasons, legacyColumnMirror, type RateSeason, maxRatePeriods } from '@/lib/rates/rate-seasons'
 import { loadVocabulary } from '@/lib/vocabulary-server'
+import { loadCityZones } from '@/lib/rates/hotel-zone'
+import { resolveCardSights, resolveZoneChoice } from '@/lib/rates/city-zones'
 import { resolveRecordKeys, resolveVocabularyKey, vocabularyColumnsFor, type VocabularyKind, type VocabularyItem } from '@/lib/vocabulary'
 import { resolveRateProperty } from '@/lib/suppliers/resolve-property'
 import { linkRowsBySupplierName, supplierNameGapMessage } from '@/lib/rates/link-supplier-by-name'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
-import { clearPreferredSiblings, describeScope, isPreferredTable, PREFERRED_SCOPES } from '@/lib/rates/preferred'
+import { clearPreferredSiblings, describeScope, isPreferredTable, rowsShareStar } from '@/lib/rates/preferred'
 
 export async function POST(request: NextRequest) {
   try {
@@ -56,7 +59,7 @@ export async function POST(request: NextRequest) {
     // creates a property (it has no city or tier to create one with).
     const periodsTarget = PERIODS_CSV_TABLES[table]
     if (periodsTarget && detectPeriodsCsv(parsed.meta.fields ?? [])) {
-      const sheet = parsePeriodsCsv(rows)
+      const sheet = parsePeriodsCsv(rows, maxRatePeriods(periodsTarget.entity))
       const validRows = sheet.totalRows - sheet.errors.length
       if (dryRun) {
         return NextResponse.json({
@@ -181,12 +184,59 @@ export async function POST(request: NextRequest) {
     const vocab: Partial<Record<VocabularyKind, VocabularyItem[]>> = {}
     for (const kind of new Set(Object.values(vocabColumns))) vocab[kind] = await loadVocabulary(supabase, kind)
     const vocabErrors: Array<{ row: number; column: string; message: string }> = []
+    // A hotel's Zone cell is one of its city's zones (migration 470), by name
+    // or key. Blank stays blank (the city's default) so an older sheet still
+    // imports; the hotel list's "No area yet" filter shows what is left.
+    const hotelZones = (config.tableName === 'accommodation_rates' || config.tableName === 'transportation_rates') && config.columns.some(c => c.name === 'zone')
+      ? await loadCityZones(supabase, tenant_id!)
+      : null
+    // A transport card's Sights Covered (migration 471): fee-sheet names.
+    let feeNames: string[] | null = null
+    if (config.tableName === 'transportation_rates') {
+      const { data: fees } = await supabase.from('entrance_fees').select('attraction_name').eq('tenant_id', tenant_id!)
+      feeNames = (fees ?? []).map(f => f.attraction_name)
+    }
     const resolvedRows = importRows.map((row, i) => {
       // The sample's example row is skipped below; its words ("standard",
       // "bb") must not refuse the file for an agency that renamed them.
       if (isExampleRow(row[config.uniqueKey[0]])) return row
       const { record, errors } = resolveRecordKeys(row, vocab, vocabColumns)
       for (const message of errors) vocabErrors.push({ row: lineOf(i), column: message.split(':')[0], message })
+      if (hotelZones && 'zone' in record) {
+        const choice = resolveZoneChoice(hotelZones, record.city, record.zone, { allowAny: config.tableName === 'transportation_rates' })
+        if (choice.ok) record.zone = choice.zone ?? ''
+        else vocabErrors.push({ row: lineOf(i), column: 'zone', message: `zone: ${choice.error}` })
+      }
+      if (feeNames && typeof record.covers_sights === 'string' && record.covers_sights.trim()) {
+        const sights = resolveCardSights(record.covers_sights, feeNames)
+        if (sights.ok) record.covers_sights = sights.sights.join(';')
+        else vocabErrors.push({ row: lineOf(i), column: 'covers_sights', message: `covers_sights: ${sights.error}` })
+      }
+      // A guide price's further languages (463): each word in the cell is a
+      // guide_language, resolved like the Language column; none is guessed.
+      if (config.tableName === 'guide_rates' && typeof record.other_languages === 'string' && record.other_languages.trim()) {
+        const items = vocab.guide_language ?? []
+        const keys: string[] = []
+        for (const word of record.other_languages.split(/[;|]/).map((x: string) => x.trim()).filter(Boolean)) {
+          const key = items.length ? resolveVocabularyKey(items, word) : word
+          if (key) keys.push(key)
+          else vocabErrors.push({ row: lineOf(i), column: 'other_languages', message: `other_languages: "${word}" is not in your guide language list (Settings → Your vocabulary)` })
+        }
+        record.other_languages = keys.join(';')
+      }
+      // A meal price's further meals (467): each word is a meal type,
+      // resolved like the Meal Type column; none is guessed.
+      if (config.tableName === 'meal_rates' && typeof record.other_meal_types === 'string' && record.other_meal_types.trim()) {
+        const items = vocab.meal_type ?? []
+        const keys: string[] = []
+        for (const word of record.other_meal_types.split(/[;|]/).map((x: string) => x.trim()).filter(Boolean)) {
+          const key = items.length ? resolveVocabularyKey(items, word) : word
+          if (key) keys.push(key)
+          else vocabErrors.push({ row: lineOf(i), column: 'other_meal_types', message: `other_meal_types: "${word}" is not in your meal type list (Settings → Your vocabulary)` })
+        }
+        if (keys.length && !String(record.meal_type ?? '').trim()) vocabErrors.push({ row: lineOf(i), column: 'other_meal_types', message: 'other_meal_types: give the first meal in Meal Type' })
+        record.other_meal_types = keys.join(';')
+      }
       return record as Record<string, string>
     })
     if (vocabErrors.length > 0) {
@@ -194,7 +244,9 @@ export async function POST(request: NextRequest) {
       if (dryRun) return NextResponse.json({ success: true, dryRun: true, ...merged })
       return NextResponse.json({ success: false, error: `${merged.invalidRows} rows have errors`, ...merged })
     }
-    if (dryRun) return NextResponse.json({ success: true, dryRun: true, ...preview })
+    // Valid, but probably not what was meant — said before anything is written.
+    const warnings = config.tableName === 'nile_cruises' ? cruiseImportWarnings(importRows) : []
+    if (dryRun) return NextResponse.json({ success: true, dryRun: true, ...preview, warnings })
     if (preview.invalidRows > 0) return NextResponse.json({ success: false, error: `${preview.invalidRows} rows have errors`, ...preview })
 
     // The config's tableName is dynamic; the typed client cannot narrow it.
@@ -253,6 +305,25 @@ export async function POST(request: NextRequest) {
         const res = parseTiersCell(record.tiers)
         if ('tiers' in res) record.tiers = res.tiers
         else delete record.tiers
+      }
+
+      // A transport card's sights (471): the cell's list.
+      if (config.tableName === 'transportation_rates' && typeof record.covers_sights === 'string') {
+        record.covers_sights = record.covers_sights.split(/[;|]/).map((x: string) => x.trim()).filter(Boolean)
+      }
+
+      // A guide price's further cities / languages (463): the cell's list.
+      for (const listColumn of ['other_cities', 'other_languages'] as const) {
+        if (config.tableName === 'guide_rates' && typeof record[listColumn] === 'string') {
+          record[listColumn] = record[listColumn].split(/[;|]/).map((x: string) => x.trim()).filter(Boolean)
+        }
+      }
+
+      // A meal price's further meals (467): the cell's list, without the
+      // first meal said again.
+      if (config.tableName === 'meal_rates' && typeof record.other_meal_types === 'string') {
+        const first = String(record.meal_type ?? '').trim().toLowerCase()
+        record.other_meal_types = [...new Set(record.other_meal_types.split(/[;|]/).map((x: string) => x.trim()).filter((x: string) => x && x.toLowerCase() !== first))]
       }
 
       // A meal's dietary options: the cell's list, stored as the form stores it.
@@ -558,13 +629,12 @@ export async function POST(request: NextRequest) {
     // imported without the star and named.
     if (isPreferredTable(config.tableName)) {
       const table = config.tableName
-      const scopeCols = PREFERRED_SCOPES[table].columns
-      const scopeOf = (r: Record<string, unknown>) => scopeCols.map(c => String(r[c] ?? '').trim().toLowerCase()).join('\u0000')
-      const claimed = new Set<string>()
+      // Same slot = the toggle's own rule (a meal price's meals, a cruise's
+      // route, length and weekdays — lib/rates/preferred.ts rowsShareStar).
+      const claimed: Array<Record<string, unknown>> = []
       for (const r of partition.rows) {
         if (r.is_preferred !== true) continue
-        const scope = scopeOf(r)
-        if (claimed.has(scope)) {
+        if (claimed.some(c => rowsShareStar(table, c, r))) {
           r.is_preferred = false
           importErrors.push({
             row: uniqueKey.map(c => `${c}=${String(r[c] ?? '')}`).join(', '),
@@ -573,7 +643,7 @@ export async function POST(request: NextRequest) {
           })
           continue
         }
-        claimed.add(scope)
+        claimed.push(r)
         const stored = matchesOfRow(r)
         const ownId = stored?.length === 1 ? String(stored[0].id) : '00000000-0000-0000-0000-000000000000'
         const cleared = await clearPreferredSiblings(supabase, table, tenant_id, r, ownId)

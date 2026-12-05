@@ -22,6 +22,31 @@ export function getPlaceholders(text: string): string[] {
 }
 
 /**
+ * A template body ready for the HTML email editor. The starter templates
+ * (lib/templates/starter-customer-templates.ts) are plain text with line
+ * breaks; pasted into the editor as they were, every break vanished and the
+ * email arrived as one paragraph. Plain text becomes paragraphs (escaped);
+ * a body that is already HTML is left as it is. Placeholders survive both.
+ */
+export function templateBodyHtml(content: string): string {
+  const text = String(content ?? '')
+  if (/<(p|div|br|table|ul|ol|h[1-6]|span|a|strong|b|em|i)\b[^>]*>/i.test(text)) return text
+  return text
+    .replace(/\r\n/g, '\n')
+    .trim()
+    .split(/\n{2,}/)
+    .map(p => p.trim())
+    .filter(Boolean)
+    .map(p => `<p>${escapeHtml(p).replace(/\n/g, '<br/>')}</p>`)
+    .join('')
+}
+
+/** The {{placeholders}} still in a text — what nobody filled in. */
+export function unfilledPlaceholders(...texts: Array<string | null | undefined>): string[] {
+  return getPlaceholders(texts.filter(Boolean).join(' '))
+}
+
+/**
  * Replace all {{placeholder}} with actual values.
  *
  * `escape: true` HTML-escapes each value — for an HTML body. Values are

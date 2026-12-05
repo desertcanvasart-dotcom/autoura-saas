@@ -45,6 +45,7 @@
 
 export type DayCsvKind = 'text' | 'int' | 'bool' | 'list'
 
+import { zoneKeyFromLabel } from '@/lib/rates/city-zones'
 import { readDayMeals } from '@/lib/tours/day-meals'
 import { namesSeveralPlaces, severalPlacesReason } from '@/lib/tours/day-city'
 import { sightseeingStatement, SIGHTSEEING_NOT_STATED } from '@/lib/tours/day-sightseeing'
@@ -95,6 +96,10 @@ export const DAY_CSV_COLUMNS: readonly DayCsvColumn[] = [
   // The day's own transport list (lib/pricing/transport-lines): blank = the
   // rules decide; "none" = no transport; else "day_tour@Luxor; intercity_dropoff:Luxor>Aswan".
   { name: 'transport_lines', label: 'Transport Lines' },
+  // The day's pickup area when it has no hotel there to say it — a cruise
+  // day (docs/transport-zones/PLAN.md D9). A zone of the day's city
+  // (Settings → Zones), by name or key; blank = from the hotel.
+  { name: 'pickup_zone', label: 'Pickup Zone' },
   { name: 'road_transfers', label: 'Road Transfers', allowed: YES_NO },
   { name: 'cruise_embark', label: 'Cruise Boarding Assist', allowed: YES_NO },
   { name: 'cruise_disembark', label: 'Cruise Leaving Assist', allowed: YES_NO },
@@ -108,7 +113,9 @@ export const DAY_CSV_COLUMNS: readonly DayCsvColumn[] = [
   // exports as "false" and a blank imports as false, so without this column a
   // round trip turned a day nobody had described into a day that "says" it has
   // no guide — and the gap the engine records for it quietly disappeared.
-  { name: 'sightseeing', label: 'Sightseeing', allowed: ['none'] },
+  // 'guide_only' = a car & guide day: guided, no fixed route, entrance fees
+  // not included (operator, 2026-11-16).
+  { name: 'sightseeing', label: 'Sightseeing', allowed: ['none', 'guide_only'] },
   // A transfer to somewhere else in town that is not sightseeing: the sound &
   // light show, the market, an evening out (operator, 2026-09-18).
   { name: 'city_transfer', label: 'Local Transfer', kind: 'bool' },
@@ -165,6 +172,7 @@ export function serializeDaysCsv(
         leg_assist_from: yesNo(sanitizeLegAssist(d.leg_assist)?.from),
         leg_assist_to: yesNo(sanitizeLegAssist(d.leg_assist)?.to),
         transport_lines: transportLinesToCell(sanitizeTransportLines(d.transport_lines)),
+        pickup_zone: typeof d.pickup_zone === 'string' ? d.pickup_zone : '',
         road_transfers: yesNo(typeof d.road_transfers === 'boolean' ? d.road_transfers : undefined),
         cruise_embark: yesNo(typeof services.cruise_embark === 'boolean' ? services.cruise_embark : undefined),
         cruise_disembark: yesNo(typeof services.cruise_disembark === 'boolean' ? services.cruise_disembark : undefined),
@@ -177,7 +185,7 @@ export function serializeDaysCsv(
         // block written without a guide (an arrival, a departure). Blank for a
         // day with attractions or a guide (they say it themselves), and blank
         // for a day that says nothing: a re-import must not invent the answer.
-        sightseeing: sightseeingStatement(d) === 'none' ? 'none' : '',
+        sightseeing: d.sightseeing === 'guide_only' ? 'guide_only' : sightseeingStatement(d) === 'none' ? 'none' : '',
         city_transfer: !!d.city_transfer,
         day_trip_from: typeof d.day_trip_from === 'string' ? d.day_trip_from : '',
         sightseeing_length: d.sightseeing_length ?? '',
@@ -371,12 +379,16 @@ export function parseDaysCsv(
     // other thing a day's price hangs on. Only for a sheet that HAS the column:
     // an older file imports exactly as it did.
     const namesAttractions = Array.isArray(rec.attractions) && rec.attractions.length > 0
+    if (rec.sightseeing === 'guide_only' && namesAttractions) {
+      refuse(`"${code}" day ${day}: Sightseeing says "guide_only" (car & guide, no entrance fees) but the day lists attractions — clear one`)
+      return
+    }
     if (rec.sightseeing === 'none' && (namesAttractions || rec.guide_required === true)) {
       refuse(`"${code}" day ${day}: Sightseeing says "none" but the day ${namesAttractions ? 'lists attractions' : 'asks for a guide'} — it cannot be both`)
       return
     }
     // (A day in the air has said everything: nothing on it is sold.)
-    if (hasSightseeingColumn && rec.accommodation_type !== 'in_the_air' && !namesAttractions && rec.guide_required !== true && rec.sightseeing !== 'none') {
+    if (hasSightseeingColumn && rec.accommodation_type !== 'in_the_air' && !namesAttractions && rec.guide_required !== true && rec.sightseeing !== 'none' && rec.sightseeing !== 'guide_only') {
       refuse(`"${code}" day ${day} ${SIGHTSEEING_NOT_STATED}. List its Attractions, set Guide to true, or put "none" in Sightseeing`)
       return
     }
@@ -448,7 +460,7 @@ export function toItineraryDay(rec: Record<string, unknown>): Record<string, unk
     ...(rec.city_transfer ? { city_transfer: true } : {}),
     ...(String(rec.day_trip_from ?? '').trim() ? { day_trip_from: String(rec.day_trip_from).trim() } : {}),
     ...(rec.sightseeing_length ? { sightseeing_length: rec.sightseeing_length } : {}),
-    ...(rec.sightseeing === 'none' ? { sightseeing: 'none' } : {}),
+    ...(rec.sightseeing === 'none' || rec.sightseeing === 'guide_only' ? { sightseeing: rec.sightseeing } : {}),
     meals: {
       breakfast: rec.breakfast ?? 'none',
       lunch: rec.lunch ?? 'none',
@@ -466,6 +478,8 @@ export function toItineraryDay(rec: Record<string, unknown>): Record<string, unk
     },
     ...(rec.road_transfers ? { road_transfers: rec.road_transfers === 'yes' } : {}),
     ...(transportLinesFromCell(rec.transport_lines) !== undefined ? { transport_lines: transportLinesFromCell(rec.transport_lines) } : {}),
+    // A name ("West Bank") becomes its key the way Settings → Zones makes keys.
+    ...(typeof rec.pickup_zone === 'string' && rec.pickup_zone.trim() ? { pickup_zone: zoneKeyFromLabel(rec.pickup_zone) } : {}),
   }
   // Absent has always meant road; keep it absent so a re-read matches what the
   // day editor writes, rather than introducing a value it never sets.

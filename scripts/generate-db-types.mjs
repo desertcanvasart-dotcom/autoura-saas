@@ -71,7 +71,7 @@ function tsType(prop) {
   }
 }
 
-function buildTable(name, def) {
+function buildTable(name, def, dbDefaults) {
   const required = new Set(def.required || [])
   const rows = []
   const inserts = []
@@ -98,7 +98,10 @@ function buildTable(name, def) {
     }
     const base = tsType(prop)
     const notNull = required.has(col)
-    const hasDefault = prop.default !== undefined
+    // PostgREST's OpenAPI omits some defaults — an empty array ('{}'::text[])
+    // arrives as no default at all, which made NOT NULL array columns look
+    // required on insert. With a database connection the catalog says.
+    const hasDefault = prop.default !== undefined || dbDefaults.has(`${name}.${col}`)
     const rowType = notNull ? base : `${base} | null`
     rows.push(`          ${col}: ${rowType}`)
     // Insert: a column is omittable when it's nullable or has a DB default.
@@ -107,6 +110,32 @@ function buildTable(name, def) {
     updates.push(`          ${col}?: ${rowType}`)
   }
   return { rows, inserts, updates, relationships }
+}
+
+/**
+ * Columns that have a default in the database, as "table.column" — read from
+ * the catalog when DATABASE_URL is set (it is, in .env.local). Without it the
+ * OpenAPI defaults alone are used, and a NOT NULL column whose only default is
+ * an empty array is typed as required on insert.
+ */
+async function loadDbDefaults() {
+  const url = process.env.DATABASE_URL
+  if (!url) {
+    console.warn('DATABASE_URL not set: array-column defaults are not visible; such columns are typed required on insert.')
+    return new Set()
+  }
+  const { default: pg } = await import('pg')
+  const client = new pg.Client({ connectionString: url, ssl: { rejectUnauthorized: false } })
+  await client.connect()
+  try {
+    const { rows } = await client.query(
+      `SELECT table_name, column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND column_default IS NOT NULL`
+    )
+    return new Set(rows.map((r) => `${r.table_name}.${r.column_name}`))
+  } finally {
+    await client.end()
+  }
 }
 
 async function main() {
@@ -152,9 +181,10 @@ async function main() {
     })
     .sort()
 
+  const dbDefaults = await loadDbDefaults()
   const tableNames = Object.keys(defs).sort()
   const blocks = tableNames.map((name) => {
-    const { rows, inserts, updates, relationships } = buildTable(name, defs[name])
+    const { rows, inserts, updates, relationships } = buildTable(name, defs[name], dbDefaults)
     const rels =
       relationships.length > 0
         ? `        Relationships: [\n${relationships.join('\n')}\n        ]`

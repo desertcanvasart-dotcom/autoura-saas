@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { ChevronLeft, Lock } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Lock } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
 import { settingsNavFor, settingsEntryFor, activeHref, LAST_APP_PATH_KEY } from '@/lib/nav/config'
 
@@ -11,6 +11,9 @@ import { settingsNavFor, settingsEntryFor, activeHref, LAST_APP_PATH_KEY } from 
 // lib/nav/config.ts. Each page gets its breadcrumb, H1, one-line description
 // and "Admins only" badge here, from the same entry — so the name in the
 // sidebar, the breadcrumb and the title can never drift apart.
+/** Settings groups folded in this browser (by group key). */
+const SETTINGS_COLLAPSED_KEY = 'autoura:settings-nav-collapsed'
+
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -18,6 +21,25 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   const groups = useMemo(() => settingsNavFor(role), [role])
   const current = activeHref(groups.flatMap(g => g.items), pathname)
   const entry = settingsEntryFor(pathname)
+
+  // Groups fold like the main menu's sections: a click on the title, kept
+  // per browser; the group holding the open page always stays open.
+  const currentGroup = groups.find(g => g.items.some(i => i.href === current))?.key
+  const [collapsed, setCollapsed] = useState<string[]>([])
+  const [collapsedLoaded, setCollapsedLoaded] = useState(false)
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_COLLAPSED_KEY) || '[]')
+      if (Array.isArray(saved)) setCollapsed(saved.filter((k): k is string => typeof k === 'string'))
+    } catch { /* storage blocked */ }
+    setCollapsedLoaded(true)
+  }, [])
+  useEffect(() => {
+    if (!collapsedLoaded) return
+    try { localStorage.setItem(SETTINGS_COLLAPSED_KEY, JSON.stringify(collapsed)) } catch { /* storage blocked */ }
+  }, [collapsed, collapsedLoaded])
+  const toggle = (key: string) =>
+    setCollapsed(c => (c.includes(key) ? c.filter(k => k !== key) : [...c, key]))
 
   const [backHref, setBackHref] = useState('/dashboard')
   useEffect(() => {
@@ -62,10 +84,26 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
           <ChevronLeft size={16} strokeWidth={1.7} aria-hidden /> Back to app
         </Link>
         <p className="px-3 pt-3 pb-2 text-lg font-semibold text-gray-900">Settings</p>
-        <div className="space-y-4">
-          {groups.map(group => (
+        <div className="space-y-3">
+          {groups.map(group => {
+            const isOpen = group.key === currentGroup || !collapsed.includes(group.key)
+            return (
             <div key={group.key}>
-              <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-gray-500">{group.title}</p>
+              <button
+                type="button"
+                onClick={() => toggle(group.key)}
+                aria-expanded={isOpen}
+                className="flex items-center w-full px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-gray-500 hover:text-gray-700"
+              >
+                {group.title}
+                <ChevronDown
+                  size={14}
+                  strokeWidth={1.7}
+                  className={`ml-auto transition-transform ${isOpen ? '' : '-rotate-90'}`}
+                  aria-hidden
+                />
+              </button>
+              {isOpen && (
               <div className="space-y-0.5">
                 {group.items.map(item => {
                   const isActive = item.href === current
@@ -83,8 +121,10 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                   )
                 })}
               </div>
+              )}
             </div>
-          ))}
+            )
+          })}
         </div>
       </nav>
 

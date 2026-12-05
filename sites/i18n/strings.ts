@@ -2,9 +2,11 @@
 // The site's own interface words (not the agency's content)
 // ============================================
 // Buttons, headings and labels the themes print, in English and in each
-// supported second language (step 10, PLAN D14: French and Spanish in Phase
-// 1). Each language's dictionary is complete by type (./fr.ts, ./es.ts). Left
-// to right only — no right-to-left language is ever supported.
+// language with a dictionary (step 10, PLAN D14: French and Spanish in Phase
+// 1). Each language's dictionary is complete by type (./fr.ts, ./es.ts). A
+// site may have more languages than these (migration 477): a language with
+// no dictionary prints its interface words in English. Left to right only —
+// no right-to-left language is ever supported.
 
 import { fr } from './fr'
 import { es } from './es'
@@ -315,7 +317,7 @@ export type StringKey = keyof typeof en
 
 const dictionaries: Record<string, Record<StringKey, string>> = { en, fr, es }
 
-/** The languages a site may be built in: English plus one of the others. */
+/** The languages the interface words exist in (lib/publish/languages.ts WRITTEN_LANGUAGES). */
 export const SUPPORTED_LANGUAGES = Object.keys(dictionaries)
 
 export function t(language: string, key: StringKey): string {

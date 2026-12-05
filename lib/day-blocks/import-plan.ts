@@ -23,7 +23,19 @@ const FIELDS: (keyof DayBlock)[] = [
   'photo_stops', 'guide', 'meals', 'transport', 'assistance', 'optional_extras', 'description', 'notes', 'source',
 ]
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+/** A value with every object's keys in one order, so two copies of the same
+ *  meals compare equal: the stored jsonb comes back with its keys reordered
+ *  ({ lunch, dinner, breakfast }, venue before included), and comparing the
+ *  JSON text called every unchanged block's meals "changed" (2026-12-05). */
+function canonical(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(canonical)
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.keys(v as Record<string, unknown>).sort().map(k => [k, canonical((v as Record<string, unknown>)[k])]))
+  }
+  return v
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(canonical(a ?? null)) === JSON.stringify(canonical(b ?? null))
 
 export function planImport(sheet: readonly DayBlock[], stored: readonly StoredBlock[]): ImportPlan {
   const byCode = new Map(stored.map(s => [s.code, s]))

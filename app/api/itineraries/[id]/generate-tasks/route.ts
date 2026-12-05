@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/supabase-server'
+import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { createNotification } from '@/lib/notifications'
 import {
   planItineraryTasks,
@@ -8,6 +8,7 @@ import {
   type ServiceForTasks,
   type TaskAction,
 } from '@/lib/tasks/itinerary-tasks'
+import { generatedAssignee, type GeneratedSeat } from '@/lib/seats/seats'
 import type { Json } from '@/types/database.types'
 
 // POST — generate (or re-sync) the itinerary's operations tasks: one per
@@ -82,7 +83,7 @@ export async function POST(
         .order('created_at'),
       supabase
         .from('tasks')
-        .select('id, service_type, status, archived, assigned_to, generation_snapshot, checklist')
+        .select('id, service_type, status, archived, assigned_to, assigned_agent_id, seat_id, generation_snapshot, checklist')
         .eq('linked_type', 'itinerary')
         .eq('linked_id', itineraryId)
         .order('created_at'),
@@ -90,6 +91,10 @@ export async function POST(
     if (servicesRes.error) throw servicesRes.error
     if (departmentsRes.error) throw departmentsRes.error
     if (existingRes.error) throw existingRes.error
+
+    // Each department's "takes generated tasks" seat (migration 489): its
+    // holder gets the department's tasks when nobody is picked.
+    const seats = await generatedSeats(supabase, tenant_id)
 
     const dayById = new Map(days.map(d => [d.id, d]))
     const services: ServiceForTasks[] = []
@@ -145,6 +150,7 @@ export async function POST(
           label: a.task.label,
           service_count: a.task.service_count,
           department: a.task.department,
+          seat: seats.find(x => x.department_id === a.task.department.id) ?? null,
           due_date: a.task.due_date,
           priority: a.task.priority,
         })),
@@ -168,8 +174,8 @@ export async function POST(
       if (error) throw error
       for (const m of members ?? []) valid.add(m.id)
     }
-    const assigneeFor = (deptId: string, current: string | null = null) =>
-      current || (valid.has(requested[deptId]) ? requested[deptId] : null)
+    const assigneeFor = (deptId: string, current: ExistingGeneratedTask | null = null) =>
+      generatedAssignee(deptId, { picked: valid.has(requested[deptId]) ? requested[deptId] : null, current, seats })
 
     const now = new Date().toISOString()
 
@@ -187,7 +193,7 @@ export async function POST(
           priority: task.priority,
           status: 'todo',
           checklist: checklist as unknown as Json,
-          assigned_to: assigneeFor(task.department.id),
+          ...assigneeFor(task.department.id),
           department_id: task.department.id,
           linked_type: 'itinerary',
           linked_id: itineraryId,
@@ -212,13 +218,14 @@ export async function POST(
       if (action.kind !== 'update' && action.kind !== 'reopen') continue
       const { task } = action
       const current = currentById.get(action.id)!
-      const assignedTo = assigneeFor(task.department.id, current.assigned_to)
+      const assignee = assigneeFor(task.department.id, current)
+      const assignedTo = assignee.assigned_to
       const fields: Record<string, unknown> = {
         title: task.title,
         description: task.description,
         checklist: action.checklist,
         generation_snapshot: task.snapshot,
-        assigned_to: assignedTo,
+        ...assignee,
         status: action.status,
         updated_at: now,
       }
@@ -288,4 +295,44 @@ export async function POST(
     console.error('Error generating tasks:', error)
     return NextResponse.json({ success: false, error: 'Failed to generate tasks' }, { status: 500 })
   }
+}
+
+/**
+ * The company's "takes generated tasks" seats, with a holder only when that
+ * person or agent is still active (an inactive one leaves the task to nobody).
+ * Unreadable seats: none, so generating works as it did before seats.
+ */
+async function generatedSeats(
+  supabase: Awaited<ReturnType<typeof requireAuth>>['supabase'] & object,
+  tenantId: string,
+): Promise<Array<GeneratedSeat & { name: string; holder_agent_name: string | null }>> {
+  const { data, error } = await supabase
+    .from('seats')
+    .select('id, name, department_id, holder_member_id, holder_agent_id')
+    .eq('tenant_id', tenantId)
+    .eq('takes_generated', true)
+  if (error) { console.error('[generate-tasks] seats unreadable:', error.message); return [] }
+  const rows = data ?? []
+  const memberIds = rows.map(r => r.holder_member_id).filter((x): x is string => !!x)
+  const agentIds = rows.map(r => r.holder_agent_id).filter((x): x is string => !!x)
+  const activeMembers = new Set<string>()
+  const activeAgents = new Map<string, string>()
+  if (memberIds.length) {
+    const { data: m } = await supabase.from('team_members').select('id').eq('tenant_id', tenantId).eq('is_active', true).in('id', memberIds)
+    for (const x of m ?? []) activeMembers.add(x.id)
+  }
+  if (agentIds.length) {
+    // Agents are closed to the browser (479): read with the service role, this company only.
+    const { data: a } = await createAdminClient().from('agents').select('id, name').eq('tenant_id', tenantId).eq('status', 'active').in('id', agentIds)
+    for (const x of a ?? []) activeAgents.set(x.id, x.name)
+  }
+  return rows.map(r => ({
+    id: r.id,
+    name: r.name,
+    department_id: r.department_id,
+    holder_member_id: r.holder_member_id && activeMembers.has(r.holder_member_id) ? r.holder_member_id : null,
+    holder_agent_id: r.holder_agent_id && activeAgents.has(r.holder_agent_id) ? r.holder_agent_id : null,
+    // The generate dialog names the agent that would get the task (stage C).
+    holder_agent_name: r.holder_agent_id ? activeAgents.get(r.holder_agent_id) ?? null : null,
+  }))
 }

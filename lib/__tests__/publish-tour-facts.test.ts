@@ -55,7 +55,7 @@ describe('the price: the approved public rate, and only that', () => {
   it('the approved bands, "from" their lowest price, in the agency\'s tier word', () => {
     const f = assembleTourFacts(input())
     expect(f.price).toEqual({
-      status: 'available', currency: 'EUR', tierLabel: 'Standard', fromPrice: 500,
+      status: 'available', currency: 'EUR', tierLabel: 'Standard', guideLanguage: 'en', fromPrice: 500,
       bands: [{ minPax: 2, maxPax: 3, perPerson: 540 }, { minPax: 4, maxPax: 16, perPerson: 500 }], indicative: [],
     })
   })
@@ -72,9 +72,9 @@ describe('the price: the approved public rate, and only that', () => {
       publicRate: null,
       indicativeCurrencies: ['USD'], fx: [{ base_currency: 'EUR', target_currency: 'USD', rate: 1.1, last_updated_at: TODAY.toISOString() }],
     }))
-    expect(f.price).toEqual({ status: 'on_request', currency: 'EUR', tierLabel: null, fromPrice: null, bands: [], indicative: [] })
+    expect(f.price).toEqual({ status: 'on_request', currency: 'EUR', tierLabel: null, guideLanguage: 'en', fromPrice: null, bands: [], indicative: [] })
     expect(f.publishable.ok).toBe(false)
-    expect(f.publishable.reasons).toContain('The tour has no public price yet — review the price and publish it.')
+    expect(f.publishable.reasons).toContain('The tour has no public price for an English-speaking guide yet — review the price and publish it.')
   })
   it('a rate approved in another currency than the company now runs is on request until approved again', () => {
     const f = assembleTourFacts(input({ currency: 'USD' }))
@@ -230,31 +230,48 @@ describe('loadTourFacts', () => {
       { id: 'p-own', tenant_id: T, is_default: false, tiers: [{ days_before: 60, charge_percent: 10 }], wording: {} },
     ],
     exchange_rates: [],
-    publish_pages: [{ tenant_id: T, tour_template_id: 'tour-1', public_rate: { tier: 'standard', currency: 'EUR', bands: [{ minPax: 2, maxPax: 10, perPerson: 450 }] } }],
+    publish_pages: [{ tenant_id: T, tour_template_id: 'tour-1', updated_at: '2026-11-01', public_rates: {
+      en: { tier: 'standard', currency: 'EUR', bands: [{ minPax: 2, maxPax: 10, perPerson: 450 }], approvedAt: '2026-11-01T10:00:00Z', approvedBy: 'u', approverName: 'Mona' },
+      ja: { tier: 'standard', currency: 'EUR', bands: [{ minPax: 2, maxPax: 10, perPerson: 610 }], approvedAt: '2026-11-02T10:00:00Z', approvedBy: 'u', approverName: 'Mona' },
+    } as Record<string, unknown> }] as Array<Record<string, unknown>>,
   })
 
   it('shows the approved public rate it reads from the tour\'s page — not the engine\'s 500', async () => {
     const f = await loadTourFacts(fakeDb(tables(30)) as never, { tenantId: T, templateId: 'tour-1', language: 'en', indicativeCurrencies: [], today: TODAY })
     expect(f.price).toMatchObject({ status: 'available', fromPrice: 450, bands: [{ minPax: 2, maxPax: 10, perPerson: 450 }] })
   })
+  it('each page language gets ITS guide language\'s approved rate', async () => {
+    const ja = await loadTourFacts(fakeDb(tables(30)) as never, { tenantId: T, templateId: 'tour-1', language: 'ja', indicativeCurrencies: [], today: TODAY })
+    expect(ja.price).toMatchObject({ status: 'available', guideLanguage: 'ja', fromPrice: 610, bands: [{ minPax: 2, maxPax: 10, perPerson: 610 }] })
+  })
+  it('a language with no approved rate is on request — never another language\'s price', async () => {
+    const es = await loadTourFacts(fakeDb(tables(30)) as never, { tenantId: T, templateId: 'tour-1', language: 'es', indicativeCurrencies: [], today: TODAY })
+    expect(es.price).toEqual({ status: 'on_request', currency: 'EUR', tierLabel: null, guideLanguage: 'es', fromPrice: null, bands: [], indicative: [] })
+    expect(es.publishable.reasons).toContain('The tour has no public price for a Spanish-speaking guide yet — review the price and publish it.')
+  })
+  it('the single rate of before (public_rate) is not read: only public_rates', async () => {
+    const t = tables(30); t.publish_pages[0] = { tenant_id: T, tour_template_id: 'tour-1', updated_at: '2026-11-01', public_rate: { tier: 'standard', currency: 'EUR', bands: [{ minPax: 2, maxPax: 10, perPerson: 450 }] } }
+    const f = await loadTourFacts(fakeDb(t) as never, { tenantId: T, templateId: 'tour-1', language: 'en', indicativeCurrencies: [], today: TODAY })
+    expect(f.price.status).toBe('on_request')
+  })
   it('a malformed stored rate is no rate: price on request', async () => {
-    const t = tables(30); t.publish_pages[0].public_rate = { tier: 'standard', currency: 'EUR', bands: [{ minPax: 2, maxPax: 3, perPerson: 1 }, { minPax: 6, maxPax: 9, perPerson: 1 }] }
+    const t = tables(30); (t.publish_pages[0].public_rates as Record<string, unknown>).en = { tier: 'standard', currency: 'EUR', bands: [{ minPax: 2, maxPax: 3, perPerson: 1 }, { minPax: 6, maxPax: 9, perPerson: 1 }] }
     const f = await loadTourFacts(fakeDb(t) as never, { tenantId: T, templateId: 'tour-1', language: 'en', indicativeCurrencies: [], today: TODAY })
     expect(f.price.status).toBe('on_request')
   })
   it('runs the engine on both bases for 2 travellers at the company\'s house margin (for what the tier includes)', async () => {
     await loadTourFacts(fakeDb(tables(32)) as never, { tenantId: T, templateId: 'tour-1', language: 'en', indicativeCurrencies: [], today: TODAY })
     expect(engine.mock.calls).toEqual([
-      ['tour-1', T, ['standard'], 2, true, { marginPercent: 32 }],
-      ['tour-1', T, ['standard'], 2, false, { marginPercent: 32 }],
+      ['tour-1', T, ['standard'], 2, true, { marginPercent: 32, language: 'English', flightsNotIncluded: false }],
+      ['tour-1', T, ['standard'], 2, false, { marginPercent: 32, language: 'English', flightsNotIncluded: false }],
     ])
   })
   it('25% only when the company has no house margin — never 0% by accident; a set 0% is kept', async () => {
     await loadTourFacts(fakeDb(tables(null)) as never, { tenantId: T, templateId: 'tour-1', language: 'en', indicativeCurrencies: [], today: TODAY })
-    expect(engine.mock.calls[0][5]).toEqual({ marginPercent: 25 })
+    expect(engine.mock.calls[0][5]).toEqual({ marginPercent: 25, language: 'English', flightsNotIncluded: false })
     engine.mockClear()
     await loadTourFacts(fakeDb(tables(0)) as never, { tenantId: T, templateId: 'tour-1', language: 'en', indicativeCurrencies: [], today: TODAY })
-    expect(engine.mock.calls[0][5]).toEqual({ marginPercent: 0 })
+    expect(engine.mock.calls[0][5]).toEqual({ marginPercent: 0, language: 'English', flightsNotIncluded: false })
   })
   it('a tour\'s own cancellation policy wins over the company default', async () => {
     const own = await loadTourFacts(fakeDb(tables(30, 'p-own')) as never, { tenantId: T, templateId: 'tour-1', language: 'en', indicativeCurrencies: [], today: TODAY })

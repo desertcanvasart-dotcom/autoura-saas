@@ -25,6 +25,10 @@ export interface SupplierProperty {
   contact_email: string | null
   notes: string | null
   is_active: boolean
+  /** Where it is (migration 495): both set or both null. */
+  lat?: number | null
+  lng?: number | null
+  position_source?: string | null
   created_at: string
   updated_at: string
 }

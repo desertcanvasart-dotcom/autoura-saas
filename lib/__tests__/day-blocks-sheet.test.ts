@@ -125,4 +125,15 @@ describe('an import', () => {
     expect(plan.updated).toEqual([{ id: 'id-b', block: { ...block, code: 'B', name: 'Two' }, changed: ['name'] }])
     expect(plan.unchanged).toEqual(['C'])
   })
+
+  it('meals stored with their keys in another order are not a change', () => {
+    const meals = { breakfast: { included: true, venue: 'ship' }, lunch: { included: true, venue: 'ship' }, dinner: { included: true, venue: 'ship' } }
+    const sheetBlock = { ...block, meals }
+    // As the database hands the jsonb back: keys reordered at both levels.
+    const stored = { ...block, id: 'id-a', meals: { lunch: { venue: 'ship', included: true }, dinner: { venue: 'ship', included: true }, breakfast: { venue: 'ship', included: true } } }
+    expect(planImport([sheetBlock], [stored]).unchanged).toEqual(['A'])
+    expect(planImport([{ ...sheetBlock, description: 'New text' }], [stored]).updated[0].changed).toEqual(['description'])
+    // A real meal change still shows.
+    expect(planImport([{ ...sheetBlock, meals: { ...meals, dinner: { included: false, venue: null } } }], [stored]).updated[0].changed).toEqual(['meals'])
+  })
 })

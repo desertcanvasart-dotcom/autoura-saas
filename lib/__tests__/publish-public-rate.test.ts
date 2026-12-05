@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { bandsOf, fromPriceOf, listCounts, priceFor, proposePublicRate, rateStatus, readSavedRate, type TierResults } from '@/lib/publish/public-rate'
+import { bandsOf, fromPriceOf, guideLanguageFor, languageRateEntry, listCounts, priceFor, proposePublicRate, rateForLanguage, rateStatus, readLanguageRates, readSavedRate, type TierResults } from '@/lib/publish/public-rate'
 
 // ============================================================================
 // One public rate per tour (operator brief 2026-10-28). The engine proposes
@@ -123,5 +123,35 @@ describe('the stored rate', () => {
     expect(rateStatus(saved, proposal)).toBe('in_step')
     expect(rateStatus(saved, { ...proposal, bands: [{ minPax: 2, maxPax: 6, perPerson: 510 }] })).toBe('changed')
     expect(rateStatus(saved, { ...proposal, tier: 'deluxe' })).toBe('changed')
+  })
+})
+
+describe('one rate per guide language (Travel2Egypt, 2026-11-29)', () => {
+  const en = { tier: 'standard', currency: 'EUR', bands: [{ minPax: 2, maxPax: 6, perPerson: 500 }] }
+  const ja = { tier: 'standard', currency: 'EUR', bands: [{ minPax: 2, maxPax: 6, perPerson: 640 }] }
+  const stored = {
+    en: languageRateEntry(en, { at: '2026-11-29T10:00:00.000Z', userId: 'u1', name: 'Mona' }),
+    ja: languageRateEntry(ja, { at: '2026-11-29T11:00:00.000Z', userId: 'u1', name: 'Mona' }),
+    fr: { ...en, approvedAt: '2026-10-29T10:00:00.000Z', approvedBy: null, approverName: 'Old', carried: true },
+    es: { tier: 'standard', currency: 'EUR', bands: [] },
+    XX: en,
+  }
+  it('each language reads only its own rate — a missing or malformed one is no rate, never a fallback', () => {
+    expect(rateForLanguage(stored, 'ja')).toMatchObject({ ...ja, approverName: 'Mona', carried: false })
+    expect(rateForLanguage(stored, 'en')).toMatchObject(en)
+    expect(rateForLanguage(stored, 'es')).toBeNull()
+    expect(rateForLanguage(stored, 'de')).toBeNull()
+    expect(rateForLanguage(null, 'en')).toBeNull()
+    expect([...readLanguageRates(stored).keys()].sort()).toEqual(['en', 'fr', 'ja'])
+  })
+  it('the engine is asked for the guide by its English name, as a quote asks', () => {
+    expect(guideLanguageFor('en')).toBe('English')
+    expect(guideLanguageFor('es')).toBe('Spanish')
+    expect(guideLanguageFor('ja')).toBe('Japanese')
+  })
+  it('a rate carried over from the single rate of before is flagged until approved for its guide', () => {
+    const proposal = { currency: 'EUR', tier: 'standard', tierLabel: 'Standard', range: { min: 2, max: 6 }, bands: en.bands, missing: [], reasons: [] }
+    expect(rateStatus(rateForLanguage(stored, 'fr'), proposal)).toBe('changed')
+    expect(rateStatus(rateForLanguage(stored, 'en'), proposal)).toBe('in_step')
   })
 })

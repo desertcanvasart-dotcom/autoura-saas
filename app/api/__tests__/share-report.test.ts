@@ -30,7 +30,9 @@ vi.mock('@/lib/supabase-server', () => ({
         return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: shareRow }) }) }) }
       }
       if (table === 'itineraries') {
-        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: itineraryRow }) }) }) }
+        // by id, then by the share's company
+        const one = { maybeSingle: async () => ({ data: itineraryRow }) }
+        return { select: () => ({ eq: () => ({ ...one, eq: () => one }) }) }
       }
       if (table === 'team_members') {
         return {

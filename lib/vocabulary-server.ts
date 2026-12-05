@@ -102,17 +102,12 @@ export async function vehicleBandsForTenant(admin: Client, tenantId: string): Pr
 }
 
 /** What a vehicle key is still filed under in one tenant: transport rates
- *  (one row per route and vehicle) and B2B transport packages (their
- *  vehicles list). Deleting the key leaves these rows naming a vehicle the
+ *  (one row per route and vehicle). Deleting the key leaves these rows naming a vehicle the
  *  list no longer holds, so the settings screen warns first. */
 export async function vehicleTypeUsage(supabase: Client, tenantId: string, key: string): Promise<VehicleTypeUsage> {
-  const [rates, packages] = await Promise.all([
-    supabase.from('transportation_rates').select('id', { count: 'exact', head: true })
-      .eq('tenant_id', tenantId).ilike('vehicle_type', key.replace(/[\\%_]/g, ch => `\\${ch}`)),
-    supabase.from('b2b_transport_packages').select('id', { count: 'exact', head: true })
-      .eq('tenant_id', tenantId).contains('vehicles', [{ vehicle_type: key }]),
-  ])
-  return { transport_rates: rates.count ?? 0, transport_packages: packages.count ?? 0 }
+  const rates = await supabase.from('transportation_rates').select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId).ilike('vehicle_type', key.replace(/[\\%_]/g, ch => `\\${ch}`))
+  return { transport_rates: rates.count ?? 0 }
 }
 
 /** Where a tier or supplier type is still used, as "N itineraries, N hotel

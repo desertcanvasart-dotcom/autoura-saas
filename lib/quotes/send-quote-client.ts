@@ -14,14 +14,19 @@ export interface SendResult {
   phone?: string
   warning?: string
   gaps?: unknown[]
+  /** What went (lib/quotes/send-parts), and the quote page link if it went. */
+  parts?: string
+  pageUrl?: string | null
 }
 
 export async function postQuoteSend(
   url: string,
-  confirmIncomplete: (message: string) => Promise<boolean>
+  confirmIncomplete: (message: string) => Promise<boolean>,
+  /** Sent with every attempt, e.g. { parts: 'both' }. */
+  extra: Record<string, unknown> = {}
 ): Promise<{ cancelled: true } | { cancelled: false; response: Response; data: SendResult }> {
   const post = (body: Record<string, unknown>) =>
-    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...extra, ...body }) })
 
   let response = await post({})
   let data: SendResult = await response.json().catch(() => ({}))

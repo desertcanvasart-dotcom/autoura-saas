@@ -2,7 +2,8 @@ import { sendGuard } from '@/lib/send-guard'
 import { NextRequest, NextResponse } from 'next/server'
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
-import { requireAuth } from '@/lib/supabase-server'
+import { requireAuth, createAdminClient } from '@/lib/supabase-server'
+import { loadCustomerLook } from '@/lib/customer-page/load-look'
 
 export async function POST(request: NextRequest) {
   // Staff only, and a per-person and per-company ceiling (lib/send-guard).
@@ -69,9 +70,12 @@ export async function POST(request: NextRequest) {
 
     const senderTenant = await loadSenderTenant(authResult.tenant_id)
     const businessName = senderTenant?.company_name || ''
-    // No review link: there is no per-tenant review URL, and the fallback was
-    // another operator's (Travel2Egypt's) Google review page — every tenant's
-    // clients were asked to review it. REVIEW_URL is one value for all.
+    // The company's OWN review page (Settings → Customer pages → Review
+    // link), never a shared one: an old fallback sent every company's
+    // clients to Travel2Egypt's Google page. No link set, no link sent.
+    const reviewUrl = await loadCustomerLook(createAdminClient() as never, authResult.tenant_id!)
+      .then(l => l.reviewUrl)
+      .catch(() => null)
 
     const formatDate = (dateStr: string) => {
       return new Date(dateStr).toLocaleDateString('en-GB', {
@@ -87,7 +91,9 @@ export async function POST(request: NextRequest) {
       `🎯 *Tour:* ${itinerary.trip_name || 'your trip'}\n` +
       `📅 *Dates:* ${formatDate(itinerary.start_date)} - ${formatDate(itinerary.end_date)}\n\n` +
       `We hope you had an incredible trip!\n\n` +
-      `We'd love to hear your feedback — just reply to this message and tell us about your trip. ⭐\n\n` +
+      (reviewUrl
+        ? `If you have a moment, a review helps other travellers find us ⭐\n${reviewUrl}\n\n`
+        : `We'd love to hear your feedback — just reply to this message and tell us about your trip. ⭐\n\n`) +
       `Share your photos with us! We'd love to see them. 📸\n\n` +
       `We hope to see you again soon! 🌟\n\n` +
       (businessName ? `Best regards,\n${businessName} Team` : 'Best regards,')

@@ -99,8 +99,8 @@ export const PRICING_TIERS: Record<string, PricingTier> = {
     name: 'Solo',
     icon: Zap,
     color: 'blue',
-    monthlyPrice: 69,
-    annualPrice: 690,
+    monthlyPrice: 89,
+    annualPrice: 890,
     onboardingFeeUsd: 500,
     publiclyPriced: true,
     description: 'For the operator who is still the whole operation.',
@@ -136,12 +136,11 @@ export const PRICING_TIERS: Record<string, PricingTier> = {
     name: 'Agency',
     icon: Crown,
     color: 'purple',
-    // Defined for sales; not published until multi-brand branding and API
-    // access exist, since higher limits alone do not justify the step up.
+    // Published 2026-11-11 (approved list: Solo 89, Studio 189, Agency 449).
     monthlyPrice: 449,
     annualPrice: 4490,
     onboardingFeeUsd: 1500,
-    publiclyPriced: false,
+    publiclyPriced: true,
     description: 'For operators running serious B2B volume or more than one brand.',
     limits: {
       users: 30,

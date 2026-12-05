@@ -62,11 +62,21 @@ async function readForTrips<T>(
   return { data: rows, error: null }
 }
 
+/** Confirmed extras for these trips, each with the trip it belongs to. */
+export type ExtrasLoader = (itineraryIds: string[], tenantId: string | null) =>
+  Promise<Array<PnlExtra & { itinerary_id: string | null }>>
+
 export async function loadTripPnls(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: SupabaseClient<any, any, any>,
   itineraries: PnlItinerary[],
   requestedCurrency: string | null,
+  /**
+   * How to read confirmed extras. Default: the service-role read below. The
+   * agent API (/api/v1/finance) passes its own, which reads them under the
+   * agent's row-level security instead.
+   */
+  options: { loadExtras?: ExtrasLoader } = {},
 ): Promise<LoadedTripPnls> {
     const itineraryIds = itineraries.map(i => i.id)
 
@@ -98,7 +108,14 @@ export async function loadTripPnls(
     // CONFIRMED booking_extras, joined to the trip through bookings.itinerary_id.
     // A database without the table contributes nothing rather than 500ing.
     const extrasByTrip = new Map<string, PnlExtra[]>()
-    if (itineraryIds.length) {
+    if (itineraryIds.length && options.loadExtras) {
+      for (const row of await options.loadExtras(itineraryIds, tenantIdOf(itineraries))) {
+        if (!row.itinerary_id) continue
+        const list = extrasByTrip.get(row.itinerary_id) ?? []
+        list.push(row)
+        extrasByTrip.set(row.itinerary_id, list)
+      }
+    } else if (itineraryIds.length) {
       // Service-role read (the table is not RLS-readable by staff), so it is
       // scoped to the tenant explicitly; and every trip, not the first 300.
       const tenantId = tenantIdOf(itineraries)

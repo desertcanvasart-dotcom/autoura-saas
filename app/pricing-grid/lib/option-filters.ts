@@ -41,7 +41,7 @@ export function vehicleForPax(tiers: RateOption[], pax: number): RateOption {
 }
 
 /** Each route once, at the vehicle that seats `pax`. Options that are not
- *  tiered (a cruise transport package) pass through. Order is kept. */
+ *  tiered pass through. Order is kept. */
 export function onePerRoute(options: RateOption[], pax: number): RateOption[] {
   const groups = new Map<string, RateOption[]>()
   for (const o of options) {
@@ -56,7 +56,7 @@ export function onePerRoute(options: RateOption[], pax: number): RateOption[] {
 /** Every city an option is in or runs between. */
 export function optionCities(o: RateOption): string[] {
   const l = o as Located
-  return [l.city, l.origin_city, l.destination_city].map(c => String(c ?? '').trim()).filter(Boolean)
+  return [l.city, l.origin_city, l.destination_city, ...(o.cities ?? [])].map(c => String(c ?? '').trim()).filter(Boolean)
 }
 
 /** The cities a list of options covers, A→Z, each once (case-insensitive). */
@@ -76,11 +76,14 @@ export type Facet = { field: FacetField; values: string[] }
 const FACET_FIELDS: FacetField[] = ['service_type', 'category', 'language', 'board_basis']
 
 const facetValue = (o: RateOption, field: FacetField) => String((o as unknown as Record<string, unknown>)[field] ?? '').trim()
+/** Every value an option has for a field: a guide price may speak several languages (463). */
+const facetValues = (o: RateOption, field: FacetField): string[] =>
+  field === 'language' && o.languages?.length ? o.languages.map(l => l.trim()).filter(Boolean) : [facetValue(o, field)].filter(Boolean)
 
 export function facetsOf(options: RateOption[]): Facet[] {
   const out: Facet[] = []
   for (const field of FACET_FIELDS) {
-    const values = [...new Set(options.map(o => facetValue(o, field)).filter(Boolean))].sort()
+    const values = [...new Set(options.flatMap(o => facetValues(o, field)))].sort()
     if (values.length > 1) out.push({ field, values })
   }
   return out
@@ -115,10 +118,49 @@ export function filterOptions(
   let pool = filter.city === '' && !q ? dayOptions : allOptions
   if (filter.city && filter.city !== '*') pool = pool.filter(o => inCity(o, filter.city))
   for (const [field, value] of Object.entries(filter.facets) as [FacetField, string | undefined][]) {
-    if (value) pool = pool.filter(o => facetValue(o, field) === value)
+    if (value) pool = pool.filter(o => facetValues(o, field).includes(value))
   }
-  if (q) pool = pool.filter(o => `${o.name} ${o.details ?? ''} ${optionCities(o).join(' ')}`.toLowerCase().includes(q))
+  if (q) pool = pool.filter(o => searchMatches(`${o.name} ${o.details ?? ''} ${optionCities(o).join(' ')}`, q))
   return pool
+}
+
+const words = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+
+/** One letter added, dropped or changed ("sarah"/"sara", "philea"/"philae" is two: no). */
+function oneEdit(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false
+  let i = 0, j = 0, edits = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue }
+    if (++edits > 1) return false
+    if (a.length > b.length) i++
+    else if (b.length > a.length) j++
+    else { i++; j++ }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1
+}
+
+/**
+ * Does a search find this option? The exact text as before, or every word of
+ * the search in its words: the start of one ("sar" → "SARA"), or one letter
+ * off for words of four letters or more ("Sarah" → "M/S A SARA" — the ship
+ * the grid could not find, 2026-12-05). A slip is never in the first letter:
+ * "Sarah" is not FARAH (operator, 2026-12-05). Punctuation and accents are
+ * ignored ("m/s" = "ms", "Mövenpick" = "movenpick").
+ */
+export function searchMatches(text: string, query: string): boolean {
+  const lower = text.toLowerCase()
+  const q = query.trim().toLowerCase()
+  if (!q || lower.includes(q)) return true
+  const have = words(text)
+  const want = words(query)
+  if (want.length === 0) return false
+  const joined = have.join('')
+  return want.every(w =>
+    have.some(h => h.startsWith(w) || (w.length >= 4 && h.length >= 3 && h[0] === w[0] && oneEdit(w, h))) ||
+    // "ms" for "M/S", "kom ombo" typed as "komombo"
+    (w.length >= 2 && joined.includes(w)))
 }
 
 /** Every picked transport re-picked for `pax`: a tiered route's selection

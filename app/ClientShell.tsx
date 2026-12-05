@@ -39,7 +39,8 @@ export default function ClientShell({
   // home). No sidebar, no support chat, no analytics, no first-touch capture —
   // and no notification-polling nav 401ing in their console. Found missing
   // for the supplier pages in the 2026-10-30 click-through.
-  const TOKEN_PREFIXES = ['/share/', '/staff/', '/portal/', '/reply/', '/supplier/']
+  // /q is a customer's quote page (migration 498).
+  const TOKEN_PREFIXES = ['/share/', '/q/', '/staff/', '/portal/', '/reply/', '/supplier/']
   const TOKEN_PAGES = ['/supplier-login', '/supplier-home']
   const isTokenPage = TOKEN_PREFIXES.some(p => pathname.startsWith(p)) || TOKEN_PAGES.includes(pathname)
   const isPublicPage =
@@ -101,7 +102,7 @@ export default function ClientShell({
                   {children}
                 </main>
               </div>
-              <SupportChatWidget />
+              <SupportChatWidget besideSidebar={!isSettingsPage} />
             </div>
           )}
         </ConfirmDialogProvider>

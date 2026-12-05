@@ -1,7 +1,8 @@
 'use client'
 // @bulk-import
 import { cityOptionsFor } from '@/components/CitySelect'
-import BulkRateImportExport from '@/app/components/BulkRateImportExport'
+import RatePageHeader, { RateHeaderLink } from '@/components/rates/RatePageHeader'
+import RateStats from '@/components/rates/RateStats'
 import { todayLocal } from '@/lib/today'
 import { useSubmitGuard } from '@/app/hooks/useSubmitGuard'
 
@@ -11,11 +12,13 @@ const NEW_PROPERTY = '__new__'
 import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Building2, Plus, Edit, Trash2, X, Check, Copy, LayoutGrid, List, Table2, Phone, Mail, MapPin, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, AlertCircle, CheckCircle2, Crown, User, AtSign, Star, Wallet } from 'lucide-react'
+import { Building2, Plus, Edit, Trash2, X, Check, Copy, LayoutGrid, List, Table2, Phone, Mail, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, AlertCircle, CheckCircle2, Crown, User, AtSign, Star, } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import PreferredStar, { type PreferredToggleResult } from '@/app/components/PreferredStar'
 import { TierBadge, TierPicker, VocabSelect, VocabLabel, useVocabulary } from '@/components/vocabulary'
 import { useDestinationCities } from '@/hooks/useDestinationCities'
+import { zoneLabel, zonesOfCity, type CityZone } from '@/lib/rates/city-zones'
+import ZoneSuggestionHint from '@/components/maps/ZoneSuggestionHint'
 import RateCurrencyField, { rateCurrencyPatch } from '@/app/components/RateCurrencyField'
 import RatePeriodsEditor from '@/app/components/RatePeriodsEditor'
 import { displayPpd } from '@/lib/rates/rate-seasons'
@@ -64,6 +67,8 @@ interface AccommodationRate {
   property_name: string
   property_type?: string
   city?: string
+  /** The hotel's area within its city (migration 470); empty = the city's default zone. */
+  zone?: string | null
   board_basis?: string
   // Hotel contacts
   contact_name?: string
@@ -336,6 +341,12 @@ export default function HotelsContent() {
   // ?q= opens the list filtered (the Rates check page links each finding here).
   const [searchTerm, setSearchTerm] = useState(() => searchParams.get('q') ?? '')
   const [selectedCity, setSelectedCity] = useState('all')
+  // The agency's zones (Settings → Zones, migration 469) and the "No area yet" filter.
+  const [zones, setZones] = useState<CityZone[]>([])
+  const [noAreaOnly, setNoAreaOnly] = useState(false)
+  useEffect(() => {
+    fetch('/api/settings/zones').then(r => r.json()).then(j => { if (j?.success) setZones(j.data.zones) }).catch(() => {})
+  }, [])
   const [selectedSupplier, setSelectedSupplier] = useState('all')
   const [showInactive, setShowInactive] = useState(false)
   const [showModal, setShowModal] = useState(false)
@@ -374,6 +385,7 @@ export default function HotelsContent() {
     property_id: '',
     property_type: 'hotel',
     city: '',
+    zone: '',
     board_basis: 'bb',
     // Hotel contacts
     contact_name: '',
@@ -499,7 +511,7 @@ export default function HotelsContent() {
   // Reset to first page when filters change
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchTerm, selectedCity, selectedSupplier, showInactive, filterTier, itemsPerPage])
+  }, [searchTerm, selectedCity, selectedSupplier, showInactive, filterTier, itemsPerPage, noAreaOnly])
 
   // Handle form changes
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -555,6 +567,8 @@ export default function HotelsContent() {
     setFormData(prev => ({
       ...prev,
       city,
+      // An area belongs to one city: a new city starts with none chosen.
+      zone: prev.city === city ? prev.zone : '',
       service_code: prev.service_code || generateServiceCode(city)
     }))
   }
@@ -579,6 +593,7 @@ export default function HotelsContent() {
     property_id: '',
       property_type: 'hotel',
       city: '',
+      zone: '',
       board_basis: 'bb',
       // Hotel contacts
       contact_name: '',
@@ -718,6 +733,7 @@ export default function HotelsContent() {
       property_id: (rate as { property_id?: string | null }).property_id || '',
       property_type: rate.property_type || 'hotel',
       city: rate.city || '',
+      zone: rate.zone || '',
       board_basis: rate.board_basis || 'bb',
       // Hotel contacts
       contact_name: rate.contact_name || '',
@@ -922,6 +938,7 @@ export default function HotelsContent() {
       property_id: (rate as { property_id?: string | null }).property_id || '',
       property_type: rate.property_type || 'hotel',
       city: rate.city || '',
+      zone: rate.zone || '',
       board_basis: rate.board_basis || 'bb',
       // Hotel contacts
       contact_name: rate.contact_name || '',
@@ -997,8 +1014,10 @@ export default function HotelsContent() {
     const matchesSupplier = selectedSupplier === 'all' || rate.supplier_id === selectedSupplier
     const matchesActive = showInactive || rate.is_active
     const matchesTier = filterTier === null || rate.tier === filterTier
+    // Hotels in a city that has zones but with none chosen yet (D7).
+    const matchesArea = !noAreaOnly || (!rate.zone && zonesOfCity(zones, rate.city).length > 0)
 
-    return matchesSearch && matchesCity && matchesSupplier && matchesActive && matchesTier
+    return matchesSearch && matchesCity && matchesSupplier && matchesActive && matchesTier && matchesArea
   })
 
   // Pagination calculations
@@ -1103,90 +1122,25 @@ export default function HotelsContent() {
         ))}
       </div>
 
-      {/* Header */}
-      <header className="bg-white shadow-sm border-b border-gray-200">
-        <div className="container mx-auto px-4 lg:px-6 py-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-primary-600" />
-              <h1 className="text-2xl font-semibold text-gray-900">Hotels & Accommodation</h1>
-              <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
-            </div>
-            <div className="flex items-center gap-2">
-              <BulkRateImportExport tableName="accommodation_rates" onImportComplete={fetchRates} />
-              <Link
-                href="/suppliers?type=hotel"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-              >
-                <Building2 className="w-4 h-4" />
-                Hotel Companies
-              </Link>
-              <button
-                onClick={handleAddNew}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium"
-              >
-                <Plus className="w-4 h-4" />
-                Add Hotel
-              </button>
-              <Link 
-                href="/rates"
-                className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-              >
-                ← Rates
-              </Link>
-            </div>
-          </div>
-        </div>
-      </header>
+      <RatePageHeader
+        icon={Building2}
+        title="Hotels"
+        subtitle={`${rates.length} ${rates.length === 1 ? 'hotel' : 'hotels'} · ${usedCities.length} ${usedCities.length === 1 ? 'city' : 'cities'}`}
+        table="accommodation_rates"
+        onImported={fetchRates}
+        extra={<RateHeaderLink href="/suppliers?type=hotel" icon={Building2}>Hotel companies</RateHeaderLink>}
+        addLabel="Add hotel"
+        onAdd={handleAddNew}
+      />
 
       <div className="container mx-auto px-4 lg:px-6 py-6">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3 mb-4">
-          <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
-            <div className="flex items-center gap-2 mb-2">
-              <Building2 className="w-4 h-4 text-gray-400" />
-              <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
-            </div>
-            <p className="text-xs text-gray-600">Total Hotels</p>
-            <p className="text-2xl font-bold text-gray-900">{rates.length}</p>
-          </div>
-
-          <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
-            <div className="flex items-center gap-2 mb-2">
-              <Check className="w-4 h-4 text-gray-400" />
-              <div className="w-1.5 h-1.5 rounded-full bg-green-600" />
-            </div>
-            <p className="text-xs text-gray-600">Active</p>
-            <p className="text-2xl font-bold text-gray-900">{activeRates}</p>
-          </div>
-
-          <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
-            <div className="flex items-center gap-2 mb-2">
-              <Building2 className="w-4 h-4 text-gray-400" />
-              <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
-            </div>
-            <p className="text-xs text-gray-600">Linked to Company</p>
-            <p className="text-2xl font-bold text-gray-900">{linkedRates}</p>
-          </div>
-
-          <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
-            <div className="flex items-center gap-2 mb-2">
-              <Wallet className="w-4 h-4 text-gray-400" />
-              <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
-            </div>
-            <p className="text-xs text-gray-600">Avg. Double (Low)</p>
-            <p className="text-2xl font-bold text-gray-900">{fmtAverage(avgRate)}</p>
-          </div>
-
-          <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
-            <div className="flex items-center gap-2 mb-2">
-              <MapPin className="w-4 h-4 text-gray-400" />
-              <div className="w-1.5 h-1.5 rounded-full bg-amber-600" />
-            </div>
-            <p className="text-xs text-gray-600">Cities</p>
-            <p className="text-2xl font-bold text-gray-900">{usedCities.length}</p>
-          </div>
-        </div>
+        <RateStats stats={[
+          { label: 'Hotels', value: rates.length },
+          { label: 'Active', value: activeRates, tone: 'green' },
+          { label: 'Linked to a company', value: linkedRates },
+          { label: 'Avg. double (low season)', value: fmtAverage(avgRate) },
+          { label: 'Cities', value: usedCities.length },
+        ]} />
 
         {/* Search, Filters & View Toggle */}
         <div className="bg-white rounded-lg shadow-md border border-gray-200 p-3 mb-4">
@@ -1216,6 +1170,13 @@ export default function HotelsContent() {
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
             </div>
 
+            {zones.length > 0 && (
+              <label className="flex items-center gap-1.5 text-sm text-gray-600 whitespace-nowrap">
+                <input type="checkbox" checked={noAreaOnly} onChange={e => setNoAreaOnly(e.target.checked)} className="rounded border-gray-300" />
+                No area yet
+              </label>
+            )}
+
             {/* Supplier/Company Filter */}
             <div className="md:w-48 relative">
               <select
@@ -1233,13 +1194,14 @@ export default function HotelsContent() {
 
             {/* Tier Filter */}
             <div className="relative">
-              <VocabSelect kind="tier" value={filterTier || 'all'} onChange={v => setFilterTier(v === 'all' ? null : v)} emptyValue="all" placeholder="All Tiers" className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm appearance-none pr-8" />
+              <VocabSelect kind="tier" value={filterTier || 'all'} onChange={v => setFilterTier(v === 'all' ? null : v)} emptyValue="all" placeholder="All Tiers" className="w-full md:w-36 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm appearance-none pr-8" />
               <Crown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
             </div>
 
             <button
               onClick={() => setShowInactive(!showInactive)}
-              className={`px-3 py-2 text-sm rounded-lg font-medium transition-colors ${
+              aria-pressed={!showInactive}
+              className={`whitespace-nowrap px-3 py-2 text-sm rounded-lg font-medium transition-colors ${
                 showInactive 
                   ? 'bg-gray-100 border border-gray-300 text-gray-700' 
                   : 'bg-white border border-green-300 text-green-700'
@@ -1320,7 +1282,7 @@ export default function HotelsContent() {
                         aria-label="Select all hotels"
                       />
                     </th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Hotel</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 min-w-[13rem]">Hotel</th>
                     <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Company</th>
                     <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Tier</th>
                     <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
@@ -1347,7 +1309,7 @@ export default function HotelsContent() {
                       <td className="px-4 py-3">
                         <div>
                           <p className="text-sm font-medium text-gray-900">{rate.property_name}</p>
-                          <p className="text-xs text-gray-500 font-mono">{rate.service_code}</p>
+                          <p className="text-xs text-gray-500 font-mono whitespace-nowrap">{rate.service_code}</p>
                           {rate.contact_name && (
                             <p className="text-xs text-gray-400 flex items-center gap-1 mt-0.5">
                               <User className="w-3 h-3" /> {rate.contact_name}
@@ -1372,6 +1334,9 @@ export default function HotelsContent() {
                         <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium">
                           {rate.city || '—'}
                         </span>
+                        {rate.zone
+                          ? <span className="block mt-1 text-xs text-gray-500">{zoneLabel(zones, rate.city, rate.zone)}</span>
+                          : zonesOfCity(zones, rate.city).length > 0 && <span className="block mt-1 text-xs text-amber-700">No area yet</span>}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-medium">
@@ -1759,6 +1724,32 @@ export default function HotelsContent() {
                       ))}
                     </select>
                   </div>
+                  {zonesOfCity(zones, formData.city).length > 0 && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">Area *</label>
+                      <select
+                        name="zone"
+                        value={formData.zone}
+                        onChange={e => setFormData(prev => ({ ...prev, zone: e.target.value }))}
+                        required
+                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
+                      >
+                        <option value="">Select area…</option>
+                        {zonesOfCity(zones, formData.city).sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.rank - b.rank).map(z => (
+                          <option key={z.key} value={z.key}>{z.label}{z.is_default ? ' (default)' : ''}</option>
+                        ))}
+                      </select>
+                      <p className="mt-1 text-xs text-gray-500">Where in {formData.city} the hotel is. Transfers to it are priced for this area.</p>
+                      <ZoneSuggestionHint
+                        propertyId={formData.property_id}
+                        city={formData.city}
+                        excludeRateId={editingRate?.id}
+                        current={formData.zone}
+                        zones={zones}
+                        onUse={key => setFormData(prev => ({ ...prev, zone: key }))}
+                      />
+                    </div>
+                  )}
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">Property Type *</label>
                     <VocabSelect kind="hotel_property_type" name="property_type" value={formData.property_type} onChange={v => setFormData({ ...formData, property_type: v })} required placeholder={null}

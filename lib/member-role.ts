@@ -9,7 +9,9 @@
 // an owner makes or unmakes an owner, nobody changes their own.
 // Pure: the routes and the tests share it.
 
-import { MEMBERSHIP_ROLES, type MembershipRole } from '@/lib/roles'
+import { PERSON_ROLES, type MembershipRole } from '@/lib/roles'
+
+const AGENT_ELSEWHERE = 'AI agents are managed under Settings › Agents, not here.'
 
 export type RoleChangeCheck =
   | { ok: true; role: MembershipRole }
@@ -23,8 +25,10 @@ export function checkRoleChange(input: {
   newRole: unknown
 }): RoleChangeCheck {
   const role = String(input.newRole ?? '') as MembershipRole
-  if (!MEMBERSHIP_ROLES.includes(role)) {
-    return { ok: false, status: 400, error: `Invalid role. Must be one of: ${MEMBERSHIP_ROLES.join(', ')}` }
+  // A person can't be made an agent, nor an agent a person (479).
+  if (input.targetRole === 'agent') return { ok: false, status: 400, error: AGENT_ELSEWHERE }
+  if (!PERSON_ROLES.includes(role)) {
+    return { ok: false, status: 400, error: `Invalid role. Must be one of: ${PERSON_ROLES.join(', ')}` }
   }
   if (!['owner', 'admin'].includes(String(input.callerRole ?? ''))) {
     return { ok: false, status: 403, error: 'Only owners and admins can change roles' }
@@ -51,6 +55,7 @@ export function checkActiveChange(input: {
   targetId: string
   targetRole: string | null | undefined
 }): { ok: true } | { ok: false; status: number; error: string } {
+  if (input.targetRole === 'agent') return { ok: false, status: 400, error: AGENT_ELSEWHERE }
   if (!['owner', 'admin'].includes(String(input.callerRole ?? ''))) {
     return { ok: false, status: 403, error: 'Only owners and admins can activate or deactivate users' }
   }

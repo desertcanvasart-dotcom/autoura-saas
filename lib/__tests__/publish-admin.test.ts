@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   createTourPage, draftWithEngine, editDraft, approveDraft, rejectDraft, setPublished, pageDetail, slugify, validEditedContent, lookOf, saveLook, embedSettingsOf, saveEmbedSettings, uploadPublishMedia, isOwnMedia,
-  approvePublicRate, saveTourDetails, savePageFaq, PublishError, type AdminDeps, type Actor,
+  approvePublicRate, saveTourDetails, savePageFaq, setSiteLanguages, PublishError, type AdminDeps, type Actor,
 } from '@/lib/publish/admin'
 import type { TourFacts } from '@/lib/publish/contract'
 import type { RateProposal } from '@/lib/publish/public-rate'
@@ -284,31 +284,72 @@ describe('the review screen\'s data', () => {
   })
 })
 
-describe('the one public price', () => {
+describe('the public price, per guide language', () => {
   const page = () => db.tables.publish_pages.find(p => p.id === PAGE)!
-  it('a manager publishes the price they were shown — saved with who and when, and the website refreshed', async () => {
-    const r = await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, deps)
+  const rates = () => page().public_rates as Record<string, Record<string, unknown>> | undefined
+  it('a manager publishes the price they were shown — saved for that language with who and when, and the website refreshed', async () => {
+    const r = await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'en', deps)
     expect(r.approved).toBe(true)
+    expect(rates()!.en).toEqual({
+      tier: 'standard', currency: 'EUR', bands: PROPOSAL.bands,
+      approvedAt: '2026-10-25T12:00:00.000Z', approvedBy: 'user-1', approverName: 'Mona Manager',
+    })
+    // English is also the single rate of before, for its readers.
     expect(page()).toMatchObject({
       public_rate: { tier: 'standard', currency: 'EUR', bands: PROPOSAL.bands },
       public_rate_approved_at: '2026-10-25T12:00:00.000Z', public_rate_approved_by: 'user-1', public_rate_approver_name: 'Mona Manager',
     })
     expect(revalidate).toHaveBeenCalled()
   })
+  it('each language is priced with its own guide and approved on its own; others are left as they are', async () => {
+    const asked: string[] = []
+    deps.proposal = async (_db, _t, _tour, language) => {
+      asked.push(language ?? 'en')
+      return language === 'fr' ? { ...PROPOSAL, bands: [{ minPax: 2, maxPax: 6, perPerson: 95 }] } : PROPOSAL
+    }
+    await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'en', deps)
+    await approvePublicRate(db as never, actor, PAGE, [{ minPax: 2, maxPax: 6, perPerson: 95 }], 'fr', deps)
+    expect(asked).toEqual(['en', 'fr'])
+    expect(rates()!.en.bands).toEqual(PROPOSAL.bands)
+    expect(rates()!.fr.bands).toEqual([{ minPax: 2, maxPax: 6, perPerson: 95 }])
+    // French does not touch the single (English) rate.
+    expect(page().public_rate).toEqual({ tier: 'standard', currency: 'EUR', bands: PROPOSAL.bands })
+    // The English figures are refused for French: they are not its price.
+    await expectError(approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'fr', deps), 409, /changed since you opened/)
+  })
+  it('no language from an older screen means English; a language the website is not in is refused', async () => {
+    await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, undefined, deps)
+    expect(Object.keys(rates()!)).toEqual(['en'])
+    await expectError(approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'ja', deps), 409, /not in Japanese/)
+    await expectError(approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'Spanish', deps), 400, /which language/)
+  })
   it('a price that moved since the manager looked is refused — nothing is saved', async () => {
-    await expectError(approvePublicRate(db as never, actor, PAGE, [{ minPax: 2, maxPax: 6, perPerson: 75 }], deps), 409, /changed since you opened/)
+    await expectError(approvePublicRate(db as never, actor, PAGE, [{ minPax: 2, maxPax: 6, perPerson: 75 }], 'en', deps), 409, /changed since you opened/)
     expect(page().public_rate).toBeUndefined()
+    expect(rates()).toBeUndefined()
   })
   it('a proposal with uncovered group sizes cannot be published — the reasons are given', async () => {
     proposal = { ...PROPOSAL, bands: [], missing: [5, 6], reasons: ['No price for 5\u20136 travellers — enter the rates these group sizes need.'] }
-    await expectError(approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, deps), 409, /cannot be published yet: No price for 5–6 travellers/)
+    await expectError(approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'en', deps), 409, /cannot be published yet: No price for 5–6 travellers/)
   })
-  it('the review screen shows the approved price and whether the rates still give it', async () => {
-    expect((await pageDetail(db as never, actor, PAGE, 'en', deps)).rate).toMatchObject({ status: 'none', saved: null })
-    await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, deps)
+  it('the review screen shows the language\'s approved price, whether the rates still give it, and every language\'s state', async () => {
+    expect((await pageDetail(db as never, actor, PAGE, 'en', deps)).rate).toMatchObject({ language: 'en', guideLanguage: 'English', status: 'none', saved: null })
+    await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'en', deps)
     expect((await pageDetail(db as never, actor, PAGE, 'en', deps)).rate).toMatchObject({ status: 'in_step', saved: { approverName: 'Mona Manager' } })
+    const fr = (await pageDetail(db as never, actor, PAGE, 'fr', deps)).rate!
+    expect(fr).toMatchObject({ language: 'fr', guideLanguage: 'French', status: 'none', saved: null })
+    expect(fr.languages).toEqual([
+      { language: 'en', guideLanguage: 'English', approved: true, carried: false, currency: 'EUR', fromPrice: 70 },
+      { language: 'fr', guideLanguage: 'French', approved: false, carried: false, currency: null, fromPrice: null },
+    ])
     proposal = { ...PROPOSAL, bands: [{ minPax: 2, maxPax: 6, perPerson: 90 }] }
     expect((await pageDetail(db as never, actor, PAGE, 'en', deps)).rate).toMatchObject({ status: 'changed', saved: { bands: PROPOSAL.bands } })
+  })
+  it('a rate carried over by migration 476 shows as needing a look', async () => {
+    page().public_rates = { fr: { tier: 'standard', currency: 'EUR', bands: PROPOSAL.bands, approvedAt: '2026-10-01T00:00:00Z', approvedBy: null, approverName: 'Old', carried: true } }
+    expect((await pageDetail(db as never, actor, PAGE, 'fr', deps)).rate).toMatchObject({ status: 'changed', saved: { carried: true } })
+    await approvePublicRate(db as never, actor, PAGE, PROPOSAL.bands, 'fr', deps)
+    expect((await pageDetail(db as never, actor, PAGE, 'fr', deps)).rate).toMatchObject({ status: 'in_step', saved: { carried: false } })
   })
 })
 
@@ -557,5 +598,56 @@ describe('tour details and questions for the website', () => {
   it('a year in the future, or a headline too long for a hero, is refused', async () => {
     await expectError(saveLook(db as never, actor, { archetype: 'modern', palette: undefined, fontPair: 'manrope', foundedYear: new Date().getFullYear() + 1 }, deps), 400, /year you started/)
     await expectError(saveLook(db as never, actor, { archetype: 'modern', palette: undefined, fontPair: 'manrope', headline: { en: 'x'.repeat(121) } }, deps), 400, /headline/)
+  })
+})
+
+describe('the website\'s languages: English plus several (migration 477)', () => {
+  const site = () => db.tables.publish_sites[0]
+  const locales = (lang: string) => db.tables.publish_page_locales.filter(l => l.language === lang)
+  it('English, Spanish and Japanese: every page gets an unpublished version in each new language, at its English address', async () => {
+    db.tables.publish_pages.push({ id: 'page-b', tenant_id: T, site_id: SITE, kind: 'tour', tour_template_id: 'tour-b' })
+    db.tables.publish_page_locales.push(
+      { id: 'loc-b-en', tenant_id: T, site_id: SITE, page_id: 'page-b', language: 'en', slug: 'giza-and-the-pyramids-2', is_published: true, current_version_id: null },
+      { id: 'loc-b-fr', tenant_id: T, site_id: SITE, page_id: 'page-b', language: 'fr', slug: 'giza-et-les-pyramides', is_published: false, current_version_id: null },
+    )
+    const r = await setSiteLanguages(db as never, actor, ['en', 'fr', 'es', 'ja'], deps)
+    expect(r).toMatchObject({ languages: ['en', 'fr', 'es', 'ja'], pagesAdded: 4, notWritten: ['ja'], warning: null })
+    expect(site().languages).toEqual(['en', 'fr', 'es', 'ja'])
+    for (const lang of ['es', 'ja']) {
+      expect(locales(lang).map(l => [l.page_id, l.slug, l.is_published])).toEqual([
+        [PAGE, 'giza-and-the-pyramids', false],
+        ['page-b', 'giza-and-the-pyramids-2', false],
+      ])
+    }
+    expect(locales('fr')).toHaveLength(2) // existing versions untouched
+    expect(revalidate).toHaveBeenCalled()
+    // Saving the same list again adds nothing.
+    expect((await setSiteLanguages(db as never, actor, ['en', 'fr', 'es', 'ja'], deps)).pagesAdded).toBe(0)
+  })
+  it('two pages that would share an address in a new language are told apart', async () => {
+    db.tables.publish_page_locales.push({ id: 'loc-x-es', tenant_id: T, site_id: SITE, page_id: 'page-x', language: 'es', slug: 'giza-and-the-pyramids', is_published: false, current_version_id: null })
+    await setSiteLanguages(db as never, actor, ['en', 'fr', 'es'], deps)
+    expect(locales('es').find(l => l.page_id === PAGE)!.slug).toBe('giza-and-the-pyramids-2')
+  })
+  it('the rule: English first, each language once, never right to left', async () => {
+    await expectError(setSiteLanguages(db as never, actor, ['es', 'en'], deps), 400, /English comes first/)
+    await expectError(setSiteLanguages(db as never, actor, ['en', 'es', 'es'], deps), 400, /once/)
+    await expectError(setSiteLanguages(db as never, actor, ['en', 'ar'], deps), 400, /right to left/)
+    await expectError(setSiteLanguages(db as never, actor, ['en', 'Spanish'], deps), 400, /two-letter/)
+    await expectError(setSiteLanguages(db as never, actor, 'en,es', deps), 400, /two-letter/)
+    expect(site().languages).toEqual(['en', 'fr'])
+  })
+  it('one and two languages stay as they were — a language can be taken away only when no page is published in it', async () => {
+    await setSiteLanguages(db as never, actor, ['en'], deps)
+    expect(site().languages).toEqual(['en'])
+    await setSiteLanguages(db as never, actor, ['en', 'fr'], deps)
+    expect(site().languages).toEqual(['en', 'fr'])
+    db.tables.publish_page_locales.find(l => l.id === 'loc-fr')!.is_published = true
+    await expectError(setSiteLanguages(db as never, actor, ['en'], deps), 409, /Unpublish the French pages first/)
+  })
+  it('Autoura does not write a language it has no words for — it says so plainly', async () => {
+    await setSiteLanguages(db as never, actor, ['en', 'fr', 'ja'], deps)
+    await expectError(draftWithEngine(db as never, actor, PAGE, { language: 'ja', kind: 'overview' }, deps), 409, /does not write Japanese text yet/)
+    expect(deps.generate).not.toHaveBeenCalled()
   })
 })

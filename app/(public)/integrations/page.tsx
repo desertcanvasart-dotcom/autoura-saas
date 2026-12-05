@@ -14,7 +14,9 @@ import {
   Zap,
   Shield,
   Menu,
-  X as XIcon
+  X as XIcon,
+  Bot,
+  Webhook as WebhookIcon
 } from 'lucide-react'
 
 // Animation hook for scroll reveal
@@ -81,6 +83,11 @@ const activeIntegrations = [
     status: "Live",
     features: [
       "Receive messages in unified inbox",
+      "Voice notes, photos and files in the chat; voice notes transcribed automatically",
+      "Record and send voice notes from the inbox",
+      "Send photos, PDFs and documents; download what clients send",
+      "Polish rough notes into a ready-to-send reply",
+      "Block unwanted numbers per company",
       "AI-powered conversation parsing",
       "Send quotes and invoices on WhatsApp",
       "Team assignment and notifications",
@@ -101,6 +108,38 @@ const activeIntegrations = [
       "Custom email templates",
       "Quotes emailed with their PDF",
       "Conversation history per client"
+    ]
+  },
+  {
+    name: "Your own AI agent",
+    description: "Give your own AI agent a seat in your company. It works through the Autoura API with a token carrying only the permissions you choose: it reads leads, quotes, bookings and messages, and can add leads and notes, draft replies, move bookings on and record payments. A person sends every message, and every call is logged.",
+    icon: Bot,
+    color: "from-[#647C47] to-[#4f6338]",
+    bgColor: "bg-lime-50",
+    borderColor: "border-lime-200",
+    status: "Live",
+    features: [
+      "Two agents per company, free, outside your user seats",
+      "Ready-made permission sets: Customer Experience, Tour Operations, Finance (read)",
+      "Drafts wait in Copilot, marked with the agent's name",
+      "Never sends a message, never deletes anything",
+      "Retries are safe: nothing happens twice",
+      "Every call logged in the agent's Activity"
+    ]
+  },
+  {
+    name: "Webhooks",
+    description: "Tell your own systems the moment something happens in Autoura: a new lead, a quote sent or accepted, a booking confirmed, a payment recorded, a message in or out, a supplier's answer. Each event is a signed message to your address within seconds.",
+    icon: WebhookIcon,
+    color: "from-stone-600 to-stone-800",
+    bgColor: "bg-stone-100",
+    borderColor: "border-stone-300",
+    status: "Live",
+    features: [
+      "Leads, quotes, bookings, payments, messages, suppliers and expenses",
+      "Signed, so your system knows it came from Autoura",
+      "Failed deliveries retried for about two days",
+      "Test, pause, resend and rotate the secret yourself"
     ]
   }
 ]
@@ -133,7 +172,14 @@ const comingSoonIntegrations = [
     description: "Sync invoices and payments automatically with your accounting software.",
     icon: Shield,
     region: "Global",
-    eta: "Planned"
+    eta: "Q1 2027"
+  },
+  {
+    name: "Xero",
+    description: "Sync invoices and payments automatically with your accounting software.",
+    icon: Shield,
+    region: "Global",
+    eta: "Q1 2027"
   },
   {
     name: "Google Calendar",
@@ -188,9 +234,7 @@ export default function IntegrationsPage() {
               <Link href="/integrations" className="text-sm text-[#647C47] font-medium">Integrations</Link>
               <Link href="/about" className="text-sm text-stone-600 hover:text-stone-900 transition-colors">About</Link>
               <a 
-                href="https://calendly.com/autoura"
-                target="_blank"
-                rel="noopener noreferrer"
+                href="/contact"
                 className="px-4 py-2 bg-[#647C47] text-white text-sm font-medium rounded-lg hover:bg-[#4a5c35] transition-all hover:shadow-lg hover:shadow-[#647C47]/20"
               >
                 Book a Free Demo
@@ -214,9 +258,7 @@ export default function IntegrationsPage() {
               <Link href="/integrations" className="block text-sm text-[#647C47] font-medium py-2">Integrations</Link>
               <Link href="/about" className="block text-sm text-stone-600 hover:text-stone-900 py-2">About</Link>
               <a 
-                href="https://calendly.com/autoura"
-                target="_blank"
-                rel="noopener noreferrer"
+                href="/contact"
                 className="block w-full px-4 py-2 bg-[#647C47] text-white text-sm font-medium rounded-lg text-center hover:bg-[#4a5c35]"
               >
                 Book a Free Demo
@@ -243,7 +285,7 @@ export default function IntegrationsPage() {
             </h1>
 
             <p className="text-base sm:text-lg md:text-xl text-stone-600 max-w-2xl mx-auto leading-relaxed">
-              Connect Autoura with the tools your clients already use. From WhatsApp conversations to Gmail communications — everything flows into one unified system.
+              Connect Autoura with the tools your clients already use: WhatsApp and Gmail flow into one inbox. Your own AI agents and systems connect through the API and webhooks.
             </p>
           </div>
         </div>
@@ -372,9 +414,7 @@ export default function IntegrationsPage() {
                 </p>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                   <a 
-                    href="https://calendly.com/autoura"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href="/contact"
                     className="group w-full sm:w-auto px-6 py-3 bg-[#647C47] text-white font-semibold rounded-xl hover:bg-[#5a7040] transition-all hover:shadow-xl hover:shadow-[#647C47]/30 flex items-center justify-center gap-2"
                   >
                     Request an Integration

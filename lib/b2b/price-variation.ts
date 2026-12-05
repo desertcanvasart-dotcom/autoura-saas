@@ -14,10 +14,9 @@ import {
 import { parseOptionalSelection, isOptionalSelected } from '@/lib/b2b/optional-selection'
 import { composeQuoteTotals, optionalContribution, type OptionalContribution } from '@/lib/b2b/optional-pricing'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
-import { selectVehicleFromPackage } from '@/lib/pricing/package-vehicle'
-import { vehicleBandsForTenant } from '@/lib/vocabulary-server'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
 import { getCurrencySymbol } from '@/lib/currency'
+import { rateServesMeal } from '@/lib/meals/meal-rate-meals'
 
 // ============================================
 // B2B TOUR PRICE CALCULATOR - v6
@@ -39,7 +38,7 @@ import { getCurrencySymbol } from '@/lib/currency'
 // - vehicles, guides, entrance_fees, hotel_contacts, meal_rates, nile_cruises
 // 
 // B2B-SPECIFIC TABLES:
-// - b2b_transport_packages, b2b_partners, b2b_partner_pricing
+// - b2b_partners, b2b_partner_pricing
 // (group-size activity tiers live on activity_rates.tiers — migration 306)
 // ============================================
 
@@ -228,54 +227,6 @@ export function withProgrammeOptions(
     complete: holes.length === 0,
   }
 }
-
-// The tenant's active transport package of this type for this tour. A
-// package is a route (origin → destination), so the tour's own cities pick
-// it: the one package whose origin and destination the tour covers, in that
-// order. A tour with no cities on record uses the tenant's only package of the
-// type. Several candidates, or none on the tour's route, is no package (the
-// line falls through to the vehicles table), never an arbitrary pick. This
-// read only Luxor → Aswan, so every other route's packages were never used.
-async function getTransportPackage(
-  packageType: string,
-  tourCities: string[] | null | undefined,
-  tenantId: string | undefined,
-  runCurrency: string,
-): Promise<any | null> {
-  const admin = getSupabaseAdmin()
-  const { data, error } = await (admin as any)
-    .from('b2b_transport_packages')
-    .select('*')
-    .eq('tenant_id', tenantId)
-    .eq('package_type', packageType)
-    .eq('is_active', true)
-
-  if (error || !data || data.length === 0) return null
-  const pkg = pickTransportPackage(data, tourCities)
-  if (!pkg) return null
-  // A rates table never converts — but a rates CONSUMER must: the row may be
-  // priced in any currency (rate_currency, mig 295), and this total is summed
-  // with every other line. Convert once, here, at the fetch boundary.
-  const [normalized] = await normalizeRateRows(admin, 'b2b_transport_packages', [pkg], runCurrency, tenantId)
-  return normalized ?? null
-}
-
-/** Which of a tenant's packages of one type serves a tour covering `tourCities`. */
-export function pickTransportPackage<T extends { origin_city?: string | null; destination_city?: string | null }>(
-  packages: T[],
-  tourCities: string[] | null | undefined,
-): T | null {
-  const norm = (c: unknown) => String(c ?? '').trim().toLowerCase()
-  const cities = (tourCities ?? []).map(norm).filter(Boolean)
-  if (cities.length === 0) return packages.length === 1 ? packages[0] : null
-  const onRoute = packages.filter(p => {
-    const from = cities.indexOf(norm(p.origin_city))
-    const to = cities.lastIndexOf(norm(p.destination_city))
-    return from !== -1 && to !== -1 && from < to
-  })
-  return onRoute.length === 1 ? onRoute[0] : null
-}
-
 
 // Select appropriate vehicle from vehicles table based on pax count and tier
 async function selectVehicleFromB2CTable(numPax: number, tier: string = 'standard', tenantId?: string): Promise<{ rate: number; vehicle: string; id: string } | null> {
@@ -530,10 +481,6 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
     // this branch used to hardcode EUR for all three (C3.4).
     const runCurrency = await getTenantRunCurrency(getSupabaseAdmin(), tenantId ?? '')
     const symbol = getCurrencySymbol(runCurrency)
-    // A transport package prices its vehicle from the agency's vehicle_type
-    // vocabulary (mig 381), exactly as the engine does — the group's vehicle is
-    // the one the vocabulary sizes, its rate from the package's own list.
-    const vehicleBands = await vehicleBandsForTenant(getSupabaseAdmin() as never, tenantId ?? '')
 
     // Determine effective margin (partner override)
     let effectiveMargin = margin_percent
@@ -605,37 +552,7 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
       }
 
       // ============================================
-      // STEP 2: Check for B2B transport packages (cruise sightseeing)
-      // ============================================
-      if (rateSource === 'manual' && service.service_category === 'transportation') {
-        if (service.service_name?.toLowerCase().includes('sightseeing')) {
-          const pkg = await getTransportPackage('cruise_sightseeing', template?.cities_covered, tenantId, runCurrency)
-          const vehicle = pkg ? selectVehicleFromPackage(pkg, num_pax, vehicleBands) : null
-          if (pkg && vehicle) {
-            unitCost = vehicle.rate
-            lineTotal = vehicle.rate
-            effectiveQuantityMode = 'fixed'
-            pricingNote = `${vehicle.vehicle}: ${symbol}${vehicle.rate} (${num_pax} pax)`
-            rateSource = 'b2b_package'
-
-          }
-        }
-        else if (service.service_name?.toLowerCase().includes('transfer') || 
-                 service.service_name?.toLowerCase().includes('airport')) {
-          const pkg = await getTransportPackage('cruise_transfer', template?.cities_covered, tenantId, runCurrency)
-          const vehicle = pkg ? selectVehicleFromPackage(pkg, num_pax, vehicleBands) : null
-          if (pkg && vehicle) {
-            unitCost = vehicle.rate
-            lineTotal = vehicle.rate
-            effectiveQuantityMode = 'fixed'
-            pricingNote = `${vehicle.vehicle}: ${symbol}${vehicle.rate} (${num_pax} pax)`
-            rateSource = 'b2b_package'
-          }
-        }
-      }
-
-      // ============================================
-      // STEP 3: Use B2C tables for standard lookups
+      // STEP 2: Use B2C tables for standard lookups
       // ============================================
       if (rateSource === 'manual') {
         const rateType = service.rate_type || service.service_category
@@ -745,7 +662,7 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
 
             const { data: mealRowsRaw } = await (getSupabaseAdmin() as any)
               .from('meal_rates')
-              .select('meal_type, base_rate_eur, rate_currency')
+              .select('meal_type, other_meal_types, base_rate_eur, rate_currency')
               .eq('is_active', true)
               .eq('tenant_id', tenantId)
               // The variation's own tier, as every other line here.
@@ -754,7 +671,7 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
             const mealRows = await normalizeRateRows(getSupabaseAdmin(), 'meal_rates', mealRowsRaw, runCurrency, tenantId)
 
             const match = (mealRows ?? []).find(
-              (r: any) => String(r.meal_type ?? '').toLowerCase().includes(mealType)
+              (r: any) => rateServesMeal(r, mealType)
             )
             const mealRate = Number(match?.base_rate_eur)
 
