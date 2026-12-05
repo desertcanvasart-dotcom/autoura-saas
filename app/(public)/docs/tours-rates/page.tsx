@@ -168,7 +168,7 @@ export default function ToursRatesPage() {
         <p className="text-gray-600">
           Amounts are in your rates currency (Settings &rsaquo; Organization &rsaquo; Company) unless a rate says otherwise:
           each form&rsquo;s <strong>Rate currency</strong> lets one contract be entered in, say, EUR while
-          the rest are in EGP. B2B transport packages have it too, and the list shows each package in its own currency. The amount is stored as you typed it; pricing converts it with your
+          the rest are in EGP. The amount is stored as you typed it; pricing converts it with your
           exchange rates.
         </p>
 

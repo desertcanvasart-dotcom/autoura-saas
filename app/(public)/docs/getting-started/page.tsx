@@ -121,7 +121,7 @@ export default function GettingStartedPage() {
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Products</td>
-                <td className="px-4 py-2.5">Tours &middot; Inventory &middot; Transport packages &middot; Extras &middot; Website</td>
+                <td className="px-4 py-2.5">Tours &middot; Inventory &middot; Extras &middot; Website</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Suppliers &amp; rates</td>

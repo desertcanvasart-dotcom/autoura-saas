@@ -37,8 +37,6 @@ const GATED: Record<string, string> = {
   'app/api/b2b/create-template-from-itinerary/route.ts': "'manage'",
   'app/api/b2b/partners/route.ts': "'manage'",
   'app/api/b2b/partners/[id]/route.ts': "gateRole('manage')",
-  'app/api/b2b/transport-packages/route.ts': "'manage'",
-  'app/api/b2b/transport-packages/[id]/route.ts': "'manage'",
   'app/api/quotes/b2b/route.ts': "'manage'",
   'app/api/quotes/b2b/[id]/route.ts': "gateRole('manage')",
   'app/api/quotes/b2b/[id]/generate-pdf/route.ts': "gateRole('manage')",
