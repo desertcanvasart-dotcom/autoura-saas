@@ -6,7 +6,7 @@
  *
  * Source: live production schema via PostgREST OpenAPI
  * (see scripts/generate-db-types.mjs for why not `supabase gen types`).
- * Tables: 197
+ * Tables: 196
  */
 
 export type Json =
@@ -9392,6 +9392,7 @@ export interface Database {
           accepted_name: string | null
           declined_at: string | null
           decline_reason: string | null
+          hide_price: boolean
         }
         Insert: {
           id?: string
@@ -9410,6 +9411,7 @@ export interface Database {
           accepted_name?: string | null
           declined_at?: string | null
           decline_reason?: string | null
+          hide_price?: boolean
         }
         Update: {
           id?: string
@@ -9428,6 +9430,7 @@ export interface Database {
           accepted_name?: string | null
           declined_at?: string | null
           decline_reason?: string | null
+          hide_price?: boolean
         }
         Relationships: [
           {
