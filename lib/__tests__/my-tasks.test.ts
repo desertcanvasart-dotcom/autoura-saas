@@ -41,7 +41,7 @@ describe('the My Company sidebar group', () => {
   it('only where it is switched on; Approvals moves into it', () => {
     expect(labels('admin', false, 'my-company')).toEqual([])
     expect(labels('admin', false, 'communicate')).toContain('Approvals')
-    expect(labels('admin', true, 'my-company')).toEqual(['Approvals', 'Seats'])
+    expect(labels('admin', true, 'my-company')).toEqual(['Approvals', 'Seats', 'AI agents'])
     expect(labels('admin', true, 'communicate')).not.toContain('Approvals')
   })
 

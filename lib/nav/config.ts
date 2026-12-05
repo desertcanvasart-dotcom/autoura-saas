@@ -243,6 +243,10 @@ export const MAIN_NAV: NavSection[] = [
         label: 'Seats', href: '/settings/seats', icon: Armchair, roles: A, feature: 'my_company',
         keywords: ['my company', 'seats', 'jobs', 'agents', 'tasks'],
       },
+      {
+        label: 'AI agents', href: '/settings/agents', icon: Bot, roles: A, feature: 'my_company',
+        keywords: ['my company', 'agents', 'api', 'tokens'],
+      },
     ],
   },
   {
@@ -392,8 +396,8 @@ export const SETTINGS_NAV: SettingsGroup[] = [
     ],
   },
   {
-    key: 'organization',
-    title: 'Organization',
+    key: 'company',
+    title: 'Company & brand',
     items: [
       {
         label: 'Company', href: '/settings/company', icon: Building, roles: A, adminOnly: true,
@@ -406,14 +410,16 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         description: 'Make your quote and itinerary pages look like your website.',
       },
       {
-        label: 'Departments', href: '/settings/departments', icon: Network, roles: AM,
-        description: 'Group staff by the work they handle, and route generated tasks to them.',
+        label: 'Billing & plan', href: '/settings/billing', icon: CreditCard, roles: A, adminOnly: true,
+        keywords: ['subscription', 'invoices', 'plan'],
+        description: 'Your plan, usage and invoices from Autoura.',
       },
-      {
-        label: 'Seats', href: '/settings/seats', icon: Armchair, roles: A, adminOnly: true,
-        keywords: ['my company', 'seats', 'roles', 'jobs', 'agents', 'tasks'],
-        description: 'Name the jobs in each department and who holds them, a person or an AI agent. A seat gets its department’s generated tasks.',
-      },
+    ],
+  },
+  {
+    key: 'team',
+    title: 'Team & My Company',
+    items: [
       {
         label: 'Team & roles', href: '/settings/team', icon: UserCog, roles: A, adminOnly: true,
         keywords: ['users', 'user management', 'invite', 'roles'],
@@ -427,22 +433,24 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         description: 'The people work is assigned to: office staff, guides and drivers, with or without a login.',
       },
       {
-        // Where the agency books suppliers from, and suppliers waiting to have
-        // their sign-in confirmed (operator, 2026-10-31: it was hard to find).
-        label: 'Supplier network', href: '/settings/supplier-network', icon: Network, roles: AM,
-        keywords: ['supplier sourcing', 'network suppliers', 'supplier sign-in'],
-        description: 'Where you book suppliers from, and suppliers waiting to have their sign-in confirmed.',
+        label: 'Departments', href: '/settings/departments', icon: Network, roles: AM,
+        description: 'Group staff by the work they handle, and route generated tasks to them.',
       },
       {
-        label: 'Billing & plan', href: '/settings/billing', icon: CreditCard, roles: A, adminOnly: true,
-        keywords: ['subscription', 'invoices', 'plan'],
-        description: 'Your plan, usage and invoices from Autoura.',
+        label: 'Seats', href: '/settings/seats', icon: Armchair, roles: A, adminOnly: true,
+        keywords: ['my company', 'seats', 'roles', 'jobs', 'agents', 'tasks'],
+        description: 'Name the jobs in each department and who holds them, a person or an AI agent. A seat gets its department’s generated tasks.',
+      },
+      {
+        label: 'AI agents', href: '/settings/agents', icon: Bot, roles: A, adminOnly: true,
+        keywords: ['agents', 'api', 'tokens', 'my company', 'integrations'],
+        description: 'Give your own AI agent a seat: it reads and, with your permission, adds leads, drafts replies and quotes, and moves bookings on. It never sends.',
       },
     ],
   },
   {
     key: 'pricing',
-    title: 'Pricing',
+    title: 'Pricing & suppliers',
     items: [
       {
         label: 'Pricing defaults', href: '/settings/pricing', icon: Calculator, roles: A, adminOnly: true,
@@ -459,11 +467,18 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         keywords: ['demand calendar', 'peak dates', 'seasons'],
         description: 'Your own peak dates, and the premium you charge on them.',
       },
+      {
+        // Where the agency books suppliers from, and suppliers waiting to have
+        // their sign-in confirmed (operator, 2026-10-31: it was hard to find).
+        label: 'Supplier network', href: '/settings/supplier-network', icon: Network, roles: AM,
+        keywords: ['supplier sourcing', 'network suppliers', 'supplier sign-in'],
+        description: 'Where you book suppliers from, and suppliers waiting to have their sign-in confirmed.',
+      },
     ],
   },
   {
     key: 'catalog',
-    title: 'Catalog',
+    title: 'Trip building',
     items: [
       {
         label: 'Destinations', href: '/settings/destinations', icon: Globe, roles: A, adminOnly: true,
@@ -498,7 +513,7 @@ export const SETTINGS_NAV: SettingsGroup[] = [
   },
   {
     key: 'messaging',
-    title: 'Messaging',
+    title: 'Messaging & integrations',
     items: [
       {
         label: 'Message templates', href: '/settings/message-templates', icon: MessageSquare, roles: ALL,
@@ -514,16 +529,11 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         keywords: ['integrations', 'events', 'api', 'zapier'],
         description: 'Tell your own systems when a lead, quote, booking or payment changes.',
       },
-      {
-        label: 'AI agents', href: '/settings/agents', icon: Bot, roles: A, adminOnly: true,
-        keywords: ['agents', 'api', 'tokens', 'my company', 'integrations'],
-        description: 'Give your own AI agent a seat: it reads and, with your permission, adds leads, drafts replies and quotes, and moves bookings on. It never sends.',
-      },
     ],
   },
   {
     key: 'content',
-    title: 'Content & AI',
+    title: 'AI & content',
     items: [
       {
         label: 'Content library', href: '/settings/content-library', icon: Library, roles: AM,
