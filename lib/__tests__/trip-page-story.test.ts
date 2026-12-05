@@ -114,6 +114,11 @@ describe('cities, nights, welcome, glance', () => {
       .toEqual({ heading: 'Welcome, Aysen.', text: expect.stringContaining('your party of three we have planned ten days through Cairo and Luxor') })
     expect(welcomeText({ firstName: 'A', travellers: 2, totalDays: 1, cities: [] })).toBeNull()
   })
+  it('once booked, the welcome points to payments, not the price', () => {
+    const text = welcomeText({ firstName: 'A', travellers: 2, totalDays: 8, cities: [], booked: true })!.text
+    expect(text).toContain('your payments and your travellers\' details')
+    expect(text).not.toContain('the price')
+  })
   it('at a glance', () => {
     const g = atAGlance({ totalDays: 10, travellers: 3, language: 'English', tier: 'standard', nights: { hotel: 5, cruise: 4 } })
     expect(g.map(x => [x.label, x.value])).toEqual([['Duration', '10'], ['Party', '3'], ['Language', 'EN'], ['Style', 'Standard']])

@@ -137,7 +137,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
   const cities = tripCities(storyDays)
   const nights = nightsCount(storyDays)
   const chapters = tripChapters(storyDays, services)
-  const welcome = welcomeText({ firstName: quote.firstName, travellers: quote.numTravelers, totalDays: quote.totalDays ?? storyDays.length, cities })
+  const welcome = welcomeText({ firstName: quote.firstName, travellers: quote.numTravelers, totalDays: quote.totalDays ?? storyDays.length, cities, booked: !!booked })
   const glance = atAGlance({ totalDays: quote.totalDays ?? (storyDays.length || null), travellers: quote.numTravelers, language: data.language, tier: quote.tier, nights })
   // The approved written story, only the parts still true to the trip today.
   const writing = tripWriting(data.writing, tripFacts(storyDays, services))
