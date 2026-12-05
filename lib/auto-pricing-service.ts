@@ -63,13 +63,12 @@ import { cruiseNightsStated } from '@/lib/rates/cruise-ppd'
 import { knownAirportCode, routeAirportCode, legAssistance, legRoute, arrivalDayIndex, departureDayIndex, groundedNeighbour, isInTransit, sanitizeLegPlace, sanitizeLegAssist, type LegAssist } from '@/lib/pricing/flight-leg'
 import { pickNamedProperty, namedAmbiguityMessage, type NamedPick, type PropertyRow } from '@/lib/pricing/named-property'
 import { sanitizeTransportLines, isIntercityType, type TransportLine } from '@/lib/pricing/transport-lines'
-import { cruiseSailings, packageForDuration, type Sailing } from '@/lib/pricing/cruise-package'
+import { cruiseSailings } from '@/lib/pricing/cruise-package'
+import { docksideCruiseStop } from '@/lib/pricing/cruise-stops'
 import { narrowCruiseCandidates } from '@/lib/rates/cruise-candidates'
-import { roadPackageCoverage } from '@/lib/pricing/road-package'
 import { guideLanguageKey, pickGuideRateRow, rateSpeaks, type GuideRateRow } from '@/lib/guides/guide-language'
 import { roadShapeAt, type RoadShape } from '@/lib/pricing/road-trips'
 import { dayTripFrom } from '@/lib/pricing/day-trip'
-import { selectVehicleFromPackage, type PackageVehicleRates } from '@/lib/pricing/package-vehicle'
 import { tipLinesForTour, tipTotals, type TippingRow, type DayOccasions, type TipLine } from '@/lib/pricing/tipping'
 import { chooseEntranceFee, ambiguousFeeMessage } from '@/lib/pricing/entrance-fee-match'
 // The shared multi-pax rate-sheet primitive — the ONE engine both the pricing
@@ -468,10 +467,6 @@ export const VEHICLE_CAPACITY: Record<string, { min: number; max: number }> = {
  *  are one vehicle. */
 export type VehicleType = string
 
-// Cities that use special vehicles
-const SPECIAL_VEHICLE_CITIES: Record<string, VehicleType> = {
-  'edfu': 'Horse Carriage'
-}
 
 /** Vehicle types compare as slugs: a row saying 'Sedan' and a vocabulary key
  *  'sedan' are the same vehicle. */
@@ -527,10 +522,6 @@ export function clearVocabularyMemo() { ladderMemo.clear(); vehicleMemo.clear();
  * Get vehicle type based on pax count (including tour leader if applicable)
  */
 export function getVehicleTypeByPax(totalPax: number, city?: string, bands?: VehicleBand[]): VehicleType {
-  // Check for special vehicle cities first
-  if (city && SPECIAL_VEHICLE_CITIES[city.toLowerCase()]) {
-    return SPECIAL_VEHICLE_CITIES[city.toLowerCase()]
-  }
   // The tenant's own vehicles, when it has defined their passenger bands.
   if (bands && bands.length > 0) {
     const key = vehicleForPax(bands, totalPax)
@@ -607,9 +598,10 @@ export function determineTransportNeeds(
 
   const cityLower = day.city.toLowerCase()
 
-  // Check for special vehicle cities (e.g., Edfu → Horse Carriage)
-  const useSpecialVehicle = !!SPECIAL_VEHICLE_CITIES[cityLower]
-  const specialVehicleType = SPECIAL_VEHICLE_CITIES[cityLower]
+  // No city forces a vehicle: Edfu's horse carriage is an activity the
+  // operator adds (Rates → Activities), not the day's transport (2026-12-05).
+  const useSpecialVehicle = false
+  const specialVehicleType: VehicleType | undefined = undefined
 
   // Airport arrival
   if (day.services.airport_arrival) {
@@ -2729,40 +2721,6 @@ export async function previewDayTransport(
   return out
 }
 
-/** The agency's active cruise sightseeing packages (Rates → Transport
- *  Packages), in the run's currency. Read once per calculation. */
-async function loadCruisePackages(scope: CatalogScope): Promise<Array<PackageVehicleRates & { id: string; package_name: string; duration_days: number | null }>> {
-  return memoRead(`cruise-packages|${scope.tenantId}`, async () => {
-    const { data } = await getSupabaseAdmin()
-      .from('b2b_transport_packages')
-      .select('id, package_name, package_type, duration_days, vehicles, sedan_rate, sedan_capacity, minivan_rate, minivan_capacity, van_rate, van_capacity, minibus_rate, minibus_capacity, bus_rate, bus_capacity, rate_currency, tenant_id')
-      .or(catalogOrExpr(scope))
-      .eq('package_type', 'cruise_sightseeing')
-      .eq('is_active', true)
-    const rows = await normalizeRateRows(getSupabaseAdmin(), 'b2b_transport_packages', data as Record<string, unknown>[] | null, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
-    return (rows ?? []) as unknown as Array<PackageVehicleRates & { id: string; package_name: string; duration_days: number | null }>
-  })
-}
-
-/** The agency's active Day Tour and Multi-Day transport packages (Tours →
- *  Transport Packages), in the run's currency. Read once per calculation. */
-async function loadRoadPackages(scope: CatalogScope): Promise<Array<PackageVehicleRates & {
-  id: string; package_name: string; package_type: string; origin_city: string | null; destination_city: string | null; duration_days: number | null
-}>> {
-  return memoRead(`road-packages|${scope.tenantId}`, async () => {
-    const { data } = await getSupabaseAdmin()
-      .from('b2b_transport_packages')
-      .select('id, package_name, package_type, origin_city, destination_city, duration_days, vehicles, sedan_rate, sedan_capacity, minivan_rate, minivan_capacity, van_rate, van_capacity, minibus_rate, minibus_capacity, bus_rate, bus_capacity, rate_currency, tenant_id')
-      .or(catalogOrExpr(scope))
-      .in('package_type', ['day_tour', 'multi_day'])
-      .eq('is_active', true)
-    const rows = await normalizeRateRows(getSupabaseAdmin(), 'b2b_transport_packages', data as Record<string, unknown>[] | null, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
-    return (rows ?? []) as unknown as Array<PackageVehicleRates & {
-      id: string; package_name: string; package_type: string; origin_city: string | null; destination_city: string | null; duration_days: number | null
-    }>
-  })
-}
-
 /** The activity_rates rows a day's activities point at (the motorboat at
  *  Philae, a felucca), in the run currency, keyed by id. Read once per
  *  calculation; only the tenant's own active rows come back, so a foreign or
@@ -4709,7 +4667,10 @@ export async function calculateDayBasedPricing(
 
     // Determine if this day requires transport. Road switched OFF on a road
     // day (a walking day, a day the hotel's own shuttle covers): no vehicle.
-    const requiresTransport = (hasSightseeing || hasAirportService || isIntercityDay) && !(day.road_transfers === false && !day.transport_type) && !day.transport_lines
+    // Aboard at Edfu, Kom Ombo or Esna the temple is a walk (or Edfu's
+    // carriage, an activity) from the ship: no vehicle (lib/pricing/cruise-stops).
+    const sightseeingByRoad = hasSightseeing && !docksideCruiseStop(day)
+    const requiresTransport = (sightseeingByRoad || hasAirportService || isIntercityDay) && !(day.road_transfers === false && !day.transport_type) && !day.transport_lines
 
     // The road move's shape, from the whole programme (lib/pricing/road-trips).
     // The day BACK of an overnight return is not looked up — it was priced on
@@ -4752,70 +4713,6 @@ export async function calculateDayBasedPricing(
         needs: determineTransportNeeds(day, previousDay, nextDay, roadShape),
         requiresTransport: false
       })
-    }
-  }
-
-  // ============================================
-  // STEP 8b: CRUISE SIGHTSEEING PACKAGES (sibling #463)
-  // ============================================
-  // A sailing's sightseeing transport as ONE package for its exact length in
-  // days (nights + 1), when the agency has one: priced once for the whole
-  // sailing; each night aboard lists "Sightseeing transport — Included", the
-  // disembarkation day "Transfer off the ship — Included". With no package of
-  // that length the per-day rates apply, as they always have. A day the
-  // operator gave its own transport list keeps it.
-  const cruisePackages = await loadCruisePackages(catalogScope)
-  const sailingPackages: Array<{ sailing: Sailing; pkg: (typeof cruisePackages)[number] }> = []
-  if (cruisePackages.length > 0) {
-    for (const sailing of cruiseSailings(itinerary)) {
-      const pick = packageForDuration(cruisePackages, sailing.durationDays)
-      if (pick.kind === 'ambiguous') {
-        addHole({
-          kind: 'transport', reason: 'missing', tier, dayNumber: sailing.nightDays[0],
-          lookupAttempted: `cruise sightseeing package for ${sailing.durationDays} days`,
-          message: `${pick.count} cruise sightseeing packages are ${sailing.durationDays} days long — pricing will not choose between them. Keep one active in Tours → Transport Packages.`,
-        })
-        continue
-      }
-      if (pick.kind === 'none') continue
-      sailingPackages.push({ sailing, pkg: pick.pkg })
-      const covered = new Set([...sailing.nightDays, ...(sailing.disembarkDay != null ? [sailing.disembarkDay] : [])])
-      for (const info of transportInfoByDay) {
-        const day = itinerary.find(d => d.day === info.day)
-        if (covered.has(info.day) && !day?.transport_lines) info.requiresTransport = false
-      }
-    }
-  }
-
-  // ============================================
-  // STEP 8c: DAY-TOUR AND MULTI-DAY PACKAGES
-  // ============================================
-  // The road counterpart of 8b (lib/pricing/road-package): a stretch of road
-  // days a Day Tour or Multi-Day package fits is priced once from the package
-  // and its days list "Transport — Included"; with no package fitting, the
-  // per-day rates apply as before. These two kinds were stored and never read.
-  const roadPackages = await loadRoadPackages(catalogScope)
-  const roadCovered: Array<{ pkg: (typeof roadPackages)[number]; days: number[] }> = []
-  if (roadPackages.length > 0) {
-    const taken = new Set(sailingPackages.flatMap(({ sailing }) =>
-      [...sailing.nightDays, ...(sailing.disembarkDay != null ? [sailing.disembarkDay] : [])]))
-    const { covered, ambiguous } = roadPackageCoverage(itinerary, roadPackages, { taken, sightseeingDays: sightseeingDaySet })
-    for (const a of ambiguous) {
-      addHole({
-        kind: 'transport', reason: 'missing', tier, dayNumber: a.days[0],
-        lookupAttempted: `transport package for day${a.days.length > 1 ? 's' : ''} ${a.days.join(', ')}`,
-        message: `${a.count} transport packages fit day${a.days.length > 1 ? 's' : ''} ${a.days.join(', ')} — pricing will not choose between them. Keep one active in Tours → Transport Packages.`,
-      })
-    }
-    for (const c of covered) {
-      roadCovered.push(c)
-      const days = new Set(c.days)
-      for (const info of transportInfoByDay) if (days.has(info.day)) info.requiresTransport = false
-      // The package is the road move too: no "included in the overnight
-      // return" line beside it.
-      for (let k = services.length - 1; k >= 0; k--) {
-        if (c.days.some(d => services[k].id === `day${d}-road-return-included`)) services.splice(k, 1)
-      }
     }
   }
 
@@ -4941,66 +4838,6 @@ export async function calculateDayBasedPricing(
     }
   }
 
-  // The sailing's package: one line for the whole sailing, and an "Included"
-  // line at 0 on every day it covers, so the days do not read as if their
-  // transport had been left out.
-  for (const { sailing, pkg } of sailingPackages) {
-    const vehicle = selectVehicleFromPackage(pkg, shownSeats, vehicleBands)
-    const firstDay = sailing.nightDays[0]
-    if (vehicle) {
-      services.push({
-        id: `sailing-${firstDay}-package-${pkg.id}`, dayNumber: firstDay, serviceType: 'transportation',
-        serviceName: `${pkg.package_name} (${sailing.durationDays} days, ${vehicle.vehicle})`,
-        quantity: 1, quantityMode: 'fixed', unitCost: vehicle.rate, lineTotal: vehicle.rate,
-        rateSource: 'b2b_transport_packages', isPerPax: false, isOptional: false,
-        notes: `cruise sightseeing package | ${sailing.nights} nights aboard`,
-      })
-    } else {
-      addHole({
-        kind: 'transport', reason: 'missing', tier, dayNumber: firstDay,
-        lookupAttempted: `${pkg.package_name}: vehicle for ${shownSeats}`,
-        message: `${pkg.package_name} has no vehicle price for a group of ${shownSeats}. Fill it in Tours → Transport Packages.`,
-      })
-    }
-    const included = (day: number, what: string) => services.push({
-      id: `day${day}-included-${pkg.id}`, dayNumber: day, serviceType: 'transportation',
-      serviceName: `${what} — Included in ${pkg.package_name}`,
-      quantity: 1, quantityMode: 'fixed', unitCost: 0, lineTotal: 0,
-      rateSource: 'b2b_transport_packages', isPerPax: false, isOptional: false, notes: 'included in the package',
-    })
-    for (const d of sailing.nightDays) included(d, 'Sightseeing transport')
-    if (sailing.disembarkDay != null) included(sailing.disembarkDay, 'Transfer off the ship')
-  }
-
-  // Each road package (8c): one line on its first day, "Included" on the rest.
-  for (const { pkg, days } of roadCovered) {
-    const vehicle = selectVehicleFromPackage(pkg, shownSeats, vehicleBands)
-    const firstDay = days[0]
-    if (vehicle) {
-      services.push({
-        id: `day${firstDay}-road-package-${pkg.id}`, dayNumber: firstDay, serviceType: 'transportation',
-        serviceName: `${pkg.package_name} (${days.length > 1 ? `${days.length} days, ` : ''}${vehicle.vehicle})`,
-        quantity: 1, quantityMode: 'fixed', unitCost: vehicle.rate, lineTotal: vehicle.rate,
-        rateSource: 'b2b_transport_packages', isPerPax: false, isOptional: false,
-        notes: `${pkg.package_type === 'day_tour' ? 'day tour' : 'multi-day'} transport package`,
-      })
-    } else {
-      addHole({
-        kind: 'transport', reason: 'missing', tier, dayNumber: firstDay,
-        lookupAttempted: `${pkg.package_name}: vehicle for ${shownSeats}`,
-        message: `${pkg.package_name} has no vehicle price for a group of ${shownSeats}. Fill it in Tours → Transport Packages.`,
-      })
-    }
-    for (const d of days.slice(1)) {
-      services.push({
-        id: `day${d}-included-${pkg.id}`, dayNumber: d, serviceType: 'transportation',
-        serviceName: `Transport — Included in ${pkg.package_name}`,
-        quantity: 1, quantityMode: 'fixed', unitCost: 0, lineTotal: 0,
-        rateSource: 'b2b_transport_packages', isPerPax: false, isOptional: false, notes: 'included in the package',
-      })
-    }
-  }
-
   // The transfers a day needs BESIDES its sightseeing: dinner out, and the
   // local transfer the operator ticked. Priced per day, at the day's city.
   for (let i = 0; i < itinerary.length; i++) {
@@ -5056,12 +4893,6 @@ export async function calculateDayBasedPricing(
   // reproducing the original two inline loops (and their hole-recording) exactly.
   const transportAtPax = (pax: number): number => {
     let transportCost = 0
-    // Each sailing's package, at this group's size (the hole for a missing
-    // vehicle price is recorded once, with the lines above).
-    for (const { pkg } of [...sailingPackages, ...roadCovered]) {
-      const vehicle = selectVehicleFromPackage(pkg, pax, vehicleBands)
-      if (vehicle) transportCost += vehicle.rate
-    }
     for (const info of transportInfoByDay) {
       if (!info.requiresTransport) continue
 
