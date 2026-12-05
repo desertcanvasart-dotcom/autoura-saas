@@ -5,8 +5,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
+import { positionFields } from '@/lib/maps/position'
 
-const COLS = 'id, tenant_id, supplier_id, property_type, name, city, category, accommodation_type, contact_name, contact_phone, contact_email, notes, is_active, created_at, updated_at'
+const COLS = 'id, tenant_id, supplier_id, property_type, name, city, category, accommodation_type, contact_name, contact_phone, contact_email, notes, is_active, lat, lng, position_source, position_set_at, created_at, updated_at'
 
 const WRITABLE = ['property_type', 'name', 'city', 'category', 'accommodation_type', 'contact_name', 'contact_phone', 'contact_email', 'notes', 'is_active'] as const
 
@@ -27,6 +28,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const body = await request.json()
     const record: Record<string, unknown> = {}
     for (const k of WRITABLE) if (k in body) record[k] = body[k]
+    const pos = positionFields(body)
+    if (!pos.ok) return NextResponse.json({ success: false, error: pos.error }, { status: 400 })
+    if (pos.value) Object.assign(record, pos.value)
     if ('name' in record) {
       record.name = String(record.name ?? '').trim()
       if (!record.name) return NextResponse.json({ success: false, error: 'Property name is required' }, { status: 400 })

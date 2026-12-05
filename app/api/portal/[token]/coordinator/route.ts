@@ -6,6 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-server'
+import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import {
   isValidPortalToken,
   isPortalVerified,
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ success: false, error: 'Could not create the link' }, { status: 500 })
     }
 
-    const url = `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/portal/${minted.token}`
+    const url = `${await customerLinkBaseFor(supabase as never, link.tenant_id, process.env.NEXT_PUBLIC_APP_URL ?? '')}/portal/${minted.token}`
     let sent = false
     if (body?.send === true && pax.email) {
       const delivery = await markSentAndDeliver(supabase, {

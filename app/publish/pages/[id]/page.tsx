@@ -20,6 +20,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { ArrowLeft, Sparkles, Check, X, Save, AlertTriangle, Globe, History, Flag } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
+import { isWrittenLanguage } from '@/lib/publish/languages'
 import { showToast } from '@/app/contexts/ToastContext'
 
 type Seg = { type: 'text'; text: string; sources?: string[] } | { type: 'slot'; slot: string }
@@ -57,12 +58,14 @@ interface TourDetails {
 const GUIDE_LANGUAGES = ['en', 'fr', 'es', 'de', 'it', 'pt', 'nl', 'ru', 'pl', 'zh', 'ja', 'ko', 'ar'] as const
 const languageLabel = (code: string) => new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code
 interface RateView {
+  language: string
+  guideLanguage: string
   proposal: { currency: string; tier: string | null; tierLabel: string | null; range: { min: number; max: number } | null; bands: Band[]; missing: number[]; reasons: string[] }
-  saved: { tier: string; currency: string; bands: Band[]; approvedAt: string | null; approverName: string | null } | null
+  saved: { tier: string; currency: string; bands: Band[]; approvedAt: string | null; approverName: string | null; carried: boolean } | null
   status: 'none' | 'in_step' | 'changed'
+  languages: Array<{ language: string; guideLanguage: string; approved: boolean; carried: boolean; currency: string | null; fromPrice: number | null }>
 }
 
-const LANGUAGE_NAME: Record<string, string> = { fr: 'French', es: 'Spanish' }
 
 const PARTS: Array<{ part: Part; label: string; help: string }> = [
   // Second language only: the tour's own wording from the records, translated.
@@ -186,7 +189,7 @@ function BandList({ bands, currency }: { bands: Band[]; currency: string }) {
   )
 }
 
-/** The tour's one public price: today's proposal, what is approved, and approving it. */
+/** The tour's public price for this page's guide language: today's proposal, what is approved, and approving it. */
 function PublicPriceCard({ pageId, rate, canManage, onDone }: { pageId: string; rate: RateView; canManage: boolean; onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const p = rate.proposal
@@ -194,8 +197,8 @@ function PublicPriceCard({ pageId, rate, canManage, onDone }: { pageId: string; 
   async function approve() {
     setBusy(true)
     try {
-      const r = await call(`/api/publish/pages/${pageId}/rate`, { method: 'POST', body: JSON.stringify({ bands: p.bands }) })
-      showToast('success', r.warning ?? 'Public price published')
+      const r = await call(`/api/publish/pages/${pageId}/rate`, { method: 'POST', body: JSON.stringify({ bands: p.bands, language: rate.language }) })
+      showToast('success', r.warning ?? `${rate.guideLanguage} price published`)
       onDone()
     } catch (e) {
       showToast('error', e instanceof Error ? e.message : 'Failed')
@@ -207,28 +210,38 @@ function PublicPriceCard({ pageId, rate, canManage, onDone }: { pageId: string; 
   return (
     <section className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
       <div>
-        <h3 className="font-medium text-gray-900">Public price</h3>
-        <p className="text-sm text-gray-500">Every visitor sees one price per person for their group size — never a price by nationality. It is worked out from your rates at the higher of the EU and other-nationality figures, for every group size the tour allows, and goes on the website only when you publish it.</p>
+        <h3 className="font-medium text-gray-900">Public price · {rate.guideLanguage}-speaking guide</h3>
+        <p className="text-sm text-gray-500">The {rate.guideLanguage} page sells this tour with a {rate.guideLanguage}-speaking guide, so its price uses that guide&rsquo;s rate. Each language has its own price, published on its own; a language with no published price shows &ldquo;price on request&rdquo;. Every visitor sees one price per person for their group size — never a price by nationality. It is worked out from your rates at the higher of the EU and other-nationality figures, for every group size the tour allows, and goes on the website only when you publish it.</p>
       </div>
+      {rate.languages.length > 1 && (
+        <ul className="flex flex-wrap gap-2 text-xs">
+          {rate.languages.map(l => (
+            <li key={l.language} className={`rounded-full border px-2 py-0.5 ${l.language === rate.language ? 'border-gray-900 text-gray-900' : 'border-gray-200 text-gray-600'}`}>
+              {l.guideLanguage}: {l.approved && l.fromPrice !== null && l.currency ? `from ${money(l.fromPrice, l.currency)}${l.carried ? ' (carried over — check it)' : ''}` : 'on request'}
+            </li>
+          ))}
+        </ul>
+      )}
       {rate.saved && (
         <div className={`text-sm rounded-md border p-3 ${rate.status === 'changed' ? 'border-amber-300 bg-amber-50' : 'border-gray-200'}`}>
           <p className="font-medium text-gray-900">
             On the website{rate.saved.approvedAt ? ` since ${new Date(rate.saved.approvedAt).toLocaleDateString()}` : ''}{rate.saved.approverName ? `, approved by ${rate.saved.approverName}` : ''}
           </p>
-          {rate.status === 'changed' && <p className="text-amber-800 flex items-center gap-1"><AlertTriangle className="h-4 w-4" />Your rates now give a different price. The website keeps the approved one until you publish the new one.</p>}
+          {rate.status === 'changed' && rate.saved.carried && <p className="text-amber-800 flex items-center gap-1"><AlertTriangle className="h-4 w-4" />Carried over from the single price of before, which was worked out with an English-speaking guide. Check it against the {rate.guideLanguage} guide&rsquo;s price below and publish that.</p>}
+          {rate.status === 'changed' && !rate.saved.carried && <p className="text-amber-800 flex items-center gap-1"><AlertTriangle className="h-4 w-4" />Your rates now give a different price. The website keeps the approved one until you publish the new one.</p>}
           {rate.status === 'in_step' && <p className="text-gray-500">In step with your rates.</p>}
           <BandList bands={rate.saved.bands} currency={rate.saved.currency} />
         </div>
       )}
       {rate.status !== 'in_step' && (
         <div className="text-sm">
-          <p className="font-medium text-gray-900">{rate.saved ? 'New price from your rates' : 'Price from your rates'}{p.tierLabel ? ` · ${p.tierLabel}` : ''}{p.range ? ` · ${p.range.min}\u2013${p.range.max} travellers` : ''}</p>
+          <p className="font-medium text-gray-900">{rate.saved ? 'New price from your rates' : 'Price from your rates'} · {rate.guideLanguage} guide{p.tierLabel ? ` · ${p.tierLabel}` : ''}{p.range ? ` · ${p.range.min}\u2013${p.range.max} travellers` : ''}</p>
           {p.reasons.length > 0
             ? <ul className="mt-1 text-amber-800 list-disc pl-5">{p.reasons.map(r => <li key={r}>{r}</li>)}</ul>
             : <BandList bands={p.bands} currency={p.currency} />}
           {canManage && (
             <button onClick={approve} disabled={busy || !ready} className="mt-3 text-sm px-3 py-1.5 rounded-md bg-primary-500 text-white disabled:opacity-40">
-              {busy ? 'Publishing…' : 'Publish this price'}
+              {busy ? 'Publishing…' : `Publish the ${rate.guideLanguage} price`}
             </button>
           )}
         </div>
@@ -538,8 +551,14 @@ export default function PublishPageReview({ params }: { params: Promise<{ id: st
       {detail.details && <TourDetailsCard key={`details-${detail.page.id}`} pageId={detail.page.id} details={detail.details} canManage={canManage} onDone={load} />}
       {detail.details && <FaqCard key={`faq-${lang}`} pageId={detail.page.id} language={lang} items={detail.details.faq[lang] ?? []} canManage={canManage} onDone={load} />}
 
-      {PARTS.filter(p => p.part !== 'labels' || lang !== 'en').map(p => (
-        <PartCard key={`${p.part}-${lang}`} {...p} label={p.part === 'labels' ? `Tour wording in ${LANGUAGE_NAME[lang] ?? lang.toUpperCase()}` : p.label}
+      {!isWrittenLanguage(lang) && (
+        <section className="bg-white border border-gray-200 rounded-lg p-4 text-sm text-gray-600">
+          Autoura does not write {languageLabel(lang)} text yet. The {languageLabel(lang)} page carries the tour&rsquo;s facts, its {languageLabel(lang)}-guide price and your questions and answers; a website that reads your data feed supplies its own text.
+        </section>
+      )}
+
+      {isWrittenLanguage(lang) && PARTS.filter(p => p.part !== 'labels' || lang !== 'en').map(p => (
+        <PartCard key={`${p.part}-${lang}`} {...p} label={p.part === 'labels' ? `Tour wording in ${languageLabel(lang)}` : p.label}
           detail={detail} canWrite={canWrite} canManage={canManage} onDone={load} />
       ))}
 

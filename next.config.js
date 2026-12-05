@@ -5,6 +5,8 @@
 const { buildCsp } = require('./lib/security/csp.js')
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { navRedirects } = require('./lib/nav/redirects.js')
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { tokenLinkHeaderRules } = require('./lib/seo/token-links.js')
 
 const csp = buildCsp({
   dev: process.env.NODE_ENV !== 'production',
@@ -23,7 +25,11 @@ const securityHeaders = [
   { key: 'X-XSS-Protection', value: '1; mode=block' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  // microphone=(self): the WhatsApp voice note (components/whatsapp/
+  // VoiceRecorder) records in the page. `microphone=()` blocked it on every
+  // page — the browser refused without even asking (seen live 2026-11-17).
+  // Camera and location stay off; nothing in the app uses them.
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
 ]
 
 const nextConfig = {
@@ -57,6 +63,15 @@ const nextConfig = {
         source: '/:path*',
         headers: securityHeaders,
       },
+      {
+        // Settings answers change the moment someone saves; a browser must
+        // never reuse an old copy (AI agents / Seats showed stale lists).
+        source: '/api/settings/:path*',
+        headers: [{ key: 'Cache-Control', value: 'no-store' }],
+      },
+      // Private links: noindex and no-referrer (lib/seo/token-links.js).
+      // Last, so their Referrer-Policy replaces the site-wide one.
+      ...tokenLinkHeaderRules(),
     ]
   },
 }

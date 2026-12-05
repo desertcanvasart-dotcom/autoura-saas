@@ -53,11 +53,11 @@ export default function TeamSettingsPage() {
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Catalog</td>
-                <td className="px-4 py-2.5">Destinations &middot; Day blocks &middot; Attraction names &middot; Vocabulary &mdash; all admins</td>
+                <td className="px-4 py-2.5">Destinations &middot; Day blocks &middot; Zones &middot; Attraction names &middot; Vocabulary &mdash; all admins</td>
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Messaging</td>
-                <td className="px-4 py-2.5">Message templates &middot; WhatsApp (admins)</td>
+                <td className="px-4 py-2.5">Message templates &middot; WhatsApp (admins) &middot; Webhooks (admins) &middot; AI agents (admins)</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Content &amp; AI</td>
@@ -156,7 +156,8 @@ export default function TeamSettingsPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Catalog: your words, places and standard days (admins)</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Destinations</strong> &mdash; the countries you operate and the cities you sell. Every city dropdown follows this list. A country or city the catalogue lacks can be added (names are matched without regard to capitals, so &ldquo;luxor&rdquo; finds Luxor); additions join the shared catalogue.</li>
-          <li><strong>Day blocks</strong> &mdash; your standard days, kept once: what each includes and where its night is. Export the sheet, edit it in Excel or Google Sheets and import it back; you see what would change before anything is saved. A paid sight with no fee behind it is flagged.</li>
+          <li><strong>Day blocks</strong> &mdash; your standard days, kept once: what each includes and where its night is. Export the sheet, edit it in Excel or Google Sheets and import it back; you see what would change before anything is saved. A paid sight with no fee behind it is flagged. A block can be marked as day 1, day 2&hellip; of a <strong>land package</strong> (Rates &rsaquo; Land packages): the Quote Builder then puts the package in once and leaves off what it includes, and a sight its ticket covers needs no fee of its own.</li>
+          <li><strong>Zones</strong> &mdash; the areas of a city that transport is priced by, such as Luxor: East Bank and West Bank. Pick a city from your Destinations and add its zones. You can rename them, reorder them and mark one as the city&apos;s <strong>default</strong>; the first zone added becomes the default. Hotels in a zoned city then need an area, and transport cards have a pickup area (see <Link href="/docs/tours-rates" className="text-primary-600 hover:underline">Tours &amp; Rates</Link>). A zone that hotels or transport cards use can&apos;t be deleted; the message names them. The default can only be deleted when it is the city&apos;s last zone. A city with no zones prices as it always has.</li>
           <li><strong>Attraction names</strong> &mdash; your tours name a sight one way, your entrance-fee sheet may name it another. Say which fee a wording means and every tour using it is priced from that fee. The top panel lists every wording in your tours that reaches no fee &mdash; each is a gap in the price.</li>
           <li><strong><Link href="/docs/vocabulary" className="text-primary-600 hover:underline">Vocabulary</Link></strong> &mdash; the 40 lists behind your dropdowns: tiers, supplier types, vehicles, meal types and more.</li>
         </ul>
@@ -189,6 +190,11 @@ export default function TeamSettingsPage() {
           (Admins and managers.) The teams tasks are routed to: each department names the kinds of service it handles, and the tasks generated for a trip go to the department that claims them.
         </p>
 
+        <h3 className="text-lg font-medium text-gray-900 mb-3">Seats (My Company)</h3>
+        <p className="text-gray-600 mb-4">
+          (Admins, where Autoura has switched My Company on for your company.) A seat is a named job inside a department &mdash; &ldquo;Reservations desk&rdquo; &mdash; held by one person, one <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI agent</Link>, or nobody. One seat per department can <strong>get generated tasks</strong>: its holder gets the department&apos;s tasks from a trip unless someone else is picked. Changing a seat&apos;s holder offers to move its open tasks along; a person who takes a seat is told about them once. On a seat an AI agent holds, choose who hears about it when the agent hands a task back; with nobody chosen, the owners and admins do. With My Company on, the sidebar has a <strong>My Company</strong> group with <strong>Approvals</strong> and (for admins) <strong>Seats</strong>.
+        </p>
+
         <h3 className="text-lg font-medium text-gray-900 mb-3">Supplier network</h3>
         <p className="text-gray-600 mb-4">
           (Admins change it; managers can read it.) Where your agency books suppliers from &mdash; your own list, the Autoura network, or both &mdash; and the suppliers waiting for you to confirm their sign-in. The sign-in requests also show on <Link href="/docs/suppliers" className="text-primary-600 hover:underline">Suppliers</Link>, where you meet them day to day.
@@ -203,6 +209,12 @@ export default function TeamSettingsPage() {
         <h3 className="text-lg font-medium text-gray-900 mb-3">WhatsApp</h3>
         <p className="text-gray-600 mb-4">
           (Messaging.) WhatsApp runs on Autoura&rsquo;s WhatsApp account; your number is connected by the Autoura support team, not entered here. The page shows whether it is set up, sends a test message, and holds the same AI auto-reply switch.
+          <strong> Blocked numbers</strong> lists the numbers your company has blocked, with when, why, how many messages were ignored and the last one&apos;s time. You can block a number by typing it, or unblock one. Owners, admins and managers can change the list. Staff can only see it.
+        </p>
+
+        <h3 className="text-lg font-medium text-gray-900 mb-3">Webhooks and AI agents</h3>
+        <p className="text-gray-600 mb-4">
+          (Messaging, admins.) <strong>Webhooks</strong> tell your own systems when a lead, quote, booking or payment changes. <strong>AI agents</strong> give your own AI agent a seat with the permissions you choose: two per company, free, outside your plan&apos;s user seats. See <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI Agents &amp; Webhooks</Link>.
         </p>
 
         <h3 className="text-lg font-medium text-gray-900 mb-3">Capacity calendar</h3>

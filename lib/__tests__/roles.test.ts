@@ -14,11 +14,17 @@ describe('the membership vocabulary matches the database', () => {
   it('covers exactly the values the CHECK constraint permits', () => {
     // If someone adds a role to the constraint and not to lib/roles.ts, every
     // holder of it silently becomes a 'viewer'. This is the tripwire.
-    const sql = fs.readFileSync(
-      path.join(process.cwd(), 'supabase/migrations/002_phase1b_multi_tenancy.sql'),
-      'utf8'
-    )
-    const table = sql.slice(sql.indexOf('CREATE TABLE IF NOT EXISTS tenant_members'))
+    // The newest migration that redefines the constraint wins (479 added
+    // 'agent'); before that it lived in 002's CREATE TABLE.
+    const dir = path.join(process.cwd(), 'supabase/migrations')
+    const latest = fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort()
+      .map(f => fs.readFileSync(path.join(dir, f), 'utf8'))
+      .filter(sql => /ADD CONSTRAINT tenant_members_role_check/.test(sql))
+      .pop()
+    const sql = latest ?? fs.readFileSync(path.join(dir, '002_phase1b_multi_tenancy.sql'), 'utf8')
+    const table = latest
+      ? sql.slice(sql.indexOf('ADD CONSTRAINT tenant_members_role_check'))
+      : sql.slice(sql.indexOf('CREATE TABLE IF NOT EXISTS tenant_members'))
     const check = table.match(/CHECK \(role IN \(([^)]*)\)\)/)
     expect(check, 'could not find the role CHECK constraint').not.toBeNull()
 
@@ -35,7 +41,8 @@ describe('the membership vocabulary matches the database', () => {
       const mapped = toPermissionRole(role)
       // Only an actual viewer may land on 'viewer' — anything else doing so
       // is the silent-downgrade failure this guards against.
-      if (role !== 'viewer') expect(mapped, role).not.toBe('viewer')
+      // An agent is the deliberate exception: read-only at most.
+      if (role !== 'viewer' && role !== 'agent') expect(mapped, role).not.toBe('viewer')
     }
   })
 })
@@ -55,8 +62,8 @@ describe('owner is the reason this mapping exists', () => {
 
 describe('anything unrecognised fails closed', () => {
   it.each([null, undefined, '', 'agent', 'root', 'ADMIN'])('%s becomes viewer', (value) => {
-    // 'agent' is the old user_profiles default and was never a real permission
-    // level; 'ADMIN' proves the match is not case-insensitive by accident.
+    // 'agent' (an AI agent seat, 479) is read-only at most; 'ADMIN' proves
+    // the match is not case-insensitive by accident.
     expect(toPermissionRole(value as string | null | undefined)).toBe('viewer')
   })
 })

@@ -226,7 +226,7 @@ describe('the internal endpoints', () => {
     const r = await siteGET(req('/api/publish/internal/site?host=sillage.example&v=1', 'Bearer internal-secret'))
     expect(r.status).toBe(409)
     expect((await siteGET(req(`/api/publish/internal/site?host=sillage.example&v=${CONTRACT_VERSION}`, 'Bearer internal-secret'))).status).toBe(200)
-    expect((await pageGET(req(`/api/publish/internal/page?site=${SITE}&lang=en&v=9`, 'Bearer internal-secret'))).status).toBe(409)
+    expect((await pageGET(req(`/api/publish/internal/page?site=${SITE}&lang=en&v=${CONTRACT_VERSION + 1}`, 'Bearer internal-secret'))).status).toBe(409)
   })
   it('a published tour that can no longer be published tells its company — once a week, not every render', async () => {
     routeFacts = { ...FACTS, price: { ...FACTS.price, status: 'on_request', from: null }, publishable: { ok: false, reasons: ['No tier of the tour has a complete price — every rate it needs must be entered.'] } }

@@ -1,7 +1,21 @@
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { NextRequest, NextResponse } from 'next/server'
-import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
+import { createAuthenticatedClient, createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { gateRole } from '@/lib/api-role-gate'
+import { isMine, mineFilter, parseDeliverables, type Me } from '@/lib/tasks/my-tasks'
+
+/** The signed-in person's staff row and the seats they hold, or null. */
+async function whoAmI(supabase: Awaited<ReturnType<typeof createAuthenticatedClient>>, userId: string, email: string | null): Promise<Me | null> {
+  const { data: byUser } = await supabase.from('team_members').select('id').eq('user_id', userId).eq('is_active', true).limit(1).maybeSingle()
+  let tm = byUser
+  if (!tm && email) {
+    const { data: byEmail } = await supabase.from('team_members').select('id').ilike('email', email).eq('is_active', true).limit(1).maybeSingle()
+    tm = byEmail
+  }
+  if (!tm) return null
+  const { data: seats } = await supabase.from('seats').select('id').eq('holder_member_id', tm.id)
+  return { team_member_id: tm.id, seat_ids: (seats ?? []).map(s => s.id) }
+}
 
 export async function GET(request: NextRequest) {
   // Use authenticated client - RLS automatically filters by tenant_id
@@ -25,6 +39,9 @@ export async function GET(request: NextRequest) {
     const includeArchived = searchParams.get('includeArchived') === 'true'
     // One itinerary's tasks (the itinerary page's Tasks card).
     const itineraryId = searchParams.get('itineraryId')
+    // scope=mine: assigned to me, or nobody's task of a seat I hold (seats and tasks, stage C).
+    const mineOnly = searchParams.get('scope') === 'mine'
+    const me = await whoAmI(supabase, user.id, user.email ?? null)
 
     // Built per page (a PostgREST builder is single-use): every task, not the
     // first 1000 — auto-generated tasks reach that within a few dozen trips.
@@ -36,6 +53,11 @@ export async function GET(request: NextRequest) {
         assigned_member:team_members!tasks_assigned_to_fkey(id, name, role, email)
       `)
       .order('created_at', { ascending: false })
+
+    if (mineOnly) {
+      // No staff row: nothing is "mine".
+      query = me ? query.or(mineFilter(me)) : query.eq('id', '00000000-0000-0000-0000-000000000000')
+    }
 
     // Filter by archived status - only show non-archived by default
     if (!includeArchived) {
@@ -93,13 +115,14 @@ export async function GET(request: NextRequest) {
     // Calculate summary from all tasks for accurate counts
     const { data: allTasks } = await fetchAllPages((from, to) => supabase
       .from('tasks')
-      .select('id, status, priority, due_date, archived')
+      .select('id, status, priority, due_date, archived, assigned_to, assigned_agent_id, seat_id')
       .order('id', { ascending: true })
       .range(from, to))
 
     const today = new Date().toISOString().split('T')[0]
-    const nonArchivedTasks = (allTasks || []).filter(t => !t.archived)
-    const archivedCount = (allTasks || []).filter(t => t.archived).length
+    const scoped = (allTasks || []).filter(t => !mineOnly || (me !== null && isMine(t, me)))
+    const nonArchivedTasks = scoped.filter(t => !t.archived)
+    const archivedCount = scoped.filter(t => t.archived).length
 
     const summary = {
       total: nonArchivedTasks.length,
@@ -112,10 +135,11 @@ export async function GET(request: NextRequest) {
       archived: archivedCount
     }
 
-    return NextResponse.json({ 
-      success: true, 
-      data: tasks || [],
-      summary
+    return NextResponse.json({
+      success: true,
+      data: await withAgentsAndQuotes(supabase, tasks || []),
+      summary,
+      me,
     })
   } catch (error) {
     console.error('Error in tasks GET:', error)
@@ -173,4 +197,42 @@ export async function POST(request: NextRequest) {
     console.error('Error in tasks POST:', error)
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
   }
+}
+type TaskOut = Record<string, unknown> & { assigned_agent_id?: string | null; completed_by_agent_id?: string | null; seat_id?: string | null; deliverables?: unknown }
+
+/**
+ * Each task's seat (a second query, not an embed), its agents — closed to the
+ * browser (479), so their names come through the service role, this company's
+ * only — and which book a quote deliverable is in.
+ */
+async function withAgentsAndQuotes(supabase: Awaited<ReturnType<typeof createAuthenticatedClient>>, tasks: TaskOut[]): Promise<TaskOut[]> {
+  const agentIds = [...new Set(tasks.flatMap(t => [t.assigned_agent_id, t.completed_by_agent_id]).filter((x): x is string => !!x))]
+  const quoteIds = [...new Set(tasks.flatMap(t => parseDeliverables(t.deliverables).filter(d => d.type === 'quote').map(d => d.id)))]
+  const seatIds = [...new Set(tasks.map(t => t.seat_id).filter((x): x is string => !!x))]
+  const names = new Map<string, string>()
+  const seatNames = new Map<string, string>()
+  const b2b = new Set<string>()
+  if (seatIds.length) {
+    const { data } = await supabase.from('seats').select('id, name').in('id', seatIds)
+    for (const x of data ?? []) seatNames.set(x.id, x.name)
+  }
+  if (agentIds.length) {
+    const tenant = tasks.find(t => typeof t.tenant_id === 'string')?.tenant_id as string | undefined
+    if (tenant) {
+      const { data } = await createAdminClient().from('agents').select('id, name').eq('tenant_id', tenant).in('id', agentIds)
+      for (const a of data ?? []) names.set(a.id, a.name)
+    }
+  }
+  if (quoteIds.length) {
+    const { data } = await supabase.from('b2b_quotes').select('id').in('id', quoteIds)
+    for (const q of data ?? []) b2b.add(q.id)
+  }
+  const agent = (id: string | null | undefined) => (id ? { id, name: names.get(id) ?? 'AI agent' } : null)
+  return tasks.map(t => ({
+    ...t,
+    seat: t.seat_id && seatNames.has(t.seat_id) ? { id: t.seat_id, name: seatNames.get(t.seat_id)! } : null,
+    assigned_agent: agent(t.assigned_agent_id),
+    completed_by_agent: agent(t.completed_by_agent_id),
+    deliverables: parseDeliverables(t.deliverables).map(d => (d.type === 'quote' ? { ...d, quote_kind: b2b.has(d.id) ? 'b2b' : 'b2c' } : d)),
+  }))
 }

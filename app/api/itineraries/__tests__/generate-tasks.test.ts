@@ -54,6 +54,7 @@ function from(table: string) {
 
 vi.mock('@/lib/supabase-server', () => ({
   requireAuth: async () => ({ error: null, status: 200, role: 'admin', tenant_id: 't1', user: { id: 'u1' }, supabase: { from } }),
+  createAdminClient: () => ({ from }),
 }))
 const notify = vi.fn(async (_input: Row) => ({}))
 vi.mock('@/lib/notifications', () => ({ createNotification: (input: Row) => notify(input) }))
@@ -97,6 +98,11 @@ beforeEach(() => {
     departments: [
       { id: 'res', name: 'Reservation', service_types: ['accommodation', 'cruise'], is_active: true },
       { id: 'exe', name: 'Execution', service_types: ['airport_service', 'hotel_service'], is_active: true },
+    ],
+    seats: [],
+    agents: [
+      { id: 'agent-1', tenant_id: 't1', status: 'active' },
+      { id: 'agent-off', tenant_id: 't1', status: 'suspended' },
     ],
     team_members: [
       { id: 'm-res', tenant_id: 't1', is_active: true, department_id: 'res' },
@@ -143,6 +149,34 @@ describe('POST /api/itineraries/[id]/generate-tasks', () => {
     expect(acc.assigned_to).toBeNull()
     expect(notify).toHaveBeenCalledTimes(1)
     expect(notify.mock.calls[0][0]).toMatchObject({ team_member_id: 'm-res', type: 'task_assigned' })
+  })
+
+  it('a department\'s seat gives its tasks to its holder, a person or an agent (migration 489)', async () => {
+    tables.seats = [
+      { id: 'seat-res', tenant_id: 't1', name: 'Reservations desk', department_id: 'res', holder_member_id: 'm-res', holder_agent_id: null, takes_generated: true },
+      { id: 'seat-exe', tenant_id: 't1', name: 'Ops agent', department_id: 'exe', holder_member_id: null, holder_agent_id: 'agent-1', takes_generated: true },
+    ]
+    const { body: preview } = await call({ dry_run: true })
+    expect(preview.tasks.find((t: Row) => t.service_type === 'accommodation').seat).toMatchObject({ id: 'seat-res', name: 'Reservations desk' })
+    await call({})
+    const acc = generated().find(t => t.service_type === 'accommodation')!
+    expect(acc).toMatchObject({ assigned_to: 'm-res', assigned_agent_id: null, seat_id: 'seat-res' })
+    const exe = generated().find(t => t.department_id === 'exe')!
+    expect(exe).toMatchObject({ assigned_to: null, assigned_agent_id: 'agent-1', seat_id: 'seat-exe' })
+    // only the person is notified; an agent hears through task events (stage B)
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(notify.mock.calls[0][0]).toMatchObject({ team_member_id: 'm-res' })
+  })
+
+  it('an inactive person or a paused agent on the seat leaves the task to nobody', async () => {
+    tables.team_members.push({ id: 'm-gone', tenant_id: 't1', is_active: false, department_id: 'res' })
+    tables.seats = [
+      { id: 'seat-res', tenant_id: 't1', name: 'Desk', department_id: 'res', holder_member_id: 'm-gone', holder_agent_id: null, takes_generated: true },
+      { id: 'seat-exe', tenant_id: 't1', name: 'Agent', department_id: 'exe', holder_member_id: null, holder_agent_id: 'agent-off', takes_generated: true },
+    ]
+    await call({})
+    expect(generated().find(t => t.service_type === 'accommodation')).toMatchObject({ assigned_to: null, assigned_agent_id: null, seat_id: 'seat-res' })
+    expect(generated().find(t => t.department_id === 'exe')).toMatchObject({ assigned_to: null, assigned_agent_id: null, seat_id: 'seat-exe' })
   })
 
   it('a category no active department claims is skipped, not created unassigned', async () => {

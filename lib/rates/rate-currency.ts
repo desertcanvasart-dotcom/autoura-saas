@@ -34,11 +34,12 @@ export const RATE_MONETARY_COLUMNS: Record<string, string[]> = {
   airport_staff_rates: ['rate_eur'],
   meal_rates: ['base_rate_eur', 'base_rate_non_eur'],
   activity_rates: ['base_rate_eur', 'base_rate_non_eur'],
+  // A land package's price per person (migration 462).
+  land_packages: ['base_rate_eur', 'base_rate_non_eur'],
   train_rates: ['rate_eur', 'guide_rate'],
   sleeping_train_rates: ['rate_oneway_eur', 'rate_roundtrip_eur', 'rate_oneway_non_eur', 'rate_roundtrip_non_eur', 'guide_rate'],
   flight_rates: ['base_rate_eur', 'tax_eur', 'base_rate_non_eur', 'tax_non_eur', 'guide_rate'],
   fixed_daily_costs: ['cost_per_person_per_day'],
-  b2b_transport_packages: ['sedan_rate', 'minivan_rate', 'van_rate', 'minibus_rate', 'bus_rate'],
   transportation_rates: [
     'base_rate_eur', 'base_rate_non_eur', 'rate_per_day',
   ],
@@ -156,11 +157,6 @@ export function createRateNormalizer(
         // hotel's Christmas window at its raw contract number.
         if ('seasons' in copy) {
           copy.seasons = convertSeasons(copy.seasons, from, runCurrency, exchangeRates)
-        }
-        // A transport package carries its vehicle rates in a JSONB list keyed by
-        // the agency's vehicle_type vocabulary (mig 381); convert each rate.
-        if ('vehicles' in copy) {
-          copy.vehicles = convertVehicles(copy.vehicles, from, runCurrency, exchangeRates)
         }
         // An activity's tiered bands (activity_rates.tiers) hold rate_eur /
         // rate_non_eur per band — convert them, or a foreign-currency felucca
@@ -290,25 +286,6 @@ function convertActivityTiers(
       if (typeof e[k] === 'number') out[k] = convertCurrency(e[k] as number, from, runCurrency, exchangeRates)
     }
     return out
-  })
-}
-
-// A package's vehicles: [{ vehicle_type, rate }]. Convert each rate; leave the
-// vehicle_type key untouched.
-function convertVehicles(
-  value: unknown,
-  from: string,
-  runCurrency: string,
-  exchangeRates: ExchangeRate[]
-): unknown {
-  const list = typeof value === 'string' ? safeParse(value) : value
-  if (!Array.isArray(list)) return value
-  return list.map(entry => {
-    if (!entry || typeof entry !== 'object') return entry
-    const e = entry as Record<string, unknown>
-    return typeof e.rate === 'number'
-      ? { ...e, rate: convertCurrency(e.rate, from, runCurrency, exchangeRates) }
-      : entry
   })
 }
 

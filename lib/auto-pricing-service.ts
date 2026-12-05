@@ -10,7 +10,7 @@
 // - Mixed itineraries (Hotel + Cruise)
 // - Tour Leader (+0/+1) support
 // - Multi-pax calculation (1-40)
-// - Smart transportation selection (duration, area)
+// - Smart transportation selection (duration, pickup area, sights)
 // - All service types (accommodation, meals, entrances, transport, guide, airport, hotel services)
 //
 // v4 Changes:
@@ -46,7 +46,7 @@ import { sortByItineraryFlow } from '@/lib/pricing/breakdown-order'
 import { fetchEveryRow } from '@/lib/db/fetch-all-pages'
 import { getCatalogScope, catalogOrExpr, type CatalogScope } from '@/lib/catalog-scope'
 import { pickCandidate, ambiguityMessage, type Ambiguity } from '@/lib/pricing/candidate-selection'
-import { resolveTransportSuppliers, suppliersNeedingNames } from '@/lib/pricing/transport-suppliers'
+import { chooseTransportCards, resolveTransportSuppliers, routeChoiceWarning, suppliersNeedingNames, transportLookupKey, type RouteChoice } from '@/lib/pricing/transport-suppliers'
 import { presetTierFor, defaultTierKey, vehicleForPax, slugifyKey, type VehicleBand } from '@/lib/vocabulary'
 import { tierLadderForTenant, vehicleBandsForTenant, vocabularyLabelsForTenant, guideGradesForTenant } from '@/lib/vocabulary-server'
 import type { VocabularyKind } from '@/lib/vocabulary'
@@ -55,6 +55,7 @@ import { parseDateOnly } from '@/lib/date-utils'
 import { namesSeveralPlaces, severalPlacesReason } from '@/lib/tours/day-city'
 import { pickStartingPrice, type TierPrice } from '@/lib/tours/pick-starting-price'
 import { priceDayActivity, type ActivityRow } from '@/lib/pricing/day-activity'
+import { landPackageCoverage, packageInclusions, packageLineName, packagePricePerPerson, sightCovered, type Coverage, type LandPackageRow } from '@/lib/pricing/land-package'
 import { sailsOn, sailingDaysLabel } from '@/lib/rates/cruise-sailing'
 import { sightseeingStatement, isDayTourProgramme, SINGLE_DAY_TOUR_TYPES, SIGHTSEEING_NOT_STATED, SIGHTSEEING_HOW_TO_STATE, DAY_TOUR_NO_ATTRACTIONS } from '@/lib/tours/day-sightseeing'
 import { wordedAttractionsForDay } from '@/lib/tours/day-attractions'
@@ -62,17 +63,20 @@ import { cruiseNightsStated } from '@/lib/rates/cruise-ppd'
 import { knownAirportCode, routeAirportCode, legAssistance, legRoute, arrivalDayIndex, departureDayIndex, groundedNeighbour, isInTransit, sanitizeLegPlace, sanitizeLegAssist, type LegAssist } from '@/lib/pricing/flight-leg'
 import { pickNamedProperty, namedAmbiguityMessage, type NamedPick, type PropertyRow } from '@/lib/pricing/named-property'
 import { sanitizeTransportLines, isIntercityType, type TransportLine } from '@/lib/pricing/transport-lines'
-import { cruiseSailings, packageForDuration, type Sailing } from '@/lib/pricing/cruise-package'
-import { roadPackageCoverage } from '@/lib/pricing/road-package'
-import { guideLanguageKey, pickGuideRateRow, type GuideRateRow } from '@/lib/guides/guide-language'
+import { cruiseSailings } from '@/lib/pricing/cruise-package'
+import { docksideCruiseStop } from '@/lib/pricing/cruise-stops'
+import { narrowCruiseCandidates } from '@/lib/rates/cruise-candidates'
+import { guideLanguageKey, pickGuideRateRow, rateSpeaks, type GuideRateRow } from '@/lib/guides/guide-language'
 import { roadShapeAt, type RoadShape } from '@/lib/pricing/road-trips'
 import { dayTripFrom } from '@/lib/pricing/day-trip'
-import { selectVehicleFromPackage, type PackageVehicleRates } from '@/lib/pricing/package-vehicle'
 import { tipLinesForTour, tipTotals, type TippingRow, type DayOccasions, type TipLine } from '@/lib/pricing/tipping'
 import { chooseEntranceFee, ambiguousFeeMessage } from '@/lib/pricing/entrance-fee-match'
 // The shared multi-pax rate-sheet primitive — the ONE engine both the pricing
 // grid and this service feed. See lib/pricing/pax-range.ts and STEP 10 below.
 import { priceAcrossPax } from '@/lib/pricing/pax-range'
+import { ANY_ZONE, isNonDefaultZone, zoneLabel, type CityZone } from '@/lib/rates/city-zones'
+import { chooseCardForSights, chooseNamedCard, pickupZoneFor } from '@/lib/pricing/transport-zone'
+import { rateServesMeal } from '@/lib/meals/meal-rate-meals'
 import { priceByBasis, toPricingBasis, unitsFor, type PricingBasis } from '@/lib/pricing/pricing-basis'
 
 // Lazy-initialized Supabase admin client (avoids build-time errors)
@@ -153,16 +157,6 @@ const isIntercity = (t: string): boolean =>
 
 export type TransportDuration = 'full_day' | 'half_day' | 'one_way'
 
-export type TransportArea = 
-  | 'east_bank'
-  | 'west_bank'
-  | 'pyramids'
-  | 'islamic_cairo'
-  | 'old_cairo'
-  | 'temple_visit'
-  | 'nubian_village'
-  | null
-
 // Enhanced Itinerary Day Structure
 export interface ItineraryDay {
   day: number
@@ -180,11 +174,27 @@ export interface ItineraryDay {
    *  present they WIN and silence the free-text `attractions` wording —
    *  an id is a decision, wording is a guess. */
   attraction_ids?: string[]
+  /** The pickup area of the day's transport (a zone key, migration 469) when
+   *  the day has no hotel there to say it — a cruise day, a quote with no
+   *  hotel (docs/transport-zones/PLAN.md D9). Absent = from the hotel. */
+  pickup_zone?: string | null
+  /** The car card this day uses, by its route name ("Hotel → Town Tour →
+   *  Hotel"), for a day whose sights cannot pick it (a car & guide day lists
+   *  none). Wins over the sights when that lookup has a card of that name;
+   *  absent or unknown = the sights choose, exactly as before. */
+  transport_card?: string
   /** Activities the operator added on this day (the motorboat at Philae, a
    *  felucca) — activity_rates ids, priced from the catalogue by each row's
    *  own model. Skipped on a cruise day, where they ride in the cruise
    *  sightseeing package. Absent = none, exactly as before. */
   activity_ids?: string[]
+  /** A LAND PACKAGE starts on this day (migration 462, lib/pricing/land-package):
+   *  priced once per person and covering this day and the next ones; on those
+   *  days what it includes is not charged again. Absent = none. */
+  land_package_id?: string
+  /** Set on a package's last day: the package drives the group back to this
+   *  city, so the NEXT day is no road move from here. */
+  ends_in_city?: string
   /** How this day travels (B-item 2). Absent = road, exactly as before.
    *  flight/train legs run PREVIOUS day's city → this day's city; a
    *  sleeping train runs THIS day's city → the NEXT day's (board tonight,
@@ -276,7 +286,6 @@ export interface ItineraryDay {
   transport?: {
     service_type?: TransportServiceType
     duration?: TransportDuration
-    area?: TransportArea
     vehicle_type?: string // e.g., 'Horse Carriage' for Edfu
   }
 }
@@ -312,6 +321,13 @@ export interface DayPricingParams {
    *  multi-pax sheet keeps the line at all counts — a documented
    *  approximation, exactly as in the sibling. */
   requestedPax?: number
+  /** Land-only price: the travellers' flight fares are left out (each flight
+   *  is listed at 0, marked `excluded`). Everything on the ground stays in —
+   *  airport assistance at either end, transfers, the guide. A throughout
+   *  guide's own flight seat is the agency's staff cost and stays in too.
+   *  The public rate asks for this when the company's setting says so
+   *  (tenants.public_rate_excludes_flights). */
+  flightsNotIncluded?: boolean
 }
 
 // Any key of the agency's Guide grades vocabulary. It was 'egyptologist' |
@@ -363,6 +379,9 @@ export interface PricedService {
   unpriced?: boolean
   /** Already paid for inside another line (breakfast in the hotel rate). */
   included?: boolean
+  /** Not part of this price at all: a flight in a land-only price
+   *  (flightsNotIncluded). Listed at 0 so the day still shows the flight. */
+  excluded?: boolean
   /** The operator-facing reason for an unpriced or included line. */
   issue?: string
   /** A hotel or ship the customer stays on, by name — for pages that show
@@ -417,7 +436,6 @@ interface TransportRate {
   origin_city: string | null
   destination_city: string | null
   duration: string | null
-  area: string | null
   route_name: string | null
   base_rate_eur: number
   base_rate_non_eur: number
@@ -427,6 +445,11 @@ interface TransportRate {
   /** The transport company (migration 355); several may price one route (460). */
   supplier_id?: string | null
   is_preferred?: boolean | null
+  /** The card's pickup area within its city (migration 471). Normalised in
+   *  the cache: the city's default area reads as null. */
+  zone?: string | null
+  /** The sights a sightseeing card covers (migration 471). */
+  covers_sights?: string[] | null
   /** Set when several companies price this journey and none (or several) is
    *  starred — a lookup landing here is a hole, not a price. */
   ambiguity?: Ambiguity
@@ -454,41 +477,6 @@ export const VEHICLE_CAPACITY: Record<string, { min: number; max: number }> = {
  *  are one vehicle. */
 export type VehicleType = string
 
-// Area to attractions mapping (for auto-detection)
-const AREA_ATTRACTIONS: Record<string, string[]> = {
-  'east_bank': [
-    'karnak', 'karnak temple', 'luxor temple'
-  ],
-  'west_bank': [
-    'valley of the kings', 'valley of kings', 'hatshepsut', 'hatshepsut temple',
-    'colossi of memnon', 'medinet habu', 'valley of the queens',
-    'deir el-medina', 'ramesseum'
-  ],
-  'pyramids': [
-    'pyramids', 'pyramid', 'giza', 'sphinx', 'great sphinx',
-    'solar boat', 'khufu', 'khafre', 'menkaure'
-  ],
-  'islamic_cairo': [
-    'citadel', 'saladin citadel', 'khan el khalili', 'khan el-khalili',
-    'al-azhar', 'hussein mosque', 'old cairo bazaar'
-  ],
-  'old_cairo': [
-    'coptic cairo', 'hanging church', 'ben ezra', 'coptic museum',
-    'st. sergius', 'church of st. george'
-  ],
-  'temple_visit': [
-    'edfu', 'edfu temple', 'kom ombo', 'kom ombo temple',
-    'horus temple', 'sobek temple'
-  ],
-  'nubian_village': [
-    'nubian', 'nubian village', 'elephantine', 'elephantine island'
-  ]
-}
-
-// Cities that use special vehicles
-const SPECIAL_VEHICLE_CITIES: Record<string, VehicleType> = {
-  'edfu': 'Horse Carriage'
-}
 
 /** Vehicle types compare as slugs: a row saying 'Sedan' and a vocabulary key
  *  'sedan' are the same vehicle. */
@@ -544,10 +532,6 @@ export function clearVocabularyMemo() { ladderMemo.clear(); vehicleMemo.clear();
  * Get vehicle type based on pax count (including tour leader if applicable)
  */
 export function getVehicleTypeByPax(totalPax: number, city?: string, bands?: VehicleBand[]): VehicleType {
-  // Check for special vehicle cities first
-  if (city && SPECIAL_VEHICLE_CITIES[city.toLowerCase()]) {
-    return SPECIAL_VEHICLE_CITIES[city.toLowerCase()]
-  }
   // The tenant's own vehicles, when it has defined their passenger bands.
   if (bands && bands.length > 0) {
     const key = vehicleForPax(bands, totalPax)
@@ -584,27 +568,6 @@ export function getTierCategory(tier: ServiceTier, ladder?: readonly string[]): 
 }
 
 /**
- * Detect area from attractions list
- */
-export function detectAreaFromAttractions(attractions: string[]): TransportArea {
-  if (!attractions || attractions.length === 0) return null
-
-  const attractionsLower = attractions.map(a => a.toLowerCase())
-
-  for (const [area, keywords] of Object.entries(AREA_ATTRACTIONS)) {
-    for (const keyword of keywords) {
-      for (const attraction of attractionsLower) {
-        if (attraction.includes(keyword)) {
-          return area as TransportArea
-        }
-      }
-    }
-  }
-
-  return null
-}
-
-/**
  * Detect duration from number of attractions
  */
 export function detectDurationFromAttractions(attractions: string[]): TransportDuration {
@@ -626,7 +589,6 @@ export function determineTransportNeeds(
 ): {
   serviceType: TransportServiceType
   duration: TransportDuration
-  area: TransportArea
   useSpecialVehicle: boolean
   specialVehicleType?: VehicleType
   /** The road the vehicle runs when it is not "yesterday's city → today's":
@@ -639,7 +601,6 @@ export function determineTransportNeeds(
     return {
       serviceType: day.transport.service_type,
       duration: day.transport.duration || 'full_day',
-      area: day.transport.area || null,
       useSpecialVehicle: !!day.transport.vehicle_type,
       specialVehicleType: day.transport.vehicle_type as VehicleType
     }
@@ -647,16 +608,16 @@ export function determineTransportNeeds(
 
   const cityLower = day.city.toLowerCase()
 
-  // Check for special vehicle cities (e.g., Edfu → Horse Carriage)
-  const useSpecialVehicle = !!SPECIAL_VEHICLE_CITIES[cityLower]
-  const specialVehicleType = SPECIAL_VEHICLE_CITIES[cityLower]
+  // No city forces a vehicle: Edfu's horse carriage is an activity the
+  // operator adds (Rates → Activities), not the day's transport (2026-12-05).
+  const useSpecialVehicle = false
+  const specialVehicleType: VehicleType | undefined = undefined
 
   // Airport arrival
   if (day.services.airport_arrival) {
     return {
       serviceType: 'airport_transfer',
       duration: 'one_way',
-      area: null,
       useSpecialVehicle: false
     }
   }
@@ -666,7 +627,6 @@ export function determineTransportNeeds(
     return {
       serviceType: 'airport_transfer',
       duration: 'one_way',
-      area: null,
       useSpecialVehicle: false
     }
   }
@@ -679,7 +639,6 @@ export function determineTransportNeeds(
     return {
       serviceType: 'intercity_day_trip',
       duration: 'full_day',
-      area: null,
       useSpecialVehicle: false,
       originCity: day.city,
       destinationCity: day.day_trip_to,
@@ -692,8 +651,10 @@ export function determineTransportNeeds(
   // of it was a second charge for the same move (found on a flight day and a
   // sleeper morning that had sightseeing; sibling #447). Such a day is a
   // sightseeing day in the city it arrived in.
+  // A land package that drove the group back (ends_in_city) leaves it there:
+  // the day after is no road move from the package's own city.
   if (previousDay && 
-      previousDay.city.toLowerCase() !== cityLower &&
+      (previousDay.ends_in_city ?? previousDay.city).toLowerCase() !== cityLower &&
       !day.transport_type &&
       previousDay.transport_type !== 'sleeping_train' &&
       day.accommodation_type !== 'cruise' &&
@@ -706,7 +667,6 @@ export function determineTransportNeeds(
       // (sibling #462). A same-day return is a day tour, not a city change.
       serviceType: roadShape?.kind === 'overnight_return' ? 'intercity_overnight' : 'intercity_dropoff',
       duration: 'one_way',
-      area: null,
       useSpecialVehicle: false
     }
   }
@@ -716,7 +676,6 @@ export function determineTransportNeeds(
   const guideRequired = day.services.guide_required
 
   if (hasAttractions || guideRequired) {
-    const area = detectAreaFromAttractions(day.attractions)
     const duration = detectDurationFromAttractions(day.attractions)
 
     return {
@@ -724,7 +683,6 @@ export function determineTransportNeeds(
       // routes, so the length is the service type.
       serviceType: day.sightseeing_length ?? 'day_tour',
       duration,
-      area,
       useSpecialVehicle,
       specialVehicleType
     }
@@ -734,7 +692,6 @@ export function determineTransportNeeds(
   return {
     serviceType: 'day_tour',
     duration: 'full_day',
-    area: null,
     useSpecialVehicle,
     specialVehicleType
   }
@@ -910,6 +867,9 @@ export function parseItinerary(itineraryData: any, opts?: {
       ? day.activity_ids.filter((v: unknown): v is string => typeof v === 'string' && v.length > 0)
       : []
 
+    // A land package starting on this day (migration 462).
+    const land_package_id = typeof day.land_package_id === 'string' && day.land_package_id ? day.land_package_id : undefined
+
     // Travel mode (B-item 2). Unknown values read as road — never a guess.
     const transport_type =
       day.transport_type === 'flight' || day.transport_type === 'train' || day.transport_type === 'sleeping_train'
@@ -947,7 +907,9 @@ export function parseItinerary(itineraryData: any, opts?: {
       sightseeingUnstated: statement === 'unstated' && !isDayTour,
       /** A day-tour day that names no attraction: the guide, the vehicle and
        *  the tips are asked for, but its entrance fees cannot be. */
-      dayTourWithoutAttractions: isDayTour && !saysNoSightseeing && attractions.length === 0 && attraction_ids.length === 0,
+      // A car & guide day (`sightseeing: 'guide_only'`) sells no entrance
+      // fees on purpose — no fixed route (operator, 2026-11-16) — so no gap.
+      dayTourWithoutAttractions: isDayTour && !saysNoSightseeing && day.sightseeing !== 'guide_only' && attractions.length === 0 && attraction_ids.length === 0,
       city: tripFrom ?? dayCity,
       ...(tripFrom ? { day_trip_to: String(day.city).trim() } : {}),
       // A sleeping-train night has no hotel bed — the ticket IS the bed
@@ -962,6 +924,7 @@ export function parseItinerary(itineraryData: any, opts?: {
       attractions,
       attraction_ids,
       activity_ids,
+      ...(land_package_id ? { land_package_id } : {}),
       transport_type,
       transport_rate_id,
       // Only a day that travels by ticket has a leg to name.
@@ -970,6 +933,8 @@ export function parseItinerary(itineraryData: any, opts?: {
       city_transfer: day.city_transfer === true,
       ...(typeof day.road_transfers === 'boolean' ? { road_transfers: day.road_transfers } : {}),
       ...(Array.isArray(day.transport_lines) ? { transport_lines: sanitizeTransportLines(day.transport_lines) } : {}),
+      ...(typeof day.pickup_zone === 'string' && /^[a-z0-9][a-z0-9_]{0,59}$/.test(day.pickup_zone.trim()) ? { pickup_zone: day.pickup_zone.trim() } : {}),
+      ...(typeof day.transport_card === 'string' && day.transport_card.trim() ? { transport_card: day.transport_card.trim().slice(0, 120) } : {}),
       sightseeing_length:
         day.sightseeing_length === 'half_day' || day.sightseeing_length === 'long_day_tour'
           ? day.sightseeing_length
@@ -1228,6 +1193,10 @@ export async function getCruiseRates(
      *  rate when one is entered (lib/rates/passport-rate). Default EU — the
      *  column every caller read before. */
     isEurPassport?: boolean
+    /** The sailing's length in nights: the ships are narrowed to those that
+     *  sail that long (lib/rates/cruise-candidates.ts) before the preferred
+     *  star decides — one starred boat per route and length. */
+    nights?: number | null
   }
 ): Promise<{
   shipName: string
@@ -1305,6 +1274,9 @@ export async function getCruiseRates(
         }
         rows = data
       }
+      // One sailing is a route + length: a 3-night tour is not priced from the
+      // 4-night ship (the star is one boat per route and length).
+      rows = narrowCruiseCandidates(rows as Record<string, unknown>[], { nights: opts?.nights })
       const cruises = await normalizeRateRows(getSupabaseAdmin(), 'nile_cruises', rows as Record<string, unknown>[], await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
 
       const pick = pickCandidate(cruises as any[], (c: any) => c.ship_name || c.id)
@@ -1530,6 +1502,8 @@ export async function getHotelRates(
   hotelName: string
   /** The accommodation_rates row priced from — the pin a caller may store. */
   hotelId?: string
+  /** The hotel's area within its city (migration 470) — where its transfers start. */
+  zone?: string | null
   ppdNight: number
   singleSuppNight: number
   tripleRedNight: number
@@ -1683,7 +1657,7 @@ export async function getHotelRates(
       const { data: rawPinned } = await base().eq('id', opts.rateId).limit(1)
       const pinned = await normalizeRateRows(getSupabaseAdmin(), 'accommodation_rates', rawPinned, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
       if (!pinned || pinned.length === 0) return null
-      return mapRow(pinned[0], 'db')
+      return { ...mapRow(pinned[0], 'db'), zone: (pinned[0] as { zone?: string | null }).zone ?? null }
     }
 
     // Primary: exact tier; city matched by ilike (substring). EVERY candidate
@@ -1713,7 +1687,7 @@ export async function getHotelRates(
           ambiguous: { count: pick.count, names: pick.names, preferredCount: pick.preferredCount },
         }
       }
-      if (pick.kind === 'one') return mapRow(pick.row, exact.length > 0 ? 'db' : 'fuzzy')
+      if (pick.kind === 'one') return { ...mapRow(pick.row, exact.length > 0 ? 'db' : 'fuzzy'), zone: (pick.row as { zone?: string | null }).zone ?? null }
     }
 
     // Fallback: any tier for this city — wrong tier ⇒ fuzzy, never deliverable.
@@ -1727,7 +1701,7 @@ export async function getHotelRates(
     const anyHotel = await normalizeRateRows(getSupabaseAdmin(), 'accommodation_rates', rawAnyHotel, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
 
     if (anyHotel && anyHotel.length > 0) {
-      return mapRow(anyHotel[0], 'fuzzy')
+      return { ...mapRow(anyHotel[0], 'fuzzy'), zone: (anyHotel[0] as { zone?: string | null }).zone ?? null }
     }
 
     // No rate at all.
@@ -1922,7 +1896,7 @@ export async function getGuideRate(
     const rateRows = await memoRead(`guide-rates|${scope.tenantId}|${grade}|${duration}`, async () => {
       const { data } = await getSupabaseAdmin()
         .from('guide_rates')
-        .select('id, guide_language, guide_type, guide_mode, tour_duration, city, full_day_rate, half_day_rate, base_rate_eur, base_rate_non_eur, rate_currency, is_active')
+        .select('id, guide_language, other_languages, guide_type, guide_mode, tour_duration, city, other_cities, full_day_rate, half_day_rate, base_rate_eur, base_rate_non_eur, rate_currency, is_active')
         .or(catalogOrExpr(scope))
         .eq('is_active', true)
         .eq('guide_type', grade)
@@ -1932,7 +1906,7 @@ export async function getGuideRate(
     // A row with no mode is a Spot rate — the column's default (380).
     const forLanguage = (rateRows as Array<GuideRateRow & { guide_mode?: string | null }>)
       .filter(r => (r.guide_mode || 'spot') === mode)
-      .filter(r => guideLanguageKey(r.guide_language, languageItems) === languageKey)
+      .filter(r => rateSpeaks(r, languageKey, languageItems))
     const pick = pickGuideRateRow(forLanguage, opts?.city)
     if (pick.kind === 'one') {
       return {
@@ -2042,7 +2016,8 @@ export async function getMealRates(
   tier: ServiceTier
 ): Promise<MealRatesResult | null> {
   try {
-    // meal_rates holds one row per meal_type AND tier, with the rate in
+    // meal_rates holds one row per restaurant price AND tier (a price names
+    // the meal or meals it covers — meal_type + other_meal_types), with the rate in
     // `base_rate_eur`. This selected `lunch_rate_eur, dinner_rate_eur`, which
     // do not exist on the table — PostgREST returns them as absent, the null
     // check below caught it, and this function has therefore returned null for
@@ -2059,6 +2034,7 @@ export async function getMealRates(
     const rows = (mealRows ?? []) as Array<{
       id?: string
       meal_type?: string | null
+      other_meal_types?: string[] | null
       restaurant_name?: string | null
       base_rate_eur?: number | string | null
       is_preferred?: boolean | null
@@ -2070,7 +2046,10 @@ export async function getMealRates(
     for (const kind of MEAL_KINDS) {
       // Several restaurants serve the same meal in this tier: the preferred
       // one, else a hole naming them — never `find()`'s first row.
-      const matches = rows.filter((r) => String(r.meal_type ?? '').toLowerCase().includes(kind))
+      // A price serves the meal when it is its first meal or one of the
+      // further meals it covers (migration 467) — one row may be both the
+      // lunch and the dinner price.
+      const matches = rows.filter((r) => rateServesMeal(r, kind))
       const chosen = pickCandidate(matches, (r) => r.restaurant_name || r.meal_type || r.id || '?')
       if (chosen.kind === 'ambiguous') {
         ambiguous[kind] = { count: chosen.count, names: chosen.names, preferredCount: chosen.preferredCount }
@@ -2220,16 +2199,18 @@ export async function getAirportServiceRateDetail(
 export async function getHotelServiceRate(
   scope: CatalogScope,
   serviceType: HotelServiceType,
-  tier: ServiceTier
+  tier: ServiceTier,
+  city?: string | null
 ): Promise<number | null> {
-  return (await getHotelServiceRateDetail(scope, serviceType, tier))?.rate ?? null
+  return (await getHotelServiceRateDetail(scope, serviceType, tier, city))?.rate ?? null
 }
 
 /** getHotelServiceRate, with the rate's pricing basis. */
 export async function getHotelServiceRateDetail(
   scope: CatalogScope,
   serviceType: HotelServiceType,
-  tier: ServiceTier
+  tier: ServiceTier,
+  city?: string | null
 ): Promise<StaffServiceRate | null> {
   try {
     const category = getTierCategory(tier, await tenantTierLadder(scope.tenantId))
@@ -2242,12 +2223,19 @@ export async function getHotelServiceRateDetail(
         .eq('is_active', true)
         .eq('service_type', type)
         .or(`hotel_category.eq.${category},hotel_category.eq.all`)
-        // Unambiguous on today's data (service_type + category resolves to one
-        // row), but ordered anyway so it cannot become arbitrary the day a
-        // second row is added.
+        // Ordered so it can never be arbitrary when several rows answer.
         .order('rate_eur', { ascending: true })
-        .limit(1)
-      const rates = await normalizeRateRows(getSupabaseAdmin(), 'hotel_staff_rates', rawHotelStaffRates, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
+        .limit(50)
+      // A row with a city is that city's; a row without one is "anywhere".
+      // For a day in a city: that city's row, else the anywhere row — never
+      // another city's. No city on the day: any row, as before.
+      const want = String(city ?? '').trim().toLowerCase()
+      const rowCity = (r: { city?: string | null }) => String(r.city ?? '').trim().toLowerCase()
+      const all = (rawHotelStaffRates ?? []) as Array<{ city?: string | null }>
+      const ofCity = want ? all.filter(r => rowCity(r) === want) : []
+      const anywhere = all.filter(r => !rowCity(r))
+      const pool = !want ? all : ofCity.length > 0 ? ofCity : anywhere
+      const rates = await normalizeRateRows(getSupabaseAdmin(), 'hotel_staff_rates', pool.slice(0, 1) as typeof rawHotelStaffRates, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
       if (!rates || rates.length === 0) return null
       return staffRateOf(rates[0])
     }
@@ -2413,11 +2401,19 @@ export async function getTippingRate(
 
 /**
  * Build transport cache from database
- * Key format: "service_type|city|duration|area|vehicle_type"
+ * Key format: "service_type|city|duration|zone|vehicle_type" (zone = the card's pickup area, empty = the city's default)
  */
 export async function buildTransportCache(scope: CatalogScope): Promise<Map<string, TransportRate>> {
   // Every tier reads the same transport rows. Once per calculation.
   return memoRead(`transport|${scope.tenantId}`, () => buildTransportCacheUncached(scope))
+}
+
+/** The tenant's zones (migration 469) for the engine; none when unreadable. */
+async function loadEngineCityZones(tenantId: string): Promise<Array<Pick<CityZone, 'city' | 'key' | 'label' | 'is_default'>> | null> {
+  const { data, error } = await getSupabaseAdmin().from('city_zones').select('city, key, label, is_default').eq('tenant_id', tenantId)
+  // Unreadable: price every card as before rather than dropping default-area ones.
+  if (error) { console.error('city zones read error:', error); return null }
+  return data ?? []
 }
 
 async function buildTransportCacheUncached(scope: CatalogScope): Promise<Map<string, TransportRate>> {
@@ -2436,14 +2432,40 @@ async function buildTransportCacheUncached(scope: CatalogScope): Promise<Map<str
 
   // Several companies pricing the same journey (migration 460): the starred
   // one's rows alone, or every row marked ambiguous — never an arbitrary pick.
-  const rows = normalized as unknown as TransportRate[]
+  // Each card answers for its pickup area (migration 471): the city's default
+  // area reads as no area, so an old card and a card set to the default are
+  // the same card; a West Bank card answers only a West Bank lookup.
+  const zones = await loadEngineCityZones(scope.tenantId)
+  const rows = (normalized as unknown as TransportRate[])
+    // Zones unreadable: every card as the city's (never a non-default card in its place).
+    .filter(r => zones || !r.zone)
+    .map(r => ({ ...r, zone: zones && isNonDefaultZone(zones, r.city, r.zone) ? r.zone : null, covers_sights: Array.isArray(r.covers_sights) ? r.covers_sights : [] }))
   const nameIds = suppliersNeedingNames(rows)
   const names = new Map<string, string>()
   if (nameIds.length) {
     const { data } = await getSupabaseAdmin().from('suppliers').select('id, company_name, name').in('id', nameIds)
     for (const s of (data ?? []) as Array<{ id: string; company_name: string | null; name: string | null }>) names.set(s.id, s.company_name || s.name || 'a supplier')
   }
-  const allRates = resolveTransportSuppliers(rows, id => (id && names.get(id)) || 'no supplier')
+  // Several companies → the starred one (or a hole); then one company's
+  // several cards for the same lookup → the starred card, else the cheapest
+  // with a warning — never the row read last (lib/pricing/transport-suppliers).
+  const resolved = resolveTransportSuppliers(rows, id => (id && names.get(id)) || 'no supplier')
+  // A lookup whose cards list the sights they cover (migration 471) is chosen
+  // per DAY, from the day's sights (lib/pricing/transport-zone): every card
+  // of such a lookup is kept here; the cache below holds the plain choice for
+  // a lookup asked without sights.
+  const sightCards = new Map<string, TransportRate[]>()
+  {
+    const byLookup = new Map<string, TransportRate[]>()
+    for (const r of resolved) {
+      const k = transportLookupKey(r)
+      byLookup.set(k, [...(byLookup.get(k) ?? []), r])
+    }
+    for (const [k, group] of byLookup) if (group.some(r => (r.covers_sights?.length ?? 0) > 0)) sightCards.set(k, group)
+  }
+  const allRates = chooseTransportCards(resolved)
+  ;(cache as TransportCache).sightCards = sightCards
+  ;(cache as TransportCache).zones = zones ?? []
 
   for (const row of allRates) {
     // One row per (route, vehicle) — migration 337 made the tall shape the
@@ -2455,24 +2477,11 @@ async function buildTransportCacheUncached(scope: CatalogScope): Promise<Map<str
       rate.service_type || '',
       (rate.city || '').toLowerCase(),
       rate.duration || '',
-      rate.area || '',
+      rate.zone || '',
       vehicleKey(rate.vehicle_type)
     ].join('|')
 
     cache.set(baseKey, rate)
-
-    // Also cache without area for fallback
-    const keyNoArea = [
-      rate.service_type || '',
-      (rate.city || '').toLowerCase(),
-      rate.duration || '',
-      '',
-      vehicleKey(rate.vehicle_type)
-    ].join('|')
-
-    if (!cache.has(keyNoArea)) {
-      cache.set(keyNoArea, rate)
-    }
 
     // An intercity rate IS its route, so it is cached by one. The departure is
     // `city` — the rate form calls that field "Departure City" — and
@@ -2659,7 +2668,7 @@ export async function previewDayTransport(
 ): Promise<Array<{ day: number; automatic: boolean; lines: DayTransportPreviewLine[] }>> {
   const days = Array.isArray(itineraryData) ? itineraryData : []
   const itinerary = parseItinerary(days, { dayTour: isDayTourProgramme(opts.tourType, days.length) })
-  const [cache, bands] = await Promise.all([buildTransportCache(scope), tenantVehicleBands(scope.tenantId)])
+  const [cache, bands, aliasIndex] = await Promise.all([buildTransportCache(scope), tenantVehicleBands(scope.tenantId), loadAttractionAliasIndex(getSupabaseAdmin(), scope.tenantId)])
   const seats = (opts.pax ?? 2) + (opts.throughoutGuide ? 1 : 0)
   const out: Array<{ day: number; automatic: boolean; lines: DayTransportPreviewLine[] }> = []
   for (let i = 0; i < itinerary.length; i++) {
@@ -2667,11 +2676,16 @@ export async function previewDayTransport(
     const previousDay = groundedNeighbour(itinerary, i, -1)
     const nextDay = groundedNeighbour(itinerary, i, 1)
     const lines: DayTransportPreviewLine[] = []
+    // The preview has no hotel chosen: the day's own pickup area, else the
+    // city's default; the day's worded sights pick among cards listing theirs.
+    const sights = day.attraction_ids && day.attraction_ids.length > 0
+      ? undefined
+      : [...new Set(day.attractions.flatMap(w => resolveAttractionAlias(w, aliasIndex)))]
     const lookup = (serviceType: string, city: string, route: { from: string; to: string } | undefined, alsoTry: string[], label: string, derived: boolean) => {
       const vehicleType = getVehicleTypeByPax(seats, city, bands)
       let match: ReturnType<typeof findTransportRate> = null
       for (const st of [serviceType, ...alsoTry]) {
-        match = findTransportRate(cache, { serviceType: st as TransportServiceType, city, duration: '' as never, area: null, vehicleType, ...(route ? { originCity: route.from, destinationCity: route.to } : {}) })
+        match = findTransportRate(cache, { serviceType: st as TransportServiceType, city, duration: '' as never, vehicleType, zone: pickupZoneFor(itinerary, i, city, () => null), sights, ...(route ? { originCity: route.from, destinationCity: route.to } : {}) })
         if (match && match.source !== 'fuzzy') break
       }
       const ok = match && match.source === 'db'
@@ -2679,7 +2693,7 @@ export async function previewDayTransport(
         serviceType, city, route, vehicleType, label, derived,
         cost: ok ? Number(match!.rate.base_rate_eur) : null,
         rateName: ok ? (match!.rate.route_name ?? undefined) : undefined,
-        reason: ok ? undefined : match?.source === 'ambiguous'
+        reason: ok ? undefined : match?.source === 'ambiguous' || match?.source === 'uncovered'
           ? transportHoleMessage(match, `${vehicleType} ${route ? `${route.from} → ${route.to}` : `in ${city || 'this city'}`}`, '')
           : match ? `Only an approximate rate (another city or length) — not used` : `No ${vehicleType} rate for ${serviceType.replace(/_/g, ' ')} ${route ? `${route.from} → ${route.to}` : `in ${city || 'this city'}`}`,
       })
@@ -2717,40 +2731,6 @@ export async function previewDayTransport(
   return out
 }
 
-/** The agency's active cruise sightseeing packages (Rates → Transport
- *  Packages), in the run's currency. Read once per calculation. */
-async function loadCruisePackages(scope: CatalogScope): Promise<Array<PackageVehicleRates & { id: string; package_name: string; duration_days: number | null }>> {
-  return memoRead(`cruise-packages|${scope.tenantId}`, async () => {
-    const { data } = await getSupabaseAdmin()
-      .from('b2b_transport_packages')
-      .select('id, package_name, package_type, duration_days, vehicles, sedan_rate, sedan_capacity, minivan_rate, minivan_capacity, van_rate, van_capacity, minibus_rate, minibus_capacity, bus_rate, bus_capacity, rate_currency, tenant_id')
-      .or(catalogOrExpr(scope))
-      .eq('package_type', 'cruise_sightseeing')
-      .eq('is_active', true)
-    const rows = await normalizeRateRows(getSupabaseAdmin(), 'b2b_transport_packages', data as Record<string, unknown>[] | null, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
-    return (rows ?? []) as unknown as Array<PackageVehicleRates & { id: string; package_name: string; duration_days: number | null }>
-  })
-}
-
-/** The agency's active Day Tour and Multi-Day transport packages (Tours →
- *  Transport Packages), in the run's currency. Read once per calculation. */
-async function loadRoadPackages(scope: CatalogScope): Promise<Array<PackageVehicleRates & {
-  id: string; package_name: string; package_type: string; origin_city: string | null; destination_city: string | null; duration_days: number | null
-}>> {
-  return memoRead(`road-packages|${scope.tenantId}`, async () => {
-    const { data } = await getSupabaseAdmin()
-      .from('b2b_transport_packages')
-      .select('id, package_name, package_type, origin_city, destination_city, duration_days, vehicles, sedan_rate, sedan_capacity, minivan_rate, minivan_capacity, van_rate, van_capacity, minibus_rate, minibus_capacity, bus_rate, bus_capacity, rate_currency, tenant_id')
-      .or(catalogOrExpr(scope))
-      .in('package_type', ['day_tour', 'multi_day'])
-      .eq('is_active', true)
-    const rows = await normalizeRateRows(getSupabaseAdmin(), 'b2b_transport_packages', data as Record<string, unknown>[] | null, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
-    return (rows ?? []) as unknown as Array<PackageVehicleRates & {
-      id: string; package_name: string; package_type: string; origin_city: string | null; destination_city: string | null; duration_days: number | null
-    }>
-  })
-}
-
 /** The activity_rates rows a day's activities point at (the motorboat at
  *  Philae, a felucca), in the run currency, keyed by id. Read once per
  *  calculation; only the tenant's own active rows come back, so a foreign or
@@ -2769,6 +2749,58 @@ async function loadActivitiesByIds(scope: CatalogScope, ids: string[]): Promise<
   return map
 }
 
+/** The land packages a trip's days start (Rates → Land packages), in the
+ *  run's currency, keyed by id. Only the tenant's own active rows come back,
+ *  so a withdrawn id is absent — a gap downstream, never a substitute. */
+async function loadLandPackagesByIds(scope: CatalogScope, ids: string[]): Promise<Map<string, LandPackageRow>> {
+  const map = new Map<string, LandPackageRow>()
+  if (ids.length === 0) return map
+  const { data } = await getSupabaseAdmin()
+    .from('land_packages')
+    .select('id, package_name, city, start_city, duration_days, night_places, meals, includes_transport, includes_local_vehicle, includes_guide, includes_entrance, covered_attractions, vehicle_capacity, base_rate_eur, base_rate_non_eur, rate_currency, description, tenant_id')
+    .eq('tenant_id', scope.tenantId)
+    .in('id', ids)
+    .eq('is_active', true)
+  const rows = await normalizeRateRows(getSupabaseAdmin(), 'land_packages', data as Record<string, unknown>[] | null, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
+  for (const r of (rows ?? []) as unknown as LandPackageRow[]) map.set(r.id, r)
+  return map
+}
+
+/** What the package covers, written onto each covered day before anything is
+ *  priced — so every step below (transport, guide, meals, nights, entrance)
+ *  simply finds nothing to charge for what the package includes. The days are
+ *  the provider's, so the agency's own per-sightseeing-day extras (water,
+ *  guide tips) do not run on them either. */
+function applyLandCoverage(itinerary: ItineraryDay[], coverage: Coverage, packages: ReadonlyMap<string, LandPackageRow>): void {
+  for (const day of itinerary) {
+    const c = coverage.covered.get(day.day)
+    if (!c) continue
+    const pkg = packages.get(c.packageId)!
+    if (c.transport) {
+      // Present-and-empty transport = exactly no vehicle (lib/pricing/transport-lines).
+      day.transport_lines = []
+      day.day_trip_to = undefined
+      day.city_transfer = false
+      if (c.endsIn) {
+        // The package drives the group back: the day ENDS there — that
+        // night's hotel is in that city, and the next day is no road move.
+        day.ends_in_city = c.endsIn
+        day.city = c.endsIn
+      }
+    }
+    if (c.guide) day.services = { ...day.services, guide_required: false }
+    for (const kind of MEAL_KINDS) if (c.meals[kind]) day.meals[kind] = 'included'
+    if (c.night) {
+      day.accommodation_type = 'none'
+      day.services = { ...day.services, hotel_checkin: false }
+    }
+    if (pkg.includes_entrance) {
+      day.attractions = day.attractions.filter(a => !sightCovered(pkg, a))
+      if ((pkg.covered_attractions ?? []).length === 0) day.attraction_ids = []
+    }
+  }
+}
+
 /** What a transport lookup outside the engine found. */
 export interface DayTransportRate { rate: number; rateId: string; vehicleType: string; serviceType: string }
 
@@ -2781,7 +2813,7 @@ export interface DayTransportRate { rate: number; rateId: string; vehicleType: s
  */
 export async function getTransportRateFor(
   scope: CatalogScope,
-  need: { serviceType: TransportServiceType; city: string | null | undefined; duration?: TransportDuration; originCity?: string | null; specialVehicleType?: VehicleType },
+  need: { serviceType: TransportServiceType; city: string | null | undefined; duration?: TransportDuration; originCity?: string | null; specialVehicleType?: VehicleType; zone?: string | null; sights?: readonly string[] },
   totalPax: number
 ): Promise<DayTransportRate | null> {
   const where = String(need.city ?? '').trim()
@@ -2789,8 +2821,9 @@ export async function getTransportRateFor(
   const [cache, bands] = await Promise.all([buildTransportCache(scope), tenantVehicleBands(scope.tenantId)])
   const vehicleType = need.specialVehicleType ?? getVehicleTypeByPax(totalPax, undefined, bands)
   const match = findTransportRate(cache, {
-    serviceType: need.serviceType, city: where, duration: need.duration ?? ('' as TransportDuration), area: null, vehicleType,
+    serviceType: need.serviceType, city: where, duration: need.duration ?? ('' as TransportDuration), vehicleType,
     originCity: need.originCity ?? undefined, destinationCity: where,
+    zone: need.zone, sights: need.sights,
   })
   if (!match || match.source !== 'db') return null
   const rate = Number(match.rate.base_rate_eur)
@@ -2809,24 +2842,76 @@ export async function getAirportTransferRate(
 /**
  * Smart transport rate lookup with fallbacks
  */
-export function findTransportRate(
-  cache: Map<string, TransportRate>,
-  params: {
-    serviceType: TransportServiceType
-    city: string
-    duration: TransportDuration
-    area: TransportArea
-    vehicleType: VehicleType
-    originCity?: string
-    destinationCity?: string
+/** What a transport lookup asks for. */
+export type TransportLookup = {
+  serviceType: TransportServiceType
+  city: string
+  duration: TransportDuration
+  vehicleType: VehicleType
+  originCity?: string
+  destinationCity?: string
+  /** The pickup area (a zone key) — from the guests' hotel (lib/pricing/transport-zone). */
+  zone?: string | null
+  /** The day's sights, by fee-sheet name: picks among cards that list theirs. */
+  sights?: readonly string[]
+  /** The card the day names (ItineraryDay.transport_card): wins when this lookup has it. */
+  card?: string | null
+}
+
+/**
+ * The transport card for a lookup. The cards for the pickup area first; when
+ * that area has none that answers (none at all, or none covering the day's
+ * sights), a card marked "Any area" of the same city (ANY_ZONE: one price
+ * for every area, operator 2026-12-03); only then a nearby city's card.
+ */
+export function findTransportRate(cache: Map<string, TransportRate>, params: TransportLookup): TransportMatch | null {
+  if (isIntercity(params.serviceType)) return findTransportRateInArea(cache, params, true)
+  const inArea = findTransportRateInArea(cache, params, false)
+  if (inArea && inArea.source !== 'uncovered') return inArea
+  const anyArea = findTransportRateInArea(cache, { ...params, zone: ANY_ZONE }, false)
+  if (anyArea && anyArea.source !== 'uncovered') return anyArea
+  // Cards exist but none covers the day's sights: the gap names all of them.
+  if (inArea || anyArea) {
+    const gaps = [inArea, anyArea].filter((m): m is Extract<TransportMatch, { source: 'uncovered' }> => m?.source === 'uncovered')
+    return { ...gaps[0], cards: [...new Set(gaps.flatMap(g => g.cards))] }
   }
-): TransportMatch | null {
-  const found = findTransportRateRaw(cache, params)
+  return findTransportRateInArea(cache, params, true)
+}
+
+function findTransportRateInArea(cache: Map<string, TransportRate>, params: TransportLookup, nearby: boolean): TransportMatch | null {
+  const found = findTransportRateRaw(cache, params, nearby)
   // Several companies price this journey and none is starred: not a price.
   if (found && found.source === 'db' && found.rate.ambiguity) {
     return { rate: found.rate, source: 'ambiguous', ambiguity: found.rate.ambiguity }
   }
+  // A card the day names (a car & guide day): that card, when this lookup has it.
+  if (found && found.source === 'db' && params.card) {
+    const group = (cache as TransportCache).sightCards?.get(transportLookupKey(found.rate))
+    const named = group ? chooseNamedCard(group, params.card) : null
+    if (named) return { rate: { ...named }, source: 'db' }
+  }
+  // Cards that list their sights (migration 471): the day's sights choose.
+  if (found && found.source === 'db' && params.sights) {
+    const group = (cache as TransportCache).sightCards?.get(transportLookupKey(found.rate))
+    if (group) {
+      const pick = chooseCardForSights(group, params.sights)
+      if (pick.kind === 'uncovered') return { rate: found.rate, source: 'uncovered', cards: pick.cards, sights: [...params.sights] }
+      // The day's own choice replaces the plain one's warning.
+      const card: TransportRate & { routeChoice?: RouteChoice } = { ...pick.card }
+      delete card.routeChoice
+      if (pick.routeChoice) card.routeChoice = pick.routeChoice
+      return { rate: card, source: 'db' }
+    }
+  }
   return found
+}
+
+/** The transport cache, with what a per-day choice needs (migration 471). */
+type TransportCache = Map<string, TransportRate> & {
+  /** Every card of a lookup whose cards list their sights, by transportLookupKey. */
+  sightCards?: Map<string, TransportRate[]>
+  /** The tenant's zones, to read a lookup's default area as none. */
+  zones?: Array<Pick<CityZone, 'city' | 'key' | 'label' | 'is_default'>>
 }
 
 /** What a transport lookup found: a definite row, an approximate one (another
@@ -2834,20 +2919,27 @@ export function findTransportRate(
 export type TransportMatch =
   | { rate: TransportRate; source: 'db' | 'fuzzy'; ambiguity?: undefined }
   | { rate: TransportRate; source: 'ambiguous'; ambiguity: Ambiguity }
+  /** Cards list their sights and none covers the day's — a gap naming them. */
+  | { rate: TransportRate; source: 'uncovered'; ambiguity?: undefined; cards: string[]; sights: string[] }
 
 /** The hole message for a transport lookup that found no price: the
  *  companies to choose between when it was ambiguous, else `fallback`. */
 export function transportHoleMessage(match: TransportMatch | null, what: string, fallback: string): string {
   if (match?.source === 'ambiguous') return ambiguityMessage(`transport companies price ${what}`, match.ambiguity, 'Rates → Transportation')
+  if (match?.source === 'uncovered') return `No ${what} card covers ${match.sights.join(' + ')} (cards: ${match.cards.join(', ')}). Add a card that covers them, or add the sight to a card's "Sights covered", in Rates → Transportation.`
   return fallback
 }
 
 function findTransportRateRaw(
   cache: Map<string, TransportRate>,
-  params: Parameters<typeof findTransportRate>[1]
+  params: TransportLookup,
+  nearby = true,
 ): { rate: TransportRate; source: 'db' | 'fuzzy' } | null {
-  const { serviceType, city, duration, area, vehicleType, originCity, destinationCity } = params
+  const { serviceType, city, duration, vehicleType, originCity, destinationCity } = params
   const cityLower = city.toLowerCase()
+  // The pickup area, normalised like the cards: the default area is none.
+  const zones = (cache as TransportCache).zones ?? []
+  const zone = params.zone && isNonDefaultZone(zones, city, params.zone) ? params.zone : ''
 
   // A ROAD TRANSFER BETWEEN CITIES IS ITS ROUTE, NOT A CITY. The rate form
   // stores the departure in `city` and the engine looks a day up by the day's
@@ -2865,16 +2957,10 @@ function findTransportRateRaw(
     return null
   }
 
-  // Priority 1: Exact match (service_type + city + duration + area + vehicle) — definite.
-  const exactKey = [serviceType, cityLower, duration, area || '', vehicleKey(vehicleType)].join('|')
+  // Priority 1: Exact match (service_type + city + duration + pickup area + vehicle) — definite.
+  const exactKey = [serviceType, cityLower, duration, zone, vehicleKey(vehicleType)].join('|')
   if (cache.has(exactKey)) {
     return { rate: cache.get(exactKey)!, source: 'db' }
-  }
-
-  // Priority 2: Match without area — still definite (area is optional metadata).
-  const noAreaKey = [serviceType, cityLower, duration, '', vehicleKey(vehicleType)].join('|')
-  if (cache.has(noAreaKey)) {
-    return { rate: cache.get(noAreaKey)!, source: 'db' }
   }
 
   // Priority 3: the row carries no duration — which is EVERY row on
@@ -2884,18 +2970,15 @@ function findTransportRateRaw(
   // A row that simply does not use the column is an exact answer for the
   // service type asked for, not an approximate one; treating it as
   // approximate turned every real day-tour rate into a gap.
-  for (const key of [
-    [serviceType, cityLower, '', area || '', vehicleKey(vehicleType)].join('|'),
-    [serviceType, cityLower, '', '', vehicleKey(vehicleType)].join('|'),
-  ]) {
-    if (cache.has(key)) return { rate: cache.get(key)!, source: 'db' }
-  }
+  const noDurationKey = [serviceType, cityLower, '', zone, vehicleKey(vehicleType)].join('|')
+  if (cache.has(noDurationKey)) return { rate: cache.get(noDurationKey)!, source: 'db' }
 
   // (The old "match without duration, approximately" rule is the exact match
   // above now. A row that DOES carry a different duration is still only ever
   // reached by the nearby-city rule below, as an approximate answer.)
 
   // Priority 5: Nearby-city substitution (e.g. Luxor for Edfu) — APPROXIMATE.
+  if (!nearby) return null
   const fallbackCities = ['luxor', 'aswan', 'cairo']
   for (const fallbackCity of fallbackCities) {
     if (fallbackCity === cityLower) continue
@@ -2930,7 +3013,8 @@ export async function calculateDayBasedPricing(
     marginPercent = 25,
     guideGrade: askedGrade,
     guideMode = 'spot',
-    requestedPax
+    requestedPax,
+    flightsNotIncluded = false
   } = params
   const throughoutGuide = guideMode === 'throughout'
 
@@ -3159,6 +3243,9 @@ export async function calculateDayBasedPricing(
     d.accommodation_type !== 'none' ||
     d.attractions.length > 0 ||
     (d.attraction_ids?.length ?? 0) > 0 ||
+    // A picked activity is what the day sells (Travel2Egypt's Nubian village by
+    // motor boat: the boat, nothing else — no guide, no car, no sights), not a meal.
+    (d.activity_ids?.length ?? 0) > 0 ||
     d.services.guide_required ||
     d.services.airport_arrival || d.services.airport_departure ||
     d.services.hotel_checkin || d.services.hotel_checkout ||
@@ -3182,6 +3269,20 @@ export async function calculateDayBasedPricing(
   }
 
 
+
+  // ============================================
+  // STEP 1b: LAND PACKAGES (migration 462)
+  // ============================================
+  // A package (the Bahariya desert trip) is charged once, per person, on the
+  // day it starts; on the days it covers, what it includes is taken off the
+  // days BEFORE pricing, so no step below charges it again.
+  const landPackageIds = [...new Set(itinerary.map(d => d.land_package_id).filter((v): v is string => !!v))]
+  const landPackages = await loadLandPackagesByIds(catalogScope, landPackageIds)
+  const landCoverage = landPackageCoverage(itinerary, landPackages)
+  for (const h of landCoverage.holes) {
+    addHole({ kind: 'activity', reason: 'missing', tier, dayNumber: h.day, lookupAttempted: `land package on day ${h.day}`, message: h.message })
+  }
+  applyLandCoverage(itinerary, landCoverage, landPackages)
 
   // ============================================
   // STEP 2: Analyze accommodation types
@@ -3220,9 +3321,12 @@ export async function calculateDayBasedPricing(
           await loadNamedPropertyRows(catalogScope, 'nile_cruises'),
           tier
         )
+    // The first sailing's nights narrow the ships to the sailing it really is.
+    const sailingNights = cruiseSailings(itinerary)[0]?.nights ?? null
     const cr = namedShip.kind === 'ambiguous' ? null : await getCruiseRates(catalogScope, tier, firstCruiseDay?.city, travelDate, {
       rateId: chosenShip ?? (namedShip.kind === 'one' ? namedShip.rateId : undefined),
       isEurPassport,
+      nights: sailingNights,
     })
     if (namedShip.kind === 'ambiguous') {
       addHole({
@@ -3550,8 +3654,13 @@ export async function calculateDayBasedPricing(
   const ticketGuideLines: PricedService[] = []
   if (ticketLegs.length > 0) {
     const runCurrencyForTickets = await getTenantRunCurrency(getSupabaseAdmin(), catalogScope.tenantId)
+    // A non-EU traveller pays the non-EU fare only when one is ENTERED (above
+    // zero) — else the EU fare, the rule hotels and cruises already follow.
+    // `nonEur ?? eur` read a stored 0 as a free ticket: the sleeper form has
+    // one fare and never filled the non-EU column, so every sleeper on
+    // production priced non-EU travellers at 0 (operator, 2026-11-15).
     const passengerFare = (eur: unknown, nonEur: unknown): number | null => {
-      const v = isEurPassport ? eur : (nonEur ?? eur)
+      const v = isEurPassport ? eur : (typeof nonEur === 'number' && nonEur > 0 ? nonEur : eur)
       return typeof v === 'number' && v >= 0 ? v : null
     }
     const validFor = (row: { rate_valid_from?: string | null; rate_valid_to?: string | null }): boolean =>
@@ -3576,7 +3685,8 @@ export async function calculateDayBasedPricing(
       return normalizeRateRows(getSupabaseAdmin(), table, (data ?? []) as unknown as Record<string, unknown>[], runCurrencyForTickets, catalogScope.tenantId)
     }
     const [flightRows, trainRows, sleeperRows] = await Promise.all([
-      ticketLegs.some(l => l.mode === 'flight') ? fetchMode('flight_rates') : Promise.resolve([]),
+      // A land-only price needs a flight row only for a throughout guide's seat.
+      ticketLegs.some(l => l.mode === 'flight') && (!flightsNotIncluded || throughoutGuide) ? fetchMode('flight_rates') : Promise.resolve([]),
       ticketLegs.some(l => l.mode === 'train') ? fetchMode('train_rates') : Promise.resolve([]),
       ticketLegs.some(l => l.mode === 'sleeping_train') ? fetchMode('sleeping_train_rates') : Promise.resolve([]),
     ])
@@ -3618,7 +3728,26 @@ export async function calculateDayBasedPricing(
           message,
         })
 
-      if (leg.mode === 'flight') {
+      if (leg.mode === 'flight' && flightsNotIncluded && !throughoutGuide) {
+        // Land-only: the flight is the travellers' own purchase. The leg is
+        // still a flight — its airport assistance and transfers are priced
+        // from ticketLegs below — only the fare is left out, and a missing
+        // fare is no gap in a price that does not contain it.
+        services.push({
+          id: `day${leg.dayNumber}-flight-not-included`,
+          dayNumber: leg.dayNumber,
+          serviceType: 'flight',
+          serviceName: `Flight ${route} — not included in this price`,
+          quantity: 1,
+          quantityMode: 'per_pax',
+          unitCost: 0,
+          lineTotal: 0,
+          rateSource: 'none',
+          isPerPax: true,
+          isOptional: false,
+          excluded: true,
+        })
+      } else if (leg.mode === 'flight') {
         // Always the ECONOMY cabin; legacy rows with no cabin_class count
         // as economy — a premium row never auto-resolves.
         const candidates = (flightRows as unknown as FlightTicketRow[]).filter(
@@ -3645,19 +3774,22 @@ export async function calculateDayBasedPricing(
         }
         const tax = passengerFare(r.tax_eur, r.tax_non_eur) ?? 0
         const farePerPax = base + tax
-        ticketFaresPerPax += farePerPax
+        // Land-only with a throughout guide: the row was read for the guide's
+        // seat below; the travellers' fare stays out of the price.
+        if (!flightsNotIncluded) ticketFaresPerPax += farePerPax
         services.push({
           id: `day${leg.dayNumber}-flight-${r.id}`,
           dayNumber: leg.dayNumber,
           serviceType: 'flight',
-          serviceName: `Flight ${airlineLabel(r.airline)}${r.flight_number ? ` ${r.flight_number}` : ''} ${route} (economy)`,
+          serviceName: `Flight ${airlineLabel(r.airline)}${r.flight_number ? ` ${r.flight_number}` : ''} ${route} (economy)${flightsNotIncluded ? ' — not included in this price' : ''}`,
           quantity: 1,
           quantityMode: 'per_pax',
-          unitCost: farePerPax,
-          lineTotal: farePerPax,
+          unitCost: flightsNotIncluded ? 0 : farePerPax,
+          lineTotal: flightsNotIncluded ? 0 : farePerPax,
           rateSource: 'flight_rates',
           isPerPax: true,
           isOptional: false,
+          ...(flightsNotIncluded ? { excluded: true } : {}),
         })
         if (throughoutGuide) {
           const seat = typeof r.guide_rate === 'number' ? r.guide_rate : farePerPax
@@ -4101,7 +4233,7 @@ export async function calculateDayBasedPricing(
 
     // ----- HOTEL SERVICES (fixed per service) -----
     if (day.services.hotel_checkin) {
-      const rate = await getHotelServiceRateDetail(catalogScope, checkinLevel, tier)
+      const rate = await getHotelServiceRateDetail(catalogScope, checkinLevel, tier, day.city)
       if (rate != null) {
         const priced = priceStaff(rate)
         services.push({
@@ -4127,7 +4259,7 @@ export async function calculateDayBasedPricing(
     }
 
     if (day.services.hotel_checkout) {
-      const rate = await getHotelServiceRateDetail(catalogScope, checkoutLevel, tier)
+      const rate = await getHotelServiceRateDetail(catalogScope, checkoutLevel, tier, day.city)
       if (rate != null) {
         const priced = priceStaff(rate)
         services.push({
@@ -4164,7 +4296,7 @@ export async function calculateDayBasedPricing(
       [boarding.disembark, checkoutLevel, 'cruise-disembark', 'Cruise Leaving Assistance'],
     ] as const) {
       if (!wanted) continue
-      const rate = await getHotelServiceRateDetail(catalogScope, level, tier)
+      const rate = await getHotelServiceRateDetail(catalogScope, level, tier, day.city)
       if (rate != null) {
         const priced = priceStaff(rate)
         services.push({
@@ -4334,6 +4466,22 @@ export async function calculateDayBasedPricing(
     }
   })
 
+  // Each day's sights, by fee-sheet name — what a sightseeing card's "Sights
+  // covered" is matched against (migration 471, lib/pricing/transport-zone).
+  // Per DAY, not first-seen: a sight seen on two days counts on both.
+  const feeNameByLookup = new Map<string, string>()
+  entranceLookups.forEach(({ attraction, feeId }, i) => {
+    const fee = entranceFees[i]
+    if (fee && fee.source === 'db') feeNameByLookup.set(feeId ? `id:${feeId}` : String(attraction).toLowerCase(), fee.name)
+  })
+  const daySights = new Map<number, string[]>()
+  for (const day of itinerary) {
+    const names = day.attraction_ids && day.attraction_ids.length > 0
+      ? day.attraction_ids.map(id => feeNameByLookup.get(`id:${id}`))
+      : day.attractions.flatMap(w => resolveAttractionAlias(w, aliasIndex)).map(a => feeNameByLookup.get(a.toLowerCase()) ?? a)
+    daySights.set(day.day, [...new Set(names.filter((n): n is string => !!n))])
+  }
+
   // ----- Day activities (the motorboat at Philae, a felucca) -----
   // Activities the operator added on a day, priced from Rates → Activities by
   // each row's own model (per person / tiered scale with the group; per unit /
@@ -4394,6 +4542,27 @@ export async function calculateDayBasedPricing(
         rateSource: 'activity_rates', isPerPax: line.isPerPax, isOptional: false, notes: line.note,
       })
     }
+  }
+
+  // ----- Land packages (per pax, once each — STEP 1b) -----
+  let landPackagesPerPax = 0
+  for (const { day, pkg } of landCoverage.charges) {
+    const perPerson = packagePricePerPerson(pkg, isEurPassport)
+    if (perPerson == null) {
+      addHole({
+        kind: 'activity', reason: 'missing', tier, dayNumber: day,
+        lookupAttempted: `land package ${pkg.id}`,
+        message: `"${pkg.package_name}" has no price per person. Set it in Rates → Land packages.`,
+      })
+      continue
+    }
+    landPackagesPerPax += perPerson
+    services.push({
+      id: `land-package-${day}-${pkg.id}`, dayNumber: day, serviceType: 'package',
+      serviceName: packageLineName(pkg), quantity: 1, quantityMode: 'per_pax',
+      unitCost: perPerson, lineTotal: perPerson, rateSource: 'land_packages',
+      isPerPax: true, isOptional: false, notes: `Includes: ${packageInclusions(pkg).join(' · ')}`,
+    })
   }
 
   // ----- External Meals (per pax) -----
@@ -4489,7 +4658,7 @@ export async function calculateDayBasedPricing(
     })
   }
 
-  const perPaxCosts = accommodationPPD + entranceFeesPerPax + externalMealsPerPax + waterPerPax + ticketFaresPerPax + tipsPerPax + activitiesPerPax + staffPerPax
+  const perPaxCosts = accommodationPPD + entranceFeesPerPax + externalMealsPerPax + waterPerPax + ticketFaresPerPax + tipsPerPax + activitiesPerPax + staffPerPax + landPackagesPerPax
 
 
 
@@ -4532,7 +4701,10 @@ export async function calculateDayBasedPricing(
 
     // Determine if this day requires transport. Road switched OFF on a road
     // day (a walking day, a day the hotel's own shuttle covers): no vehicle.
-    const requiresTransport = (hasSightseeing || hasAirportService || isIntercityDay) && !(day.road_transfers === false && !day.transport_type) && !day.transport_lines
+    // Aboard at Edfu, Kom Ombo or Esna the temple is a walk (or Edfu's
+    // carriage, an activity) from the ship: no vehicle (lib/pricing/cruise-stops).
+    const sightseeingByRoad = hasSightseeing && !docksideCruiseStop(day)
+    const requiresTransport = (sightseeingByRoad || hasAirportService || isIntercityDay) && !(day.road_transfers === false && !day.transport_type) && !day.transport_lines
 
     // The road move's shape, from the whole programme (lib/pricing/road-trips).
     // The day BACK of an overnight return is not looked up — it was priced on
@@ -4579,70 +4751,6 @@ export async function calculateDayBasedPricing(
   }
 
   // ============================================
-  // STEP 8b: CRUISE SIGHTSEEING PACKAGES (sibling #463)
-  // ============================================
-  // A sailing's sightseeing transport as ONE package for its exact length in
-  // days (nights + 1), when the agency has one: priced once for the whole
-  // sailing; each night aboard lists "Sightseeing transport — Included", the
-  // disembarkation day "Transfer off the ship — Included". With no package of
-  // that length the per-day rates apply, as they always have. A day the
-  // operator gave its own transport list keeps it.
-  const cruisePackages = await loadCruisePackages(catalogScope)
-  const sailingPackages: Array<{ sailing: Sailing; pkg: (typeof cruisePackages)[number] }> = []
-  if (cruisePackages.length > 0) {
-    for (const sailing of cruiseSailings(itinerary)) {
-      const pick = packageForDuration(cruisePackages, sailing.durationDays)
-      if (pick.kind === 'ambiguous') {
-        addHole({
-          kind: 'transport', reason: 'missing', tier, dayNumber: sailing.nightDays[0],
-          lookupAttempted: `cruise sightseeing package for ${sailing.durationDays} days`,
-          message: `${pick.count} cruise sightseeing packages are ${sailing.durationDays} days long — pricing will not choose between them. Keep one active in Tours → Transport Packages.`,
-        })
-        continue
-      }
-      if (pick.kind === 'none') continue
-      sailingPackages.push({ sailing, pkg: pick.pkg })
-      const covered = new Set([...sailing.nightDays, ...(sailing.disembarkDay != null ? [sailing.disembarkDay] : [])])
-      for (const info of transportInfoByDay) {
-        const day = itinerary.find(d => d.day === info.day)
-        if (covered.has(info.day) && !day?.transport_lines) info.requiresTransport = false
-      }
-    }
-  }
-
-  // ============================================
-  // STEP 8c: DAY-TOUR AND MULTI-DAY PACKAGES
-  // ============================================
-  // The road counterpart of 8b (lib/pricing/road-package): a stretch of road
-  // days a Day Tour or Multi-Day package fits is priced once from the package
-  // and its days list "Transport — Included"; with no package fitting, the
-  // per-day rates apply as before. These two kinds were stored and never read.
-  const roadPackages = await loadRoadPackages(catalogScope)
-  const roadCovered: Array<{ pkg: (typeof roadPackages)[number]; days: number[] }> = []
-  if (roadPackages.length > 0) {
-    const taken = new Set(sailingPackages.flatMap(({ sailing }) =>
-      [...sailing.nightDays, ...(sailing.disembarkDay != null ? [sailing.disembarkDay] : [])]))
-    const { covered, ambiguous } = roadPackageCoverage(itinerary, roadPackages, { taken, sightseeingDays: sightseeingDaySet })
-    for (const a of ambiguous) {
-      addHole({
-        kind: 'transport', reason: 'missing', tier, dayNumber: a.days[0],
-        lookupAttempted: `transport package for day${a.days.length > 1 ? 's' : ''} ${a.days.join(', ')}`,
-        message: `${a.count} transport packages fit day${a.days.length > 1 ? 's' : ''} ${a.days.join(', ')} — pricing will not choose between them. Keep one active in Tours → Transport Packages.`,
-      })
-    }
-    for (const c of covered) {
-      roadCovered.push(c)
-      const days = new Set(c.days)
-      for (const info of transportInfoByDay) if (days.has(info.day)) info.requiresTransport = false
-      // The package is the road move too: no "included in the overnight
-      // return" line beside it.
-      for (let k = services.length - 1; k >= 0; k--) {
-        if (c.days.some(d => services[k].id === `day${d}-road-return-included`)) services.splice(k, 1)
-      }
-    }
-  }
-
-  // ============================================
   // STEP 9: The transport LINES — for the group being priced
   // ============================================
   // These lines are what the breakdown shows; the money comes from
@@ -4657,8 +4765,33 @@ export async function calculateDayBasedPricing(
   const vehicleFor = (seats: number, city: string | undefined): VehicleType =>
     getVehicleTypeByPax(seats, city, vehicleBands)
 
+  // Where each transport line starts, and what it sees (docs/transport-zones
+  // PLAN step 4): the pickup area is the area of the hotel the guests leave
+  // from or arrive at in that city (lib/pricing/transport-zone); the sights
+  // pick among cards that list theirs. One context for the lines AND the
+  // per-group money below, so they always price the same card.
+  const hotelZoneIn = (city: string) => hotelRatesMap.get(city)?.zone ?? null
+  const lookupContext = (dayNumber: number, city: string) => ({
+    zone: pickupZoneFor(itinerary, itinerary.findIndex(d => d.day === dayNumber), city, hotelZoneIn),
+    sights: daySights.get(dayNumber) ?? [],
+    card: itinerary.find(d => d.day === dayNumber)?.transport_card ?? null,
+  })
+  const cacheZones = (transportCache as TransportCache).zones ?? []
+  /** " for West Bank hotels" when the line is in a non-default area — named in its gap. */
+  const zoneText = (city: string, zone: string | null) =>
+    zone && isNonDefaultZone(cacheZones, city, zone) ? ` for ${zoneLabel(cacheZones, city, zone)} hotels` : ''
+
   /** The rate for one of a day's extra transfers (dinner out, a local
    *  transfer), for a vehicle. One lookup, used by the lines AND the total. */
+  // A lookup several cards answered (none starred): priced at the cheapest,
+  // said once per day and lookup.
+  const noteRouteChoice = (day: number, rate: TransportRate, what: string) => {
+    const choice = (rate as TransportRate & { routeChoice?: RouteChoice }).routeChoice
+    if (!choice) return
+    const w = routeChoiceWarning(day, what, choice)
+    if (!warnings.includes(w)) warnings.push(w)
+  }
+
   const findExtraTransfer = (day: ItineraryDay, extra: ExtraTransfer, vehicleType: VehicleType) => {
     // No duration: `transportation_rates.duration` is NULL on all 2,040
     // production rows — the length of a journey is carried by the service
@@ -4671,8 +4804,8 @@ export async function calculateDayBasedPricing(
         serviceType,
         city: extra.city ?? day.city,
         duration: '' as never,
-        area: null,
         vehicleType,
+        ...lookupContext(day.day, extra.city ?? day.city),
         ...(extra.originCity !== undefined ? { originCity: extra.originCity, destinationCity: extra.destinationCity } : {}),
       })
       if (match && match.source !== 'fuzzy') break
@@ -4696,14 +4829,15 @@ export async function calculateDayBasedPricing(
       serviceType: needs.serviceType,
       city: info.city,
       duration: needs.duration,
-      area: needs.area,
-      vehicleType,
+            vehicleType,
       // Previous day city for intercity; a day trip names its own road.
       originCity: needs.originCity ?? itinerary[info.day - 2]?.city,
-      destinationCity: needs.destinationCity ?? info.city
+      destinationCity: needs.destinationCity ?? info.city,
+      ...lookupContext(info.day, info.city),
     })
 
     if (match && match.source === 'db') {
+      noteRouteChoice(info.day, match.rate, `${String(needs.serviceType).replace(/_/g, ' ')} · ${vehicleType} · ${info.city}`)
       services.push({
         id: `day${info.day}-transport`,
         dayNumber: info.day,
@@ -4716,7 +4850,7 @@ export async function calculateDayBasedPricing(
         rateSource: 'transportation_rates',
         isPerPax: false,
         isOptional: false,
-        notes: `${needs.serviceType} | ${needs.duration}${needs.area ? ` | ${needs.area}` : ''}`
+        notes: `${needs.serviceType} | ${needs.duration}`
       })
     } else {
       // No exact transport rate — record a hole, never substitute a default.
@@ -4730,70 +4864,10 @@ export async function calculateDayBasedPricing(
         lookupAttempted: `${needs.serviceType}/${needs.duration} ${vehicleType} in ${info.city}`,
         message: transportHoleMessage(match, isIntercity(String(needs.serviceType))
           ? `${vehicleType} ${needs.originCity ?? itinerary[info.day - 2]?.city ?? '?'} → ${needs.destinationCity ?? info.city}`
-          : `${vehicleType} ${String(needs.serviceType).replace(/_/g, ' ')} in ${info.city}`,
+          : `${vehicleType} ${String(needs.serviceType).replace(/_/g, ' ')} in ${info.city}${zoneText(info.city, lookupContext(info.day, info.city).zone)}`,
           isIntercity(String(needs.serviceType))
           ? `No ${String(needs.serviceType).replace(/_/g, ' ')} rate for ${vehicleType} ${needs.originCity ?? itinerary[info.day - 2]?.city ?? '?'} → ${needs.destinationCity ?? info.city}. Add that route, in that shape, in Rates → Transportation.`
-          : `No exact transport rate for ${vehicleType} (${needs.serviceType}/${needs.duration}) in ${info.city}. Add it in Rates → Transportation.`),
-      })
-    }
-  }
-
-  // The sailing's package: one line for the whole sailing, and an "Included"
-  // line at 0 on every day it covers, so the days do not read as if their
-  // transport had been left out.
-  for (const { sailing, pkg } of sailingPackages) {
-    const vehicle = selectVehicleFromPackage(pkg, shownSeats, vehicleBands)
-    const firstDay = sailing.nightDays[0]
-    if (vehicle) {
-      services.push({
-        id: `sailing-${firstDay}-package-${pkg.id}`, dayNumber: firstDay, serviceType: 'transportation',
-        serviceName: `${pkg.package_name} (${sailing.durationDays} days, ${vehicle.vehicle})`,
-        quantity: 1, quantityMode: 'fixed', unitCost: vehicle.rate, lineTotal: vehicle.rate,
-        rateSource: 'b2b_transport_packages', isPerPax: false, isOptional: false,
-        notes: `cruise sightseeing package | ${sailing.nights} nights aboard`,
-      })
-    } else {
-      addHole({
-        kind: 'transport', reason: 'missing', tier, dayNumber: firstDay,
-        lookupAttempted: `${pkg.package_name}: vehicle for ${shownSeats}`,
-        message: `${pkg.package_name} has no vehicle price for a group of ${shownSeats}. Fill it in Tours → Transport Packages.`,
-      })
-    }
-    const included = (day: number, what: string) => services.push({
-      id: `day${day}-included-${pkg.id}`, dayNumber: day, serviceType: 'transportation',
-      serviceName: `${what} — Included in ${pkg.package_name}`,
-      quantity: 1, quantityMode: 'fixed', unitCost: 0, lineTotal: 0,
-      rateSource: 'b2b_transport_packages', isPerPax: false, isOptional: false, notes: 'included in the package',
-    })
-    for (const d of sailing.nightDays) included(d, 'Sightseeing transport')
-    if (sailing.disembarkDay != null) included(sailing.disembarkDay, 'Transfer off the ship')
-  }
-
-  // Each road package (8c): one line on its first day, "Included" on the rest.
-  for (const { pkg, days } of roadCovered) {
-    const vehicle = selectVehicleFromPackage(pkg, shownSeats, vehicleBands)
-    const firstDay = days[0]
-    if (vehicle) {
-      services.push({
-        id: `day${firstDay}-road-package-${pkg.id}`, dayNumber: firstDay, serviceType: 'transportation',
-        serviceName: `${pkg.package_name} (${days.length > 1 ? `${days.length} days, ` : ''}${vehicle.vehicle})`,
-        quantity: 1, quantityMode: 'fixed', unitCost: vehicle.rate, lineTotal: vehicle.rate,
-        rateSource: 'b2b_transport_packages', isPerPax: false, isOptional: false,
-        notes: `${pkg.package_type === 'day_tour' ? 'day tour' : 'multi-day'} transport package`,
-      })
-    } else {
-      addHole({
-        kind: 'transport', reason: 'missing', tier, dayNumber: firstDay,
-        lookupAttempted: `${pkg.package_name}: vehicle for ${shownSeats}`,
-        message: `${pkg.package_name} has no vehicle price for a group of ${shownSeats}. Fill it in Tours → Transport Packages.`,
-      })
-    }
-    for (const d of days.slice(1)) {
-      services.push({
-        id: `day${d}-included-${pkg.id}`, dayNumber: d, serviceType: 'transportation',
-        serviceName: `Transport — Included in ${pkg.package_name}`,
-        quantity: 1, quantityMode: 'fixed', unitCost: 0, lineTotal: 0,
-        rateSource: 'b2b_transport_packages', isPerPax: false, isOptional: false, notes: 'included in the package',
+          : `No exact transport rate for ${vehicleType} (${needs.serviceType}/${needs.duration}) in ${info.city}${zoneText(info.city, lookupContext(info.day, info.city).zone)}. Add it in Rates → Transportation${zoneText(info.city, lookupContext(info.day, info.city).zone) ? ', with that pickup area' : ''}.`),
       })
     }
   }
@@ -4807,6 +4881,7 @@ export async function calculateDayBasedPricing(
       const extraVehicle = vehicleFor(shownSeats, where)
       const match = findExtraTransfer(day, extra, extraVehicle)
       if (match && match.source === 'db') {
+        noteRouteChoice(day.day, match.rate, `${extra.label.toLowerCase()} · ${extraVehicle} · ${where}`)
         services.push({
           id: `day${day.day}-${extra.slug}`,
           dayNumber: day.day,
@@ -4830,7 +4905,7 @@ export async function calculateDayBasedPricing(
           city: where,
           vehicleType: extraVehicle,
           lookupAttempted: `${extra.serviceType}/one_way ${extraVehicle} in ${where}`,
-          message: transportHoleMessage(match, `${extraVehicle} ${extra.label.toLowerCase()} in ${where || 'this day'}`, `No ${extra.label.toLowerCase()} rate for ${extraVehicle} in ${where || 'this day'}. Add it in Rates → Transportation.`),
+          message: transportHoleMessage(match, `${extraVehicle} ${extra.label.toLowerCase()} in ${where || 'this day'}${zoneText(where, lookupContext(day.day, where).zone)}`, `No ${extra.label.toLowerCase()} rate for ${extraVehicle} in ${where || 'this day'}${zoneText(where, lookupContext(day.day, where).zone)}. Add it in Rates → Transportation.`),
         })
       }
     }
@@ -4852,12 +4927,6 @@ export async function calculateDayBasedPricing(
   // reproducing the original two inline loops (and their hole-recording) exactly.
   const transportAtPax = (pax: number): number => {
     let transportCost = 0
-    // Each sailing's package, at this group's size (the hole for a missing
-    // vehicle price is recorded once, with the lines above).
-    for (const { pkg } of [...sailingPackages, ...roadCovered]) {
-      const vehicle = selectVehicleFromPackage(pkg, pax, vehicleBands)
-      if (vehicle) transportCost += vehicle.rate
-    }
     for (const info of transportInfoByDay) {
       if (!info.requiresTransport) continue
 
@@ -4875,10 +4944,10 @@ export async function calculateDayBasedPricing(
         serviceType: needs.serviceType,
         city: info.city,
         duration: needs.duration,
-        area: needs.area,
-        vehicleType,
+                vehicleType,
         originCity: needs.originCity ?? itinerary[info.day - 2]?.city,
-        destinationCity: needs.destinationCity ?? info.city
+        destinationCity: needs.destinationCity ?? info.city,
+        ...lookupContext(info.day, info.city),
       })
 
       if (match && match.source === 'db') {
@@ -4895,10 +4964,10 @@ export async function calculateDayBasedPricing(
           lookupAttempted: `${needs.serviceType}/${needs.duration} ${vehicleType} in ${info.city}`,
           message: transportHoleMessage(match, isIntercity(String(needs.serviceType))
             ? `${vehicleType} ${needs.originCity ?? itinerary[info.day - 2]?.city ?? '?'} → ${needs.destinationCity ?? info.city}`
-            : `${vehicleType} ${String(needs.serviceType).replace(/_/g, ' ')} in ${info.city}`,
+            : `${vehicleType} ${String(needs.serviceType).replace(/_/g, ' ')} in ${info.city}${zoneText(info.city, lookupContext(info.day, info.city).zone)}`,
             isIntercity(String(needs.serviceType))
             ? `No ${String(needs.serviceType).replace(/_/g, ' ')} rate for ${vehicleType} ${needs.originCity ?? itinerary[info.day - 2]?.city ?? '?'} → ${needs.destinationCity ?? info.city}. Add that route, in that shape, in Rates → Transportation.`
-            : `No exact transport rate for ${vehicleType} (${needs.serviceType}/${needs.duration}) in ${info.city}. Add it in Rates → Transportation.`),
+            : `No exact transport rate for ${vehicleType} (${needs.serviceType}/${needs.duration}) in ${info.city}${zoneText(info.city, lookupContext(info.day, info.city).zone)}. Add it in Rates → Transportation${zoneText(info.city, lookupContext(info.day, info.city).zone) ? ', with that pickup area' : ''}.`),
         })
       }
     }
@@ -4924,7 +4993,7 @@ export async function calculateDayBasedPricing(
             city: where,
             vehicleType,
             lookupAttempted: `${extra.serviceType}/one_way ${vehicleType} in ${where}`,
-            message: transportHoleMessage(match, `${vehicleType} ${extra.label.toLowerCase()} in ${where || 'this day'}`, `No ${extra.label.toLowerCase()} rate for ${vehicleType} in ${where || 'this day'}. Add it in Rates → Transportation.`),
+            message: transportHoleMessage(match, `${vehicleType} ${extra.label.toLowerCase()} in ${where || 'this day'}${zoneText(where, lookupContext(day.day, where).zone)}`, `No ${extra.label.toLowerCase()} rate for ${vehicleType} in ${where || 'this day'}${zoneText(where, lookupContext(day.day, where).zone)}. Add it in Rates → Transportation.`),
           })
         }
       }
@@ -4942,7 +5011,7 @@ export async function calculateDayBasedPricing(
     transportAt: throughoutGuide ? (pax: number) => transportAtPax(pax + 1) : transportAtPax,
     // Tour leader: single room (PPD + single supplement) + their own per-pax costs
     // The tour leader pays CUSTOMER fare on tickets (B-item 2).
-    tourLeaderCost: accommodationPPD + singleSupplement + entranceFeesPerPax + externalMealsPerPax + waterPerPax + ticketFaresPerPax + activitiesPerPax + staffPerPax,
+    tourLeaderCost: accommodationPPD + singleSupplement + entranceFeesPerPax + externalMealsPerPax + waterPerPax + ticketFaresPerPax + activitiesPerPax + staffPerPax + landPackagesPerPax,
     paxFrom: PAX_COUNTS[0],
     // A group larger than the sheet is priced at its own size: 50 travellers
     // used to be priced as the 40-pax row and that total split 50 ways.
@@ -5121,6 +5190,8 @@ export interface PricingParams {
   /** Guide grade/mode (B-item 1) — see DayPricingParams. */
   guideGrade?: GuideGrade
   guideMode?: GuideMode
+  /** Land-only price — see DayPricingParams.flightsNotIncluded. */
+  flightsNotIncluded?: boolean
 }
 
 export interface PricingResult {
@@ -5217,7 +5288,8 @@ export async function calculateAutoPricing(params: PricingParams): Promise<Prici
     guideGrade: params.guideGrade,
     guideMode: params.guideMode,
     // The throughout guide's meal rule prices at the requested party size.
-    requestedPax: numPax
+    requestedPax: numPax,
+    flightsNotIncluded: params.flightsNotIncluded,
   })
 
   if (!dayResult.success) {

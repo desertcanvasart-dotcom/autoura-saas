@@ -13,6 +13,7 @@ import Link from 'next/link'
 import { Globe, Plus, CheckCircle2, AlertTriangle, Clock, ExternalLink } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
 import { showToast } from '@/app/contexts/ToastContext'
+import { SITE_LANGUAGE_CHOICES, isWrittenLanguage, languageLabel } from '@/lib/publish/languages'
 
 interface Locale { id: string; language: string; slug: string; is_published: boolean; current_version_id: string | null }
 interface PageRow { id: string; kind: string; tour_template_id: string | null; tour_templates: { template_name: string; is_active: boolean | null } | null; publish_page_locales: Locale[] }
@@ -89,6 +90,7 @@ export default function PublishOverviewPage() {
               <p className="text-xs uppercase tracking-wide text-gray-400">Site</p>
               <p className="mt-1 font-medium text-gray-900">{ARCHETYPE[data.site.archetype] ?? data.site.archetype}</p>
               <p className="text-sm text-gray-500">{data.site.status === 'live' ? 'Live' : data.site.status === 'draft' ? 'Not live yet' : 'Suspended'} · {data.site.languages.map(l => l.toUpperCase()).join(' + ')}</p>
+              <SiteLanguages languages={data.site.languages} canManage={canManage} onDone={load} />
               <Link href="/publish/look" className="mt-2 block text-sm text-primary-500 hover:underline">Look and feel — theme, colours, fonts →</Link>
               <Link href="/publish/embed" className="mt-1 block text-sm text-primary-500 hover:underline">On your own website — show your tours there →</Link>
               <Link href="/publish/domains" className="mt-1 block text-sm text-primary-500 hover:underline">Your website&apos;s address — domain, going public →</Link>
@@ -168,6 +170,53 @@ export default function PublishOverviewPage() {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+/** The website's languages: English first, then any number more (migration 477). */
+function SiteLanguages({ languages, canManage, onDone }: { languages: string[]; canManage: boolean; onDone: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [picked, setPicked] = useState<string[]>(languages)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { setPicked(languages) }, [languages])
+  if (!canManage) return null
+  const choices = [...new Set([...SITE_LANGUAGE_CHOICES, ...languages])]
+  const toggle = (l: string) => setPicked(p => p.includes(l) ? p.filter(x => x !== l) : [...p, l])
+  async function save() {
+    setBusy(true)
+    try {
+      const res = await fetch('/api/publish/site/languages', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ languages: picked }) })
+      const json = await res.json()
+      if (!json.success) throw new Error(json.error)
+      const d = json.data as { pagesAdded: number; notWritten: string[]; warning: string | null }
+      showToast(d.warning ? 'warning' : 'success', d.warning ?? `Languages saved${d.pagesAdded ? ` — ${d.pagesAdded} page versions added, not yet published` : ''}`)
+      setOpen(false)
+      onDone()
+    } catch (e) {
+      showToast('error', e instanceof Error ? e.message : 'Could not save the languages')
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="mt-2 block text-sm text-primary-500 hover:underline">Languages — add or remove →</button>
+  const unwritten = picked.filter(l => !isWrittenLanguage(l))
+  return (
+    <div className="mt-2 space-y-2 text-sm">
+      <div className="flex flex-wrap gap-1">
+        {choices.map(l => (
+          <label key={l} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${picked.includes(l) ? 'border-primary-500 text-gray-900' : 'border-gray-200 text-gray-500'}`}>
+            <input type="checkbox" checked={picked.includes(l)} disabled={l === 'en'} onChange={() => toggle(l)} className="h-3 w-3" />
+            {languageLabel(l)}
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-gray-500">English is always first. Every page gets a version in each new language, not published until you publish it there; each language has its own price for a guide who speaks it.</p>
+      {unwritten.length > 0 && <p className="text-xs text-amber-800">Autoura does not write {unwritten.map(languageLabel).join(' or ')} text yet: those pages carry facts and prices (and the data feed serves them); the text is yours to add.</p>}
+      <div className="flex gap-2">
+        <button type="button" onClick={save} disabled={busy} className="text-sm px-3 py-1.5 rounded-md bg-primary-500 text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save languages'}</button>
+        <button type="button" onClick={() => { setPicked(languages); setOpen(false) }} className="text-sm px-3 py-1.5 rounded-md border border-gray-300">Cancel</button>
+      </div>
     </div>
   )
 }

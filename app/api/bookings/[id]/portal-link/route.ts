@@ -7,6 +7,8 @@
 import { NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { mintOrReusePassengerLink } from '@/lib/booking-portal'
+import { ensureQuoteLink, priceFingerprint, quotePageUrl } from '@/lib/quotes/quote-link'
+import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { roleDenied } from '@/lib/api-role-gate'
 
 export async function POST(
@@ -29,31 +31,57 @@ export async function POST(
     // RLS-scoped read proves the booking is the caller's.
     const { data: booking } = await supabase
       .from('bookings')
-      .select('id, start_date')
+      .select('id, start_date, end_date, quote_id')
       .eq('id', id)
       .maybeSingle()
     if (!booking) {
       return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
     }
 
-    const minted = await mintOrReusePassengerLink(createAdminClient(), {
+    const admin = createAdminClient()
+    const minted = await mintOrReusePassengerLink(admin, {
       tenantId: tenant_id,
       bookingId: id,
       passengerId: null,
-      startDate: booking.start_date,
+      // Open as long as the trip page: 30 days after the last day.
+      startDate: booking.end_date ?? booking.start_date,
       createdBy: user?.id ?? null,
     })
     if ('error' in minted) {
       return NextResponse.json({ success: false, error: 'Could not create the link (database migration pending?)' }, { status: 500 })
     }
+    // An absolute link even where NEXT_PUBLIC_APP_URL is unset: a bare
+    // "/portal/…" pasted into WhatsApp opened nothing.
+    const base = await customerLinkBaseFor(admin as never, tenant_id, process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin)
 
-    return NextResponse.json({
-      success: true,
-      // An absolute link even where NEXT_PUBLIC_APP_URL is unset: a bare
-      // "/portal/…" pasted into WhatsApp opened nothing.
-      url: `${process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin}/portal/${minted.token}`,
-      created: minted.created,
-    })
+    // One link (docs/plans/TRIP-PAGE.md stage C): a booking made from a client
+    // quote hands out the quote's page, which is the trip's page once booked;
+    // the travellers' forms sit behind the same door check there.
+    const quoteId = (booking as { quote_id?: string | null }).quote_id
+    if (quoteId) {
+      const { data: quote } = await admin
+        .from('b2c_quotes')
+        .select('id, selling_price, price_per_person, currency, num_travelers, tier, valid_until')
+        .eq('id', quoteId)
+        .eq('tenant_id', tenant_id)
+        .maybeSingle()
+      if (quote) {
+        const made = await ensureQuoteLink(admin as never, {
+          tenantId: tenant_id,
+          quoteId,
+          fingerprint: priceFingerprint(quote as Record<string, unknown>),
+          validUntil: (quote as { valid_until: string | null }).valid_until,
+          createdBy: user?.id ?? null,
+          fresh: false,
+          booked: true,
+        })
+        if (made.ok) {
+          return NextResponse.json({ success: true, kind: 'trip', url: `${quotePageUrl(base, made.link.token)}#your-trip`, created: minted.created })
+        }
+      }
+    }
+
+    return NextResponse.json({ success: true, kind: 'portal', url: `${base}/portal/${minted.token}`, created: minted.created })
   } catch (error) {
     console.error('portal-link error:', error)
     return NextResponse.json({ success: false, error: 'Failed' }, { status: 500 })

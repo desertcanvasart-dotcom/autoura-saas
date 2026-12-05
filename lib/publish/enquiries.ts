@@ -21,6 +21,7 @@ import type { EnquiryInput, WaRefInput, WaRefResult } from './contract'
 import { findOrCreateLead } from '@/lib/clients/find-or-create-lead'
 import { splitName } from '@/lib/concierge-brief-schema'
 import { toWhatsAppE164 } from '@/lib/whatsapp-tenant'
+import { languageLabel } from './languages'
 
 export class EnquiryRejected extends Error {}
 
@@ -40,7 +41,6 @@ export function attributionOf(landingUrl: string | null): { utm: Record<string, 
   return { utm, campaign }
 }
 
-const LANGUAGE_LABELS: Record<string, string> = { en: 'English', fr: 'French', es: 'Spanish', de: 'German', it: 'Italian' }
 
 type SiteRow = { id: string; tenant_id: string; status: string }
 
@@ -77,7 +77,7 @@ export async function recordWebEnquiry(db: SupabaseClient, input: EnquiryInput, 
     status: 'lead',
     client_type: 'individual',
     passport_type: 'other',
-    preferred_language: LANGUAGE_LABELS[input.language] ?? 'English',
+    preferred_language: /^[a-z]{2}$/.test(input.language) ? languageLabel(input.language) : 'English',
     client_source: 'website',
     vip_status: false,
     ...(input.whatsapp ? { whatsapp: input.whatsapp } : {}),

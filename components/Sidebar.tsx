@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { ChevronDown } from 'lucide-react'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useRole } from '@/hooks/useRole'
+import { useTenant } from '@/app/contexts/TenantContext'
 import { useInboxUnreadCount, useTeamBadges } from '@/lib/use-inbox-unread'
 import { mainNavFor, activeHref, sectionItems, SETTINGS_LINK, PLATFORM_ADMIN_LINK, LAST_APP_PATH_KEY, type NavBadge, type NavItem } from '@/lib/nav/config'
 
@@ -41,7 +42,9 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
   const search = useSearchParams()?.toString() ?? ''
   const { user, isSuperAdmin } = useAuth()
   const { role, canAccess } = useRole()
-  const sections = useMemo(() => mainNavFor(role), [role])
+  const { tenant } = useTenant()
+  const myCompany = Boolean(tenant?.my_company_enabled)
+  const sections = useMemo(() => mainNavFor(role, { my_company: myCompany }), [role, myCompany])
 
   // Unread emails in the user's Gmail inbox, badged on Email (a new arrival
   // also pops a toast — except on the Inbox, which shows it itself); the
@@ -52,12 +55,14 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
     notify: {
       whatsapp: !pathname.startsWith('/inbox'),
       concierge: !pathname.startsWith('/concierge-briefs'),
+      approvals: !pathname.startsWith('/approvals'),
     },
   })
   const badges: Record<NavBadge, number | null> = {
     email: inboxUnread || null,
     whatsapp: team.whatsapp || null,
     leads: team.concierge || null,
+    approvals: team.approvals || null,
   }
 
   const allItems = useMemo(() => sections.flatMap(sectionItems), [sections])

@@ -110,7 +110,8 @@ export function tripStays(days: readonly CheckDay[], cities: LineCities): Stay[]
   return stays
 }
 
-export type CheckKind = 'hotel-elsewhere' | 'no-bed' | 'bed-no-night' | 'returns-elsewhere'
+/** 'long-drive' comes from lib/maps/day-drives, added by the editor. */
+export type CheckKind = 'hotel-elsewhere' | 'no-bed' | 'bed-no-night' | 'returns-elsewhere' | 'long-drive'
 
 export interface TripCheck {
   day_number: number

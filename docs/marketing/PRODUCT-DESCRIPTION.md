@@ -83,6 +83,21 @@ tour manager. Time-poor, margin-sensitive, WhatsApp-native.
 - Full Gmail integration (two-way, OAuth, per-tenant)
 - WhatsApp via Twilio: inbound webhook, outbound documents (quotes, invoices,
   receipts, contracts, reminders, supplier notifications)
+- WhatsApp voice notes: customers' play in the inbox and are transcribed
+  automatically (Arabic, English and more); agents record and send their own
+- WhatsApp files both ways: agents send photos, video, PDF, Word, Excel, CSV
+  from the inbox; every client file is downloadable under its own name and
+  kept in Autoura's own storage (not only at the provider)
+- WhatsApp Polish: the agent types rough notes in any language, picks a style
+  (Professional & friendly, Short, Detailed, Formal) and gets a ready-to-send
+  message in the client's language; never sent automatically, adds no new
+  facts (unsourced numbers are flagged)
+- Per-company WhatsApp number blocking (no message stored, no lead, no alert,
+  no AI reply); line breaks kept, over-long messages split automatically
+- One Leads list across WhatsApp, email, website and the AI Concierge, with a
+  Lead → Customer stage. An operator's own existing website form can post
+  enquiries straight in as leads (signed webhook, duplicates filed once), and
+  form emails relayed from the office's own address are filed as the traveller's
 - AI itinerary generation from conversations (structured mode follows the
   operator's text verbatim; creative mode composes)
 - AI copilot: retrieval-augmented reply suggestions learned from the
@@ -92,19 +107,32 @@ tour manager. Time-poor, margin-sensitive, WhatsApp-native.
   seeded with a complete lifecycle library
 
 ### Pricing (the crown jewel)
-- Operator-owned rate database: 14 rate categories (hotels, Nile cruises,
+- Operator-owned rate database: 15 rate categories (hotels, Nile cruises,
   sleeping trains, flights, trains, meals, entrance fees, guides, activities,
-  transportation, airport services, hotel services, tipping, fixed costs)
+  transportation, airport services, hotel services, tipping, fixed costs,
+  land packages — a multi-day trip bought at one price per person)
 - **Egypt-native rate mechanics**: dual passport pricing (EU vs non-EU rates
-  on every category), three-season hotel/cruise rates, per-monument entrance
+  for hotels and Nile cruises; a non-EU price left at 0 falls back to EU), three-season hotel/cruise rates, per-monument entrance
   fees with a canonical attraction vocabulary the AI understands
 - **Route-first transport pricing**: one route, five vehicle classes with
   capacity bands — the engine re-selects the vehicle automatically as group
   size changes
+- **Transport by zone and sights**: a city can be split into zones (Luxor
+  East / West Bank); hotels carry their zone and transport is priced for the
+  guests' hotel area — a missing zone price is a named gap, never the city
+  price. Day-tour cards list the sights they cover and the engine takes the
+  smallest card covering the whole day. Several matching cards → the starred
+  one, else the cheapest with a warning
+- One guide price covers several cities and languages; one meal price covers
+  several meals (lunch + dinner); preferred Nile cruise per route and length;
+  transport packages in their own currency
+- Car & guide day tours (guided, no entrance fees) price without a gap
 - Pricing grid: per-day slot pricing for B2C (margin-based, per-person price)
   and B2B (1–40 pax rate sheet with tour-leader columns) — one engine, two
   commercial shapes
 - CSV bulk import/export for every rate table, idempotent re-import
+- Publish data feed exposes the operator's peak-season calendar
+  (`/feed/v1/seasons`) so an external website can price peak departures
 - Quote versioning with revert; quote validity, sent/viewed tracking
 
 ### Sales & operations
@@ -138,6 +166,21 @@ tour manager. Time-poor, margin-sensitive, WhatsApp-native.
 - True multi-tenant SaaS with row-level security isolation per tenant
 - Roles (admin/manager/agent/viewer) enforced at the route level
 - In-app support chat to the platform team; onboarding wizard
+- Your own AI agents (Settings › AI agents): two per company, free, outside
+  user seats. Each has a token carrying only the permissions the admin ticks.
+  It reads leads, clients, quotes, bookings, payments, tours and sell prices,
+  trip P&L and payables, and WhatsApp/email conversations through /api/v1.
+  With write permissions it creates leads, adds notes, edits client contact
+  details, prices tours into draft quotes (your rates and margin, never its
+  own), closes quotes, moves service lines on and records payments. Its
+  reply drafts wait in Copilot with a "Drafted by <agent>" badge. An agent
+  never sends a message or deletes anything. The database refuses an agent's
+  change unless the web service checked its permission first. Every change
+  carries an idempotency key, so retries never act twice. Every call is
+  logged in the agent's Activity.
+- Webhooks (Settings › Webhooks): signed events within seconds (leads, quotes,
+  bookings, payments, shared trip opened), ids and status only, retried for
+  about two days, with test, pause, resend and secret rotation
 - Global Egypt catalog (seeded attractions/entrance fees) that tenants can
   opt into — new operators start with a working product database
 
@@ -174,7 +217,7 @@ tour manager. Time-poor, margin-sensitive, WhatsApp-native.
 
 | Plan | Monthly | Onboarding | Notes |
 |---|---|---|---|
-| Solo | $69 | $500 one-time | Full product, volume-limited |
+| Solo | $89 | $500 one-time | Full product, volume-limited |
 | Studio | $189 | $1,000 one-time | |
 | Agency | $449 | $1,500 one-time | |
 | Enterprise | contact sales | scoped | |
@@ -205,6 +248,9 @@ objections:
 - **Language**: staff UI is English; client documents in French/Spanish are a
   planned phase (per-tenant single language model), not live.
 - **Accounting integrations** (QuickBooks/Xero) not yet built.
+- **AI agents** can price a tour and save a draft quote, but cannot assign a
+  guide or vehicle, and they never send quotes or messages themselves. They are switched on per company
+  by the Autoura team.
 - **Egypt-first catalog**: the global seeded content is Egypt; other
   destinations work but start from an empty rate database.
 - **No native mobile app** — responsive web.

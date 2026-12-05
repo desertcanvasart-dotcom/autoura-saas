@@ -36,6 +36,8 @@ export function jumpEntriesFor(role: PermissionRole, opts: { platformStaff?: boo
   for (const section of MAIN_NAV) {
     for (const item of section.items) {
       if (!canSee(item.roles, role)) continue
+      // A switched-on group's copy of a page listed elsewhere (My Company's Approvals and Seats).
+      if (item.feature) continue
       out.push({ label: item.label, href: item.href, icon: item.icon, hint: section.title ?? 'Main', keywords: item.keywords ?? [] })
     }
   }

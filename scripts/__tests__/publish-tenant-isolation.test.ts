@@ -255,12 +255,16 @@ describe('sites, domains, glossary, redirects', () => {
     expect(await count(`SELECT count(*) n FROM publish_sync_health WHERE tenant_id IN ('${T.A}', '${T.B}')`)).toBe(2)
     expect(await count(`SELECT count(*) n FROM publish_rules WHERE rule_type = 'auto_publish_fact_only' AND enabled`)).toBe(2)
   })
-  it('a site\'s languages are English plus at most one left-to-right language', async () => {
+  it('a site\'s languages are English first, then any number more — none twice, none right to left (migration 477)', async () => {
     const lang = (l: string) => db.exec(`UPDATE publish_sites SET languages = ${l} WHERE id = '${ids.siteB}'`)
-    await expect(lang(`ARRAY['en','ar']`)).rejects.toThrow(/publish_sites_languages/)
-    await expect(lang(`ARRAY['en','fr','es']`)).rejects.toThrow(/publish_sites_languages/)
-    await expect(lang(`ARRAY['fr']`)).rejects.toThrow(/publish_sites_languages/)
-    await expect(lang(`ARRAY['en','en']`)).rejects.toThrow(/publish_sites_languages/)
+    for (const bad of [`ARRAY['en','ar']`, `ARRAY['fr']`, `ARRAY['es','en']`, `ARRAY['en','en']`, `ARRAY['en','es','en']`, `ARRAY['en','es','es']`, `ARRAY['en','es','ja','es']`, `ARRAY['en','ES']`, `ARRAY['en','es','he']`]) {
+      await expect(lang(bad), bad).rejects.toThrow(/publish_sites_languages/)
+    }
+    // One, two and three languages all stand.
+    await lang(`ARRAY['en']`)
+    await lang(`ARRAY['en','es']`)
+    await lang(`ARRAY['en','es','ja']`)
+    await lang(`ARRAY['en','fr','es','de','it']`)
     await lang(`ARRAY['en','es']`)
   })
   it('a manager edits the brand; a member does not; nobody signed in creates a site', async () => {

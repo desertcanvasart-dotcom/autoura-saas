@@ -5,7 +5,11 @@ import { useEffect, useState } from 'react'
 import {
   Sparkles, Loader2, RefreshCw, X, Check, Send, Paperclip, PenLine, MessageSquare, Mail, Reply, ChevronDown,
 } from 'lucide-react'
+import MessageBox from '@/components/whatsapp/MessageBox'
+import PolishBar from '@/components/whatsapp/PolishBar'
 import RichReplyEditor, { plainTextToHtml, htmlToPlainText } from './RichReplyEditor'
+import PricesUsed, { ratesOf } from '@/components/copilot/PricesUsed'
+import EmailPolishBar from '@/components/inbox/EmailPolishBar'
 
 type Channel = 'whatsapp' | 'email'
 
@@ -22,7 +26,10 @@ interface Draft {
   draft_body: string
   ai_confidence?: 'high' | 'medium' | 'low' | null
   ai_flags?: { subject?: string | null; rationale?: string | null; pregenerated?: boolean } | null
+  /** lib/copilot-suggest: `rates` is the RATES block the model was given (company prompt only). */
+  context_used?: { rates?: string | null } | null
 }
+
 
 interface Signature {
   id: string
@@ -328,14 +335,14 @@ function WhatsAppCompose({
       )}
 
       <div className="p-4">
+        <PolishBar conversationId={conversation.whatsapp_conversation_id} text={text} setText={setText} disabled={sending} />
         <div className="flex items-end gap-2">
-          <input
-            type="text"
+          <MessageBox
             value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
-            placeholder="Type a message…"
-            className="flex-1 px-4 py-2 text-sm border border-gray-200 rounded-full focus:outline-none focus:ring-2 focus:ring-[#25D366]"
+            onChange={setText}
+            onSend={send}
+            placeholder="Type a message… (Shift+Enter for a new line)"
+            className="flex-1 px-4 py-2 text-sm border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#25D366]"
           />
           <button
             onClick={send}
@@ -370,6 +377,11 @@ function EmailCompose({
   const [lastParentId, setLastParentId] = useState<string | null>(null)
   const [acceptedDraftId, setAcceptedDraftId] = useState<string | null>(null)
   const [fromPregenerate, setFromPregenerate] = useState(false)
+  // The accepted draft's RATES block, shown above the body; why the copilot wrote none.
+  const [pricesUsed, setPricesUsed] = useState<string | null>(null)
+  const [skipReason, setSkipReason] = useState<string | null>(null)
+  // Skipped by automatic pre-writing (shown on open) vs. after a click.
+  const [skipWasAuto, setSkipWasAuto] = useState(false)
 
   const [signatures, setSignatures] = useState<Signature[]>([])
   const [signatureId, setSignatureId] = useState<string | null>(null)
@@ -395,6 +407,7 @@ function EmailCompose({
     setSendError(null); setPanelError(null); setAttachErr(null)
     setAttachments([]); setDrafts([]); setAcceptedDraftId(null)
     setFromPregenerate(false); setRetrievedCount(0); setLastParentId(null)
+    setPricesUsed(null); setSkipReason(null)
 
     const sig = signatures.find((s) => s.id === signatureId)
     setBodyHtml(sig ? `<p><br/></p>${sigToHtml(sig)}` : '')
@@ -410,8 +423,10 @@ function EmailCompose({
           setBodyHtml(sig ? `${draftHtml}${sigToHtml(sig)}` : draftHtml)
           if (data.approved.subject) setSubject(data.approved.subject)
           setAcceptedDraftId(data.approved.id)
+          setPricesUsed(typeof data.approved.rates === 'string' ? data.approved.rates : null)
           return
         }
+        if (data?.success && data.skipped) { setSkipReason(data.skip_reason || 'not a travel enquiry'); setSkipWasAuto(true) }
         if (data?.success && data.drafts?.length > 0) {
           setDrafts(data.drafts)
           setLastParentId(data.drafts[0]?.id || null)
@@ -456,6 +471,8 @@ function EmailCompose({
         setRetrievedCount(data.retrieved_count || 0)
         setLastParentId(data.drafts?.[0]?.id || null)
         setFromPregenerate(false)
+        setSkipReason(data.skipped ? (data.skip_reason || 'not a travel enquiry') : null)
+        setSkipWasAuto(false)
       }
     } catch (e: any) {
       setPanelError(e?.message || 'Network error')
@@ -471,6 +488,7 @@ function EmailCompose({
     setBodyHtml(combined)
     if (draft.ai_flags?.subject) setSubject(draft.ai_flags.subject)
     setAcceptedDraftId(draft.id)
+    setPricesUsed(ratesOf(draft))
     setDrafts([])
     fetch(`/api/ai/suggest-reply/${draft.id}`, {
       method: 'PATCH',
@@ -599,6 +617,7 @@ function EmailCompose({
                   </button>
                 </div>
               </div>
+              {ratesOf(d) !== null && <PricesUsed rates={ratesOf(d)!} />}
               <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{d.draft_body}</p>
               {d.ai_flags?.rationale && <p className="mt-1.5 text-xs text-gray-400 italic">{d.ai_flags.rationale}</p>}
             </div>
@@ -616,6 +635,11 @@ function EmailCompose({
           <input value={subject} onChange={(e) => setSubject(e.target.value)} className="flex-1 text-sm px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40" />
         </div>
 
+        {skipReason && !skipWasAuto && drafts.length === 0 && (
+          <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">Copilot did not draft: {skipReason}</div>
+        )}
+        {pricesUsed !== null && <PricesUsed rates={pricesUsed} />}
+        <EmailPolishBar html={bodyHtml} setHtml={setBodyHtml} conversationId={conversation.id} subject={subject} disabled={sending} />
         <RichReplyEditor html={bodyHtml} onChange={setBodyHtml} placeholder="Write your email…" minHeight={180} />
 
         {attachments.length > 0 && (

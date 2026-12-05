@@ -8,7 +8,10 @@
 // the verified cookie.
 
 import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { openTripLinkForItinerary, openTripLinkToken } from '@/lib/trip-page/one-link'
 import { createAdminClient } from '@/lib/supabase-server'
+import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import {
   isValidPortalToken,
   isPortalVerified,
@@ -19,6 +22,8 @@ import VerifyGate from './VerifyGate'
 import PortalContent from './PortalContent'
 
 export const dynamic = 'force-dynamic'
+// Private link: never in a search engine (lib/seo/token-links.js sends the header too).
+export const metadata = { robots: { index: false, follow: false } }
 
 function NotFound() {
   return (
@@ -44,13 +49,31 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
     .eq('token', token)
     .maybeSingle()
   if (!link || !portalLinkState(link).usable) return <NotFound />
+  // On a company's trip address, only its own pages (lib/customer-page/hosts.ts).
+  if (!(await pageAllowedHere(supabase as never, link.tenant_id))) return <NotFound />
 
   const { data: booking } = await supabase
     .from('bookings')
-    .select('id, booking_number, trip_name, start_date, end_date, total_days, num_travelers, status, tenant_id')
+    .select('id, booking_number, trip_name, start_date, end_date, total_days, num_travelers, status, tenant_id, quote_id, itinerary_id')
     .eq('id', link.booking_id)
     .maybeSingle()
   if (!booking || booking.tenant_id !== link.tenant_id) return <NotFound />
+
+  // One link (docs/plans/TRIP-PAGE.md stage C): the whole-booking link of a
+  // booking made from a client quote opens the trip's page, where the same
+  // forms sit behind the same door check. A traveller's own private link
+  // (passenger_id) stays here: it shows that traveller's form only.
+  // A booking made straight from the itinerary has no quote: the trip page of
+  // a quote made from the same itinerary, when one opens.
+  const quoteId = (booking as { quote_id?: string | null }).quote_id
+  const itineraryId = (booking as { itinerary_id?: string | null }).itinerary_id
+  if (!link.passenger_id && (quoteId || itineraryId)) {
+    const tripToken = await (quoteId
+      ? openTripLinkToken(supabase as never, link.tenant_id, quoteId, new Date())
+      : openTripLinkForItinerary(supabase as never, link.tenant_id, itineraryId as string, new Date())
+    ).catch(() => null)
+    if (tripToken) redirect(`/q/${tripToken}#your-trip`)
+  }
 
   const { data: tenant } = await supabase
     .from('tenants')

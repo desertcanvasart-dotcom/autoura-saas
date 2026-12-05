@@ -3,10 +3,27 @@ import { NextRequest, NextResponse } from 'next/server'
 import { toApprovedGaps } from '@/lib/itineraries/share-approval'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { allowsIncomplete, describeGaps } from '@/lib/pricing/quote-completeness'
-import { requireAuth } from '@/lib/supabase-server'
+import { createAdminClient, requireAuth } from '@/lib/supabase-server'
+import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { checkAmountDeliverable } from '@/lib/pricing-guards'
 import { generateShareToken } from '@/lib/itinerary-share'
 import { appRedirectBase } from '@/lib/oauth-config'
+import { openTripLinkForItinerary } from '@/lib/trip-page/one-link'
+import { quotePageUrl } from '@/lib/quotes/quote-link'
+
+/**
+ * The trip page a quote made from this itinerary already has (docs/plans/
+ * TRIP-PAGE.md stage C): when one opens, that is the link to give the client,
+ * not a separate /share link — an old /share link sends there anyway. Null
+ * when there is none, or the lookup fails (the share link is then given).
+ */
+async function tripPageUrl(tenantId: string, itineraryId: string, request: NextRequest): Promise<string | null> {
+  const admin = createAdminClient()
+  const token = await openTripLinkForItinerary(admin as never, tenantId, itineraryId, new Date()).catch(() => null)
+  if (!token) return null
+  const base = await customerLinkBaseFor(admin as never, tenantId, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
+  return quotePageUrl(base, token)
+}
 
 /**
  * Create / read / revoke the share link for an itinerary.
@@ -40,6 +57,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   if (!itinerary) return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+
+  // The client already has a trip page for this itinerary (its quote was
+  // sent through the quote's own gate): give that, and make no share link.
+  const tripUrl = await tripPageUrl(tenant_id!, id, request)
+  if (tripUrl) return NextResponse.json({ success: true, kind: 'trip', url: tripUrl })
 
   // The gate. A draft has no real price (that is what draft MEANS since the
   // rate-holes work), and a broken amount must not reach a traveller.
@@ -146,9 +168,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // Absolute URL off the configured app origin — request.url is the container
   // address on Railway (the OAuth-callback lesson).
-  const base = appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url)
+  // The company's trip address when it has one (lib/customer-page/hosts.ts).
+  const base = await customerLinkBaseFor(createAdminClient() as never, tenant_id!, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
   return NextResponse.json({
     success: true,
+    kind: 'share',
     token,
     url: new URL(`/share/${token}`, base).toString(),
   })
@@ -173,7 +197,7 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
   return NextResponse.json({ success: true })
 }
 
-// GET — the itinerary's live link, if it has one. The page asked only by
+// GET — the itinerary's live link, if it has one: the trip page first. The page asked only by
 // creating, so on every visit the menu offered "Create share link" (and no
 // Revoke) for a trip whose link the client already had.
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -182,6 +206,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (auth.error !== null) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   }
+  const tripUrl = await tripPageUrl(auth.tenant_id!, id, request)
+  if (tripUrl) return NextResponse.json({ success: true, kind: 'trip', url: tripUrl })
   const { data } = await auth.supabase!
     .from('itinerary_shares')
     .select('token')
@@ -189,7 +215,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     .eq('tenant_id', auth.tenant_id!)
     .is('revoked_at', null)
     .maybeSingle()
-  if (!data?.token) return NextResponse.json({ success: true, url: null })
-  const base = appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url)
-  return NextResponse.json({ success: true, token: data.token, url: new URL(`/share/${data.token}`, base).toString() })
+  if (!data?.token) return NextResponse.json({ success: true, kind: null, url: null })
+  const base = await customerLinkBaseFor(createAdminClient() as never, auth.tenant_id!, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
+  return NextResponse.json({ success: true, kind: 'share', token: data.token, url: new URL(`/share/${data.token}`, base).toString() })
 }

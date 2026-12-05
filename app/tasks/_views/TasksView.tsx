@@ -14,7 +14,6 @@ import {
   AlertTriangle,
   AlertCircle,
   Calendar,
-  User,
   Filter,
   Play,
   Link as LinkIcon,
@@ -44,6 +43,8 @@ import { TaskChecklist, ChecklistSummary } from '@/components/tasks/TaskChecklis
 import type { ChecklistItem, GenerationSnapshot } from '@/lib/tasks/itinerary-tasks'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useRole } from '@/hooks/useRole'
+import { TaskWho, type TaskWhoFields } from '@/components/tasks/TaskWho'
+import { AgentRunControl } from '@/components/tasks/AgentRunControl'
 
 interface TeamMember {
   id: string
@@ -92,6 +93,14 @@ interface Task {
   service_type?: string | null
   checklist?: ChecklistItem[] | null
   generation_snapshot?: GenerationSnapshot | null
+  /** Seats and tasks (489/490): an AI agent on it, its seat, what the agent attached. */
+  assigned_agent_id?: string | null
+  assigned_agent?: TaskWhoFields['assigned_agent']
+  completed_by_agent?: TaskWhoFields['completed_by_agent']
+  seat?: TaskWhoFields['seat']
+  deliverables?: TaskWhoFields['deliverables']
+  /** An agent handed it back (492). */
+  needs_person?: boolean | null
 }
 
 interface Summary {
@@ -149,6 +158,10 @@ export default function TasksPage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [priorityFilter, setPriorityFilter] = useState('')
   const [assigneeFilter, setAssigneeFilter] = useState('')
+  // Opens on My tasks (mine + nobody's tasks of my seats); All for whoever
+  // has no staff-directory row (then there is nothing to call "mine").
+  const [scope, setScope] = useState<'mine' | 'all'>('mine')
+  const [hasMe, setHasMe] = useState(true)
   const [dueDateFilter, setDueDateFilter] = useState('')
   const [showFilters, setShowFilters] = useState(false)
   const [showModal, setShowModal] = useState(false)
@@ -182,6 +195,7 @@ export default function TasksPage() {
       if (statusFilter) params.append('status', statusFilter)
       if (priorityFilter) params.append('priority', priorityFilter)
       if (assigneeFilter) params.append('assignedTo', assigneeFilter)
+      if (scope === 'mine') params.append('scope', 'mine')
       if (dueDateFilter) params.append('dueDate', dueDateFilter)
       params.append('includeArchived', showArchived ? 'true' : 'false')
 
@@ -189,6 +203,12 @@ export default function TasksPage() {
       if (response.ok) {
         const result = await response.json()
         if (result.success) {
+          if (scope === 'mine' && !result.me) {
+            setHasMe(false)
+            setScope('all')
+            return
+          }
+          setHasMe(!!result.me)
           setTasks(result.data)
           setSummary(result.summary)
         }
@@ -198,7 +218,7 @@ export default function TasksPage() {
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, priorityFilter, assigneeFilter, dueDateFilter, showArchived])
+  }, [statusFilter, priorityFilter, assigneeFilter, dueDateFilter, showArchived, scope])
 
   const fetchTeamMembers = async () => {
     try {
@@ -583,6 +603,21 @@ export default function TasksPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {hasMe && (
+            <div className="flex items-center bg-gray-100 rounded-lg p-1 text-sm" role="group" aria-label="Whose tasks">
+              {(['mine', 'all'] as const).map(k => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setScope(k)}
+                  aria-pressed={scope === k}
+                  className={`px-2.5 py-1 rounded ${scope === k ? 'bg-white shadow-sm font-medium text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                >
+                  {k === 'mine' ? 'My tasks' : 'All tasks'}
+                </button>
+              ))}
+            </div>
+          )}
           {/* View Mode Toggle */}
           <div className="flex items-center bg-gray-100 rounded-lg p-1">
             <button
@@ -929,13 +964,8 @@ export default function TasksPage() {
                           </div>
 
                           <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              {task.assigned_member && (
-                                <div className="flex items-center gap-1 text-xs text-gray-500">
-                                  <User className="h-3 w-3" />
-                                  <span>{task.assigned_member.name}</span>
-                                </div>
-                              )}
+                            <div className="flex items-center gap-2 min-w-0">
+                              <TaskWho task={task} compact />
                             </div>
 
                             {linkedConfig && task.linked_id && (
@@ -948,6 +978,9 @@ export default function TasksPage() {
                               </Link>
                             )}
                           </div>
+                          {task.assigned_agent && (
+                            <AgentRunControl taskId={task.id} status={task.status} needsPerson={task.needs_person} onDone={fetchTasks} />
+                          )}
 
                           {/* Quick Status Change */}
                           {status.value !== 'done' && (
@@ -1105,15 +1138,9 @@ export default function TasksPage() {
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          {task.assigned_member ? (
-                            <div className="flex items-center gap-1.5">
-                              <div className="w-6 h-6 bg-primary-500/10 text-primary-500 rounded-full flex items-center justify-center text-xs font-medium">
-                                {task.assigned_member.name.charAt(0)}
-                              </div>
-                              <span className="text-xs text-gray-600">{task.assigned_member.name}</span>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-gray-400">Unassigned</span>
+                          <TaskWho task={task} />
+                          {task.assigned_agent && (
+                            <AgentRunControl taskId={task.id} status={task.status} needsPerson={task.needs_person} onDone={fetchTasks} />
                           )}
                         </td>
                         <td className="px-4 py-3">
@@ -1299,11 +1326,9 @@ export default function TasksPage() {
                           </span>
                         )}
 
-                        {task.assigned_member && (
-                          <div className="flex items-center gap-1 text-xs text-gray-500">
-                            <User className="h-3 w-3" />
-                            {task.assigned_member.name}
-                          </div>
+                        <TaskWho task={task} compact />
+                        {task.assigned_agent && (
+                          <AgentRunControl inline taskId={task.id} status={task.status} needsPerson={task.needs_person} onDone={fetchTasks} />
                         )}
 
                         {linkedConfig && task.linked_id && (

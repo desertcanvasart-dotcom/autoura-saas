@@ -149,6 +149,12 @@ export async function getUserTenantId(): Promise<TenantIdResult> {
     'tenant_id, role, status',
   );
 
+  // An AI agent seat (479) has no browser session by design; if one ever
+  // appeared, it gets nothing from the app's routes. Agents use /api/v1.
+  if (membership && (membership as { role?: string }).role === 'agent') {
+    return { error: 'Agents use /api/v1', status: 403, user, tenant_id: null }
+  }
+
   if (membershipError || !membership) {
     return {
       error: 'User does not belong to any active tenant',

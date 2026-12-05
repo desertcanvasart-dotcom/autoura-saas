@@ -1,11 +1,12 @@
 'use client'
 // @bulk-import
-import BulkRateImportExport from '@/app/components/BulkRateImportExport'
+import RatePageHeader from '@/components/rates/RatePageHeader'
+import RateStats from '@/components/rates/RateStats'
 import { useSubmitGuard } from '@/app/hooks/useSubmitGuard'
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ConciergeBell, Plus, Edit, Trash2, X, Check, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Copy } from 'lucide-react'
+import { ConciergeBell, Edit, Trash2, X, Check, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Copy } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { VocabSelect, useVocabulary } from '@/components/vocabulary'
 import { useCurrency } from '@/hooks/useCurrency'
@@ -15,6 +16,8 @@ import { pricingBasisLabel, toPricingBasis, type PricingBasis } from '@/lib/pric
 import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
 import { averageRateInOneCurrency } from '@/lib/currency-totals'
 import { uniqueServiceCode } from '@/lib/rates/unique-code'
+import { cityOptionsFor } from '@/components/CitySelect'
+import { useDestinationCities } from '@/hooks/useDestinationCities'
 
 // ============================================
 // CONSTANTS
@@ -44,6 +47,8 @@ interface HotelStaffRate {
   /** Per group (flat) / per person / per unit — migration 393. */
   pricing_type?: string | null
   max_capacity?: number | null
+  /** The city this is bought in; blank = anywhere (migration 473). */
+  city?: string | null
 }
 
 interface Toast { 
@@ -220,8 +225,10 @@ export default function HotelServicesPage() {
     supplier_id: '',
     supplier_name: '',
     pricing_type: 'flat' as PricingBasis,
-    max_capacity: '' as number | ''
+    max_capacity: '' as number | '',
+    city: ''
   })
+  const { cities: cityOptions } = useDestinationCities()
 
   const showToast = (type: 'success' | 'error', message: string) => {
     const id = Date.now().toString()
@@ -279,7 +286,8 @@ export default function HotelServicesPage() {
     const svc = formData.service_type.replace('_', '').toUpperCase().substring(0, 6)
     const cat = formData.hotel_category.toUpperCase().substring(0, 3)
     // Steps past a code another rate has (two suppliers' porter rates).
-    return uniqueServiceCode(`HOTEL-${svc}-${cat}`, rates.filter(r => r.id !== editingRate?.id).map(r => r.service_code))
+    const where = (formData.city || '').toUpperCase().replace(/[^A-Z0-9]+/g, '').substring(0, 4)
+    return uniqueServiceCode(`HOTEL-${svc}-${cat}${where ? `-${where}` : ''}`, rates.filter(r => r.id !== editingRate?.id).map(r => r.service_code))
   }
 
   const handleAddNew = () => {
@@ -296,7 +304,8 @@ export default function HotelServicesPage() {
       supplier_id: '',
       supplier_name: '',
       pricing_type: 'flat' as PricingBasis,
-      max_capacity: '' as number | ''
+      max_capacity: '' as number | '',
+      city: ''
     })
     setShowModal(true)
   }
@@ -315,7 +324,8 @@ export default function HotelServicesPage() {
       supplier_id: rate.supplier_id || '',
       supplier_name: rate.supplier_name || '',
       pricing_type: toPricingBasis(rate.pricing_type) ?? 'flat',
-      max_capacity: rate.max_capacity ?? ''
+      max_capacity: rate.max_capacity ?? '',
+      city: rate.city || ''
     })
     setShowModal(true)
   }
@@ -361,7 +371,8 @@ export default function HotelServicesPage() {
       supplier_id: rate.supplier_id || '',
       supplier_name: rate.supplier_name || '',
       pricing_type: toPricingBasis(rate.pricing_type) ?? 'flat',
-      max_capacity: rate.max_capacity ?? ''
+      max_capacity: rate.max_capacity ?? '',
+      city: rate.city || ''
     })
     setShowModal(true)
     showToast('success', 'Rate cloned - modify and save as new')
@@ -499,50 +510,24 @@ export default function HotelServicesPage() {
         ))}
       </div>
 
-      {/* Header */}
-      <header className="bg-white shadow-sm border-b">
-        <div className="container mx-auto px-4 lg:px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ConciergeBell className="w-5 h-5 text-primary-600" />
-            <h1 className="text-2xl font-semibold text-gray-900">Hotel Services</h1>
-            <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
-          </div>
-          <div className="flex items-center gap-2">
-            <BulkRateImportExport tableName="hotel_staff_rates" onImportComplete={fetchRates} />
-            <button onClick={handleAddNew} className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-medium">
-              <Plus className="w-4 h-4" /> Add Rate
-            </button>
-            <Link href="/rates" className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium">
-              ← Rates Hub
-            </Link>
-          </div>
-        </div>
-      </header>
+      <RatePageHeader
+        icon={ConciergeBell}
+        title="Hotel services"
+        subtitle={`${stats.total} ${stats.total === 1 ? 'rate' : 'rates'}`}
+        table="hotel_staff_rates"
+        onImported={fetchRates}
+        addLabel="Add rate"
+        onAdd={handleAddNew}
+      />
 
       <div className="container mx-auto px-4 lg:px-6 py-6">
-        {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
-          <div className="bg-white p-3 rounded-lg shadow-md border">
-            <p className="text-xs text-gray-600">Total Rates</p>
-            <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
-          </div>
-          <div className="bg-white p-3 rounded-lg shadow-md border">
-            <p className="text-xs text-gray-600">Active</p>
-            <p className="text-2xl font-bold text-green-600">{stats.active}</p>
-          </div>
-          <div className="bg-white p-3 rounded-lg shadow-md border">
-            <p className="text-xs text-gray-600">Porter Services</p>
-            <p className="text-2xl font-bold text-primary-600">{stats.porter}</p>
-          </div>
-          <div className="bg-white p-3 rounded-lg shadow-md border">
-            <p className="text-xs text-gray-600">Concierge Services</p>
-            <p className="text-2xl font-bold text-amber-600">{stats.concierge}</p>
-          </div>
-          <div className="bg-white p-3 rounded-lg shadow-md border">
-            <p className="text-xs text-gray-600">Avg. Rate</p>
-            <p className="text-2xl font-bold text-green-600">{fmtAverage(stats.avgRate)}</p>
-          </div>
-        </div>
+        <RateStats stats={[
+          { label: 'Rates', value: stats.total },
+          { label: 'Active', value: stats.active, tone: 'green' },
+          { label: 'Porter services', value: stats.porter, tone: 'primary' },
+          { label: 'Concierge services', value: stats.concierge, tone: 'amber' },
+          { label: 'Avg. rate', value: fmtAverage(stats.avgRate), tone: 'green' },
+        ]} />
 
         {/* Filters */}
         <div className="bg-white rounded-lg shadow-md border p-3 mb-4">
@@ -623,6 +608,7 @@ export default function HotelServicesPage() {
                     />
                   </th>
                   <th className="px-4 py-2 text-left text-xs font-semibold text-primary-800">Service Type</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-primary-800">City</th>
                   <th className="px-4 py-2 text-center text-xs font-semibold text-primary-800">Hotel Category</th>
                   <th className="px-4 py-2 text-right text-xs font-semibold text-primary-800">Rate</th>
                   <th className="px-4 py-2 text-left text-xs font-semibold text-primary-800">Description</th>
@@ -652,6 +638,9 @@ export default function HotelServicesPage() {
                       }`}>
                         {formatServiceType(rate.service_type)}
                       </span>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-700">
+                      {rate.city || <span className="text-gray-400">Any city</span>}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className={`px-2 py-0.5 rounded text-xs font-medium ${
@@ -767,6 +756,23 @@ export default function HotelServicesPage() {
                     <option value="all">All hotels</option>
                     {tierItems.map(t => (
                       <option key={t.key} value={t.key}>{t.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="col-span-2">
+                  {/* A porter in Cairo is not a porter in Aswan. Blank = the
+                      rate for every city; the engine prefers the day's city
+                      and falls back to it. */}
+                  <label className="block text-xs font-medium text-gray-600 mb-1">City</label>
+                  <select
+                    name="city"
+                    value={formData.city}
+                    onChange={handleChange}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
+                  >
+                    <option value="">Any city</option>
+                    {cityOptionsFor(cityOptions, formData.city || '').map(city => (
+                      <option key={city} value={city}>{city}</option>
                     ))}
                   </select>
                 </div>

@@ -132,7 +132,6 @@ export default function WorkflowsPage() {
           <li><strong>Partners</strong> &mdash; under <strong>Contacts &rarr; Partners</strong>: each partner&rsquo;s contact, currency and default margin. See <Link href="/docs/partners" className="text-primary-600 hover:underline">Partners</Link>.</li>
           <li><strong>B2B Calculator</strong> &mdash; a rate sheet for a tour programme, at the partner&rsquo;s margin. See <Link href="/docs/b2b-pricing" className="text-primary-600 hover:underline">B2B Pricing</Link>.</li>
           <li><strong>B2B quotes</strong> (a tab of Quotes) &mdash; quotes for partners from the Quote Builder in B2B mode, with their PDFs. See <Link href="/docs/b2b-quotes" className="text-primary-600 hover:underline">B2B Quotes</Link>.</li>
-          <li><strong>Transport Packages</strong> &mdash; one price per vehicle for a cruise, a day tour or a road journey, which the calculator and Quote Builder apply. See <Link href="/docs/b2b-pricing-rules" className="text-primary-600 hover:underline">Transport Packages</Link>.</li>
         </ul>
       </section>
 

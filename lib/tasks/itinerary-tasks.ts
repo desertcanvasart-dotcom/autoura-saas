@@ -689,6 +689,10 @@ export interface ExistingGeneratedTask {
   status: string | null
   archived: boolean | null
   assigned_to: string | null
+  /** An AI agent holding it (migration 489) — a task has a person or an agent. */
+  assigned_agent_id?: string | null
+  /** The seat it belongs to (migration 489). */
+  seat_id?: string | null
   generation_snapshot: GenerationSnapshot | null
   checklist: ChecklistItem[] | null
 }

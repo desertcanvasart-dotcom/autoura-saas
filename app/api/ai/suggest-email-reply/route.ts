@@ -8,6 +8,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { generateDraftReplies } from '@/lib/copilot-suggest'
 import { aiBudgetDenied } from '@/lib/ai-guard'
+import { conversationForThread } from '@/lib/email/thread-conversation'
+
+const NOT_SYNCED = 'This email has not reached Conversations yet — it syncs every few minutes. Try again shortly.'
 
 export async function POST(request: NextRequest) {
   try {
@@ -21,8 +24,13 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json().catch(() => ({}))
     // Canonical param is unified_conversation_id; keep email_conversation_id as a deprecated alias.
-    const unified_conversation_id: string | undefined =
+    // The Email tab sends the Gmail thread instead (gmail_thread_id).
+    let unified_conversation_id: string | undefined =
       body.unified_conversation_id || body.email_conversation_id
+    if (!unified_conversation_id && typeof body.gmail_thread_id === 'string' && body.gmail_thread_id) {
+      unified_conversation_id = (await conversationForThread(supabase, tenant_id, body.gmail_thread_id)) ?? undefined
+      if (!unified_conversation_id) return NextResponse.json({ success: false, error: NOT_SYNCED }, { status: 404 })
+    }
     const count: number = Math.min(3, Math.max(1, Number(body.count) || 2))
     const parent_draft_id: string | null = body.parent_draft_id || null
     const instruction: string | null = body.instruction || null
@@ -51,6 +59,10 @@ export async function POST(request: NextRequest) {
       drafts: result.drafts,
       generation_time_ms: result.generation_time_ms,
       retrieved_count: result.retrieved_count,
+      unified_conversation_id,
+      // The company prompt answered NO_DRAFT: (migration 475).
+      skipped: result.skipped ?? false,
+      skip_reason: result.skip_reason ?? null,
     })
   } catch (err: any) {
     console.error('suggest-email-reply error:', err)
@@ -65,9 +77,15 @@ export async function GET(request: NextRequest) {
   }
   const { supabase, tenant_id } = auth
 
-  const unifiedConvId =
+  let unifiedConvId =
     request.nextUrl.searchParams.get('unified_conversation_id') ||
     request.nextUrl.searchParams.get('email_conversation_id')
+  const gmailThreadId = request.nextUrl.searchParams.get('gmail_thread_id')
+  if (!unifiedConvId && gmailThreadId) {
+    unifiedConvId = await conversationForThread(supabase, tenant_id, gmailThreadId)
+    // Not synced yet: nothing to show, and Suggest Reply will say why.
+    if (!unifiedConvId) return NextResponse.json({ success: true, drafts: [], unified_conversation_id: null })
+  }
   if (!unifiedConvId) {
     return NextResponse.json({ success: false, error: 'unified_conversation_id required' }, { status: 400 })
   }
@@ -81,12 +99,12 @@ export async function GET(request: NextRequest) {
     .maybeSingle()
 
   if (!thread?.id) {
-    return NextResponse.json({ success: true, drafts: [] })
+    return NextResponse.json({ success: true, drafts: [], unified_conversation_id: unifiedConvId })
   }
 
   const { data: inbox } = await supabase
     .from('communication_inbox')
-    .select('id, status')
+    .select('id, status, copilot_skip_reason')
     .eq('tenant_id', tenant_id)
     .eq('thread_id', thread.id)
     .order('received_at', { ascending: false })
@@ -94,12 +112,13 @@ export async function GET(request: NextRequest) {
     .maybeSingle()
 
   if (!inbox?.id || inbox.status === 'responded' || inbox.status === 'skipped') {
-    return NextResponse.json({ success: true, drafts: [] })
+    const skipReason = inbox?.status === 'skipped' ? (inbox as { copilot_skip_reason?: string | null }).copilot_skip_reason ?? null : null
+    return NextResponse.json({ success: true, drafts: [], skipped: Boolean(skipReason), skip_reason: skipReason, unified_conversation_id: unifiedConvId })
   }
 
   const { data: drafts } = await supabase
     .from('communication_drafts')
-    .select('id, draft_body, ai_confidence, ai_flags, created_at')
+    .select('id, draft_body, ai_confidence, ai_flags, context_used, created_at')
     .eq('tenant_id', tenant_id)
     .eq('inbox_message_id', inbox.id)
     .eq('status', 'pending')
@@ -109,7 +128,7 @@ export async function GET(request: NextRequest) {
   // the composer opens with it filled in, with the reviewer's edits.
   const { data: approvedRows } = await supabase
     .from('communication_drafts')
-    .select('id, draft_body, edited_body, ai_flags')
+    .select('id, draft_body, edited_body, ai_flags, context_used')
     .eq('tenant_id', tenant_id)
     .eq('inbox_message_id', inbox.id)
     .eq('status', 'approved')
@@ -121,6 +140,10 @@ export async function GET(request: NextRequest) {
         id: approvedRow.id,
         body: approvedRow.edited_body || approvedRow.draft_body,
         subject: (approvedRow.ai_flags as { subject?: string } | null)?.subject ?? null,
+        // The RATES block it was written from (company prompt only) — "Prices used".
+        rates: typeof (approvedRow.context_used as { rates?: unknown } | null)?.rates === 'string'
+          ? (approvedRow.context_used as { rates: string }).rates
+          : null,
       }
     : null
 
@@ -130,5 +153,6 @@ export async function GET(request: NextRequest) {
     inbox_message_id: inbox.id,
     drafts: drafts || [],
     approved,
+    unified_conversation_id: unifiedConvId,
   })
 }

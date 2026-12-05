@@ -30,13 +30,21 @@ import DayRow from './components/DayRow'
 import GridSummary from './components/GridSummary'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useTenant } from '@/app/contexts/TenantContext'
+import { useAuth } from '@/app/contexts/AuthContext'
+import { draftDecision, gridPath, type ServerTrip } from './lib/device-draft'
 import type { ExchangeRate } from '@/lib/currency'
 import { displayRate } from './lib/display-rate'
 import { takeConversation } from '@/lib/grid-handoff'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { readbackDays, readbackText } from './lib/readback'
+import { nightTextMismatches, fixNightText, mismatchLine, type NightProperty } from '@/lib/pricing/night-text'
+import { cruiseDirectionMismatches, directionLine, type ShipSailing } from '@/lib/pricing/cruise-direction'
 import { isStructuredItinerary, parseStructuredItinerary, readStructuredHeader, itineraryTemplate, namesList } from './lib/structured-itinerary'
 import type { LibraryGap, WrittenSource } from './components/DayRow'
+import { resolveComponents } from './lib/grid-completeness'
+import { overnightCitiesFor } from '@/lib/itineraries/grid-overnight'
+import { dayDrives } from '@/lib/maps/day-drives'
+import { useRoadTimes } from '@/components/maps/useRoadTimes'
 
 // ============================================
 // LOCAL STORAGE PERSISTENCE
@@ -209,6 +217,8 @@ function PricingGridContent() {
   // for travels with them, so the hotel swap below never reads another tier's.
   const ratesRequestRef = useRef(0)
   const [ratesTier, setRatesTier] = useState<string | null>(null)
+  // Every hotel and ship in Rates by name, every tier (lib/pricing/night-text).
+  const [nightProperties, setNightProperties] = useState<NightProperty[]>([])
   const fetchRates = useCallback(async (tier: string, startDate: string, mode: 'missing' | 'all' = 'missing') => {
     const requestId = ++ratesRequestRef.current
     try {
@@ -221,6 +231,7 @@ function PricingGridContent() {
       if (data.success) {
         setRates(data.data)
         setRatesTier(tier)
+        setNightProperties(Array.isArray(data.nightProperties) ? data.nightProperties : [])
         // A draft restored from this browser may hold items with no price, or
         // water as a hidden amount (hydrate-rates.ts) — fill them from the rates.
         // After a save that repriced ('all'), every item takes today's rate.
@@ -551,6 +562,48 @@ function PricingGridContent() {
   const [showReadback, setShowReadback] = useState(false)
   const readback = useMemo(() => (showReadback ? readbackDays(days) : []), [showReadback, days])
   const [offerWrite, setOfferWrite] = useState(false)
+  // A day whose text names a hotel or ship other than the one priced that
+  // night: the PDF and the share page print both, so the quote contradicts
+  // itself. Said here, with the priced name one click away.
+  const nightMismatches = useMemo(() => nightTextMismatches(days, nightProperties), [days, nightProperties])
+  // A cruise day whose text sails the other way than the priced ship (or calls
+  // a one-way sailing a round trip): said here and before saving
+  // (lib/pricing/cruise-direction).
+  const directionMismatches = useMemo(() => {
+    const ships = new Map<string, ShipSailing>()
+    for (const o of [...(rates?.cruise ?? []), ...(rates?.cruise_other_tiers ?? [])]) {
+      ships.set(o.id, { name: String(o.name ?? '').replace(/\s*\(.*\)\s*$/, '') || 'The ship', from: (o as { origin_city?: string }).origin_city ?? null, to: (o as { destination_city?: string }).destination_city ?? null })
+    }
+    return cruiseDirectionMismatches(days, ships)
+  }, [days, rates])
+
+  // Each day's time on the road (lib/maps/day-drives): a chip on the day, and
+  // a warning on a long one — the AI generator's trips land here. The night is
+  // where the picked hotel is (lib/itineraries/grid-overnight), so a day trip
+  // to a hotel picked back in the stay city reads as out and back.
+  const roadRows = useRoadTimes()
+  const drives = useMemo(() => {
+    const nights = overnightCitiesFor(days, {
+      hotelCity: new Map((rates?.accommodation ?? []).map(r => [r.id, r.city ?? null])),
+      cruiseShip: new Map((rates?.cruise ?? []).map(r => [r.id, r.name ?? null])),
+    })
+    const picked = (d: GridDay, slotId: string) => (d.slots?.find(s => s.slotId === slotId)?.selectedItems?.length ?? 0) > 0
+    return dayDrives(days.map(d => ({
+      day_number: d.dayNumber,
+      city: d.city,
+      // Until a hotel is picked, a new city reads as a move, not a day trip
+      // back to last night's city: an unpriced Cairo → Luxor day is a drive
+      // there, not 15 hours out and back.
+      overnight_city: resolveComponents(d).overnight && !picked(d, 'accommodation') && !picked(d, 'cruise')
+        ? d.city || null
+        : nights.get(d.dayNumber) ?? null,
+      intercity: resolveComponents(d).intercity,
+      // A flight, train or sleeper ticket moves the party, not the road.
+      transport_type: picked(d, 'flights') ? 'flight' : null,
+      is_cruise_day: d.dayType === 'cruise' || picked(d, 'cruise'),
+    })), roadRows)
+  }, [days, rates, roadRows])
+  const fixNightNames = (dayNumbers?: number[]) => setDays(prev => fixNightText(prev, nightProperties, dayNumbers))
   const writeDescriptions = async (mode: 'fill' | 'rewrite', dayNumbers?: number[]) => {
     if (writing !== null || days.length === 0) return
     setWriting(dayNumbers?.length === 1 ? dayNumbers[0] : 'all')
@@ -901,6 +954,7 @@ function PricingGridContent() {
         ...(itn.nationality ? { nationality: itn.nationality } : {}),
         itineraryId: itn.id,
         itineraryCode: itn.itinerary_code,
+        serverUpdatedAt: itn.updated_at ?? null,
         // A saved trip's guides are its own; the language follows them
         // (guide-language.ts), not the last trip's choice.
         guideLanguage: '',
@@ -970,12 +1024,74 @@ function PricingGridContent() {
     if (hasLoadedItineraryParam.current) return
     const itineraryParam = searchParams?.get('itinerary')
     if (!itineraryParam) return
+    // The same trip this browser already has open (a reload): the draft
+    // check below decides, so unsaved edits survive unless a newer save exists.
+    if (itineraryParam === config.itineraryId) return
     hasLoadedItineraryParam.current = true
     handleLoadItinerary(itineraryParam)
-    // Clean the URL so a reload doesn't reload-by-param.
-    window.history.replaceState({}, '', '/pricing-grid')
+    // The id stays in the address: a reload, or the same link on another
+    // computer, opens the trip as saved (lib/device-draft).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams])
+
+  // This browser's draft against the saved trip and the signed-in user
+  // (lib/device-draft): another person's draft is cleared, a newer save made
+  // on another computer is opened, an unsaved quote is kept.
+  const { user } = useAuth()
+  const draftChecked = useRef(false)
+  // The address as the page was opened: the hand-off effect clears it.
+  const openedWith = useRef(typeof window === 'undefined' ? '' : window.location.search)
+  useEffect(() => {
+    if (draftChecked.current || !user) return
+    draftChecked.current = true
+    const claim = () => setConfig(prev => (prev.ownerId === user.id ? prev : { ...prev, ownerId: user.id }))
+    // A hand-off, a client's "New booking" or a trip opened by link sets its
+    // own state; it is this user's from here.
+    const opened = new URLSearchParams(openedWith.current)
+    const flows = ['handoff', 'conversation', 'clientId', 'type'].some(k => opened.get(k))
+    if (flows || hasLoadedItineraryParam.current) { claim(); return }
+
+    const local = { itineraryId: config.itineraryId, serverUpdatedAt: config.serverUpdatedAt, ownerId: config.ownerId }
+    const decide = (server: ServerTrip | undefined) => {
+      const decision = draftDecision(local, user.id, server)
+      if (decision === 'clear') {
+        clearStorage()
+        setDays([])
+        setSaveMessage(null)
+        setSavedQuoteId(null)
+        setSavedQuoteNumber(null)
+        setConfig(prev => ({ ...DEFAULT_CONFIG, currency: prev.currency, exchangeRate: prev.exchangeRate, ownerId: user.id }))
+        window.history.replaceState(window.history.state, '', gridPath(null))
+        return
+      }
+      if (decision === 'reload' && local.itineraryId) {
+        hasLoadedItineraryParam.current = true
+        void handleLoadItinerary(local.itineraryId).then(() => showToast('info', 'Opened the latest saved version of this trip.'))
+      }
+      claim()
+    }
+    if (!local.itineraryId) { decide(undefined); return }
+    fetch(`/api/itineraries/${local.itineraryId}`)
+      .then(async r => {
+        if (r.status === 404 || r.status === 403) return decide(null)
+        const j = r.ok ? await r.json().catch(() => null) : null
+        decide(j?.success && j.data ? { updated_at: j.data.updated_at ?? null } : undefined)
+      })
+      .catch(() => decide(undefined))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user])
+
+  // The address follows the open trip: a saved one carries its id, so a
+  // reload or the link on another computer opens it (lib/device-draft).
+  useEffect(() => {
+    const want = gridPath(config.itineraryId)
+    if (window.location.pathname + window.location.search === want) return
+    // Only a bare grid address or one naming a trip is ours to change; a
+    // hand-off's parameters are read and cleared by their own effect.
+    const params = new URLSearchParams(window.location.search)
+    if ([...params.keys()].some(k => k !== 'itinerary')) return
+    window.history.replaceState(window.history.state, '', want)
+  }, [config.itineraryId])
 
   // --- Save to Database ---
   const handleSave = async () => {
@@ -983,6 +1099,18 @@ function PricingGridContent() {
       showToast('error', 'No days to save. Parse or add days first.')
       return
     }
+
+    if (nightMismatches.length > 0 && !(await dialog.confirm({
+      title: 'The text names another hotel or ship',
+      message: `${nightMismatches.map(mismatchLine).join(' ')} The client reads both in the PDF. Save anyway?`,
+      confirmText: 'Save anyway',
+    }))) return
+
+    if (directionMismatches.length > 0 && !(await dialog.confirm({
+      title: 'The text sails the other way',
+      message: `${directionMismatches.map(directionLine).join(' ')} The client reads the text in the PDF. Save anyway?`,
+      confirmText: 'Save anyway',
+    }))) return
 
     try {
       setIsSaving(true)
@@ -1014,6 +1142,12 @@ function PricingGridContent() {
         // is the one stored.
         if (data.repricedLines > 0) fetchRates(config.tier, config.startDate, 'all')
         if (typeof data.sellingTotal === 'number') setSavedSellingTotal(data.sellingTotal)
+        // When the server last saved it, so another computer's later save is
+        // noticed here (lib/device-draft).
+        fetch(`/api/itineraries/${data.itineraryId}`)
+          .then(r => (r.ok ? r.json() : null))
+          .then(j => { if (j?.success && j.data?.updated_at) setConfig(prev => prev.itineraryId === data.itineraryId ? { ...prev, serverUpdatedAt: j.data.updated_at } : prev) })
+          .catch(() => {})
 
         // For B2B: create quote + template, then redirect to /tours/manage
         if (config.clientType === 'b2b') {
@@ -1252,6 +1386,40 @@ function PricingGridContent() {
               </ul>
             </div>
           )}
+          {nightMismatches.length > 0 && (
+            <div role="status" className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
+              <div className="flex items-center justify-between gap-3 mb-1">
+                <p className="font-medium">The text names a hotel or ship that is not the one priced</p>
+                {nightMismatches.length > 1 && (
+                  <button type="button" onClick={() => fixNightNames()}
+                    className="shrink-0 px-2.5 py-1 font-medium text-white bg-[#556B2F] rounded-md hover:bg-[#465a26]">
+                    Use the priced names
+                  </button>
+                )}
+              </div>
+              <ul className="space-y-1">
+                {nightMismatches.map(m => (
+                  <li key={`${m.dayNumber}-${m.kind}-${m.named}`} className="flex items-center justify-between gap-3">
+                    <span>{mismatchLine(m)}</span>
+                    <button type="button" onClick={() => fixNightNames([m.dayNumber])}
+                      className="shrink-0 text-[#556B2F] font-medium hover:underline">
+                      Write {m.priced} in the text
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {directionMismatches.length > 0 && (
+            <div role="status" className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
+              <p className="font-medium mb-1">The text sails the other way than the priced cruise</p>
+              <ul className="space-y-1">
+                {directionMismatches.map(m => (
+                  <li key={`${m.dayNumber}-${m.kind}-${m.said}`}>{directionLine(m)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {showReadback && readback.length > 0 && (
             <details open className="mb-2 px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-800">
               <summary className="cursor-pointer font-medium select-none">
@@ -1347,6 +1515,7 @@ function PricingGridContent() {
                 onRewriteDescription={() => rewriteDay(day)}
                 rewriting={writing === day.dayNumber || writing === 'all'}
                 writtenFrom={writtenFrom[day.dayNumber]}
+                drive={drives.find(dr => dr.day_number === day.dayNumber)}
               />
             ))}
           </div>

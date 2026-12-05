@@ -4,6 +4,9 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { isConfirmedSuperAdmin } from '@/lib/super-admin-shared'
 import { toPermissionRole } from '@/lib/roles'
 import { INACTIVE_MEMBER_STATUSES } from '@/lib/member-status'
+import { tripHostRedirect } from '@/lib/customer-page/hosts'
+import { createClient } from '@supabase/supabase-js'
+import { quoteLinkGone, quotePagePathToken } from '@/lib/trip-page/one-link'
 
 // ============================================
 // API ROUTES THAT SELF-AUTHENTICATE
@@ -36,6 +39,12 @@ export const SELF_AUTH_API_PREFIXES = [
   // Traveller report endpoint on the share page: same shape — the unrevoked
   // share token in the path IS the auth. The route 404s anything else.
   '/api/share/',
+  // Quote web page endpoints (498): view, accept, decline, PDF — the live
+  // quote_links token in the path IS the auth. The routes 404 anything else.
+  '/api/q/',
+  // Trip address check: answers with the host it was reached on, nothing
+  // else. Settings opens it on a company's trip address before saving it.
+  '/api/q/host-check',
   // Customer portal endpoints (C1a): the portal token in the path IS the
   // auth (isValidPortalToken + unrevoked/unexpired booking_portal_links row;
   // mutating routes additionally demand the verified-gate cookie).
@@ -44,6 +53,7 @@ export const SELF_AUTH_API_PREFIXES = [
   '/api/integrations/',     // server-to-server feeds; verifies SAWA_SYNC_SECRET inside the handler
   '/api/publish/internal/', // the Publish site renderer → us; verifies PUBLISH_INTERNAL_SECRET inside the handler
   '/api/publish/feed/',     // agencies' developers → us; verifies the site's feed key (hash) inside the handler
+  '/api/v1/',               // a company's AI agents: agent bearer token checked by every handler (lib/agents/http.ts, 479)
   '/api/auth/',             // login / signup / OAuth callbacks (no session yet)
   '/api/cron/',             // cron-job-only, verifies CRON_SECRET inside the handler
   '/api/version',           // deploy-verification probe: public by design, sha+uptime only
@@ -146,6 +156,7 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   // approve and publish (lib/publish/admin-route.ts).
   '/publish': ['admin', 'manager', 'member'],
   '/copilot': ['admin', 'manager', 'member'],
+  '/approvals': ['admin', 'manager', 'member'],
   // Receipts, invoices and contracts open from Payments and Itineraries.
   '/documents': ['admin', 'manager', 'member'],
   '/whatsapp-parser': ['admin', 'manager', 'member'],
@@ -172,7 +183,37 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   '/notifications': ['admin', 'manager', 'member', 'viewer'],
 }
 
+/**
+ * A quote page whose link exists but no longer opens (replaced, expired, or
+ * the trip page closed) answers 410 Gone, so search engines drop it quickly
+ * (docs/plans/TRIP-PAGE.md §8.3). A page cannot set its own status, so the
+ * check is here; the page itself shows the short "has ended" text. Fails
+ * open: on any error the page answers as it would anyway.
+ */
+async function quotePageGone(token: string): Promise<boolean> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) return false
+  try {
+    const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+    return !!(await quoteLinkGone(db, token, new Date()))
+  } catch {
+    return false
+  }
+}
+
 export async function middleware(request: NextRequest) {
+  // A company's trip address (trips.travel2egypt.org) serves its customer
+  // pages only; everything else goes, permanently, to the company's site
+  // (lib/customer-page/hosts.ts, docs/plans/TRIP-PAGE.md §8).
+  const away = tripHostRedirect(request.headers.get('x-forwarded-host') ?? request.headers.get('host'), request.nextUrl.pathname)
+  if (away) return NextResponse.redirect(away, 301)
+
+  const quoteToken = request.method === 'GET' || request.method === 'HEAD' ? quotePagePathToken(request.nextUrl.pathname) : null
+  if (quoteToken && (await quotePageGone(quoteToken))) {
+    return NextResponse.rewrite(request.nextUrl, { status: 410, headers: { 'X-Robots-Tag': 'noindex, nofollow' } })
+  }
+
   let response = NextResponse.next({
     request: {
       headers: request.headers,
@@ -255,6 +296,10 @@ export async function middleware(request: NextRequest) {
     // the page itself 404s any token that does not resolve to an unrevoked
     // share (app/share/[token]/page.tsx, service-role lookup).
     '/share',
+    // The quote web page (498) — same model: token-gated, service-role
+    // lookup, page 404s any token that does not resolve to a live quote_link
+    // (app/q/[token]/page.tsx).
+    '/q',
     // Staff tap-link pages — same model: token-gated, service-role lookup,
     // page 404s any token that does not resolve to an active staff_link
     // (app/staff/[token]/page.tsx).

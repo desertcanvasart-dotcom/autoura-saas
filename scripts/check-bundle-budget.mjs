@@ -51,8 +51,12 @@ const STATIC_DIR = path.join(ROOT, '.next', 'static')
 // supplier's own profile + city/language pick-lists (PR #787) tipped it.
 // Raised to 2304 KB (+128 KB, ~6%); first-load and per-chunk budgets
 // untouched.
+// Measured 2026-12-04: main 2304.9 KB — a month of features (agents, seats,
+// approvals, maps) used the line up; the shared site list (PR #900) tipped it
+// by 0.9 KB. The map library itself loads on demand. Raised to 2432 KB
+// (+128 KB, ~6%); first-load and per-chunk budgets untouched.
 const BUDGETS = {
-  totalJsGzip: 2304 * 1024, // 2.25 MB (was 2176 KB until 2026-11-01)
+  totalJsGzip: 2432 * 1024, // 2.375 MB (was 2304 KB until 2026-12-04)
   largestFirstLoadChunkGzip: 160 * 1024, // 160 KB — bytes before a page is usable
   // Backstop for code loaded on demand. Deliberately loose: this is not a page
   // load, so it does not deserve the same 160 KB. It exists so a single

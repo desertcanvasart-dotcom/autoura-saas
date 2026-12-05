@@ -1,14 +1,14 @@
 'use client'
 // @bulk-import
 import { cityOptionsFor } from '@/components/CitySelect'
-import BulkRateImportExport from '@/app/components/BulkRateImportExport'
+import RatePageHeader from '@/components/rates/RatePageHeader'
+import RateStats from '@/components/rates/RateStats'
 import { todayLocal } from '@/lib/today'
 import { useSubmitGuard } from '@/app/hooks/useSubmitGuard'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Plus, Edit, Trash2, X, Check, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Building2, Sparkles, Copy, Ticket, MapPin, Wallet } from 'lucide-react'
+import { Edit, Trash2, X, Check, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Building2, Sparkles, Copy, Ticket } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { VocabSelect, VocabLabel } from '@/components/vocabulary'
 import { useCurrency } from '@/hooks/useCurrency'
@@ -16,6 +16,8 @@ import { useDestinationCities } from '@/hooks/useDestinationCities'
 import RateCurrencyField, { rateCurrencyPatch } from '@/app/components/RateCurrencyField'
 import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
 import { averageRateInOneCurrency } from '@/lib/currency-totals'
+import { useMapSites, SiteMapCell, SitePinDialog } from '@/components/maps/SitePins'
+import { siteKey, type MapSite } from '@/lib/maps/sites'
 
 // ============================================
 // CONSTANTS
@@ -207,6 +209,10 @@ export default function AttractionsContent() {
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [showInactive, setShowInactive] = useState(false)
   const [showAddonsOnly, setShowAddonsOnly] = useState(false)  // NEW: Filter for add-ons
+  // Where each site is: the shared list (docs/integrations/LOCATIONS.md, stage B).
+  const { byKey: siteByKey, loaded: sitesLoaded, reload: reloadSites } = useMapSites()
+  const [missingOnly, setMissingOnly] = useState(false)
+  const [pinSite, setPinSite] = useState<MapSite | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [editingAttraction, setEditingAttraction] = useState<Attraction | null>(null)
   // Which currency this rate's amounts are entered in ('' = EUR default)
@@ -273,16 +279,15 @@ export default function AttractionsContent() {
   // Fetch suppliers
   const fetchSuppliers = async () => {
     try {
-      const response = await fetch('/api/suppliers')
+      // Only suppliers that fill the Attraction role — as their main type or
+      // any other (the API matches every role and the agency's own type
+      // words). It used to add Activity Providers and "Other" and, failing
+      // those, every supplier: felucca and camel companies in the list
+      // (operator, 2026-11-07). Activity providers belong on Activities.
+      // Inactive ones are kept so a fee linked to one still shows its name.
+      const response = await fetch('/api/suppliers?type=attraction')
       const data = await response.json()
-      if (data.data) {
-        // Filter to attraction-related suppliers or show all
-        const attractionSuppliers = data.data.filter((s: Supplier) => 
-          s.status === 'active' && 
-          ['attraction', 'activity_provider', 'other'].includes(s.type)
-        )
-        setSuppliers(attractionSuppliers.length > 0 ? attractionSuppliers : data.data.filter((s: Supplier) => s.status === 'active'))
-      }
+      if (data.success && Array.isArray(data.data)) setSuppliers(data.data)
     } catch (error) {
       console.error('Error fetching suppliers:', error)
     }
@@ -619,8 +624,9 @@ export default function AttractionsContent() {
     const matchesCategory = selectedCategory === 'all' || attraction.category === selectedCategory
     const matchesActive = showInactive || attraction.is_active
     const matchesAddon = !showAddonsOnly || attraction.is_addon  // NEW: Add-on filter
+    const matchesMap = !missingOnly || siteByKey.get(siteKey(attraction.attraction_name, attraction.city))?.lat == null
     
-    return matchesSearch && matchesCity && matchesCategory && matchesActive && matchesAddon
+    return matchesSearch && matchesCity && matchesCategory && matchesActive && matchesAddon && matchesMap
   })
 
   // Pagination calculations
@@ -664,98 +670,25 @@ export default function AttractionsContent() {
         ))}
       </div>
 
-      {/* Header */}
-      <header className="bg-white shadow-sm border-b border-gray-200">
-        <div className="container mx-auto px-4 lg:px-6 py-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold text-gray-900">Attractions & Entrance Fees</h1>
-              <div className="w-1.5 h-1.5 rounded-full bg-amber-600" />
-            </div>
-            <div className="flex items-center gap-2">
-              <BulkRateImportExport tableName="entrance_fees" onImportComplete={fetchAttractions} />
-              <button
-                onClick={handleAddNew}
-                className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium flex items-center gap-1.5"
-              >
-                <Plus className="w-4 h-4" />
-                Add Attraction
-              </button>
-              <Link
-                href="/rates"
-                className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-              >
-                ← Resources
-              </Link>
-              <Link 
-                href="/" 
-                className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-              >
-                ← Home
-              </Link>
-            </div>
-          </div>
-        </div>
-      </header>
+      <RatePageHeader
+        icon={Ticket}
+        title="Attractions"
+        subtitle={`${attractions.length} ${attractions.length === 1 ? 'attraction' : 'attractions'} · ${cities.length} ${cities.length === 1 ? 'city' : 'cities'}`}
+        table="entrance_fees"
+        onImported={fetchAttractions}
+        addLabel="Add attraction"
+        onAdd={handleAddNew}
+      />
 
-      {/* Stats Cards - UPDATED */}
       <div className="container mx-auto px-4 lg:px-6 py-6">
-        <div className="grid grid-cols-1 md:grid-cols-6 gap-3 mb-4">
-          <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
-            <div className="flex items-center gap-2 mb-2">
-              <Ticket className="w-5 h-5 text-gray-400" />
-              <div className="w-1.5 h-1.5 rounded-full bg-amber-600" />
-            </div>
-            <p className="text-xs text-gray-600">Total Attractions</p>
-            <p className="text-2xl font-bold text-gray-900">{attractions.length}</p>
-          </div>
-
-          <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-gray-400 text-xl">✓</span>
-              <div className="w-1.5 h-1.5 rounded-full bg-green-600" />
-            </div>
-            <p className="text-xs text-gray-600">Active</p>
-            <p className="text-2xl font-bold text-gray-900">{activeAttractions}</p>
-          </div>
-
-          {/* NEW: Standard vs Add-on stats */}
-          <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
-            <div className="flex items-center gap-2 mb-2">
-              <MapPin className="w-5 h-5 text-gray-400" />
-              <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
-            </div>
-            <p className="text-xs text-gray-600">Standard</p>
-            <p className="text-2xl font-bold text-gray-900">{standardAttractions}</p>
-          </div>
-
-          <div className="bg-white p-3 rounded-lg shadow-md border border-amber-200 bg-amber-50">
-            <div className="flex items-center gap-2 mb-2">
-              <Sparkles className="text-amber-500 w-5 h-5" />
-              <div className="w-1.5 h-1.5 rounded-full bg-amber-600" />
-            </div>
-            <p className="text-xs text-amber-700">Add-ons</p>
-            <p className="text-2xl font-bold text-amber-700">{addonAttractions}</p>
-          </div>
-
-          <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
-            <div className="flex items-center gap-2 mb-2">
-              <Building2 className="w-5 h-5 text-gray-400" />
-              <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
-            </div>
-            <p className="text-xs text-gray-600">Cities</p>
-            <p className="text-2xl font-bold text-gray-900">{cities.length}</p>
-          </div>
-
-          <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
-            <div className="flex items-center gap-2 mb-2">
-              <Wallet className="w-5 h-5 text-gray-400" />
-              <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
-            </div>
-            <p className="text-xs text-gray-600">Avg. Rate</p>
-            <p className="text-2xl font-bold text-gray-900">{fmtAverage(avgRate, 2)}</p>
-          </div>
-        </div>
+        <RateStats stats={[
+          { label: 'Attractions', value: attractions.length },
+          { label: 'Active', value: activeAttractions, tone: 'green' },
+          { label: 'Standard', value: standardAttractions },
+          { label: 'Add-ons', value: addonAttractions, tone: 'amber' },
+          { label: 'Cities', value: cities.length },
+          { label: 'Avg. rate', value: fmtAverage(avgRate, 2) },
+        ]} />
 
         {/* Search and Filters - UPDATED */}
         <div className="bg-white rounded-lg shadow-md border border-gray-200 p-3 mb-4">
@@ -807,12 +740,28 @@ export default function AttractionsContent() {
               <Sparkles className="w-3.5 h-3.5" />
               {showAddonsOnly ? 'All Types' : 'Add-ons Only'}
             </button>
+            <button
+              onClick={() => setMissingOnly(!missingOnly)}
+              className={`px-3 py-2 text-sm rounded-lg font-medium transition-colors ${
+                missingOnly
+                  ? 'bg-amber-100 border border-amber-400 text-amber-700'
+                  : 'bg-white border border-gray-300 text-gray-700'
+              }`}
+            >
+              {missingOnly ? 'All sites' : 'Not on map'}
+            </button>
           </div>
           
           <div className="mt-3 pt-3 border-t border-gray-200">
             <p className="text-xs text-gray-600">
               Showing <span className="font-bold text-gray-900">{filteredAttractions.length}</span> of {attractions.length} attractions
               {showAddonsOnly && <span className="ml-1 text-amber-600">(add-ons only)</span>}
+              {sitesLoaded && siteByKey.size > 0 && (() => {
+                const missing = [...siteByKey.values()].filter(s => s.lat === null).length
+                return missing > 0
+                  ? <span className="ml-2 text-amber-700">· {missing} of {siteByKey.size} sites not on the map</span>
+                  : <span className="ml-2 text-green-700">· every site is on the map</span>
+              })()}
             </p>
           </div>
         </div>
@@ -859,6 +808,7 @@ export default function AttractionsContent() {
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Supplier</th>
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Category</th>
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Map</th>
                   <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Rate</th>
                   <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">
                     <span className="flex items-center justify-center gap-1">
@@ -914,6 +864,9 @@ export default function AttractionsContent() {
                       <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium">
                         {attraction.city}
                       </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <SiteMapCell site={siteByKey.get(siteKey(attraction.attraction_name, attraction.city))} onOpen={setPinSite} />
                     </td>
                     <td className="px-4 py-3 text-right">
                       <span className="text-sm font-bold text-green-600">
@@ -985,7 +938,7 @@ export default function AttractionsContent() {
                 ))}
                 {paginatedAttractions.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-12 text-center text-gray-500">
+                    <td colSpan={10} className="px-4 py-12 text-center text-gray-500">
                       <div className="flex flex-col items-center gap-2">
                         <Ticket className="w-8 h-8 text-gray-400" />
                         <p className="text-sm font-medium">No attractions found</p>
@@ -1084,7 +1037,7 @@ export default function AttractionsContent() {
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                     >
                       <option value="">No supplier linked</option>
-                      {suppliers.map(supplier => (
+                      {suppliers.filter(supplier => supplier.status === 'active' || supplier.id === formData.supplier_id).map(supplier => (
                         <option key={supplier.id} value={supplier.id}>
                           {supplier.name} {supplier.city && `(${supplier.city})`}
                         </option>
@@ -1325,6 +1278,8 @@ export default function AttractionsContent() {
           </div>
         </div>
       )}
+
+      {pinSite && <SitePinDialog site={pinSite} onClose={() => setPinSite(null)} onSaved={() => void reloadSites()} />}
     </div>
   )
 }

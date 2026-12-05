@@ -21,16 +21,24 @@
 // Pure: the engine, the day editor and the tests share it.
 
 import { resolveCityCoordinates } from '@/lib/constants/egypt-city-coordinates'
+import { EGYPT_ROAD_TIMES } from '@/lib/constants/egypt-road-times'
 
 /**
  * Whether two cities are a day trip apart: both known, and more than ~40 km
- * from each other (Cairo–Alexandria ~180 km). Giza from a Cairo hotel — or a
- * Cairo day from a Giza one — is the same city for a vehicle; a city with no
- * coordinates on file is never assumed to be far.
+ * from each other (Cairo–Alexandria ~220 km by road). Giza from a Cairo hotel
+ * — or a Cairo day from a Giza one — is the same city for a vehicle; a city
+ * with no coordinates on file is never assumed to be far.
+ *
+ * Road distance when the shared road table has the pair (stage D of
+ * docs/integrations/LOCATIONS.md); the straight line otherwise. Moving to the
+ * road changed one pair of the 946: Beni Suef–Fayoum (44 km by road, under 40
+ * in a straight line) is now a drive apart.
  */
 export function citiesFarApart(a: string, b: string): boolean {
   const p = resolveCityCoordinates(a), q = resolveCityCoordinates(b)
   if (!p || !q || p === q) return false
+  const road = EGYPT_ROAD_TIMES[[p.label.toLowerCase(), q.label.toLowerCase()].sort().join('|')]
+  if (road) return road[0] > 40
   const rad = Math.PI / 180
   const h = Math.sin((q.lat - p.lat) * rad / 2) ** 2 +
     Math.cos(p.lat * rad) * Math.cos(q.lat * rad) * Math.sin((q.lng - p.lng) * rad / 2) ** 2

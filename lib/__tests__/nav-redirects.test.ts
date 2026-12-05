@@ -12,8 +12,11 @@ const { MOVED, SETTINGS_TABS, navRedirects } = require('../nav/redirects.js') as
 // is gone from app/ (or the redirect would never be reached… and the page
 // would be served twice), and the new one is there.
 
-const appPage = (route: string) =>
-  existsSync(path.join(process.cwd(), 'app', ...route.split('?')[0].split('/').filter(Boolean).map(p => (p.startsWith(':') ? '[id]' : p)), 'page.tsx'))
+// The public site's pages sit in the (public) route group, which the address leaves out.
+const appPage = (route: string) => {
+  const parts = route.split('?')[0].split('/').filter(Boolean).map(p => (p.startsWith(':') ? '[id]' : p))
+  return ['', '(public)'].some(group => existsSync(path.join(process.cwd(), 'app', group, ...parts, 'page.tsx')))
+}
 
 describe('old addresses redirect', () => {
   it('each moved page lives at its new address and no longer at its old one', () => {

@@ -17,7 +17,7 @@ import { defaultCostMode } from '@/lib/itineraries/default-cost-mode'
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
 import { isOwnAddress, loadOwnAddresses } from '@/lib/email/own-address'
 import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
-import { ratePin } from '@/lib/pricing/rate-pin'
+import { ratePin, currencySource } from '@/lib/pricing/rate-pin'
 import { gridDayComponents } from '@/lib/pricing/grid-day-components'
 import { gridOvernightCities } from '@/lib/itineraries/grid-overnight'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -32,7 +32,7 @@ import { repriceGridDays, repriceWarnings } from '@/lib/pricing/grid-reprice'
 import { calculateGrandTotals } from '@/app/pricing-grid/lib/calculator'
 import { repickVehicles } from '@/app/pricing-grid/lib/option-filters'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
-import { recordSupplierCurrency } from '@/lib/pricing/line-supplier-currency'
+import { recordSupplierCurrency, type CurrencySources } from '@/lib/pricing/line-supplier-currency'
 import { buildGuideRateIndex, computeThroughoutGuideExtras } from '@/app/pricing-grid/lib/throughout-guide'
 import type { GridConfig, GridDay, RateOption } from '@/app/pricing-grid/types'
 import type { Json, TablesInsert } from '@/types/database.types'
@@ -272,6 +272,9 @@ export async function POST(request: NextRequest) {
     //    services while the save still answered success. Now any error rolls
     //    the whole write back and the previous days survive.
     const dayPayload: Array<Record<string, unknown>> = []
+    // Lines priced from a rate row they are not pinned to (a transport
+    // vehicle): the row their supplier currency is read from (rate-pin).
+    const currencySources: CurrencySources = new Map()
     // Where each night is spent: the booked hotel's city, not the day's
     // sightseeing city (lib/itineraries/overnight-city.ts).
     const overnightByDay = await gridOvernightCities(supabase as unknown as Parameters<typeof gridOvernightCities>[0], days)
@@ -319,11 +322,13 @@ export async function POST(request: NextRequest) {
           // id in the description, where the reload (slot-mapping.ts) reads
           // it — so a re-save prices it from the rates again.
           const pin = ratePin(slot.slotId, item.rateId)
-          const idNote = !('rate_id' in pin) && item.rateId ? ` |rate_id:${item.rateId}` : ''
+          // (A further meal of a several-meal price is pinned to its row AND
+          // keeps its own entry id, so the reload shows the dinner as dinner.)
+          const idNote = item.rateId && (!('rate_id' in pin) || pin.rate_id !== item.rateId) ? ` |rate_id:${item.rateId}` : ''
           // Airport / hotel services and activities: quantity and total by the
           // item's own basis (per group / per person / per unit).
           const byBasis = BASIS_SLOTS.has(slot.slotId) ? itemCost(slot.slotId, item, rate, pax) : null
-          services.push({
+          const line: Record<string, unknown> = {
             service_type: serviceType,
             service_name: item.name || slot.slotId.replace(/_/g, ' '),
             description: `[pricing-grid:${slot.slotId}] ${item.name || ''}${idNote}`,
@@ -332,7 +337,12 @@ export async function POST(request: NextRequest) {
             total_cost: byBasis ? byBasis.lineTotal : isGroup ? rate : rate * pax,
             is_included: true,
             ...pin,
-          })
+          }
+          if (!('rate_id' in pin)) {
+            const src = currencySource(slot.slotId, item.rateId, routeOptions)
+            if (src) currencySources.set(line, src)
+          }
+          services.push(line)
         }
       }
 
@@ -376,6 +386,7 @@ export async function POST(request: NextRequest) {
     await recordSupplierCurrency(
       supabase as unknown as Parameters<typeof recordSupplierCurrency>[0], tenant_id, recordCurrency,
       dayPayload.flatMap(d => d.services as Array<Record<string, unknown>>),
+      currencySources,
     )
 
     const { data: saved, error: saveError } = await supabase

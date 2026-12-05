@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { serviceLabel, serviceTypeLabel, splitSystemNote } from '@/lib/itineraries/display'
+import { byServiceKind, serviceLabel, serviceTypeLabel, splitSystemNote } from '@/lib/itineraries/display'
 
 // Live ITN-S-2026-8987, Day 1 (2026-10-06 screenshot).
 describe('service names saved as codes', () => {
@@ -36,5 +36,25 @@ describe('the Notes box', () => {
   it('a note a person wrote stays a note', () => {
     expect(splitSystemNote('Client prefers early starts')).toEqual({ source: null, note: 'Client prefers early starts' })
     expect(splitSystemNote('')).toEqual({ source: null, note: null })
+  })
+})
+
+describe('byServiceKind', () => {
+  it('groups a day by kind, keeping the order inside each kind (live ITN-S-2026-8527)', () => {
+    const day = [
+      { n: 'Valley of the Queens', service_type: 'entrance_fee' },
+      { n: 'Medinet Habu', service_type: 'entrance_fee' },
+      { n: 'Water', service_type: 'other' },
+      { n: 'Guide', service_type: 'guide' },
+      { n: 'Valley of the Kings', service_type: 'entrance_fee' },
+      { n: 'Colossi', service_type: 'entrance_fee' },
+      { n: 'Sedan', service_type: 'transportation' },
+      { n: 'Mystery', service_type: 'something_new' },
+      { n: 'Hotel', service_type: 'accommodation' },
+    ]
+    expect(byServiceKind(day).map(x => x.n)).toEqual([
+      'Hotel', 'Sedan', 'Guide', 'Valley of the Queens', 'Medinet Habu', 'Valley of the Kings', 'Colossi', 'Mystery', 'Water',
+    ])
+    expect(day[0].n).toBe('Valley of the Queens')
   })
 })
