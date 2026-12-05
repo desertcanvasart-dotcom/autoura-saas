@@ -10,7 +10,7 @@
 // what each field means and what an empty one falls back to.
 
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Trash2, Save } from 'lucide-react'
+import { Plus, Trash2, Save, Globe } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import {
   resolveCustomerLook, lookCssVars, CUSTOMER_FONT_KEYS, CUSTOMER_FONTS,
@@ -75,11 +75,19 @@ export default function CustomerPageSettings() {
   const [canWrite, setCanWrite] = useState(false)
   const [base, setBase] = useState<CustomerLook | null>(null)
   const [form, setForm] = useState<Form | null>(null)
+  // The trip address (tenants.customer_page.pageHost) saves on its own: the
+  // server checks it reaches this app first (api/settings/customer-page/address).
+  const [savedHost, setSavedHost] = useState<string | null>(null)
+  const [hostInput, setHostInput] = useState('')
+  const [savingHost, setSavingHost] = useState(false)
 
   useEffect(() => {
     fetch('/api/settings/customer-page').then(r => r.json()).then(d => {
       if (!d.success) throw new Error(d.error || 'Could not load')
       setForm(toForm(d.data.stored ?? {}))
+      const host = typeof d.data.stored?.pageHost === 'string' ? d.data.stored.pageHost : null
+      setSavedHost(host)
+      setHostInput(host ?? '')
       setBase(d.data.look)
       setCanWrite(!!d.data.canWrite)
     }).catch(e => showToast('error', (e as Error).message)).finally(() => setLoading(false))
@@ -118,6 +126,26 @@ export default function CustomerPageSettings() {
     }
   }
 
+  const saveHost = async (next: string | null) => {
+    setSavingHost(true)
+    try {
+      const res = await fetch('/api/settings/customer-page/address', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pageHost: next }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) throw new Error(data.error || 'Could not save the address')
+      setSavedHost(data.pageHost ?? null)
+      setHostInput(data.pageHost ?? '')
+      showToast('success', data.pageHost
+        ? `Saved. Links you send from now on use ${data.pageHost}.`
+        : 'Removed. Links you send from now on use the Autoura address.')
+    } catch (e) {
+      showToast('error', (e as Error).message)
+    } finally {
+      setSavingHost(false)
+    }
+  }
+
   if (loading || !form || !preview) {
     return <div className="p-6 text-sm text-gray-500">Loading…</div>
   }
@@ -140,6 +168,39 @@ export default function CustomerPageSettings() {
           </button>
         )}
       </div>
+
+      <section className="mb-6 bg-white rounded-lg border border-gray-200 p-4">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Globe className="h-4 w-4 text-gray-500" />Trip address</h2>
+        <p className="mt-1 text-xs text-gray-600 max-w-3xl">
+          The address on the quote and trip pages you send, under your own website, for example <span className="font-mono">trips.yourwebsite.com</span>.
+          It has to be connected first: ask Autoura to add it, then add the DNS record we give you at your domain provider.
+          Saving checks that the address opens your pages. Links you already sent keep working.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input
+            className="w-80 max-w-full rounded-md border-gray-300 text-sm font-mono disabled:bg-gray-50"
+            value={hostInput}
+            placeholder="trips.yourwebsite.com"
+            disabled={!canWrite || savingHost}
+            onChange={e => setHostInput(e.target.value)}
+            aria-label="Trip address"
+          />
+          {canWrite && (
+            <button
+              type="button"
+              onClick={() => saveHost(hostInput.trim() || null)}
+              disabled={savingHost || hostInput.trim() === (savedHost ?? '')}
+              className="rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+            >{savingHost ? 'Checking…' : 'Save address'}</button>
+          )}
+          {canWrite && savedHost && (
+            <button type="button" onClick={() => saveHost(null)} disabled={savingHost} className="rounded-md px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50">Remove</button>
+          )}
+        </div>
+        <p className="mt-2 text-xs text-gray-500">
+          {savedHost ? <>Links you send now use <span className="font-mono">https://{savedHost}</span>.</> : 'No address yet: links you send use the Autoura address.'}
+        </p>
+      </section>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <fieldset disabled={!canWrite} className="space-y-6">
