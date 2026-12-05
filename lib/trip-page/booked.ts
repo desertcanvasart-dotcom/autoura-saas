@@ -9,7 +9,8 @@
 // cookie): the very same check, cookie and forms as /portal, so there is one
 // set of rules for who may see a passport.
 //
-// No new table: the link reaches the booking through bookings.quote_id, and the
+// No new table: the link reaches the booking through bookings.quote_id (or,
+// for a booking made straight from the itinerary, its itinerary), and the
 // door check through the booking's one booking-level portal link, made on the
 // first visit when staff have not made it yet (mintOrReusePassengerLink keeps
 // the one-live-link rule).
@@ -17,8 +18,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { mintOrReusePassengerLink, portalLinkState } from '@/lib/booking-portal'
 import type { ConfirmationBooking } from '@/lib/bookings/confirmation-message'
-import { tripPageOpen } from '@/lib/trip-page/one-link'
-import { pickBooking } from '@/lib/trip-page/pick-booking'
+import { findQuoteBooking, tripPageOpen } from '@/lib/trip-page/one-link'
 
 /** What the page reads from the booking. Its notes, costs and margin are not selected. */
 export const BOOKED_TRIP_COLUMNS =
@@ -84,12 +84,8 @@ export interface BookedTrip {
 
 /** The quote's booking and its door, or null while the quote is not booked. */
 export async function loadBookedTrip(admin: SupabaseClient, tenantId: string, quoteId: string, now = new Date()): Promise<BookedTrip | null> {
-  const { data } = await admin
-    .from('bookings')
-    .select(BOOKED_TRIP_COLUMNS)
-    .eq('tenant_id', tenantId)
-    .eq('quote_id', quoteId)
-  const booking = pickBooking((data ?? []) as BookedTripRow[], tenantId, quoteId)
+  // By bookings.quote_id, or a booking of the same itinerary tied to no quote.
+  const booking = await findQuoteBooking<BookedTripRow>(admin, tenantId, quoteId, BOOKED_TRIP_COLUMNS)
   if (!booking) return null
   // Past the trip page's last day: nothing is opened or made for it any more.
   if (!tripPageOpen(booking, now)) return { booking, portalToken: null, closed: true }

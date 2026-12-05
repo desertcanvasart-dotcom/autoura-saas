@@ -35,14 +35,33 @@ export function tripPageOpen(b: { start_date: string | null; end_date: string | 
 
 const BOOKING_WINDOW_COLUMNS = 'id, tenant_id, quote_id, status, start_date, end_date, created_at'
 
+/**
+ * The quote's live booking, read with these columns (they must include
+ * tenant_id, quote_id, status and created_at).
+ *
+ * A booking is the quote's through bookings.quote_id. A booking made straight
+ * from the itinerary carries no quote (Travel2Egypt's first bookings, 12-05):
+ * then a live booking of the same itinerary that is tied to no quote counts,
+ * so the client's quote link still becomes the trip's page. A booking tied to
+ * another quote never does.
+ */
+export async function findQuoteBooking<T extends PickableBooking>(
+  admin: SupabaseClient, tenantId: string, quoteId: string, columns: string,
+): Promise<T | null> {
+  const { data } = await admin.from('bookings').select(columns).eq('tenant_id', tenantId).eq('quote_id', quoteId)
+  const direct = pickBooking((data ?? []) as unknown as T[], tenantId, quoteId)
+  if (direct) return direct
+  const { data: quote } = await admin.from('b2c_quotes').select('itinerary_id').eq('id', quoteId).eq('tenant_id', tenantId).maybeSingle()
+  const itineraryId = (quote as { itinerary_id?: unknown } | null)?.itinerary_id
+  if (typeof itineraryId !== 'string' || !itineraryId) return null
+  const { data: loose } = await admin.from('bookings').select(columns)
+    .eq('tenant_id', tenantId).eq('itinerary_id', itineraryId).is('quote_id', null)
+  return pickBooking((loose ?? []) as unknown as T[], tenantId, null)
+}
+
 /** The quote's live booking (not cancelled, newest), or null. */
 export async function quoteBooking(admin: SupabaseClient, tenantId: string, quoteId: string) {
-  const { data } = await admin
-    .from('bookings')
-    .select(BOOKING_WINDOW_COLUMNS)
-    .eq('tenant_id', tenantId)
-    .eq('quote_id', quoteId)
-  return pickBooking((data ?? []) as unknown as Array<PickableBooking & { start_date: string | null; end_date: string | null }>, tenantId, quoteId)
+  return findQuoteBooking<PickableBooking & { id: string; start_date: string | null; end_date: string | null }>(admin, tenantId, quoteId, BOOKING_WINDOW_COLUMNS)
 }
 
 /**
