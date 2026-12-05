@@ -30,8 +30,14 @@ export default function TasksDeparturesPage() {
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Who Sees Which Tasks</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
           <li><strong>Managers and admins</strong> see every task and every follow-up, and can reassign any of them</li>
-          <li><strong>Members</strong> (staff) see the Tasks tab too, but only the tasks assigned to them and the ones nobody is assigned to yet. On the Follow-ups tab they see the follow-ups assigned to them, the ones they created, and the unassigned ones.</li>
+          <li><strong>Members</strong> (staff) see the Tasks tab too, but only the tasks assigned to them, the ones nobody is assigned to yet, and the tasks of a seat they hold. On the Follow-ups tab they see the follow-ups assigned to them, the ones they created, and the unassigned ones.</li>
         </ul>
+        <p className="text-gray-600 mb-3">
+          The tab opens on <strong>My tasks</strong>: the tasks assigned to you, and the unassigned tasks of any seat you hold. <strong>All tasks</strong>, next to it, shows everything you may see; the cards count whichever you are on. If your login has no entry in the Staff directory, it opens on All tasks.
+        </p>
+        <p className="text-gray-600 mb-3">
+          Where your company uses seats (<strong>Settings &rsaquo; Seats</strong>), each task shows its seat. A task an AI agent works carries the agent&apos;s violet badge, and what the agent produced &mdash; a quote, a booking, a proposal waiting in Approvals &mdash; is listed on it as links. A task an agent finished says so. If Autoura runs the agent, <strong>Run now</strong> on the task starts it straight away and shows how the run ended; a task it handed back shows <strong>Needs a person</strong>. See <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI Agents</Link>.
+        </p>
         <p className="text-gray-600 mb-3">
           The Tasks tab is the to-do board. Three views, by the icons at the top right: <strong>Kanban</strong> (the default, columns To Do, In Progress and Done), <strong>Table</strong> and <strong>List</strong>.
         </p>
@@ -52,6 +58,7 @@ export default function TasksDeparturesPage() {
           <li><strong>Start</strong>, <strong>Complete</strong> and <strong>Reopen</strong> on a card; <strong>Mark Complete</strong> in the table; in List, click the status icon</li>
           <li><strong>Archive</strong> puts any task away; <strong>Archive Done</strong> archives every finished one at once. <strong>Show Archived</strong> shows them, and <strong>Unarchive</strong> brings one back.</li>
           <li><strong>Delete</strong> removes a task for good, after asking</li>
+          <li>Whoever takes over a seat is told once about the open tasks that came with it</li>
           <li>The person assigned is reminded the day before a task is due, and again while it is overdue (every three days), as your notification settings allow</li>
           <li>When a task someone else created is completed, they are told (their <strong>Task Completed</strong> setting decides how)</li>
         </ul>
@@ -62,7 +69,7 @@ export default function TasksDeparturesPage() {
           On an itinerary, the <strong>Tasks</strong> card (<strong>Generate tasks</strong> / <strong>Sync tasks</strong>) or <strong>&#8943; &rarr; Generate tasks</strong> turns the trip&apos;s services into one task per kind &mdash; Accommodation, Flights, Transportation, Guides, Airport services, Hotel services, Meals, Entrance tickets, Other services &mdash; each for the department that books it:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
-          <li>Each is due a set number of days before the trip (two weeks for hotels and flights, a week for transport and guides, fewer for the rest), and goes to the person you pick for each department</li>
+          <li>Each is due a set number of days before the trip (two weeks for hotels and flights, a week for transport and guides, fewer for the rest), and goes to the person you pick for each department. Where a department has a seat that gets its generated tasks, the dialog shows the seat and leaves the choice to it: its holder &mdash; a person or an AI agent &mdash; gets the tasks unless you pick someone else.</li>
           <li>The task holds a <strong>Checklist</strong>: day, date, city, service and supplier for each line, with a box to tick and the supplier&apos;s confirmation number. Its status follows the ticks.</li>
           <li><strong>Sync tasks</strong> after the trip changes: new lines are added, ticks and confirmation numbers are kept, and a line that left the trip is marked <em>&ldquo;No longer on the itinerary &mdash; cancel this booking&rdquo;</em> until you mark it <strong>Cancelled</strong></li>
           <li>Kinds with no department set up are skipped, and said so</li>

@@ -1,5 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
+  Palette,
+  Armchair,
   House,
   Webhook,
   Receipt,
@@ -16,7 +18,6 @@ import {
   Folder,
   Mountain,
   Package,
-  Bus,
   Plus,
   Globe,
   Truck,
@@ -33,6 +34,7 @@ import {
   Settings,
   Shield,
   Sparkles,
+  ShieldCheck,
   Hotel,
   Ship,
   BedDouble,
@@ -56,6 +58,7 @@ import {
   Blocks,
   Signpost,
   MapPinned,
+  Route,
   BookA,
   Library,
   PenLine,
@@ -145,7 +148,7 @@ export const RATE_GROUPS: RateGroup[] = [
   },
 ]
 
-export type NavBadge = 'email' | 'whatsapp' | 'leads'
+export type NavBadge = 'email' | 'whatsapp' | 'leads' | 'approvals'
 
 export interface NavItem {
   label: string
@@ -160,7 +163,15 @@ export interface NavItem {
   match?: string[]
   /** Extra words ⌘K matches on (old names, synonyms). */
   keywords?: string[]
+  /** Shown only when the company has this switched on (tenants.my_company_enabled). */
+  feature?: NavFeature
+  /** Hidden when the company has this switched on (it moved into that feature's group). */
+  hiddenWith?: NavFeature
 }
+
+/** Per-company switches that change the sidebar. */
+export type NavFeature = 'my_company'
+export type NavFeatures = Partial<Record<NavFeature, boolean>>
 
 /** A foldable group inside a section (the rate sheets). */
 export interface NavGroup {
@@ -210,7 +221,32 @@ export const MAIN_NAV: NavSection[] = [
         keywords: ['concierge', 'briefs'],
       },
       { label: 'Copilot', href: '/copilot', icon: Sparkles, roles: ALL, keywords: ['drafts', 'review'] },
+      {
+        label: 'Approvals', href: '/approvals', icon: ShieldCheck, roles: ALL, badge: 'approvals',
+        keywords: ['ai agents', 'proposals', 'approve'], hiddenWith: 'my_company',
+      },
       { label: 'Message templates', href: '/settings/message-templates', icon: MessageSquare, roles: ALL, keywords: ['templates'] },
+    ],
+  },
+  // My Company (docs/integrations/SEATS-AND-TASKS.md, stage C): who holds each
+  // kind of work and what the AI agents ask to do. Only where it is switched on;
+  // Approvals then moves here from Communicate.
+  {
+    key: 'my-company',
+    title: 'My Company',
+    items: [
+      {
+        label: 'Approvals', href: '/approvals', icon: ShieldCheck, roles: ALL, badge: 'approvals',
+        keywords: ['ai agents', 'proposals', 'approve'], feature: 'my_company',
+      },
+      {
+        label: 'Seats', href: '/settings/seats', icon: Armchair, roles: A, feature: 'my_company',
+        keywords: ['my company', 'seats', 'jobs', 'agents', 'tasks'],
+      },
+      {
+        label: 'AI agents', href: '/settings/agents', icon: Bot, roles: A, feature: 'my_company',
+        keywords: ['my company', 'agents', 'api', 'tokens'],
+      },
     ],
   },
   {
@@ -244,7 +280,6 @@ export const MAIN_NAV: NavSection[] = [
     items: [
       { label: 'Tours', href: '/tours/manage', icon: Mountain, roles: AM, keywords: ['tour manager'] },
       { label: 'Inventory', href: '/tours', icon: Package, roles: AM, keywords: ['tour inventory'] },
-      { label: 'Transport packages', href: '/b2b/pricing-rules', icon: Bus, roles: AM },
       { label: 'Extras', href: '/rates/extras', icon: Plus, roles: AM, keywords: ['add-ons'] },
       { label: 'Website', href: '/publish', icon: Globe, roles: ALL, keywords: ['publish', 'site'] },
     ],
@@ -361,8 +396,8 @@ export const SETTINGS_NAV: SettingsGroup[] = [
     ],
   },
   {
-    key: 'organization',
-    title: 'Organization',
+    key: 'company',
+    title: 'Company & brand',
     items: [
       {
         label: 'Company', href: '/settings/company', icon: Building, roles: A, adminOnly: true,
@@ -370,9 +405,21 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         description: 'Your company’s name, brand and contact details.',
       },
       {
-        label: 'Departments', href: '/settings/departments', icon: Network, roles: AM,
-        description: 'Group staff by the work they handle, and route generated tasks to them.',
+        label: 'Customer pages', href: '/settings/customer-page', icon: Palette, roles: A, adminOnly: true,
+        keywords: ['quote page', 'web page', 'website look', 'colours', 'fonts', 'branding', 'itinerary page'],
+        description: 'Make your quote and itinerary pages look like your website.',
       },
+      {
+        label: 'Billing & plan', href: '/settings/billing', icon: CreditCard, roles: A, adminOnly: true,
+        keywords: ['subscription', 'invoices', 'plan'],
+        description: 'Your plan, usage and invoices from Autoura.',
+      },
+    ],
+  },
+  {
+    key: 'team',
+    title: 'Team & My Company',
+    items: [
       {
         label: 'Team & roles', href: '/settings/team', icon: UserCog, roles: A, adminOnly: true,
         keywords: ['users', 'user management', 'invite', 'roles'],
@@ -386,22 +433,24 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         description: 'The people work is assigned to: office staff, guides and drivers, with or without a login.',
       },
       {
-        // Where the agency books suppliers from, and suppliers waiting to have
-        // their sign-in confirmed (operator, 2026-10-31: it was hard to find).
-        label: 'Supplier network', href: '/settings/supplier-network', icon: Network, roles: AM,
-        keywords: ['supplier sourcing', 'network suppliers', 'supplier sign-in'],
-        description: 'Where you book suppliers from, and suppliers waiting to have their sign-in confirmed.',
+        label: 'Departments', href: '/settings/departments', icon: Network, roles: AM,
+        description: 'Group staff by the work they handle, and route generated tasks to them.',
       },
       {
-        label: 'Billing & plan', href: '/settings/billing', icon: CreditCard, roles: A, adminOnly: true,
-        keywords: ['subscription', 'invoices', 'plan'],
-        description: 'Your plan, usage and invoices from Autoura.',
+        label: 'Seats', href: '/settings/seats', icon: Armchair, roles: A, adminOnly: true,
+        keywords: ['my company', 'seats', 'roles', 'jobs', 'agents', 'tasks'],
+        description: 'Name the jobs in each department and who holds them, a person or an AI agent. A seat gets its department’s generated tasks.',
+      },
+      {
+        label: 'AI agents', href: '/settings/agents', icon: Bot, roles: A, adminOnly: true,
+        keywords: ['agents', 'api', 'tokens', 'my company', 'integrations'],
+        description: 'Give your own AI agent a seat: it reads and, with your permission, adds leads, drafts replies and quotes, and moves bookings on. It never sends.',
       },
     ],
   },
   {
     key: 'pricing',
-    title: 'Pricing',
+    title: 'Pricing & suppliers',
     items: [
       {
         label: 'Pricing defaults', href: '/settings/pricing', icon: Calculator, roles: A, adminOnly: true,
@@ -418,11 +467,18 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         keywords: ['demand calendar', 'peak dates', 'seasons'],
         description: 'Your own peak dates, and the premium you charge on them.',
       },
+      {
+        // Where the agency books suppliers from, and suppliers waiting to have
+        // their sign-in confirmed (operator, 2026-10-31: it was hard to find).
+        label: 'Supplier network', href: '/settings/supplier-network', icon: Network, roles: AM,
+        keywords: ['supplier sourcing', 'network suppliers', 'supplier sign-in'],
+        description: 'Where you book suppliers from, and suppliers waiting to have their sign-in confirmed.',
+      },
     ],
   },
   {
     key: 'catalog',
-    title: 'Catalog',
+    title: 'Trip building',
     items: [
       {
         label: 'Destinations', href: '/settings/destinations', icon: Globe, roles: A, adminOnly: true,
@@ -439,6 +495,11 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         description: 'The parts of each city that change a transfer’s price, such as Luxor’s West Bank.',
       },
       {
+        label: 'Road times', href: '/settings/road-times', icon: Route, roles: A, adminOnly: true,
+        keywords: ['distance', 'driving time', 'km', 'hours', 'drive'],
+        description: 'How far and how long by road between cities, from map data or your own figures.',
+      },
+      {
         label: 'Attraction names', href: '/settings/attraction-names', icon: Signpost, roles: A, adminOnly: true,
         keywords: ['aliases'],
         description: 'Which entrance fee each way of naming a sight means.',
@@ -452,7 +513,7 @@ export const SETTINGS_NAV: SettingsGroup[] = [
   },
   {
     key: 'messaging',
-    title: 'Messaging',
+    title: 'Messaging & integrations',
     items: [
       {
         label: 'Message templates', href: '/settings/message-templates', icon: MessageSquare, roles: ALL,
@@ -468,16 +529,11 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         keywords: ['integrations', 'events', 'api', 'zapier'],
         description: 'Tell your own systems when a lead, quote, booking or payment changes.',
       },
-      {
-        label: 'AI agents', href: '/settings/agents', icon: Bot, roles: A, adminOnly: true,
-        keywords: ['agents', 'api', 'tokens', 'my company', 'integrations'],
-        description: 'Give your own AI agent a seat: a token that reads leads, quotes and bookings through the API.',
-      },
     ],
   },
   {
     key: 'content',
-    title: 'Content & AI',
+    title: 'AI & content',
     items: [
       {
         label: 'Content library', href: '/settings/content-library', icon: Library, roles: AM,
@@ -547,14 +603,22 @@ export function canSee(roles: PermissionRole[], role: PermissionRole): boolean {
   return roles.includes(role)
 }
 
+/** Shown for this company: its switches allow it. */
+export function featureAllows(item: Pick<NavItem, 'feature' | 'hiddenWith'>, features: NavFeatures): boolean {
+  if (item.feature && !features[item.feature]) return false
+  if (item.hiddenWith && features[item.hiddenWith]) return false
+  return true
+}
+
 /** The main sidebar for one role: hidden items dropped, empty sections dropped. */
-export function mainNavFor(role: PermissionRole): NavSection[] {
+export function mainNavFor(role: PermissionRole, features: NavFeatures = {}): NavSection[] {
+  const shown = (i: NavItem) => canSee(i.roles, role) && featureAllows(i, features)
   return MAIN_NAV
     .map(section => ({
       ...section,
-      items: section.items.filter(i => canSee(i.roles, role)),
+      items: section.items.filter(shown),
       groups: section.groups
-        ?.map(g => ({ ...g, items: g.items.filter(i => canSee(i.roles, role)) }))
+        ?.map(g => ({ ...g, items: g.items.filter(shown) }))
         .filter(g => g.items.length > 0),
     }))
     .filter(section => section.items.length > 0 || (section.groups?.length ?? 0) > 0)

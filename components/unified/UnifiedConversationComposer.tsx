@@ -380,6 +380,8 @@ function EmailCompose({
   // The accepted draft's RATES block, shown above the body; why the copilot wrote none.
   const [pricesUsed, setPricesUsed] = useState<string | null>(null)
   const [skipReason, setSkipReason] = useState<string | null>(null)
+  // Skipped by automatic pre-writing (shown on open) vs. after a click.
+  const [skipWasAuto, setSkipWasAuto] = useState(false)
 
   const [signatures, setSignatures] = useState<Signature[]>([])
   const [signatureId, setSignatureId] = useState<string | null>(null)
@@ -424,7 +426,7 @@ function EmailCompose({
           setPricesUsed(typeof data.approved.rates === 'string' ? data.approved.rates : null)
           return
         }
-        if (data?.success && data.skipped) setSkipReason(data.skip_reason || 'not a travel enquiry')
+        if (data?.success && data.skipped) { setSkipReason(data.skip_reason || 'not a travel enquiry'); setSkipWasAuto(true) }
         if (data?.success && data.drafts?.length > 0) {
           setDrafts(data.drafts)
           setLastParentId(data.drafts[0]?.id || null)
@@ -470,6 +472,7 @@ function EmailCompose({
         setLastParentId(data.drafts?.[0]?.id || null)
         setFromPregenerate(false)
         setSkipReason(data.skipped ? (data.skip_reason || 'not a travel enquiry') : null)
+        setSkipWasAuto(false)
       }
     } catch (e: any) {
       setPanelError(e?.message || 'Network error')
@@ -632,8 +635,8 @@ function EmailCompose({
           <input value={subject} onChange={(e) => setSubject(e.target.value)} className="flex-1 text-sm px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40" />
         </div>
 
-        {skipReason && drafts.length === 0 && (
-          <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">Copilot skipped: {skipReason}</div>
+        {skipReason && !skipWasAuto && drafts.length === 0 && (
+          <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">Copilot did not draft: {skipReason}</div>
         )}
         {pricesUsed !== null && <PricesUsed rates={pricesUsed} />}
         <EmailPolishBar html={bodyHtml} setHtml={setBodyHtml} conversationId={conversation.id} subject={subject} disabled={sending} />

@@ -13,7 +13,7 @@ import { VocabSelect, VocabLabel } from '@/components/vocabulary'
 import { useVocabulary } from '@/hooks/useVocabulary'
 import { needsDestination } from '@/lib/vocabulary'
 import { useDestinationCities } from '@/hooks/useDestinationCities'
-import { zoneLabel, zonesOfCity, type CityZone } from '@/lib/rates/city-zones'
+import { ANY_ZONE, ANY_ZONE_LABEL, zoneLabel, zonesOfCity, type CityZone } from '@/lib/rates/city-zones'
 import { useCurrency } from '@/hooks/useCurrency'
 import RateCurrencyField, { rateCurrencyPatch } from '@/app/components/RateCurrencyField'
 import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
@@ -1216,8 +1216,13 @@ export default function TransportationContent() {
                           {zonesOfCity(zones, formData.city).filter(z => !z.is_default).sort((a, b) => a.rank - b.rank).map(z => (
                             <option key={z.key} value={z.key}>{z.label}</option>
                           ))}
+                          <option value={ANY_ZONE}>{ANY_ZONE_LABEL} (same price from every area)</option>
                         </select>
-                        <p className="mt-1 text-xs text-gray-500">The area of {formData.city} whose hotels this price is for. Each area is its own card.</p>
+                        <p className="mt-1 text-xs text-gray-500">
+                          {formData.zone === ANY_ZONE
+                            ? `One price for hotels anywhere in ${formData.city}. A card for a particular area, if there is one, still wins for hotels there.`
+                            : `The area of ${formData.city} whose hotels this price is for. Each area is its own card, or choose ${ANY_ZONE_LABEL}.`}
+                        </p>
                       </div>
                     )}
                     <div>

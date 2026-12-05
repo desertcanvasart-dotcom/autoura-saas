@@ -5,6 +5,8 @@
 const { buildCsp } = require('./lib/security/csp.js')
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { navRedirects } = require('./lib/nav/redirects.js')
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { tokenLinkHeaderRules } = require('./lib/seo/token-links.js')
 
 const csp = buildCsp({
   dev: process.env.NODE_ENV !== 'production',
@@ -61,6 +63,15 @@ const nextConfig = {
         source: '/:path*',
         headers: securityHeaders,
       },
+      {
+        // Settings answers change the moment someone saves; a browser must
+        // never reuse an old copy (AI agents / Seats showed stale lists).
+        source: '/api/settings/:path*',
+        headers: [{ key: 'Cache-Control', value: 'no-store' }],
+      },
+      // Private links: noindex and no-referrer (lib/seo/token-links.js).
+      // Last, so their Referrer-Policy replaces the site-wide one.
+      ...tokenLinkHeaderRules(),
     ]
   },
 }

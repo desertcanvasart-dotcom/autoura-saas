@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { quoteTripName } from '@/lib/quotes/trip-name'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { partnerInTenant } from '@/lib/quotes/partner-in-tenant'
 import { calculatorPricingTable, pickEditable, rateSheetFromPaxTable } from '@/lib/quotes/calculator-pricing-table'
@@ -175,7 +176,7 @@ export async function POST(request: NextRequest) {
       .eq('tour_templates.tenant_id', authResult.tenant_id)
       .maybeSingle()
     const templateName = (variation?.tour_templates as { template_name?: string } | null | undefined)?.template_name
-    const tripName = [templateName, variation?.variation_name].filter(Boolean).join(' — ') || null
+    const tripName = quoteTripName(templateName, variation?.variation_name)
 
     // Calculate valid_until date
     const validUntil = new Date()

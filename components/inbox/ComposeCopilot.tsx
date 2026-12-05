@@ -41,6 +41,8 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [skipReason, setSkipReason] = useState<string | null>(null)
+  // Skipped by automatic pre-writing (shown on open) vs. after a click.
+  const [skipWasAuto, setSkipWasAuto] = useState(false)
   const [lastParentId, setLastParentId] = useState<string | null>(null)
 
   // Whatever is already waiting: pre-written drafts, or one approved in Copilot.
@@ -51,7 +53,7 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
       .then(data => {
         if (cancelled || !data?.success) return
         setConversationId(data.unified_conversation_id ?? null)
-        if (data.skipped) setSkipReason(data.skip_reason || 'not a travel enquiry')
+        if (data.skipped) { setSkipReason(data.skip_reason || 'not a travel enquiry'); setSkipWasAuto(true) }
         const waiting: Draft[] = data.drafts ?? []
         if (data.approved?.body) {
           waiting.unshift({
@@ -83,6 +85,7 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
       }
       setConversationId(data.unified_conversation_id ?? conversationId)
       setSkipReason(data.skipped ? (data.skip_reason || 'not a travel enquiry') : null)
+      setSkipWasAuto(false)
       setDrafts(data.drafts || [])
       setLastParentId(data.drafts?.[0]?.id ?? null)
     } catch (e) {
@@ -123,7 +126,9 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
         <div className="flex items-center gap-2 text-xs">
           <Sparkles className="h-3.5 w-3.5 text-primary-600" />
           <span className="font-medium text-gray-700">AI Copilot</span>
-          {skipReason && drafts.length === 0 && <span className="text-amber-700">· Copilot skipped: {skipReason}</span>}
+          {/* Automatic pre-writing passing on an email (a supplier, a notice) is
+              not an error: say nothing; Suggest Reply always writes one. */}
+          {skipReason && !skipWasAuto && drafts.length === 0 && <span className="text-amber-700">· Copilot did not draft: {skipReason}</span>}
         </div>
         <button
           type="button"

@@ -133,12 +133,12 @@ export async function saveRoute(tenantId: string, body: Record<string, any>, exi
   let zone: string | null = existing[0]?.zone ?? null
   const cityZones = await loadCityZones(admin, tenantId)
   if (body.zone !== undefined) {
-    const choice = resolveZoneChoice(cityZones, body.city, body.zone, { what: 'card' })
+    const choice = resolveZoneChoice(cityZones, body.city, body.zone, { what: 'card', allowAny: true })
     if (!choice.ok) return { status: 400, json: { success: false, error: choice.error } }
     zone = choice.zone
   } else if (zone) {
     // A kept area that is not one of the (possibly new) city's goes back to the default.
-    const kept = resolveZoneChoice(cityZones, body.city, zone, { what: 'card' })
+    const kept = resolveZoneChoice(cityZones, body.city, zone, { what: 'card', allowAny: true })
     zone = kept.ok ? kept.zone : null
   }
   // The sights a sightseeing card covers (migration 471): names on the

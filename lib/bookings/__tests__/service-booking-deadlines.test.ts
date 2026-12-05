@@ -113,7 +113,7 @@ describe('the job tells the office only', () => {
   })
 
   it('the office reminder is logged so the job does not nudge after it', () => {
-    expect(readFileSync('app/api/bookings/[id]/suppliers/[lineId]/request/route.ts', 'utf8')).toContain('kind: REMINDER_SENT')
+    expect(readFileSync('lib/bookings/supplier-request.ts', 'utf8')).toContain('kind: REMINDER_SENT')
   })
 
   it('the 5-minute cron calls it', () => {

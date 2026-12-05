@@ -59,6 +59,9 @@ export const PROPERTY_CSV_COLUMNS: readonly PropertyCsvColumn[] = [
   { header: 'Contact Name', field: 'contact_name', aliases: ['contact'], sample: '' },
   { header: 'Contact Phone', field: 'contact_phone', aliases: ['phone'], sample: '' },
   { header: 'Contact Email', field: 'contact_email', aliases: ['email'], sample: '' },
+  // Where it is (migration 495). Both or neither; empty both to take it off the map.
+  { header: 'Latitude', field: 'lat', aliases: ['lat'], sample: '' },
+  { header: 'Longitude', field: 'lng', aliases: ['lng', 'lon', 'long'], sample: '' },
   { header: 'Notes', field: 'notes', sample: '' },
   { header: 'Active', field: 'is_active', aliases: ['status'], sample: 'true' },
 ] as const
@@ -69,7 +72,7 @@ export const PROPERTY_CSV_HEADERS: readonly string[] = PROPERTY_CSV_COLUMNS.map(
 export const PROPERTY_EXPORT_SELECT: string = [
   'id', 'supplier_id', 'property_type', 'name', 'city', 'category',
   'accommodation_type', 'contact_name', 'contact_phone', 'contact_email',
-  'notes', 'is_active',
+  'notes', 'is_active', 'lat', 'lng',
 ].join(', ')
 
 /** The fields a row may write. `id` identifies, it is never written. */

@@ -43,6 +43,13 @@ export interface DraftInput {
   glossary: GlossaryEntry[]
   /** A reviewer's note on a rejected draft — the next draft's instruction. */
   instruction?: string | null
+  /** The task in place of the kind's default — the trip page asks for an
+   *  opening shaped by the trip's length (lib/trip-page/writing.ts). The
+   *  rule, the facts given and the post-check stay the same. */
+  task?: string | null
+  /** Offer no fact slots: the trip page shows its length itself, and a
+   *  slot placed as an adjective read "a 10 days adventure". */
+  noSlots?: boolean
 }
 
 export type EngineContent =
@@ -166,7 +173,7 @@ export function draftPrompt(input: DraftInput, slots: SlotKey[]): string {
       ? `The agency's own notes (use them; cite their ids):\n${input.sources.map(s => `[${s.id}] ${s.title}\n${s.text}`).join('\n\n')}`
       : '',
     input.instruction ? `The reviewer asked for this change: ${input.instruction}` : '',
-    `Task: ${TASKS[input.kind]}`,
+    `Task: ${input.task || TASKS[input.kind]}`,
   ]
   return parts.filter(Boolean).join('\n\n')
 }
@@ -245,7 +252,7 @@ export function segmentsOf(content: EngineContent): Segment[] {
 
 export async function draftNarrative(input: DraftInput, callModel: ModelCall): Promise<DraftResult> {
   if (!(input.language in SUPPORTED_LANGUAGES)) throw new Error(`the engine does not write "${input.language}" yet`)
-  const slots = input.kind === 'seo' ? [] : availableSlots(input.facts)
+  const slots = input.kind === 'seo' || input.noSlots ? [] : availableSlots(input.facts)
   const sourceIds = input.sources.map(s => s.id)
   const dayNumbers = input.facts.days.map(d => d.day)
   if (input.kind === 'days' && dayNumbers.length === 0) {

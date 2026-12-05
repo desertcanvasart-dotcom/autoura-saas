@@ -40,7 +40,8 @@ describe('catalogue', () => {
     const forbidden = /name|email|phone|whatsapp|body|message|note|cost|price|total|amount|address|passport/i
     for (const type of EVENT_TYPES) {
       const fields = Object.keys(EVENT_CATALOGUE[type].data.shape)
-      for (const f of fields) expect(forbidden.test(f), `${type}.${f}`).toBe(false)
+      // An id is never content: message_id names the message, it doesn't carry it.
+      for (const f of fields) expect(!f.endsWith('_id') && forbidden.test(f), `${type}.${f}`).toBe(false)
     }
   })
 
@@ -206,6 +207,46 @@ const claimed = (over: Partial<ClaimedDelivery> = {}): ClaimedDelivery => ({
   url: 'https://a.example.com/h', secret_ciphertext: '', previous_secret_ciphertext: null, previous_secret_expires_at: null, ...over,
 })
 
+describe('485 payloads', () => {
+  const now = () => new Date('2026-12-01T10:00:00Z')
+  const okSend = async (): Promise<DeliveryResult> => ({ ok: true, httpStatus: 200, error: null, durationMs: 5 })
+  const WA = '00000000-0000-4000-8000-0000000000aa'
+  const UNI = '00000000-0000-4000-8000-0000000000bb'
+  const LINE = '00000000-0000-4000-8000-0000000000cc'
+
+  it('a WhatsApp message names its inbox conversation and client, never its text', async () => {
+    const f = fakeStore([queued({ event_type: 'message.received', entity_table: 'whatsapp_messages', to_status: 'inbound' })], {
+      [`whatsapp_messages:${ENTITY}`]: { conversation_id: WA, message_text: 'Hello, my passport is X123' },
+      [`unified_conversations:${WA}`]: { id: UNI, client_id: OTHER },
+    }, [])
+    await runEventsCycle({ store: f.store, send: okSend, alertDisabled: async () => {}, now })
+    expect(f.fanned[0].payload.data).toEqual({ message_id: ENTITY, channel: 'whatsapp', direction: 'inbound', conversation_id: UNI, client_id: OTHER })
+    expect(JSON.stringify(f.fanned)).not.toContain('passport')
+  })
+
+  it("a WhatsApp message takes the thread's client when the inbox conversation has none yet", async () => {
+    const f = fakeStore([queued({ event_type: 'message.received', entity_table: 'whatsapp_messages', to_status: 'inbound' })], {
+      [`whatsapp_messages:${ENTITY}`]: { conversation_id: WA },
+      [`unified_conversations:${WA}`]: { id: UNI, client_id: null },
+      [`whatsapp_conversations:${WA}`]: { client_id: OTHER },
+    }, [])
+    await runEventsCycle({ store: f.store, send: okSend, alertDisabled: async () => {}, now })
+    expect(f.fanned[0].payload.data).toMatchObject({ conversation_id: UNI, client_id: OTHER })
+  })
+
+  it('a service line change says who moved it and how', async () => {
+    const f = fakeStore([queued({ event_type: 'supplier.replied', entity_table: 'service_booking_events', from_status: 'requested', to_status: 'accepted' })], {
+      [`service_booking_events:${ENTITY}`]: { service_booking_id: LINE, booking_id: OTHER, actor_kind: 'supplier', channel: 'link', note: 'Car is booked for Ahmed' },
+      [`booking_supplier_status:${LINE}`]: { supplier_id: OTHER },
+    }, [])
+    await runEventsCycle({ store: f.store, send: okSend, alertDisabled: async () => {}, now })
+    expect(f.fanned[0].payload.data).toEqual({
+      service_line_id: LINE, booking_id: OTHER, supplier_id: OTHER, from: 'requested', to: 'accepted', actor: 'supplier', channel: 'link',
+    })
+    expect(JSON.stringify(f.fanned)).not.toContain('Ahmed')
+  })
+})
+
 describe('worker cycle', () => {
   const now = () => new Date('2026-12-01T10:00:00Z')
   const okSend = async (): Promise<DeliveryResult> => ({ ok: true, httpStatus: 200, error: null, durationMs: 5 })
@@ -229,13 +270,18 @@ describe('worker cycle', () => {
     const rows = Object.fromEntries(all.map(q => [`${q.entity_table}:${q.entity_id}`, {
       client_id: OTHER, partner_id: OTHER, itinerary_id: OTHER, quote_id: OTHER, booking_id: OTHER, invoice_id: OTHER,
       client_source: 'email', payment_type: 'deposit', status: 'received',
+      // 485
+      conversation_id: OTHER, unified_conversation_id: OTHER, service_booking_id: OTHER, actor_kind: 'supplier', channel: 'link',
+      supplier_id: OTHER, booking_supplier_status_id: OTHER, category: 'transport', document_type: 'service_order',
+      // 490
+      assigned_agent_id: OTHER, seat_id: OTHER, department_id: OTHER, linked_type: 'itinerary', linked_id: OTHER, completed_by_agent_id: OTHER, task_id: OTHER,
     }]))
     const total = all.length
     const f = fakeStore(all, rows, [])
     const r = await runEventsCycle({ store: f.store, send: okSend, alertDisabled: async () => {}, now })
     expect({ setAside: f.setAside, errors: r.errors }).toEqual({ setAside: [], errors: [] })
     expect(r.built).toBe(total)
-    expect(total).toBe(18)
+    expect(total).toBe(35)
   })
 
   it('sets aside an unknown type or a type from the wrong table — never retried', async () => {

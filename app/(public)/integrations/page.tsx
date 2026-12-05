@@ -14,7 +14,9 @@ import {
   Zap,
   Shield,
   Menu,
-  X as XIcon
+  X as XIcon,
+  Bot,
+  Webhook as WebhookIcon
 } from 'lucide-react'
 
 // Animation hook for scroll reveal
@@ -106,6 +108,38 @@ const activeIntegrations = [
       "Custom email templates",
       "Quotes emailed with their PDF",
       "Conversation history per client"
+    ]
+  },
+  {
+    name: "Your own AI agent",
+    description: "Give your own AI agent a seat in your company. It works through the Autoura API with a token carrying only the permissions you choose: it reads leads, quotes, bookings and messages, and can add leads and notes, draft replies, move bookings on and record payments. A person sends every message, and every call is logged.",
+    icon: Bot,
+    color: "from-[#647C47] to-[#4f6338]",
+    bgColor: "bg-lime-50",
+    borderColor: "border-lime-200",
+    status: "Live",
+    features: [
+      "Two agents per company, free, outside your user seats",
+      "Ready-made permission sets: Customer Experience, Tour Operations, Finance (read)",
+      "Drafts wait in Copilot, marked with the agent's name",
+      "Never sends a message, never deletes anything",
+      "Retries are safe: nothing happens twice",
+      "Every call logged in the agent's Activity"
+    ]
+  },
+  {
+    name: "Webhooks",
+    description: "Tell your own systems the moment something happens in Autoura: a new lead, a quote sent or accepted, a booking confirmed, a payment recorded, a message in or out, a supplier's answer. Each event is a signed message to your address within seconds.",
+    icon: WebhookIcon,
+    color: "from-stone-600 to-stone-800",
+    bgColor: "bg-stone-100",
+    borderColor: "border-stone-300",
+    status: "Live",
+    features: [
+      "Leads, quotes, bookings, payments, messages, suppliers and expenses",
+      "Signed, so your system knows it came from Autoura",
+      "Failed deliveries retried for about two days",
+      "Test, pause, resend and rotate the secret yourself"
     ]
   }
 ]
@@ -251,7 +285,7 @@ export default function IntegrationsPage() {
             </h1>
 
             <p className="text-base sm:text-lg md:text-xl text-stone-600 max-w-2xl mx-auto leading-relaxed">
-              Connect Autoura with the tools your clients already use. From WhatsApp conversations to Gmail communications — everything flows into one unified system.
+              Connect Autoura with the tools your clients already use: WhatsApp and Gmail flow into one inbox. Your own AI agents and systems connect through the API and webhooks.
             </p>
           </div>
         </div>

@@ -318,7 +318,7 @@ const capabilityClusters = [
       'Partner profiles with custom pricing rules',
       'Rate sheets for groups of 1 to 10, vehicle sized to the group',
       'One-click B2B quote conversion from any itinerary',
-      'Transport packages by route, vehicle, and duration',
+      'Transport priced by pickup area, vehicle sized to the group',
     ],
     badge: 'Full partner portal',
   },

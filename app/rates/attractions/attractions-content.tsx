@@ -16,6 +16,8 @@ import { useDestinationCities } from '@/hooks/useDestinationCities'
 import RateCurrencyField, { rateCurrencyPatch } from '@/app/components/RateCurrencyField'
 import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
 import { averageRateInOneCurrency } from '@/lib/currency-totals'
+import { useMapSites, SiteMapCell, SitePinDialog } from '@/components/maps/SitePins'
+import { siteKey, type MapSite } from '@/lib/maps/sites'
 
 // ============================================
 // CONSTANTS
@@ -207,6 +209,10 @@ export default function AttractionsContent() {
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [showInactive, setShowInactive] = useState(false)
   const [showAddonsOnly, setShowAddonsOnly] = useState(false)  // NEW: Filter for add-ons
+  // Where each site is: the shared list (docs/integrations/LOCATIONS.md, stage B).
+  const { byKey: siteByKey, loaded: sitesLoaded, reload: reloadSites } = useMapSites()
+  const [missingOnly, setMissingOnly] = useState(false)
+  const [pinSite, setPinSite] = useState<MapSite | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [editingAttraction, setEditingAttraction] = useState<Attraction | null>(null)
   // Which currency this rate's amounts are entered in ('' = EUR default)
@@ -618,8 +624,9 @@ export default function AttractionsContent() {
     const matchesCategory = selectedCategory === 'all' || attraction.category === selectedCategory
     const matchesActive = showInactive || attraction.is_active
     const matchesAddon = !showAddonsOnly || attraction.is_addon  // NEW: Add-on filter
+    const matchesMap = !missingOnly || siteByKey.get(siteKey(attraction.attraction_name, attraction.city))?.lat == null
     
-    return matchesSearch && matchesCity && matchesCategory && matchesActive && matchesAddon
+    return matchesSearch && matchesCity && matchesCategory && matchesActive && matchesAddon && matchesMap
   })
 
   // Pagination calculations
@@ -733,12 +740,28 @@ export default function AttractionsContent() {
               <Sparkles className="w-3.5 h-3.5" />
               {showAddonsOnly ? 'All Types' : 'Add-ons Only'}
             </button>
+            <button
+              onClick={() => setMissingOnly(!missingOnly)}
+              className={`px-3 py-2 text-sm rounded-lg font-medium transition-colors ${
+                missingOnly
+                  ? 'bg-amber-100 border border-amber-400 text-amber-700'
+                  : 'bg-white border border-gray-300 text-gray-700'
+              }`}
+            >
+              {missingOnly ? 'All sites' : 'Not on map'}
+            </button>
           </div>
           
           <div className="mt-3 pt-3 border-t border-gray-200">
             <p className="text-xs text-gray-600">
               Showing <span className="font-bold text-gray-900">{filteredAttractions.length}</span> of {attractions.length} attractions
               {showAddonsOnly && <span className="ml-1 text-amber-600">(add-ons only)</span>}
+              {sitesLoaded && siteByKey.size > 0 && (() => {
+                const missing = [...siteByKey.values()].filter(s => s.lat === null).length
+                return missing > 0
+                  ? <span className="ml-2 text-amber-700">· {missing} of {siteByKey.size} sites not on the map</span>
+                  : <span className="ml-2 text-green-700">· every site is on the map</span>
+              })()}
             </p>
           </div>
         </div>
@@ -785,6 +808,7 @@ export default function AttractionsContent() {
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Supplier</th>
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Category</th>
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Map</th>
                   <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Rate</th>
                   <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">
                     <span className="flex items-center justify-center gap-1">
@@ -840,6 +864,9 @@ export default function AttractionsContent() {
                       <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium">
                         {attraction.city}
                       </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <SiteMapCell site={siteByKey.get(siteKey(attraction.attraction_name, attraction.city))} onOpen={setPinSite} />
                     </td>
                     <td className="px-4 py-3 text-right">
                       <span className="text-sm font-bold text-green-600">
@@ -911,7 +938,7 @@ export default function AttractionsContent() {
                 ))}
                 {paginatedAttractions.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-12 text-center text-gray-500">
+                    <td colSpan={10} className="px-4 py-12 text-center text-gray-500">
                       <div className="flex flex-col items-center gap-2">
                         <Ticket className="w-8 h-8 text-gray-400" />
                         <p className="text-sm font-medium">No attractions found</p>
@@ -1251,6 +1278,8 @@ export default function AttractionsContent() {
           </div>
         </div>
       )}
+
+      {pinSite && <SitePinDialog site={pinSite} onClose={() => setPinSite(null)} onSaved={() => void reloadSites()} />}
     </div>
   )
 }

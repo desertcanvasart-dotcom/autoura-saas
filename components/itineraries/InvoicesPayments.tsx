@@ -142,8 +142,27 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
   const save = async (inv: Invoice) => {
     const amount = Number(form.amount)
     if (!Number.isFinite(amount) || amount <= 0) { showToast('error', 'Enter the amount received'); return }
+    // A draft invoice takes no payment: offer to mark it sent first.
+    if (inv.status === 'draft') {
+      const ok = await confirm({
+        title: 'Mark it as sent first?',
+        message: `${inv.invoice_number} is still a draft. A payment can only be recorded on a sent invoice. Mark it as sent now and record ${money(inv.currency, amount)}?`,
+        confirmText: 'Mark sent and record',
+        cancelText: 'Cancel',
+      })
+      if (!ok) return
+    }
     setSaving(true)
     try {
+      if (inv.status === 'draft') {
+        const sent = await fetch(`/api/invoices/${inv.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'sent', sent_at: new Date().toISOString() }),
+        })
+        const d = await sent.json().catch(() => ({}))
+        if (!sent.ok) throw new Error(d.error || `Could not mark ${inv.invoice_number} sent`)
+      }
       const res = await fetch(`/api/invoices/${inv.id}/payments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

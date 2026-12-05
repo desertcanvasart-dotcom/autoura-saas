@@ -23,6 +23,8 @@ import GenerateDocumentsButton from '@/app/components/GenerateDocumentsButton'
 import PDFPreviewModal from '@/app/components/PDFPreviewModal'
 import ItineraryExpenses from '@/app/components/ItineraryExpenses'
 import TripTimeline from '@/app/components/TripTimeline'
+import ItineraryMap, { type MapTap } from '@/components/ItineraryMap'
+import type { MapCity } from '@/lib/maps/route'
 import TravellerChat from '@/app/components/TravellerChat'
 import { showToast } from '@/app/contexts/ToastContext'
 import ItineraryBookingAction from '@/components/ItineraryBookingAction'
@@ -35,7 +37,7 @@ import { overnightProperty, overnightLabel } from '@/lib/itineraries/overnight-p
 import { effectiveItineraryTotal, itineraryClientTotal, resolveItineraryMargin, type PricedService } from '@/lib/itinerary-client-total'
 import { roundToCurrency } from '@/lib/currency-totals'
 import { normalizeItineraryForView, normalizeDaysForView } from '@/lib/itineraries/view-normalize'
-import { serviceLabel, serviceTypeLabel, splitSystemNote } from '@/lib/itineraries/display'
+import { byServiceKind, serviceLabel, serviceTypeLabel, splitSystemNote } from '@/lib/itineraries/display'
 import { buildTripAttention } from '@/lib/itineraries/attention'
 import { COVERAGE_LABELS, dayResources, type CoverageAssignment, type CoverageType, type DayResource } from '@/lib/itineraries/coverage'
 import CoverageGrid from '@/components/itineraries/CoverageGrid'
@@ -43,6 +45,7 @@ import type { TripPnL } from '@/lib/trip-pnl'
 import { defaultTab, nextAction, tripSteps, type AttentionAction, type PrimaryKind, type TabKey } from '@/lib/itineraries/trip-stage'
 import HeaderMenu from '@/components/HeaderMenu'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { useRoadTimes } from '@/components/maps/useRoadTimes'
 
 interface Itinerary {
   id: string
@@ -134,6 +137,8 @@ export default function ViewItineraryPage() {
   
   const [itinerary, setItinerary] = useState<Itinerary | null>(null)
   const [days, setDays] = useState<DayWithServices[]>([])
+  // The company's own road times, for the PDF's "About 3h30 by road" lines.
+  const roadRows = useRoadTimes()
 
   // The itinerary's OWN margin, not a constant. This was hardcoded to 25 while
   // the very same file already read margin_percent when persisting total_cost
@@ -243,6 +248,29 @@ export default function ViewItineraryPage() {
       fetchItinerary()
       checkExistingInvoice()
     }
+  }, [params.id])
+
+  // Route map (docs/integrations/LOCATIONS.md, stage A): the catalogue's city
+  // positions, and the GPS points from guide and driver taps.
+  const [mapCities, setMapCities] = useState<MapCity[]>([])
+  const [mapTaps, setMapTaps] = useState<MapTap[]>([])
+  useEffect(() => {
+    if (!params.id) return
+    let live = true
+    fetch('/api/destination-catalog').then(r => r.json()).then(j => {
+      if (!live || !j?.success) return
+      setMapCities((j.data ?? []).flatMap((d: { all_cities?: MapCity[] }) => d.all_cities ?? []))
+    }).catch(() => {})
+    fetch(`/api/trip-events?itinerary_id=${encodeURIComponent(String(params.id))}`, { cache: 'no-store' }).then(r => r.json()).then(j => {
+      if (!live || !Array.isArray(j?.events)) return
+      setMapTaps((j.events as Array<{ event_kind: string; occurred_at: string; lat: number | null; lng: number | null; actor_name?: string | null }>)
+        .filter(e => typeof e.lat === 'number' && typeof e.lng === 'number')
+        .map(e => ({
+          lat: e.lat as number, lng: e.lng as number,
+          label: `${e.event_kind.replace(/_/g, ' ')}${e.actor_name ? ` · ${e.actor_name}` : ''} · ${new Date(e.occurred_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
+        })))
+    }).catch(() => {})
+    return () => { live = false }
   }, [params.id])
 
   useEffect(() => {
@@ -564,12 +592,15 @@ export default function ViewItineraryPage() {
 
   const [sharing, setSharing] = useState(false)
   const [shareUrl, setShareUrl] = useState<string | null>(null)
+  // 'trip' = the client's trip page (a quote made from this itinerary has
+  // one): copied as is, and never revoked from here — it is the quote's link.
+  const [shareKind, setShareKind] = useState<'trip' | 'share' | null>(null)
   // The link the trip already has, so the menu offers Copy and Revoke for it.
   useEffect(() => {
     if (!itinerary?.id) return
     fetch(`/api/itineraries/${itinerary.id}/share`)
       .then(r => r.json())
-      .then(d => { if (d?.success) setShareUrl(d.url ?? null) })
+      .then(d => { if (d?.success) { setShareUrl(d.url ?? null); setShareKind(d.url ? (d.kind === 'trip' ? 'trip' : 'share') : null) } })
       .catch(() => undefined)
   }, [itinerary?.id])
 
@@ -586,9 +617,13 @@ export default function ViewItineraryPage() {
         showToast('error', data.error || 'Could not create the share link')
         return
       }
+      const kind = data.kind === 'trip' ? 'trip' : 'share'
       setShareUrl(data.url)
+      setShareKind(kind)
       await navigator.clipboard.writeText(data.url)
-      showToast('success', 'Share link copied — send it to your client')
+      showToast('success', kind === 'trip'
+        ? 'Trip page link copied — the same page your client already has'
+        : 'Share link copied — send it to your client')
     } catch {
       showToast('error', 'Could not create the share link')
     } finally {
@@ -602,6 +637,7 @@ export default function ViewItineraryPage() {
     const data = await res.json()
     if (data.success) {
       setShareUrl(null)
+      setShareKind(null)
       showToast('success', 'Share link revoked — the old URL no longer works')
     } else {
       showToast('error', data.error || 'Could not revoke the link')
@@ -622,7 +658,7 @@ export default function ViewItineraryPage() {
       // Open a preview first; the modal exposes Download / Print / Email and a
       // breakdown toggle. The current breakdown choice is preserved.
       const { generateItineraryPDF } = await import('@/lib/pdf-generator')
-      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)) }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
+      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
       setPdfPreviewBlob(pdf.output('blob'))
       setShowPdfPreview(true)
     } catch (error) {
@@ -639,7 +675,7 @@ export default function ViewItineraryPage() {
     if (!itinerary || days.length === 0) return
     try {
       const { generateItineraryPDF } = await import('@/lib/pdf-generator')
-      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: show, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)) }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
+      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: show, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
       setPdfPreviewBlob(pdf.output('blob'))
     } catch (error) {
       console.error('Error regenerating PDF preview:', error)
@@ -704,7 +740,7 @@ export default function ViewItineraryPage() {
       const { generateItineraryPDF } = await import('@/lib/pdf-generator')
       // The breakdown choice the operator made for Download and Preview —
       // this always sent the breakdown, whatever they had chosen.
-      const pdf = generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)) }, {
+      const pdf = generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows }, {
         ...identityFromTenant(tenant),
         logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url),
       })
@@ -1014,15 +1050,16 @@ export default function ViewItineraryPage() {
                       {itinerary.tier.toUpperCase()}
                     </span>
                   )}
-                  {/* Linked records are links, not actions. */}
+                  {/* Linked records are links, not actions — coloured so they are
+                      found at a glance: the booking green, the invoice violet. */}
                   {booking && (
-                    <Link href={fromThisTrip(`/bookings/${booking.id}`)} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-gray-200 text-xs text-gray-700 hover:bg-gray-50">
-                      <BookOpen className="w-3 h-3" /> {booking.booking_number}
+                    <Link href={fromThisTrip(`/bookings/${booking.id}`)} title="Open the booking" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-300 bg-emerald-50 text-sm font-medium text-emerald-800 hover:bg-emerald-100 hover:border-emerald-400 transition-colors">
+                      <BookOpen className="w-3.5 h-3.5" /> Booking {booking.booking_number}
                     </Link>
                   )}
                   {existingInvoice && (
-                    <Link href={fromThisTrip(`/invoices/${existingInvoice.id}`)} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-gray-200 text-xs text-gray-700 hover:bg-gray-50">
-                      <Receipt className="w-3 h-3" /> {existingInvoice.invoice_number}
+                    <Link href={fromThisTrip(`/invoices/${existingInvoice.id}`)} title="Open the invoice" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-300 bg-violet-50 text-sm font-medium text-violet-800 hover:bg-violet-100 hover:border-violet-400 transition-colors">
+                      <Receipt className="w-3.5 h-3.5" /> Invoice {existingInvoice.invoice_number}
                     </Link>
                   )}
                 </p>
@@ -1035,8 +1072,10 @@ export default function ViewItineraryPage() {
                 icon={<Send className="w-4 h-4" />}
                 items={[
                   { label: 'Send quote', icon: <Send className="w-4 h-4" />, onSelect: () => setShowSendModal(true) },
-                  { label: sharing ? 'Sharing…' : shareUrl ? 'Copy share link' : 'Create share link', icon: <Share2 className="w-4 h-4" />, onSelect: handleShare, disabled: sharing, title: 'A client-facing link to this itinerary' },
-                  shareUrl ? { label: 'Revoke share link', danger: true, onSelect: handleRevokeShare } : null,
+                  shareKind === 'trip'
+                    ? { label: sharing ? 'Copying…' : 'Copy trip page link', icon: <Share2 className="w-4 h-4" />, onSelect: handleShare, disabled: sharing, title: 'The trip page your client already has from the quote' }
+                    : { label: sharing ? 'Sharing…' : shareUrl ? 'Copy share link' : 'Create share link', icon: <Share2 className="w-4 h-4" />, onSelect: handleShare, disabled: sharing, title: 'A client-facing link to this itinerary' },
+                  shareUrl && shareKind === 'share' ? { label: 'Revoke share link', danger: true, onSelect: handleRevokeShare } : null,
                 ]}
               />
               <HeaderMenu
@@ -1406,6 +1445,7 @@ export default function ViewItineraryPage() {
 
             {tab === 'itinerary' && (
               <div className="space-y-4">
+        <ItineraryMap days={days} cities={mapCities} taps={mapTaps} />
         {/* DAY CONTROLS */}
         <div className="flex flex-wrap justify-between items-center gap-2">
           <div>
@@ -1470,7 +1510,7 @@ export default function ViewItineraryPage() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                          {day.services.map((service) => {
+                          {byServiceKind(day.services).map((service) => {
                             const rate = service.property_rate_status
                             const stale = rate === 'not_on_file' || rate === 'switched_off'
                             return (

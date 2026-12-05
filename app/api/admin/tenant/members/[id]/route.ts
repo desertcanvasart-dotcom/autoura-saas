@@ -1,4 +1,4 @@
-import { checkRoleChange, checkActiveChange } from '@/lib/member-role'
+import { checkRoleChange } from '@/lib/member-role'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { logActivity } from '@/lib/billing-middleware'
@@ -164,91 +164,30 @@ export async function DELETE(
     }
     const { id } = await params
 
-    // Check if user has admin access
-    const { data: currentMember } = await supabase
+    // The membership being removed, then the shared step
+    // (lib/members/remove-member.ts), which Settings › Team uses too.
+    const { data: targetMember } = await supabase
       .from('tenant_members')
-      .select('role')
-      .eq('tenant_id', tenant_id)
-      .eq('user_id', user.id)
-      .single()
-
-    if (!currentMember || !['owner', 'admin'].includes(currentMember.role)) {
-      return NextResponse.json({
-        success: false,
-        error: 'Only owners and admins can remove team members'
-      }, { status: 403 })
-    }
-
-    // Get the member being removed
-    const { data: targetMember, error: fetchError } = await supabase
-      .from('tenant_members')
-      .select('*')
+      .select('user_id, role')
       .eq('id', id)
       .eq('tenant_id', tenant_id)
-      .single()
-
-    if (fetchError || !targetMember) {
-      return NextResponse.json({
-        success: false,
-        error: 'Team member not found'
-      }, { status: 404 })
+      .maybeSingle()
+    if (!targetMember) {
+      return NextResponse.json({ success: false, error: 'Team member not found' }, { status: 404 })
     }
-
-    // Only an owner removes an owner, and nobody removes themselves here.
-    const removal = checkActiveChange({
+    const { removeMember } = await import('@/lib/members/remove-member')
+    const { createAdminClient } = await import('@/lib/supabase-server')
+    type MemberDb = import('@/lib/members/remove-member').MemberDb
+    const result = await removeMember({
+      db: supabase as unknown as MemberDb,
+      admin: createAdminClient() as unknown as MemberDb,
+      tenantId: tenant_id!,
       callerId: user.id,
-      callerRole: currentMember.role,
-      targetId: (targetMember as { user_id: string }).user_id,
-      targetRole: (targetMember as { role?: string | null }).role,
+      callerRole: authResult.role,
+      targetUserId: (targetMember as { user_id: string }).user_id,
     })
-    if (!removal.ok) {
-      return NextResponse.json({ success: false, error: removal.error }, { status: removal.status })
-    }
-
-    // Prevent removing the last owner
-    if ((targetMember as any).role === 'owner') {
-      const { count } = await supabase
-        .from('tenant_members')
-        .select('id', { count: 'exact', head: true })
-        .eq('tenant_id', tenant_id)
-        .eq('role', 'owner')
-
-      if (count && count <= 1) {
-        return NextResponse.json({
-          success: false,
-          error: 'Cannot remove the last owner. Assign another owner first.'
-        }, { status: 400 })
-      }
-    }
-
-    // Prevent users from removing themselves
-    if ((targetMember as any).user_id === user.id) {
-      return NextResponse.json({
-        success: false,
-        error: 'You cannot remove yourself. Ask another admin to remove you.'
-      }, { status: 400 })
-    }
-
-    // Delete the member
-    const { error: deleteError } = await supabase
-      .from('tenant_members')
-      .delete()
-      .eq('id', id)
-
-    if (deleteError) throw deleteError
-
-    // Their mailbox in this company goes with them: revoked at Google and
-    // forgotten. Left behind, a removed person's live Gmail grant stayed in
-    // the database. Best-effort — the removal itself already happened.
-    try {
-      const { revokeAndForgetMailbox } = await import('@/lib/gmail-revoke')
-      const removedUser = (targetMember as { user_id?: string }).user_id
-      if (removedUser) {
-        const r = await revokeAndForgetMailbox(removedUser, tenant_id)
-        if (r.error) console.error('Member removed, but their Gmail connection was not cleared:', r.error)
-      }
-    } catch (err) {
-      console.error('Member removed, but their Gmail connection was not cleared:', err)
+    if (!result.ok) {
+      return NextResponse.json({ success: false, error: result.error }, { status: result.status })
     }
 
     // Log activity

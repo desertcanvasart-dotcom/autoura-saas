@@ -41,7 +41,7 @@ export function vehicleForPax(tiers: RateOption[], pax: number): RateOption {
 }
 
 /** Each route once, at the vehicle that seats `pax`. Options that are not
- *  tiered (a cruise transport package) pass through. Order is kept. */
+ *  tiered pass through. Order is kept. */
 export function onePerRoute(options: RateOption[], pax: number): RateOption[] {
   const groups = new Map<string, RateOption[]>()
   for (const o of options) {
@@ -120,8 +120,47 @@ export function filterOptions(
   for (const [field, value] of Object.entries(filter.facets) as [FacetField, string | undefined][]) {
     if (value) pool = pool.filter(o => facetValues(o, field).includes(value))
   }
-  if (q) pool = pool.filter(o => `${o.name} ${o.details ?? ''} ${optionCities(o).join(' ')}`.toLowerCase().includes(q))
+  if (q) pool = pool.filter(o => searchMatches(`${o.name} ${o.details ?? ''} ${optionCities(o).join(' ')}`, q))
   return pool
+}
+
+const words = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+
+/** One letter added, dropped or changed ("sarah"/"sara", "philea"/"philae" is two: no). */
+function oneEdit(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false
+  let i = 0, j = 0, edits = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue }
+    if (++edits > 1) return false
+    if (a.length > b.length) i++
+    else if (b.length > a.length) j++
+    else { i++; j++ }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1
+}
+
+/**
+ * Does a search find this option? The exact text as before, or every word of
+ * the search in its words: the start of one ("sar" → "SARA"), or one letter
+ * off for words of four letters or more ("Sarah" → "M/S A SARA" — the ship
+ * the grid could not find, 2026-12-05). A slip is never in the first letter:
+ * "Sarah" is not FARAH (operator, 2026-12-05). Punctuation and accents are
+ * ignored ("m/s" = "ms", "Mövenpick" = "movenpick").
+ */
+export function searchMatches(text: string, query: string): boolean {
+  const lower = text.toLowerCase()
+  const q = query.trim().toLowerCase()
+  if (!q || lower.includes(q)) return true
+  const have = words(text)
+  const want = words(query)
+  if (want.length === 0) return false
+  const joined = have.join('')
+  return want.every(w =>
+    have.some(h => h.startsWith(w) || (w.length >= 4 && h.length >= 3 && h[0] === w[0] && oneEdit(w, h))) ||
+    // "ms" for "M/S", "kom ombo" typed as "komombo"
+    (w.length >= 2 && joined.includes(w)))
 }
 
 /** Every picked transport re-picked for `pax`: a tiered route's selection

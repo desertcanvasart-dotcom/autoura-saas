@@ -13,7 +13,7 @@ import { sellingPrice, marginFromMarkup, markupForMargin, pct, SEASON_FORMULA } 
 
 // Settings › Pricing defaults: the company's cost mode, service tier and
 // markup for every new quote and itinerary (migration 456), and whether the
-// public price leaves flights out (migration 482). The layout gives
+// public price leaves flights out (migration 502). The layout gives
 // the page its title and description; one sticky bar saves.
 
 interface Defaults {

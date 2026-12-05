@@ -10,6 +10,8 @@ import { overnightProperty, overnightLabel } from '@/lib/itineraries/overnight-p
 import { formatDateOnly } from '@/lib/date-utils'
 import { identityFooterLine, brandColorRgb, tint, type CompanyIdentity } from './company-identity'
 import { effectiveItineraryTotal, serviceClientPrice, type PricedService } from '@/lib/itinerary-client-total'
+import { dayDrives, documentDriveLine, ticketLine } from '@/lib/maps/day-drives'
+import type { RoadTimeRow } from '@/lib/maps/road-times'
 
 // ============================================
 // TYPES
@@ -36,6 +38,10 @@ interface DayWithServices {
   title: string
   description: string
   overnight_city: string
+  /** How the day moves, for its road line (lib/maps/day-drives). */
+  intercity?: string | null
+  transport_type?: string | null
+  is_cruise_day?: boolean | null
   services?: Service[]
 }
 
@@ -71,6 +77,10 @@ interface PDFOptions {
   showServiceDetails?: boolean    // show individual service lines
   /** Noto Sans JP for non-Latin text (lib/pdf/jspdf-font); omitted = Helvetica. */
   font?: JsPdfFont | null
+  /** The company's own road times (migration 497) for the days' "About 3h30
+   *  by road from Luxor" line (lib/maps/day-drives); the shared figures apply
+   *  without them. */
+  roadTimes?: RoadTimeRow[]
 }
 
 const DEFAULT_OPTIONS: PDFOptions = {
@@ -403,6 +413,14 @@ export function generateItineraryPDF(
       }
     }
 
+    // "About 3h30 by road from Luxor" under the days that drive.
+    const roadLines = new Map<number, string>()
+    const driveDays = days.map(d => ({ ...d, ticket: (d.services ?? []).some(sv => ticketLine(sv.service_type)) }))
+    for (const drive of dayDrives(driveDays, opts.roadTimes ?? [])) {
+      const line = documentDriveLine(drive)
+      if (line) roadLines.set(drive.day_number, line)
+    }
+
     days.forEach((day, index) => {
       if (yPos > pageHeight - 60) {
         doc.addPage()
@@ -427,6 +445,15 @@ export function generateItineraryPDF(
       doc.text(formatShortDate(day.date), pageWidth - margin - 3, yPos + 3, { align: 'right' })
 
       yPos += 12
+
+      const roadLine = roadLines.get(day.day_number)
+      if (roadLine) {
+        doc.setFontSize(8)
+        doc.setFont('helvetica', 'italic')
+        doc.setTextColor(110, 110, 110)
+        doc.text(roadLine, margin + 5, yPos)
+        yPos += 5
+      }
 
       // Description
       if (day.description) {

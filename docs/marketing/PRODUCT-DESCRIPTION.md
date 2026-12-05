@@ -166,6 +166,21 @@ tour manager. Time-poor, margin-sensitive, WhatsApp-native.
 - True multi-tenant SaaS with row-level security isolation per tenant
 - Roles (admin/manager/agent/viewer) enforced at the route level
 - In-app support chat to the platform team; onboarding wizard
+- Your own AI agents (Settings › AI agents): two per company, free, outside
+  user seats. Each has a token carrying only the permissions the admin ticks.
+  It reads leads, clients, quotes, bookings, payments, tours and sell prices,
+  trip P&L and payables, and WhatsApp/email conversations through /api/v1.
+  With write permissions it creates leads, adds notes, edits client contact
+  details, prices tours into draft quotes (your rates and margin, never its
+  own), closes quotes, moves service lines on and records payments. Its
+  reply drafts wait in Copilot with a "Drafted by <agent>" badge. An agent
+  never sends a message or deletes anything. The database refuses an agent's
+  change unless the web service checked its permission first. Every change
+  carries an idempotency key, so retries never act twice. Every call is
+  logged in the agent's Activity.
+- Webhooks (Settings › Webhooks): signed events within seconds (leads, quotes,
+  bookings, payments, shared trip opened), ids and status only, retried for
+  about two days, with test, pause, resend and secret rotation
 - Global Egypt catalog (seeded attractions/entrance fees) that tenants can
   opt into — new operators start with a working product database
 
@@ -233,6 +248,9 @@ objections:
 - **Language**: staff UI is English; client documents in French/Spanish are a
   planned phase (per-tenant single language model), not live.
 - **Accounting integrations** (QuickBooks/Xero) not yet built.
+- **AI agents** can price a tour and save a draft quote, but cannot assign a
+  guide or vehicle, and they never send quotes or messages themselves. They are switched on per company
+  by the Autoura team.
 - **Egypt-first catalog**: the global seeded content is Egypt; other
   destinations work but start from an empty rate database.
 - **No native mobile app** — responsive web.

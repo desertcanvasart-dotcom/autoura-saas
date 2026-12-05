@@ -62,9 +62,17 @@ type Db = {
 }
 
 /** The tables a builder may read, and nothing else (defence in depth). */
-const READABLE_TABLES = new Set([
+export const READABLE_TABLES: ReadonlySet<string> = new Set([
   'clients', 'b2c_quotes', 'b2b_quotes', 'bookings', 'payments', 'booking_payments', 'invoice_payments', 'invoices', 'itinerary_shares',
+  // 485
+  'whatsapp_messages', 'email_messages', 'unified_conversations', 'whatsapp_conversations', 'service_booking_events',
+  'booking_supplier_status', 'expenses', 'supplier_documents',
+  // 488
+  'action_intents',
+  // 490
+  'tasks',
 ])
+const ROW_KEYS = new Set(['id', 'whatsapp_conversation_id'])
 
 /** Supabase (service role) implementation. Every call checks its error. */
 export function supabaseEventsStore(db: Db): EventsStore {
@@ -77,11 +85,12 @@ export function supabaseEventsStore(db: Db): EventsStore {
       check('claiming events to build', error)
       return (data ?? []) as QueuedEvent[]
     },
-    async read(table, id, columns) {
+    async read(table, id, columns, key = 'id') {
       if (!READABLE_TABLES.has(table)) throw new Error(`events may not read ${table}`)
-      const { data, error } = await db.from(table).select(columns.join(', ')).eq('id', id).maybeSingle()
+      if (!ROW_KEYS.has(key)) throw new Error(`events may not look ${table} up by ${key}`)
+      const { data, error } = await db.from(table).select(columns.join(', ')).eq(key, id).limit(1)
       check(`reading ${table}`, error)
-      return (data ?? null) as Record<string, unknown> | null
+      return ((data as Record<string, unknown>[] | null)?.[0] ?? null)
     },
     async fanOut(eventId, payload, schemaVersion) {
       const { data, error } = await db.rpc('events_fan_out', { p_event_id: eventId, p_payload: payload, p_schema_version: schemaVersion })

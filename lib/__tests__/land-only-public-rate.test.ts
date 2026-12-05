@@ -1,5 +1,5 @@
 // A land-only public price: flights out, everything on the ground in
-// (Travel2Egypt, 2026-12-01 — migration 482).
+// (Travel2Egypt, 2026-12-01 — migration 502).
 //
 // "Flights are never in a website price", but a tour that flies keeps its
 // flight in the programme: operations book it, and its airport assistance at

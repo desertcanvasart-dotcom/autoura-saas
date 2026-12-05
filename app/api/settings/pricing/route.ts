@@ -7,7 +7,7 @@ import { roleDenied } from '@/lib/api-role-gate'
 // ============================================
 // Cost calculation mode, default service tier and markup on supplier cost,
 // used for every new quote and itinerary (each can still override them), and
-// whether the public rate leaves flights out (migration 482).
+// whether the public rate leaves flights out (migration 502).
 // Everyone who works reads them; only owners and admins change them.
 
 const MAX_MARKUP = 200 // the Quote Builder's own clamp (calculator.ts)
