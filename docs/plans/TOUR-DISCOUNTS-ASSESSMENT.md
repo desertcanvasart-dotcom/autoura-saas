@@ -1,6 +1,6 @@
 # Discounts, flash sales and coupon codes on selected tours: assessment and plan
 
-Status: **PARKED** — plan agreed in outline, no work started, no urgency (owner, 2026-12-03). Floor and stacking decided 2026-12-05; only §0.2 open.
+Status: **PARKED** — plan agreed in outline, no work started, no urgency (owner, 2026-12-03). All open questions answered 2026-12-05.
 Scope: discounts or flash sales on particular tours, plus coupon codes, for the **website (B2C) only**.
 
 ## Owner decisions (2026-12-03)
@@ -12,7 +12,7 @@ Scope: discounts or flash sales on particular tours, plus coupon codes, for the 
 | 3 | Windows | **Both**: a sale (booking) window, and a travel-date window. |
 | 4 | Margin floor | **No fixed floor (owner, 2026-12-05).** The discount is set freely per promotion; it varies by season and by kind (package or day tour). See §0.1. |
 | 5 | After the sale ends | **The sale price does not hold.** A quote made after `ends_at` is at the regular price. |
-| 6 | Honest "was" price | **Open — explained in §0.2**, needs a yes/no. |
+| 6 | Honest "was" price | **Fair — the system enforces it** (owner, 2026-12-05). See §0.2. |
 | 7 | B2B partners | **Not affected.** Website / direct B2C clients only. Partner prices and B2B quotes never see a promotion or a code. |
 | 8 | Seasonal premium | **No stacking: the sale does not apply on peak-season dates** (owner, 2026-12-05). The client pays the peak price. |
 | 9 | Countdown, approver, tiers/languages | Not discussed; defaults in §6 apply unless the owner says otherwise. |
@@ -24,9 +24,12 @@ The owner sets each promotion's discount to whatever fits; it will differ by sea
 - the one hard stop proposed is **below cost** (a negative margin): the preview flags it in red and the promotion cannot be approved for that tour. To be confirmed when Stage 1 starts.
 - Promotions can be filtered by tour kind (package / day tour) when picking tours, so one promotion can cover "all day tours in Luxor" quickly.
 
-### 0.2 Open: the honest "was" price, in plain words
-When the site shows **"was €100, now €80"**, the €100 must be a price the tour really sold at before the sale. It must not be a price raised a few days earlier so the discount looks bigger. EU consumer-protection rules treat an inflated "was" price as misleading, and Google can drop the strike-through price from search results.
-What the system would do: **refuse to start a sale on a tour whose public price changed in the 30 days before**, or show as "was" the lowest price of those 30 days. The owner only needs to say **yes (enforce it)** or **no (trust the manager)**.
+### 0.2 Decided: the "was" price is always a real price (2026-12-05)
+The owner chose the fair rule, enforced by the system. When the site shows **"was €100, now €80"**, the €100 must be a price the tour really sold at, not one raised just before the sale to make the discount look bigger (misleading under EU consumer rules; Google can also drop the strike-through).
+- The "was" price is the tour's **approved public rate**, and that rate must have been live for the **30 days** before the sale starts.
+- If the tour's public price changed in those 30 days, the promotion cannot be approved for that tour; the preview says why and from what date it can.
+- A price *lowered* in those 30 days is fine: the "was" shown is the lowest price of the 30 days, never higher.
+- Needs a record of when each public rate was approved and replaced (the approvals already carry `approvedAt`; Stage 1 keeps the history).
 
 ### 0.3 Decided: no stacking on peak dates (2026-12-05)
 On a departure date inside a peak season the sale **does not apply**; the client pays the peak price. A travel-date window should therefore normally avoid peak seasons; the preview warns when it overlaps one. Between a sale and a coupon the same rule holds: **never both**; the client gets the better of the two. (Travel2Egypt has no seasonal premiums set today.)
@@ -137,7 +140,7 @@ Total: roughly **9–12 working days**, in four stages. Each stage ships on its 
 1. **Migration `tour_promotions`** (tenant-scoped, RLS like every pricing table — white-label rule):
    `id, tenant_id, name, kind ('percent'|'fixed'), value, currency (for fixed), starts_at, ends_at, travel_from, travel_to (nullable), tiers text[] (null = all), languages text[] (null = all), code text (null = a public sale; set = a coupon, Stage 4), status ('draft'|'scheduled'|'live'|'ended'|'cancelled'), created_by, approved_by, approved_at, created_at`, plus `tour_promotion_templates (promotion_id, template_id)`.
    Constraints: `ends_at > starts_at`; percent in (0, 100); fixed > 0; one **public** promotion per tour at a time (no overlapping windows on the same template).
-2. **Settings → Promotions** page: list, create, edit while draft/scheduled, cancel early. Pick tours from the published tours. A **preview** shows, per tour and language, the approved public bands next to the sale bands, with the margin left per band and any band below cost marked (§0.1). Creating checks (if §0.2 is yes) the 30-day price history.
+2. **Settings → Promotions** page: list, create, edit while draft/scheduled, cancel early. Pick tours from the published tours. A **preview** shows, per tour and language, the approved public bands next to the sale bands, with the margin left per band and any band below cost marked (§0.1). Creating checks the 30-day price history (§0.2).
 3. **Approval:** a promotion becomes `scheduled` only when an owner/manager approves it, through the approval queue (migs 487/488) — the same people who approve public rates.
 4. **Engine** (`calculateAutoPricing`): after the seasonal step, find the promotion that is live **now** (sale window) and covers the **travel date** (travel window, if set), the tier and the guide language, and is **B2C** (skip when the call carries a partner / B2B context). Apply the no-stacking rule (§0.3). Apply percent or fixed to the selling price and to each `paxPricingTable` row; never below cost (§0.1). Return `promotion { id, name, kind, value, discount, capped }`.
 5. **Quotes:** migration adding `promotion_id, promotion_name, promotion_kind, promotion_value, promotion_discount, coupon_code` to `b2c_quotes` (shape of migration 416); `valid_until` capped at `ends_at`. The quote, its PDF and the share page show the line. Pricing Grid shows it on B2C saves only.
@@ -173,4 +176,4 @@ Total: roughly **9–12 working days**, in four stages. Each stage ships on its 
 - **Rounding:** sale prices to the whole unit, as T2E prices are today.
 
 ## 7. Before starting
-Answer §0.2 (yes/no). Then Stage 1 can start from this file.
+Nothing open. Stage 1 can start from this file when the owner chooses.
