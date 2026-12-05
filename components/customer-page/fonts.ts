@@ -13,11 +13,16 @@ import {
 import type { CustomerFontKey, CustomerLook } from '@/lib/customer-page/look'
 
 // next/font reads these options at build time, so each call spells them out.
-const cormorant = Cormorant_Garamond({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, weight: ['400', '500', '600'], style: ['normal', 'italic'], variable: '--cpf-cormorant' })
-// Variable font, every weight: a weight list with 300 breaks the Turbopack build.
+// Every face that has a variable version is loaded as one, with no weight
+// list: a weight list can make Turbopack fail the build ("next/font/google
+// queries have exactly one entry"), depending on the font files Google
+// serves at that moment. Source Serif 4 failed that way (384dde0f), then
+// Newsreader on the 2026-12-05 deploy of a build GitHub had just passed.
+// Only Poppins and DM Serif Display have no variable version.
+const cormorant = Cormorant_Garamond({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, style: ['normal', 'italic'], variable: '--cpf-cormorant' })
 const sourceSerif = Source_Serif_4({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--cpf-source-serif' })
-const newsreader = Newsreader({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, weight: ['300', '400', '500'], style: ['normal', 'italic'], variable: '--cpf-newsreader' })
-const dmSans = DM_Sans({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, weight: ['400', '500', '600'], variable: '--cpf-dm-sans' })
+const newsreader = Newsreader({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, style: ['normal', 'italic'], variable: '--cpf-newsreader' })
+const dmSans = DM_Sans({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--cpf-dm-sans' })
 const inter = Inter({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--cpf-inter' })
 const playfair = Playfair_Display({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--cpf-playfair' })
 const sourceSans = Source_Sans_3({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--cpf-source-sans' })
