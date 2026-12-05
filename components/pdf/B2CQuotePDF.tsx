@@ -5,6 +5,7 @@ import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/render
 import { QUOTE_PDF_FONT } from '@/lib/pdf/quote-fonts'
 import { formatMoney } from '@/lib/currency-totals'
 import { formatDateOnly } from '@/lib/date-utils'
+import type { PdfStory } from '@/lib/trip-page/pdf-story'
 
 // Styles take the agency's brand colour (Settings → Organization); they were
 // a fixed blue (B2C) / purple (B2B) whatever the agency's colours.
@@ -155,11 +156,29 @@ const makeStyles = ({ main, light }: { main: string; light: string }) => StyleSh
     borderTop: '1 solid #e5e7eb',
     paddingTop: 10,
   },
+  storyText: {
+    fontSize: 10,
+    color: '#374151',
+    lineHeight: 1.5,
+    marginBottom: 6,
+  },
+  storyDay: {
+    marginTop: 6,
+    marginBottom: 2,
+  },
+  storyDayTitle: {
+    fontSize: 10,
+    fontWeight: 'bold',
+    color: main,
+    marginBottom: 3,
+  },
 })
 
 interface B2CQuotePDFProps {
   /** The agency (Settings → Organization), logo as a data: URL. */
   company?: CompanyIdentity
+  /** The trip page's approved story, still true to the trip (lib/trip-page/pdf-story). None: no section. */
+  story?: PdfStory | null
   quote: {
     quote_number: string
     num_travelers: number
@@ -189,7 +208,7 @@ interface B2CQuotePDFProps {
   }
 }
 
-const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' } }) => {
+const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }, story = null }) => {
   const styles = makeStyles(quotePalette(company))
   // The categories the price covers, by name only.
   const includedLabels = Object.entries(quote.cost_breakdown || {})
@@ -269,6 +288,26 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
               <Text style={styles.label}>Service Level:</Text>
               <Text style={styles.value}>{quote.tier.charAt(0).toUpperCase() + quote.tier.slice(1)}</Text>
             </View>
+          </View>
+        )}
+
+        {/* Your journey: the approved story (stage E), as on the trip page. */}
+        {story && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Your Journey</Text>
+            {(story.opening ?? []).map((p, i) => (
+              <Text key={`o${i}`} style={styles.storyText}>{p}</Text>
+            ))}
+            {story.days.map(d => (
+              <View key={d.dayNumber} style={styles.storyDay} wrap={d.paragraphs.join(' ').length > 900}>
+                <Text style={styles.storyDayTitle}>
+                  Day {d.dayNumber}{d.date ? ` · ${day(d.date)}` : ''} — {d.title}
+                </Text>
+                {d.paragraphs.map((p, i) => (
+                  <Text key={i} style={styles.storyText}>{p}</Text>
+                ))}
+              </View>
+            ))}
           </View>
         )}
 
