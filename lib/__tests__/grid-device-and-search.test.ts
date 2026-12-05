@@ -43,6 +43,12 @@ describe('the option search (M/S A SARA could not be found as "Sarah")', () => {
   it('still says no to a different ship', () => {
     for (const q of ['Farah', 'Crown', 'Sarah Crown']) expect(searchMatches(ship, q), q).toBe(false)
   })
+  it('the first letter is never the slip: "Sarah" does not list FARAH', () => {
+    const farah = 'FARAH (4N, standard) Luxor → Aswan | deluxe | standard | per person/night'
+    expect(searchMatches(farah, 'Sarah')).toBe(false)
+    expect(searchMatches(farah, 'farah')).toBe(true)
+    expect(searchMatches(farah, 'Farh')).toBe(true)
+  })
   it('plain text search still works', () => {
     expect(searchMatches(ship, 'aswan → luxor')).toBe(true)
     expect(searchMatches(ship, '3n')).toBe(true)
