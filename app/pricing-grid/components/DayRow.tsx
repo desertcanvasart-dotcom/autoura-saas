@@ -66,6 +66,9 @@ export interface LibraryGap { dayNumber: number; kind: string; name: string }
 /** Services offered "Apply to all days" — a daily item, not a one-off. */
 const APPLY_TO_ALL_SLOTS = new Set(['water'])
 
+/** Where a Nile cruise stops: its day offers these towns' sites when it names none. */
+const NILE_STOPS = new Set(['luxor', 'esna', 'edfu', 'kom ombo', 'aswan'])
+
 export default function DayRow({ day, allDays, config, rates, onToggleExpand, onUpdateSlot, onUpdateDay, onRemoveDay, onApplyToAllDays, blocks, onApplyBlock, blockNote, onDismissBlockNote, onSaveAsBlock, onRewriteDescription, rewriting, writtenFrom, drive }: DayRowProps) {
   const calc: DayCalc = calculateDay(day, config)
   const cv = (n: number) => convertAmount(n, config.exchangeRate)
@@ -156,8 +159,12 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
     }
 
     if (slotId === 'entrance_fees') {
-      if (isCruiseDay || !city) return []
-      return allOptions.filter(o => o.city?.toLowerCase().trim() === city)
+      // A cruise stops at temples: its day offers the sites where it is
+      // (Edfu, Kom Ombo…), or every Nile stop when the day names no town.
+      // These were hidden on every cruise day (operator, 2026-12-05).
+      const here = city ? allOptions.filter(o => o.city?.toLowerCase().trim() === city) : []
+      if (here.length > 0 || !isCruiseDay) return here
+      return allOptions.filter(o => NILE_STOPS.has(o.city?.toLowerCase().trim() ?? ''))
     }
 
     // Meals: filter by city, hide on cruise days (meals included on board)
@@ -311,9 +318,18 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
     return allOptions
   }
 
-  const getAllOptions = (slotId: string) => getSlotOptions(slotId)
+  // The cruise search looks in every tier, the trip's own first: a ship of
+  // another tier could not be found at all (M/S A SARA, Budget — 2026-12-05).
+  const getAllOptions = (slotId: string) =>
+    slotId === 'cruise' ? [...getSlotOptions(slotId), ...(rates.cruise_other_tiers ?? [])] : getSlotOptions(slotId)
+
+  // The cruise picked on this day, when its rate already includes the
+  // sightseeing: entrance fees added here would be charged twice.
+  const cruisePick = getSlotValue('cruise').selectedItems[0]
+  const cruiseCoversSites = !!cruisePick && [...(rates.cruise ?? []), ...(rates.cruise_other_tiers ?? [])].some(o => o.id === cruisePick.rateId && o.sightseeing_included === true)
 
   const renderSlot = (def: SlotDefinition) => (
+    <div key={def.slotId}>
     <SlotRow
       key={def.slotId}
       definition={def}
@@ -327,6 +343,12 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
         ? () => onApplyToAllDays(def.slotId, getSlotValue(def.slotId))
         : undefined}
     />
+    {def.slotId === 'entrance_fees' && cruiseCoversSites && (
+      <p className="px-3 pb-2 text-xs text-amber-700">
+        {cruisePick?.name} includes sightseeing: its entrance fees are in the cruise price. Add a site here only if the cruise doesn&apos;t cover it.
+      </p>
+    )}
+    </div>
   )
 
   return (

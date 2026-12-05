@@ -51,6 +51,11 @@ export interface GridConfig {
   // Linked itinerary (set after save or load)
   itineraryId: string | null
   itineraryCode: string | null
+  /** The server's updated_at for that trip when this browser last loaded or
+   *  saved it: a newer save elsewhere is opened instead (lib/device-draft). */
+  serverUpdatedAt?: string | null
+  /** The signed-in user this browser draft belongs to (lib/device-draft). */
+  ownerId?: string | null
   // B2B partner (when clientType === 'b2b')
   partnerId: string | null
   partnerName: string
@@ -230,6 +235,10 @@ export interface RateOption {
   city?: string
   category?: string
   details?: string  // e.g., "4★", "Standard cabin", "Aswan → Luxor"
+  /** Cruises: the rate already includes the sightseeing (entrance fees). */
+  sightseeing_included?: boolean
+  /** Cruises: the trip's own tier first; other tiers are offered after it. */
+  tier?: string
   /** Guides: the language, in the agency's word (a dropdown filter). */
   language?: string
   /** Guides: every city one price covers (migration 463); empty = any city. */
@@ -289,6 +298,8 @@ export interface AllRates {
   meals: RateOption[]
   water: RateOption[]
   cruise: RateOption[]
+  /** Cruises of the other tiers: found by the cruise search, listed after the trip's own. */
+  cruise_other_tiers?: RateOption[]
 }
 
 // --- Calculation Results ---
