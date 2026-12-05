@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { tripPageClosesAt, tripPageOpen, quoteLinkOpens, openTripLinkToken } from '@/lib/trip-page/one-link'
+import { tripPageClosesAt, tripPageOpen, quoteLinkOpens, openTripLinkToken, quoteBooking } from '@/lib/trip-page/one-link'
 import { ensureQuoteLink } from '@/lib/quotes/quote-link'
 
 // One link from quote to the end of the trip (docs/plans/TRIP-PAGE.md stage C
@@ -137,5 +137,32 @@ describe('the link without the price (migration 501)', () => {
   it('is never the trip page the old links send customers to', async () => {
     const bare = link({ id: 'l2', hide_price: true, expires_at: '2027-12-01T00:00:00Z' })
     expect(await openTripLinkToken(fakeDb({ quote_links: [bare] }).db, 't1', 'q1', now)).toBeNull()
+  })
+})
+
+describe('a booking made straight from the itinerary (no quote_id)', () => {
+  const quote = { id: 'q1', tenant_id: 't1', itinerary_id: 'it1' }
+  const loose = (over: Record<string, unknown> = {}) => booking({ quote_id: null, itinerary_id: 'it1', ...over })
+
+  it('counts as the quote\'s booking: the link keeps opening as the trip page', async () => {
+    const { db } = fakeDb({ bookings: [loose()], b2c_quotes: [quote] })
+    expect(await quoteBooking(db, 't1', 'q1')).toMatchObject({ id: 'b1' })
+    expect(await quoteLinkOpens(db, link(), now)).toBe(true)
+  })
+
+  it('a booking tied to another quote of the same itinerary never does', async () => {
+    const { db } = fakeDb({ bookings: [booking({ quote_id: 'q2', itinerary_id: 'it1' })], b2c_quotes: [quote] })
+    expect(await quoteBooking(db, 't1', 'q1')).toBeNull()
+  })
+
+  it('a booking tied to the quote wins over an unlinked one', async () => {
+    const { db } = fakeDb({ bookings: [loose({ id: 'b-loose', created_at: '2027-03-01T00:00:00Z' }), booking({ id: 'b-direct' })], b2c_quotes: [quote] })
+    expect(await quoteBooking(db, 't1', 'q1')).toMatchObject({ id: 'b-direct' })
+  })
+
+  it('another company\'s booking, a cancelled one, or a quote with no itinerary: none', async () => {
+    expect(await quoteBooking(fakeDb({ bookings: [loose({ tenant_id: 't2' })], b2c_quotes: [quote] }).db, 't1', 'q1')).toBeNull()
+    expect(await quoteBooking(fakeDb({ bookings: [loose({ status: 'cancelled' })], b2c_quotes: [quote] }).db, 't1', 'q1')).toBeNull()
+    expect(await quoteBooking(fakeDb({ bookings: [loose()], b2c_quotes: [{ ...quote, itinerary_id: null }] }).db, 't1', 'q1')).toBeNull()
   })
 })
