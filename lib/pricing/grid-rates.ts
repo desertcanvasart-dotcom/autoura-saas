@@ -146,14 +146,6 @@ export async function loadGridRates(
   }
   const waterRate = waterRow ? toNum(waterRow.cost_per_person_per_day) : DEFAULT_WATER_PER_PERSON_PER_DAY
 
-  // First stored period's guide bed rate (B-item 3); 0 in a period means
-  // "no concession entered" (the sanitizer stores blanks as 0) → null.
-  const firstPeriodGuideRate = (seasons: unknown, entity: 'accommodation' | 'cruise'): number | null => {
-    const first = parseSeasons(seasons, entity)?.[0]
-    const rate = first?.rates.guide_rate_eur
-    return typeof rate === 'number' && rate > 0 ? rate : null
-  }
-
   // Map to RateOption format per slot. Transport tiering is built by
   // groupVehicleRowsToTiers() at module scope (see below).
   const rates = {
@@ -349,13 +341,14 @@ export async function loadGridRates(
       }
     ],
 
-    cruise: (cruiseRates || []).filter((r: any) => (r.tier || 'standard') === tier).map(cruiseOption),
-    cruise_other_tiers: (cruiseRates || []).filter((r: any) => (r.tier || 'standard') !== tier).map(cruiseOption),
+    cruise: (cruiseRates || []).filter((r: { tier?: string | null }) => (r.tier || 'standard') === tier).map(cruiseOption),
+    cruise_other_tiers: (cruiseRates || []).filter((r: { tier?: string | null }) => (r.tier || 'standard') !== tier).map(cruiseOption),
   }
   return rates
 }
 
-/** The first stored period's guide cabin rate; 0 means none entered (as firstPeriodGuideRate). */
+/** The first stored period's guide cabin rate (B-item 3); 0 in a period means
+ *  "no concession entered" (the sanitizer stores blanks as 0) → null. */
 function firstCruiseGuideRate(seasons: unknown): number | null {
   const rate = parseSeasons(seasons, 'cruise')?.[0]?.rates.guide_rate_eur
   return typeof rate === 'number' && rate > 0 ? rate : null
