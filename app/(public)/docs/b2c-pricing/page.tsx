@@ -44,7 +44,7 @@ export default function B2CPricingPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Hotels</strong> &mdash; At the trip&apos;s tier, priced from the rate period that covers the start date</li>
           <li><strong>Nile Cruises</strong> &mdash; At the trip&apos;s tier, per person per night, by cabin</li>
-          <li><strong>Transportation</strong> &mdash; By route and vehicle; cruise transport packages are offered on cruise days</li>
+          <li><strong>Transportation</strong> &mdash; By route, vehicle and pickup area; on a cruise, the Luxor and Aswan days take a day tour, and Edfu, Kom Ombo and Esna need none (the ship docks at the temple)</li>
           <li><strong>Tour Guides</strong> &mdash; By language and type of guide</li>
           <li><strong>Attractions</strong> &mdash; one entrance price per attraction, whatever the passport</li>
           <li><strong>Meals</strong>, <strong>Activities</strong>, <strong>Flights</strong>, <strong>Airport</strong> and <strong>Hotel Services</strong>, and <strong>Tipping</strong> (by who the tip is for)</li>

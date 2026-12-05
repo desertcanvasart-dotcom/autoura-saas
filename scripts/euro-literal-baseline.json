@@ -3,7 +3,6 @@
   "app/api/pricing-grid/parse/route.ts": 17,
   "app/api/tours/browse/route.ts": 3,
   "app/b2b/calculator/[id]/page.tsx": 21,
-  "app/b2b/pricing-rules/page.tsx": 11,
   "app/calendar/page.tsx": 1,
   "app/clients/new/page.tsx": 1,
   "app/clients/page.tsx": 2,
