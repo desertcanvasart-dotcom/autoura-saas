@@ -46,8 +46,8 @@ export async function PUT(request: NextRequest) {
     const where = issue?.path?.length ? issue.path.join('.') : 'look'
     return NextResponse.json({ success: false, error: `${where}: ${issue?.message ?? 'not valid'}` }, { status: 400 })
   }
-  // The trip address (pageHost) is not a Settings field: it is set when the
-  // domain is connected (lib/customer-page/hosts.ts). Saving the look keeps it.
+  // The trip address (pageHost) has its own save, which checks the address
+  // first (./address/route.ts). Saving the look keeps it.
   const admin = createAdminClient()
   const { data: current } = await admin.from('tenants').select('customer_page').eq('id', auth.tenant_id!).maybeSingle()
   const pageHost = ((current as { customer_page?: Record<string, unknown> | null } | null)?.customer_page ?? {}).pageHost

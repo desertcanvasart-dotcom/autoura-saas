@@ -12,9 +12,10 @@
 // the middleware, which has no database, knows where to send the rest:
 // trips.travel2egypt.org → https://travel2egypt.org/.
 //
-// The company's address is stored in tenants.customer_page.pageHost, set
-// when the domain is connected (not in Settings: it needs the DNS record
-// and the Railway domain first). Links sent to its customers use it.
+// The company's address is stored in tenants.customer_page.pageHost. An
+// admin sets it in Settings → Customer pages once the domain is connected
+// (DNS record + Railway domain); saving checks it reaches this app
+// (lib/customer-page/address-check.ts). Links sent to its customers use it.
 //
 // Pure and edge-safe: the middleware, the pages and the tests share it.
 

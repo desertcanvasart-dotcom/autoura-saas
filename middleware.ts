@@ -40,6 +40,9 @@ export const SELF_AUTH_API_PREFIXES = [
   // Quote web page endpoints (498): view, accept, decline, PDF — the live
   // quote_links token in the path IS the auth. The routes 404 anything else.
   '/api/q/',
+  // Trip address check: answers with the host it was reached on, nothing
+  // else. Settings opens it on a company's trip address before saving it.
+  '/api/q/host-check',
   // Customer portal endpoints (C1a): the portal token in the path IS the
   // auth (isValidPortalToken + unrevoked/unexpired booking_portal_links row;
   // mutating routes additionally demand the verified-gate cookie).
