@@ -7,6 +7,7 @@ import { isValidQuoteToken, quotePageState } from '@/lib/quotes/quote-link'
 import { loadQuoteLink } from '@/lib/quotes/quote-page-data'
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
+import { loadPdfStory } from '@/lib/trip-page/pdf-story'
 
 /**
  * GET /api/q/[token]/pdf — "Download PDF" on the quote page: the same PDF the
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   const company = await loadDocumentIdentity(link.tenant_id)
-  const bytes = (await renderToBuffer(createElement(B2CQuotePDF, { quote, company } as never) as never)) as Buffer
+  const bytes = (await renderToBuffer(createElement(B2CQuotePDF, { quote, company, story: await loadPdfStory(admin, link.tenant_id, quote as Record<string, unknown>) } as never) as never)) as Buffer
   const name = String((quote as { quote_number?: unknown }).quote_number ?? 'quote').replace(/[^\w.-]+/g, '-')
   return new NextResponse(new Uint8Array(bytes), {
     headers: {
