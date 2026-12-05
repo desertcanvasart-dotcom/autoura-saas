@@ -25,6 +25,11 @@ import { freshQuotePdf } from '@/lib/quotes/fresh-quote-pdf'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { resolveSender } from '@/lib/tenant-email-domain'
 import { quoteCompleteness, describeGaps } from '@/lib/pricing/quote-completeness'
+import { ensureQuoteLink, priceFingerprint, quotePageUrl } from '@/lib/quotes/quote-link'
+import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
+import { quoteBooking } from '@/lib/trip-page/one-link'
+import { includesPage, includesPdf, type SendParts } from '@/lib/quotes/send-parts'
+import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
 import B2BQuotePDF from '@/components/pdf/B2BQuotePDF'
 import B2CQuoteEmail from '@/components/emails/B2CQuoteEmail'
@@ -40,6 +45,13 @@ export interface SendQuoteInput {
   to?: string | null
   /** The person said they mean to send a quote with unpriced services. */
   allowIncomplete: boolean
+  /** What goes: the web page, the PDF, or both (lib/quotes/send-parts). Left
+   *  out means the PDF alone, as every send did before the quote page. */
+  parts?: SendParts
+  /** The app's address, for the quote page link (/q/…). */
+  appBase?: string
+  /** Who is sending (recorded on the link). */
+  sentBy?: string | null
 }
 
 export interface SendQuoteResult {
@@ -134,14 +146,59 @@ function priceGates(quote: QuoteRow, type: QuoteType, allowIncomplete: boolean):
 }
 
 /** A draft becomes sent (lib/quotes/quote-sent-update). A failure here doesn't undo a send that went. */
-async function markSent(db: SupabaseClient, tenantId: string, type: QuoteType, id: string, status: string, via: 'email' | 'whatsapp') {
-  const updateData = quoteSentUpdate(type, status, via)
+async function markSent(
+  db: SupabaseClient, tenantId: string, type: QuoteType, id: string, status: string, via: 'email' | 'whatsapp',
+  parts: SendParts, lastChoices: unknown,
+) {
+  const base = quoteSentUpdate(type, status, via)
+  // B2C: what went, and the choice the Send dialog starts on next time for
+  // this channel (migration 498). B2B has neither column.
+  const updateData: Record<string, unknown> | null = type === 'b2c'
+    ? {
+        ...(base ?? {}),
+        sent_parts: parts,
+        send_parts: { ...(lastChoices && typeof lastChoices === 'object' ? lastChoices as Record<string, unknown> : {}), [via]: parts },
+      }
+    : base
   if (!updateData) return
   const { error } = await db.from(type === 'b2c' ? 'b2c_quotes' : 'b2b_quotes').update(updateData).eq('id', id).eq('tenant_id', tenantId)
   if (error) console.error('Quote update error:', error)
 }
 
-/** Email the quote with its PDF, from the company's sender. */
+/** What this send carries, checked: the web page is for B2C quotes only
+ *  (owner decision 1), and needs the app's address for its link. */
+function partsFor(input: SendQuoteInput): { parts: SendParts } | SendQuoteResult {
+  const parts = input.parts ?? 'pdf'
+  if (includesPage(parts) && input.type !== 'b2c') {
+    return answer(400, { success: false, error: 'The quote web page is for client quotes only. Send the PDF.' })
+  }
+  if (includesPage(parts) && !(input.appBase || process.env.NEXT_PUBLIC_APP_URL)) {
+    return answer(500, { success: false, error: 'The app address is not configured, so the quote page link cannot be made.' })
+  }
+  return { parts }
+}
+
+/** A new link to the quote's page for this send; the one before stops working. Once booked, the same link (the trip's page). */
+async function pageLink(db: SupabaseClient, input: SendQuoteInput, quote: QuoteRow): Promise<{ url: string } | SendQuoteResult> {
+  const made = await ensureQuoteLink(db, {
+    tenantId: input.tenantId,
+    quoteId: input.id,
+    fingerprint: priceFingerprint(quote),
+    validUntil: quote.valid_until ?? null,
+    createdBy: input.sentBy ?? null,
+    fresh: true,
+    booked: !!(await quoteBooking(db, input.tenantId, input.id)),
+  })
+  if (!made.ok) {
+    console.error('Quote page link error:', made.error)
+    return answer(500, { success: false, error: 'The quote page link could not be made. Try again, or send the PDF.' })
+  }
+  // The company's trip address when it has one (lib/customer-page/hosts.ts).
+  const base = await customerLinkBaseFor(db, input.tenantId, (input.appBase || process.env.NEXT_PUBLIC_APP_URL)!)
+  return { url: quotePageUrl(base, made.link.token) }
+}
+
+/** Email the quote — its page, its PDF or both — from the company's sender. */
 export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
   const { tenantId, type, id } = input
   const loaded = await loadQuote(db, tenantId, type, id)
@@ -153,6 +210,9 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
 
   const gate = priceGates(quote, type, input.allowIncomplete)
   if (gate) return gate
+  const chosen = partsFor(input)
+  if ('json' in chosen) return chosen
+  const { parts } = chosen
 
   // Who it is from: the tenant (Settings → Organization). The email said
   // "AUTOURA" and "Egypt", listed the platform's own email and phone, and
@@ -172,15 +232,26 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
   // A calculator quote has no itinerary: its own trip_name (the tour).
   const tripName = quote.itineraries?.trip_name || quote.trip_name || 'Your tour'
 
-  const identity = await loadDocumentIdentity(tenantId)
-  const pdfDoc = type === 'b2c'
-    ? createElement(B2CQuotePDF, { quote, company: identity })
-    : createElement(B2BQuotePDF, { quote, company: identity })
-  const pdfBuffer = await renderToBuffer(pdfDoc as any) as Buffer
+  // The PDF only when it goes: a page-only send renders nothing up front.
+  let pdfBuffer: Buffer | null = null
+  if (includesPdf(parts)) {
+    const identity = await loadDocumentIdentity(tenantId)
+    const pdfDoc = type === 'b2c'
+      ? createElement(B2CQuotePDF, { quote, company: identity })
+      : createElement(B2BQuotePDF, { quote, company: identity })
+    pdfBuffer = await renderToBuffer(pdfDoc as any) as Buffer
+  }
 
-  // No "view online" link: /quotes/… is the staff page, and every client and
-  // partner who clicked it landed on /login. The quote is the attached PDF.
-  const viewQuoteUrl = undefined
+  // The quote's own web page (/q/…), never the staff page /quotes/…, which
+  // sent every client who clicked it to /login.
+  let viewQuoteUrl: string | undefined
+  let accentColor: string | undefined
+  if (includesPage(parts)) {
+    const link = await pageLink(db, input, quote)
+    if ('json' in link) return link
+    viewQuoteUrl = link.url
+    accentColor = (await loadCustomerLook(db, tenantId)).palette.primary
+  }
   const emailHtml = type === 'b2c'
     ? await render(createElement(B2CQuoteEmail, {
         clientName: recipientName,
@@ -196,6 +267,8 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
         validUntil: quote.valid_until,
         clientNotes: quote.client_notes,
         viewQuoteUrl,
+        pdfAttached: !!pdfBuffer,
+        accentColor,
         company,
       }))
     : await render(createElement(B2BQuoteEmail, {
@@ -234,18 +307,18 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
     to: toEmail,
     subject: emailSubject,
     html: emailHtml,
-    attachments: [{ filename: `${quote.quote_number}.pdf`, content: pdfBuffer }],
+    ...(pdfBuffer ? { attachments: [{ filename: `${quote.quote_number}.pdf`, content: pdfBuffer }] } : {}),
   })
   if (emailError) {
     console.error('Email sending error:', emailError)
     throw new Error(`Failed to send email: ${emailError.message}`)
   }
 
-  await markSent(db, tenantId, type, id, quote.status, 'email')
-  return answer(200, { success: true, message: 'Quote sent successfully', email: toEmail, emailId: emailData?.id })
+  await markSent(db, tenantId, type, id, quote.status, 'email', parts, quote.send_parts)
+  return answer(200, { success: true, message: 'Quote sent successfully', email: toEmail, emailId: emailData?.id, parts, pageUrl: viewQuoteUrl ?? null })
 }
 
-/** WhatsApp the quote, with a fresh PDF, from the company's number. */
+/** WhatsApp the quote — its page, a fresh PDF or both — from the company's number. */
 export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
   const { tenantId, type, id } = input
   const loaded = await loadQuote(db, tenantId, type, id)
@@ -257,13 +330,28 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
 
   const gate = priceGates(quote, type, input.allowIncomplete)
   if (gate) return gate
+  const chosen = partsFor(input)
+  if ('json' in chosen) return chosen
+  const { parts } = chosen
 
-  // A fresh PDF for every send (lib/quotes/fresh-quote-pdf): it reused
-  // quote.pdf_url, which expired after 7 days or showed old prices.
-  const fresh = await freshQuotePdf(db, { type, quote, tenantId })
-  if (!fresh.ok) {
-    console.error('Error uploading PDF:', fresh.error)
-    return answer(500, { success: false, error: 'Failed to generate PDF for WhatsApp' })
+  // A fresh PDF for every send that carries one (lib/quotes/fresh-quote-pdf):
+  // it reused quote.pdf_url, which expired after 7 days or showed old prices.
+  let mediaUrl: string | undefined
+  if (includesPdf(parts)) {
+    const fresh = await freshQuotePdf(db, { type, quote, tenantId })
+    if (!fresh.ok) {
+      console.error('Error uploading PDF:', fresh.error)
+      return answer(500, { success: false, error: 'Failed to generate PDF for WhatsApp' })
+    }
+    mediaUrl = fresh.url
+  }
+  // The page link goes in the text. Alone (no media), WhatsApp draws its
+  // preview card from the page's Open Graph tags.
+  let pageUrl: string | null = null
+  if (includesPage(parts)) {
+    const link = await pageLink(db, input, quote)
+    if ('json' in link) return link
+    pageUrl = link.url
   }
 
   // The tenant's own name and email (Settings → Organization) — the email
@@ -297,9 +385,12 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
       `🏆 *Service Level:* ${quote.tier.charAt(0).toUpperCase() + quote.tier.slice(1)}\n\n` +
       `💰 *TOTAL PRICE: ${formatMoney(quote.selling_price, quote.currency)}*\n` +
       `💵 *Per Person: ${formatMoney(quote.price_per_person, quote.currency)}*\n\n` +
-      // What is included is in the attached quote — not a fixed list that
+      // What is included is in the quote itself — not a fixed list that
       // promised a guide, entrance fees and meals whatever was quoted.
-      `📄 *Your detailed quote with what is included is attached as a PDF.*\n\n` +
+      (pageUrl ? `✨ *See your trip online:*\n${pageUrl}\n\n` : '') +
+      (mediaUrl
+        ? `📄 *Your detailed quote with what is included is attached as a PDF.*\n\n`
+        : `📄 *Your day-by-day itinerary and what is included are on your quote page.*\n\n`) +
       (quote.valid_until ? `⏰ *This quote is valid until:* ${day(quote.valid_until)}\n\n` : '') +
       (quote.client_notes ? `📝 *Special Notes:* ${quote.client_notes}\n\n` : '') +
       `💳 *Ready to Book?*\n` +
@@ -337,17 +428,19 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
     tenantId,
     to: toPhone,
     body: message,
-    mediaUrl: fresh.url,
+    ...(mediaUrl ? { mediaUrl } : {}),
   })
   if (!result.success) return answer(500, { success: false, error: result.error || 'Failed to send WhatsApp message' })
 
-  await markSent(db, tenantId, type, id, quote.status, 'whatsapp')
+  await markSent(db, tenantId, type, id, quote.status, 'whatsapp', parts, quote.send_parts)
   return answer(200, {
     success: true,
     message: 'Quote sent successfully via WhatsApp',
     phone: toPhone,
     messageId: result.messageId,
     warning: result.warning,
+    parts,
+    pageUrl,
   })
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

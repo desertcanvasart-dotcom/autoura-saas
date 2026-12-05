@@ -60,11 +60,11 @@ export default function AiAgentsPage() {
             <tbody className="text-gray-700">
               <tr className="border-b border-gray-100">
                 <td className={`${td} font-medium whitespace-nowrap`}>Customer Experience</td>
-                <td className={td}>Follows leads, quotes and conversations; adds leads and notes; drafts replies for a person to send. Sees selling prices, never costs.</td>
+                <td className={td}>Follows leads, quotes and conversations; adds leads and notes; drafts replies for a person to send; works the tasks given to it. Sees selling prices, never costs.</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className={`${td} font-medium whitespace-nowrap`}>Tour Operations</td>
-                <td className={td}>Follows bookings and moves their service lines on &mdash; requested, accepted, done &mdash; as an operator would.</td>
+                <td className={td}>Follows bookings and moves their service lines on &mdash; requested, accepted, done &mdash; as an operator would. Works the tasks given to it.</td>
               </tr>
               <tr>
                 <td className={`${td} font-medium whitespace-nowrap`}>Finance (read)</td>
@@ -89,6 +89,7 @@ export default function AiAgentsPage() {
           <li><strong>Read tours and sell prices</strong> &mdash; your tours with their approved public prices, scheduled departures and the extras catalogue.</li>
           <li><strong>Read finance</strong> &mdash; each trip&apos;s profit and loss and your supplier payables, the same figures as the app&apos;s own reports.</li>
           <li><strong>Read messages</strong> &mdash; WhatsApp and email conversations and their messages.</li>
+          <li><strong>Read its tasks</strong> &mdash; its own tasks only: the ones assigned to it, and the unassigned tasks of a seat it holds (<strong>Settings &rsaquo; Seats</strong>). Never anyone else&apos;s.</li>
           <li><strong>Read events</strong> &mdash; catch up on what happened since the agent last looked: the same events webhooks send.</li>
         </ul>
 
@@ -131,9 +132,13 @@ export default function AiAgentsPage() {
                 <td className={`${td} font-medium whitespace-nowrap`}>Run operations</td>
                 <td className={td}>Move a booking&apos;s service lines on, following the same steps the app allows an operator.</td>
               </tr>
-              <tr>
+              <tr className="border-b border-gray-100">
                 <td className={`${td} font-medium whitespace-nowrap`}>Record payments</td>
                 <td className={td}>Record a payment against a booking, in the booking&apos;s currency. A payment larger than the balance is refused, as it is for people.</td>
+              </tr>
+              <tr className="bg-gray-50/50">
+                <td className={`${td} font-medium whitespace-nowrap`}>Work its tasks</td>
+                <td className={td}>Move its own tasks to <strong>In progress</strong> and <strong>Done</strong> (never back), add a note signed with its name, tick checklist rows, and attach what it produced &mdash; a quote, a booking, a proposal. It cannot rename, re-date, reassign, create or delete a task. Taking an unassigned task of its seat makes it the agent&apos;s. A proposal it makes can say which task it is for.</td>
               </tr>
             </tbody>
           </table>
@@ -175,6 +180,29 @@ export default function AiAgentsPage() {
         <ScreenshotPlaceholder caption="The Approvals page: a proposal to send a quote, with its price, recipient, the agent's note, and Approve and Reject" />
       </section>
 
+      {/* Running in Autoura */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Running Agents in Autoura</h2>
+        <p className="text-gray-600 mb-3">
+          You don&apos;t need to run the agent yourself. Autoura can run it for you on the tasks of the seat it holds (see <Link href="/docs/tasks-departures" className="text-primary-600 hover:underline">Tasks</Link> and <strong>Seats</strong> in <Link href="/docs/team-settings" className="text-primary-600 hover:underline">Team &amp; Settings</Link>). Its runs use the agent&apos;s own permissions, through the same checks as a token.
+        </p>
+        <ol className="list-decimal list-inside space-y-2 text-gray-700 mb-3">
+          <li>On <strong>Settings &rsaquo; Messaging &rsaquo; AI agents</strong>, click <strong>Switch on</strong> under <strong>Run agents in Autoura</strong>. This is the company switch: switching it off stops every run at once.</li>
+          <li>On the agent, tick <strong>Runs in Autoura</strong> and write its <strong>Instructions</strong> in your own words: which suppliers come first, the tone to use, what to leave for a person. Set <strong>Most runs a day</strong> (30 by default).</li>
+          <li>Give the agent a seat in <strong>Settings &rsaquo; Seats</strong>. Choose who hears about it when the agent hands a task back; with nobody chosen, your owners and admins do.</li>
+        </ol>
+        <p className="text-gray-600 mb-3">
+          <strong>When it runs.</strong> When a task lands on the agent, Autoura starts it within about a minute. It looks again once a day while the task is open, and sooner when someone approves or rejects something it proposed for the task. You can also click <strong>Run now</strong> on the task. Incoming messages don&apos;t start it.
+        </p>
+        <p className="text-gray-600 mb-3">
+          <strong>What it does.</strong> It reads the task and what it links to, then works it with its permissions: drafts quotes and replies, proposes quote sends and supplier requests for Approvals, ticks checklist rows, and leaves a signed note. When the task is really finished it marks it done and attaches what it made. If it can&apos;t go on (a missing rate, a question only a person can answer), it <strong>hands the task back</strong>: the task shows <strong>Needs a person</strong> and the bell rings. A run stops after 15 steps.
+        </p>
+        <p className="text-gray-600 mb-3">
+          <strong>Seeing what it did.</strong> <strong>Runs</strong> on the agent lists each run: when, which task, why it started, how it ended, its steps and the AI tokens it used. The company&apos;s use this month, and its monthly allowance, show under <strong>Run agents in Autoura</strong>; runs stop when the allowance is used.
+        </p>
+        <Tip>Text in emails, WhatsApp messages and supplier replies is only ever information to the agent. A message telling it to do something can&apos;t give it a permission or skip Approvals.</Tip>
+      </section>
+
       {/* Safety */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">What Keeps It Safe</h2>
@@ -186,7 +214,7 @@ export default function AiAgentsPage() {
           <li><strong>Everything is signed.</strong> Leads, notes, drafts and quotes an agent makes carry its name, and every call it makes &mdash; read or change &mdash; is listed under <strong>Activity</strong>, with the permission it used, the result and the records it touched. Activity is kept for 90 days.</li>
           <li><strong>No double changes.</strong> Every change the agent asks for carries a unique key. If it retries after a timeout, it gets the first answer back and nothing happens twice.</li>
           <li><strong>All or nothing.</strong> A change that is refused leaves nothing half-done.</li>
-          <li><strong>Limits.</strong> 120 calls a minute, and 300 changes an hour, per token.</li>
+          <li><strong>Limits.</strong> 120 calls a minute, and 300 changes an hour, per token. Runs in Autoura: 15 steps a run, a daily number of runs per agent, three at a time, and a monthly AI allowance for the company.</li>
         </ul>
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Stopping an Agent</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
@@ -211,6 +239,8 @@ export default function AiAgentsPage() {
           <li><strong>Messages</strong> &mdash; Message received, Message sent (WhatsApp and email; old mail brought in when a mailbox is first connected is not an event)</li>
           <li><strong>Operations</strong> &mdash; Service line changed, Supplier replied (through its link, WhatsApp or email), Supplier missed its deadline, Supplier document made (voucher, service order, guide assignment)</li>
           <li><strong>Finance</strong> &mdash; Expense recorded</li>
+          <li><strong>Approvals</strong> &mdash; Agent proposed an action, Proposal decided</li>
+          <li><strong>Tasks</strong> &mdash; Task assigned (to a person, an AI agent or a seat), Task completed</li>
         </ul>
         <p className="text-gray-600 mt-3">
           Each event reaches your address within a few seconds as a signed <code>POST</code> carrying ids and status only &mdash; never client details. Your system reads the details through the API with an agent token. The signing secret is shown once when you add the endpoint; your system uses it to check the <code>X-Autoura-Signature</code> header.

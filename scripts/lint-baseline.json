@@ -1,6 +1,6 @@
 {
   "totals": {
-    "errors": 1357,
+    "errors": 1348,
     "warnings": 444
   },
   "rules": {
@@ -13,7 +13,7 @@
       "warnings": 10
     },
     "@typescript-eslint/no-explicit-any": {
-      "errors": 1243,
+      "errors": 1234,
       "warnings": 0
     },
     "@typescript-eslint/no-require-imports": {

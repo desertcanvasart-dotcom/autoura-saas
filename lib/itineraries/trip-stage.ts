@@ -99,7 +99,8 @@ export function nextAction(f: TripFacts): PrimaryAction | null {
   const ended = !!end && end < f.today
 
   if (ended) return { kind: 'close_out', label: 'Close out trip' }
-  if (status === 'draft' || status === '') return { kind: 'send_quote', label: 'Send quote' }
+  // A booked trip is past quoting, whatever its status says.
+  if ((status === 'draft' || status === '') && !f.hasBooking) return { kind: 'send_quote', label: 'Send quote' }
   if (!f.hasBooking) return { kind: 'convert', label: status === 'confirmed' ? 'Create booking' : 'Convert to booking' }
   if (!f.hasInvoice) return { kind: 'create_invoice', label: 'Create invoice' }
   if (!isPaidInFull(f)) return { kind: 'record_payment', label: 'Record payment' }

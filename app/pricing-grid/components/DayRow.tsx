@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { BookmarkPlus, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, BookmarkPlus, Car, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
 import type { GridDay, GridConfig, AllRates, SlotValue, DayCalc, SelectedItem, DayType, Intercity, SlotDefinition } from '../types'
 import { GROUP_SLOTS, PP_SLOTS, DAY_TYPES, DAY_TYPE_LABELS, DEFAULT_DAY_TYPE, DAY_TYPE_DEFAULTS } from '../types'
 import { calculateDay, convertAmount } from '../lib/calculator'
@@ -11,6 +11,12 @@ import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { getCurrencySymbol } from '@/lib/currency'
 import { optionCities } from '../lib/option-filters'
+import { longDriveMessage, type DayDrive } from '@/lib/maps/day-drives'
+import { formatDriveTime } from '@/lib/maps/road-times'
+import { docksideCruiseStop } from '@/lib/pricing/cruise-stops'
+
+/** The transport a day aboard can take in its port city: the sightseeing kinds. */
+const ON_BOARD_TRANSPORT = new Set(['day_tour', 'half_day', 'long_day_tour', 'sound_light', 'outside_dinner', 'transfer_within_city'])
 
 /** A day block on a day: laid on it, suggested for it, or none fitting. */
 export interface BlockNote {
@@ -48,6 +54,8 @@ interface DayRowProps {
   rewriting?: boolean
   /** The library entries the day's text was written from. */
   writtenFrom?: WrittenSource[]
+  /** The day's time on the road (lib/maps/day-drives), when it has any. */
+  drive?: DayDrive
 }
 
 /** A Content Library entry a day's text was written from. */
@@ -58,7 +66,7 @@ export interface LibraryGap { dayNumber: number; kind: string; name: string }
 /** Services offered "Apply to all days" — a daily item, not a one-off. */
 const APPLY_TO_ALL_SLOTS = new Set(['water'])
 
-export default function DayRow({ day, allDays, config, rates, onToggleExpand, onUpdateSlot, onUpdateDay, onRemoveDay, onApplyToAllDays, blocks, onApplyBlock, blockNote, onDismissBlockNote, onSaveAsBlock, onRewriteDescription, rewriting, writtenFrom }: DayRowProps) {
+export default function DayRow({ day, allDays, config, rates, onToggleExpand, onUpdateSlot, onUpdateDay, onRemoveDay, onApplyToAllDays, blocks, onApplyBlock, blockNote, onDismissBlockNote, onSaveAsBlock, onRewriteDescription, rewriting, writtenFrom, drive }: DayRowProps) {
   const calc: DayCalc = calculateDay(day, config)
   const cv = (n: number) => convertAmount(n, config.exchangeRate)
   // The app's own symbols for all 12 currencies (it knew three).
@@ -176,7 +184,7 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
       return allOptions.filter(o => o.city?.toLowerCase().trim() === accCity)
     }
 
-    // Transport (route): all transport types — day tours, airport, intercity, cruise packages
+    // Transport (route): all transport types — day tours, airport, intercity
     // SYSTEMATIC RULE: Show routes relevant to ALL cities involved in this day
     // A day may involve multiple cities: departure city (previous overnight), current city, overnight city, next city
     if (slotId === 'route') {
@@ -217,23 +225,21 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
       return allOptions.filter(o => {
         // Always show currently selected items
         if (selectedIds.has(o.id)) return true
-        // Always show cruise transport packages on cruise-related days
-        if ((o as any).service_type === 'cruise_transport_package') return isCruiseDay
-        // Day Tour / Multi-Day packages: road days starting in their origin
-        const pkgOpt = o as { service_type?: string; origin_city?: string | null }
-        if (pkgOpt.service_type === 'road_transport_package') {
-          if (isCruiseDay) return false
-          const from = pkgOpt.origin_city?.toLowerCase().trim() || ''
-          return from !== '' && relevantCities.has(from)
+        // A day aboard: the city's own sightseeing transport (Luxor, Aswan,
+        // by pickup area). At Edfu, Kom Ombo and Esna the ship docks at the
+        // temple, so nothing (lib/pricing/cruise-stops). The cruise transport
+        // packages these days once took were removed 2026-12-05.
+        if (isCruiseDay && !isFlightDay && !isTransferDay) {
+          if (!city || docksideCruiseStop({ city, accommodation_type: 'cruise' })) return false
+          const opt = o as { origin_city?: string | null; service_type?: string | null }
+          const where = opt.origin_city?.toLowerCase().trim() || ''
+          return ON_BOARD_TRANSPORT.has(String(opt.service_type || '')) && where === city
         }
-        // On pure cruise sailing days (not flight/transfer), hide individual transport
-        if (isCruiseDay && !isFlightDay && !isTransferDay) return false
         if (relevantCities.size === 0) return false
         const originCity = (o as any).origin_city?.toLowerCase().trim() || ''
         const destCity = (o as any).destination_city?.toLowerCase().trim() || ''
         // Day tours: match by origin_city (the city where the tour happens)
         if ((o as any).service_type === 'day_tour') {
-          if (isCruiseDay) return false
           return !originCity || cityMatches(originCity)
         }
         // Airport/intercity transfers: match if EITHER origin OR destination is a relevant city
@@ -362,7 +368,19 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
               aria-label="City"
               className="text-xs text-gray-500 bg-transparent border-none focus:outline-none focus:ring-1 focus:ring-blue-300 rounded px-1 w-28"
             />
+            {drive && (
+              <span
+                className={`flex items-center gap-1 text-xs ${drive.long ? 'text-amber-700 font-medium' : 'text-gray-500'}`}
+                title={drive.long ? longDriveMessage(drive) : `${drive.kind === 'day-trip' ? `${drive.from} ↔ ${drive.to}, there and back` : drive.legs.map(l => l.from).concat(drive.to).join(' → ')}${drive.estimate ? ' (rough estimate)' : ''}`}
+              >
+                {drive.long ? <AlertTriangle className="w-3 h-3" /> : <Car className="w-3 h-3" />}
+                {formatDriveTime(drive.minutes)} by road
+              </span>
+            )}
           </div>
+          {drive?.long && day.isExpanded && (
+            <p className="mt-1 text-xs text-amber-700">{longDriveMessage(drive)}</p>
+          )}
           {/* Collapsed: what the day has, at a glance */}
           {!day.isExpanded && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1">

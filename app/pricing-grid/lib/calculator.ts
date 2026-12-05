@@ -171,7 +171,7 @@ export function buildTransportTierIndex(routeOptions: RateOption[]): TransportTi
   const index: TransportTierIndex = new Map()
   for (const opt of routeOptions) {
     const sep = opt.id.indexOf('__')
-    if (sep === -1) continue // non-tiered (e.g. cruise transport package) — priced flat
+    if (sep === -1) continue // non-tiered — priced flat
     const rowId = opt.id.slice(0, sep)
     const tier: TransportTier = {
       capMin: opt.capacity_min ?? 1,

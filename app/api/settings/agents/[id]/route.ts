@@ -30,6 +30,22 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (!name || name.length > 80) return bad('Give the agent a name (up to 80 characters).')
     patch.name = name
   }
+  // Running in Autoura (migration 492, RUNNING-AGENTS.md).
+  if (body.runs_in_autoura !== undefined) {
+    if (typeof body.runs_in_autoura !== 'boolean') return bad('runs_in_autoura is true or false.')
+    patch.runs_in_autoura = body.runs_in_autoura
+  }
+  if (body.instructions !== undefined) {
+    if (body.instructions !== null && typeof body.instructions !== 'string') return bad('instructions is text.')
+    const text = typeof body.instructions === 'string' ? body.instructions.trim() : ''
+    if (text.length > 4000) return bad('Instructions are up to 4,000 characters.')
+    patch.instructions = text || null
+  }
+  if (body.daily_run_limit !== undefined) {
+    const n = Number(body.daily_run_limit)
+    if (!Number.isInteger(n) || n < 1 || n > 200) return bad('daily_run_limit is a whole number from 1 to 200.')
+    patch.daily_run_limit = n
+  }
   if (body.description !== undefined) patch.description = typeof body.description === 'string' && body.description.trim() ? body.description.trim().slice(0, 300) : null
   if (Object.keys(patch).length) {
     const { data, error } = await ctx.db.from('agents').update({ ...patch, updated_at: new Date().toISOString() })

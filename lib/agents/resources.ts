@@ -93,7 +93,7 @@ export const V1_RESOURCES = {
       'payment_deadline', 'full_payment_date', 'cancellation_date', 'created_at', 'updated_at',
     ],
     costColumns: ['base_total_cost'],
-    filters: ['status', 'client_id', 'quote_id'],
+    filters: ['status', 'client_id', 'quote_id', 'itinerary_id'],
   },
   'payments-itinerary': {
     name: 'payments', table: 'payments', scope: 'payments:read',
@@ -172,6 +172,18 @@ export const V1_RESOURCES = {
     columns: ['id', 'name', 'description', 'category', 'unit', 'selling_price', 'is_active', 'created_at', 'updated_at'],
     costColumns: ['supplier_cost'],
     filters: ['category', 'is_active'],
+  },
+  // An agent's own tasks (migration 490): row security returns only tasks
+  // assigned to it, or nobody's tasks of a seat it holds.
+  tasks: {
+    name: 'tasks', table: 'tasks', scope: 'tasks:read',
+    columns: [
+      'id', 'title', 'description', 'status', 'priority', 'due_date', 'linked_type', 'linked_id',
+      'service_type', 'department_id', 'seat_id', 'assigned_agent_id', 'checklist', 'deliverables',
+      'completed_at', 'completed_by_agent_id', 'created_at', 'updated_at',
+    ],
+    where: 'coalesce(archived, false) = false',
+    filters: ['status', 'linked_type', 'linked_id', 'seat_id'],
   },
 } as const satisfies Record<string, V1Resource>
 

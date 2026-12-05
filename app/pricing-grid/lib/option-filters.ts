@@ -41,7 +41,7 @@ export function vehicleForPax(tiers: RateOption[], pax: number): RateOption {
 }
 
 /** Each route once, at the vehicle that seats `pax`. Options that are not
- *  tiered (a cruise transport package) pass through. Order is kept. */
+ *  tiered pass through. Order is kept. */
 export function onePerRoute(options: RateOption[], pax: number): RateOption[] {
   const groups = new Map<string, RateOption[]>()
   for (const o of options) {

@@ -57,10 +57,14 @@ import GenerateDocumentsButton from '@/app/components/GenerateDocumentsButton'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useRole } from '@/hooks/useRole'
 import ItineraryBookingAction from '@/components/ItineraryBookingAction'
+import { byServiceKind } from '@/lib/itineraries/display'
 import { effectiveItineraryTotal, itineraryClientTotal } from '@/lib/itinerary-client-total'
 import { dayBookings, includesFromLines, type DayBooking } from '@/lib/itineraries/day-bookings'
 import { daySavePlan, isSavedDayId, renumberDays } from '@/lib/itineraries/day-save-plan'
-import { hotelRateIdOf, nightFromBooking, tripChecks, tripStays, type CheckDay } from '@/lib/itineraries/trip-checks'
+import { hotelRateIdOf, nightFromBooking, tripChecks, tripStays, type CheckDay, type TripCheck } from '@/lib/itineraries/trip-checks'
+import { dayDrives, longDriveMessage, ticketLine } from '@/lib/maps/day-drives'
+import { formatDriveTime } from '@/lib/maps/road-times'
+import { useRoadTimes } from '@/components/maps/useRoadTimes'
 
 // ============================================
 // TYPES
@@ -94,6 +98,10 @@ interface ItineraryDay {
   attractions: string[]
   services: DayService
   flight_from?: string | null
+  /** Read only here: how the day moves, for the drive check (lib/maps/day-drives). */
+  intercity?: string | null
+  transport_type?: string | null
+  is_cruise_day?: boolean | null
   /** The number the database holds for this day (day-save-plan.ts). */
   saved_number?: number
 }
@@ -231,6 +239,7 @@ export default function ItineraryEditorPage() {
   const [calculating, setCalculating] = useState(false)
   const [itinerary, setItinerary] = useState<Itinerary | null>(null)
   const [days, setDays] = useState<ItineraryDay[]>([])
+  const roadRows = useRoadTimes()
   const { cities: destinationCities } = useDestinationCities()
   // Saved days removed since the last save: the save deletes them.
   const [removedDayIds, setRemovedDayIds] = useState<string[]>([])
@@ -357,6 +366,9 @@ export default function ItineraryEditorPage() {
           tips: true
         },
         flight_from: day.flight_from,
+        intercity: day.intercity,
+        transport_type: day.transport_type,
+        is_cruise_day: day.is_cruise_day,
         saved_number: day.day_number,
       }))
 
@@ -757,7 +769,10 @@ export default function ItineraryEditorPage() {
           ...(days.length > 0 ? { total_days: days.length } : {}),
           ...(days.length > 0 && plan.endDate ? { end_date: plan.endDate } : {}),
           ...(liveServices.length > 0 ? { total_cost: clientTotal } : {}),
-          status: itinerary.status, // Preserve the current status
+          // The status is never written here; it changes only through the status box (PUT
+          // /api/itineraries/[id], which books on confirm). Writing this
+          // page's copy undid a confirm still in flight — live
+          // ITN-S-2026-8527 went back to Draft with its booking made.
           updated_at: new Date().toISOString()
         })
         .eq('id', itineraryId)
@@ -954,7 +969,8 @@ export default function ItineraryEditorPage() {
 
   const servicesByDay = days.map(day => ({
     day,
-    services: services.filter(s => s.itinerary_day_id === day.id && !s.isDeleted)
+    // Grouped by kind, so tickets sit together (lib/itineraries/display).
+    services: byServiceKind(services.filter(s => s.itinerary_day_id === day.id && !s.isDeleted))
   }))
 
   const checkDays: CheckDay[] = days.map(d => ({
@@ -966,7 +982,16 @@ export default function ItineraryEditorPage() {
   }))
   const sellsHotels = !['tours-only', 'day-trips', 'cruise-package', 'shore-excursions'].includes(itinerary?.package_type ?? '')
   const stays = tripStays(checkDays, lineCities)
-  const checks = tripChecks(checkDays, lineCities, { sellsHotels })
+  // A long day on the road (lib/maps/day-drives), with what disagrees.
+  const drives = dayDrives(days.map(d => ({
+    day_number: d.day_number, city: d.city, overnight_city: nightOf(d),
+    intercity: d.intercity, transport_type: d.transport_type, is_cruise_day: d.is_cruise_day,
+    ticket: services.some(sv => sv.itinerary_day_id === d.id && !sv.isDeleted && ticketLine(sv.service_type)),
+  })), roadRows)
+  const driveOf = (dayNumber: number) => drives.find(d => d.day_number === dayNumber)
+  const longDrives: TripCheck[] = drives.filter(d => d.long).map(d => ({ day_number: d.day_number, kind: 'long-drive', message: longDriveMessage(d) }))
+  const checks = [...tripChecks(checkDays, lineCities, { sellsHotels }), ...longDrives]
+    .sort((a, b) => a.day_number - b.day_number)
   const checksOf = (dayNumber: number) => checks.filter(c => c.day_number === dayNumber)
 
   const totalServicesCost = services
@@ -1009,25 +1034,45 @@ export default function ItineraryEditorPage() {
         </div>
       )}
 
-      {/* HEADER - Compact single row */}
+      {/* HEADER — two rows, as on the trip page. Row 1: back, the trip and
+          who it is for. Row 2: its status and booking, then the actions,
+          wrapping on a narrow screen. (One row overflowed: the global
+          `select { width: 100% }` made the status box take the whole row and
+          the buttons ran over each other.) */}
       <div className="bg-white rounded-xl p-4 mb-5 shadow-sm">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          {/* Left: Back, Status, Code, Client */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => router.push(`/itineraries/${itineraryId}`)}
-              className="p-2 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
-              title="Back to view"
-            >
-              <ArrowLeft size={18} className="text-gray-600" />
-            </button>
+        <div className="flex items-start gap-3 min-w-0">
+          <button
+            onClick={() => router.push(`/itineraries/${itineraryId}`)}
+            className="p-2 -ml-1 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
+            title="Back to view"
+          >
+            <ArrowLeft size={18} className="text-gray-600" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-semibold text-gray-900 truncate">{itinerary.trip_name || itinerary.itinerary_code}</h1>
+            <p className="mt-0.5 text-sm text-gray-600 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="font-mono text-gray-700">{itinerary.itinerary_code}</span>
+              {itinerary.client_name && <><span className="text-gray-300">•</span><span>{itinerary.client_name}</span></>}
+              <span className="text-gray-300">•</span>
+              <span>{days.length} {days.length === 1 ? 'day' : 'days'}</span>
+              <span className="text-gray-300">•</span>
+              <span>
+                {itinerary.num_adults} {itinerary.num_adults === 1 ? 'adult' : 'adults'}
+                {itinerary.num_children > 0 && `, ${itinerary.num_children} ${itinerary.num_children === 1 ? 'child' : 'children'}`}
+              </span>
+            </p>
+          </div>
+        </div>
 
-            {/* Status Dropdown */}
+        <div className="mt-3 pt-3 border-t border-gray-100 flex flex-wrap items-center gap-2">
+          {/* Status, its booking and FX: where the trip stands. */}
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={itinerary.status || 'draft'}
               onChange={(e) => updateStatus(e.target.value)}
               disabled={updatingStatus}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-primary-500 flex-shrink-0 ${
+              aria-label="Status"
+              className={`!w-auto !px-2.5 !py-1.5 !text-sm font-semibold !border-0 !rounded-lg cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-primary-500 flex-shrink-0 ${
                 STATUS_OPTIONS.find(s => s.value === itinerary.status)?.color || 'bg-gray-100 text-gray-700'
               }`}
             >
@@ -1041,7 +1086,7 @@ export default function ItineraryEditorPage() {
               returnTo={`/itineraries/${itineraryId}/edit`}
               status={itinerary.status}
               onStatusChange={status => setItinerary({ ...itinerary, status })}
-              className="!px-2.5 !py-1 !text-xs"
+              className="!rounded-lg"
             />
 
             {/* FX reprice — confirmed trips only; supplier costs, never the client price */}
@@ -1050,27 +1095,15 @@ export default function ItineraryEditorPage() {
                 onClick={repriceFx}
                 disabled={repricingFx}
                 title="Restate supplier costs of foreign-currency lines at today's exchange rates (logged; client price unchanged)"
-                className="px-2.5 py-1 rounded-md text-xs font-semibold border border-gray-200 text-gray-600 hover:text-primary-500 hover:border-primary-500/40 disabled:opacity-50 flex-shrink-0"
+                className="px-3 py-1.5 rounded-lg text-sm font-medium border border-gray-200 text-gray-600 hover:text-primary-500 hover:border-primary-500/40 disabled:opacity-50 flex-shrink-0"
               >
                 {repricingFx ? 'Repricing…' : 'Reprice FX'}
               </button>
             )}
-
-            {/* Itinerary Code */}
-            <h1 className="text-2xl font-semibold text-gray-900 whitespace-nowrap">{itinerary.itinerary_code}</h1>
-
-            {/* Separator */}
-            <span className="text-gray-300">|</span>
-
-            {/* Client Info */}
-            <span className="text-gray-600 text-sm whitespace-nowrap">
-              {itinerary.client_name} • {days.length} days • {itinerary.num_adults} adults
-              {itinerary.num_children > 0 && ` • ${itinerary.num_children} children`}
-            </span>
           </div>
 
-          {/* Right: Action Buttons */}
-          <div className="flex items-center gap-2 flex-wrap">
+          {/* The actions, to the right on a wide screen. */}
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
             {/* View Mode Button */}
             <Link
               href={`/itineraries/${itineraryId}`}
@@ -1245,8 +1278,9 @@ export default function ItineraryEditorPage() {
 
           {/* Where each night is slept, from the booked hotels; and what
               disagrees (lib/itineraries/trip-checks). */}
-          {stays.length > 0 && (
+          {(stays.length > 0 || checks.length > 0) && (
             <div className="bg-white rounded-xl mb-3 shadow-sm border border-gray-200 p-4">
+              {stays.length > 0 && <>
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Stays</p>
               <div className="flex flex-wrap gap-2">
                 {stays.map(st => (
@@ -1263,8 +1297,9 @@ export default function ItineraryEditorPage() {
                   </span>
                 ))}
               </div>
+              </>}
               {checks.length > 0 && (
-                <div className="mt-3 pt-3 border-t border-gray-100">
+                <div className={stays.length > 0 ? 'mt-3 pt-3 border-t border-gray-100' : ''}>
                   <p className="text-xs font-semibold text-amber-800 mb-1">Check before sending</p>
                   <ul className="space-y-0.5">
                     {checks.map(c => (
@@ -1312,6 +1347,16 @@ export default function ItineraryEditorPage() {
                     </span>
                     {day.flight_from && <span className="flex items-center gap-1"><Plane size={12} /> from {day.flight_from}</span>}
                     {nightOf(day) && <span className="flex items-center gap-1"><Moon size={12} /> {nightOf(day)}</span>}
+                    {(() => {
+                      const drive = driveOf(day.day_number)
+                      if (!drive) return null
+                      const route = drive.kind === 'day-trip' ? `${drive.from} ↔ ${drive.to}, there and back` : drive.legs.map(l => l.from).concat(drive.to).join(' → ')
+                      return (
+                        <span className={`flex items-center gap-1 ${drive.long ? 'text-amber-700' : ''}`} title={`${route}${drive.estimate ? ' (rough estimate)' : ''}. Settings → Road times.`}>
+                          <Car size={12} /> {formatDriveTime(drive.minutes)} by road
+                        </span>
+                      )
+                    })()}
                     {checksOf(day.day_number).length > 0 && (
                       <span className="flex items-center gap-1 text-amber-700"><AlertTriangle size={12} /> Check</span>
                     )}

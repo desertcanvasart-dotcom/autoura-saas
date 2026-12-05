@@ -18,6 +18,7 @@
 // approving gives them the chat ready to send, and the proposal is done when
 // they say they sent it (/sent).
 
+import { CHANNEL_DEFAULT, isSendParts, type SendParts } from '@/lib/quotes/send-parts'
 import { roleAllows, type RoleLevel } from '@/lib/api-role-gate'
 import { INTENT_KINDS, isIntentKind, lineTarget, quoteTarget, type IntentChannel, type IntentKind, type IntentTarget, type LineSnapshot, type QuoteSnapshot } from '@/lib/agents/intents'
 
@@ -60,7 +61,7 @@ export interface ApprovalStore {
 
 /** The actions themselves, as the person (the Send buttons' code). */
 export interface Executors {
-  sendQuote(channel: IntentChannel, input: { type: 'b2c' | 'b2b'; id: string; to: string; allowIncomplete: boolean }): Promise<{ ok: boolean; status: number; json: Record<string, unknown> }>
+  sendQuote(channel: IntentChannel, input: { type: 'b2c' | 'b2b'; id: string; to: string; allowIncomplete: boolean; parts: SendParts }): Promise<{ ok: boolean; status: number; json: Record<string, unknown> }>
   /** Email the supplier now; the line becomes Requested (or a reminder is noted). */
   emailSupplier(input: { bookingId: string; lineId: string; to: string }): Promise<{ ok: true; detail: Record<string, unknown> } | { ok: false; status: number; error: string }>
   /** The reply link and message for the person's own WhatsApp; nothing changes yet. */
@@ -114,7 +115,7 @@ async function rebuild(store: ApprovalStore, intent: IntentRow, channel: IntentC
   return lineTarget(l, channel)
 }
 
-export interface ApproveInput { channel?: unknown; allow_incomplete?: unknown; note?: unknown }
+export interface ApproveInput { channel?: unknown; allow_incomplete?: unknown; note?: unknown; parts?: unknown }
 
 export async function approveIntent(store: ApprovalStore, run: Executors, person: Person, intent: IntentRow, body: ApproveInput, now = new Date()): Promise<Outcome> {
   const kind = intent.kind as IntentKind
@@ -122,6 +123,9 @@ export async function approveIntent(store: ApprovalStore, run: Executors, person
   const channel = body.channel === undefined || body.channel === null ? proposed : body.channel
   if (!(INTENT_KINDS[kind].channels as readonly unknown[]).includes(channel)) return refuse(400, 'invalid', `channel is ${INTENT_KINDS[kind].channels.join(' or ')}.`)
   const note = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) || null : null
+  if (body.parts !== undefined && body.parts !== null && !isSendParts(body.parts)) {
+    return refuse(400, 'invalid', 'parts is page, pdf or both.')
+  }
 
   // 3. As it was when proposed?
   const asProposed = await rebuild(store, intent, proposed)
@@ -143,11 +147,23 @@ export async function approveIntent(store: ApprovalStore, run: Executors, person
     return refuse(422, 'incomplete', `This quote has ${target.preview.unpriced_services} service(s) with no price. Approve with "send anyway" to send it as it is.`)
   }
 
+  // What goes, for a quote: the approver's choice, else the agent's, else the
+  // channel's default (owner decision 8). A partner's rate sheet is the PDF.
+  const quoteType = intent.payload.quote_type === 'b2b' ? 'b2b' : 'b2c'
+  const agentParts = isSendParts(intent.payload.parts) ? intent.payload.parts : null
+  const parts: SendParts = quoteType === 'b2b'
+    ? 'pdf'
+    : (isSendParts(body.parts) ? body.parts : agentParts ?? CHANNEL_DEFAULT[channel as IntentChannel])
+  const partsChanged = kind === 'quote.send' && isSendParts(body.parts) && body.parts !== (agentParts ?? CHANNEL_DEFAULT[proposed])
+
   // 4. Claim it.
-  const edited = channel !== proposed
+  const edited = channel !== proposed || partsChanged
   const claimed = await store.claim(person.tenantId, intent.id, 'approved', {
     decided_by: person.id, decided_by_name: person.name, decided_at: now.toISOString(), decision_note: note,
-    edited, edit_diff: edited ? { channel: { from: proposed, to: channel } } : null,
+    edited, edit_diff: edited ? {
+      ...(channel !== proposed ? { channel: { from: proposed, to: channel } } : {}),
+      ...(partsChanged ? { parts: { from: agentParts ?? CHANNEL_DEFAULT[proposed], to: parts } } : {}),
+    } : null,
   })
   if (!claimed) return refuse(409, 'decided', 'Someone else has just decided this proposal.')
 
@@ -158,13 +174,14 @@ export async function approveIntent(store: ApprovalStore, run: Executors, person
       const sent = await run.sendQuote(channel as IntentChannel, {
         type: p.quote_type as 'b2c' | 'b2b', id: p.quote_id as string, to: p.recipient as string,
         allowIncomplete: body.allow_incomplete === true,
+        parts,
       })
       if (!sent.ok) {
         const error = String(sent.json.error ?? 'Not sent')
         await store.finish(person.tenantId, intent.id, 'approved', { status: 'failed', error })
         return out(sent.status, { ...sent.json, code: 'not_sent' })
       }
-      const result = { ran: p, sent: sent.json }
+      const result = { ran: { ...p, parts }, sent: sent.json }
       await store.finish(person.tenantId, intent.id, 'approved', { status: 'executed', result, executed_at: now.toISOString() })
       return out(200, { success: true, status: 'executed', result })
     }
