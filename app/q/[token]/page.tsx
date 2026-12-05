@@ -21,6 +21,9 @@ import ViewPing from './ViewPing'
 import VerifyGate from '@/app/portal/[token]/VerifyGate'
 import PortalContent from '@/app/portal/[token]/PortalContent'
 import { loadBookedTrip, tripPhase, asConfirmation } from '@/lib/trip-page/booked'
+import { loadTripTeam } from '@/lib/trip-page/team'
+import TripTeam from '@/components/customer-page/TripTeam'
+import ReportProblem from '@/components/customer-page/ReportProblem'
 import { isPortalVerified, portalVerifyCookieName } from '@/lib/booking-portal'
 import { confirmationLines } from '@/lib/bookings/confirmation-message'
 
@@ -106,6 +109,11 @@ function dateSpan(a: string | null, b: string | null): string | null {
   return sameMonth ? `${day(a, { day: 'numeric' })} — ${day(b)}` : `${day(a)} — ${day(b)}`
 }
 
+function validTimeZone(tz: string | null | undefined): string | null {
+  if (!tz) return null
+  try { new Intl.DateTimeFormat('en-GB', { timeZone: tz }); return tz } catch { return null }
+}
+
 export default async function QuotePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
   const data = await load(token)
@@ -130,6 +138,18 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
     : look.email
       ? `mailto:${look.email}?subject=${encodeURIComponent(`Quote ${quote.quoteNumber}`)}`
       : null
+  // Guide, driver and live updates: only behind the door check, like the
+  // rest of the booked trip (lib/trip-page/team, shared with /share).
+  const tripTeam = booked && verified && data.itineraryId
+    ? await Promise.all([
+        loadTripTeam(adminDb(), link.tenant_id, data.itineraryId),
+        adminDb().from('tenants').select('timezone, operating_country').eq('id', link.tenant_id).maybeSingle(),
+      ]).then(([team, { data: org }]) => ({
+        ...team,
+        operatingCountry: (org as { operating_country?: string | null } | null)?.operating_country ?? null,
+        timeZone: validTimeZone((org as { timezone?: string | null } | null)?.timezone) ?? 'UTC',
+      })).catch(() => null)
+    : null
   const messages = data.itineraryId ? await readTripThread(adminDb(), data.itineraryId).catch(() => []) : []
 
   // The story, from the trip's facts.
@@ -309,8 +329,12 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
                     </div>
                   ))}
                 </div>
+                {tripTeam && <TripTeam {...tripTeam} />}
                 <div className={t.tripPanel}>
                   <PortalContent token={booked.portalToken} scope="booking" />
+                </div>
+                <div className={t.report}>
+                  <ReportProblem endpoint={`/api/q/${token}/report`} brandHex={look.palette.primary} />
                 </div>
               </>
             ) : (

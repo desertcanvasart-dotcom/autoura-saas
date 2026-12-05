@@ -6,8 +6,6 @@ import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import {
   isValidShareToken,
   toClientItinerary,
-  toClientTeam,
-  toClientTripEvents,
   toClientTripMessages,
   type ClientItinerary,
   type ClientTeamMember,
@@ -22,7 +20,8 @@ import { whatsappRecipient } from '@/lib/communication-utils'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import type { CustomerLook } from '@/lib/customer-page/look'
 import CustomerFrame, { customerStyles as cs } from '@/components/customer-page/CustomerFrame'
-import ReportProblem from './ReportProblem'
+import ReportProblem from '@/components/customer-page/ReportProblem'
+import { loadTripTeam } from '@/lib/trip-page/team'
 import TripChat from './TripChat'
 import ItineraryMap from '@/components/ItineraryMap'
 import type { MapCity } from '@/lib/maps/route'
@@ -83,8 +82,8 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
   if (!(await pageAllowedHere(supabase as never, share.tenant_id))) return null
 
   const [
-    { data: itinerary }, { data: days }, { data: stayLines }, { data: tenant }, { data: resources },
-    { data: eventRows }, { data: messageRows }, { data: cityRows },
+    { data: itinerary }, { data: days }, { data: stayLines }, { data: tenant }, tripTeam,
+    { data: messageRows }, { data: cityRows },
   ] = await Promise.all([
     supabase.from('itineraries').select('*').eq('id', share.itinerary_id).maybeSingle(),
     supabase.from('itinerary_days').select('*').eq('itinerary_id', share.itinerary_id),
@@ -108,22 +107,9 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
       .select('company_name, logo_url, primary_color, contact_email, company_phone, company_website, timezone, operating_country')
       .eq('id', share.tenant_id)
       .maybeSingle(),
-    // CONFIRMED only — a pending assignment is an internal plan, not a promise.
-    // Explicit columns: this table also carries cost_eur/cost_non_eur/notes,
-    // which must never even reach this process's memory for the page.
-    supabase
-      .from('itinerary_resources')
-      .select('id, resource_type, resource_id, resource_name, start_date, end_date')
-      .eq('itinerary_id', share.itinerary_id)
-      .eq('status', 'confirmed'),
-    // Checkpoint log — explicit columns; `note` and `actor_name` are INTERNAL
-    // and are not even fetched for this page.
-    supabase
-      .from('trip_events')
-      .select('event_kind, occurred_at, itinerary_resource_id, lat, lng')
-      .eq('itinerary_id', share.itinerary_id)
-      .order('occurred_at', { ascending: false })
-      .limit(30),
+    // Guide, driver and the rest of the team: confirmed assignments, their
+    // contacts and the checkpoint log (lib/trip-page/team, shared with /q).
+    loadTripTeam(supabase, share.tenant_id, share.itinerary_id),
     // The trip thread (mig 291) — explicit columns; ids, team_member_id and
     // is_read are internal and are not even fetched for this page.
     supabase
@@ -140,36 +126,6 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
       .not('lat', 'is', null),
   ])
   if (!itinerary) return null
-
-  // Contacts for the assigned people. Explicit columns again — guides carry
-  // daily_rate and emergency_contact_*, none of which crosses this boundary.
-  const idsOf = (t: string) =>
-    (resources ?? []).filter((r) => r.resource_type === t && typeof r.resource_id === 'string').map((r) => r.resource_id as string)
-  // supabase-js cannot type a dynamic column string; rows go straight into the
-  // allowlist sanitizer, which is the real type boundary here.
-  const fetchContacts = async (table: string, cols: string, ids: string[]): Promise<Array<Record<string, unknown>>> =>
-    ids.length === 0
-      ? []
-      // This share's tenant only: an assignment's resource_id is whatever was
-      // saved on it, and another tenant's guide would bring their phone.
-      : (((await supabase.from(table).select(cols).in('id', ids).eq('tenant_id', share.tenant_id)).data ?? []) as unknown as Array<Record<string, unknown>>)
-  // Guides live in SUPPLIERS (supplier_type='guide') — the guides table is
-  // legacy. Assignment ids may reference either, so fetch both and let the
-  // sanitizer's id-match pick whichever exists; supplier rows are mapped to
-  // the guide contact shape (contact_phone is their alternate phone column).
-  const [guideRows, guideSupplierRows, airportRows, hotelStaffRows, vehicleRows] = await Promise.all([
-    fetchContacts('guides', 'id, name, full_name, phone, whatsapp, profile_photo_url', idsOf('guide')),
-    fetchContacts('suppliers', 'id, name, phone, contact_phone, whatsapp', idsOf('guide')),
-    fetchContacts('airport_staff', 'id, name, phone, whatsapp', idsOf('airport_staff')),
-    fetchContacts('hotel_staff', 'id, name, phone, whatsapp', idsOf('hotel_staff')),
-    fetchContacts('vehicles', 'id, name, vehicle_type, default_driver_name, default_driver_phone, photo_url', idsOf('vehicle')),
-  ])
-  const mergedGuideRows = [
-    ...guideRows,
-    ...guideSupplierRows.map((s) => ({
-      id: s.id, name: s.name, phone: s.phone ?? s.contact_phone, whatsapp: s.whatsapp,
-    })),
-  ]
 
   // Engagement signal, best-effort — a failed count must never break the page.
   // Read-modify-write is fine at this fidelity; it is a signal, not a ledger.
@@ -254,16 +210,8 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
     ),
     mapCities: (cityRows ?? []) as MapCity[],
     messages: toClientTripMessages((messageRows ?? []) as Array<Record<string, unknown>>),
-    events: toClientTripEvents(
-      (eventRows ?? []) as Array<Record<string, unknown>>,
-      (resources ?? []) as Array<Record<string, unknown>>
-    ),
-    team: toClientTeam((resources ?? []) as Array<Record<string, unknown>>, {
-      guides: mergedGuideRows,
-      airportStaff: airportRows,
-      hotelStaff: hotelStaffRows,
-      vehicles: vehicleRows,
-    }),
+    events: tripTeam.events,
+    team: tripTeam.team,
     operator: {
       name: tenant?.company_name || '',
       logoUrl: tenant?.logo_url || null,
@@ -547,7 +495,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         <TripChat token={token} brandHex={op.brandHex} operatorName={op.name} initialMessages={messages} />
 
         {/* Report a problem — lands as an urgent task in the operator's app */}
-        <ReportProblem token={token} brandHex={op.brandHex} />
+        <ReportProblem endpoint={`/api/share/${token}/report`} brandHex={op.brandHex} />
 
         <p className="mt-8 text-xs" style={{ opacity: 0.6 }}>
           This page always shows the latest version of your itinerary.
