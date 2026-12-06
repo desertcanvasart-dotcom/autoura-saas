@@ -190,7 +190,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
   // On a company's trip address, only its own pages (lib/customer-page/hosts.ts).
   if (!(await pageAllowedHere(adminDb(), data.link.tenant_id))) notFound()
 
-  const { look, quote, state, days, heroImageUrl, link, services } = data
+  const { look, quote, state, days, heroImageUrl, link, services, deposit } = data
   const staff = await isCompanyMember(link.tenant_id)
   // A link without the price (migration 501), for a partner to show their
   // own customers: the design, the days and the story; no price, Accept,
@@ -484,6 +484,12 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
                 {quote.pricePerPerson ? ` · ${formatMoney(quote.pricePerPerson, quote.currency)} per person` : ''}
               </div>
               {quote.validUntil && state === 'open' && <div className={t.priceValid}>Valid until {day(quote.validUntil)}</div>}
+              {deposit && (state === 'open' || state === 'accepted') && (
+                <div className={t.priceValid}>
+                  To confirm: a {deposit.percent}% deposit{deposit.amount != null ? ` (${formatMoney(deposit.amount, quote.currency)})` : ''}.
+                  {' '}The balance before or on arrival, as agreed with your travel advisor.
+                </div>
+              )}
             </>
           )}
           <div className={t.priceBox}>
