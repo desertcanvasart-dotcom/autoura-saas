@@ -24,6 +24,8 @@ interface Message {
   media_storage_path?: string
   media_type?: string
   attachments?: any[]
+  /** Trip chat messages: the trip they belong to (a reply goes back there). */
+  itinerary_id?: string | null
 }
 
 interface Conversation {
@@ -52,6 +54,18 @@ interface Conversation {
     email: string
   }
   messages?: Message[]
+}
+
+/**
+ * The trip of the conversation's latest trip-chat message, and whether the
+ * conversation's latest message of all came through trip chat — a reply then
+ * goes back to the trip page, not out as an email.
+ */
+function latestTrip(messages: Message[] | undefined): { itineraryId: string; lastWasTrip: boolean } | null {
+  const sorted = [...(messages ?? [])].sort((a, b) => a.message_at.localeCompare(b.message_at))
+  const trip = [...sorted].reverse().find(m => m.channel === 'trip' && m.itinerary_id)
+  if (!trip?.itinerary_id) return null
+  return { itineraryId: trip.itinerary_id, lastWasTrip: sorted[sorted.length - 1]?.channel === 'trip' }
 }
 
 export default function ConversationsPage() {
@@ -487,6 +501,7 @@ export default function ConversationsPage() {
                     whatsapp_conversation_id: selectedConversation.whatsapp_conversation_id,
                   }}
                   userId={user.id}
+                  trip={latestTrip(selectedConversation.messages)}
                   onSent={() => {
                     fetchConversation(selectedConversation.id)
                     fetchConversations()

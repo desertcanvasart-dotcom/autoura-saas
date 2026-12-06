@@ -3,7 +3,7 @@
 import { swapSignatureBlock } from '@/lib/email/signature'
 import { useEffect, useState } from 'react'
 import {
-  Sparkles, Loader2, RefreshCw, X, Check, Send, Paperclip, PenLine, MessageSquare, Mail, Reply, ChevronDown,
+  Sparkles, Loader2, RefreshCw, X, Check, Send, Paperclip, PenLine, MessageSquare, Mail, Reply, ChevronDown, Luggage,
 } from 'lucide-react'
 import MessageBox from '@/components/whatsapp/MessageBox'
 import PolishBar from '@/components/whatsapp/PolishBar'
@@ -11,7 +11,7 @@ import RichReplyEditor, { plainTextToHtml, htmlToPlainText } from './RichReplyEd
 import PricesUsed, { ratesOf } from '@/components/copilot/PricesUsed'
 import EmailPolishBar from '@/components/inbox/EmailPolishBar'
 
-type Channel = 'whatsapp' | 'email'
+type Channel = 'whatsapp' | 'email' | 'trip'
 
 interface UnifiedConversation {
   id: string
@@ -48,18 +48,25 @@ interface Attachment {
 interface Props {
   conversation: UnifiedConversation
   userId: string
+  /** The client wrote on their trip page: reply there (trip chat), not by email. */
+  trip?: { itineraryId: string; lastWasTrip: boolean } | null
   onSent?: () => void
 }
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024
 
-export default function UnifiedConversationComposer({ conversation, userId, onSent }: Props) {
+export default function UnifiedConversationComposer({ conversation, userId, trip, onSent }: Props) {
   const hasWhatsApp = !!conversation.whatsapp_conversation_id
   const hasEmail = !!conversation.contact_email
+  const hasTrip = !!trip?.itineraryId
+  // A reply goes back where the client last wrote: their trip page when that
+  // was trip chat — the reply box offered only email, so a trip-chat answer
+  // left as an email (2026-12-06).
+  const firstChannel = (): Channel => (trip?.lastWasTrip ? 'trip' : hasWhatsApp ? 'whatsapp' : hasEmail ? 'email' : 'trip')
 
   // ---------- Channel selection ----------
-  const [channel, setChannel] = useState<Channel>(hasWhatsApp ? 'whatsapp' : 'email')
+  const [channel, setChannel] = useState<Channel>(firstChannel)
   // The email composer (copilot, To, Subject, a tall editor) was always open
   // and took most of the panel, leaving the mail itself a strip to scroll
   // through. It opens on "Reply" now; closing it keeps what was typed.
@@ -67,12 +74,12 @@ export default function UnifiedConversationComposer({ conversation, userId, onSe
 
   // Re-pick channel when conversation changes
   useEffect(() => {
-    setChannel(hasWhatsApp ? 'whatsapp' : 'email')
+    setChannel(firstChannel())
     setEmailOpen(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversation.id])
+  }, [conversation.id, trip?.itineraryId, trip?.lastWasTrip])
 
-  if (!hasWhatsApp && !hasEmail) {
+  if (!hasWhatsApp && !hasEmail && !hasTrip) {
     return (
       <div className="border-t border-gray-200 p-4 text-center text-sm text-gray-400">
         This customer has no reachable channel — add an email or phone number to start messaging.
@@ -82,11 +89,22 @@ export default function UnifiedConversationComposer({ conversation, userId, onSe
 
   return (
     <div className="border-t border-gray-200 bg-white">
-      {/* Channel switcher (only if both channels available) */}
-      {hasWhatsApp && hasEmail && (
+      {/* Channel switcher (only when there is more than one way to reply) */}
+      {[hasWhatsApp, hasEmail, hasTrip].filter(Boolean).length > 1 && (
         <div className="flex items-center gap-2 px-4 py-2 bg-gray-50 border-b border-gray-200">
           <span className="text-xs text-gray-500">Reply via:</span>
-          <button
+          {hasTrip && (
+            <button
+              onClick={() => setChannel('trip')}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${
+                channel === 'trip' ? 'bg-amber-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+              }`}
+            >
+              <Luggage className="w-3 h-3" />
+              Trip chat
+            </button>
+          )}
+          {hasWhatsApp && <button
             onClick={() => setChannel('whatsapp')}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${
               channel === 'whatsapp' ? 'bg-[#25D366] text-white' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
@@ -94,8 +112,8 @@ export default function UnifiedConversationComposer({ conversation, userId, onSe
           >
             <MessageSquare className="w-3 h-3" />
             WhatsApp
-          </button>
-          <button
+          </button>}
+          {hasEmail && <button
             onClick={() => setChannel('email')}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${
               channel === 'email' ? 'bg-primary-500 text-white' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
@@ -103,11 +121,13 @@ export default function UnifiedConversationComposer({ conversation, userId, onSe
           >
             <Mail className="w-3 h-3" />
             Email
-          </button>
+          </button>}
         </div>
       )}
 
-      {channel === 'whatsapp' && hasWhatsApp ? (
+      {channel === 'trip' && trip ? (
+        <TripCompose itineraryId={trip.itineraryId} onSent={onSent} />
+      ) : channel === 'whatsapp' && hasWhatsApp ? (
         <WhatsAppCompose conversation={conversation} onSent={onSent} />
       ) : (
         <>
@@ -781,4 +801,59 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+// ============================================
+// Trip chat — the reply shows on the client's trip page
+// ============================================
+function TripCompose({ itineraryId, onSent }: { itineraryId: string; onSent?: () => void }) {
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const send = async () => {
+    const message = text.trim()
+    if (!message || sending) return
+    setSending(true); setError(null)
+    try {
+      const res = await fetch(`/api/itineraries/${itineraryId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json.success) { setError(json.error || 'The reply could not be sent.'); return }
+      setText('')
+      onSent?.()
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <div className="px-4 py-3">
+      <p className="mb-2 text-xs text-gray-500">The client sees this on their trip page, in the Messages box.</p>
+      <div className="flex items-end gap-2">
+        <textarea
+          value={text}
+          onChange={e => setText(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send() } }}
+          rows={3}
+          maxLength={2000}
+          placeholder="Reply on the trip page…"
+          className="flex-1 resize-y rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={() => void send()}
+          disabled={sending || !text.trim()}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+        >
+          {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          Send
+        </button>
+      </div>
+      {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+    </div>
+  )
 }
