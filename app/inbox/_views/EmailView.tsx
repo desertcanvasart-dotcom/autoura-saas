@@ -61,6 +61,8 @@ import {
 import { createClient } from '@/app/supabase'
 import { isBusinessEmail } from '@/lib/inbox-business-filter'
 import { sanitizeEmailHtml } from '@/lib/sanitize-html'
+import { linkifyEmailHtml } from '@/lib/email/linkify'
+import { customerSender } from '@/lib/email/customer-sender'
 import { stashConversation, toUrlBase64 } from '@/lib/grid-handoff'
 
 // Email body formatter - converts ■ bullets to styled lists.
@@ -68,7 +70,8 @@ import { stashConversation, toUrlBase64 } from '@/lib/grid-handoff'
 // rendered via dangerouslySetInnerHTML, so scripts/handlers must be stripped.
 function formatEmailBody(html: string): string {
   if (!html) return ''
-  html = sanitizeEmailHtml(html)
+  // Plain addresses become links, as Gmail shows them (lib/email/linkify).
+  html = linkifyEmailHtml(sanitizeEmailHtml(html))
 
   const lines = html.split(/<br\s*\/?>/gi)
   let processedLines: string[] = []
@@ -503,7 +506,10 @@ export default function InboxPage() {
   const handleParseEmail = () => {
     if (!selectedEmail) return
 
-    const senderName = extractName(selectedEmail.from)
+    // The customer, not the website's concierge address that relayed the
+    // form: Reply-To when it differs from From (lib/email/customer-sender).
+    const customer = customerSender(selectedEmail.from, selectedEmail.replyTo)
+    const senderName = customer.name
     const bodyText = selectedEmail.body
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<[^>]*>/g, '')
@@ -522,7 +528,7 @@ Date: ${new Date(selectedEmail.date).toLocaleString()}
 
 ${bodyText}`
 
-    const senderEmail = extractEmailAddress(selectedEmail.from)
+    const senderEmail = customer.email
     const matchedClient = clients.find(c => c.email?.toLowerCase() === senderEmail.toLowerCase())
 
     // The text goes by sessionStorage, not the URL (lib/grid-handoff.ts):
@@ -1727,8 +1733,8 @@ ${bodyText}`
                   userId={user!.id}
                   messageId={selectedEmail.id}
                   threadId={selectedEmail.threadId}
-                  fromEmail={extractEmailAddress(selectedEmail.from)}
-                  fromName={extractName(selectedEmail.from)}
+                  fromEmail={customerSender(selectedEmail.from, selectedEmail.replyTo).email}
+                  fromName={customerSender(selectedEmail.from, selectedEmail.replyTo).name}
                   subject={selectedEmail.subject}
                   snippet={selectedEmail.snippet}
                   sentAt={selectedEmail.date}
@@ -1775,7 +1781,7 @@ ${bodyText}`
             messages={thread.length ? thread : [selectedEmail]}
             userId={user!.id}
             isOwn={e => folder === 'sent' || Boolean(isFromMe(e))}
-            renderBody={sanitizeEmailHtml}
+            renderBody={html => linkifyEmailHtml(sanitizeEmailHtml(html))}
             onCompose={(mode, message) => { setShowExpandedEmail(false); openCompose(mode, message) }}
             onPrint={m => printThread([m])}
             onUnsubscribe={unsubscribe}
