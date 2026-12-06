@@ -18,15 +18,18 @@ import { COLUMNS, STAGE_LABEL, type Column } from '@/lib/sales/stage'
 import { filterCards, orderCards, SALES_SOURCES, SOURCE_LABEL, totalOf, type SalesCard } from '@/lib/sales/board'
 import type { WorkingHours } from '@/lib/sales/working-hours'
 import CasePanel from './CasePanel'
+import QuietList from './QuietList'
 import NewRequestDialog from './NewRequestDialog'
 import WorkingHoursDialog from './WorkingHoursDialog'
 
 interface Board { cards: SalesCard[]; seesTotals: boolean; currency: string; workingHours: WorkingHours; timeZone: string }
 interface Member { id: string; name: string; is_active: boolean | null }
+type View = 'open' | 'quiet' | 'closed'
 type ClosedList = 'lost' | 'not_enquiry' | 'cancelled'
 
 const SOURCE_ICON: Record<string, typeof Mail> = { website: Globe, whatsapp: MessageCircle, email: Mail, concierge: ConciergeBell, direct: User }
 const PERIODS = [{ key: 'all', label: 'Any time' }, { key: '30', label: 'Last 30 days' }, { key: '90', label: 'Last 90 days' }, { key: '365', label: 'Last year' }]
+const VIEWS: Array<{ key: View; label: string }> = [{ key: 'open', label: 'Board' }, { key: 'quiet', label: 'Gone quiet' }, { key: 'closed', label: 'Closed' }]
 const CLOSED: ClosedList[] = ['lost', 'not_enquiry', 'cancelled']
 const REFRESH_MS = 60_000
 
@@ -87,7 +90,9 @@ function Card({ card, owner, reason, onOpen }: { card: SalesCard; owner: string 
 export default function SalesBoardPage() {
   const { isAdmin } = useRole()
   const { labelFor: reasonLabel } = useVocabulary('lost_reason')
-  const [view, setView] = useState<'open' | 'closed'>('open')
+  const [view, setView] = useState<View>('open')
+  // Gone quiet is part of the open cards: nothing more to load.
+  const scope = view === 'closed' ? 'closed' : 'open'
   const [closedList, setClosedList] = useState<ClosedList>('lost')
   const [days, setDays] = useState('all')
   const [board, setBoard] = useState<Board | null>(null)
@@ -110,8 +115,8 @@ export default function SalesBoardPage() {
     if (!quiet) { setError(null); setBoard(null); setCompleted(null) }
     try {
       const [main, done] = await Promise.all([
-        fetchBoard(view, days),
-        view === 'open' && wantsCompleted.current ? fetchBoard('completed', days) : null,
+        fetchBoard(scope, days),
+        scope === 'open' && wantsCompleted.current ? fetchBoard('completed', days) : null,
       ])
       if (mine !== turn.current) return
       setBoard(main)
@@ -121,7 +126,7 @@ export default function SalesBoardPage() {
       // A refresh that failed keeps what is on screen.
       if (mine === turn.current && !quiet) setError({ status: (e as { status?: number }).status, message: (e as Error).message })
     }
-  }, [view, days])
+  }, [scope, days])
 
   useEffect(() => { load() }, [load])
 
@@ -147,18 +152,19 @@ export default function SalesBoardPage() {
   const all = useMemo(() => [...(board?.cards ?? []), ...(completed ?? [])], [board, completed])
   const months = useMemo(() => [...new Set([...all.flatMap(c => (c.month ? [c.month] : [])), ...(month === 'all' ? [] : [month])])].sort(), [all, month])
   const shown = useMemo(() => orderCards(filterCards(all, { source, assignee, month })), [all, source, assignee, month])
+  const quiet = shown.filter(c => c.quietSince)
   const inStage = (s: SalesCard['stage']) => shown.filter(c => c.stage === s)
 
   if (error?.status === 403) {
     return <div className="p-8 text-center text-sm text-gray-600">{error.message}</div>
   }
 
-  const renderCard = (c: SalesCard) => (
-    <li key={c.id}>
-      <Card card={c} owner={c.assignedTo ? nameOf.get(c.assignedTo) ?? null : null} onOpen={() => setOpenId(c.id)}
-        reason={c.lostReason ? `${reasonLabel(c.lostReason)}${c.lostNote ? `: ${c.lostNote}` : ''}` : c.lostNote} />
-    </li>
+  const cardOf = (c: SalesCard) => (
+    <Card card={c} owner={c.assignedTo ? nameOf.get(c.assignedTo) ?? null : null} onOpen={() => setOpenId(c.id)}
+      reason={view === 'quiet' && c.quietSince ? `Quiet since ${new Date(c.quietSince).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+        : c.lostReason ? `${reasonLabel(c.lostReason)}${c.lostNote ? `: ${c.lostNote}` : ''}` : c.lostNote} />
   )
+  const renderCard = (c: SalesCard) => <li key={c.id}>{cardOf(c)}</li>
 
   return (
     <>
@@ -183,10 +189,10 @@ export default function SalesBoardPage() {
 
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Which requests" className="inline-flex rounded-lg border border-gray-300 overflow-hidden">
-          {(['open', 'closed'] as const).map(v => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-              className={`px-3 py-1.5 text-sm ${view === v ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>
-              {v === 'open' ? 'Board' : 'Closed'}
+          {VIEWS.map(v => (
+            <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => setView(v.key)}
+              className={`px-3 py-1.5 text-sm ${view === v.key ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>
+              {v.label}{v.key === 'quiet' && scope === 'open' && quiet.length > 0 && <span className="tabular-nums"> {quiet.length}</span>}
             </button>
           ))}
         </div>
@@ -210,6 +216,8 @@ export default function SalesBoardPage() {
 
       {error ? <LoadError what="the sales board" onRetry={() => load()} /> : !board ? (
         <p className="py-16 text-center text-sm text-gray-500" role="status">Loading…</p>
+      ) : view === 'quiet' ? (
+        <QuietList cards={quiet} renderCard={cardOf} onClosed={() => load(true)} />
       ) : view === 'closed' ? (
         <>
           <div className="flex flex-wrap gap-2">
