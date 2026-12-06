@@ -50,17 +50,34 @@ export interface QuotePageData {
 }
 
 export interface QuoteDeposit {
-  percent: number
-  /** The deposit on this quote's total, rounded to the cent; null without a total. */
+  /** The deposit %, or null: a deposit "as agreed" with the travel advisor (a package, when only day tours have a set %). */
+  percent: number | null
+  /** The deposit on this quote's total, rounded to the cent; null without a total or a %. */
   amount: number | null
 }
 
-/** The deposit line, from the company's own setting only — never the booking default it never chose. */
-export function quoteDeposit(tenant: { deposit_percent?: unknown } | null, total: number | null): QuoteDeposit | null {
-  const raw = tenant?.deposit_percent
+const pctOf = (raw: unknown): number | null => {
   if (raw === null || raw === undefined || raw === '') return null
-  const percent = Number(raw)
-  if (!Number.isFinite(percent) || percent <= 0 || percent >= 100) return null
+  const n = Number(raw)
+  return Number.isFinite(n) && n > 0 && n < 100 ? n : null
+}
+
+/**
+ * The deposit line, from the company's own settings only — never the booking
+ * default it never chose. A day tour takes the day-tour deposit (505), else
+ * the company deposit; anything else the company deposit. A company that set
+ * only a day-tour deposit agrees a package's deposit case by case: the line
+ * says so, with no figure.
+ */
+export function quoteDeposit(
+  tenant: { deposit_percent?: unknown; day_tour_deposit_percent?: unknown } | null,
+  total: number | null,
+  dayTour = false,
+): QuoteDeposit | null {
+  const company = pctOf(tenant?.deposit_percent)
+  const dayPct = pctOf(tenant?.day_tour_deposit_percent)
+  const percent = dayTour ? (dayPct ?? company) : company
+  if (percent == null) return dayPct != null ? { percent: null, amount: null } : null
   const amount = total != null && Number.isFinite(total) && total > 0 ? Math.round(total * percent) / 100 : null
   return { percent, amount }
 }
@@ -108,13 +125,13 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
       .limit(1)
       .maybeSingle(),
     itineraryId
-      ? admin.from('itineraries').select('inclusions, exclusions, language').eq('id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
+      ? admin.from('itineraries').select('inclusions, exclusions, language, package_type').eq('id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
       : Promise.resolve({ data: null }),
     admin.from('road_times').select('city_a, city_b, km, minutes').eq('tenant_id', link.tenant_id),
     itineraryId
       ? admin.from('trip_page_writing').select('approved').eq('itinerary_id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
       : Promise.resolve({ data: null }),
-    admin.from('tenants').select('deposit_percent').eq('id', link.tenant_id).maybeSingle(),
+    admin.from('tenants').select('deposit_percent, day_tour_deposit_percent').eq('id', link.tenant_id).maybeSingle(),
     admin.from('site_photos').select('match_key, name, city, image_url').eq('tenant_id', link.tenant_id),
   ])
 
@@ -148,7 +165,7 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
     language: typeof itin?.language === 'string' && itin.language.trim() ? itin.language.trim() : null,
     itineraryId,
     writing: ((writingResult.data as { approved?: unknown } | null)?.approved ?? null) as NarrativeBundle | null,
-    deposit: quoteDeposit(tenantResult.data as { deposit_percent?: unknown } | null, quote.totalPrice),
+    deposit: quoteDeposit(tenantResult.data as { deposit_percent?: unknown; day_tour_deposit_percent?: unknown } | null, quote.totalPrice, itin?.package_type === 'day-trips'),
     sitePhotos: Object.fromEntries(daySitePhotos(
       services,
       n => { const d = dayRows.find(r => Number(r.day_number) === n); return typeof d?.city === 'string' ? d.city : null },

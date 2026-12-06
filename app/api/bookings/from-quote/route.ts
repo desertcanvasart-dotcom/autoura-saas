@@ -47,11 +47,11 @@ export async function POST(request: NextRequest) {
     // request value wins, else the tenant's setting, else the default.
     const { data: depositTenant } = await createAdminClient()
       .from('tenants')
-      .select('deposit_percent, deposit_due_days')
+      .select('deposit_percent, deposit_due_days, day_tour_deposit_percent')
       .eq('id', tenant_id)
       .maybeSingle()
-    const depositRule = resolveDepositRule({ explicitPercent: requestedDeposit, tenant: depositTenant })
-    const deposit_percent = depositRule.depositPercent
+    let depositRule = resolveDepositRule({ explicitPercent: requestedDeposit, tenant: depositTenant })
+    let deposit_percent = depositRule.depositPercent
 
     if (!quote_id || !quote_type) {
       return NextResponse.json(
@@ -103,6 +103,16 @@ export async function POST(request: NextRequest) {
         { success: false, error: 'Quote not found' },
         { status: 404 }
       )
+    }
+
+    // A Day Trips quote takes the company's day-tour deposit when it has one (505).
+    if (quote.itinerary_id) {
+      const { data: itin } = await adminClient
+        .from('itineraries').select('package_type').eq('id', quote.itinerary_id).eq('tenant_id', tenant_id).maybeSingle()
+      if (itin?.package_type === 'day-trips') {
+        depositRule = resolveDepositRule({ explicitPercent: requestedDeposit, tenant: depositTenant, dayTour: true })
+        deposit_percent = depositRule.depositPercent
+      }
     }
 
     // A quote the engine could not fully price does not become a BOOKING by

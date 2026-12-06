@@ -497,8 +497,9 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
               {quote.validUntil && state === 'open' && <div className={t.priceValid}>Valid until {day(quote.validUntil)}</div>}
               {deposit && (state === 'open' || state === 'accepted') && (
                 <div className={t.priceValid}>
-                  To confirm: a {deposit.percent}% deposit{deposit.amount != null ? ` (${formatMoney(deposit.amount, quote.currency)})` : ''}.
-                  {' '}The balance before or on arrival, as agreed with your travel advisor.
+                  {deposit.percent != null
+                    ? <>To confirm: a {deposit.percent}% deposit{deposit.amount != null ? ` (${formatMoney(deposit.amount, quote.currency)})` : ''}. The balance before or on arrival, as agreed with your travel advisor.</>
+                    : <>To confirm: a deposit, with the balance before or on arrival, as agreed with your travel advisor.</>}
                 </div>
               )}
             </>
