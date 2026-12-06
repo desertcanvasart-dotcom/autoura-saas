@@ -161,6 +161,7 @@ export default function SalesBoardPage() {
   )
 
   return (
+    <>
     <div className="p-4 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -263,12 +264,14 @@ export default function SalesBoardPage() {
           </div>
         </>
       )}
+    </div>
 
+      {/* Outside the spaced list: its top margin pushed these overlays down 16px. */}
       {openId && <CasePanel key={openId} id={openId} currency={board?.currency ?? 'EUR'} onClose={() => setOpenId(null)} onChanged={() => load(true)} />}
       {dialog === 'request' && <NewRequestDialog onClose={() => setDialog(null)} onAdded={id => { setDialog(null); setView('open'); load(true); setOpenId(id) }} />}
       {dialog === 'hours' && board && (
         <WorkingHoursDialog hours={board.workingHours} timeZone={board.timeZone} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); load(true) }} />
       )}
-    </div>
+    </>
   )
 }

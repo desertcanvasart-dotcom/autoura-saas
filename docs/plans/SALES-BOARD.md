@@ -1,6 +1,6 @@
 # Sales board: every enquiry, from first message to finished trip
 
-Status: **stage A live, stage B built, 2026-12-07** (migrations 506 and 507); C and D not started. The owner asked for this after comparing an outside company's demo dashboard with Autoura, and accepted every recommendation in section 7 on 2026-12-07.
+Status: **stages A and B live, 2026-12-07** (the board is on for Travel2Egypt only) (migrations 506 and 507); C and D not started. The owner asked for this after comparing an outside company's demo dashboard with Autoura, and accepted every recommendation in section 7 on 2026-12-07.
 
 ## 1. Why
 
