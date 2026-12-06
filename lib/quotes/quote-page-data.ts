@@ -6,6 +6,7 @@
 // (lib/itinerary-share.ts). The quote row's cost base, margin, season figures
 // and internal notes are not even selected.
 
+import { daySitePhotos, type DaySitePhoto, type SitePhotoRow } from '@/lib/maps/site-photos'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { toClientItinerary, type ClientDay } from '@/lib/itinerary-share'
 import { dayDrives, documentDriveLine, ticketLine, type DriveDay } from '@/lib/maps/day-drives'
@@ -44,6 +45,8 @@ export interface QuotePageData {
   writing: NarrativeBundle | null
   /** The deposit the company asks to confirm, when it has set one (Settings → Company). */
   deposit: QuoteDeposit | null
+  /** Each day's site photos, by day number (migration 503): the company's own photos of the sites the day's tickets name. */
+  sitePhotos: Record<number, DaySitePhoto[]>
 }
 
 export interface QuoteDeposit {
@@ -93,7 +96,7 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
 
   const itineraryId = typeof row.itinerary_id === 'string' ? row.itinerary_id : null
   const quote = toClientQuote(row)
-  const [look, daysResult, tourResult, itinResult, roadResult, writingResult, tenantResult] = await Promise.all([
+  const [look, daysResult, tourResult, itinResult, roadResult, writingResult, tenantResult, photosResult] = await Promise.all([
     loadCustomerLook(admin, link.tenant_id),
     itineraryId ? loadTripRows(admin, itineraryId) : Promise.resolve({ dayRows: [], serviceRows: [], services: [] } as TripRows),
     // The tour's own photo, when the trip is one of the company's tours by name.
@@ -112,6 +115,7 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
       ? admin.from('trip_page_writing').select('approved').eq('itinerary_id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
       : Promise.resolve({ data: null }),
     admin.from('tenants').select('deposit_percent').eq('id', link.tenant_id).maybeSingle(),
+    admin.from('site_photos').select('match_key, name, city, image_url').eq('tenant_id', link.tenant_id),
   ])
 
   const { dayRows, serviceRows, services } = daysResult
@@ -145,5 +149,10 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
     itineraryId,
     writing: ((writingResult.data as { approved?: unknown } | null)?.approved ?? null) as NarrativeBundle | null,
     deposit: quoteDeposit(tenantResult.data as { deposit_percent?: unknown } | null, quote.totalPrice),
+    sitePhotos: Object.fromEntries(daySitePhotos(
+      services,
+      n => { const d = dayRows.find(r => Number(r.day_number) === n); return typeof d?.city === 'string' ? d.city : null },
+      (photosResult.data ?? []) as SitePhotoRow[],
+    )),
   }
 }

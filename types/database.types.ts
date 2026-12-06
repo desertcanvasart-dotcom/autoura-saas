@@ -10095,6 +10095,53 @@ export interface Database {
           },
         ]
       }
+      site_photos: {
+        Row: {
+          id: string
+          tenant_id: string
+          match_key: string
+          name: string
+          city: string
+          storage_path: string
+          image_url: string
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          match_key: string
+          name: string
+          city: string
+          storage_path: string
+          image_url: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          match_key?: string
+          name?: string
+          city?: string
+          storage_path?: string
+          image_url?: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_photos_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sleeping_train_rates: {
         Row: {
           id: string

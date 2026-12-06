@@ -403,6 +403,17 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
                       {st.facts.length > 0 && <div className={t.dayFacts}>{st.facts.join(' · ')}</div>}
                     </div>
                   </header>
+                  {(data.sitePhotos[d.dayNumber]?.length ?? 0) > 0 && (
+                    <div className={t.dayPhotos}>
+                      {data.sitePhotos[d.dayNumber].map(ph => (
+                        <figure key={ph.url} className={t.dayPhoto}>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- the company's own photo of the site */}
+                          <img src={ph.url} alt={ph.name} loading="lazy" />
+                          <figcaption>{ph.name}</figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  )}
                   {writing.days.has(d.dayNumber)
                     ? writing.days.get(d.dayNumber)!.map((p, j) => <p key={j} className={t.dayText}>{p}</p>)
                     : st.description && <p className={t.dayText}>{st.description}</p>}
