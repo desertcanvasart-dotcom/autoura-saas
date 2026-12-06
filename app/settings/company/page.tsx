@@ -43,7 +43,7 @@ const blankIfNull = (v: number | null | undefined) => (v === null || v === undef
  * sticky save bar compares against, and what Discard puts back.
  */
 function formFromTenant(tenant: TenantRow) {
-  const t = tenant as { deposit_percent?: number | null; deposit_due_days?: number | null; rates_currency?: string | null }
+  const t = tenant as { deposit_percent?: number | null; deposit_due_days?: number | null; day_tour_deposit_percent?: number | null; rates_currency?: string | null }
   return {
     companyName: tenant.company_name,
     contactEmail: tenant.contact_email || '',
@@ -61,6 +61,7 @@ function formFromTenant(tenant: TenantRow) {
     minMargin: blankIfNull(tenant.min_margin_percent),
     depositPercent: blankIfNull(t.deposit_percent),
     depositDueDays: blankIfNull(t.deposit_due_days),
+    dayTourDepositPercent: blankIfNull(t.day_tour_deposit_percent),
     ratesCurrency: t.rates_currency || '',
     agencyCurrency: tenant.default_currency || '',
     operatingCountry: tenant.operating_country || '',
@@ -124,6 +125,8 @@ export default function TenantSettingsPage() {
   // The org's deposit rule (mig 325): blank = the defaults (30% / 7 days).
   const [depositPercent, setDepositPercent] = useState('')
   const [depositDueDays, setDepositDueDays] = useState('')
+  // A day tour's own deposit (mig 505): blank = the deposit above.
+  const [dayTourDepositPercent, setDayTourDepositPercent] = useState('')
   // What travel contracts name (mig 403): '' = no country / the operator's
   // own country's law (lib/contract-terms.ts).
   const [operatingCountry, setOperatingCountry] = useState('')
@@ -165,6 +168,7 @@ export default function TenantSettingsPage() {
     setMinMargin(f.minMargin)
     setDepositPercent(f.depositPercent)
     setDepositDueDays(f.depositDueDays)
+    setDayTourDepositPercent(f.dayTourDepositPercent)
     setRatesCurrency(f.ratesCurrency)
     setAgencyCurrency(f.agencyCurrency)
     setOperatingCountry(f.operatingCountry)
@@ -190,7 +194,7 @@ export default function TenantSettingsPage() {
     const draft: CompanyForm = {
       companyName, contactEmail, tagline, companyPhone, companyWebsite, companyAddress, licenseNumber,
       taxNumber, footerText, primaryColor, secondaryColor, defaultMargin, minMargin, depositPercent,
-      depositDueDays, ratesCurrency, agencyCurrency, operatingCountry, companyTimezone, governingLaw,
+      depositDueDays, dayTourDepositPercent, ratesCurrency, agencyCurrency, operatingCountry, companyTimezone, governingLaw,
     }
     const fields = (Object.keys(stored) as (keyof CompanyForm)[]).filter(k => stored[k] !== draft[k]).length
     const logoChanged = logoFile !== null || logoUrl !== (tenant.logo_url || null)
@@ -198,7 +202,7 @@ export default function TenantSettingsPage() {
   }, [
     tenant, companyName, contactEmail, tagline, companyPhone, companyWebsite, companyAddress, licenseNumber,
     taxNumber, footerText, primaryColor, secondaryColor, defaultMargin, minMargin, depositPercent,
-    depositDueDays, ratesCurrency, agencyCurrency, operatingCountry, companyTimezone, governingLaw, logoFile, logoUrl,
+    depositDueDays, dayTourDepositPercent, ratesCurrency, agencyCurrency, operatingCountry, companyTimezone, governingLaw, logoFile, logoUrl,
   ])
   useUnsavedGuard(isAdmin && changes > 0)
 
@@ -327,6 +331,7 @@ export default function TenantSettingsPage() {
     const house = num(defaultMargin), floor = num(minMargin)
     if (house !== null && floor !== null && floor > house) problems.push('The minimum margin cannot be above the markup (Settings › Pricing defaults)')
     if (!pct(depositPercent)) problems.push('Deposit is a percentage from 0 to 100')
+    if (!pct(dayTourDepositPercent)) problems.push('Day tour deposit is a percentage from 0 to 100')
     const due = num(depositDueDays)
     if (due !== null && !(Number.isInteger(due) && due >= 0 && due <= 365)) problems.push('Deposit due days is a whole number from 0 to 365')
     for (const [label, c] of [['Primary colour', primaryColor], ['Secondary colour', secondaryColor]] as const) {
@@ -386,6 +391,7 @@ export default function TenantSettingsPage() {
         // Blank -> NULL -> resolveDepositRule falls back to the defaults.
         deposit_percent: depositPercent.trim() === '' ? null : Number(depositPercent),
         deposit_due_days: depositDueDays.trim() === '' ? null : Number(depositDueDays),
+        day_tour_deposit_percent: dayTourDepositPercent.trim() === '' ? null : Number(dayTourDepositPercent),
         // Blank -> NULL -> UTC (lib/tenant-today).
         timezone: companyTimezone || null,
         ...(ratesCurrency || (tenant as { rates_currency?: string | null }).rates_currency
@@ -663,6 +669,26 @@ export default function TenantSettingsPage() {
               />
               <p className="mt-1 text-xs text-gray-400">
                 Days from booking creation until the deposit deadline.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">
+                Day tour deposit %
+                <span className="ml-1.5 text-xs text-gray-400 font-normal">(Day Trips quotes)</span>
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                value={dayTourDepositPercent}
+                onChange={(e) => setDayTourDepositPercent(e.target.value)}
+                className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
+                placeholder="Not set — uses Deposit %"
+              />
+              <p className="mt-1 text-xs text-gray-400">
+                Shown on a day tour&rsquo;s quote page and used for its booking. With Deposit % blank, a package&rsquo;s page says the deposit is as agreed.
               </p>
             </div>
           </div>

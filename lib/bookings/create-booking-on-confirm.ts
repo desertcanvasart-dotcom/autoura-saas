@@ -65,10 +65,11 @@ export async function createBookingOnConfirm(
 
     const { data: tenantRow } = await admin
       .from('tenants')
-      .select('deposit_percent, deposit_due_days')
+      .select('deposit_percent, deposit_due_days, day_tour_deposit_percent')
       .eq('id', tenantId)
       .maybeSingle()
-    const rule = resolveDepositRule({ tenant: tenantRow })
+    // A day tour takes the company's day-tour deposit when it has one (505).
+    const rule = resolveDepositRule({ tenant: tenantRow, dayTour: itinerary.package_type === 'day-trips' })
 
     const { data: bookingNumber, error: numberError } = await admin.rpc('generate_booking_number')
     if (numberError || !bookingNumber) {
