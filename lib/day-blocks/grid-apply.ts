@@ -34,6 +34,8 @@ import { citiesFarApart as farApart } from '@/lib/pricing/day-trip'
 import type { DayBlock } from './blocks'
 import { preferLanguage } from '@/app/pricing-grid/lib/guide-language'
 import { coverDay, landPackageOptionId, sightCovered } from '@/lib/pricing/land-package'
+import { docksideCruiseStop } from '@/lib/pricing/cruise-stops'
+import { cruiseDayCar, carItems } from '@/app/pricing-grid/lib/cruise-day-car'
 
 export interface GridBlock extends DayBlock {
   /** From /api/day-blocks: each paid attraction and the fee(s) it lands on. */
@@ -321,6 +323,16 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
         start ? `Day trip ${start} → ${city} and back` : `Day tour transport in ${city || 'this city'}`,
       )
     }
+  }
+  // A day aboard in Luxor or Aswan: the city route naming the day's sights,
+  // else its full day in town; at Edfu, Kom Ombo and Esna, none — the ship
+  // docks at the temple (app/pricing-grid/lib/cruise-day-car).
+  if (!cover?.transport && block.day_type === 'cruise' && comps.hasSightseeing) {
+    const fees = (slots.get('entrance_fees')?.selectedItems ?? []).map(i => i.name.replace(/\s*\([^)]*\)\s*$/, '').trim())
+    const sights = fees.length ? fees : [...block.attractions]
+    const car = city && !docksideCruiseStop({ city, accommodation_type: 'cruise' }) ? cruiseDayCar(city, sights, rates, pax) : null
+    if (car) transport.push(...carItems(car.option))
+    else if (city && !docksideCruiseStop({ city, accommodation_type: 'cruise' })) toPick.push(`Car aboard in ${city}`)
   }
   if (transport.length) {
     set('route', transport)

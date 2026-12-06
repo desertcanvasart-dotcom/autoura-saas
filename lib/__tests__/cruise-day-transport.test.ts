@@ -57,9 +57,9 @@ describe('priced', () => {
     { day: 6, title: 'Home', city: 'Aswan', meals: N, services: S(false) },
   ]
   const DAY_TOUR = ['Sedan', 'Minivan', 'Van', 'Minibus', 'Bus'].flatMap(v => ['Luxor', 'Kom Ombo', 'Aswan'].map(city => ({ id: `dt-${v}-${city}`, service_code: 'DT', service_type: 'day_tour', vehicle_type: v, city, base_rate_eur: 40, base_rate_non_eur: 40, is_active: true })))
-  const price = async (days: unknown[] = CRUISE) => {
+  const price = async (days: unknown[] = CRUISE, rates: unknown[] = DAY_TOUR) => {
     const t = fullRateTables(); t.tour_templates = [{ ...cairoTemplateRow, itinerary: days, duration_days: 6, tour_type: 'multi_day' }]
-    t.transportation_rates = DAY_TOUR; setMockTables(t)
+    t.transportation_rates = rates; setMockTables(t)
     return calculateDayBasedPricing({ templateId: TEMPLATE_ID, tenantId: 'test-tenant', tier: 'standard', isEurPassport: true, language: 'English', marginPercent: 0 } as never)
   }
   const transport = (r: Awaited<ReturnType<typeof price>>) => r.services.filter(s => s.serviceType === 'transportation').map(s => `d${s.dayNumber} ${s.serviceName} = ${s.unitCost}`)
@@ -77,4 +77,38 @@ describe('priced', () => {
     expect(transport(r).some(l => /Horse Carriage/i.test(l))).toBe(false)
     expect(r.holes.filter(h => h.kind === 'transport')).toEqual([])
   })
+
+  // Travel2Egypt keeps no "day tour" in Luxor or Aswan: one Transfer Within
+  // City route per visit (2026-12-06). A day aboard takes the route naming
+  // its sights; a day ashore is not changed by this.
+  const ROUTES = (['Sedan', 'Van'] as const).flatMap(v => [
+    ['Luxor', 'Hotel → Karnak Temple → Hotel', 30], ['Luxor', 'Hotel → Luxor Temple → Hotel', 25],
+    ['Luxor', 'Hotel → Karnak + Luxor Temples → Hotel', 45], ['Luxor', 'Airport ↔ Hotel', 20],
+    ['Aswan', 'Hotel → Philae Temple → Hotel', 35], ['Aswan', 'Hotel → Full Day in Town (8 hrs)', 80],
+  ].map(([city, route_name, rate], i) => ({
+    id: `r${i}-${v}`, service_code: `R${i}`, service_type: 'transfer_within_city', vehicle_type: v, city, destination_city: city,
+    route_name, base_rate_eur: (rate as number) + (v === 'Van' ? 10 : 0), base_rate_non_eur: 0, is_active: true,
+    capacity_min: v === 'Sedan' ? 1 : 3, capacity_max: v === 'Sedan' ? 2 : 7,
+  })))
+
+  it("an agency with one route per visit: each day aboard takes the route naming its sights", async () => {
+    const r = await price(CRUISE, ROUTES)
+    const lines = transport(r)
+    expect(lines).toContain('d2 Hotel → Luxor Temple → Hotel = 25')
+    expect(lines).toContain('d4 Hotel → Philae Temple → Hotel = 35')
+    expect(lines.some(l => /^d3 /.test(l))).toBe(false)
+    // Day 1 is ashore: no day tour rate, a gap as before. Days 2 and 4 only
+    // for the group sizes these routes have no vehicle for.
+    const holes = r.holes.filter(h => h.kind === 'transport')
+    expect([...new Set(holes.filter(h => h.dayNumber !== 1).map(h => h.vehicleType))]).toEqual(['Minibus', 'Bus'])
+    expect(holes.some(h => h.dayNumber === 1 && h.vehicleType === 'Sedan')).toBe(true)
+  })
+
+  it("no route names the day's sights: the city's full day, with a note", async () => {
+    const days = CRUISE.map(d => d.day === 4 ? { ...d, attractions: ['Nubia Museum'] } : d)
+    const r = await price(days, ROUTES)
+    expect(transport(r)).toContain('d4 Hotel → Full Day in Town (8 hrs) = 80')
+    expect(r.warnings.some(w => /Day 4: no Aswan route names Nubia Museum/.test(w))).toBe(true)
+  })
 })
+

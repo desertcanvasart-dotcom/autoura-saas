@@ -42,6 +42,7 @@ import { cruiseDirectionMismatches, directionLine, type ShipSailing } from '@/li
 import { isStructuredItinerary, parseStructuredItinerary, readStructuredHeader, itineraryTemplate, namesList } from './lib/structured-itinerary'
 import type { LibraryGap, WrittenSource } from './components/DayRow'
 import type { QuoteStart } from '@/lib/publish/quote-from-enquiry'
+import { fillCruiseDayCars } from './lib/cruise-day-car'
 import { resolveComponents } from './lib/grid-completeness'
 import { overnightCitiesFor } from '@/lib/itineraries/grid-overnight'
 import { dayDrives } from '@/lib/maps/day-drives'
@@ -935,10 +936,19 @@ function PricingGridContent() {
           hydrated = alignGuideLanguage(hydrated, rates.guide, guideLanguage).days
           if (!config.guideLanguage) setConfig(prev => ({ ...prev, guideLanguage }))
         }
+        // Days aboard in Luxor and Aswan: the car the parse leaves off
+        // (cruise-day-car.ts), each named for the operator to check.
+        let carNotes: string[] = []
+        if (rates) {
+          const cars = fillCruiseDayCars(hydrated, rates, parsedPax)
+          hydrated = cars.days
+          carNotes = cars.notes
+        }
         setDays(hydrated)
         setShowReadback(hydrated.length > 0)
         setParseNotes([
           ...(Array.isArray(data.notes) ? data.notes.map(String) : []),
+          ...carNotes,
           ...(rates ? transportTypeWarnings(hydrated, rates.route) : []),
         ])
         // The parse wrote its own brief descriptions: offer the library's.
