@@ -96,9 +96,9 @@ describe('through the engine', () => {
     { id: 'z2', city: 'Cairo', key: 'october', label: '6th of October & Sheikh Zayed', is_default: false, rank: 2 },
   ]
   type Row = Record<string, unknown>
-  const run = async (o: { hotelZone?: string | null; cards?: (base: Row[]) => Row[] } = {}) => {
+  const run = async (o: { hotelZone?: string | null; cards?: (base: Row[]) => Row[]; template?: Row } = {}) => {
     const tables = fullRateTables()
-    tables.tour_templates = [JSON.parse(JSON.stringify(cairoTemplateRow))]
+    tables.tour_templates = [o.template ?? JSON.parse(JSON.stringify(cairoTemplateRow))]
     tables.city_zones = zones
     tables.accommodation_rates = (tables.accommodation_rates as Row[]).map(h => ({ ...h, zone: o.hotelZone ?? null }))
     const base = tables.transportation_rates as Row[]
@@ -142,6 +142,32 @@ describe('through the engine', () => {
     const r = await run({ cards: b => b.map(c => ({ ...c, route_name: 'PYRAMIDS ONLY', covers_sights: ['Pyramids of Giza'] })) })
     expect(r.complete).toBe(false)
     expect(r.holes.some(h => h.kind === 'transport' && /covers Pyramids of Giza \+ Egyptian Museum/.test(h.message))).toBe(true)
+  })
+
+  // A price list imported as named routes lists no sights (Travel2Egypt Luxor and Aswan, 2026-12-06).
+  const routes = (b: Row[]) => b.flatMap(c => [
+    { ...c, id: `${c.id}-far`, route_name: 'Hotel → Aswan', base_rate_eur: 100, is_preferred: true },
+    { ...c, id: `${c.id}-near`, route_name: 'Hotel → Museum → Hotel', base_rate_eur: 20 },
+    { ...c, id: `${c.id}-8h`, route_name: 'City Full Day (8 hrs)', duration: '8 hrs', base_rate_eur: 60 },
+  ])
+  const named = async (transport_card?: string) => {
+    const template = JSON.parse(JSON.stringify(cairoTemplateRow))
+    if (transport_card) template.itinerary.find((d: Row) => d.day === 2).transport_card = transport_card
+    return run({ cards: routes, template })
+  }
+  it('the card a day names is used when no card lists sights, over the starred one', async () => {
+    expect(day2(await named())!.serviceName).toBe('Hotel → Aswan')
+    const r = await named('Hotel → Museum → Hotel')
+    expect(day2(r)!.serviceName).toBe('Hotel → Museum → Hotel')
+    expect(day2(r)!.unitCost).toBe(20)
+  })
+  it('a named card that carries a length is found too; the money follows the line', async () => {
+    const near = await named('Hotel → Museum → Hotel'), full = await named('City Full Day (8 hrs)')
+    expect(day2(full)!.unitCost).toBe(60)
+    expect(full.paxPricing[1].withoutLeader.totalCost - near.paxPricing[1].withoutLeader.totalCost).toBeCloseTo(40, 5)
+  })
+  it('a name no card has: the plain choice, as before', async () => {
+    expect(day2(await named('Hotel → Nowhere'))!.serviceName).toBe('Hotel → Aswan')
   })
 
   // "Any area": one price for every area of the city (operator, 2026-12-03).
