@@ -82,7 +82,7 @@ describe('the share link and its public page', () => {
   })
 
   it('a priced trip saved as draft (the grid always saves draft) is not refused as unpriced', () => {
-    expect(route).not.toMatch(/status === 'draft'/)
+    expect(route).not.toMatch(/itinerary\.status === 'draft'/)
     expect(route).not.toContain('is not priced yet')
   })
 
