@@ -327,3 +327,33 @@ function summarize(issues: GridIssue[]): GridCompleteness {
     warningMessages: warningIssues.map((i) => i.message),
   }
 }
+
+// ============================================
+// Save's warning: nights with no hotel or cruise (owner, 2026-12-06)
+// ============================================
+// The grid used to stop before saving an under-priced trip; that warning was
+// dropped in June (75bd4cc5), and a cruise-and-land package saved with no
+// hotel or ship on any night — its price left every night out
+// (ITN-S-2026-2884). Save asks again, for the nights only: a package that
+// sells no hotel (tours only, day trips) has no such night by its mask.
+
+/** The day numbers that are a night of the package with no hotel or cruise priced. */
+export function nightsWithoutStay(days: GridDay[], config: Partial<GridConfig> | undefined): number[] {
+  return gridCompleteness(days, config ?? {}).issues
+    .filter(i => i.code === 'missing-sleep' && i.dayNumber != null)
+    .map(i => i.dayNumber as number)
+    .sort((a, b) => a - b)
+}
+
+/** "Day 4", "Days 2–8", "Days 2–4 and 7". */
+export function dayList(numbers: readonly number[]): string {
+  const runs: string[] = []
+  for (let i = 0; i < numbers.length; i++) {
+    let j = i
+    while (j + 1 < numbers.length && numbers[j + 1] === numbers[j] + 1) j++
+    runs.push(j > i ? `${numbers[i]}–${numbers[j]}` : `${numbers[i]}`)
+    i = j
+  }
+  const joined = runs.length > 1 ? `${runs.slice(0, -1).join(', ')} and ${runs[runs.length - 1]}` : runs[0] ?? ''
+  return `${numbers.length === 1 ? 'Day' : 'Days'} ${joined}`
+}
