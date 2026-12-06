@@ -267,6 +267,12 @@ export interface RateOption {
   /** Transport only: the table row_id is in (transportation_rates) — where the line's
    *  supplier currency is read (lib/pricing/rate-pin currencySource). */
   row_table?: string
+  /** Transport only: the route's own name, the sights it lists and whether
+   *  it picks up in its city's default area — a day aboard picks its car by
+   *  them (lib/pricing/cruise-day-route). */
+  route_name?: string
+  covers_sights?: string[]
+  default_area?: boolean
   /** The throughout guide's rate on this option (B-item 3): a hotel/cruise
    *  option's FIRST-period guide bed (null = no concession — an amber
    *  unpriced night, never a silent zero), or a flight's negotiated guide

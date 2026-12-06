@@ -20,6 +20,7 @@ import { fetchEveryRow } from '@/lib/db/fetch-all-pages'
 import { rateCities, rateLanguages } from '@/lib/guides/guide-language'
 import type { RateOption } from '@/app/pricing-grid/types'
 import { LAND_PACKAGE_COLS } from '@/lib/rates/land-package-input'
+import { isNonDefaultZone } from '@/lib/rates/city-zones'
 import { landPackageOptionId, packageInclusions, packageLength, packageLineName, packagePricePerPerson, type LandPackageRow } from '@/lib/pricing/land-package'
 
 // The caller's RLS-scoped client (requireAuth's).
@@ -143,6 +144,10 @@ export async function loadGridRates(
       transportSupplierNames.set(s.id, s.company_name || s.name || '')
     }
   }
+  // The pickup areas (migration 469): a day aboard takes a car from the
+  // city's default area, where the ship docks (lib/pricing/cruise-day-route).
+  const { data: zoneRows } = await supabase.from('city_zones').select('city, key, is_default').eq('tenant_id', tenantId)
+  const cityZones = (zoneRows ?? []) as Array<{ city: string; key: string; is_default: boolean }>
   const waterRate = waterRow ? toNum(waterRow.cost_per_person_per_day) : DEFAULT_WATER_PER_PERSON_PER_DAY
 
   // Map to RateOption format per slot. Transport tiering is built by
@@ -154,7 +159,8 @@ export async function loadGridRates(
       // buildTransportTierIndex can re-select the vehicle as group size grows.
       // Read-only — no schema change; uses the same grouping key as
       // travel-ops-pro migration 20260205_transportation_rates_restructure.
-      ...groupVehicleRowsToTiers(transportRates || [], transportTypeLabel, vehicleTypeLabel, id => transportSupplierNames.get(id) || null),
+      ...groupVehicleRowsToTiers(transportRates || [], transportTypeLabel, vehicleTypeLabel, id => transportSupplierNames.get(id) || null,
+        (city, zone) => !isNonDefaultZone(cityZones, city, zone)),
     ],
 
     guide: (guideRates || []).map((r: any) => ({
@@ -433,6 +439,8 @@ export function groupVehicleRowsToTiers(
   typeLabel?: (serviceType: string) => string,
   vehicleLabel?: (vehicleType: string) => string,
   supplierName?: (supplierId: string) => string | null,
+  /** Is a card's pickup area its city's default one? Unknown: only a card with no area is. */
+  defaultArea?: (city: string | null | undefined, zone: string | null | undefined) => boolean,
 ): any[] {
   // One row per (route, vehicle) since migration 337 — nothing to expand.
   // The company is part of the route (migration 460): two companies pricing
@@ -521,6 +529,11 @@ export function groupVehicleRowsToTiers(
         service_type: r.service_type,
         origin_city: r.origin_city || r.city,
         destination_city: r.destination_city,
+        // The route alone, its sights and its area: a day aboard picks by
+        // them (lib/pricing/cruise-day-route).
+        route_name: keeper.route_name || routeLabel,
+        covers_sights: Array.isArray(keeper.covers_sights) ? keeper.covers_sights : [],
+        default_area: defaultArea ? defaultArea(keeper.origin_city || keeper.city, keeper.zone) : !keeper.zone,
       })
     }
   }
