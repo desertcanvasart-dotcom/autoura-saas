@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
-import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { roleAllows } from '@/lib/api-role-gate'
 import { loadFxContext, convertMoneyRows } from '@/lib/fx-report'
 import { isUuid } from '@/lib/agents/queries'
 import { salesContext, fail } from '@/lib/sales/server'
+import { readCases, recentSteps } from '@/lib/sales/read'
 import { toCard } from '@/lib/sales/board'
-import type { CaseFacts } from '@/lib/sales/stage'
+import { quietSince } from '@/lib/sales/quiet'
 
 // GET /api/sales-board?scope=open|completed|closed&days=30|90|365|all
 // The cards of the sales board (migration 507). Open cases load first; the
@@ -19,23 +19,19 @@ export async function GET(request: NextRequest) {
   if (ctx instanceof NextResponse) return ctx
   const { auth, card, currency } = ctx
   const params = request.nextUrl.searchParams
-  const scope = ['completed', 'closed'].includes(params.get('scope') ?? '') ? params.get('scope')! : 'open'
+  const asked = params.get('scope')
+  const scope = asked === 'completed' || asked === 'closed' ? asked : 'open'
   const days = DAYS[params.get('days') ?? '']
 
-  const { data, error } = await fetchAllPages<CaseFacts, { message: string }>((a, b) =>
-    auth.supabase
-      .rpc('sales_board_cards', {
-        p_tenant_id: auth.tenant_id, p_scope: scope, p_today: card.today,
-        ...(days ? { p_from: new Date(card.now.getTime() - days * 864e5).toISOString() } : {}),
-      })
-      .order('opened_at', { ascending: false })
-      .order('id')
-      .range(a, b) as never)
-  if (error) {
-    console.error('Sales board failed:', error.message)
+  const [{ data, error }, recent] = await Promise.all([
+    readCases(auth.supabase, auth.tenant_id, scope, card.today, days ? new Date(card.now.getTime() - days * 864e5) : undefined),
+    scope === 'open' ? recentSteps(auth.supabase, auth.tenant_id, card.now).catch((e: Error) => e) : null,
+  ])
+  if (error || recent instanceof Error) {
+    console.error('Sales board failed:', error?.message ?? (recent as Error).message)
     return fail('Could not load the sales board', 500)
   }
-  const cards = data.map(c => toCard(c, card))
+  const cards = data.map(c => ({ ...toCard(c, card), quietSince: recent && quietSince(c, recent, card.now) }))
 
   // Column totals are for managers and admins (owner, 2026-12-07); everyone
   // sees the value on each card.

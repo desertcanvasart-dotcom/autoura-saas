@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, MessageSquare, PackagePlus, MailWarning, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, MessageSquare, PackagePlus, MailWarning, UserPlus, X } from 'lucide-react'
 // The item and its kinds are the API's own. This panel used to keep a copy of
 // the list, typed out by hand — and the copy stopped at four while the API
 // went on to six ('extra_request' in #300, 'awaiting_reply' in #449). An item
@@ -95,6 +95,8 @@ function insertAt(list: AttentionItem[], item: AttentionItem, index: number): At
 
 export default function NeedsAttention() {
   const [items, setItems] = useState<AttentionItem[]>([])
+  // The sales board's New column (null where the board is off).
+  const [enquiries, setEnquiries] = useState<{ total: number; thisWeek: number } | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed' | 'hidden'>('loading')
   // The last row dismissed, kept long enough to undo a mis-click.
   const [undo, setUndo] = useState<{ item: AttentionItem; index: number } | null>(null)
@@ -106,6 +108,7 @@ export default function NeedsAttention() {
       const json = await res.json().catch(() => ({}))
       if (res.ok && json?.success) {
         setItems(json.data.items)
+        setEnquiries(json.data.enquiries ?? null)
         setState('ready')
       } else {
         // 403: not this role's panel — show nothing rather than an error.
@@ -190,6 +193,16 @@ export default function NeedsAttention() {
         </div>
       )}
       {notice && <p className="mb-2 text-xs text-red-700">{notice}</p>}
+
+      {state === 'ready' && enquiries && enquiries.total > 0 && (
+        <Link href="/sales-board" className="flex items-start gap-3 py-2.5 px-1 mb-1 border-b border-gray-100 hover:bg-gray-50 rounded transition-colors">
+          <UserPlus className="w-4 h-4 mt-0.5 shrink-0 text-amber-500" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-gray-900">{enquiries.total} {enquiries.total === 1 ? 'enquiry' : 'enquiries'} not answered</p>
+            <p className="text-xs text-gray-500">{enquiries.thisWeek} from the last 7 days · open the sales board</p>
+          </div>
+        </Link>
+      )}
 
       {state === 'loading' ? (
         <div className="space-y-2">
