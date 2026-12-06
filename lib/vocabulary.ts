@@ -20,6 +20,7 @@ export const VOCABULARY_KINDS = [
   'guide_duration', 'guide_language', 'rate_season', 'airline', 'hotel_supplement',
   'airport_direction', 'activity_pricing_type', 'guide_mode',
   'tour_type', 'tour_physical_level', 'tour_best_for', 'tour_theme',
+  'lost_reason',
 ] as const
 export type VocabularyKind = (typeof VOCABULARY_KINDS)[number]
 
@@ -29,7 +30,7 @@ export function isVocabularyKind(v: unknown): v is VocabularyKind {
 
 /** How the settings screen groups the kinds — a flat list of 29 is a wall. */
 export const VOCABULARY_GROUPS = [
-  'General', 'Hotels & cruises', 'Transport & tickets', 'Guides & tipping', 'Meals', 'Attractions & activities', 'Tours',
+  'General', 'Hotels & cruises', 'Transport & tickets', 'Guides & tipping', 'Meals', 'Attractions & activities', 'Tours', 'Sales',
 ] as const
 export type VocabularyGroup = (typeof VOCABULARY_GROUPS)[number]
 
@@ -371,6 +372,15 @@ export const VOCABULARY_KIND_INFO: Record<VocabularyKind, VocabularyKindInfo> = 
     usedIn: 'Activities & add-ons, quotes, pricing engine',
     minItems: 1,
     example: 'Per Person / Per Unit / Flat Rate / Tiered',
+  },
+  lost_reason: {
+    kind: 'lost_reason',
+    group: 'Sales',
+    title: 'Reasons an enquiry was lost',
+    description: 'What staff choose from when they close an enquiry on the Sales board. Hide a reason instead of deleting it: closed enquiries keep the word they were closed with.',
+    usedIn: 'Sales board',
+    minItems: 1,
+    example: 'Too expensive / Booked elsewhere / Dates not available',
   },
   tour_type: {
     kind: 'tour_type',

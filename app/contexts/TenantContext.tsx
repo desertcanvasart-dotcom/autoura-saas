@@ -10,6 +10,8 @@ interface Tenant {
   id: string
   /** My Company (seats, approvals in their own sidebar group) — migration 489, super-admin switch. */
   my_company_enabled?: boolean | null
+  /** The sales board (Sell menu) — migration 507, switched on per company. */
+  sales_board_enabled?: boolean | null
   company_name: string
   contact_email: string | null
   logo_url: string | null

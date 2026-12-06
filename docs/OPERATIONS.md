@@ -154,6 +154,7 @@ with `CRON_SECRET`. Our own Railway setup is in `docs/CRON-JOBS.md`.
 | Service lines done after their date | `GET /api/cron/service-booking-done` | daily 06:00 UTC | `npm run cron:reminders` (same service) |
 | Send tomorrow's clients their details (bell) | `GET /api/cron/client-day-reminders` | daily 06:00 UTC | `npm run cron:reminders` (same service) |
 | Remind network suppliers to send their papers (email) | `GET /api/cron/network-paper-reminders` | daily 06:00 UTC | `npm run cron:reminders` (same service) |
+| Open any sales case that is missing (Sales board) | `GET /api/cron/sales-cases-check` | daily 06:00 UTC | `npm run cron:reminders` (same service) |
 | Scheduled send | `GET /api/cron/scheduled-send` | every 5 minutes | `npm run cron:scheduled-send` |
 | Publish sync | `GET /api/cron/publish-sync` | every 5 minutes | `npm run cron:publish-sync` (keeps Publish sites in step with records; does nothing until a company is enrolled) |
 | Outbound events (backup) | `GET /api/cron/events` | every 5 minutes | `npm run cron:events` (delivers webhooks if the worker is down, prunes events after 30 days, alerts once when the worker stopped) |

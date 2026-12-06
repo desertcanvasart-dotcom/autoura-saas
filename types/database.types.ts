@@ -9886,6 +9886,176 @@ export interface Database {
         }
         Relationships: []
       }
+      sales_case_history: {
+        Row: {
+          id: string
+          tenant_id: string
+          case_id: string
+          event: string
+          detail: Json
+          actor: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          case_id: string
+          event: string
+          detail?: Json
+          actor?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          case_id?: string
+          event?: string
+          detail?: Json
+          actor?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_case_history_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_case_history_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "sales_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_cases: {
+        Row: {
+          id: string
+          tenant_id: string
+          client_id: string
+          opened_at: string
+          source: string
+          publish_enquiry_id: string | null
+          concierge_brief_id: string | null
+          itinerary_id: string | null
+          booking_id: string | null
+          assigned_to: string | null
+          manual_quote_amount: number | null
+          manual_quote_currency: string | null
+          manual_quoted_at: string | null
+          first_reply_at: string | null
+          closed_as: string | null
+          closed_at: string | null
+          closed_by: string | null
+          lost_reason: string | null
+          lost_note: string | null
+          updated_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          client_id: string
+          opened_at?: string
+          source?: string
+          publish_enquiry_id?: string | null
+          concierge_brief_id?: string | null
+          itinerary_id?: string | null
+          booking_id?: string | null
+          assigned_to?: string | null
+          manual_quote_amount?: number | null
+          manual_quote_currency?: string | null
+          manual_quoted_at?: string | null
+          first_reply_at?: string | null
+          closed_as?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          lost_reason?: string | null
+          lost_note?: string | null
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          client_id?: string
+          opened_at?: string
+          source?: string
+          publish_enquiry_id?: string | null
+          concierge_brief_id?: string | null
+          itinerary_id?: string | null
+          booking_id?: string | null
+          assigned_to?: string | null
+          manual_quote_amount?: number | null
+          manual_quote_currency?: string | null
+          manual_quoted_at?: string | null
+          first_reply_at?: string | null
+          closed_as?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          lost_reason?: string | null
+          lost_note?: string | null
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_cases_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_cases_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_cases_publish_enquiry_id_fkey"
+            columns: ["publish_enquiry_id"]
+            isOneToOne: false
+            referencedRelation: "publish_enquiries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_cases_concierge_brief_id_fkey"
+            columns: ["concierge_brief_id"]
+            isOneToOne: false
+            referencedRelation: "concierge_briefs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_cases_itinerary_id_fkey"
+            columns: ["itinerary_id"]
+            isOneToOne: false
+            referencedRelation: "itineraries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_cases_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_cases_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       seats: {
         Row: {
           id: string
@@ -12320,6 +12490,8 @@ export interface Database {
           currencies_in_use: string[] | null
           agents_enabled: boolean
           my_company_enabled: boolean
+          sales_board_enabled: boolean
+          working_hours: Json | null
           agent_runs_enabled: boolean
           agent_run_token_cap: number
           customer_page: Json | null
@@ -12374,6 +12546,8 @@ export interface Database {
           currencies_in_use?: string[] | null
           agents_enabled?: boolean
           my_company_enabled?: boolean
+          sales_board_enabled?: boolean
+          working_hours?: Json | null
           agent_runs_enabled?: boolean
           agent_run_token_cap?: number
           customer_page?: Json | null
@@ -12428,6 +12602,8 @@ export interface Database {
           currencies_in_use?: string[] | null
           agents_enabled?: boolean
           my_company_enabled?: boolean
+          sales_board_enabled?: boolean
+          working_hours?: Json | null
           agent_runs_enabled?: boolean
           agent_run_token_cap?: number
           customer_page?: Json | null
@@ -14964,6 +15140,41 @@ export interface Database {
         Args: Record<PropertyKey, never>
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
+      }
+      open_sales_case: {
+        Args: { p_tenant_id: string; p_client_id: string; p_kind: string; p_source: string; p_at: string; p_by?: string }
+        Returns: string | null
+      }
+      fill_sales_cases: {
+        Args: { p_days?: number }
+        Returns: number
+      }
+      sales_board_cards: {
+        Args: { p_tenant_id: string; p_scope: string; p_today: string; p_from?: string; p_case_id?: string }
+        Returns: {
+          id: string
+          client_id: string
+          client_name: string | null
+          opened_at: string
+          source: string
+          assigned_to: string | null
+          first_reply_at: string | null
+          manual_quote_amount: number | null
+          manual_quote_currency: string | null
+          manual_quoted_at: string | null
+          closed_as: string | null
+          closed_at: string | null
+          lost_reason: string | null
+          lost_note: string | null
+          conversation_id: string | null
+          last_inbound_at: string | null
+          awaiting_reply_since: string | null
+          booking: Json
+          itinerary: Json
+          quotes: Json
+          enquiry: Json
+          brief: Json
+        }[]
       }
       lead_reply_times: {
         Args: { p_tenant_id: string; p_from: string }

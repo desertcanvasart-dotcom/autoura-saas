@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   Palette,
+  Kanban,
   Armchair,
   House,
   Webhook,
@@ -163,14 +164,14 @@ export interface NavItem {
   match?: string[]
   /** Extra words ⌘K matches on (old names, synonyms). */
   keywords?: string[]
-  /** Shown only when the company has this switched on (tenants.my_company_enabled). */
+  /** Shown only when the company has this switched on (tenants.my_company_enabled, sales_board_enabled). */
   feature?: NavFeature
   /** Hidden when the company has this switched on (it moved into that feature's group). */
   hiddenWith?: NavFeature
 }
 
 /** Per-company switches that change the sidebar. */
-export type NavFeature = 'my_company'
+export type NavFeature = 'my_company' | 'sales_board'
 export type NavFeatures = Partial<Record<NavFeature, boolean>>
 
 /** A foldable group inside a section (the rate sheets). */
@@ -253,6 +254,7 @@ export const MAIN_NAV: NavSection[] = [
     key: 'sell',
     title: 'Sell',
     items: [
+      { label: 'Sales board', href: '/sales-board', icon: Kanban, roles: ALL, feature: 'sales_board', keywords: ['pipeline', 'enquiries', 'leads', 'lost'] },
       { label: 'Quote Builder', href: '/pricing-grid', icon: LayoutGrid, roles: ALL, keywords: ['pricing grid', 'new quote'] },
       { label: 'Quotes', href: '/quotes', icon: File, roles: ALL, keywords: ['b2c', 'b2b'] },
       { label: 'Itineraries', href: '/itineraries', icon: Map, roles: AM },

@@ -44,7 +44,8 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
   const { role, canAccess } = useRole()
   const { tenant } = useTenant()
   const myCompany = Boolean(tenant?.my_company_enabled)
-  const sections = useMemo(() => mainNavFor(role, { my_company: myCompany }), [role, myCompany])
+  const salesBoard = Boolean(tenant?.sales_board_enabled)
+  const sections = useMemo(() => mainNavFor(role, { my_company: myCompany, sales_board: salesBoard }), [role, myCompany, salesBoard])
 
   // Unread emails in the user's Gmail inbox, badged on Email (a new arrival
   // also pops a toast — except on the Inbox, which shows it itself); the

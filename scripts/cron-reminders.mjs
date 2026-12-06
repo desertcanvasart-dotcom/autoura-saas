@@ -157,4 +157,11 @@ const networkPapers = await run(
   (p) => ((p.failures?.length ?? 0) > 0 ? `${p.failures.length} reminder(s) failed: ${p.failures.join('; ')}` : null)
 )
 
-process.exit(invoices && tasks && purge && closed && servicesDone && clientDays && networkPapers ? 0 : 1)
+// Sales board: a lead, quote or booking without its case (migration 507).
+const salesCases = await run(
+  'sales-cases-check',
+  '/api/cron/sales-cases-check',
+  (p) => ((p.failures?.length ?? 0) > 0 ? `the check failed: ${p.failures.join('; ')}` : null)
+)
+
+process.exit(invoices && tasks && purge && closed && servicesDone && clientDays && networkPapers && salesCases ? 0 : 1)
