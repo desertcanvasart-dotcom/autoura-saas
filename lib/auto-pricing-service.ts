@@ -2456,16 +2456,24 @@ async function buildTransportCacheUncached(scope: CatalogScope): Promise<Map<str
   // of such a lookup is kept here; the cache below holds the plain choice for
   // a lookup asked without sights.
   const sightCards = new Map<string, TransportRate[]>()
+  const namedCards = new Map<string, TransportRate[]>()
   {
     const byLookup = new Map<string, TransportRate[]>()
+    const add = (m: Map<string, TransportRate[]>, k: string, r: TransportRate) => {
+      const group = m.get(k)
+      if (group) group.push(r)
+      else m.set(k, [r])
+    }
     for (const r of resolved) {
-      const k = transportLookupKey(r)
-      byLookup.set(k, [...(byLookup.get(k) ?? []), r])
+      add(byLookup, transportLookupKey(r), r)
+      // Undecided between companies: a hole, never a price by name.
+      if (!r.ambiguity) add(namedCards, namedCardKey(r), r)
     }
     for (const [k, group] of byLookup) if (group.some(r => (r.covers_sights?.length ?? 0) > 0)) sightCards.set(k, group)
   }
   const allRates = chooseTransportCards(resolved)
   ;(cache as TransportCache).sightCards = sightCards
+  ;(cache as TransportCache).namedCards = namedCards
   ;(cache as TransportCache).zones = zones ?? []
   ;(cache as TransportCache).cards = resolved
 
@@ -2886,9 +2894,10 @@ function findTransportRateInArea(cache: Map<string, TransportRate>, params: Tran
   if (found && found.source === 'db' && found.rate.ambiguity) {
     return { rate: found.rate, source: 'ambiguous', ambiguity: found.rate.ambiguity }
   }
-  // A card the day names (a car & guide day): that card, when this lookup has it.
+  // A card the day names: that card, when this lookup has it — whether or not
+  // any card lists its sights (a price list imported as named routes lists none).
   if (found && found.source === 'db' && params.card) {
-    const group = (cache as TransportCache).sightCards?.get(transportLookupKey(found.rate))
+    const group = (cache as TransportCache).namedCards?.get(namedCardKey(found.rate))
     const named = group ? chooseNamedCard(group, params.card) : null
     if (named) return { rate: { ...named }, source: 'db' }
   }
@@ -2908,10 +2917,17 @@ function findTransportRateInArea(cache: Map<string, TransportRate>, params: Tran
   return found
 }
 
+/** The cards a day may choose from by NAME: the same service, city, area and
+ *  vehicle. The length is left out — "City Full Day (8 hrs)" carries one and
+ *  its neighbours do not, and the name already says which card it is. */
+const namedCardKey = (r: TransportRate) => transportLookupKey({ ...r, duration: undefined })
+
 /** The transport cache, with what a per-day choice needs (migration 471). */
 type TransportCache = Map<string, TransportRate> & {
   /** Every card of a lookup whose cards list their sights, by transportLookupKey. */
   sightCards?: Map<string, TransportRate[]>
+  /** Every card a day may name, by namedCardKey. */
+  namedCards?: Map<string, TransportRate[]>
   /** The tenant's zones, to read a lookup's default area as none. */
   zones?: Array<Pick<CityZone, 'city' | 'key' | 'label' | 'is_default'>>
   /** Every card, after the company choice: a day aboard picks its city
