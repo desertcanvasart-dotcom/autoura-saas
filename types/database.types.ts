@@ -8729,6 +8729,8 @@ export interface Database {
           interests: string[]
           consent_at: string | null
           external_ref: string | null
+          first_page: string | null
+          referrer_domain: string | null
         }
         Insert: {
           id?: string
@@ -8757,6 +8759,8 @@ export interface Database {
           interests?: string[]
           consent_at?: string | null
           external_ref?: string | null
+          first_page?: string | null
+          referrer_domain?: string | null
         }
         Update: {
           id?: string
@@ -8785,6 +8789,8 @@ export interface Database {
           interests?: string[]
           consent_at?: string | null
           external_ref?: string | null
+          first_page?: string | null
+          referrer_domain?: string | null
         }
         Relationships: [
           {
@@ -14958,6 +14964,10 @@ export interface Database {
         Args: Record<PropertyKey, never>
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
+      }
+      lead_reply_times: {
+        Args: { p_tenant_id: string; p_from: string }
+        Returns: { client_id: string; client_name: string; source: string; asked_at: string; replied_at: string }[]
       }
       find_or_create_unified_conversation: {
         Args: {
