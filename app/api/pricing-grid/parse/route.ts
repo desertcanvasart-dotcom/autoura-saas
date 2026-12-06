@@ -475,7 +475,7 @@ Match the origin_city and destination_city of each transport entry to the day's 
 - Guides: ONE language for the whole trip — the language the text asks for ("Spanish-speaking guide"), else the same language on every day; pick each day's guide in that language from the day's city
 - Custom slots (water, other_group, other_pp) use a number (EUR amount) or null
 - Set water to 1 EUR per person per day by default
-- For cruise days: set the cruise slot, suppress route (transport included in cruise)
+- For cruise days: set the cruise slot and leave route empty (the grid adds the car for the day's sightseeing in Luxor and Aswan itself)
 - If a day mentions arrival only (no sightseeing), only add airport transfer
 - If a day mentions departure only, only add airport transfer
 - Extract client metadata from greetings, signatures, or context clues
