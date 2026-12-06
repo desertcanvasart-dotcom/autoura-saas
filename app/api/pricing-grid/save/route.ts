@@ -1,4 +1,5 @@
 import { gateRole } from '@/lib/api-role-gate'
+import { gridDayFlags, gridOvernightCity } from '@/lib/itineraries/grid-day-flags'
 // ============================================
 // POST /api/pricing-grid/save
 // Save grid to itinerary + services (B2C/B2B)
@@ -370,7 +371,13 @@ export async function POST(request: NextRequest) {
         title: day.title || `Day ${day.dayNumber}`,
         description: day.description || '',
         city: day.city || '',
-        overnight_city: overnightByDay.get(day.dayNumber) ?? null,
+        overnight_city: gridOvernightCity(config.packageType, overnightByDay.get(day.dayNumber)),
+        // Hotel, lunch and dinner as the day sold them (grid-day-flags.ts) —
+        // never the columns' defaults ("Hotel included" on a day trip).
+        ...gridDayFlags(slotId => {
+          const slot = day.slots?.find((x: { slotId?: string }) => x.slotId === slotId)
+          return slot ? slotSoldItems(slot, pax, withGuide).map(i => String(i.name ?? '')) : []
+        }),
         // The day's type and its per-part overrides (NULL = the type's
         // default). The grid's reload and completeness gate read these back;
         // they were never stored, so every reload reset every day to "tour".
