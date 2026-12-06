@@ -356,6 +356,14 @@ function PricingGridContent() {
   // "Quote this tour" (?enquiry=<id>, from a website request on the client's
   // page): a fresh trip for that client, date and party, and the tour's own
   // days — built from the day blocks once rates and blocks are in.
+  // The address keeps ?enquiry= until the days are built: arriving from the
+  // client's page, the grid can be mounted afresh mid-way, and the new page
+  // must still find the request and start over, not keep half of it.
+  const enquiryDone = () => {
+    if (new URLSearchParams(window.location.search).get('enquiry')) {
+      window.history.replaceState(window.history.state, '', '/pricing-grid')
+    }
+  }
   const openFromEnquiry = async (enquiryId: string) => {
     setDays([])
     setBlockNotes({})
@@ -363,7 +371,6 @@ function PricingGridContent() {
     setSavedQuoteId(null)
     setSavedQuoteNumber(null)
     clearStorage()
-    window.history.replaceState({}, '', '/pricing-grid')
     try {
       const res = await fetch(`/api/enquiries/${enquiryId}/quote-start`)
       const json = await res.json().catch(() => ({}))
@@ -383,11 +390,13 @@ function PricingGridContent() {
       if (start.days.length > 0) {
         setPendingTour(start)
       } else {
+        enquiryDone()
         showToast('warning', start.tourTitle
           ? `"${start.tourTitle}" is not one of your tours. The client, date and travellers are filled in; add the days from your blocks.`
           : 'The request names no tour. The client, date and travellers are filled in; add the days from your blocks.')
       }
     } catch (err) {
+      enquiryDone()
       showToast('error', (err as Error).message || 'Could not read the request')
     }
   }
@@ -507,6 +516,7 @@ function PricingGridContent() {
     setPendingTour(null)
     const built = start.days.map(d => ({ ...createEmptyDay(d.dayNumber), title: d.title, city: d.city, description: d.description, isExpanded: true }))
     setDays(built)
+    enquiryDone()
     const draft = start.tour?.draft ? ' (a draft tour)' : ''
     showToast('info', `${start.tour?.name ?? 'The tour'}${draft}: ${built.length} day(s) — matching them to your day blocks…`)
     if (blocks.length > 0) matchParsedDaysToBlocks('', built, start.pax ?? config.pax, tripGuideLanguage())
@@ -1108,7 +1118,9 @@ function PricingGridContent() {
   const { user } = useAuth()
   const draftChecked = useRef(false)
   // The address as the page was opened: the hand-off effect clears it.
-  const openedWith = useRef(typeof window === 'undefined' ? '' : window.location.search)
+  // From the router, not window.location: arriving from another page, the
+  // address bar can still show that page's address on the first render.
+  const openedWith = useRef(searchParams?.toString() ?? '')
   useEffect(() => {
     if (draftChecked.current || !user) return
     draftChecked.current = true
