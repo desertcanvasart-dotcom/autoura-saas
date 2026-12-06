@@ -12294,6 +12294,7 @@ export interface Database {
           default_margin_percent: number | null
           rates_currency: string | null
           deposit_percent: number | null
+          day_tour_deposit_percent: number | null
           deposit_due_days: number | null
           office_email_addresses: string[]
           company_address: string | null
@@ -12347,6 +12348,7 @@ export interface Database {
           default_margin_percent?: number | null
           rates_currency?: string | null
           deposit_percent?: number | null
+          day_tour_deposit_percent?: number | null
           deposit_due_days?: number | null
           office_email_addresses?: string[]
           company_address?: string | null
@@ -12400,6 +12402,7 @@ export interface Database {
           default_margin_percent?: number | null
           rates_currency?: string | null
           deposit_percent?: number | null
+          day_tour_deposit_percent?: number | null
           deposit_due_days?: number | null
           office_email_addresses?: string[]
           company_address?: string | null
