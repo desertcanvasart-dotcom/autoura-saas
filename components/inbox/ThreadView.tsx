@@ -1,5 +1,6 @@
 'use client'
 
+import { customerSender } from '@/lib/email/customer-sender'
 import { useState } from 'react'
 import TranslatableEmail from './TranslatableEmail'
 import { emailHtmlToText } from '@/lib/email/polish-email'
@@ -143,8 +144,8 @@ export default function ThreadView({
                       userId={userId}
                       messageId={m.id}
                       threadId={m.threadId}
-                      fromEmail={addressOf(m.from)}
-                      fromName={nameOf(m.from)}
+                      fromEmail={customerSender(m.from, m.replyTo).email}
+                      fromName={customerSender(m.from, m.replyTo).name}
                       subject={m.subject}
                       snippet={m.snippet}
                       sentAt={m.date}
