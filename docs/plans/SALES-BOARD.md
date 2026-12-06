@@ -1,6 +1,6 @@
 # Sales board: every enquiry, from first message to finished trip
 
-Status: **stages A and B live, 2026-12-07** (the board is on for Travel2Egypt only) (migrations 506 and 507); C and D not started. The owner asked for this after comparing an outside company's demo dashboard with Autoura, and accepted every recommendation in section 7 on 2026-12-07.
+Status: **stages A and B live, 2026-12-07** (the board is on for Travel2Egypt only) (migrations 506 and 507); stage C built, no migration; D not started. The owner asked for this after comparing an outside company's demo dashboard with Autoura, and accepted every recommendation in section 7 on 2026-12-07.
 
 ## 1. Why
 
@@ -131,6 +131,12 @@ Each stage is its own PR and is useful alone.
 - **Gone quiet** with closing in bulk.
 - Dashboard: "N enquiries not answered" links to the board.
 - Decide whether the Leads page is still needed.
+
+**As built:**
+- **Gone quiet** is a third view beside Board and Closed; the cards also stay in their columns. A message either way, a quote step, work on the itinerary, or somebody assigning or reopening the request starts the 21 days again.
+- People still waiting for *our* answer are listed apart, and choosing "No reply from the customer" for them shows a warning. Closing checks again on the server, and leaves open anything that came back to life.
+- The report (Reports > Analytics) counts requests by when they asked, and lost ones by when they were closed. It starts no earlier than the 60 days the board began with: of older requests only those with a live quote or booking are on it, which would flatter the figures.
+- **Leads page: keep it for now (recommendation).** It still does what the board cannot: handling AI Concierge briefs (review status, promised reply time, archive, turning a brief into an itinerary), leads older than 60 days, and companies without the board. Once the brief's actions are on the card and every company has the board, remove it from the menu.
 
 ### Stage D: where bookings come from (after 1–2 months of use)
 - Enquiries, quotes, bookings and revenue by source, page, language and country. Built from `sales_cases`.

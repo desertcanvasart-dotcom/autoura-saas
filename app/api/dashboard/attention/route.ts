@@ -12,6 +12,8 @@ import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { tenantToday } from '@/lib/tenant-today'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
+import { readCases } from '@/lib/sales/read'
+import { stageOf } from '@/lib/sales/stage'
 import {
   buildAttentionItems,
   HORIZON_DAYS,
@@ -44,11 +46,30 @@ async function dismissalsFor(
   return error ? [] : ((data ?? []) as AttentionDismissal[])
 }
 
-function respond(items: AttentionItem[], scannedBookings: number, dismissals: AttentionDismissal[]) {
+/** The sales board's New column: people nobody has answered. Null where the
+ *  board is off, or when it could not be read. */
+async function unansweredEnquiries(
+  supabase: NonNullable<Awaited<ReturnType<typeof requireAuth>>['supabase']>, tenantId: string, today: string
+): Promise<{ total: number; thisWeek: number } | null> {
+  try {
+    const { data: tenant } = await supabase.from('tenants').select('sales_board_enabled').eq('id', tenantId).maybeSingle()
+    if (!tenant?.sales_board_enabled) return null
+    const { data, error } = await readCases(supabase, tenantId, 'open', today)
+    if (error) throw new Error(error.message)
+    const waiting = data.filter(c => stageOf(c, today) === 'new')
+    const weekAgo = Date.now() - 7 * 864e5
+    return { total: waiting.length, thisWeek: waiting.filter(c => new Date(c.opened_at).getTime() >= weekAgo).length }
+  } catch (e) {
+    console.error('attention: unanswered enquiries failed:', (e as Error).message)
+    return null
+  }
+}
+
+function respond(items: AttentionItem[], scannedBookings: number, dismissals: AttentionDismissal[], enquiries: { total: number; thisWeek: number } | null) {
   const visible = withoutDismissed(items, dismissals)
   return NextResponse.json({
     success: true,
-    data: { items: visible.items, scannedBookings, dismissed: visible.dismissed },
+    data: { items: visible.items, scannedBookings, dismissed: visible.dismissed, enquiries },
   })
 }
 
@@ -67,6 +88,7 @@ export async function GET() {
     const today = await tenantToday(supabase, authResult.tenant_id)
     const day = (offset: number) => dayFrom(today, offset)
     const dismissalsPromise = dismissalsFor(supabase)
+    const enquiriesPromise = unansweredEnquiries(supabase, authResult.tenant_id, today)
 
     const [departing, balanceDue] = await Promise.all([
       supabase
@@ -109,7 +131,7 @@ export async function GET() {
     )
 
     if (bookingIds.length === 0) {
-      return respond(awaitingItems, 0, await dismissalsPromise)
+      return respond(awaitingItems, 0, await dismissalsPromise, await enquiriesPromise)
     }
 
     // Portal extras waiting on the office (migration 321). The ids came from
@@ -168,7 +190,7 @@ export async function GET() {
       today,
     })
 
-    return respond([...awaitingItems, ...result.items], result.scannedBookings, await dismissalsPromise)
+    return respond([...awaitingItems, ...result.items], result.scannedBookings, await dismissalsPromise, await enquiriesPromise)
   } catch (error) {
     console.error('Error building attention list:', error)
     return NextResponse.json({ success: false, error: 'Failed to build the attention list' }, { status: 500 })

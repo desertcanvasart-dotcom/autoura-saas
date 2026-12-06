@@ -33,6 +33,8 @@ export interface SalesCard {
   declineReason: string | null
   /** The trip has started or ended and the deposit was never recorded. */
   depositMissing: boolean
+  /** Nothing has happened for 21 days, since then (lib/sales/quiet.ts). Open cards on the board only. */
+  quietSince?: string | null
   closedAt: string | null
   lostReason: string | null
   lostNote: string | null

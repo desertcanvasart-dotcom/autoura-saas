@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
 import { isUuid } from '@/lib/agents/queries'
 import { salesContext, fail } from '@/lib/sales/server'
+import { isLostReason } from '@/lib/sales/read'
 import { toCard } from '@/lib/sales/board'
 import { caseUpdate, parseCaseAction } from '@/lib/sales/actions'
 import type { CaseFacts } from '@/lib/sales/stage'
@@ -76,11 +77,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       .eq('id', action.assignedTo).eq('tenant_id', auth.tenant_id).eq('is_active', true).maybeSingle()
     if (!member) return fail('Choose an active person from your team.')
   }
-  if (action.action === 'lost') {
-    const { data: reason } = await auth.supabase.from('tenant_vocabularies').select('id')
-      .eq('tenant_id', auth.tenant_id).eq('kind', 'lost_reason').eq('key', action.reason).eq('is_active', true).maybeSingle()
-    if (!reason) return fail('Choose a reason from your list.')
-  }
+  if (action.action === 'lost' && !(await isLostReason(auth.supabase, auth.tenant_id, action.reason))) return fail('Choose a reason from your list.')
 
   let update = adminDb().from('sales_cases').update(caseUpdate(action, auth.user.id, card.now)).eq('id', id).eq('tenant_id', auth.tenant_id)
   // Someone else may have closed it, or it was booked, since the page loaded.
