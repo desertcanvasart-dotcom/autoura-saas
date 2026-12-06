@@ -30,6 +30,7 @@ describe('operations', () => {
       'service-booking-done': 'service-booking-done',
       'client-day-reminders': 'client-day-reminders',
       'network-paper-reminders': 'network-paper-reminders',
+      'sales-cases-check': 'sales-cases-check',
       events: 'events',
     }
     for (const job of JOB_NAMES) expect(ops, job).toContain(`/api/cron/${endpoint[job]}`)

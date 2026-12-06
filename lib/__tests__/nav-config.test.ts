@@ -73,6 +73,14 @@ describe('the main sidebar', () => {
     expect(linksFor('admin').filter(h => h.startsWith('/settings')).sort()).toEqual(['/settings/message-templates', '/settings/staff-directory'])
   })
 
+  it('the Sales board is first in Sell, only where the company has it on', () => {
+    const sell = (on: boolean) => mainNavFor('member', { sales_board: on }).find(x => x.key === 'sell')!.items.map(i => i.label)
+    expect(sell(true)[0]).toBe('Sales board')
+    expect(sell(false)).not.toContain('Sales board')
+    const jumps = (salesBoard: boolean) => jumpEntriesFor('member', { salesBoard }).some(e => e.href === '/sales-board')
+    expect([jumps(true), jumps(false)]).toEqual([true, false])
+  })
+
   it('an empty section is dropped for a role', () => {
     for (const r of ROLES) for (const s of mainNavFor(r)) expect(sectionItems(s).length).toBeGreaterThan(0)
     expect(mainNavFor('member').map(s => s.key)).not.toContain('suppliers')
@@ -181,7 +189,7 @@ describe('the server agrees with the navigation', () => {
 
 describe('⌘K jump-to', () => {
   it('finds every page a role may open, rate categories and settings included', () => {
-    const admin = jumpEntriesFor('admin').map(e => e.href)
+    const admin = jumpEntriesFor('admin', { salesBoard: true }).map(e => e.href)
     for (const e of everyEntry.filter(e => e.roles.includes('admin'))) expect(admin, e.href).toContain(e.href)
     for (const g of RATE_GROUPS) for (const c of g.categories) expect(admin).toContain(`/rates/${c.slug}`)
     const member = jumpEntriesFor('member').map(e => e.href)
@@ -199,7 +207,7 @@ describe('⌘K jump-to', () => {
 
   it('the sidebar is built from the config, not written by hand', () => {
     const src = readFileSync(path.join(process.cwd(), 'components/Sidebar.tsx'), 'utf8')
-    expect(src).toContain('mainNavFor(role, { my_company: myCompany })')
+    expect(src).toContain('mainNavFor(role, { my_company: myCompany, sales_board: salesBoard })')
     expect(src).not.toMatch(/href=["']\/(?!settings)/)
   })
 })
