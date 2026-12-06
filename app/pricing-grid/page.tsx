@@ -43,7 +43,7 @@ import { isStructuredItinerary, parseStructuredItinerary, readStructuredHeader, 
 import type { LibraryGap, WrittenSource } from './components/DayRow'
 import type { QuoteStart } from '@/lib/publish/quote-from-enquiry'
 import { fillCruiseDayCars } from './lib/cruise-day-car'
-import { resolveComponents } from './lib/grid-completeness'
+import { resolveComponents, nightsWithoutStay, dayList } from './lib/grid-completeness'
 import { overnightCitiesFor } from '@/lib/itineraries/grid-overnight'
 import { dayDrives } from '@/lib/maps/day-drives'
 import { useRoadTimes } from '@/components/maps/useRoadTimes'
@@ -1189,6 +1189,15 @@ function PricingGridContent() {
       showToast('error', 'No days to save. Parse or add days first.')
       return
     }
+
+    // A night of the package with no hotel or cruise priced: the price leaves
+    // it out. Asked, not refused — the operator may mean it (grid-completeness).
+    const bareNights = nightsWithoutStay(days, config)
+    if (bareNights.length > 0 && !(await dialog.confirm({
+      title: 'Nights with no hotel or cruise',
+      message: `${dayList(bareNights)} ${bareNights.length === 1 ? 'is a night' : 'are nights'} of this package with no hotel or cruise priced, so the price leaves ${bareNights.length === 1 ? 'it' : 'them'} out. Pick the hotel or ship on ${bareNights.length === 1 ? 'that day' : 'those days'}, or save anyway?`,
+      confirmText: 'Save anyway',
+    }))) return
 
     if (nightMismatches.length > 0 && !(await dialog.confirm({
       title: 'The text names another hotel or ship',
