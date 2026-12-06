@@ -99,6 +99,20 @@ function hotelCity(day: GridDay, rates: AllRates): string | null {
   return rates.accommodation.find(o => o.id === hotel.rateId)?.city ?? null
 }
 
+/** The words of a city name, for finding it in a route's name ("Hotel → Abu Simbel → Hotel"). */
+const words = (s: string | null | undefined) => norm(s).replace(/[^a-z0-9]+/g, ' ').trim()
+const names = (label: string | null | undefined, place: string | null | undefined) =>
+  !!words(place) && ` ${words(label)} `.includes(` ${words(place)} `)
+
+/** The city a block's own transport line starts from: "road Aswan-Abu Simbel-Aswan, 12h" → Aswan. */
+export function transportStart(transport: string | null | undefined): string | null {
+  const m = String(transport ?? '').match(/^\s*(?:by\s+)?(?:road|car|drive|driving|coach|bus|van)?\s*[:,]?\s*([A-Za-z][A-Za-z .'’]*?)\s*(?:-|–|—|→|>|\bto\b)/i)
+  return m ? m[1].trim() || null : null
+}
+
+/** Journeys that take the party out of a city and back the same day. */
+const OUT_AND_BACK = new Set(['day_tour', 'intercity_day_trip', 'transfer_within_city', 'long_day_tour', 'half_day'])
+
 const isFlight = (b: DayBlock) => /\b(flight|fly|flies|plane)\b/i.test(b.transport ?? '')
 const mentions = (list: readonly string[], re: RegExp) => list.some(a => re.test(a))
 
@@ -130,6 +144,17 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   const filled: string[] = []
   const toPick: string[] = []
   const city = block.city ?? day.city
+  // Where the day starts, when the block visits somewhere else (Abu Simbel
+  // from Aswan): the hotel's city tonight, else the day's own city before the
+  // block (a tour's day says Aswan), else the city the block's transport line
+  // starts from. Only a city the agency has rates in counts. When the place
+  // visited has no guide, lunch or transport of its own, they come from here:
+  // the guide, the restaurant and the car leave from where the party stays.
+  const stayCity = block.night === 'same' ? hotelCity(day, rates) : null
+  const rated = (c: string) => [...rates.guide, ...rates.meals].some(o => sameCity(o.city, c))
+    || (rates.route as RouteOption[]).some(o => sameCity(o.origin_city ?? o.city, c))
+  const start = [stayCity, day.city, transportStart(block.transport)]
+    .find((c): c is string => !!c && !sameCity(c, city) && rated(c)) ?? null
   const slots = new Map<string, SlotValue>(day.slots.map(s => [s.slotId, { ...s, selectedItems: [...s.selectedItems] }]))
   const set = (slotId: string, items: SelectedItem[]) => {
     const s = slots.get(slotId)
@@ -182,7 +207,9 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     set('guide', [])
   } else {
     const inCity = rates.guide.filter(o => sameCity(o.city, city))
-    const pool = preferLanguage(inCity.length ? inCity : rates.guide.filter(o => !o.city), opts.guideLanguage)
+    const fromStart = start && !inCity.length ? rates.guide.filter(o => sameCity(o.city, start)) : []
+    const local = inCity.length ? inCity : fromStart
+    const pool = preferLanguage(local.length ? local : rates.guide.filter(o => !o.city), opts.guideLanguage)
     const kind = block.guide === 'assistant' ? /assistant/i : block.guide === 'spot' ? /spot/i : null
     const opt = kind ? pool.find(o => kind.test(o.name)) : pool.find(o => !/assistant|meet|spot/i.test(o.name)) ?? pool[0]
     const label = block.guide === 'assistant' ? 'English-speaking assistant' : block.guide === 'spot' ? 'Spot guide' : 'Guide'
@@ -201,7 +228,9 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     if (!meal?.included) continue
     if (cover?.meals[m]) continue // the package gives it
     if (/ship|camp|hotel|board/i.test(meal.venue ?? '')) continue
-    const opt = rates.meals.find(o => sameCity(o.city, city) && new RegExp(m, 'i').test(o.category || o.name))
+    const kind = new RegExp(m, 'i')
+    const opt = rates.meals.find(o => sameCity(o.city, city) && kind.test(o.category || o.name))
+      ?? (start ? rates.meals.find(o => sameCity(o.city, start) && kind.test(o.category || o.name)) : undefined)
     if (opt) {
       meals.push(item(opt))
       filled.push(m)
@@ -255,10 +284,21 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     const dayTour = (o: RouteOption) => o.service_type === 'day_tour'
     const dayTrip = (o: RouteOption) => o.service_type === 'intercity_day_trip'
     const inCity = (o: RouteOption) => dayTour(o) && sameCity(o.origin_city ?? o.city, city) && (!norm(o.destination_city) || sameCity(o.destination_city, city))
-    const home = block.night === 'same' ? hotelCity(day, rates) : null
+    const home = stayCity
+    // The starting city's own out-and-back to the place: a route from there
+    // naming it ("Hotel → Abu Simbel → Hotel (Same Day)"), the same-day one
+    // first when the party sleeps where it started.
+    const fromStart = (from: string | null) => {
+      if (!from || sameCity(from, city)) return null
+      const goes = (o: RouteOption) => OUT_AND_BACK.has(String(o.service_type)) && sameCity(o.origin_city ?? o.city, from)
+        && (sameCity(o.destination_city, city) || names(o.name, city))
+      return (block.night === 'same' ? route(rates, pax, o => goes(o) && !/next day|overnight/i.test(o.name)) : null)
+        ?? route(rates, pax, goes)
+    }
     const outAndBack = home && !sameCity(home, city)
       ? route(rates, pax, o => dayTrip(o) && sameCity(o.origin_city ?? o.city, home) && sameCity(o.destination_city, city))
         ?? route(rates, pax, o => dayTour(o) && sameCity(o.origin_city ?? o.city, home) && sameCity(o.destination_city, city))
+        ?? fromStart(home)
       : null
     if (outAndBack) {
       // The party sightsees in one city and sleeps in another — a day trip
@@ -276,8 +316,9 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
       add(
         route(rates, pax, inCity)
           ?? route(rates, pax, o => dayTrip(o) && sameCity(o.destination_city, city))
-          ?? route(rates, pax, o => dayTour(o) && sameCity(o.destination_city, city)),
-        `Day tour transport in ${city || 'this city'}`,
+          ?? route(rates, pax, o => dayTour(o) && sameCity(o.destination_city, city))
+          ?? fromStart(start),
+        start ? `Day trip ${start} → ${city} and back` : `Day tour transport in ${city || 'this city'}`,
       )
     }
   }
