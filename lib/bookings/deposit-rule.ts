@@ -27,10 +27,13 @@ function usable(value: unknown, max: number): number | null {
 export function resolveDepositRule(input: {
   /** A per-request override (validated by the caller's own bounds check). */
   explicitPercent?: number | null
-  tenant?: { deposit_percent?: number | null; deposit_due_days?: number | null } | null
+  tenant?: { deposit_percent?: number | null; deposit_due_days?: number | null; day_tour_deposit_percent?: number | string | null } | null
+  /** A Day Trips quote or booking: the company's day-tour deposit wins when set (migration 505). */
+  dayTour?: boolean
 }): DepositRule {
   const explicit = usable(input.explicitPercent, 100)
-  const tenantPercent = usable(input.tenant?.deposit_percent, 100)
+  const dayTourPercent = input.dayTour ? usable(input.tenant?.day_tour_deposit_percent, 100) : null
+  const tenantPercent = dayTourPercent ?? usable(input.tenant?.deposit_percent, 100)
   const tenantDueDays = usable(input.tenant?.deposit_due_days, 365)
 
   const depositPercent = explicit ?? tenantPercent ?? DEFAULT_DEPOSIT_PERCENT
