@@ -172,11 +172,14 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
 
   const isWorking = isParsing || isExtracting
 
+  // No overflow-hidden on the panel: the Day from block list opens below it
+  // and was cut off at its edge (2026-12-06). The coloured strips round their
+  // own corners instead.
   return (
-    <div className="bg-white border border-gray-200 rounded-xl shadow-sm mb-4 overflow-hidden">
+    <div className="bg-white border border-gray-200 rounded-xl shadow-sm mb-4">
       {/* New Quote banner — shown when existing itinerary is loaded */}
       {hasDays && onClearAll && (
-        <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200 flex items-center justify-between">
+        <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200 rounded-t-xl flex items-center justify-between">
           <span className="text-sm text-amber-700">An existing itinerary is loaded. Start fresh?</span>
           <button
             type="button"
@@ -349,7 +352,7 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
 
       {/* Upload action bar — shown when file is selected */}
       {uploadedFile && (
-        <div className="border-t border-gray-200 px-4 py-3 bg-green-50/50 flex items-center justify-between">
+        <div className="border-t border-gray-200 px-4 py-3 bg-green-50/50 last:rounded-b-xl flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-gray-600">
             {getFileIcon(uploadedFile.type)}
             <span className="font-medium">{uploadedFile.name}</span>
@@ -378,7 +381,7 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
 
       {/* Upload error */}
       {uploadError && (
-        <div className="border-t border-red-200 px-4 py-2 bg-red-50 flex items-center justify-between">
+        <div className="border-t border-red-200 px-4 py-2 bg-red-50 last:rounded-b-xl flex items-center justify-between">
           <span className="text-sm text-red-600">{uploadError}</span>
           <button type="button" onClick={() => setUploadError(null)} className="text-red-400 hover:text-red-600">
             <X className="w-4 h-4" />
@@ -388,7 +391,7 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
 
       {/* Paste Area — expands below the bar */}
       {showPaste && (
-        <div className="border-t border-gray-200 px-4 py-3 bg-blue-50/30">
+        <div className="border-t border-gray-200 px-4 py-3 bg-blue-50/30 last:rounded-b-xl">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
