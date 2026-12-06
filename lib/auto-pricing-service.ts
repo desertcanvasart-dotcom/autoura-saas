@@ -4490,10 +4490,13 @@ export async function calculateDayBasedPricing(
   // not read as if the activity were dropped. A missing row or an unusable rate
   // is a hole, never a free activity.
   let activitiesPerPax = 0
-  // The engine builds a pax-independent decomposition; a per-unit boat and a
-  // tiered band still need a group size, so size them at the requested pax (2
-  // by default) — one boat for a group within its capacity.
+  // A per-unit boat or carriage and a tiered band depend on the group size.
+  // The service LINE shows them at the requested pax (2 by default); the rate
+  // sheet re-sizes them at every row (activitiesAtPax → priceAcrossPax's
+  // groupSizedAt), as it re-selects the vehicle. They used to be one fixed
+  // cost sized at 2, so 8 travellers paid for one two-seat carriage.
   const activityPax = requestedPax ?? 2
+  const groupSizedActivities: Array<(pax: number) => number> = []
   const wantedActivityIds = [
     ...new Set(itinerary.flatMap(d => (d.accommodation_type === 'cruise' ? [] : (d.activity_ids ?? [])))),
   ]
@@ -4531,7 +4534,10 @@ export async function calculateDayBasedPricing(
         })
         continue
       }
-      if (line.isPerPax) activitiesPerPax += line.unitCost
+      const basis = row.pricing_type || 'per_person'
+      if (basis === 'per_unit' || basis === 'tiered') {
+        groupSizedActivities.push(pax => priceDayActivity(row, pax, isEurPassport, activityRunSym)?.lineTotal ?? 0)
+      } else if (line.isPerPax) activitiesPerPax += line.unitCost
       else fixedCosts += line.lineTotal
       services.push({
         id: `activity-${day.day}-${id}`, dayNumber: day.day, serviceType: 'activity',
@@ -5009,6 +5015,7 @@ export async function calculateDayBasedPricing(
     // Combined with the tour leader, the sheet's +1 rows become pax+2 —
     // the two roles stack, as the operator's model says they can.
     transportAt: throughoutGuide ? (pax: number) => transportAtPax(pax + 1) : transportAtPax,
+    groupSizedAt: (pax: number) => groupSizedActivities.reduce((sum, at) => sum + at(pax), 0),
     // Tour leader: single room (PPD + single supplement) + their own per-pax costs
     // The tour leader pays CUSTOMER fare on tickets (B-item 2).
     tourLeaderCost: accommodationPPD + singleSupplement + entranceFeesPerPax + externalMealsPerPax + waterPerPax + ticketFaresPerPax + activitiesPerPax + staffPerPax + landPackagesPerPax,
