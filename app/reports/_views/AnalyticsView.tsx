@@ -37,6 +37,7 @@ import {
 } from 'recharts'
 import Link from 'next/link'
 import { getCurrencySymbol } from '@/lib/currency'
+import ReplyTimes from './ReplyTimes'
 
 interface AnalyticsData {
   revenue: {
@@ -1014,6 +1015,8 @@ export default function AnalyticsPage() {
           )}
         </div>
       </div>
+
+      <ReplyTimes range={timeRange} />
 
       {/* Quick Actions - Enhanced */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">

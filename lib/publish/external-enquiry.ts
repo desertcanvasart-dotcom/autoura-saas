@@ -37,7 +37,11 @@ export interface ExternalEnquiry {
   tourTitle: string | null
   tourUrl: string | null
   notes: string | null
+  /** The page the form was sent from. */
   pageUrl: string | null
+  /** The first page of the visit, and the site it came from. */
+  firstPage: string | null
+  referrerDomain: string | null
   utm: Record<string, string>
   enquiryType: string | null
   journey: string | null
@@ -105,6 +109,8 @@ export function validateExternalEnquiry(body: unknown): Validation {
       tourUrl: str(b.tour_url, 500),
       notes: str(b.notes, 4000),
       pageUrl: str(b.page_url, 500),
+      firstPage: str(b.landing_page, 500),
+      referrerDomain: str(b.referrer_domain, 200)?.toLowerCase() ?? null,
       utm,
       enquiryType: str(b.enquiry_type, 40),
       journey: str(b.journey, 100),
@@ -169,6 +175,7 @@ export function enquiryNote(e: ExternalEnquiry): string {
     ['Estimate shown', e.estimate],
     ['WhatsApp', e.whatsapp],
     ['Page', e.pageUrl],
+    ['Came from', e.referrerDomain],
   ]
   const body = lines.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n')
   return `[Website enquiry ${e.reference}]\n${body}${e.notes ? `\n\n${e.notes}` : ''}`
@@ -227,6 +234,8 @@ export async function recordExternalEnquiry(
     source: 'web_form',
     external_ref: e.reference,
     landing_url: e.pageUrl,
+    first_page: e.firstPage,
+    referrer_domain: e.referrerDomain,
     campaign: e.utm.campaign ?? null,
     utm: e.utm,
     language,
