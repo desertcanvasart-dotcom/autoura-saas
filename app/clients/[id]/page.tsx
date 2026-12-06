@@ -20,6 +20,7 @@ import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
 import { clientStageBadge, clientStageLabel } from '@/lib/client-stage'
+import { tourTitleFromNote } from '@/lib/publish/quote-from-enquiry'
 
 interface Client {
   id: string
@@ -74,6 +75,16 @@ interface Followup {
   priority: string
   description: string
   notes: string | null
+}
+
+interface WebsiteRequest {
+  id: string
+  external_ref: string | null
+  dates: { from?: string; to?: string; month?: string } | null
+  adults: number | null
+  children: number | null
+  travellers: number | null
+  created_at: string | null
 }
 
 interface Note {
@@ -146,6 +157,8 @@ export default function ClientProfilePage() {
   const [linkedEmails, setLinkedEmails] = useState<LinkedEmail[]>([])
   const [followups, setFollowups] = useState<Followup[]>([])
   const [notes, setNotes] = useState<Note[]>([])
+  // Website requests (publish_enquiries): each opens in the grid as a quote.
+  const [requests, setRequests] = useState<WebsiteRequest[]>([])
   const [bookings, setBookings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<'overview' | 'communications' | 'bookings' | 'notes' | 'followups'>('overview')
@@ -245,6 +258,15 @@ export default function ClientProfilePage() {
         .eq('client_id', clientId)
         .order('created_at', { ascending: false })
       setNotes(notesData || [])
+
+      // Website requests, newest first
+      const { data: requestData } = await supabase
+        .from('publish_enquiries')
+        .select('id, external_ref, dates, adults, children, travellers, created_at')
+        .eq('client_id', clientId)
+        .order('created_at', { ascending: false })
+        .limit(10)
+      setRequests((requestData || []) as WebsiteRequest[])
 
       // The client's trips (itineraries). Each total is the one the trip page
       // shows — its services' client prices — since total_cost is a cache
@@ -558,6 +580,41 @@ export default function ClientProfilePage() {
 
             {/* Sidebar */}
             <div className="space-y-4">
+              {/* Website requests */}
+              {requests.length > 0 && (
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                  <h3 className="text-base font-semibold mb-3 flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-blue-600" />
+                    Website requests
+                  </h3>
+                  <div className="space-y-3">
+                    {requests.map(r => {
+                      const tour = tourTitleFromNote(
+                        notes.find(n => r.external_ref && n.note_text?.startsWith(`[Website enquiry ${r.external_ref}]`))?.note_text,
+                        r.external_ref,
+                      )
+                      const party = (r.adults ?? 0) + (r.children ?? 0) || r.travellers
+                      const when = r.dates?.from ?? r.dates?.month ?? null
+                      return (
+                        <div key={r.id} className="border border-gray-100 rounded-lg p-3">
+                          <p className="text-sm font-medium text-gray-900">{tour || 'Trip request'}</p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {[r.external_ref, when, party ? `${party} traveller${party === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')}
+                          </p>
+                          <Link
+                            href={`/pricing-grid?enquiry=${r.id}`}
+                            className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-lg hover:bg-blue-700"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            {tour ? 'Quote this tour' : 'Quote this request'}
+                          </Link>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Quick Actions */}
               <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
                 <h3 className="text-base font-semibold mb-3">Quick Actions</h3>
