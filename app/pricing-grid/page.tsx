@@ -41,6 +41,7 @@ import { nightTextMismatches, fixNightText, mismatchLine, type NightProperty } f
 import { cruiseDirectionMismatches, directionLine, type ShipSailing } from '@/lib/pricing/cruise-direction'
 import { isStructuredItinerary, parseStructuredItinerary, readStructuredHeader, itineraryTemplate, namesList } from './lib/structured-itinerary'
 import type { LibraryGap, WrittenSource } from './components/DayRow'
+import type { QuoteStart } from '@/lib/publish/quote-from-enquiry'
 import { resolveComponents } from './lib/grid-completeness'
 import { overnightCitiesFor } from '@/lib/itineraries/grid-overnight'
 import { dayDrives } from '@/lib/maps/day-drives'
@@ -145,6 +146,10 @@ function PricingGridContent() {
   const guideLanguageList = useMemo(() => guideLanguages(rates?.guide ?? []), [rates])
   // The agency's day blocks (Settings → Day blocks); empty until imported.
   const [blocks, setBlocks] = useState<GridBlock[]>([])
+  // The block library has been asked for (it may be empty, or missing).
+  const [blocksTried, setBlocksTried] = useState(false)
+  // "Quote this tour": the request's tour days, waiting for rates and blocks.
+  const [pendingTour, setPendingTour] = useState<QuoteStart | null>(null)
   // May this user add to the catalog ("Save as a block")?
   const [canWriteBlocks, setCanWriteBlocks] = useState(false)
   const [savingBlockDayId, setSavingBlockDayId] = useState<string | null>(null)
@@ -330,6 +335,63 @@ function PricingGridContent() {
   const hasProcessedParams = useRef(false)
   const pendingParseText = useRef<string | null>(null)
 
+  // The client's name and contacts, into the trip.
+  const loadClient = (clientId: string) => {
+    fetch(`/api/clients/${clientId}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(c => {
+        if (!c?.id) return
+        setConfig(prev => ({
+          ...prev,
+          clientId: c.id,
+          clientName: c.full_name || `${c.first_name || ''} ${c.last_name || ''}`.trim(),
+          clientEmail: c.email || '',
+          clientPhone: c.phone || '',
+          nationality: c.nationality && c.nationality !== 'Unknown' ? c.nationality : prev.nationality,
+        }))
+      })
+      .catch(() => showToast('error', 'Could not load the client'))
+  }
+
+  // "Quote this tour" (?enquiry=<id>, from a website request on the client's
+  // page): a fresh trip for that client, date and party, and the tour's own
+  // days — built from the day blocks once rates and blocks are in.
+  const openFromEnquiry = async (enquiryId: string) => {
+    setDays([])
+    setBlockNotes({})
+    setSaveMessage(null)
+    setSavedQuoteId(null)
+    setSavedQuoteNumber(null)
+    clearStorage()
+    window.history.replaceState({}, '', '/pricing-grid')
+    try {
+      const res = await fetch(`/api/enquiries/${enquiryId}/quote-start`)
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json?.success) throw new Error(json?.error || 'Could not read the request')
+      const start = json.data as QuoteStart
+      setConfig(prev => ({
+        ...DEFAULT_CONFIG,
+        currency: prev.currency,
+        exchangeRate: prev.exchangeRate,
+        clientId: start.clientId,
+        ...(start.pax ? { pax: start.pax } : {}),
+        ...(start.startDate ? { startDate: start.startDate } : {}),
+        ...(start.packageType ? { packageType: start.packageType } : {}),
+        tourName: start.tour?.name ?? start.tourTitle ?? '',
+      }))
+      if (start.clientId) loadClient(start.clientId)
+      if (start.days.length > 0) {
+        setPendingTour(start)
+      } else {
+        showToast('warning', start.tourTitle
+          ? `"${start.tourTitle}" is not one of your tours. The client, date and travellers are filled in; add the days from your blocks.`
+          : 'The request names no tour. The client, date and travellers are filled in; add the days from your blocks.')
+      }
+    } catch (err) {
+      showToast('error', (err as Error).message || 'Could not read the request')
+    }
+  }
+
   // Effect 1: Decode URL params and store text for parsing
   useEffect(() => {
     if (hasProcessedParams.current) return
@@ -344,6 +406,12 @@ function PricingGridContent() {
       // that client / audience.
       const clientIdOnly = searchParams?.get('clientId')
       const typeParam = searchParams?.get('type')
+      const enquiryParam = searchParams?.get('enquiry')
+      if (enquiryParam) {
+        hasProcessedParams.current = true
+        openFromEnquiry(enquiryParam)
+        return
+      }
       if (!clientIdOnly && typeParam !== 'b2b' && typeParam !== 'b2c') return
       hasProcessedParams.current = true
       setDays([])
@@ -359,22 +427,7 @@ function PricingGridContent() {
         clientId: clientIdOnly || null,
       }))
       window.history.replaceState({}, '', '/pricing-grid')
-      if (clientIdOnly) {
-        fetch(`/api/clients/${clientIdOnly}`)
-          .then(r => (r.ok ? r.json() : null))
-          .then(c => {
-            if (!c?.id) return
-            setConfig(prev => ({
-              ...prev,
-              clientId: c.id,
-              clientName: c.full_name || `${c.first_name || ''} ${c.last_name || ''}`.trim(),
-              clientEmail: c.email || '',
-              clientPhone: c.phone || '',
-              nationality: c.nationality && c.nationality !== 'Unknown' ? c.nationality : prev.nationality,
-            }))
-          })
-          .catch(() => showToast('error', 'Could not load the client'))
-      }
+      if (clientIdOnly) loadClient(clientIdOnly)
       return
     }
     hasProcessedParams.current = true
@@ -447,6 +500,20 @@ function PricingGridContent() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rates])
 
+  // "Quote this tour": the tour's days, each matched to a day block and priced.
+  useEffect(() => {
+    if (!rates || !blocksTried || !pendingTour) return
+    const start = pendingTour
+    setPendingTour(null)
+    const built = start.days.map(d => ({ ...createEmptyDay(d.dayNumber), title: d.title, city: d.city, description: d.description, isExpanded: true }))
+    setDays(built)
+    const draft = start.tour?.draft ? ' (a draft tour)' : ''
+    showToast('info', `${start.tour?.name ?? 'The tour'}${draft}: ${built.length} day(s) — matching them to your day blocks…`)
+    if (blocks.length > 0) matchParsedDaysToBlocks('', built, start.pax ?? config.pax, tripGuideLanguage())
+    else showToast('warning', 'You have no day blocks yet: pick each day\'s services yourself.')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rates, blocksTried, pendingTour])
+
   // --- Day Management ---
   const addDay = () => setDays(prev => [...prev, createEmptyDay(prev.length + 1)])
 
@@ -462,6 +529,7 @@ function PricingGridContent() {
       })
       // No library (or no table yet): the Grid simply offers no blocks.
       .catch(() => {})
+      .finally(() => { if (live) setBlocksTried(true) })
     return () => { live = false }
   }, [])
 
@@ -1048,7 +1116,7 @@ function PricingGridContent() {
     // A hand-off, a client's "New booking" or a trip opened by link sets its
     // own state; it is this user's from here.
     const opened = new URLSearchParams(openedWith.current)
-    const flows = ['handoff', 'conversation', 'clientId', 'type'].some(k => opened.get(k))
+    const flows = ['handoff', 'conversation', 'clientId', 'type', 'enquiry'].some(k => opened.get(k))
     if (flows || hasLoadedItineraryParam.current) { claim(); return }
 
     const local = { itineraryId: config.itineraryId, serverUpdatedAt: config.serverUpdatedAt, ownerId: config.ownerId }
