@@ -65,6 +65,7 @@ import { pickNamedProperty, namedAmbiguityMessage, type NamedPick, type Property
 import { sanitizeTransportLines, isIntercityType, type TransportLine } from '@/lib/pricing/transport-lines'
 import { cruiseSailings } from '@/lib/pricing/cruise-package'
 import { docksideCruiseStop } from '@/lib/pricing/cruise-stops'
+import { pickCruiseDayRoute } from '@/lib/pricing/cruise-day-route'
 import { narrowCruiseCandidates } from '@/lib/rates/cruise-candidates'
 import { guideLanguageKey, pickGuideRateRow, rateSpeaks, type GuideRateRow } from '@/lib/guides/guide-language'
 import { roadShapeAt, type RoadShape } from '@/lib/pricing/road-trips'
@@ -2466,6 +2467,7 @@ async function buildTransportCacheUncached(scope: CatalogScope): Promise<Map<str
   const allRates = chooseTransportCards(resolved)
   ;(cache as TransportCache).sightCards = sightCards
   ;(cache as TransportCache).zones = zones ?? []
+  ;(cache as TransportCache).cards = resolved
 
   for (const row of allRates) {
     // One row per (route, vehicle) — migration 337 made the tall shape the
@@ -2912,6 +2914,9 @@ type TransportCache = Map<string, TransportRate> & {
   sightCards?: Map<string, TransportRate[]>
   /** The tenant's zones, to read a lookup's default area as none. */
   zones?: Array<Pick<CityZone, 'city' | 'key' | 'label' | 'is_default'>>
+  /** Every card, after the company choice: a day aboard picks its city
+   *  route by the day's sights (lib/pricing/cruise-day-route). */
+  cards?: TransportRate[]
 }
 
 /** What a transport lookup found: a definite row, an approximate one (another
@@ -4680,7 +4685,7 @@ export async function calculateDayBasedPricing(
   }
 
   const transportInfoByDay: DayTransportInfo[] = []
-  // Days with sightseeing: a Day Tour package is the vehicle for one (8c).
+  // Days with sightseeing.
   const sightseeingDaySet = new Set<number>()
 
   for (let i = 0; i < itinerary.length; i++) {
@@ -4783,6 +4788,51 @@ export async function calculateDayBasedPricing(
     card: itinerary.find(d => d.day === dayNumber)?.transport_card ?? null,
   })
   const cacheZones = (transportCache as TransportCache).zones ?? []
+
+  /**
+   * A day's sightseeing car. A day aboard in Luxor or Aswan whose city has
+   * no rate of the kind asked (a "day tour") takes the city route that names
+   * the day's sights — the agency's "Hotel → Karnak + Luxor Temples → Hotel"
+   * — else its full day in town (lib/pricing/cruise-day-route). The cruise
+   * transport packages these days once took were removed 2026-12-05.
+   */
+  const findDayTransport = (info: DayTransportInfo, vehicleType: VehicleType, seats: number): TransportMatch | null => {
+    const { needs } = info
+    const match = findTransportRate(transportCache, {
+      serviceType: needs.serviceType,
+      city: info.city,
+      duration: needs.duration,
+      vehicleType,
+      // Previous day city for intercity; a day trip names its own road.
+      originCity: needs.originCity ?? itinerary[info.day - 2]?.city,
+      destinationCity: needs.destinationCity ?? info.city,
+      ...lookupContext(info.day, info.city),
+    })
+    // A price, or companies to choose between: the city's own answer.
+    if (match && (match.source === 'db' || match.source === 'ambiguous')) return match
+    const day = itinerary.find(d => d.day === info.day)
+    if (!day || day.accommodation_type !== 'cruise' || docksideCruiseStop(day) || isIntercity(String(needs.serviceType))) return match
+    const cards = ((transportCache as TransportCache).cards ?? []).filter(c => !c.ambiguity)
+    const routeName = (c: TransportRate) => c.route_name || ''
+    const pick = pickCruiseDayRoute(cards.filter(c => routeName(c)).map(c => ({
+      name: routeName(c), service_type: c.service_type, origin_city: c.origin_city || c.city,
+      destination_city: c.destination_city, covers_sights: c.covers_sights, defaultArea: !c.zone,
+    })), info.city, lookupContext(info.day, info.city).sights)
+    if (!pick) return match
+    const sameCity = (a: string | null | undefined) => String(a ?? '').trim().toLowerCase() === info.city.trim().toLowerCase()
+    const rows = cards.filter(c => routeName(c) === pick.name && !c.zone && sameCity(c.origin_city || c.city))
+    const row = rows.find(c => vehicleKey(c.vehicle_type) === vehicleKey(vehicleType))
+      ?? rows.filter(c => (c.capacity_min ?? 1) <= seats && seats <= (c.capacity_max ?? 99))
+        .sort((a, b) => (a.capacity_max ?? 99) - (b.capacity_max ?? 99))[0]
+    if (!row) return match
+    if (pick.uncovered.length > 0) {
+      const w = pick.how === 'sights'
+        ? `Day ${info.day}: the car aboard in ${info.city} is "${pick.name}"; it does not name ${pick.uncovered.join(', ')} — check that they are reached another way (on foot, by boat).`
+        : `Day ${info.day}: no ${info.city} route names ${pick.uncovered.join(', ')}; priced at "${pick.name}". Check it, or add the route in Rates → Transportation.`
+      if (!warnings.includes(w)) warnings.push(w)
+    }
+    return { rate: row, source: 'db' }
+  }
   /** " for West Bank hotels" when the line is in a non-default area — named in its gap. */
   const zoneText = (city: string, zone: string | null) =>
     zone && isNonDefaultZone(cacheZones, city, zone) ? ` for ${zoneLabel(cacheZones, city, zone)} hotels` : ''
@@ -4831,16 +4881,7 @@ export async function calculateDayBasedPricing(
     }
 
     // Find transport rate
-    const match = findTransportRate(transportCache, {
-      serviceType: needs.serviceType,
-      city: info.city,
-      duration: needs.duration,
-            vehicleType,
-      // Previous day city for intercity; a day trip names its own road.
-      originCity: needs.originCity ?? itinerary[info.day - 2]?.city,
-      destinationCity: needs.destinationCity ?? info.city,
-      ...lookupContext(info.day, info.city),
-    })
+    const match = findDayTransport(info, vehicleType, shownSeats)
 
     if (match && match.source === 'db') {
       noteRouteChoice(info.day, match.rate, `${String(needs.serviceType).replace(/_/g, ' ')} · ${vehicleType} · ${info.city}`)
@@ -4946,15 +4987,7 @@ export async function calculateDayBasedPricing(
         vehicleType = getVehicleTypeByPax(pax, info.city, vehicleBands)
       }
 
-      const match = findTransportRate(transportCache, {
-        serviceType: needs.serviceType,
-        city: info.city,
-        duration: needs.duration,
-                vehicleType,
-        originCity: needs.originCity ?? itinerary[info.day - 2]?.city,
-        destinationCity: needs.destinationCity ?? info.city,
-        ...lookupContext(info.day, info.city),
-      })
+      const match = findDayTransport(info, vehicleType, pax)
 
       if (match && match.source === 'db') {
         transportCost += match.rate.base_rate_eur
