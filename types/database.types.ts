@@ -2558,6 +2558,8 @@ export interface Database {
           base_total_cost: number | null
           extras_total: number | null
           status_override: Json | null
+          review_requested_at: string | null
+          review_requested_via: string | null
         }
         Insert: {
           id?: string
@@ -2601,6 +2603,8 @@ export interface Database {
           base_total_cost?: number | null
           extras_total?: number | null
           status_override?: Json | null
+          review_requested_at?: string | null
+          review_requested_via?: string | null
         }
         Update: {
           id?: string
@@ -2644,6 +2648,8 @@ export interface Database {
           base_total_cost?: number | null
           extras_total?: number | null
           status_override?: Json | null
+          review_requested_at?: string | null
+          review_requested_via?: string | null
         }
         Relationships: [
           {

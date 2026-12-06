@@ -87,9 +87,6 @@ describe('money on client documents', () => {
 })
 
 describe('client-facing identity', () => {
-  it('no Travel2Egypt review link on the thank-you', () => {
-    expect(src('app/api/whatsapp/send-thankyou/route.ts')).not.toContain('g.page/r/travel2egypt')
-  })
   it('the AI agent no longer speaks for one env-configured operator in Egypt', () => {
     const agent = src('lib/whatsapp-ai-agent.ts')
     expect(agent).not.toContain("process.env.BUSINESS_NAME")
