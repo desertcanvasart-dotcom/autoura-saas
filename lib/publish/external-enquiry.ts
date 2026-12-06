@@ -14,6 +14,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { findOrCreateLead } from '@/lib/clients/find-or-create-lead'
+import { ilikeExact, sameTourName } from './quote-from-enquiry'
 
 export interface ExternalEnquiry {
   brand: string
@@ -177,6 +178,20 @@ type Notify = (input: { tenant_id: string; dedupe_key: string; type: string; tit
 
 export type RecordResult = { status: 'received' | 'duplicate_ignored'; enquiryId: string; clientId: string | null }
 
+/** The agency's tour the website named, by its name — so "Quote this tour"
+ *  opens it (lib/publish/quote-from-enquiry.ts). None found: null. */
+async function tourNamed(db: SupabaseClient, tenantId: string, title: string | null): Promise<string | null> {
+  if (!title) return null
+  try {
+    const { data } = await db.from('tour_templates').select('id, template_name')
+      .eq('tenant_id', tenantId).ilike('template_name', ilikeExact(title))
+      .order('is_active', { ascending: false }).limit(5)
+    return (data ?? []).find(t => sameTourName(t.template_name, title))?.id ?? null
+  } catch {
+    return null
+  }
+}
+
 /** File one enquiry for `tenantId` — once per reference. */
 export async function recordExternalEnquiry(
   db: SupabaseClient,
@@ -204,6 +219,7 @@ export async function recordExternalEnquiry(
   if (!clientId) throw new Error('the lead could not be saved')
 
   const language = /^[a-z]{2}$/.test(lang2(e.locale)) ? lang2(e.locale) : null
+  const tourTemplateId = await tourNamed(db, tenantId, e.tourTitle)
   const { data: enquiry, error } = await db.from('publish_enquiries').insert({
     tenant_id: tenantId,
     site_id: null,
@@ -220,6 +236,7 @@ export async function recordExternalEnquiry(
     children: e.children,
     message: e.notes,
     whatsapp: e.whatsapp,
+    tour_template_id: tourTemplateId,
   }).select('id').single()
   if (error) {
     // Two sends at once: the other one filed it.
