@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Blocks } from 'lucide-react'
 import { nightLabel } from '@/lib/day-blocks/blocks'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
+import { searchMatches } from '@/app/pricing-grid/lib/option-filters'
 
 interface BlockPickerProps {
   blocks: GridBlock[]
@@ -19,6 +20,20 @@ interface BlockPickerProps {
   /** The block the day is already built from: shown as its code (a badge,
    *  not the "use a block" icon) and marked in the list. */
   current?: string | null
+}
+
+const blockWords = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+
+/** Does a search find this block? Its code, name, cities and shorthand, word
+ *  by word, with the code's parts read as words of their own. A code part is
+ *  short for a longer word, so "aswan" finds the code's "ASW" as well. */
+export function blockMatches(b: Pick<GridBlock, 'code' | 'name' | 'city' | 'to_city' | 'shorthand'>, query: string): boolean {
+  const text = [b.code, b.name, b.city, b.to_city, ...(b.shorthand ?? [])].filter(Boolean).join(' ')
+  if (searchMatches(text, query)) return true
+  const have = blockWords(text)
+  const want = blockWords(query)
+  return want.length > 0 && want.every(w => have.some(h => h.startsWith(w) || (h.length >= 3 && w.startsWith(h))))
 }
 
 export default function BlockPicker({ blocks, onPick, label, title, disabled, compact, current }: BlockPickerProps) {
@@ -34,9 +49,12 @@ export default function BlockPicker({ blocks, onPick, label, title, disabled, co
   }, [open])
 
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = query.trim()
     if (!q) return blocks
-    return blocks.filter(b => [b.code, b.name, b.city, b.to_city, ...b.shorthand].some(v => String(v ?? '').toLowerCase().includes(q)))
+    // Word by word, as the grid's option search: "aswan abu simbel", "abs road"
+    // or the start of a code ("ASW-ABS") all find ASW-ABS-ROAD. It took only an
+    // exact piece of one field, so "ASWAN-ABS-ROAD" found nothing (2026-12-06).
+    return blocks.filter(b => blockMatches(b, q))
   }, [blocks, query])
 
   return (
@@ -86,7 +104,7 @@ export default function BlockPicker({ blocks, onPick, label, title, disabled, co
                 </button>
               </li>
             ))}
-            {shown.length === 0 && <li className="px-3 py-2 text-sm text-gray-500">No block matches.</li>}
+            {shown.length === 0 && <li className="px-3 py-2 text-sm text-gray-500">No block matches &ldquo;{query.trim()}&rdquo;. Try a word of its name or city, or the start of its code.</li>}
           </ul>
         </div>
       )}
