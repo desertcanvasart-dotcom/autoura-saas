@@ -81,6 +81,17 @@ describe('the share link and its public page', () => {
     expect(page).toContain('incomplete_approved_gaps')
   })
 
+  it('a priced trip saved as draft (the grid always saves draft) is not refused as unpriced', () => {
+    expect(route).not.toMatch(/status === 'draft'/)
+    expect(route).not.toContain('is not priced yet')
+  })
+
+  it('sharing moves a trip at the quote stage to sent, never one confirmed or later', () => {
+    expect(route).toContain("const PROMOTABLE_TO_SENT = ['draft', 'quoted']")
+    expect(route).toMatch(/update\(\{ status: 'sent'/)
+    expect(route).toContain('status.is.null,status.in.(${PROMOTABLE_TO_SENT.join')
+  })
+
   it('a withheld price never reaches the traveller-facing projection', () => {
     expect(page).toMatch(/priceDecision\.show \? \{ \.\.\.itinerary, total_cost: clientTotal \} : \{ \.\.\.itinerary, total_cost: null \}/)
   })

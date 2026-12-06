@@ -11,6 +11,9 @@ import { appRedirectBase } from '@/lib/oauth-config'
 import { openTripLinkForItinerary } from '@/lib/trip-page/one-link'
 import { quotePageUrl } from '@/lib/quotes/quote-link'
 
+/** The statuses sharing moves to 'sent' (as mark-sent); any later one is kept. */
+const PROMOTABLE_TO_SENT = ['draft', 'quoted']
+
 /**
  * The trip page a quote made from this itinerary already has (docs/plans/
  * TRIP-PAGE.md stage C): when one opens, that is the link to give the client,
@@ -30,7 +33,7 @@ async function tripPageUrl(tenantId: string, itineraryId: string, request: NextR
  *
  * A share link IS a send path — it puts a price in front of a traveller, same
  * as email and WhatsApp — so it runs the same output gate (harness Layer 2):
- * an unpriced draft or a non-deliverable amount refuses to share.
+ * a service with no price or a non-deliverable amount refuses to share.
  *
  * One active link per itinerary, enforced by a partial unique index. POST is
  * idempotent: sharing again returns the existing link, so an operator can
@@ -63,14 +66,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const tripUrl = await tripPageUrl(tenant_id!, id, request)
   if (tripUrl) return NextResponse.json({ success: true, kind: 'trip', url: tripUrl })
 
-  // The gate. A draft has no real price (that is what draft MEANS since the
-  // rate-holes work), and a broken amount must not reach a traveller.
-  if (itinerary.status === 'draft') {
-    return NextResponse.json(
-      { success: false, error: 'This itinerary is not priced yet, so it cannot be shared with a client.' },
-      { status: 422 }
-    )
-  }
+  // The gate is the services and the amount below, not the status. A trip
+  // saved from the Pricing Grid is stored as 'draft' however fully it is
+  // priced — draft means "not sent from the app yet" — so a priced trip,
+  // already sent to the client by hand, was refused a link as "not priced".
   // Every service must have a price before a client can open this link. A
   // service with no rate and no cost is a gap; filling it in on the itinerary
   // clears it. Fails CLOSED — a database error refuses rather than reading as
@@ -165,6 +164,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
     }
   }
+
+  // A link in the client's hands is a send: the trip moves to 'sent', as the
+  // email and WhatsApp sends move it — only from the quote stage, never back
+  // from confirmed or later. The public page withholds a draft's price, so
+  // without this the client would open a link with no price on it.
+  const { error: sentErr } = await supabase!
+    .from('itineraries')
+    .update({ status: 'sent', updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('tenant_id', tenant_id!)
+    .or(`status.is.null,status.in.(${PROMOTABLE_TO_SENT.join(',')})`)
+  if (sentErr) console.error('[share] status not moved to sent:', sentErr.message)
 
   // Absolute URL off the configured app origin — request.url is the container
   // address on Railway (the OAuth-callback lesson).
