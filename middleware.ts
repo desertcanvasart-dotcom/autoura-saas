@@ -171,6 +171,7 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   '/quotes/b2b': ['admin', 'manager'],
   '/b2b': ['admin', 'manager'],
   '/bookings': ['admin', 'manager', 'member'],
+  '/sales-board': ['admin', 'manager', 'member'],
   '/expenses': ['admin', 'manager', 'member'],
   '/reminders': ['admin', 'manager', 'member'],
   

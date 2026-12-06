@@ -23,6 +23,8 @@ const ALLOWED_CALLERS: Record<string, string[]> = {
   revert_b2c_quote_to_version: ['app/api/quotes/[type]/[id]/versions/revert/route.ts'],
   purge_expired_agent_memories: ['app/api/cron/process-agent-memory/route.ts'],
   seed_tenant_vocabulary: [],
+  open_sales_case: ['app/api/sales-board/route.ts'],
+  fill_sales_cases: ['app/api/cron/sales-cases-check/route.ts'],
   get_tenant_subscription: [],
 }
 

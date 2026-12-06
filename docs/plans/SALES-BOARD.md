@@ -1,6 +1,6 @@
 # Sales board: every enquiry, from first message to finished trip
 
-Status: **stage A built, 2026-12-07** (migration 506); B to D not started. The owner asked for this after comparing an outside company's demo dashboard with Autoura, and accepted every recommendation in section 7 on 2026-12-07.
+Status: **stage A live, stage B built, 2026-12-07** (migrations 506 and 507); C and D not started. The owner asked for this after comparing an outside company's demo dashboard with Autoura, and accepted every recommendation in section 7 on 2026-12-07.
 
 ## 1. Why
 
@@ -115,6 +115,16 @@ Each stage is its own PR and is useful alone.
 - The **Leads page stays** during this stage.
 
 *Done when* one test enquiry goes from New to Waiting for deposit without anyone moving it, and a second is closed as Lost and reopened by a new message. Test records are removed afterwards.
+
+**As built** (where the plan left a choice):
+- Cases open, join and reopen in the database (triggers in migration 507), so no route can be missed. A fault there only warns; `/api/cron/sales-cases-check` opens what is missing every night and reports the number.
+- Every company gets cases now; only those with `tenants.sales_board_enabled` see the board.
+- Someone staff added themselves starts in **In conversation**, not New, until they write.
+- A cancelled booking goes to its own closed list, **Booking cancelled**. It is not counted as Lost.
+- "Not an enquiry" stays closed when they write again. A form, quote or booking reopens it.
+- A case with a booking cannot be closed by hand: cancel the booking.
+- Working hours are set on the board by an admin, in the company's time zone. Until set: every day, 09:00 to 18:00.
+- To switch it on: `UPDATE tenants SET sales_board_enabled = true WHERE id = …`.
 
 ### Stage C: lost reasons report and quiet cards
 - Reports: reasons for lost enquiries, and how many cases pass from each column to the next.

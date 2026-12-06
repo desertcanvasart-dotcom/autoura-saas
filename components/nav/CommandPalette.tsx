@@ -6,6 +6,7 @@ import { Search, User, CornerDownLeft } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
 import { useAuth } from '@/app/contexts/AuthContext'
+import { useTenant } from '@/app/contexts/TenantContext'
 import {
   MAIN_NAV,
   SETTINGS_NAV,
@@ -31,13 +32,14 @@ export interface JumpEntry {
 }
 
 /** Every page a role may open, in the order ⌘K lists them when nothing is typed. */
-export function jumpEntriesFor(role: PermissionRole, opts: { platformStaff?: boolean } = {}): JumpEntry[] {
+export function jumpEntriesFor(role: PermissionRole, opts: { platformStaff?: boolean; salesBoard?: boolean } = {}): JumpEntry[] {
   const out: JumpEntry[] = []
   for (const section of MAIN_NAV) {
     for (const item of section.items) {
       if (!canSee(item.roles, role)) continue
       // A switched-on group's copy of a page listed elsewhere (My Company's Approvals and Seats).
-      if (item.feature) continue
+      if (item.feature === 'my_company') continue
+      if (item.feature === 'sales_board' && !opts.salesBoard) continue
       out.push({ label: item.label, href: item.href, icon: item.icon, hint: section.title ?? 'Main', keywords: item.keywords ?? [] })
     }
   }
@@ -98,7 +100,8 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
   const listRef = useRef<HTMLUListElement>(null)
 
   const { isSuperAdmin } = useAuth()
-  const pages = useMemo(() => jumpEntriesFor(role, { platformStaff: isSuperAdmin }), [role, isSuperAdmin])
+  const salesBoard = Boolean(useTenant().tenant?.sales_board_enabled)
+  const pages = useMemo(() => jumpEntriesFor(role, { platformStaff: isSuperAdmin, salesBoard }), [role, isSuperAdmin, salesBoard])
   const pageHits = useMemo(() => rankJump(pages, query).slice(0, query ? 12 : 40), [pages, query])
 
   // Records: clients by name, email, phone or code (the one list API that
