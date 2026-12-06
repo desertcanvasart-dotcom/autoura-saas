@@ -17,6 +17,7 @@ import RateCurrencyField, { rateCurrencyPatch } from '@/app/components/RateCurre
 import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
 import { averageRateInOneCurrency } from '@/lib/currency-totals'
 import { useMapSites, SiteMapCell, SitePinDialog } from '@/components/maps/SitePins'
+import { useSitePhotos, SitePhotoCell } from '@/components/maps/SitePhotos'
 import { siteKey, type MapSite } from '@/lib/maps/sites'
 
 // ============================================
@@ -213,6 +214,8 @@ export default function AttractionsContent() {
   const { byKey: siteByKey, loaded: sitesLoaded, reload: reloadSites } = useMapSites()
   const [missingOnly, setMissingOnly] = useState(false)
   const [pinSite, setPinSite] = useState<MapSite | null>(null)
+  // A photo of each site, shown to the client on the days that visit it (migration 503).
+  const { byKey: photoByKey, reload: reloadPhotos } = useSitePhotos()
   const [showModal, setShowModal] = useState(false)
   const [editingAttraction, setEditingAttraction] = useState<Attraction | null>(null)
   // Which currency this rate's amounts are entered in ('' = EUR default)
@@ -809,6 +812,7 @@ export default function AttractionsContent() {
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Category</th>
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Map</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600" title="Shown to the client on the days that visit this site">Photo</th>
                   <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Rate</th>
                   <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">
                     <span className="flex items-center justify-center gap-1">
@@ -867,6 +871,11 @@ export default function AttractionsContent() {
                     </td>
                     <td className="px-4 py-3">
                       <SiteMapCell site={siteByKey.get(siteKey(attraction.attraction_name, attraction.city))} onOpen={setPinSite} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <SitePhotoCell name={attraction.attraction_name} city={attraction.city}
+                        photo={photoByKey.get(siteKey(attraction.attraction_name, attraction.city))}
+                        canEdit onChanged={() => void reloadPhotos()} />
                     </td>
                     <td className="px-4 py-3 text-right">
                       <span className="text-sm font-bold text-green-600">
@@ -938,7 +947,7 @@ export default function AttractionsContent() {
                 ))}
                 {paginatedAttractions.length === 0 && (
                   <tr>
-                    <td colSpan={10} className="px-4 py-12 text-center text-gray-500">
+                    <td colSpan={11} className="px-4 py-12 text-center text-gray-500">
                       <div className="flex flex-col items-center gap-2">
                         <Ticket className="w-8 h-8 text-gray-400" />
                         <p className="text-sm font-medium">No attractions found</p>
