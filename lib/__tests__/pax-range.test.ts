@@ -92,4 +92,21 @@ describe('priceAcrossPax — auto-pricing parity lock (1..40)', () => {
       expect(rows[pax - 1]).toEqual(oldRow(pax))
     }
   })
+
+  it('groupSizedAt is re-sized at every row, and at pax+1 with a leader', () => {
+    // A carriage of 2 at 600: ceil(pax/2) carriages.
+    const carriages = (pax: number) => 600 * Math.ceil(pax / 2)
+    const rows = priceAcrossPax({
+      groupFixed: 0, perPerson: 0, marginPercent: 0,
+      transportAt: () => 0, tourLeaderCost: 0, paxFrom: 1, paxTo: 5, groupSizedAt: carriages,
+    })
+    expect(rows.map(r => r.withoutLeader.totalCost)).toEqual([600, 600, 1200, 1200, 1800])
+    // The leader takes a seat: 2 travellers + leader = 2 carriages.
+    expect(rows[1].withLeader.totalCost).toBe(1200)
+  })
+
+  it('without groupSizedAt the rows are unchanged', () => {
+    const base = { groupFixed: 120, perPerson: 110, marginPercent: 25, transportAt: () => 100, tourLeaderCost: 150, paxFrom: 1, paxTo: 8 }
+    expect(priceAcrossPax(base)).toEqual(priceAcrossPax({ ...base, groupSizedAt: () => 0 }))
+  })
 })
