@@ -42,6 +42,24 @@ export interface QuotePageData {
   itineraryId: string | null
   /** The approved written story (migration 499), checked against the facts on the page. */
   writing: NarrativeBundle | null
+  /** The deposit the company asks to confirm, when it has set one (Settings → Company). */
+  deposit: QuoteDeposit | null
+}
+
+export interface QuoteDeposit {
+  percent: number
+  /** The deposit on this quote's total, rounded to the cent; null without a total. */
+  amount: number | null
+}
+
+/** The deposit line, from the company's own setting only — never the booking default it never chose. */
+export function quoteDeposit(tenant: { deposit_percent?: unknown } | null, total: number | null): QuoteDeposit | null {
+  const raw = tenant?.deposit_percent
+  if (raw === null || raw === undefined || raw === '') return null
+  const percent = Number(raw)
+  if (!Number.isFinite(percent) || percent <= 0 || percent >= 100) return null
+  const amount = total != null && Number.isFinite(total) && total > 0 ? Math.round(total * percent) / 100 : null
+  return { percent, amount }
 }
 
 export { gridKind, toStoryService } from '@/lib/trip-page/load'
@@ -75,7 +93,7 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
 
   const itineraryId = typeof row.itinerary_id === 'string' ? row.itinerary_id : null
   const quote = toClientQuote(row)
-  const [look, daysResult, tourResult, itinResult, roadResult, writingResult] = await Promise.all([
+  const [look, daysResult, tourResult, itinResult, roadResult, writingResult, tenantResult] = await Promise.all([
     loadCustomerLook(admin, link.tenant_id),
     itineraryId ? loadTripRows(admin, itineraryId) : Promise.resolve({ dayRows: [], serviceRows: [], services: [] } as TripRows),
     // The tour's own photo, when the trip is one of the company's tours by name.
@@ -93,6 +111,7 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
     itineraryId
       ? admin.from('trip_page_writing').select('approved').eq('itinerary_id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
       : Promise.resolve({ data: null }),
+    admin.from('tenants').select('deposit_percent').eq('id', link.tenant_id).maybeSingle(),
   ])
 
   const { dayRows, serviceRows, services } = daysResult
@@ -125,5 +144,6 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
     language: typeof itin?.language === 'string' && itin.language.trim() ? itin.language.trim() : null,
     itineraryId,
     writing: ((writingResult.data as { approved?: unknown } | null)?.approved ?? null) as NarrativeBundle | null,
+    deposit: quoteDeposit(tenantResult.data as { deposit_percent?: unknown } | null, quote.totalPrice),
   }
 }

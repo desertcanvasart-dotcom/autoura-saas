@@ -8,8 +8,9 @@ import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { checkAmountDeliverable } from '@/lib/pricing-guards'
 import { generateShareToken } from '@/lib/itinerary-share'
 import { appRedirectBase } from '@/lib/oauth-config'
-import { openTripLinkForItinerary } from '@/lib/trip-page/one-link'
-import { quotePageUrl } from '@/lib/quotes/quote-link'
+import { openTripLinkForItinerary, quoteBooking } from '@/lib/trip-page/one-link'
+import { ensureQuoteLink, priceFingerprint, quotePageUrl } from '@/lib/quotes/quote-link'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 /** The statuses sharing moves to 'sent' (as mark-sent); any later one is kept. */
 const PROMOTABLE_TO_SENT = ['draft', 'quoted']
@@ -26,6 +27,53 @@ async function tripPageUrl(tenantId: string, itineraryId: string, request: NextR
   if (!token) return null
   const base = await customerLinkBaseFor(admin as never, tenantId, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
   return quotePageUrl(base, token)
+}
+
+/** A trip at the quote stage moves to 'sent' when a link goes to the client; never back from confirmed or later. */
+async function markItinerarySent(supabase: SupabaseClient, tenantId: string, id: string): Promise<void> {
+  const { error } = await supabase
+    .from('itineraries')
+    .update({ status: 'sent', updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .or(`status.is.null,status.in.(${PROMOTABLE_TO_SENT.join(',')})`)
+  if (error) console.error('[share] status not moved to sent:', error.message)
+}
+
+/**
+ * The web page of the itinerary's latest client quote (one the client has not
+ * turned down), made if it has none yet — the same link the quote's own
+ * "Copy link" gives. A draft quote becomes 'sent'. Null when the itinerary
+ * has no such quote; 'error' when the link could not be made.
+ */
+async function quotePageForItinerary(tenantId: string, itineraryId: string, userId: string, request: NextRequest): Promise<string | null | 'error'> {
+  const admin = createAdminClient()
+  const { data: quotes } = await admin
+    .from('b2c_quotes')
+    .select('id, status, selling_price, price_per_person, currency, num_travelers, tier, valid_until')
+    .eq('tenant_id', tenantId)
+    .eq('itinerary_id', itineraryId)
+    .not('status', 'in', '(rejected,expired)')
+    .order('created_at', { ascending: false })
+    .limit(1)
+  const quote = (quotes?.[0] ?? null) as (Record<string, unknown> & { id: string; status: string | null; valid_until: string | null }) | null
+  if (!quote) return null
+  const made = await ensureQuoteLink(admin as never, {
+    tenantId,
+    quoteId: quote.id,
+    fingerprint: priceFingerprint(quote),
+    validUntil: quote.valid_until,
+    createdBy: userId,
+    fresh: false,
+    booked: !!(await quoteBooking(admin as never, tenantId, quote.id)),
+  })
+  if (!made.ok) return 'error'
+  if (!quote.status || quote.status === 'draft') {
+    await admin.from('b2c_quotes').update({ status: 'sent', sent_at: new Date().toISOString() })
+      .eq('id', quote.id).eq('tenant_id', tenantId)
+  }
+  const base = await customerLinkBaseFor(admin as never, tenantId, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
+  return quotePageUrl(base, made.link.token)
 }
 
 /**
@@ -101,6 +149,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     )
   }
 
+  // The itinerary has a client quote: the client gets the quote's web page —
+  // Accept, Ask a question, the PDF, the deposit terms — not the older share
+  // page, which has no Accept. Accepting rings the team's bell.
+  const quoteUrl = await quotePageForItinerary(tenant_id!, id, user!.id, request)
+  if (quoteUrl === 'error') {
+    return NextResponse.json({ success: false, error: 'The quote page link could not be made' }, { status: 500 })
+  }
+  if (quoteUrl) {
+    await markItinerarySent(supabase!, tenant_id!, id)
+    return NextResponse.json({ success: true, kind: 'trip', url: quoteUrl })
+  }
+
   // What this approval covers, recorded on the link (migration 364). The
   // public page re-checks on every view: a service that loses its cost AFTER
   // the link goes out withholds the price until an operator looks again.
@@ -169,13 +229,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // email and WhatsApp sends move it — only from the quote stage, never back
   // from confirmed or later. The public page withholds a draft's price, so
   // without this the client would open a link with no price on it.
-  const { error: sentErr } = await supabase!
-    .from('itineraries')
-    .update({ status: 'sent', updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .eq('tenant_id', tenant_id!)
-    .or(`status.is.null,status.in.(${PROMOTABLE_TO_SENT.join(',')})`)
-  if (sentErr) console.error('[share] status not moved to sent:', sentErr.message)
+  await markItinerarySent(supabase!, tenant_id!, id)
 
   // Absolute URL off the configured app origin — request.url is the container
   // address on Railway (the OAuth-callback lesson).
