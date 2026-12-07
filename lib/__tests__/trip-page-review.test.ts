@@ -35,12 +35,3 @@ describe('the trip page after the trip', () => {
     expect(page).toMatch(/href=\{look\.reviewUrl\} target="_blank" rel="noopener noreferrer"/)
   })
 })
-
-describe('the WhatsApp thank-you', () => {
-  const route = read('app/api/whatsapp/send-thankyou/route.ts')
-  it('sends the company\'s own review link when set, never a shared one', () => {
-    expect(route).toContain('loadCustomerLook(')
-    expect(route).toContain('.then(l => l.reviewUrl)')
-    expect(route).not.toContain('REVIEW_URL')
-  })
-})

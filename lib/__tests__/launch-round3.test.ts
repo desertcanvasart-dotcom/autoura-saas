@@ -67,7 +67,7 @@ describe('round 3 — security', () => {
     ['whatsapp/notify-guide', 'messaging'], ['whatsapp/notify-resource', 'messaging'], ['whatsapp/send-contract', 'messaging'],
     ['whatsapp/send-invoice', 'messaging'], ['whatsapp/send-pickup', 'messaging'], ['whatsapp/send-quote', 'messaging'],
     ['whatsapp/send-receipt', 'messaging'], ['whatsapp/send-reminder', 'messaging'], ['whatsapp/send-status', 'messaging'],
-    ['whatsapp/send-supplier-document', 'messaging'], ['whatsapp/send-thankyou', 'messaging'],
+    ['whatsapp/send-supplier-document', 'messaging'], ['bookings/[id]/review-request', 'email'],
   ]
   it.each(SEND_ROUTES)('%s is staff-only and rate-limited', (route, channel) => {
     expect(read(`app/api/${route}/route.ts`)).toContain(`sendGuard('${channel}')`)

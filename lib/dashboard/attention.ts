@@ -23,7 +23,7 @@ export const HORIZON_DAYS = 45
 export const BALANCE_SOON_DAYS = 14
 export const URGENT_DAYS = 7
 
-export type AttentionType = 'balance_due' | 'details_missing' | 'no_guide' | 'change_request' | 'extra_request' | 'awaiting_reply'
+export type AttentionType = 'balance_due' | 'details_missing' | 'no_guide' | 'change_request' | 'extra_request' | 'awaiting_reply' | 'review_request'
 export type Severity = 'urgent' | 'soon'
 
 export interface AttentionItem {
@@ -291,6 +291,33 @@ export function buildAwaitingReplyItems(
     })
   }
   return items.sort((a, z) => Number(z.detail.hours ?? 0) - Number(a.detail.hours ?? 0))
+}
+
+// ============================================
+// A trip that ended: ask for a review
+// ============================================
+
+export interface EndedBooking {
+  id: string
+  booking_number: string | null
+  trip_name: string | null
+  end_date: string
+  clients?: { full_name?: string | null } | null
+  itineraries?: { client_name?: string | null } | null
+}
+
+export function buildReviewItems(bookings: readonly EndedBooking[]): AttentionItem[] {
+  return bookings.map(b => ({
+    type: 'review_request',
+    severity: 'soon',
+    bookingId: b.id,
+    bookingNumber: b.booking_number,
+    tripName: b.trip_name,
+    clientName: b.clients?.full_name || b.itineraries?.client_name || null,
+    startDate: null,
+    detail: { endDate: b.end_date },
+    href: `/bookings/${b.id}?review=1`,
+  }))
 }
 
 // ============================================

@@ -7,15 +7,17 @@ import {
   BookOpen, User, Calendar, DollarSign, Edit2,
   Users, CreditCard, FileText, CheckCircle2, Clock, Plane,
   PartyPopper, XCircle, Mail, MessageSquare, Plus, Trash2,
-  Download, AlertCircle, X as XIcon
+  Download, AlertCircle, Star, X as XIcon
 } from 'lucide-react'
 import AssigneeSelect from '@/components/AssigneeSelect'
 import BookingExtrasPanel from '@/components/BookingExtrasPanel'
 import BookingStatusControl, { type StatusOverride } from '@/components/booking/BookingStatusControl'
+import ReviewRequestDialog from '@/components/booking/ReviewRequestDialog'
 import BookingSuppliersPanel from '@/components/booking/BookingSuppliersPanel'
 import { useRole } from '@/hooks/useRole'
 import { BackLink, TripBreadcrumb } from '@/components/nav/TripNav'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { todayLocal } from '@/lib/today'
 
 interface Booking {
   id: string
@@ -39,6 +41,8 @@ interface Booking {
   special_requests: string | null
   internal_notes: string | null
   assigned_to: string | null
+  partner_id: string | null
+  review_requested_at: string | null
   clients: {
     id: string
     full_name: string
@@ -134,6 +138,9 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
     setFocusLineId(q.get('line'))
   }, [])
   const { isAdmin, isManager, isViewer } = useRole()
+  const [askingReview, setAskingReview] = useState(false)
+  // The dashboard's reminder opens it directly.
+  useEffect(() => { if (new URLSearchParams(window.location.search).has('review')) setAskingReview(true) }, [])
   const [toasts, setToasts] = useState<Toast[]>([])
 
   // New passenger form
@@ -507,13 +514,16 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {askingReview && !isViewer && (
+        <ReviewRequestDialog bookingId={booking.id} notify={showToast} onClose={() => setAskingReview(false)} onDone={() => { setAskingReview(false); fetchBooking() }} />
+      )}
       {/* Header */}
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 py-4">
           <TripBreadcrumb itineraryId={booking.itineraries?.id} trip={trip} current={booking.booking_number} />
-          <div className="flex items-center gap-3 mb-4">
+          <div className="flex flex-wrap items-center gap-3 mb-4">
             <BackLink fallbackHref="/bookings" fallbackLabel="Bookings" trip={trip} />
-            <div className="flex-1">
+            <div className="basis-full sm:basis-64 grow">
               <div className="flex items-center gap-3">
                 <h1 className="text-2xl font-semibold text-gray-900">{booking.booking_number}</h1>
                 <span className={`px-3 py-1 rounded-full text-sm font-medium ${statusConfig.bg} ${statusConfig.text} flex items-center gap-1`}>
@@ -522,6 +532,9 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                 </span>
               </div>
               <p className="text-sm text-gray-500 mt-1">{booking.trip_name}</p>
+              {booking.review_requested_at && (
+                <p className="text-sm text-gray-500 mt-1">Asked for a review on {new Date(booking.review_requested_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+              )}
             </div>
 
             <BookingStatusControl
@@ -541,6 +554,16 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
               >
                 <Trash2 className="w-4 h-4" />
                 {deleting ? 'Deleting…' : 'Delete booking'}
+              </button>
+            )}
+
+            {!isViewer && !booking.review_requested_at && booking.status !== 'cancelled' && booking.quote_type !== 'b2b' && !booking.partner_id && booking.end_date < todayLocal() && (
+              <button
+                onClick={() => setAskingReview(true)}
+                className="px-4 py-2 bg-amber-50 text-amber-800 rounded-lg hover:bg-amber-100 flex items-center gap-2 text-sm font-medium"
+              >
+                <Star className="w-4 h-4" />
+                Ask for a review
               </button>
             )}
 
@@ -572,7 +595,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
           </div>
 
           {/* Tabs */}
-          <div className="flex gap-1 border-b border-gray-200">
+          <div className="flex gap-1 overflow-x-auto border-b border-gray-200">
             {['overview', 'suppliers', 'passengers', 'payments', 'documents'].map((tab) => (
               <button
                 key={tab}

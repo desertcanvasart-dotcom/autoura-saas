@@ -14,6 +14,8 @@ import { tenantToday } from '@/lib/tenant-today'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { readCases } from '@/lib/sales/read'
 import { stageOf } from '@/lib/sales/stage'
+import { resolveCustomerLook } from '@/lib/customer-page/look'
+import { ASK_AFTER_DAYS, OFFER_UNTIL_DAYS } from '@/lib/bookings/review-request'
 import {
   buildAttentionItems,
   HORIZON_DAYS,
@@ -22,6 +24,8 @@ import {
   type AttentionPassenger,
   type AttentionChangeRequest,
   buildAwaitingReplyItems,
+  buildReviewItems,
+  type EndedBooking,
   type AwaitingConversation,
   AttentionExtraRequest,
   withoutDismissed,
@@ -65,6 +69,32 @@ async function unansweredEnquiries(
   }
 }
 
+/** Trips that ended 2 to 30 days ago whose customer was not asked for a
+ *  review. None where the company has no review link to send. */
+async function reviewsToAsk(
+  supabase: NonNullable<Awaited<ReturnType<typeof requireAuth>>['supabase']>, tenantId: string, today: string
+): Promise<AttentionItem[]> {
+  const { data: tenant } = await supabase.from('tenants').select('customer_page').eq('id', tenantId).maybeSingle()
+  if (!resolveCustomerLook({ tenant, publishBrand: null }).reviewUrl) return []
+  const { data, error } = await supabase
+    .from('bookings')
+    .select('id, booking_number, trip_name, end_date, clients ( full_name ), itineraries ( client_name )')
+    .eq('tenant_id', tenantId)
+    .neq('status', 'cancelled')
+    .is('review_requested_at', null)
+    .is('partner_id', null)
+    .or('quote_type.is.null,quote_type.neq.b2b')
+    .gte('end_date', dayFrom(today, -OFFER_UNTIL_DAYS))
+    .lte('end_date', dayFrom(today, -ASK_AFTER_DAYS))
+    .order('end_date')
+    .limit(50)
+  if (error) {
+    console.error('attention: reviews to ask failed:', error.message)
+    return []
+  }
+  return buildReviewItems(data as unknown as EndedBooking[])
+}
+
 function respond(items: AttentionItem[], scannedBookings: number, dismissals: AttentionDismissal[], enquiries: { total: number; thisWeek: number } | null) {
   const visible = withoutDismissed(items, dismissals)
   return NextResponse.json({
@@ -88,6 +118,7 @@ export async function GET() {
     const today = await tenantToday(supabase, authResult.tenant_id)
     const day = (offset: number) => dayFrom(today, offset)
     const dismissalsPromise = dismissalsFor(supabase)
+    const reviewsPromise = reviewsToAsk(supabase, authResult.tenant_id, today)
     const enquiriesPromise = unansweredEnquiries(supabase, authResult.tenant_id, today)
 
     const [departing, balanceDue] = await Promise.all([
@@ -131,7 +162,7 @@ export async function GET() {
     )
 
     if (bookingIds.length === 0) {
-      return respond(awaitingItems, 0, await dismissalsPromise, await enquiriesPromise)
+      return respond([...awaitingItems, ...(await reviewsPromise)], 0, await dismissalsPromise, await enquiriesPromise)
     }
 
     // Portal extras waiting on the office (migration 321). The ids came from
@@ -190,7 +221,7 @@ export async function GET() {
       today,
     })
 
-    return respond([...awaitingItems, ...result.items], result.scannedBookings, await dismissalsPromise, await enquiriesPromise)
+    return respond([...awaitingItems, ...result.items, ...(await reviewsPromise)], result.scannedBookings, await dismissalsPromise, await enquiriesPromise)
   } catch (error) {
     console.error('Error building attention list:', error)
     return NextResponse.json({ success: false, error: 'Failed to build the attention list' }, { status: 500 })

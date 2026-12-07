@@ -1,6 +1,6 @@
 # Sales board: every enquiry, from first message to finished trip
 
-Status: **stages A and B live, 2026-12-07** (the board is on for Travel2Egypt only) (migrations 506 and 507); stage C built, no migration; D not started. The owner asked for this after comparing an outside company's demo dashboard with Autoura, and accepted every recommendation in section 7 on 2026-12-07.
+Status: **stages A, B and C live, 2026-12-07** (migrations 506 and 507; on for Travel2Egypt, Sawa Tours, Sillage Egypte and Afford Egypt); review request built (migration 508); D not started. The owner asked for this after comparing an outside company's demo dashboard with Autoura, and accepted every recommendation in section 7 on 2026-12-07.
 
 ## 1. Why
 
@@ -145,7 +145,11 @@ Each stage is its own PR and is useful alone.
 - Country is unknown for almost every client. Suggest it from the phone's country code, marked as a guess.
 
 ### Separate small job: review request after the trip
-The WhatsApp message with the review link exists (`app/api/whatsapp/send-thankyou`) but nothing in the app calls it. Two days after a trip ends, put it in front of the team to approve. Two things to fix first: the route marks the itinerary completed as a side effect, and WhatsApp refuses free text more than 24 hours after the customer's last message, so it needs an approved template or email.
+From two to thirty days after a trip ends, the dashboard's Needs attention offers "ask for a review". It opens the booking with the message ready in English, Spanish or Japanese. A person reads it, changes it if they like and sends the email. Nothing goes by itself, and each customer is asked once (`bookings.review_requested_at`, migration 508).
+
+- **WhatsApp:** copy the message and send it from the inbox, which already handles the 24-hour rule and approved templates; then **Mark as asked**. A review template of its own can come later, if customers without an email address need it.
+- **Not offered** for partner bookings and cancelled trips, or where the company has no review link (Settings → Customer pages).
+- The old `whatsapp/send-thankyou` route, which nothing called and which marked the itinerary completed, is removed.
 
 ## 7. Decisions (owner, 2026-12-07: all as recommended)
 
