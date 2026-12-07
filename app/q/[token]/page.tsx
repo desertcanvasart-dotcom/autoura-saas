@@ -20,6 +20,7 @@ import QuoteChat from './QuoteChat'
 import ViewPing from './ViewPing'
 import VerifyGate from '@/app/portal/[token]/VerifyGate'
 import PortalContent from '@/app/portal/[token]/PortalContent'
+import { rowPrice } from '@/lib/quotes/quote-travellers'
 import { loadBookedTrip, tripPhase, asConfirmation } from '@/lib/trip-page/booked'
 import { quoteLinkGone, tripPageClosesAt, type QuoteLinkGoneReason } from '@/lib/trip-page/one-link'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
@@ -246,7 +247,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
   const notIncluded = coverNotIncluded(data.exclusions)
   const dates = dateSpan(quote.startDate, quote.endDate)
   const totalDays = quote.totalDays ?? storyDays.length
-  const party = quote.numTravelers ? `${quote.numTravelers} ${quote.numTravelers === 1 ? 'guest' : 'guests'}${data.language ? ` · ${data.language}` : ''}` : null
+  const party = quote.numTravelers ? `${quote.party ?? `${quote.numTravelers} ${quote.numTravelers === 1 ? 'guest' : 'guests'}`}${data.language ? ` · ${data.language}` : ''}` : null
 
   // Some weeks after the trip (docs/plans/TRIP-PAGE.md §7.5) the link no
   // longer opens, so load() is null and the GonePage above answers. This
@@ -453,7 +454,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
             ) : verified ? (
               <>
                 <div className={t.tripLines}>
-                  {confirmationLines(asConfirmation(booked.booking)).map(l => (
+                  {confirmationLines(asConfirmation(booked.booking, quote)).map(l => (
                     <div key={l.label} className={t.tripLine}>
                       <span className={t.tripLineLabel}>{l.label}</span>
                       <span className={t.tripLineValue}>{l.value}</span>
@@ -491,9 +492,16 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
             <>
               <div className={t.priceFigure}>{formatMoney(quote.totalPrice, quote.currency)}</div>
               <div className={t.priceSub}>
-                Total for {quote.numTravelers ?? ''} {quote.numTravelers === 1 ? 'traveller' : 'travellers'}
-                {quote.pricePerPerson ? ` · ${formatMoney(quote.pricePerPerson, quote.currency)} per person` : ''}
+                Total for {quote.party ?? `${quote.numTravelers ?? ''} ${quote.numTravelers === 1 ? 'traveller' : 'travellers'}`}
+                {quote.pricePerPerson && !quote.priceRows ? ` · ${formatMoney(quote.pricePerPerson, quote.currency)} per person` : ''}
               </div>
+              {quote.priceRows && (
+                <dl className={t.priceRows}>
+                  {quote.priceRows.map(row => (
+                    <div key={`${row.label}-${row.price}`}><dt>{row.label}</dt><dd>{rowPrice(row, v => formatMoney(v, quote.currency))}</dd></div>
+                  ))}
+                </dl>
+              )}
               {quote.validUntil && state === 'open' && <div className={t.priceValid}>Valid until {day(quote.validUntil)}</div>}
               {deposit && (state === 'open' || state === 'accepted') && (
                 <div className={t.priceValid}>

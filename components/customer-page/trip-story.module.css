@@ -148,6 +148,10 @@
 .priceTitle { font-family: var(--cp-font-display); font-style: italic; font-weight: 400; font-size: clamp(2rem, 4.4vw, 3rem); line-height: 1.08; margin: 0; color: var(--cp-ink); }
 .priceFigure { font-family: var(--cp-font-display); font-size: clamp(3rem, 8vw, 5rem); line-height: 1; margin: 34px 0 0; color: var(--cp-primary); }
 .priceSub { margin-top: 12px; font-size: 15px; color: color-mix(in srgb, var(--cp-ink) 65%, transparent); }
+.priceRows { max-width: 300px; margin: 18px auto 4px; font-size: 15px; }
+.priceRows > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid color-mix(in srgb, var(--cp-ink) 14%, transparent); }
+.priceRows dt { color: color-mix(in srgb, var(--cp-ink) 65%, transparent); }
+.priceRows dd { margin: 0; font-weight: 600; }
 .priceValid { margin-top: 6px; font-family: var(--cp-font-ui); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--cp-accent); }
 .priceBox { margin-top: 34px; text-align: left; }
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { use, useState, useEffect } from 'react'
 import { createClient } from '@/app/supabase'
 import Link from 'next/link'
@@ -42,6 +43,7 @@ interface B2CQuote {
   margin_percent: number
   selling_price: number
   price_per_person: number
+  child_prices?: unknown
   season_name?: string | null
   season_percent?: number | null
   season_premium?: number | null
@@ -261,6 +263,10 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
 
   const costBreakdownEntries = Object.entries(quote.cost_breakdown || {}).filter(([_, value]) => value > 0)
 
+  // With children: who travels and what each pays; otherwise null.
+  const party = quotePartyText(quote)
+  const priceRows = quotePriceRows(quote)
+
   return (
     <>
       {sendChannel && (
@@ -374,7 +380,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
                 {quote.currency} {Number(quote.selling_price ?? 0).toLocaleString()}
               </div>
               <div className="text-sm text-gray-500 mt-1">
-                {quote.currency} {Number(quote.price_per_person ?? 0).toLocaleString()} per person × {quote.num_travelers}
+                {party ?? <>{quote.currency} {Number(quote.price_per_person ?? 0).toLocaleString()} per person × {quote.num_travelers}</>}
               </div>
             </div>
           </div>
@@ -462,8 +468,10 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
                     <label className="text-xs text-gray-500 uppercase tracking-wide">Travelers</label>
                     <div className="text-sm font-medium text-gray-900 mt-1 flex items-center gap-2">
                       <Users className="w-4 h-4 text-gray-400" />
-                      {quote.itineraries.num_adults} adults
-                      {(quote.itineraries.num_children ?? 0) > 0 && `, ${quote.itineraries.num_children} children`}
+                      {party ?? <>
+                        {quote.itineraries.num_adults} adults
+                        {(quote.itineraries.num_children ?? 0) > 0 && `, ${quote.itineraries.num_children} children`}
+                      </>}
                     </div>
                   </div>
                   <div>
@@ -539,13 +547,18 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
                 </span>
               </div>
 
-              {/* Per Person */}
-              <div className="flex items-center justify-between py-2 bg-gray-50 rounded-lg px-3 mt-2">
+              {/* Per Person: with children, what each traveller pays */}
+              {priceRows ? priceRows.map((row, i) => (
+                <div key={i} className="flex items-center justify-between py-2 bg-gray-50 rounded-lg px-3 mt-2">
+                  <span className="text-sm text-gray-600">{row.label}{row.count > 1 ? ` × ${row.count}` : ''}</span>
+                  <span className="text-sm font-bold text-gray-900">{rowPrice(row, v => `${quote.currency} ${v.toLocaleString()}`)}</span>
+                </div>
+              )) : <div className="flex items-center justify-between py-2 bg-gray-50 rounded-lg px-3 mt-2">
                 <span className="text-sm text-gray-600">Price per Person ({quote.num_travelers} travelers)</span>
                 <span className="text-sm font-bold text-gray-900">
                   {quote.currency} {Number(quote.price_per_person ?? 0).toLocaleString()}
                 </span>
-              </div>
+              </div>}
             </div>
 
             {/* Notes */}
@@ -692,7 +705,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-gray-500">Travelers</span>
-                  <span className="font-medium text-gray-900">{quote.num_travelers}</span>
+                  <span className="font-medium text-gray-900">{party ?? quote.num_travelers}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-gray-500">Tier</span>

@@ -1,5 +1,6 @@
 'use client'
 
+import { quotePartyText } from '@/lib/quotes/quote-travellers'
 import { useVocabulary } from '@/hooks/useVocabulary'
 import { TierBadge } from '@/components/vocabulary'
 import { useState, useEffect } from 'react'
@@ -23,6 +24,7 @@ interface B2CQuote {
   tier: string
   selling_price: number
   price_per_person: number
+  child_prices?: unknown
   currency: string
   created_at: string | null
   valid_until: string | null
@@ -915,7 +917,7 @@ export default function B2CQuotesPage() {
                           {quote.currency} {Number(quote.selling_price ?? 0).toLocaleString()}
                         </div>
                         <div className="text-xs text-gray-500">
-                          {quote.currency} {Number(quote.price_per_person ?? 0).toLocaleString()} / person × {quote.num_travelers}
+                          {quotePartyText(quote) ?? `${quote.currency} ${Number(quote.price_per_person ?? 0).toLocaleString()} / person × ${quote.num_travelers}`}
                         </div>
                       </div>
 

@@ -129,8 +129,8 @@ describe('a B2C quote’s price', () => {
   it('the edit route never takes the price from the body; the page previews the same figure', () => {
     const put = src('app/api/quotes/b2c/[id]/route.ts')
     expect(put).not.toMatch(/selling_price !== undefined|price_per_person !== undefined/)
-    expect(put).toContain('Object.assign(updateData, priceB2cQuote({')
-    expect(src('app/quotes/b2c/[id]/edit/page.tsx')).toContain('priceB2cQuote({ totalCost, marginPercent, travelers: numTravelers, currency, seasonPercent })')
+    expect(put).toMatch(/repriceFamilyQuote\([\s\S]*: priceB2cQuote\(priceInput\)[\s\S]*Object\.assign\(updateData, price,/)
+    expect(src('app/quotes/b2c/[id]/edit/page.tsx')).toMatch(/const input = \{ totalCost, marginPercent, travelers: numTravelers, currency, seasonPercent \}[\s\S]*family \?\? priceB2cQuote\(input\)/)
     expect(src('app/api/quotes/b2c/from-itinerary/route.ts')).toContain('const { selling_price, price_per_person, season_premium } = priceB2cQuote({')
   })
 })
