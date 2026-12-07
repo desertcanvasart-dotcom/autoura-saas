@@ -1,6 +1,6 @@
 # Reading a supplier's rate sheet with AI
 
-Status (2026-12-07): **stage A (Nile cruises) is live** (#974). **Stage B (hotels) is built, waiting for the owner's OK to merge.**
+Status (2026-12-07): **stages A (Nile cruises, #974) and B (hotels, #975) are live.** First live reading (Hamees, cruises): every cabin price right; the suites' price for three was read as the price for one, which is now refused.
 
 Decided by the owner on 2026-12-07: cruises first, then hotels; passports are asked once per sheet with nothing chosen in advance; everything is worked out to per person per night with the sum shown; hotel periods go up to 24 in stage B; pasted emails and WhatsApp messages are read too, since most suppliers send rates on request; for hotels, one main room per hotel is saved, and the person picks it from the sheet.
 
