@@ -17,7 +17,7 @@ export const AGENT_SCOPES = {
   'quotes:read': { phase: 2, label: 'Read quotes', detail: 'Quotes (B2C and B2B): status, version, selling price, validity.' },
   'bookings:read': { phase: 2, label: 'Read bookings', detail: 'Bookings: dates, travellers, status, amounts paid and due.' },
   'payments:read': { phase: 2, label: 'Read payments', detail: 'Recorded payments: amount, method, date, status.' },
-  'rates:cost:read': { phase: 2, label: 'See costs and margins', detail: 'Adds net cost, margin and cost breakdowns to quote and booking responses. Off in every ready-made set except Finance.' },
+  'rates:cost:read': { phase: 2, label: 'See costs and margins', detail: 'Adds net cost, margin and cost breakdowns to quote and booking responses; with Read tours, a tour line by line at your stored rates, with suppliers. Off in every ready-made set except Finance.' },
   'events:read': { phase: 2, label: 'Read events', detail: 'GET /api/v1/events: catch up on lead, quote, booking, payment and task events.' },
   'rates:read': { phase: 2, label: 'Read tours and sell prices', detail: 'Your tours, their approved public prices, scheduled departures and the extras catalogue, at selling prices.' },
   'finance:read': { phase: 2, label: 'Read finance', detail: 'Per-trip profit and loss and supplier payables. Includes costs and margins by nature.' },

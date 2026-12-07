@@ -1,3 +1,4 @@
+import { officialUrlWriteField } from '@/lib/rates/official-url'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { seasonsFromAccommodationColumns, seasonsFromCruiseColumns, legacyColumnMirror, type RateSeason } from '@/lib/rates/rate-seasons'
 import { cruiseNightsStated } from '@/lib/rates/cruise-ppd'
@@ -303,6 +304,8 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
       col('addon_note', 'Add-on Note', 'text', false),
       // Travellers may add it after booking (the page's "Sell as extra").
       col('is_sellable_extra', 'Sell as Extra', 'boolean', false),
+      // The authority's own page stating the fee (migration 513).
+      col('official_url', 'Official Price Page', 'text', false),
       season(), rateValidFrom(), rateValidTo(),
       supplierId(), notes(), isActive(), createdAt(), updatedAt(),
       rateCurrency(),
@@ -794,6 +797,15 @@ export function validateImportData(
           errors.push({ row: rowNum, column: colDef.name, message: `"${parsed}" is not a pricing type — use flat (per group), per_person or per_unit (blank = flat)` })
           rowValid = false
           continue
+        }
+        // An entrance fee's official page: a web address, as on the form.
+        if (colDef.name === 'official_url') {
+          const link = officialUrlWriteField({ official_url: parsed })
+          if (!link.ok) {
+            errors.push({ row: rowNum, column: colDef.name, message: link.error })
+            rowValid = false
+            continue
+          }
         }
         // Per-rate currency: only the supported set; blank = EUR default.
         if (colDef.name === 'rate_currency' && !(SUPPORTED_CURRENCIES as readonly string[]).includes(String(parsed).toUpperCase())) {

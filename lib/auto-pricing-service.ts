@@ -336,6 +336,23 @@ export interface DayPricingParams {
   flightsNotIncluded?: boolean
 }
 
+/** How to report a calculation; nothing here changes a figure. */
+export interface DayPricingReport {
+  /** Also return which rate row each line was priced from (lineSources) and
+   *  the gaps of the requested group alone (groupHoles). Absent = the result
+   *  is exactly as before. Used by lib/agents/rate-lines.ts. */
+  traceSources?: boolean
+}
+
+/** The rate row a line was priced from. */
+export interface LineSource {
+  table: 'entrance_fees' | 'guide_rates' | 'transportation_rates' | 'meal_rates' | 'tipping_rates'
+    | 'activity_rates' | 'airport_staff_rates' | 'hotel_staff_rates'
+  id: string
+  /** How many times the row is charged on the line (two transfers' tips). */
+  times: number
+}
+
 // Any key of the agency's Guide grades vocabulary. It was 'egyptologist' |
 // 'senior', so a grade an agency added could be saved on a rate but never
 // quoted, and a non-Egypt agency's first grade was a word it does not use.
@@ -430,6 +447,13 @@ export interface DayPricingResult {
   currency: string
   marginPercent: number
   warnings: string[]
+
+  /** Only with traceSources: the rate row behind each line, by line id. A
+   *  line with no entry (a hotel night, a ticket, water) is not traced. */
+  lineSources?: Map<string, LineSource>
+  /** Only with traceSources: the holes found pricing the LINES, i.e. for the
+   *  requested group — not those of other sizes on the rate sheet. */
+  groupHoles?: PricingHole[]
 }
 
 // Transport rate from database
@@ -1879,7 +1903,7 @@ export async function getGuideRate(
   language: string,
   tier: ServiceTier,
   opts?: { grade?: GuideGrade; duration?: 'full_day' | 'half_day' | 'meet_greet'; city?: string | null; mode?: string }
-): Promise<{ id: string; name: string; dailyRate: number; source: RateSource; ambiguous?: Ambiguity; cityMatched?: boolean } | null> {
+): Promise<{ id: string; name: string; dailyRate: number; source: RateSource; ambiguous?: Ambiguity; cityMatched?: boolean; fromRateTable?: boolean } | null> {
   // The agency's grades, first = the default ask.
   const grades = await memoRead(`guide-grades|${scope.tenantId}`, () =>
     guideGradesForTenant(getSupabaseAdmin() as never, scope.tenantId))
@@ -1921,6 +1945,7 @@ export async function getGuideRate(
         dailyRate: pick.rate,
         source: 'db',
         cityMatched: pick.cityMatched,
+        fromRateTable: true,
       }
     }
     if (pick.kind === 'ambiguous') {
@@ -2021,6 +2046,14 @@ export async function getMealRates(
   scope: CatalogScope,
   tier: ServiceTier
 ): Promise<MealRatesResult | null> {
+  return (await loadMealRates(scope, tier))?.result ?? null
+}
+
+/** getMealRates, with the row each rate came from. */
+async function loadMealRates(
+  scope: CatalogScope,
+  tier: ServiceTier
+): Promise<{ result: MealRatesResult; rowIds: Partial<Record<MealKind, string>> } | null> {
   try {
     // meal_rates holds one row per restaurant price AND tier (a price names
     // the meal or meals it covers — meal_type + other_meal_types), with the rate in
@@ -2047,6 +2080,7 @@ export async function getMealRates(
     }>
 
     const rates: Partial<Record<MealKind, number>> = {}
+    const rowIds: Partial<Record<MealKind, string>> = {}
     const ambiguous: Partial<Record<MealKind, Ambiguity>> = {}
 
     for (const kind of MEAL_KINDS) {
@@ -2066,10 +2100,13 @@ export async function getMealRates(
       // Zero is bad data, not a free meal.
       // No tier multiplier: the query is already tier-scoped, so applying one
       // would charge the tier uplift twice.
-      if (Number.isFinite(n) && n > 0) rates[kind] = Math.round(n)
+      if (Number.isFinite(n) && n > 0) {
+        rates[kind] = Math.round(n)
+        if (chosen.row.id) rowIds[kind] = chosen.row.id
+      }
     }
 
-    return { source: 'db', rates, ambiguous }
+    return { result: { source: 'db', rates, ambiguous }, rowIds }
   } catch (err) {
     return null
   }
@@ -2150,13 +2187,15 @@ export interface StaffServiceRate {
   rate: number
   basis: PricingBasis
   capacity: number | null
+  /** The rate row. */
+  id?: string
 }
 
 function staffRateOf(row: unknown): StaffServiceRate | null {
-  const r = row as { rate_eur?: unknown; pricing_type?: unknown; max_capacity?: unknown } | undefined
+  const r = row as { id?: unknown; rate_eur?: unknown; pricing_type?: unknown; max_capacity?: unknown } | undefined
   if (!r || typeof r.rate_eur !== 'number') return null
   const capacity = typeof r.max_capacity === 'number' && r.max_capacity > 0 ? r.max_capacity : null
-  return { rate: r.rate_eur, basis: toPricingBasis(r.pricing_type) ?? 'flat', capacity }
+  return { rate: r.rate_eur, basis: toPricingBasis(r.pricing_type) ?? 'flat', capacity, ...(typeof r.id === 'string' ? { id: r.id } : {}) }
 }
 
 /** getAirportServiceRate, with the rate's pricing basis. */
@@ -3027,7 +3066,8 @@ function findTransportRateRaw(
  * Returns pricing for all pax counts (1-40) with +0 and +1 options
  */
 export async function calculateDayBasedPricing(
-  params: DayPricingParams
+  params: DayPricingParams,
+  { traceSources = false }: DayPricingReport = {}
 ): Promise<DayPricingResult> {
   const {
     templateId,
@@ -3058,6 +3098,10 @@ export async function calculateDayBasedPricing(
 
   const warnings: string[] = []
   const services: PricedService[] = []
+  const lineSources = new Map<string, LineSource>()
+  const trace = (lineId: string, table: LineSource['table'], id: string | null | undefined, times = 1) => {
+    if (traceSources && id) lineSources.set(lineId, { table, id, times })
+  }
 
   // Harness Layer 1: collect rate-data gaps instead of fabricating defaults.
   const holes: PricingHole[] = []
@@ -3569,11 +3613,12 @@ export async function calculateDayBasedPricing(
   const quoteGuideMode = throughoutGuide ? 'throughout' : 'spot'
   const guideRateFor = (city: string | null | undefined, duration?: 'meet_greet') =>
     getGuideRate(catalogScope, language, tier, { grade: guideGrade, ...(duration ? { duration } : {}), city, mode: quoteGuideMode })
-  const [mealRates, tippingRows, fixedDailyCosts] = await Promise.all([
-    getMealRates(catalogScope, tier),
+  const [meals, tippingRows, fixedDailyCosts] = await Promise.all([
+    loadMealRates(catalogScope, tier),
     loadTippingRows(catalogScope),
     getTenantRunCurrency(getSupabaseAdmin(), catalogScope.tenantId).then(run => getFixedDailyCosts(catalogScope.tenantId, run)),
   ])
+  const mealRates = meals?.result ?? null
   const waterCostPerPax = fixedDailyCosts.waterPerPersonPerDay
 
   // ============================================
@@ -4003,6 +4048,7 @@ export async function calculateDayBasedPricing(
   const tipsPerPax = tipSums.perPerson
   tips.lines.forEach((tip, n) => {
     const total = tip.amount * tip.quantity
+    trace(`day${tip.day}-tip-${n}`, 'tipping_rates', tip.rowId, tip.quantity)
     services.push({
       id: `day${tip.day}-tip-${n}`,
       dayNumber: tip.day,
@@ -4045,6 +4091,7 @@ export async function calculateDayBasedPricing(
       if (dayRate && dayRate.source === 'db') {
         fixedCosts += dayRate.dailyRate
         guideFixed += dayRate.dailyRate
+        if (dayRate.fromRateTable) trace(`day${day.day}-guide`, 'guide_rates', dayRate.id)
         services.push({
           id: `day${day.day}-guide`,
           dayNumber: day.day,
@@ -4078,6 +4125,7 @@ export async function calculateDayBasedPricing(
       if (guideRate && guideRate.source === 'db') {
         fixedCosts += guideRate.dailyRate
         guideFixed += guideRate.dailyRate
+        if (guideRate.fromRateTable) trace(`day${day.day}-guide`, 'guide_rates', guideRate.id)
         services.push({
           id: `day${day.day}-guide`,
           dayNumber: day.day,
@@ -4163,6 +4211,7 @@ export async function calculateDayBasedPricing(
       const rate = await getAirportServiceRateDetail(catalogScope, code, direction, airportLevel)
       if (rate != null) {
         const priced = priceStaff(rate)
+        trace(id, 'airport_staff_rates', rate.id)
         services.push({
           id, dayNumber: day.day, serviceType: 'airport_service',
           serviceName: `${label} (${code}) — ${flightLeg!.from} → ${flightLeg!.to}`,
@@ -4208,6 +4257,7 @@ export async function calculateDayBasedPricing(
       }
       if (rate != null) {
         const priced = priceStaff(rate)
+        trace(`day${day.day}-airport-arrival`, 'airport_staff_rates', rate.id)
         services.push({
           id: `day${day.day}-airport-arrival`,
           dayNumber: day.day,
@@ -4248,6 +4298,7 @@ export async function calculateDayBasedPricing(
       }
       if (rate != null) {
         const priced = priceStaff(rate)
+        trace(`day${day.day}-airport-departure`, 'airport_staff_rates', rate.id)
         services.push({
           id: `day${day.day}-airport-departure`,
           dayNumber: day.day,
@@ -4275,6 +4326,7 @@ export async function calculateDayBasedPricing(
       const rate = await getHotelServiceRateDetail(catalogScope, checkinLevel, tier, day.city)
       if (rate != null) {
         const priced = priceStaff(rate)
+        trace(`day${day.day}-hotel-checkin`, 'hotel_staff_rates', rate.id)
         services.push({
           id: `day${day.day}-hotel-checkin`,
           dayNumber: day.day,
@@ -4301,6 +4353,7 @@ export async function calculateDayBasedPricing(
       const rate = await getHotelServiceRateDetail(catalogScope, checkoutLevel, tier, day.city)
       if (rate != null) {
         const priced = priceStaff(rate)
+        trace(`day${day.day}-hotel-checkout`, 'hotel_staff_rates', rate.id)
         services.push({
           id: `day${day.day}-hotel-checkout`,
           dayNumber: day.day,
@@ -4338,6 +4391,7 @@ export async function calculateDayBasedPricing(
       const rate = await getHotelServiceRateDetail(catalogScope, level, tier, day.city)
       if (rate != null) {
         const priced = priceStaff(rate)
+        trace(`day${day.day}-${id}`, 'hotel_staff_rates', rate.id)
         services.push({
           id: `day${day.day}-${id}`,
           dayNumber: day.day,
@@ -4462,6 +4516,7 @@ export async function calculateDayBasedPricing(
     // reported those as missing rates.
     if (fee && fee.source === 'db' && fee.rate >= 0) {
       entranceFeesPerPax += fee.rate
+      trace(`entrance-${fee.id}`, 'entrance_fees', fee.id)
       services.push({
         id: `entrance-${fee.id}`,
         dayNumber: day.day,
@@ -4581,6 +4636,7 @@ export async function calculateDayBasedPricing(
         fixedCosts += line.lineTotal
         activitiesFixed += line.lineTotal
       }
+      trace(`activity-${day.day}-${id}`, 'activity_rates', id)
       services.push({
         id: `activity-${day.day}-${id}`, dayNumber: day.day, serviceType: 'activity',
         serviceName: row.activity_name, quantity: 1, quantityMode: line.quantityMode,
@@ -4628,6 +4684,7 @@ export async function calculateDayBasedPricing(
       const rate = mealRates?.rates[kind]
       if (rate != null) {
         externalMealsPerPax += rate
+        trace(`day${day.day}-${kind}`, 'meal_rates', meals?.rowIds[kind])
         services.push({
           id: `day${day.day}-${kind}`,
           dayNumber: day.day,
@@ -4923,6 +4980,7 @@ export async function calculateDayBasedPricing(
 
     if (match && match.source === 'db') {
       noteRouteChoice(info.day, match.rate, `${String(needs.serviceType).replace(/_/g, ' ')} · ${vehicleType} · ${info.city}`)
+      trace(`day${info.day}-transport`, 'transportation_rates', match.rate.id)
       services.push({
         id: `day${info.day}-transport`,
         dayNumber: info.day,
@@ -4967,6 +5025,7 @@ export async function calculateDayBasedPricing(
       const match = findExtraTransfer(day, extra, extraVehicle)
       if (match && match.source === 'db') {
         noteRouteChoice(day.day, match.rate, `${extra.label.toLowerCase()} · ${extraVehicle} · ${where}`)
+        trace(`day${day.day}-${extra.slug}`, 'transportation_rates', match.rate.id)
         services.push({
           id: `day${day.day}-${extra.slug}`,
           dayNumber: day.day,
@@ -4997,6 +5056,10 @@ export async function calculateDayBasedPricing(
   }
 
 
+
+  // Every line is priced by here; what follows also sizes vehicles for groups
+  // nobody asked about, and records their gaps in the same list.
+  const groupHoles = [...holes]
 
   // ============================================
   // STEP 10: Calculate for each pax count
@@ -5158,7 +5221,8 @@ export async function calculateDayBasedPricing(
     // result said 'EUR' whatever that was.
     currency: await getTenantRunCurrency(getSupabaseAdmin(), catalogScope.tenantId),
     marginPercent,
-    warnings
+    warnings,
+    ...(traceSources ? { lineSources, groupHoles } : {}),
   }
 }
 
