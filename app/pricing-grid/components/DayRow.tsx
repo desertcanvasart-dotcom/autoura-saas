@@ -377,7 +377,7 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
               value={day.title}
               onChange={(e) => onUpdateDay({ title: e.target.value })}
               onClick={(e) => e.stopPropagation()}
-              className="text-sm font-semibold text-gray-900 bg-transparent border-none focus:outline-none focus:ring-1 focus:ring-blue-300 rounded px-1 w-full max-w-md"
+              className="text-sm font-semibold text-gray-900 bg-white border border-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-300 rounded-lg px-2 py-1.5 w-full max-w-md"
               placeholder={`Day ${day.dayNumber}`}
             />
           </div>

@@ -525,7 +525,7 @@ function TemplateModal({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full h-9 px-3 text-sm border border-gray-200 rounded-md focus:ring-1 focus:ring-primary-500 outline-none bg-white"
+                className="w-full h-9 px-3 py-0 text-sm border border-gray-200 rounded-md focus:ring-1 focus:ring-primary-500 outline-none bg-white"
               >
                 {categories.map((cat) => (
                   <option key={cat} value={cat}>

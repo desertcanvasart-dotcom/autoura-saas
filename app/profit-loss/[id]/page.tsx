@@ -141,7 +141,11 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }
   pending: { label: 'Pending', color: 'text-amber-600', bg: 'bg-amber-100' },
   approved: { label: 'Approved', color: 'text-blue-600', bg: 'bg-blue-100' },
   paid: { label: 'Paid', color: 'text-green-600', bg: 'bg-green-100' },
-  partial: { label: 'Partial', color: 'text-amber-600', bg: 'bg-amber-100' }
+  partial: { label: 'Part paid', color: 'text-amber-600', bg: 'bg-amber-100' },
+  // The words invoices are stored with; one missing here shows as Draft.
+  partially_paid: { label: 'Part paid', color: 'text-amber-600', bg: 'bg-amber-100' },
+  viewed: { label: 'Viewed', color: 'text-primary-600', bg: 'bg-primary-100' },
+  overdue: { label: 'Overdue', color: 'text-red-600', bg: 'bg-red-100' }
 }
 
 export default function TripPnLDetailPage({ params }: { params: Promise<{ id: string }> }) {

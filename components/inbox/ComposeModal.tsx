@@ -1232,7 +1232,7 @@ export default function ComposeModal({
                         <select
                           value={selectedItineraryId}
                           onChange={(e) => handleItineraryChange(e.target.value)}
-                          className="w-full h-9 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white"
+                          className="w-full h-9 px-3 py-0 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white"
                         >
                           <option value="">-- Select an itinerary --</option>
                           {clientItineraries.map((itin: any) => (
@@ -1316,7 +1316,7 @@ export default function ComposeModal({
                         <select
                           value={selectedPartnerId}
                           onChange={(e) => handlePartnerChange(e.target.value)}
-                          className="w-full h-9 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white"
+                          className="w-full h-9 px-3 py-0 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white"
                         >
                           <option value="">-- Select partner --</option>
                           {partners.map((partner: any) => (

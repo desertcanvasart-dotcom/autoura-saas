@@ -95,7 +95,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
       <div className="px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-3">
 
         {/* ===== TRIP PARAMETERS GROUP ===== */}
-        <div className="flex items-center gap-3 border border-gray-100 rounded-lg px-3 py-1.5 bg-gray-50/50">
+        <div className="flex flex-wrap items-center gap-3 border border-gray-100 rounded-lg px-3 py-1.5 bg-gray-50/50">
           <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Trip</span>
 
           <div className="w-px h-5 bg-gray-200" />
@@ -146,7 +146,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
         </div>
 
         {/* ===== PRICING MODE GROUP ===== */}
-        <div className="flex items-center gap-3 border border-gray-100 rounded-lg px-3 py-1.5 bg-gray-50/50">
+        <div className="flex flex-wrap items-center gap-3 border border-gray-100 rounded-lg px-3 py-1.5 bg-gray-50/50">
           <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Pricing</span>
 
           <div className="w-px h-5 bg-gray-200" />
