@@ -9,6 +9,7 @@
 // booking often has no client row (live BK-2026-0003).
 
 import { formatMoney } from '@/lib/currency-totals'
+import { bookingPartyText } from '@/lib/quotes/quote-travellers'
 import { escapeHtml } from '@/lib/html-escape'
 
 export interface ConfirmationBooking {
@@ -25,7 +26,7 @@ export interface ConfirmationBooking {
   payment_deadline?: string | null
   special_requests?: string | null
   clients?: { full_name?: string | null; email?: string | null; phone?: string | null; whatsapp?: string | null } | null
-  itineraries?: { client_name?: string | null; client_email?: string | null; client_phone?: string | null } | null
+  itineraries?: { client_name?: string | null; client_email?: string | null; client_phone?: string | null; num_adults?: number | null; num_children?: number | null; child_ages?: unknown } | null
 }
 
 export interface ConfirmationRecipient {
@@ -65,7 +66,7 @@ export function confirmationLines(b: ConfirmationBooking): { label: string; valu
   ]
   if (b.trip_name) lines.push({ label: 'Trip', value: b.trip_name })
   if (from) lines.push({ label: 'Dates', value: to && to !== from ? `${from} – ${to}` : from })
-  if (b.num_travelers) lines.push({ label: 'Travellers', value: String(b.num_travelers) })
+  if (b.num_travelers) lines.push({ label: 'Travellers', value: bookingPartyText(b.num_travelers, b.itineraries) ?? String(b.num_travelers) })
   lines.push({ label: 'Total', value: money(cur, b.total_amount) })
   lines.push({ label: 'Paid', value: money(cur, paid) })
   if (balance > 0) {

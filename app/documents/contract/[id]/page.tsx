@@ -1,5 +1,6 @@
 'use client'
 
+import { pricedWithChildren, tripPartyText } from '@/lib/quotes/quote-travellers'
 import { formatMoney } from '@/lib/currency-totals'
 import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
@@ -45,6 +46,7 @@ interface Itinerary {
   trip_name?: string | null
   num_adults?: number | null
   num_children?: number | null
+  child_ages?: unknown
   total_days?: number | null
   start_date: string
   end_date: string
@@ -224,6 +226,9 @@ export default function ContractPage() {
     }))
   }
 
+  // "2 adults, 1 child (7)", unless the number was changed on the contract.
+  const party = itinerary && contractTravelers(itinerary) === contractData.numTravelers ? tripPartyText(itinerary) : null
+
   const handleDownloadPDF = async () => {
     setSaving(true)
     try {
@@ -238,6 +243,7 @@ export default function ContractPage() {
         clientName: contractData.clientName,
         clientEmail: contractData.clientEmail,
         numTravelers: contractData.numTravelers,
+        party,
         tourName: contractData.tourPackage,
         startDate: contractData.startDate,
         endDate: contractData.endDate,
@@ -464,7 +470,7 @@ export default function ContractPage() {
                   {contractData.clientEmail && (
                     <p className="text-gray-600 text-xs">{contractData.clientEmail}</p>
                   )}
-                  <p className="text-sm text-gray-700 mt-1"><strong>Number of Travelers:</strong> {contractData.numTravelers} {contractData.numTravelers === 1 ? 'person' : 'persons'}</p>
+                  <p className="text-sm text-gray-700 mt-1"><strong>Number of Travelers:</strong> {party ?? `${contractData.numTravelers} ${contractData.numTravelers === 1 ? 'person' : 'persons'}`}</p>
                 </div>
               </>
             )}
@@ -583,7 +589,10 @@ export default function ContractPage() {
                   </p>
                   {contractData.numTravelers > 0 && contractData.totalCost !== null && (
                     <p className="text-gray-600 text-xs mt-1">
-                      ({formatMoney(contractData.totalCost / contractData.numTravelers, itinerary?.currency || 'EUR')} per person × {contractData.numTravelers} {contractData.numTravelers === 1 ? 'traveler' : 'travelers'})
+                      {/* With child prices, total ÷ travellers is nobody's price. */}
+                      {pricedWithChildren(itinerary)
+                        ? `(for ${party ?? `${contractData.numTravelers} travelers`})`
+                        : <>({formatMoney(contractData.totalCost / contractData.numTravelers, itinerary?.currency || 'EUR')} per person × {contractData.numTravelers} {contractData.numTravelers === 1 ? 'traveler' : 'travelers'})</>}
                     </p>
                   )}
                 </div>

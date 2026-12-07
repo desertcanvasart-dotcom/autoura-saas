@@ -125,6 +125,7 @@ function calculateDifferences(
     { key: 'margin_percent', label: 'Margin %' },
     { key: 'selling_price', label: 'Selling Price' },
     { key: 'price_per_person', label: 'Price Per Person' },
+    { key: 'child_prices', label: 'Child Prices' },
     { key: 'cost_breakdown', label: 'Cost Breakdown' }
   ];
 

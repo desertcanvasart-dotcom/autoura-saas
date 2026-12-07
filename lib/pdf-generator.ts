@@ -3,6 +3,7 @@
 // File: lib/pdf-generator.ts
 // ============================================
 
+import { pricedWithChildren, tripPartyText } from '@/lib/quotes/quote-travellers'
 import { formatMoney, roundLinesToTotal } from '@/lib/currency-totals'
 import { applyDocumentFont, type JsPdfFont } from '@/lib/pdf/jspdf-font'
 import { jsPDF } from 'jspdf'
@@ -358,7 +359,7 @@ export function generateItineraryPDF(
       `Client: ${itinerary.client_name || 'N/A'}`,
       `Travel Dates: ${formatDate(itinerary.start_date)} - ${formatDate(itinerary.end_date)}`,
       `Duration: ${itinerary.total_days || 0} days`,
-      `Travelers: ${itinerary.num_adults || 0} adult${(itinerary.num_adults || 0) > 1 ? 's' : ''}${(itinerary.num_children || 0) > 0 ? `, ${itinerary.num_children} child${(itinerary.num_children || 0) > 1 ? 'ren' : ''}` : ''}`,
+      `Travelers: ${tripPartyText(itinerary) ?? `${itinerary.num_adults || 0} adult${(itinerary.num_adults || 0) > 1 ? 's' : ''}${(itinerary.num_children || 0) > 0 ? `, ${itinerary.num_children} child${(itinerary.num_children || 0) > 1 ? 'ren' : ''}` : ''}`}`,
     ]
 
     if (itinerary.tier) {
@@ -588,8 +589,9 @@ export function generateItineraryPDF(
 
     yPos += 32
 
-    // Per person cost (if multiple travelers)
-    if (totalPax > 1 && totalPrice > 0) {
+    // Per person cost (if multiple travelers). Not with child prices: the
+    // average is nobody's price.
+    if (!pricedWithChildren(itinerary) && totalPax > 1 && totalPrice > 0) {
       doc.setFontSize(9)
       doc.setFont('helvetica', 'normal')
       doc.setTextColor(100, 100, 100)

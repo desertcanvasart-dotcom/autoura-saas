@@ -11,7 +11,7 @@
 
 import { NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
-import { computeAddTravellerReprice } from '@/lib/reprice-add-traveller'
+import { bookingAdultPrice, computeAddTravellerReprice } from '@/lib/reprice-add-traveller'
 
 const WRITE_ROLES = ['owner', 'admin', 'manager']
 
@@ -45,7 +45,7 @@ export async function POST(
         // missing, so oldBaseTotal was always undefined and approving extra
         // travellers divided a total that included the extras — charging
         // every new traveller a share of them.
-        .select('id, num_travelers, total_amount, base_total_cost, deposit_percent, balance_due, currency')
+        .select('id, num_travelers, total_amount, base_total_cost, deposit_percent, balance_due, currency, quote_id, quote_type, itineraries ( child_ages )')
         .eq('id', id)
         .maybeSingle(),
       supabase
@@ -76,6 +76,22 @@ export async function POST(
     // request stays pending if anything before the stamp fails, so a retry
     // is possible and nothing is half-approved silently.
     const oldPax = booking.num_travelers ?? 0
+    // With child prices, one more adult pays the adult price, not the average.
+    let quote: Record<string, unknown> | null = null
+    if (booking.quote_id && booking.quote_type !== 'b2b') {
+      const { data, error } = await supabase
+        .from('b2c_quotes')
+        .select('num_travelers, selling_price, price_per_person, child_prices')
+        .eq('id', booking.quote_id)
+        .maybeSingle()
+      if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+      quote = data
+    }
+    const adultPrice = booking.quote_type === 'b2b' ? undefined : bookingAdultPrice(
+      { base: Number(booking.base_total_cost) > 0 ? booking.base_total_cost : booking.total_amount, travellers: oldPax },
+      booking.itineraries as { child_ages?: unknown } | null,
+      quote,
+    )
     const reprice = computeAddTravellerReprice({
       oldTotal: booking.total_amount,
       // The agreed trip price WITHOUT extras (migration 321). Undefined on a
@@ -86,6 +102,7 @@ export async function POST(
       depositPercent: booking.deposit_percent,
       oldBalanceDue: booking.balance_due,
       currency: booking.currency,
+      ...(adultPrice !== undefined ? { adultPrice } : {}),
     })
 
     const seedRows = Array.from({ length: cr.requested_count }, () => ({

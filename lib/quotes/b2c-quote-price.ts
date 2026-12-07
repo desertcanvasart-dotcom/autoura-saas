@@ -82,6 +82,25 @@ export function priceB2cQuote(input: {
   return withSeasonPremium(cost * (1 + margin / 100), input.seasonPercent, input.travelers, currency)
 }
 
+/**
+ * A family quote whose cost or markup was edited: every traveller's price
+ * moves by the same proportion, then the total is their sum. The quote keeps
+ * no cost per child, so the Quote Builder is where a child's share changes.
+ * Null when the saved price cannot be scaled.
+ */
+export function repriceFamilyQuote(
+  saved: { selling_price: unknown; price_per_person: unknown; children: QuoteChildPrice[] },
+  input: Parameters<typeof priceB2cQuote>[0],
+): ReturnType<typeof withChildPrices> | null {
+  const before = Number(saved.selling_price)
+  const adult = Number(saved.price_per_person)
+  if (!(before > 0) || !(adult > 0)) return null
+  const season = Math.max(0, Number(input.seasonPercent) || 0)
+  // Back to the price before the season's premium, which is then added once.
+  const factor = priceB2cQuote(input).selling_price / before / (1 + season / 100)
+  return withChildPrices(adult * factor, saved.children.map(c => ({ age: c.age, price: c.price * factor })), season, Number(input.travelers), input.currency)
+}
+
 export interface B2cPriceInputs {
   total_cost?: unknown
   margin_percent?: unknown

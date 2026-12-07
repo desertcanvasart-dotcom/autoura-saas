@@ -11,6 +11,8 @@
 //     cost, margin, season figure, internal note or supplier ever crosses.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { ChildAge } from '@/lib/pricing/child-price'
+import { quoteChildren, quotePartyText, quotePriceRows, type PriceRow } from '@/lib/quotes/quote-travellers'
 import { generateShareToken, isValidShareToken } from '@/lib/itinerary-share'
 
 export { isValidShareToken as isValidQuoteToken }
@@ -149,6 +151,10 @@ export interface ClientQuote {
   currency: string
   totalPrice: number | null
   pricePerPerson: number | null
+  /** With children only: "2 adults, 1 child (7)", and what each pays. */
+  party: string | null
+  childAges: ChildAge[]
+  priceRows: PriceRow[] | null
   validUntil: string | null
   clientNotes: string | null
   /** What the price covers, by NAME only (the PDF's list): never an amount. */
@@ -190,6 +196,9 @@ export function toClientQuote(quote: Record<string, unknown>): ClientQuote {
     currency: s(quote.currency) ?? 'USD',
     totalPrice: n(quote.selling_price),
     pricePerPerson: n(quote.price_per_person),
+    party: quotePartyText(quote),
+    childAges: quoteChildren(quote).map(c => c.age),
+    priceRows: quotePriceRows(quote),
     validUntil: s(quote.valid_until),
     clientNotes: s(quote.client_notes),
     included: includedLabels(quote.cost_breakdown),
@@ -207,6 +216,8 @@ export function priceFingerprint(quote: Record<string, unknown>): string {
   return [
     money(quote.selling_price), money(quote.price_per_person), s(quote.currency) ?? '',
     n(quote.num_travelers) ?? '', s(quote.tier) ?? '', (s(quote.valid_until) ?? '').slice(0, 10),
+    // Only with children, so every link sent before child prices still matches.
+    ...quoteChildren(quote).map(c => `${c.age ?? ''}:${money(c.price)}`),
   ].join('|')
 }
 

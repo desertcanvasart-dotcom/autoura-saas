@@ -50,7 +50,7 @@ async function quotePageForItinerary(tenantId: string, itineraryId: string, user
   const admin = createAdminClient()
   const { data: quotes } = await admin
     .from('b2c_quotes')
-    .select('id, status, selling_price, price_per_person, currency, num_travelers, tier, valid_until')
+    .select('id, status, selling_price, price_per_person, child_prices, currency, num_travelers, tier, valid_until')
     .eq('tenant_id', tenantId)
     .eq('itinerary_id', itineraryId)
     .not('status', 'in', '(rejected,expired)')

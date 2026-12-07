@@ -1,4 +1,5 @@
 import { formatMoney } from '@/lib/currency-totals'
+import { rowPrice, type PriceRow } from '@/lib/quotes/quote-travellers'
 import React from 'react'
 import {
   Html,
@@ -24,6 +25,9 @@ interface B2CQuoteEmailProps {
   duration: number
   numTravelers: number
   pricePerPerson: number
+  /** With children: who travels, and what each pays in place of one price per person. */
+  party?: string | null
+  priceRows?: PriceRow[] | null
   totalPrice: number
   currency: string
   validUntil?: string
@@ -47,6 +51,8 @@ export default function B2CQuoteEmail({
   duration,
   numTravelers,
   pricePerPerson,
+  party,
+  priceRows,
   totalPrice,
   currency,
   validUntil,
@@ -130,19 +136,21 @@ export default function B2CQuoteEmail({
             <Row>
               <Column>
                 <Text style={label}>Travelers</Text>
-                <Text style={value}>{numTravelers} {numTravelers === 1 ? 'person' : 'people'}</Text>
+                <Text style={value}>{party ?? `${numTravelers} ${numTravelers === 1 ? 'person' : 'people'}`}</Text>
               </Column>
             </Row>
 
             <Hr style={divider} />
 
             {/* Pricing */}
-            <Row>
-              <Column>
-                <Text style={label}>Price Per Person</Text>
-                <Text style={priceText}>{formatMoney(pricePerPerson, currency)}</Text>
-              </Column>
-            </Row>
+            {(priceRows ?? [{ label: 'Price Per Person', count: 1, price: pricePerPerson }]).map((row, i) => (
+              <Row key={i}>
+                <Column>
+                  <Text style={label}>{row.label}</Text>
+                  <Text style={priceText}>{priceRows ? rowPrice(row, v => formatMoney(v, currency)) : formatMoney(row.price, currency)}</Text>
+                </Column>
+              </Row>
+            ))}
 
             <Row>
               <Column>

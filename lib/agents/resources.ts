@@ -62,7 +62,7 @@ export const V1_RESOURCES = {
     name: 'quotes', table: 'b2c_quotes', scope: 'quotes:read',
     columns: [
       'id', 'quote_number', 'client_id', 'itinerary_id', 'num_travelers', 'tier', 'currency', 'selling_price',
-      'price_per_person', 'status', 'valid_until', 'sent_via', 'sent_at', 'viewed_at', 'version', 'season_name',
+      'price_per_person', 'child_prices', 'status', 'valid_until', 'sent_via', 'sent_at', 'viewed_at', 'version', 'season_name',
       'created_at', 'updated_at',
     ],
     costColumns: ['total_cost', 'margin_percent', 'season_percent', 'season_premium', 'cost_breakdown'],
