@@ -466,7 +466,7 @@ export const EVENT_CATALOGUE = {
   },
   'supplier.replied': {
     source: 'trigger', tables: ['service_booking_events'], schemaVersion: 1, group: 'Operations', label: 'Supplier replied',
-    description: 'A supplier answered a request itself, through its link, WhatsApp or email.', data: serviceLineData, build: buildServiceLine,
+    description: 'A supplier answered a request itself, through its link or its Autoura sign-in.', data: serviceLineData, build: buildServiceLine,
   },
   'supplier.deadline_missed': {
     source: 'trigger', tables: ['service_booking_events'], schemaVersion: 1, group: 'Operations', label: 'Supplier missed its deadline',
