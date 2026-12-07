@@ -11,7 +11,7 @@ vi.mock('@/lib/supabase-server', async () => {
   return { createAdminClient: () => mock.createMockClient() }
 })
 
-import { calculateAutoPricing } from '@/lib/auto-pricing-service'
+import { calculateAutoPricing, getTemplateStartingPrice } from '@/lib/auto-pricing-service'
 import { priceVariation } from '@/lib/b2b/price-variation'
 import { composeQuoteTotals, optionalContribution } from '@/lib/b2b/optional-pricing'
 import { repriceItineraryServices } from '@/lib/b2b/quote-from-itinerary-pricing'
@@ -99,6 +99,28 @@ describe('the tour engine', () => {
   })
   it('with no types, the price is the one markup\'s', async () => {
     expect(await price({ markupByType: null })).toEqual(await price())
+  })
+})
+
+describe('a tour card\'s "starting from"', () => {
+  const card = (company: object) => {
+    setMockTables({
+      ...fullRateTables(), tour_templates: [JSON.parse(JSON.stringify(cairoTemplateRow))],
+      tenants: [{ id: 'test-tenant', tenant_id: 'test-tenant', ...company }],
+    })
+    return getTemplateStartingPrice(TEMPLATE_ID, 'test-tenant')
+  }
+  it('is at the company\'s markup; 25% where it has set none, and 0% is a markup', async () => {
+    const unset = await card({ default_margin_percent: null, markup_by_type: null })
+    const atCost = await card({ default_margin_percent: 0, markup_by_type: null })
+    const at30 = await card({ default_margin_percent: 30, markup_by_type: null })
+    expect(atCost!.minPrice).toBeGreaterThan(0)
+    expect(unset!.minPrice).toBeCloseTo(atCost!.minPrice * 1.25, 1)
+    expect(at30!.minPrice).toBeCloseTo(atCost!.minPrice * 1.3, 1)
+  })
+  it('and at its types\' own', async () => {
+    const all40 = await card({ default_margin_percent: 30, markup_by_type: everyType(40) })
+    expect(all40).toEqual(await card({ default_margin_percent: 40, markup_by_type: null }))
   })
 })
 
