@@ -20,12 +20,12 @@ interface B2BPartner {
   id: string
   company_name: string
   partner_code: string
-  default_margin_percent: number
+  default_margin_percent: number | null
 }
 
 import { SUPPORTED_CURRENCIES, getCurrencySymbol } from '@/lib/currency'
 import { useTenant } from '@/app/contexts/TenantContext'
-import { DEFAULT_MARGINS, startingMargin, type CompanyDefaults } from '../lib/starting-config'
+import { startingMargin, type CompanyDefaults } from '../lib/starting-config'
 
 export default function GridHeader({ config, onChange, totals, guideLanguages = [], companyDefaults = null }: GridHeaderProps) {
   // Only the currencies the company has in use (Settings › Currencies &
@@ -79,7 +79,8 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
       update({
         partnerId: partner.id,
         partnerName: partner.company_name,
-        marginPercent: Math.min(partner.default_margin_percent ?? DEFAULT_MARGINS.b2b, 100),
+        // None agreed with them: the company's own markup, as the server does.
+        marginPercent: Math.min(partner.default_margin_percent ?? startingMargin('b2c', companyDefaults), 100),
       })
     } else {
       update({ partnerId: null, partnerName: '' })

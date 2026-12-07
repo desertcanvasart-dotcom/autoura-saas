@@ -6851,6 +6851,7 @@ export interface Database {
           thread_id: string | null
           assigned_to: string | null
           fx_frozen: Json | null
+          markup_rules: Json | null
         }
         Insert: {
           id?: string
@@ -6924,6 +6925,7 @@ export interface Database {
           thread_id?: string | null
           assigned_to?: string | null
           fx_frozen?: Json | null
+          markup_rules?: Json | null
         }
         Update: {
           id?: string
@@ -6997,6 +6999,7 @@ export interface Database {
           thread_id?: string | null
           assigned_to?: string | null
           fx_frozen?: Json | null
+          markup_rules?: Json | null
         }
         Relationships: [
           {
@@ -7273,6 +7276,7 @@ export interface Database {
           sold_by_supplier_id: string | null
           rate_table: string | null
           rate_id: string | null
+          markup_percent: number | null
         }
         Insert: {
           id?: string
@@ -7317,6 +7321,7 @@ export interface Database {
           sold_by_supplier_id?: string | null
           rate_table?: string | null
           rate_id?: string | null
+          markup_percent?: number | null
         }
         Update: {
           id?: string
@@ -7361,6 +7366,7 @@ export interface Database {
           sold_by_supplier_id?: string | null
           rate_table?: string | null
           rate_id?: string | null
+          markup_percent?: number | null
         }
         Relationships: [
           {

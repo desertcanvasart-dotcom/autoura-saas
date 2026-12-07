@@ -133,6 +133,7 @@ interface ItineraryService {
   id: string
   itinerary_day_id: string | null
   client_price?: number | null
+  markup_percent?: number | null
   day_number?: number
   service_type: string | null
   service_name: string

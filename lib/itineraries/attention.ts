@@ -25,6 +25,7 @@ export interface AttentionService {
   supplier_name?: string | null
   total_cost?: number | string | null
   client_price?: number | string | null
+  markup_percent?: number | string | null
   /** Whether the night's hotel or ship is still in Rates (the days API; staff only). */
   property_rate_status?: 'on_file' | 'switched_off' | 'not_on_file' | null
 }

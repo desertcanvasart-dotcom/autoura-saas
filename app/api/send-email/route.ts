@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     const { data: services, error: servicesError } = dayIds.length
       ? await auth.supabase!
           .from('itinerary_services')
-          .select('total_cost, client_price')
+          .select('total_cost, client_price, markup_percent')
           .in('itinerary_day_id', dayIds)
       : { data: [], error: null }
 

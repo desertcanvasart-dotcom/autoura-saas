@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
       .eq('itinerary_id', itinerary.id)
     const dayIds = (days || []).map((d: { id: string }) => d.id)
     const { data: services, error: servicesError } = dayIds.length
-      ? await supabase.from('itinerary_services').select('total_cost, client_price').in('itinerary_day_id', dayIds)
+      ? await supabase.from('itinerary_services').select('total_cost, client_price, markup_percent').in('itinerary_day_id', dayIds)
       : { data: [], error: null }
     if (daysError || servicesError) {
       return NextResponse.json({ success: false, error: 'Could not read the itinerary services' }, { status: 500 })

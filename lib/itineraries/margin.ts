@@ -9,17 +9,16 @@
 // cost is 20% of the price).
 //
 //   · quoted — from the service lines: each line's client price, or its cost
-//     plus the itinerary's margin (what Profit & Loss shows);
+//     plus its own markup or the itinerary's (what Profit & Loss shows);
 //   · actual — from the P&L report (lib/trip-pnl.ts): invoiced revenue less
 //     the costs recorded so far (expenses, commissions). Only once there is
 //     an invoice AND a recorded cost; before that it measures nothing.
 //
 // Pure: the page, the P&L card and the tests share it.
 
-export interface MarginLine {
-  total_cost?: number | string | null
-  client_price?: number | string | null
-}
+import { serviceClientPrice, type PricedService } from '@/lib/itinerary-client-total'
+
+export type MarginLine = PricedService
 
 export interface QuotedMargin {
   supplierCost: number
@@ -35,7 +34,7 @@ export function quotedMargin(lines: readonly MarginLine[], marginPercent: number
   for (const s of lines) {
     const cost = Number(s.total_cost) || 0
     supplierCost += cost
-    clientPrice += s.client_price ? Number(s.client_price) : cost * (1 + marginPercent / 100)
+    clientPrice += serviceClientPrice(s, marginPercent)
   }
   const margin = clientPrice - supplierCost
   return { supplierCost, clientPrice, margin, percent: supplierCost > 0 ? (margin / supplierCost) * 100 : 0 }

@@ -1,5 +1,6 @@
 import type { PricingBasis } from '@/lib/pricing/pricing-basis'
 import type { PackageType } from '@/lib/package-types'
+import type { MarkupByType } from '@/lib/pricing/markup'
 
 // ============================================
 // PRICING GRID — Type Definitions
@@ -40,6 +41,9 @@ export interface GridConfig {
   guideLanguage?: string
   currency: string
   marginPercent: number
+  /** Types of service with a markup of their own (lib/pricing/markup); the
+   *  rest sell at marginPercent. Unset = one markup for everything. */
+  markupByType?: MarkupByType | null
   exchangeRate: number | null  // EUR → target currency
   startDate: string  // ISO date string (YYYY-MM-DD) — for seasonality pricing
   // Client & trip info (maps to itineraries table)

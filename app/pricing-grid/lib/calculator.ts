@@ -8,6 +8,7 @@ import type {
   DayCalc, GridTotals, PaxRangeResult, SLOT_DEFINITIONS,
 } from '../types'
 import { priceAcrossPax } from '@/lib/pricing/pax-range'
+import { markupAdjustment, markupTypeOfSlot, type MarkupType } from '@/lib/pricing/markup'
 import { soldItems, customAmountSold } from './guide-rule'
 import { BASIS_SLOTS, itemCost, itemBasis } from './item-basis'
 import { unitsFor } from '@/lib/pricing/pricing-basis'
@@ -36,50 +37,54 @@ const PP_SLOT_IDS = new Set([
   'meals', 'water', 'cruise', 'other_pp'
 ])
 
-export function calculateDay(day: GridDay, config: GridConfig): DayCalc {
+/** Adds one slot's cost to `into`, unrounded: the group's and each person's. */
+function addSlotCost(slot: SlotValue, config: GridConfig, into: { group: number; perPerson: number }): void {
   const { pax, passport } = config
-  let groupTotal = 0
-  let perPersonTotal = 0
+  const cost = slotTotal(slot, passport)
 
-  for (const slot of day.slots) {
-    const cost = slotTotal(slot, passport)
-
-    // Airport / hotel services and activities: each item by its own rate's
-    // basis — per group, per person or per unit (item-basis.ts).
-    if (BASIS_SLOTS.has(slot.slotId) && !(slot.customAmount > 0)) {
-      for (const item of slot.selectedItems) {
-        const part = itemCost(slot.slotId, item, getRate(item, passport), pax)
-        groupTotal += part.group
-        perPersonTotal += part.perPerson
-      }
-      continue
+  // Airport / hotel services and activities: each item by its own rate's
+  // basis — per group, per person or per unit (item-basis.ts).
+  if (BASIS_SLOTS.has(slot.slotId) && !(slot.customAmount > 0)) {
+    for (const item of slot.selectedItems) {
+      const part = itemCost(slot.slotId, item, getRate(item, passport), pax)
+      into.group += part.group
+      into.perPerson += part.perPerson
     }
+    return
+  }
 
-    if (GROUP_SLOT_IDS.has(slot.slotId)) {
-      // Guide off: the guide slot sells nothing and tipping only its non-guide
-      // tips — the same rule the save applies (guide-rule.ts).
-      if (!customAmountSold(slot.slotId, config.withGuide)) {
-        groupTotal += soldItems(slot, config.withGuide).reduce((sum, item) => sum + getRate(item, passport), 0)
-        continue
-      }
-      groupTotal += cost
+  if (GROUP_SLOT_IDS.has(slot.slotId)) {
+    // Guide off: the guide slot sells nothing and tipping only its non-guide
+    // tips — the same rule the save applies (guide-rule.ts).
+    if (!customAmountSold(slot.slotId, config.withGuide)) {
+      into.group += soldItems(slot, config.withGuide).reduce((sum, item) => sum + getRate(item, passport), 0)
+      return
+    }
+    into.group += cost
 
-    } else if (PP_SLOT_IDS.has(slot.slotId)) {
-      if (slot.slotId === 'accommodation') {
-        // Accommodation: pp_double_eur is already a per-person rate; a party
-        // of one also pays the single supplement (single-supplement.ts). A
-        // typed amount is per person and wins, as in every slot and the save.
-        if (slot.customAmount > 0) {
-          perPersonTotal += slot.customAmount
-        } else {
-          perPersonTotal += soldAccommodationItems(slot.selectedItems, pax)
-            .reduce((sum, item) => sum + getRate(item, passport), 0)
-        }
+  } else if (PP_SLOT_IDS.has(slot.slotId)) {
+    if (slot.slotId === 'accommodation') {
+      // Accommodation: pp_double_eur is already a per-person rate; a party
+      // of one also pays the single supplement (single-supplement.ts). A
+      // typed amount is per person and wins, as in every slot and the save.
+      if (slot.customAmount > 0) {
+        into.perPerson += slot.customAmount
       } else {
-        perPersonTotal += cost
+        into.perPerson += soldAccommodationItems(slot.selectedItems, pax)
+          .reduce((sum, item) => sum + getRate(item, passport), 0)
       }
+    } else {
+      into.perPerson += cost
     }
   }
+}
+
+export function calculateDay(day: GridDay, config: GridConfig): DayCalc {
+  const { pax } = config
+  const sum = { group: 0, perPerson: 0 }
+  for (const slot of day.slots) addSlotCost(slot, config, sum)
+  const groupTotal = sum.group
+  const perPersonTotal = sum.perPerson
 
   const groupPerPerson = pax > 0 ? groupTotal / pax : 0
   const dailyPerPerson = groupPerPerson + perPersonTotal
@@ -92,6 +97,25 @@ export function calculateDay(day: GridDay, config: GridConfig): DayCalc {
     dailyPerPerson: round2(dailyPerPerson),
     dailyTotal: round2(dailyTotal),
   }
+}
+
+/** The trip's cost per person, by type of service (lib/pricing/markup). */
+function costPerPersonByType(days: GridDay[], config: GridConfig, throughoutGroupExtraEur: number): Partial<Record<MarkupType, number>> {
+  const { pax } = config
+  const byType: Partial<Record<MarkupType, number>> = {}
+  const add = (slotId: string, amount: number) => {
+    const type = markupTypeOfSlot(slotId)
+    byType[type] = (byType[type] ?? 0) + amount
+  }
+  for (const day of days) {
+    for (const slot of day.slots) {
+      const cost = { group: 0, perPerson: 0 }
+      addSlotCost(slot, config, cost)
+      add(slot.slotId, (pax > 0 ? cost.group / pax : 0) + cost.perPerson)
+    }
+  }
+  if (pax > 0) add('throughout_guide', throughoutGroupExtraEur / pax)
+  return byType
 }
 
 // --- Grand Totals ---
@@ -121,7 +145,11 @@ export function calculateGrandTotals(
   // Clamp margin to reasonable range (0-200%)
   const safeMargin = Math.max(0, Math.min(isNaN(marginPercent) ? 0 : marginPercent, 200))
   const marginMultiplier = 1 + safeMargin / 100
-  const sellingPricePerPerson = round2(costPerPerson * marginMultiplier)
+  // Types with a markup of their own move the price from there.
+  const ownMarkups = config.markupByType
+    ? markupAdjustment(costPerPersonByType(days, config, opts?.throughoutGroupExtraEur ?? 0), safeMargin, config.markupByType)
+    : 0
+  const sellingPricePerPerson = round2(costPerPerson * marginMultiplier + ownMarkups)
   const sellingPriceTotal = round2(sellingPricePerPerson * pax)
   const marginAmount = round2(sellingPriceTotal - totalCost)
 
