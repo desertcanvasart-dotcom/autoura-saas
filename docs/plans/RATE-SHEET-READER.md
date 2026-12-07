@@ -1,6 +1,6 @@
 # Reading a supplier's rate sheet with AI
 
-Status (2026-12-07): **stages A (Nile cruises, #974) and B (hotels, #975) are live.** First live reading (Hamees, cruises): every cabin price right; the suites' price for three was read as the price for one, which is now refused.
+Status (2026-12-07): **stages A (Nile cruises, #974) and B (hotels, #975) are live.** First live reading (Hamees, cruises): every cabin price right; the suites' price for three was read as the price for one, which is now refused. First live hotel reading (Madinat Makadi, 7 hotels): all 258 prices right; one week was put in the wrong season, and a season whose days do not add up can no longer be saved without a look.
 
 Decided by the owner on 2026-12-07: cruises first, then hotels; passports are asked once per sheet with nothing chosen in advance; everything is worked out to per person per night with the sum shown; hotel periods go up to 24 in stage B; pasted emails and WhatsApp messages are read too, since most suppliers send rates on request; for hotels, one main room per hotel is saved, and the person picks it from the sheet.
 

@@ -6,8 +6,7 @@
 // asks for each price once and for where it stands, not for its words.
 
 import { MAX_LINES_READ, checkBasis, checkPeriods, checkPrices, checkWhole, currencyForm, lengths, list, obj, oneOf, pick, rows, startChecking, str, text } from '@/lib/rates/sheet-reader/read-checks'
-import { datesLabel } from '@/lib/rates/sheet-reader/cruise-sheet'
-import { daysIn, type HotelLine, type HotelPeriod, type HotelSheet } from '@/lib/rates/sheet-reader/hotel-plan'
+import type { HotelLine, HotelPeriod, HotelSheet } from '@/lib/rates/sheet-reader/hotel-plan'
 
 /** The meal plans the AI may name. A company's own list is asked on screen. */
 export const BOARDS = ['', 'ro', 'bb', 'hb', 'fb', 'ai', 'ultra_all_inclusive'] as const
@@ -26,7 +25,8 @@ Periods:
 - Dates are day first (05/04/2027 is 5 April 2027) unless the document plainly shows otherwise. If a year is missing, take it from the document's stated validity; if there is none, leave both dates "" and say so in "unclear".
 - Copy dates as printed even when they look wrong (an end before its start, ranges that overlap or leave gaps), and say so in "unclear".
 - "last_day": "departure" when the dates are one stay, from arrival to departure ("check in 24, check out 26"; "24 to 26 February" in an offer for a requested stay). "night" when they are a season of a contract.
-- "days": the number of days printed for the season, if any; otherwise "".
+- When the dates stand in a table under the season names, each from and to pair belongs to the season it stands under, not to the season whose row of dates has room for it. A season may have fewer date rows than its neighbours.
+- "days": the number of days printed for the season, if any; otherwise "". When it is printed, count the days of the ranges you gave that season. If they differ, look again at which season each range stands under before you answer. Never change a printed date to make the number fit.
 - "guide": what one tour guide or tour leader pays per night in that period, and its currency. "" if not given or only described as free or as a discount.
 
 Lines: one per hotel, room type, meal plan and passport group that has its own prices.
@@ -82,13 +82,8 @@ export function checkHotelSheet(reply: unknown, pastedText?: string): HotelSheet
   const c = startChecking(r, pastedText)
 
   const periods: HotelPeriod[] = checkPeriods(r.periods, c).map(({ period, raw }) => {
-    // A printed number of days is a check on the dates: counted with or
-    // without the last day of each range.
-    const printed = Number(text(raw.days, 6)), counted = period.ranges.reduce((n, x) => n + daysIn(x), 0)
-    if (Number.isInteger(printed) && printed > 0 && counted > 0 && printed !== counted && printed !== counted - period.ranges.length) {
-      c.unclear.push(`${period.label || datesLabel(period.ranges[0])}: the sheet says ${printed} days, and these dates are ${counted}.`)
-    }
-    return { ...period, departs: raw.last_day === 'departure' }
+    const days = Number(text(raw.days, 6))
+    return { ...period, departs: raw.last_day === 'departure', daysPrinted: Number.isInteger(days) && days > 0 ? days : null, datesConfirmed: false }
   })
 
   const lines: HotelLine[] = []
