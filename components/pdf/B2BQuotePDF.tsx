@@ -160,6 +160,8 @@ interface B2BQuotePDFProps {
     single_supplement: number
     /** The quote's margin; the stored supplement is net when it is set. */
     margin_percent?: number | null
+    /** Set when it was priced by type of service: the supplement uses the hotels' markup. */
+    markup_rules?: unknown
     fixed_transport: number
     fixed_guide: number
     fixed_other: number

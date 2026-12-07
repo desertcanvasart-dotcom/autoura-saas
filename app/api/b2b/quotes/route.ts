@@ -196,6 +196,7 @@ export async function POST(request: NextRequest) {
         services_snapshot: servicesSnapshot,
         total_cost: result.total_cost,
         margin_percent: result.margin_percent,
+        markup_rules: result.markup_rules ?? null,
         margin_amount: result.margin_amount,
         selling_price: result.selling_price,
         price_per_person: result.price_per_person,
