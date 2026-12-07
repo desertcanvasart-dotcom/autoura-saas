@@ -1,0 +1,179 @@
+// ============================================
+// From a read hotel sheet to the rates it would change
+// ============================================
+// A hotel rate holds one price per date, so one room with one meal plan is
+// saved per hotel, and the person says which (owner, 2026-12-07). Each printed
+// hotel is linked to a saved rate or added as a new one. Pure, so the screen
+// only draws it.
+
+import { isRealIsoDate } from '@/lib/rates/calendar-date'
+import { cityMatch, zonesOfCity, type CityZone } from '@/lib/rates/city-zones'
+import { seasonsForRow } from '@/lib/rates/rate-seasons'
+import { datedOffers, matchName, type CruiseSheet, type OfferAnswers, type SheetLine, type SheetPeriod } from './cruise-sheet'
+import { shift, type AcceptedPeriod } from './merge-periods'
+import { otherCurrency, planPeriods, type PlannedCore } from './plan-core'
+
+/** Units and times are the cruise ones: a room is a cabin, a stay a cruise. */
+export interface HotelLine extends Omit<SheetLine, 'ship' | 'cabin' | 'nights'> {
+  hotel: string
+  city: string
+  room: string
+  /** A board_basis key; '' = the sheet does not say. */
+  board: string
+  /** For a price of the whole stay. */
+  nights: number | null
+  /** Where on the document the row stands. */
+  where: string
+}
+
+export interface HotelPeriod extends SheetPeriod {
+  /** The last day printed is the day of departure, not a night. */
+  departs: boolean
+}
+
+export interface HotelSheet extends Omit<CruiseSheet, 'periods' | 'lines' | 'sailings'> {
+  periods: HotelPeriod[]
+  lines: HotelLine[]
+}
+
+export interface SavedHotel {
+  id: string
+  property_name: string | null
+  city: string | null
+  board_basis: string | null
+  tier: string | null
+  rate_currency?: string | null
+  updated_at: string
+  supplier_id: string | null
+  is_active: boolean | null
+  seasons?: unknown
+}
+
+export interface HotelLink {
+  /** The saved rate these prices go to; '' = none chosen. */
+  rateId: string
+  isNew: boolean
+  /** RoomChoice.key; '' = not chosen yet. */
+  room: string
+  /** The meals in the chosen price. */
+  board: string
+  /** For a hotel that is not in the rates yet. */
+  name: string
+  city: string
+  zone: string
+  tier: string
+}
+
+export interface RoomChoice {
+  key: string
+  room: string
+  board: string
+  /** Indexes in sheet.lines: one, or one per passport group. */
+  lines: number[]
+}
+
+type Dates = { from: string; to: string }
+/** Days from the first to the last, both counted; 0 when they are not dates. */
+export const daysIn = (r: Dates) =>
+  isRealIsoDate(r.from) && isRealIsoDate(r.to) && r.to >= r.from ? Math.round((Date.parse(r.to) - Date.parse(r.from)) / 86_400_000) + 1 : 0
+
+/** The periods by their nights: without the day of departure. */
+export const nightPeriods = (periods: HotelPeriod[]): HotelPeriod[] =>
+  periods.map(p => (p.departs ? { ...p, ranges: p.ranges.map(r => (daysIn(r) > 1 ? { ...r, to: shift(r.to, -1) } : r)) } : p))
+
+export const hotelsOn = (sheet: Pick<HotelSheet, 'lines'>) => [...new Set(sheet.lines.map(l => l.hotel))]
+
+/** What can be saved for a hotel: each room with each meal plan it is sold with. */
+export function roomsOf(sheet: Pick<HotelSheet, 'lines'>, hotel: string): RoomChoice[] {
+  const out = new Map<string, RoomChoice>()
+  sheet.lines.forEach((l, i) => {
+    if (l.hotel !== hotel) return
+    const key = `${l.room}|${l.board}`
+    const known = out.get(key)
+    if (known) known.lines.push(i)
+    else out.set(key, { key, room: l.room, board: l.board, lines: [i] })
+  })
+  return [...out.values()]
+}
+
+const HOTEL_WORDS = ['hotel', 'hotels', 'resort', 'resorts', 'spa', 'the', 'and', 'by', 'el', 'al']
+export const hotelName = (r: SavedHotel) => (r.property_name ?? '').trim()
+
+/** How a printed hotel starts out: linked when one saved rate fits, and its
+ *  room chosen only when there is no choice. */
+export function startingHotelLink(sheet: HotelSheet, hotel: string, rates: SavedHotel[], cities: string[]): HotelLink {
+  const printedCity = sheet.lines.find(l => l.hotel === hotel && l.city)?.city ?? ''
+  const active = rates.filter(r => r.is_active !== false)
+  const name = matchName(hotel, [...new Set(active.map(hotelName))], HOTEL_WORDS)
+  // A saved hotel's own city in either name does not make it another hotel:
+  // "Nile Palace Luxor" is the Nile Palace saved in Luxor, not one in Cairo.
+  const own = name ? active.filter(r => hotelName(r) === name)
+    : active.filter(r => matchName(hotel, [hotelName(r)], [...HOTEL_WORDS, ...cityMatch(r.city).split(/\s+/)]))
+  const rooms = roomsOf(sheet, hotel)
+  return {
+    rateId: own.length === 1 ? own[0].id : '', isNew: false,
+    room: rooms.length === 1 ? rooms[0].key : '', board: rooms.length === 1 ? rooms[0].board : '',
+    name: hotel, city: cities.find(c => cityMatch(c) === cityMatch(printedCity)) ?? '', zone: '', tier: '',
+  }
+}
+
+export interface PlannedHotel extends PlannedCore {
+  /** As printed on the sheet. */
+  hotel: string
+  rate: SavedHotel | null
+  link: HotelLink
+  room: string
+  name: string
+  city: string
+}
+
+/** A rate from before meal plans were chosen shows, and prices, as breakfast. */
+export const boardOf = (r: Pick<SavedHotel, 'board_basis'>) => (r.board_basis ?? '').trim().toLowerCase() || 'bb'
+
+export function planHotels(args: {
+  sheet: HotelSheet
+  links: Record<string, HotelLink>
+  rates: SavedHotel[]
+  zones: CityZone[]
+  answers: OfferAnswers
+  companyCurrency: string
+  boardLabel: (key: string) => string
+}): PlannedHotel[] {
+  const { sheet, links, answers } = args
+  const periods = nightPeriods(sheet.periods)
+  const out: PlannedHotel[] = []
+  for (const hotel of hotelsOn(sheet)) {
+    const link = links[hotel]
+    const room = link && roomsOf(sheet, hotel).find(r => r.key === link.room)
+    const rate = link?.isNew ? null : args.rates.find(r => r.id === link?.rateId) ?? null
+    if (!room || (!link.isNew && !rate)) continue
+    const offers = datedOffers(periods, room.lines.map(i => sheet.lines[i]), l => l.nights, answers, 'hotel')
+    if (!offers.length) continue
+
+    const currency = rate?.rate_currency || args.companyCurrency
+    const sameRate = hotelsOn(sheet).filter(h => rate && !links[h]?.isNew && links[h]?.rateId === rate.id)
+    const blocked = (): string | null => {
+      if (!link.board) return 'Choose the meal plan of these prices.'
+      if (!rate) {
+        return !link.name.trim() ? 'Enter the name of the new hotel.' : !link.city ? 'Choose the city of the new hotel.'
+          : zonesOfCity(args.zones, link.city).length > 0 && !link.zone ? 'Choose the area of the new hotel.' : !link.tier ? 'Choose the tier of the new hotel.' : null
+      }
+      if (sameRate.length > 1) return `${sameRate.join(' and ')} are both linked to this rate. Link only one of them.`
+      if (answers.currency && currency !== answers.currency) return otherCurrency(currency, answers.currency)
+      if (boardOf(rate) !== link.board) return `Your rate is ${args.boardLabel(boardOf(rate))} and these prices are ${args.boardLabel(link.board)}. One rate holds one meal plan. Choose another room or meal plan, or change the rate on the Hotels page first.`
+      return null
+    }
+    out.push({
+      ...planPeriods(rate ? `${rate.id}|${hotel}` : `new|${hotel}`, rate ? seasonsForRow(rate, 'accommodation') : [], offers),
+      hotel, rate, link, room: room.room, name: rate ? hotelName(rate) : link.name.trim(), city: rate ? rate.city ?? '' : link.city, blocked: blocked(),
+    })
+  }
+  return out
+}
+
+/** What one save call sends. */
+export function hotelSaveBody(r: PlannedHotel, accepted: AcceptedPeriod[], currency: string, supplierId: string) {
+  const common = { currency, periods: accepted, board_basis: r.link.board }
+  if (r.rate) return { ...common, rate_id: r.rate.id, updated_at: r.rate.updated_at, offered: [...r.offered] }
+  return { ...common, new_rate: { supplier_id: supplierId, property_name: r.name, city: r.city, zone: r.link.zone, tier: r.link.tier, room: r.room } }
+}

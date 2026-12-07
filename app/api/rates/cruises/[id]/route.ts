@@ -85,7 +85,7 @@ export async function PUT(
     // The period cap, enforced here as well as in the editor and the
     // CSV: a seventh saved through the API could never be shown or corrected.
     if ('seasons' in body) {
-      const capError = ratePeriodCapError(body.seasons, 'cruise')
+      const capError = ratePeriodCapError(body.seasons)
       if (capError) {
         return NextResponse.json({ success: false, error: capError }, { status: 400 })
       }

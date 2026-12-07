@@ -5,10 +5,11 @@
 // cruises the prices are for. Every cabin × cruise is then one rate: a saved
 // one to add dates to, or a new one. Pure, so the screen only draws it.
 
-import { ratePeriodCapError, seasonsForRow, type RateSeason } from '@/lib/rates/rate-seasons'
+import { seasonsForRow } from '@/lib/rates/rate-seasons'
 import { cruiseLengthsToStore } from '@/lib/rates/cruise-ppd'
-import { comparePeriod, mergePeriods, periodKey, savedFigure, type AcceptedPeriod, type PeriodComparison } from './merge-periods'
-import { lineCovers, matchShip, offersForRate, type CruiseSheet, type OfferAnswers, type PeriodOffer, type SheetLine } from './cruise-sheet'
+import type { AcceptedPeriod } from './merge-periods'
+import { otherCurrency, planPeriods, type PlannedCore } from './plan-core'
+import { lineCovers, matchShip, offersForRate, type CruiseSheet, type OfferAnswers, type SheetLine } from './cruise-sheet'
 
 export interface SavedCruise {
   id: string
@@ -92,26 +93,12 @@ export function startingLink(sheet: CruiseSheet, sheetShip: string, rates: Saved
   return { name, isNew: false, sailings, added: [], tier: own[0]?.tier ?? '', category: own[0]?.ship_category ?? '' }
 }
 
-export const NO_EU_PRICE = 'These dates have no EU price yet, and a rate needs one. Save the EU prices first.'
-
-export interface PlannedPeriod {
-  key: string
-  offer: PeriodOffer
-  compared: PeriodComparison
-}
-
-export interface PlannedRate {
-  key: string
+export interface PlannedRate extends PlannedCore {
   /** The saved rate, or null for a new one. */
   rate: SavedCruise | null
   link: ShipLink
   cabin: string
   sailing: Sailing
-  periods: PlannedPeriod[]
-  saved: RateSeason[]
-  offered: Set<string>
-  /** Nothing on this rate can be saved, and why. */
-  blocked: string | null
 }
 
 export function planRates(args: {
@@ -138,22 +125,15 @@ export function planRates(args: {
       for (const sailing of sailings) {
         const offers = offersForRate(args.sheet, lines, sailing.nights, args.answers)
         if (!offers.length) continue
-        const offered = new Set(offers.map(periodKey))
         const existing = own.filter(r => r.cabin_type === cabin && savedSailingKey(r) === sailing.key)
         for (const rate of existing.length ? existing : [null]) {
           const key = rate?.id ?? `new|${sheetShip}|${cabin}|${sailing.key}`
-          const saved = rate ? seasonsForRow(rate, 'cruise') : []
           const currency = rate ? rate.rate_currency || args.companyCurrency : args.answers.currency
           out.push({
-            key, rate, link, cabin, sailing, saved, offered,
-            periods: offers.map(o => {
-              const compared = comparePeriod(saved, o, offered)
-              // Without its EU price a period prices no EU traveller at all.
-              const noEu = 'ppd_non_eur' in o.rates && !('ppd_eur' in o.rates) && !(Number(compared.exact?.rates.ppd_eur) > 0)
-              return { key: `${key}|${periodKey(o)}`, offer: noEu ? { ...o, problems: [...o.problems, NO_EU_PRICE] } : o, compared }
-            }),
+            ...planPeriods(key, rate ? seasonsForRow(rate, 'cruise') : [], offers),
+            rate, link, cabin, sailing,
             blocked: rate && args.answers.currency && currency !== args.answers.currency
-              ? `This rate is in ${currency} and the sheet is in ${args.answers.currency}. One rate holds one currency.`
+              ? otherCurrency(currency, args.answers.currency)
               : !rate && !link.tier ? 'Choose a tier for the new rates of this ship.' : null,
           })
         }
@@ -161,51 +141,6 @@ export function planRates(args: {
     }
   }
   return out
-}
-
-/** Ticked or not. A price that would change what is saved for only part of
- *  its dates waits for the person; dates already past start unticked. */
-export function isAccepted(p: PlannedPeriod, choices: Record<string, boolean>, today: string): boolean {
-  if (p.offer.problems.length || p.compared.status === 'same') return false
-  if (p.key in choices) return choices[p.key]
-  return p.compared.status !== 'overlap' && p.offer.to >= today
-}
-
-export const needsChoice = (p: PlannedPeriod, choices: Record<string, boolean>) =>
-  p.compared.status === 'overlap' && !p.offer.problems.length && !(p.key in choices)
-
-export function acceptedPeriods(r: PlannedRate, choices: Record<string, boolean>, today: string): AcceptedPeriod[] {
-  if (r.blocked) return []
-  return r.periods.filter(p => isAccepted(p, choices, today)).map(({ offer }) => ({ from: offer.from, to: offer.to, name: offer.name, rates: offer.rates }))
-}
-
-/** Over the number of periods a rate holds, said before saving. */
-export function tooManyPeriods(r: PlannedRate, choices: Record<string, boolean>, today: string): string | null {
-  const accepted = acceptedPeriods(r, choices, today)
-  return accepted.length ? ratePeriodCapError(mergePeriods(r.saved, accepted, r.offered), 'cruise') : null
-}
-
-export interface Figure {
-  label: string
-  now: number
-  /** What is saved for the same dates; null when nothing is, or it is equal. */
-  before: number | null
-}
-
-/** A price's figures for the screen. EU and non-EU are one when they agree. */
-export function figuresOf({ offer, compared }: PlannedPeriod): Figure[] {
-  const saved = compared.exact?.rates
-  const figure = (label: string, field: string): Figure[] => {
-    if (!(field in offer.rates)) return []
-    const now = offer.rates[field], before = saved ? savedFigure(saved, field) : null
-    return [{ label, now, before: before !== null && Math.abs(before - now) > 0.004 ? before : null }]
-  }
-  const pair = (label: string, field: string): Figure[] => {
-    const eu = figure(label, `${field}_eur`)[0], non = figure(label, `${field}_non_eur`)[0]
-    if (eu && non && eu.now === non.now && eu.before === non.before) return [eu]
-    return [...(eu ? [{ ...eu, label: `${label}, EU` }] : []), ...(non ? [{ ...non, label: `${label}, non-EU` }] : [])]
-  }
-  return [...pair('Per person', 'ppd'), ...pair('Single extra', 'single_supplement'), ...pair('Triple saving', 'triple_reduction'), ...figure('Guide', 'guide_rate_eur')]
 }
 
 /** What one save call sends. */

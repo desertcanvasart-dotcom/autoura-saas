@@ -4,11 +4,11 @@ import path from 'node:path'
 import { ratePeriodCapError, countProposedSeasons, sanitizeSeasons, MAX_RATE_PERIODS } from '@/lib/rates/rate-seasons'
 
 // ============================================
-// The period cap (hotels 6, cruises 24), at every write
+// The period cap (24), at every write
 // ============================================
-// The editor stops at six and the CSV reports a seventh as an error, but the
+// The editor and the CSV stop at the limit, but the
 // four save routes did not check at all: anything posting straight to the API
-// stored a seventh period the editor could never show and nobody could
+// stored one more than the editor could never show and nobody could
 // correct. Reads stay tolerant — a row that somehow holds more must still
 // price, not fall back to the legacy columns.
 
@@ -24,8 +24,8 @@ describe('countProposedSeasons', () => {
   })
 
   it('ignores half-filled editor rows, which the sanitizer drops anyway', () => {
-    const rows = [...many(6), { name: 'new row', from: '', to: '', rates: {} }]
-    expect(countProposedSeasons(rows)).toBe(6)
+    const rows = [...many(24), { name: 'new row', from: '', to: '', rates: {} }]
+    expect(countProposedSeasons(rows)).toBe(24)
     expect(ratePeriodCapError(rows)).toBeNull()
   })
 
@@ -35,26 +35,26 @@ describe('countProposedSeasons', () => {
 })
 
 describe('ratePeriodCapError', () => {
-  it('passes six', () => {
+  it('passes 24', () => {
     expect(ratePeriodCapError(many(MAX_RATE_PERIODS))).toBeNull()
   })
 
-  it('refuses seven, and says how many to remove', () => {
-    const err = ratePeriodCapError(many(7))
-    expect(err).toContain('at most 6')
-    expect(err).toContain('has 7')
+  it('refuses 25, and says how many to remove', () => {
+    const err = ratePeriodCapError(many(25))
+    expect(err).toContain('at most 24')
+    expect(err).toContain('has 25')
     expect(err).toContain('Remove 1')
   })
 
   it('counts the whole payload, not one row — the rate is refused, not trimmed', () => {
-    expect(ratePeriodCapError(many(9))).toContain('Remove 3')
+    expect(ratePeriodCapError(many(27))).toContain('Remove 3')
   })
 })
 
 describe('reading is still tolerant', () => {
-  it('a stored row with more than six periods still prices', () => {
-    const parsed = sanitizeSeasons(many(8), 'accommodation')
-    expect(parsed).toHaveLength(8)
+  it('a stored row with more than 24 periods still prices', () => {
+    const parsed = sanitizeSeasons(many(30), 'accommodation')
+    expect(parsed).toHaveLength(30)
     expect(parsed?.[0].rates.ppd_eur).toBe(100)
   })
 })
@@ -70,8 +70,7 @@ describe('every save route checks the cap', () => {
   for (const rel of ROUTES) {
     it(rel, () => {
       const src = readFileSync(path.join(__dirname, '..', '..', rel), 'utf8')
-      // Cruises pass their own entity: they hold more periods than hotels.
-      const call = rel.includes('/cruises/') ? "ratePeriodCapError(body.seasons, 'cruise')" : 'ratePeriodCapError(body.seasons)'
+      const call = 'ratePeriodCapError(body.seasons)'
       expect(src).toContain(call)
       // Before the payload is sanitised, so the refusal names the real count.
       expect(src.indexOf(call)).toBeLessThan(

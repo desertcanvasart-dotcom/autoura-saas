@@ -9,7 +9,7 @@ import { cruiseImportWarnings } from '@/lib/rates/cruise-import-checks'
 import { usesOneSheet, detectOneSheet, parseOneSheet, oneSheetEntity } from '@/lib/rates/rate-sheet'
 import { parseSailingDaysCell } from '@/lib/rates/cruise-sailing'
 import { parseTiersCell } from '@/lib/rates/activity-tiers'
-import { sanitizeSeasons, legacyColumnMirror, type RateSeason, maxRatePeriods } from '@/lib/rates/rate-seasons'
+import { sanitizeSeasons, legacyColumnMirror, type RateSeason } from '@/lib/rates/rate-seasons'
 import { loadVocabulary } from '@/lib/vocabulary-server'
 import { loadCityZones } from '@/lib/rates/hotel-zone'
 import { resolveCardSights, resolveZoneChoice } from '@/lib/rates/city-zones'
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
     // creates a property (it has no city or tier to create one with).
     const periodsTarget = PERIODS_CSV_TABLES[table]
     if (periodsTarget && detectPeriodsCsv(parsed.meta.fields ?? [])) {
-      const sheet = parsePeriodsCsv(rows, maxRatePeriods(periodsTarget.entity))
+      const sheet = parsePeriodsCsv(rows)
       const validRows = sheet.totalRows - sheet.errors.length
       if (dryRun) {
         return NextResponse.json({
