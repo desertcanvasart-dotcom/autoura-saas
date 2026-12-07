@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { VOCABULARY_KIND_INFO } from '@/lib/vocabulary'
+import { VOCABULARY_KIND_INFO } from '@/lib/vocabulary-info'
 
 // ============================================================================
 // The four tour dropdowns were the last ones an agency could not change: three

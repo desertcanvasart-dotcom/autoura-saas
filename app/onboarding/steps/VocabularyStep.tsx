@@ -14,7 +14,8 @@ import { ArrowLeft, ArrowRight, BookA, Loader2, Plus, X, Check } from 'lucide-re
 import { showToast } from '@/app/contexts/ToastContext'
 import { useAllVocabularies, clearVocabularyCache } from '@/hooks/useVocabulary'
 import { clearDestinationCache, type CatalogDestination } from '@/hooks/useDestinationCities'
-import { VOCABULARY_KIND_INFO, type VocabularyItem } from '@/lib/vocabulary'
+import { type VocabularyItem } from '@/lib/vocabulary'
+import { VOCABULARY_KIND_INFO } from '@/lib/vocabulary-info'
 
 interface Props {
   onNext: () => void
