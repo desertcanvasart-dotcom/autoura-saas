@@ -75,7 +75,7 @@ export default function FollowupsRemindersPage() {
           <li>The email&apos;s wording follows where the invoice stands: upcoming, due, overdue, and &mdash; long overdue &mdash; urgent</li>
         </ul>
         <p className="text-gray-600 mb-4">
-          Reminders are emails, sent from your company&apos;s address with replies going to your contact email. The days follow your company&apos;s time zone (<strong>Settings &rsaquo; Organization &rsaquo; Company</strong>).
+          Reminders are emails, sent from your company&apos;s address with replies going to your contact email. The days follow your company&apos;s time zone (<strong>Settings &rsaquo; Company &amp; brand &rsaquo; Company</strong>).
         </p>
 
         <h3 className="text-lg font-medium text-gray-900 mb-3">The Pending Tab</h3>

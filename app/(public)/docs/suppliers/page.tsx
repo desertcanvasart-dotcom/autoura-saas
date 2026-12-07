@@ -51,7 +51,7 @@ export default function SuppliersPage() {
         </p>
         <p className="text-gray-600">
           Whether you book from your own list, the network, or both is set in{' '}
-          <strong>Settings &rsaquo; Organization &rsaquo; Supplier network</strong> (admins change it, managers can read it). The same
+          <strong>Settings &rsaquo; Pricing &amp; suppliers &rsaquo; Supplier network</strong> (admins change it, managers can read it). The same
           page lists suppliers waiting for you to confirm their sign-in. If network search is switched off for your agency, the Network
           tab says so and links to Settings.
         </p>
@@ -62,7 +62,7 @@ export default function SuppliersPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Supplier types</h2>
         <p className="text-gray-600 mb-3">
           The types are <Link href="/docs/vocabulary" className="text-primary-600 hover:underline">your own</Link>{' '}
-          (Settings &rsaquo; Catalog &rsaquo; Vocabulary &rarr; Supplier types). The starter list has Hotel,
+          (Settings &rsaquo; Trip building &rsaquo; Vocabulary &rarr; Supplier types). The starter list has Hotel,
           Transport Company, Driver, Guide, Cruise, Train Operator, Airline, Activity Provider,
           Attraction, Tour Operator, Ground Handler, Restaurant, Shop and Other; rename, hide or add
           your own. A supplier can fill <strong>several</strong> roles &mdash; a ground handler that
@@ -100,13 +100,13 @@ export default function SuppliersPage() {
           details (contact name, email, phone, a second phone, WhatsApp, website, address, city), the
           commission &mdash; a rate, and whether you receive it or pay it &mdash; payment terms, status
           and notes. The form is the same for every type. The country is your agency&rsquo;s operating
-          country (Settings &rsaquo; Organization &rsaquo; Company); the cities are your destination cities.
+          country (Settings &rsaquo; Company &amp; brand &rsaquo; Company); the cities are your destination cities.
         </p>
         <p className="text-gray-600 mb-3">
           <strong>City</strong> is where the supplier is based. If they also work elsewhere, pick those
           cities under <strong>Also works in</strong>; tick <strong>Travels everywhere</strong> for one who
           goes wherever the group goes &mdash; a throughout guide, say. For a <strong>guide</strong>, the form also
-          asks the <strong>Languages</strong> they speak (your guide languages, Settings &rsaquo; Your vocabulary).
+          asks the <strong>Languages</strong> they speak (your guide languages, Settings &rsaquo; Trip building &rsaquo; Vocabulary).
           When you assign a guide on a trip, the picker lists everyone who covers that day&rsquo;s city, not only
           those based there, and a guide&rsquo;s card shows all their cities (&ldquo;All cities&rdquo; for one who
           travels everywhere) and languages. What a guide <em>costs</em> per city and language is set on the

@@ -1,11 +1,11 @@
 import JsonLd from '@/components/seo/JsonLd'
 import { PRICING_FAQ } from '@/lib/marketing/pricing-faq'
-import { TRIAL_DAYS } from '@/lib/pricing-config'
+import { PRICING_TIERS, TRIAL_DAYS } from '@/lib/pricing-config'
 import { breadcrumbs, buildPageMetadata } from '@/lib/seo/site'
 
 export const metadata = buildPageMetadata({
   title: 'Pricing',
-  description: `Pricing for tour operators: Solo $89 and Studio $189 a month; Agency and Enterprise on request. Every plan has the full product and a ${TRIAL_DAYS}-day free trial.`,
+  description: `Autoura plans for tour operators and travel agencies, from $${PRICING_TIERS.solo.monthlyPrice} a month. Plans differ by volume, not features. ${TRIAL_DAYS}-day free trial, no card needed.`,
   path: '/pricing',
 })
 

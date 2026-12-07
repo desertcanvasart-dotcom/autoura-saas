@@ -43,17 +43,26 @@ const LIMIT_ROWS: ComparisonRow[] = [
   { label: 'Itineraries per year', value: t => formatLimit(t.limits.itinerariesPerYear) },
   { label: 'AI generations per month', value: t => formatLimit(t.limits.aiGenerationsPerMonth) },
   { label: 'B2B partners', value: t => formatLimit(t.limits.b2bPartners) },
-  { label: 'Brands', value: t => formatLimit(t.limits.brands) },
 ]
 
 /** On every tier, at every price. Listed so nobody has to ask. */
 const ALWAYS_INCLUDED = [
   'Both B2C and B2B workflows — business model is never a paid feature',
-  'The pricing integrity system: missing rates are flagged, incomplete quotes cannot be sent',
+  'The pricing integrity system: missing rates are flagged, and an incomplete quote is stopped until someone decides to send it anyway',
   'Invoices, payments, receipts, AR aging and per-trip profit & loss',
-  'Client messaging in 29 languages',
+  'AI-drafted replies, Polish and translation, so you answer in the client’s language',
+  'A quote page in your own look, where the client can accept, ask a question or decline',
+  'One link for the whole trip: programme, payments, guide and driver, updates and chat',
+  'Online answers from suppliers, with no login needed',
   'WhatsApp and Gmail in one inbox — voice notes played, sent and transcribed automatically',
   'The full 15-category rate engine, with rate sheets for groups of 1 to 10',
+]
+
+/** Switched on by Autoura for the company that asks, on any plan. */
+const ON_REQUEST = [
+  'AI agents that prepare work for your team. A person approves before anything is sent',
+  'The Autoura API, to connect your own systems or your own AI agent',
+  'Customer pages on your own web address, such as trips.youragency.com',
 ]
 
 /** Stated plainly, because finding out later is worse. */
@@ -225,6 +234,25 @@ export default function PricingPage() {
           </p>
           <ul className="space-y-3">
             {ALWAYS_INCLUDED.map(item => (
+              <li key={item} className="flex items-start gap-3 text-gray-700">
+                <Check className="w-5 h-5 text-[#647C47] flex-shrink-0 mt-0.5" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* On request */}
+      <section className="py-14 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-4xl mx-auto">
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Available on request</h2>
+          <p className="text-gray-600 mb-6">
+            On any plan. We set these up with you, so{' '}
+            <Link href="/contact" className="text-[#647C47] hover:underline">talk to us</Link> first.
+          </p>
+          <ul className="space-y-3">
+            {ON_REQUEST.map(item => (
               <li key={item} className="flex items-start gap-3 text-gray-700">
                 <Check className="w-5 h-5 text-[#647C47] flex-shrink-0 mt-0.5" />
                 <span>{item}</span>

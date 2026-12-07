@@ -3,7 +3,7 @@ import { Inter } from "next/font/google"
 import "./globals.css"
 import ClientShell from './ClientShell'
 import JsonLd from '@/components/seo/JsonLd'
-import { SITE_URL, siteGraph } from '@/lib/seo/site'
+import { BRAND, SITE_URL, siteGraph } from '@/lib/seo/site'
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -12,27 +12,27 @@ const inter = Inter({ subsets: ["latin"] })
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Autoura — Tour Operator Software, from WhatsApp to Invoice',
+    default: 'Autoura — Run Your Whole Travel Agency from One Place',
     template: '%s · Autoura',
   },
   description:
-    'Autoura turns WhatsApp conversations into priced itineraries, branded quotes, bookings and invoices — the operating system for tour operators and DMCs.',
+    BRAND.description,
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
     siteName: 'Autoura',
-    title: 'Autoura — Tour Operator Software, from WhatsApp to Invoice',
+    title: 'Autoura — Run Your Whole Travel Agency from One Place',
     description:
-      'Turn WhatsApp conversations into priced itineraries, branded quotes, bookings and invoices.',
+      'From the first message to the five-star review: enquiries, quotes, trips and profit in one place.',
     url: '/',
     locale: 'en_US',
-    images: [{ url: '/og.png', width: 1200, height: 630, alt: 'Autoura — from WhatsApp to invoice' }],
+    images: [{ url: '/og.png', width: 1200, height: 630, alt: 'Autoura — run your whole travel agency from one place' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Autoura — Tour Operator Software',
     description:
-      'Turn WhatsApp conversations into priced itineraries, branded quotes, bookings and invoices.',
+      'From the first message to the five-star review: enquiries, quotes, trips and profit in one place.',
     images: ['/og.png'],
   },
 }

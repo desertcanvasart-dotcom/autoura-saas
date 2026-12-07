@@ -25,7 +25,7 @@ export default function MessageTemplatesPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Viewing Templates</h2>
         <p className="text-gray-600 mb-3">
-          Go to <strong>Message templates</strong> in the sidebar (Communicate section) &mdash; the same page is also in <strong>Settings &rsaquo; Messaging &rsaquo; Message templates</strong>. Each card shows the template&apos;s name, category and subcategory, a channel icon, its language flag, the start of the message, and a <strong>v2</strong>, <strong>v3</strong>&hellip; badge once it has been edited.
+          Go to <strong>Message templates</strong> in the sidebar (Communicate section) &mdash; the same page is also in <strong>Settings &rsaquo; Messaging &amp; integrations &rsaquo; Message templates</strong>. Each card shows the template&apos;s name, category and subcategory, a channel icon, its language flag, the start of the message, and a <strong>v2</strong>, <strong>v3</strong>&hellip; badge once it has been edited.
         </p>
         <ul className="list-disc list-inside space-y-1 text-gray-700 mb-3">
           <li><strong>Search templates&hellip;</strong> finds templates by name, description, or content</li>
@@ -130,7 +130,7 @@ export default function MessageTemplatesPage() {
         </div>
 
         <Tip>
-          Any other placeholder &mdash; a pickup time, a room type, a hotel&apos;s check-in date &mdash; gets a box under <strong>Fill Placeholders</strong> when you send, for you to type in. A placeholder left empty is sent as it is, braces and all, so fill every box. Put placeholders in the body: one that only appears in the email subject gets no box.
+          Any other placeholder &mdash; a pickup time, a room type, a hotel&apos;s check-in date &mdash; gets a box under <strong>Fill Placeholders</strong> when you send, for you to type in. A message with a placeholder still empty is not sent: the app names what is missing. Put placeholders in the body: one that only appears in the email subject gets no box.
         </Tip>
       </section>
 

@@ -49,14 +49,18 @@ describe('page metadata', () => {
       expect(src, section).toContain('buildPageMetadata(')
       expect(src, section).toContain(`path: '/${section}'`)
       const desc = src.match(/description:\s*\n?\s*[`'](.+?)[`'],/)?.[1] ?? ''
-      const length = desc.replace(/\$\{TRIAL_DAYS\}/, '14').length
+      const length = desc
+        .replace(/\$\{TRIAL_DAYS\}/, '14')
+        .replace(/\$\{PRICING_TIERS\.solo\.monthlyPrice\}/, '199').length
       expect(length, section).toBeGreaterThanOrEqual(110)
       expect(length, section).toBeLessThanOrEqual(160)
     }
   })
 
-  it('the pricing description does not publish the Agency price', () => {
-    expect(read('app/(public)/pricing/layout.tsx')).not.toContain('449')
+  it('the pricing description reads its price from the config, never a typed figure', () => {
+    const src = read('app/(public)/pricing/layout.tsx')
+    expect(src).toContain('PRICING_TIERS.solo.monthlyPrice')
+    expect(src).not.toMatch(/\$\d/)
   })
 
   it('plainDescription strips tags and cuts at a word', () => {

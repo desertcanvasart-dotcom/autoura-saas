@@ -17,7 +17,7 @@ export default function TeamMembersDocPage() {
 
       <h1 className="text-3xl font-bold text-gray-900 mb-4">Staff Directory</h1>
       <p className="text-gray-600 mb-8">
-        Your staff directory (formerly Team Members): <strong>Team</strong> in the sidebar&rsquo;s Contacts section, or <strong>Settings &rsaquo; Organization &rsaquo; Staff directory</strong> &mdash; the same page. It lists the guides, drivers and office staff
+        Your staff directory (formerly Team Members): <strong>Team</strong> in the sidebar&rsquo;s Contacts section, or <strong>Settings &rsaquo; Team &amp; My Company &rsaquo; Staff directory</strong> &mdash; the same page. It lists the guides, drivers and office staff
         that trips, tasks and WhatsApp chats are assigned to. Adding someone here does <strong>not</strong> give them a
         login &mdash; logins and their permissions are in <strong>Settings &rsaquo; Team &amp; roles</strong> (see{' '}
         <Link href="/docs/team-settings" className="text-primary-600 hover:underline">Team &amp; Settings</Link>).
@@ -29,7 +29,7 @@ export default function TeamMembersDocPage() {
         <p className="text-gray-600 mb-3">
           The counts at the top give the active members and how many hold each role. Search by name or email, filter by role or
           department, and tick <strong>Show inactive</strong> to see deactivated members. <strong>Manage departments</strong>{' '}
-          opens the department list (<strong>Settings &rsaquo; Organization &rsaquo; Departments</strong>).
+          opens the department list (<strong>Settings &rsaquo; Team &amp; My Company &rsaquo; Departments</strong>).
         </p>
         <DocScreenshot src="/docs/team-settings/team-members.jpg" alt="Staff directory with job-title roles, departments, and filters" />
       </section>

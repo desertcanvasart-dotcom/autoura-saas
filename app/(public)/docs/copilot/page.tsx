@@ -63,7 +63,7 @@ export default function CopilotPage() {
           A draft written by one of your own <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI agents</Link> waits in the same queue, headed <strong>Agent draft reply</strong> with a <strong>Drafted by &lt;agent name&gt;</strong> badge. It has the same actions; an agent never sends a reply itself.
         </p>
         <p className="text-gray-600 mt-3">
-          A conversation with no draft says <em>&ldquo;No AI draft yet for this thread.&rdquo;</em> Drafts are written in advance only when <strong>Proactive draft pre-generation</strong> is on (Copilot settings); otherwise ask for one with <strong>Suggest Reply</strong> on the Inbox&apos;s WhatsApp or All tab.
+          A conversation with no draft says <em>&ldquo;No AI draft yet for this thread.&rdquo;</em> Drafts are written in advance only when <strong>Proactive draft pre-generation</strong> is on (Copilot settings); otherwise ask for one with <strong>Suggest Reply</strong> in the Inbox.
         </p>
         <ScreenshotPlaceholder caption="Review panel showing the customer message, expanded context card with client details, an editable AI draft with confidence badge, and the Reject / Regenerate / Approve / Send actions" />
       </section>
@@ -72,7 +72,7 @@ export default function CopilotPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Copilot in the Inbox</h2>
         <p className="text-gray-600 mb-3">
-          The Inbox&apos;s <strong>WhatsApp</strong> and <strong>All</strong> tabs have an <strong>AI Copilot</strong> panel above the message box (the <strong>Email</strong> tab does not):
+          The Inbox has an <strong>AI Copilot</strong> panel above the message box, on the <strong>WhatsApp</strong>, <strong>Email</strong> and <strong>All</strong> tabs. On the Email tab it appears when you reply:
         </p>
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
           <li>Click <strong>Suggest Reply</strong> &mdash; Copilot writes two options, <strong>Option 1</strong> and <strong>Option 2</strong>, with its confidence and reasoning. A draft written in advance shows straight away, marked <strong>ready</strong>.</li>
@@ -85,7 +85,7 @@ export default function CopilotPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Copilot Knowledge</h2>
         <p className="text-gray-600 mb-3">
-          <strong>Copilot knowledge</strong> (<strong>Settings &rsaquo; Content &amp; AI</strong>, admins and managers) is the <strong>Copilot Knowledge Base</strong>: the facts Copilot draws on when drafting.
+          <strong>Copilot knowledge</strong> (<strong>Settings &rsaquo; AI &amp; content</strong>, admins and managers) is the <strong>Copilot Knowledge Base</strong>: the facts Copilot draws on when drafting.
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Types</strong> &mdash; <strong>FAQ</strong>, <strong>Policy</strong>, <strong>Tour</strong> and <strong>Other</strong>, with filter pills showing each count</li>
@@ -101,11 +101,11 @@ export default function CopilotPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Copilot Settings</h2>
         <p className="text-gray-600 mb-3">
-          <strong>Copilot settings</strong> is in <strong>Settings &rsaquo; Content &amp; AI</strong>, for admins. It has two switches for the whole company:
+          <strong>Copilot settings</strong> is in <strong>Settings &rsaquo; AI &amp; content</strong>, for admins. It has two switches for the whole company:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Proactive draft pre-generation</strong> (off by default) &mdash; Copilot drafts a reply as soon as a WhatsApp or email message arrives, so it is waiting in the review queue. Drafts written this way use the professional tone. Nothing is sent.</li>
-          <li><strong>WhatsApp AI auto-reply</strong> (off by default, marked dangerous) &mdash; The AI answers incoming WhatsApp messages by itself, with no review. The same switch is under <strong>Settings &rsaquo; Messaging &rsaquo; WhatsApp</strong>, and it only works once the Autoura team has enabled AI replies for the platform.</li>
+          <li><strong>WhatsApp AI auto-reply</strong> (off by default, marked dangerous) &mdash; The AI answers incoming WhatsApp messages by itself, with no review. The same switch is under <strong>Settings &rsaquo; Messaging &amp; integrations &rsaquo; WhatsApp</strong>, and it only works once the Autoura team has enabled AI replies for the platform.</li>
         </ul>
         <ScreenshotPlaceholder caption="Copilot Settings: the Proactive draft pre-generation switch and the WhatsApp AI auto-reply switch marked dangerous" />
       </section>

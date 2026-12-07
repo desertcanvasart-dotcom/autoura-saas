@@ -140,7 +140,7 @@ export default function TourProgramsPage() {
         </ul>
         <p className="text-gray-600 mb-3">
           <strong>Fill from a block</strong> starts a day from one of your{' '}
-          <strong>Day blocks</strong> (Settings &rsaquo; Catalog &rsaquo; Day blocks). A preview shows what the day&rsquo;s
+          <strong>Day blocks</strong> (Settings &rsaquo; Trip building &rsaquo; Day blocks). A preview shows what the day&rsquo;s
           transport will cost. Press <strong>Update Template</strong> to save.
         </p>
       </section>
