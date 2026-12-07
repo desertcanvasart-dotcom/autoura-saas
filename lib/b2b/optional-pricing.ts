@@ -66,6 +66,8 @@ export interface OptionalContribution {
   fixedPrice: number
   /** What we pay for it either way. */
   cost: number
+  /** The markup of the option's own type, when types have one. */
+  markupPercent?: number
 }
 
 /**
@@ -78,13 +80,19 @@ export function optionalContribution(input: {
   lineTotal: unknown
   override: unknown
   quantity: number
+  markupPercent?: number
 }): OptionalContribution {
   const cost = Number(input.lineTotal)
   const safeCost = Number.isFinite(cost) ? cost : 0
   const override = usableRate(input.override)
   const quantity = Math.max(1, Math.floor(Number(input.quantity)) || 1)
 
-  if (override == null) return { marginable: safeCost, fixedPrice: 0, cost: safeCost }
+  if (override == null) {
+    return {
+      marginable: safeCost, fixedPrice: 0, cost: safeCost,
+      ...(input.markupPercent === undefined ? {} : { markupPercent: input.markupPercent }),
+    }
+  }
   return { marginable: 0, fixedPrice: override * quantity, cost: safeCost }
 }
 
@@ -113,6 +121,9 @@ export function composeQuoteTotals(input: {
   /** One entry per CHOSEN optional service. */
   optionals: OptionalContribution[]
   marginPercent: number
+  /** What types with a markup of their own add for the non-optional services
+   *  (lib/pricing/markup). 0 / absent = one markup. */
+  markupAdjustment?: number
 }): QuoteTotals {
   const subtotal = Number(input.subtotalCost) || 0
   const margin = Number(input.marginPercent) || 0
@@ -120,21 +131,23 @@ export function composeQuoteTotals(input: {
   let marginableOptions = 0
   let fixedPrice = 0
   let optionCost = 0
+  let optionAdjustment = 0
   for (const o of input.optionals) {
     marginableOptions += o.marginable
     fixedPrice += o.fixedPrice
     optionCost += o.cost
+    if (o.markupPercent !== undefined) optionAdjustment += (o.marginable * (o.markupPercent - margin)) / 100
   }
 
   const marginBase = subtotal + marginableOptions
-  const marginAmount = marginBase * (margin / 100)
+  const marginAmount = marginBase * (margin / 100) + (input.markupAdjustment ?? 0) + optionAdjustment
 
   return {
     costTotal: round(subtotal + optionCost),
     marginBase: round(marginBase),
     marginAmount: round(marginAmount),
     baseSellingPrice: round(marginBase + marginAmount + fixedPrice),
-    optionalSellingTotal: round(marginableOptions * (1 + margin / 100) + fixedPrice),
+    optionalSellingTotal: round(marginableOptions * (1 + margin / 100) + optionAdjustment + fixedPrice),
   }
 }
 

@@ -48,6 +48,32 @@ export function markupTypeOfSlot(slotId: string): MarkupType {
   return Object.prototype.hasOwnProperty.call(SLOT_TYPE, slotId) ? SLOT_TYPE[slotId] : 'other'
 }
 
+/**
+ * The type of a service line, by the words the tour engine, programme rows and
+ * saved trips use. A guide's own bed or seat is the caller's to name 'guide'.
+ */
+const SERVICE_TYPE: Record<string, MarkupType> = {
+  accommodation: 'stay', hotel: 'stay', cruise: 'stay',
+  transportation: 'transport', transport: 'transport', transfer: 'transport', train: 'transport', sleeping_train: 'transport',
+  guide: 'guide',
+  entrance: 'tickets', entrance_fee: 'tickets',
+  // A land package is picked in the Quote Builder's Experiences row.
+  activity: 'activities', experience: 'activities', package: 'activities', land_package: 'activities',
+  meal: 'meals',
+  flight: 'flights',
+}
+
+export function markupTypeOfService(serviceType: string | null | undefined): MarkupType {
+  const key = String(serviceType ?? '').toLowerCase()
+  return Object.prototype.hasOwnProperty.call(SERVICE_TYPE, key) ? SERVICE_TYPE[key] : 'other'
+}
+
+/** A saved trip line: the Quote Builder row it came from, else its service type. */
+export function markupTypeOfLine(line: { service_type?: string | null; description?: string | null }): MarkupType {
+  const slot = /^\[pricing-grid:([a-z_]+)\]/.exec(line.description ?? '')?.[1]
+  return slot ? markupTypeOfSlot(slot) : markupTypeOfService(line.service_type)
+}
+
 const percent = (v: unknown): number | null => {
   if (typeof v !== 'number' && typeof v !== 'string') return null
   if (v === '') return null

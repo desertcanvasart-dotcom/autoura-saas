@@ -27,7 +27,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { extrasAdmin } from '@/lib/booking-extras-db'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
-import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
+import { resolveMarkup } from '@/lib/pricing/resolve-margin'
+import { markupFor, markupTypeOfService, type MarkupType } from '@/lib/pricing/markup'
 import { loadFxContext } from '@/lib/fx-report'
 import { convertOnDate } from '@/lib/fx-conversion'
 import { priceCatalogItem, entranceFeeBasis, type CatalogItem, type Converter } from '@/lib/extras-catalog'
@@ -53,11 +54,15 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const bookingCurrency = booking.currency || 'EUR'
   const [rateCurrency, tenantRow] = await Promise.all([
     getTenantRunCurrency(typed, tenantId),
-    admin.from('tenants').select('default_margin_percent').eq('id', tenantId).maybeSingle(),
+    admin.from('tenants').select('default_margin_percent, markup_by_type').eq('id', tenantId).maybeSingle(),
   ])
+  if (tenantRow.error) return NextResponse.json({ error: 'Could not read the company’s markup' }, { status: 500 })
   // The house rate — the same resolver every quote uses (explicit → user →
   // tenant → floor); a catalogue pre-fill has no per-quote figure to prefer.
-  const marginPercent = resolveMarginPercent({ tenantDefault: tenantRow.data?.default_margin_percent }).marginPercent
+  const { marginPercent, byType } = resolveMarkup({
+    tenantDefault: tenantRow.data?.default_margin_percent,
+    tenantByType: tenantRow.data?.markup_by_type,
+  })
 
   // Today's rate: a pre-fill is a quote being prepared now, not a historical
   // line being restated. Null when there is no rate, which the pricing turns
@@ -69,11 +74,11 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   // Per-row currency: a rate row may name the currency it was entered in, and
   // it wins over the tenant's. Rows with no rate_currency fall back to the
   // tenant's, which is what every rate table did before the column existed.
-  const price = (cost: unknown, sellingOverride: unknown, row?: { rate_currency?: string | null }) =>
+  const price = (type: MarkupType, cost: unknown, sellingOverride: unknown, row?: { rate_currency?: string | null }) =>
     priceCatalogItem({
       cost,
       sellingOverride,
-      marginPercent,
+      marginPercent: markupFor(type, marginPercent, byType),
       rateCurrency: row?.rate_currency || rateCurrency,
       bookingCurrency,
       convert,
@@ -106,7 +111,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
         if (!key || seen.has(key)) continue
         seen.add(key)
         // tour_variation_services has no rate_currency column: tenant currency.
-        const priced = price(s.cost_per_unit, s.optional_price_override)
+        const priced = price(markupTypeOfService(s.service_category), s.cost_per_unit, s.optional_price_override)
         const variation = variationById.get(s.variation_id)
         packageItems.push({
           source_kind: 'package_option',
@@ -139,7 +144,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   for (const a of addons ?? []) {
     if (a.is_active === false) continue
     const { cost, basis } = entranceFeeBasis(a)
-    const priced = price(cost, null, a)
+    const priced = price('tickets', cost, null, a)
     addonItems.push({
       source_kind: 'entrance_fee',
       source_id: String(a.id),
@@ -168,7 +173,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   for (const c of catalogue ?? []) {
     // Same rule as a package option: a selling price the operator set IS the
     // price (off-margin); blank means cost plus the tenant's margin.
-    const priced = price(c.supplier_cost, c.selling_price)
+    const priced = price('other', c.supplier_cost, c.selling_price)
     catalogueItems.push({
       source_kind: 'catalogue_extra',
       source_id: String(c.id),

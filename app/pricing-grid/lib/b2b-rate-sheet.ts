@@ -16,7 +16,8 @@
 // when it has one), so the sheet and the quote's selling price agree.
 
 import type { GridConfig, GridDay } from '../types'
-import { calculatePaxRange, type TransportTierIndex } from './calculator'
+import { calculatePaxRange, sheetCostByType, type TransportTierIndex } from './calculator'
+import { markupAdjustment, type MarkupRules } from '@/lib/pricing/markup'
 
 /** The group sizes a B2B sheet prices — the same as every other B2B quote. */
 export const B2B_SHEET_PAX = [2, 4, 6, 8, 10, 12, 15, 20, 25, 30]
@@ -28,6 +29,8 @@ export interface SheetCost {
   pax: number
   /** The whole group's cost at this size, before margin. */
   totalCost: number
+  /** What types with a markup of their own add to the price at this size. */
+  markupAdjustment?: number
 }
 
 /** The grid's cost at each sheet size, and at the trip's own group size. */
@@ -36,19 +39,30 @@ export function gridSheetCosts(
   config: GridConfig,
   tierIndex: TransportTierIndex,
   throughout?: { groupExtraEur: number },
+  /** The quote's markups when it is priced by type of service. */
+  markup?: MarkupRules | null,
 ): SheetCost[] {
   const sizes = [...new Set([...B2B_SHEET_PAX, Math.max(1, Math.floor(config.pax) || 1)])].sort((a, b) => a - b)
-  const sheet = calculatePaxRange(days, { ...config, marginPercent: 0 }, tierIndex, {
-    paxFrom: sizes[0],
-    paxTo: sizes[sizes.length - 1],
-    // The throughout guide's bed / meals / seats, and his seat in every vehicle.
+  // The throughout guide's bed / meals / seats, and his seat in every vehicle.
+  const guide = {
     throughoutGroupExtraEur: throughout?.groupExtraEur ?? 0,
     throughoutExtraSeats: config.guideMode === 'throughout' ? 1 : 0,
+  }
+  const sheet = calculatePaxRange(days, { ...config, marginPercent: 0, markupByType: undefined }, tierIndex, {
+    paxFrom: sizes[0],
+    paxTo: sizes[sizes.length - 1],
+    ...guide,
   })
   const wanted = new Set(sizes)
   return sheet.paxPricing
     .filter(row => wanted.has(row.numPax))
-    .map(row => ({ pax: row.numPax, totalCost: row.withoutLeader.totalCost }))
+    .map(row => ({
+      pax: row.numPax,
+      totalCost: row.withoutLeader.totalCost,
+      ...(markup
+        ? { markupAdjustment: markupAdjustment(sheetCostByType(days, config, row.numPax, tierIndex, guide), markup.general, markup.byType) }
+        : {}),
+    }))
 }
 
 /** A sheet sent by a client, checked: whole positive sizes, real costs, no repeats. */
@@ -70,7 +84,8 @@ export function cleanSheetCosts(raw: unknown): SheetCost[] | null {
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 /**
- * The quote's pricing_table, keyed by group size, at `marginPercent`. The
+ * The quote's pricing_table, keyed by group size, at `marginPercent` (the
+ * general one, when types have their own). The
  * quote's own group size shows the quote's selling price exactly, so the
  * sheet and the quote never disagree by a cent.
  */
@@ -80,8 +95,8 @@ export function keyedPricingTable(
   own: { pax: number; sellingPrice: number; pricePerPerson: number },
 ): Record<string, { pp: number; total: number }> {
   const table: Record<string, { pp: number; total: number }> = {}
-  for (const { pax, totalCost } of costs) {
-    const total = round2(totalCost * (1 + marginPercent / 100))
+  for (const { pax, totalCost, markupAdjustment: ownMarkups = 0 } of costs) {
+    const total = round2(totalCost * (1 + marginPercent / 100) + ownMarkups)
     table[String(pax)] = { pp: round2(total / pax), total }
   }
   table[String(own.pax)] = { pp: own.pricePerPerson, total: own.sellingPrice }

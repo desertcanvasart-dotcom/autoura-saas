@@ -74,6 +74,7 @@ import { tipLinesForTour, tipTotals, type TippingRow, type DayOccasions, type Ti
 import { chooseEntranceFee, ambiguousFeeMessage } from '@/lib/pricing/entrance-fee-match'
 // The shared multi-pax rate-sheet primitive — the ONE engine both the pricing
 // grid and this service feed. See lib/pricing/pax-range.ts and STEP 10 below.
+import { markupAdjustment, type MarkupByType, type MarkupType } from '@/lib/pricing/markup'
 import { priceAcrossPax } from '@/lib/pricing/pax-range'
 import { ANY_ZONE, isNonDefaultZone, zoneLabel, type CityZone } from '@/lib/rates/city-zones'
 import { chooseCardForSights, chooseNamedCard, pickupZoneFor } from '@/lib/pricing/transport-zone'
@@ -307,6 +308,9 @@ export interface DayPricingParams {
   language?: string
   travelDate?: string
   marginPercent?: number
+  /** Types of service with a markup of their own (lib/pricing/markup); the
+   *  rest, and every type when absent, sell at marginPercent. */
+  markupByType?: MarkupByType | null
   // ---- Guide grades + the throughout guide (B-item 1) ----
   /** A key from the agency's Guide grades vocabulary. Absent = its first
    *  active grade, which keeps the historical roster fallback; any other
@@ -3032,6 +3036,7 @@ export async function calculateDayBasedPricing(
     language = 'English',
     travelDate,
     marginPercent = 25,
+    markupByType,
     guideGrade: askedGrade,
     guideMode = 'spot',
     requestedPax,
@@ -3671,6 +3676,8 @@ export async function calculateDayBasedPricing(
   // discounts apply to them (the sibling's documented simplification).
   const ticketLegs = collectTicketLegs(itinerary)
   let ticketFaresPerPax = 0
+  // The flights' share of it: flights and trains may be marked up differently.
+  let flightFaresPerPax = 0
   let ticketGuideSeatCost = 0
   const ticketGuideLines: PricedService[] = []
   if (ticketLegs.length > 0) {
@@ -3797,7 +3804,10 @@ export async function calculateDayBasedPricing(
         const farePerPax = base + tax
         // Land-only with a throughout guide: the row was read for the guide's
         // seat below; the travellers' fare stays out of the price.
-        if (!flightsNotIncluded) ticketFaresPerPax += farePerPax
+        if (!flightsNotIncluded) {
+          ticketFaresPerPax += farePerPax
+          flightFaresPerPax += farePerPax
+        }
         services.push({
           id: `day${leg.dayNumber}-flight-${r.id}`,
           dayNumber: leg.dayNumber,
@@ -3968,6 +3978,10 @@ export async function calculateDayBasedPricing(
   // ============================================
 
   let fixedCosts = 0
+  // The guide's and the activities' share of it, for markup by type. What is
+  // left is tips and airport / hotel assistance.
+  let guideFixed = 0
+  let activitiesFixed = 0
   // Airport / hotel assistance priced per person (migration 393) scales with
   // the group; per-unit rates are sized at the requested pax.
   let staffPerPax = 0
@@ -3976,6 +3990,7 @@ export async function calculateDayBasedPricing(
   // The throughout guide's beds (STEP 5) and ticket seats (B-item 2) are
   // fixed costs too.
   fixedCosts += guideBedCosts + ticketGuideSeatCost
+  guideFixed += guideBedCosts + ticketGuideSeatCost
   services.push(...guideBedLines, ...ticketGuideLines)
 
   // ----- TIPPING — every row whose occasion happens (lib/pricing/tipping.ts) -----
@@ -4028,6 +4043,7 @@ export async function calculateDayBasedPricing(
         : 'Throughout Guide — Meet & Assist'
       if (dayRate && dayRate.source === 'db') {
         fixedCosts += dayRate.dailyRate
+        guideFixed += dayRate.dailyRate
         services.push({
           id: `day${day.day}-guide`,
           dayNumber: day.day,
@@ -4060,6 +4076,7 @@ export async function calculateDayBasedPricing(
     } else if (hasSightseeing) {
       if (guideRate && guideRate.source === 'db') {
         fixedCosts += guideRate.dailyRate
+        guideFixed += guideRate.dailyRate
         services.push({
           id: `day${day.day}-guide`,
           dayNumber: day.day,
@@ -4559,7 +4576,10 @@ export async function calculateDayBasedPricing(
       if (basis === 'per_unit' || basis === 'tiered') {
         groupSizedActivities.push(pax => priceDayActivity(row, pax, isEurPassport, activityRunSym)?.lineTotal ?? 0)
       } else if (line.isPerPax) activitiesPerPax += line.unitCost
-      else fixedCosts += line.lineTotal
+      else {
+        fixedCosts += line.lineTotal
+        activitiesFixed += line.lineTotal
+      }
       services.push({
         id: `activity-${day.day}-${id}`, dayNumber: day.day, serviceType: 'activity',
         serviceName: row.activity_name, quantity: 1, quantityMode: line.quantityMode,
@@ -4646,6 +4666,7 @@ export async function calculateDayBasedPricing(
         const rate = mealRates.rates[meal]
         if (rate == null) continue // its hole is already recorded above
         fixedCosts += rate
+        guideFixed += rate
         services.push({
           id: `day${day.day}-guide-${meal}`,
           dayNumber: day.day,
@@ -5056,6 +5077,23 @@ export async function calculateDayBasedPricing(
     return transportCost
   }
 
+  // The whole group's cost by type at one size: the same parts as the total
+  // below, sorted. The tour leader is one more person, in a single room, and
+  // leaves no tips.
+  const costByTypeAt = (pax: number, transport: number, groupSized: number, leader: boolean): Partial<Record<MarkupType, number>> => {
+    const people = leader ? pax + 1 : pax
+    return {
+      stay: accommodationPPD * people + (leader ? singleSupplement : 0),
+      transport: transport + (ticketFaresPerPax - flightFaresPerPax) * people,
+      guide: guideFixed,
+      tickets: entranceFeesPerPax * people,
+      activities: activitiesFixed + groupSized + (activitiesPerPax + landPackagesPerPax) * people,
+      meals: externalMealsPerPax * people,
+      flights: flightFaresPerPax * people,
+      other: fixedCosts - guideFixed - activitiesFixed + (waterPerPax + staffPerPax) * people + tipsPerPax * pax,
+    }
+  }
+
   const paxPricing: PaxPricingResult[] = priceAcrossPax({
     groupFixed: fixedCosts,
     perPerson: perPaxCosts,
@@ -5065,6 +5103,10 @@ export async function calculateDayBasedPricing(
     // the two roles stack, as the operator's model says they can.
     transportAt: throughoutGuide ? (pax: number) => transportAtPax(pax + 1) : transportAtPax,
     groupSizedAt: (pax: number) => groupSizedActivities.reduce((sum, at) => sum + at(pax), 0),
+    markupAdjustmentAt: markupByType
+      ? ({ pax, transport, groupSized, leader }) =>
+          markupAdjustment(costByTypeAt(pax, transport, groupSized, leader), marginPercent, markupByType)
+      : undefined,
     // Tour leader: single room (PPD + single supplement) + their own per-pax costs
     // The tour leader pays CUSTOMER fare on tickets (B-item 2).
     tourLeaderCost: accommodationPPD + singleSupplement + entranceFeesPerPax + externalMealsPerPax + waterPerPax + ticketFaresPerPax + activitiesPerPax + staffPerPax + landPackagesPerPax,
@@ -5242,6 +5284,8 @@ export interface PricingParams {
   language?: string
   travelDate?: string
   marginPercent?: number
+  /** See DayPricingParams.markupByType. */
+  markupByType?: MarkupByType | null
   tourLeaderIncluded?: boolean
   /** Guide grade/mode (B-item 1) — see DayPricingParams. */
   guideGrade?: GuideGrade
@@ -5265,6 +5309,7 @@ export interface PricingResult {
   optionalTotal: number
   totalCost: number
   tourLeaderCost: number
+  /** The general markup it was asked for, also when types have their own. */
   marginPercent: number
   marginAmount: number
   /** Cost + margin, BEFORE the operator's seasonal premium. Kept so a quote
@@ -5341,6 +5386,7 @@ export async function calculateAutoPricing(params: PricingParams): Promise<Prici
     language,
     travelDate: params.travelDate,
     marginPercent,
+    markupByType: params.markupByType,
     guideGrade: params.guideGrade,
     guideMode: params.guideMode,
     // The throughout guide's meal rule prices at the requested party size.

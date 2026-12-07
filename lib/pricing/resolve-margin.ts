@@ -30,6 +30,7 @@
 // ============================================================================
 
 import { DEFAULT_MARGIN_PERCENT } from '@/lib/ai/parsing-utils'
+import { cleanMarkupByType, type MarkupByType } from '@/lib/pricing/markup'
 
 export type MarginSource = 'explicit' | 'partner' | 'user' | 'tenant' | 'constant'
 
@@ -74,4 +75,26 @@ export function resolveMarginPercent(inputs: MarginInputs): MarginResolution {
   if (tenant !== null) return { marginPercent: tenant, source: 'tenant' }
 
   return { marginPercent: DEFAULT_MARGIN_PERCENT, source: 'constant' }
+}
+
+/**
+ * The general markup together with the types that have their own
+ * (docs/plans/PARTNER-PRICING.md, stage C's order):
+ *   - types typed on the quote always count;
+ *   - the company's types count only when its general markup is the one in
+ *     use. A percentage typed on the quote, or agreed with the partner, is for
+ *     everything.
+ */
+export function resolveMarkup(inputs: Omit<MarginInputs, 'userDefault'> & {
+  /** Types typed on this quote. */
+  explicitByType?: unknown
+  /** tenants.markup_by_type */
+  tenantByType?: unknown
+}): MarginResolution & { byType: MarkupByType | null } {
+  const general = resolveMarginPercent(inputs)
+  const companyRate = general.source === 'tenant' || general.source === 'constant'
+  return {
+    ...general,
+    byType: cleanMarkupByType(inputs.explicitByType) ?? (companyRate ? cleanMarkupByType(inputs.tenantByType) : null),
+  }
 }

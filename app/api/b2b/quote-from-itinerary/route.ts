@@ -14,7 +14,8 @@ import { loadGridRates } from '@/lib/pricing/grid-rates'
 import { repriceGridDays } from '@/lib/pricing/grid-reprice'
 import { partnerInTenant } from '@/lib/quotes/partner-in-tenant'
 import { roleDenied } from '@/lib/api-role-gate'
-import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
+import { resolveMarkup } from '@/lib/pricing/resolve-margin'
+import { markupAdjustment, overallMarkup, type MarkupRules } from '@/lib/pricing/markup'
 
 // POST /api/b2b/quote-from-itinerary
 // Creates a B2B quote from an itinerary. Lines the pricing grid already
@@ -71,12 +72,18 @@ export async function POST(request: NextRequest) {
     // puts the partner's default in the grid, and a margin changed after that
     // is a decision — the server used to overwrite it with the default. With
     // none sent, the partner's default (0% is a margin), else the company's.
-    const { data: company } = await supabase.from('tenants').select('default_margin_percent').eq('id', tenant_id).maybeSingle()
-    const effectiveMargin = resolveMarginPercent({
+    const { data: company, error: companyError } = await supabase.from('tenants').select('default_margin_percent, markup_by_type').eq('id', tenant_id).maybeSingle()
+    if (companyError) throw new Error(`reading the company's markup: ${companyError.message}`)
+    // The grid's types of service with a markup of their own come in its config.
+    const markup = resolveMarkup({
       explicit: body.margin_percent,
+      explicitByType: body.markup_by_type ?? grid?.config?.markupByType,
       partnerDefault: partnerCheck.partner?.default_margin_percent,
       tenantDefault: company?.default_margin_percent,
-    }).marginPercent
+      tenantByType: company?.markup_by_type,
+    })
+    const effectiveMargin = markup.marginPercent
+    const markupRules: MarkupRules | null = markup.byType ? { general: effectiveMargin, byType: markup.byType } : null
 
     const tier = itinerary.tier || 'standard'
     const numPax = (itinerary.num_adults || 2) + (itinerary.num_children || 0)
@@ -99,6 +106,7 @@ export async function POST(request: NextRequest) {
       sheetCosts = gridSheetCosts(
         pricedDays, gridConfig, buildTransportTierIndex((gridRates.route ?? []) as RateOption[]),
         { groupExtraEur: throughout.totalEur },
+        markupRules,
       )
     }
 
@@ -136,8 +144,10 @@ export async function POST(request: NextRequest) {
 
     // 7. Final pricing
     const totalCost = Math.round(subtotalCost * 100) / 100
-    const marginAmount = Math.round(totalCost * (effectiveMargin / 100) * 100) / 100
+    const marginAmount = Math.round((totalCost * (effectiveMargin / 100) + markupAdjustment(repriced.costByType, effectiveMargin, markup.byType)) * 100) / 100
     const sellingPrice = Math.round((totalCost + marginAmount) * 100) / 100
+    // What the record calls its margin: the overall markup on cost.
+    const recordMargin = markupRules ? overallMarkup(totalCost, sellingPrice, effectiveMargin) : effectiveMargin
     const pricePerPerson = Math.round((sellingPrice / Math.max(numPax, 1)) * 100) / 100
 
     // 8. Create B2B quote (use b2b_quotes table)
@@ -163,7 +173,8 @@ export async function POST(request: NextRequest) {
         is_eur_passport,
         services_snapshot: servicesSnapshot as unknown as Json,
         total_cost: totalCost,
-        margin_percent: effectiveMargin,
+        margin_percent: recordMargin,
+        markup_rules: markupRules as unknown as Json,
         margin_amount: marginAmount,
         selling_price: sellingPrice,
         price_per_person: pricePerPerson,
@@ -227,7 +238,7 @@ export async function POST(request: NextRequest) {
           created_by: authResult.user!.id,
           quote_number: quoteNum || `B2B-${Date.now()}`,
           status: 'draft',
-          internal_notes: `Created from itinerary ${itinerary.itinerary_code} | Season: ${season} | Margin: ${effectiveMargin}%`,
+          internal_notes: `Created from itinerary ${itinerary.itinerary_code} | Season: ${season} | Margin: ${recordMargin}%`,
         })
         .select('id, quote_number').single()
       quote = res.data
@@ -243,7 +254,7 @@ export async function POST(request: NextRequest) {
       data: {
         id: quote.id, quote_number: quote.quote_number, itinerary_id,
         itinerary_code: itinerary.itinerary_code, trip_name: itinerary.trip_name,
-        total_cost: totalCost, margin_percent: effectiveMargin, margin_amount: marginAmount,
+        total_cost: totalCost, margin_percent: recordMargin, margin_amount: marginAmount,
         selling_price: sellingPrice, price_per_person: pricePerPerson,
         tour_leader_cost: tourLeaderCost, single_supplement: singleSupplement,
         currency: itinerary.currency || 'EUR', num_pax: numPax, season,
