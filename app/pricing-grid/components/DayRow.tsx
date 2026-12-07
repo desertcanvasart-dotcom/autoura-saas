@@ -6,6 +6,9 @@ import type { GridDay, GridConfig, AllRates, SlotValue, DayCalc, SelectedItem, D
 import { GROUP_SLOTS, PP_SLOTS, DAY_TYPES, DAY_TYPE_LABELS, DEFAULT_DAY_TYPE, DAY_TYPE_DEFAULTS } from '../types'
 import { calculateDay, convertAmount } from '../lib/calculator'
 import SlotRow from './SlotRow'
+import ChildSlotPrices from './ChildSlotPrices'
+import { gridPartyText } from '../lib/children'
+import { childParty } from '@/lib/pricing/child-price'
 import CitySelect from '@/components/CitySelect'
 import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
@@ -71,6 +74,9 @@ const NILE_STOPS = new Set(['luxor', 'esna', 'edfu', 'kom ombo', 'aswan'])
 
 export default function DayRow({ day, allDays, config, rates, onToggleExpand, onUpdateSlot, onUpdateDay, onRemoveDay, onApplyToAllDays, blocks, onApplyBlock, blockNote, onDismissBlockNote, onSaveAsBlock, onRewriteDescription, rewriting, writtenFrom, drive }: DayRowProps) {
   const calc: DayCalc = calculateDay(day, config)
+  // Children with prices of their own: "per person" is then the adult's.
+  const party = childParty(config)
+  const each = party ? '/adult' : '/pp'
   const cv = (n: number) => convertAmount(n, config.exchangeRate)
   // The app's own symbols for all 12 currencies (it knew three).
   const sym = getCurrencySymbol(config.currency)
@@ -343,6 +349,7 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
         ? () => onApplyToAllDays(def.slotId, getSlotValue(def.slotId))
         : undefined}
     />
+    {party && <ChildSlotPrices slot={getSlotValue(def.slotId)} label={def.label} config={config} party={party} onChange={(val) => onUpdateSlot(def.slotId, val)} />}
     {def.slotId === 'entrance_fees' && cruiseCoversSites && (
       <p className="px-3 pb-2 text-xs text-amber-700">
         {cruisePick?.name} includes sightseeing: its entrance fees are in the cruise price. Add a site here only if the cruise doesn&apos;t cover it.
@@ -427,7 +434,7 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
         {/* Price */}
         <div className="text-right shrink-0 mr-2">
           <div className={`text-sm font-bold ${calc.dailyPerPerson > 0 ? 'text-gray-900' : 'text-gray-300'}`}>
-            {sym}{cv(calc.dailyPerPerson).toFixed(2)}/pp
+            {sym}{cv(calc.dailyPerPerson).toFixed(2)}{each}
           </div>
           <div className="text-xs text-gray-400">
             {sym}{cv(calc.dailyTotal).toFixed(2)} total
@@ -655,7 +662,7 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
             <div className="px-4 py-1.5 bg-primary-50/70 border-b border-primary-100/50 flex items-center justify-between">
               <span className="text-xs font-bold text-primary-700 uppercase tracking-wider">Per-Person Services</span>
               <span className="text-xs text-primary-600 font-medium">
-                <strong>{sym}{cv(calc.perPersonTotal).toFixed(2)}/pp</strong>
+                <strong>{sym}{cv(calc.perPersonTotal).toFixed(2)}{each}</strong>
               </span>
             </div>
             {PP_SLOTS.filter(shown).map(def => renderSlot(def))}
@@ -695,8 +702,8 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
           <div className="px-4 py-2.5 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
             <span className="text-xs font-bold text-gray-600 uppercase tracking-wider">Day {day.dayNumber} Total</span>
             <div className="text-right flex items-center gap-4">
-              <span className="text-xs text-gray-400">× {config.pax} pax = {sym}{cv(calc.dailyTotal).toFixed(2)}</span>
-              <span className="text-sm font-bold text-gray-900">{sym}{cv(calc.dailyPerPerson).toFixed(2)}/pp</span>
+              <span className="text-xs text-gray-400">{party ? `${gridPartyText(config)}:` : `× ${config.pax} pax =`} {sym}{cv(calc.dailyTotal).toFixed(2)}</span>
+              <span className="text-sm font-bold text-gray-900">{sym}{cv(calc.dailyPerPerson).toFixed(2)}{each}</span>
             </div>
           </div>
         </div>

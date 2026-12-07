@@ -4,6 +4,7 @@ import { Save, ExternalLink, Loader2, AlertTriangle } from 'lucide-react'
 import type { GridTotals, GridConfig } from '../types'
 import { convertAmount, shownMarkup } from '../lib/calculator'
 import { getCurrencySymbol } from '@/lib/currency'
+import { gridPartyText, gridPriceRows } from '../lib/children'
 
 interface GridSummaryProps {
   totals: GridTotals
@@ -12,6 +13,8 @@ interface GridSummaryProps {
   /** Throughout mode: nights whose chosen property has NO guide rate —
    *  shown amber above the summary, never a silent zero bed (B-item 3). */
   unpricedGuideBedDays?: number[]
+  /** What to check about the children (lib/children). */
+  childNotes?: string[]
   onSave?: () => void
   isSaving?: boolean
   savedItineraryId?: string | null
@@ -23,8 +26,10 @@ interface GridSummaryProps {
   savedSellingTotal?: number | null
 }
 
-export default function GridSummary({ totals, config, dayCount, unpricedGuideBedDays = [], onSave, isSaving, savedItineraryId, savedItineraryCode, savedQuoteId, savedQuoteNumber, saveMessage, savedSellingTotal = null }: GridSummaryProps) {
-  const { pax, currency } = config
+export default function GridSummary({ totals, config, dayCount, unpricedGuideBedDays = [], childNotes = [], onSave, isSaving, savedItineraryId, savedItineraryCode, savedQuoteId, savedQuoteNumber, saveMessage, savedSellingTotal = null }: GridSummaryProps) {
+  const { currency } = config
+  // With child prices: the adult's, each child's, the total.
+  const priceRows = gridPriceRows(totals, config)
   const sym = getCurrencySymbol(currency)
   const fmt = (n: number) => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const cv = (n: number) => convertAmount(n, config.exchangeRate)
@@ -72,10 +77,18 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
         </div>
       )}
 
+      {childNotes.length > 0 && (
+        <div role="status" className="px-4 py-1.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-800 space-y-0.5">
+          {childNotes.map(n => (
+            <p key={n}><AlertTriangle className="inline w-3.5 h-3.5 -mt-0.5 mr-1 text-amber-600" />{n}</p>
+          ))}
+        </div>
+      )}
+
       <div className="px-4 py-2.5 flex flex-wrap items-center gap-x-6 gap-y-2">
         {/* Numbers */}
         <div className="flex flex-wrap items-end gap-x-5 gap-y-1">
-          <SummaryCell label="Cost / person" value={cv(totals.costPerPerson)} symbol={sym} />
+          <SummaryCell label={priceRows ? 'Cost / adult' : 'Cost / person'} value={cv(totals.costPerPerson)} symbol={sym} />
           <SummaryCell label="Total cost" value={cv(totals.totalCost)} symbol={sym} />
           <SummaryCell
             label={`Markup (${shownMarkup(totals, config)}%)`}
@@ -83,7 +96,9 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
             symbol={sym}
             color={totals.marginAmount > 0 ? 'text-amber-600' : 'text-red-500'}
           />
-          <SummaryCell label="Selling / person" value={cv(totals.sellingPricePerPerson)} symbol={sym} color="text-green-600" />
+          {priceRows
+            ? priceRows.map((r, i) => <SummaryCell key={i} label={r.label} value={cv(r.price)} symbol={sym} color="text-green-600" />)
+            : <SummaryCell label="Selling / person" value={cv(totals.sellingPricePerPerson)} symbol={sym} color="text-green-600" />}
           <SummaryCell label="Selling total" value={cv(totals.sellingPriceTotal)} symbol={sym} color="text-green-700" strong />
         </div>
 
@@ -128,7 +143,7 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
       {/* Context + what the last save did */}
       <div className="px-4 py-1 bg-gray-50 border-t border-gray-100 flex flex-wrap items-center gap-x-3 text-xs text-gray-500">
         <span>
-          {dayCount} days {'\u00B7'} {pax} pax {'\u00B7'} {config.passport === 'eu' ? 'EU' : 'Non-EU'} {'\u00B7'} {config.tier} {'\u00B7'} {config.clientType.toUpperCase()}
+          {dayCount} days {'\u00B7'} {gridPartyText(config)} {'\u00B7'} {config.passport === 'eu' ? 'EU' : 'Non-EU'} {'\u00B7'} {config.tier} {'\u00B7'} {config.clientType.toUpperCase()}
           {savedItineraryCode && <span className="ml-1 font-medium text-green-700">{'\u00B7'} {savedItineraryCode}</span>}
         </span>
         {priceChanged && !isSaving && (

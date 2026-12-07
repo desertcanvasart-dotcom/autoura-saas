@@ -17,6 +17,15 @@ import type { MarkupType } from '@/lib/pricing/markup'
 export const CHILD_TYPES = ['stay', 'meals', 'tickets', 'activities', 'flights', 'other'] as const
 export type ChildType = (typeof CHILD_TYPES)[number]
 
+export const CHILD_TYPE_LABELS: Record<ChildType, string> = {
+  stay: 'Hotels and cruises',
+  meals: 'Meals',
+  tickets: 'Entrance tickets',
+  activities: 'Activities and boat rides',
+  flights: 'Flights',
+  other: 'Everything else per person',
+}
+
 /** Percent of the adult price. A type left out pays 100%. */
 export type ChildShares = Partial<Record<ChildType, number>>
 
@@ -89,6 +98,39 @@ export function cleanChildRules(raw: unknown): ChildRules | null {
   if (!Number.isInteger(youngUnder) || !Number.isInteger(adultFrom)) return null
   if (youngUnder < 0 || adultFrom < youngUnder || adultFrom > CHILD_AGE_MAX + 1) return null
   return { youngUnder, adultFrom, young, child }
+}
+
+/** What is wrong with rules typed in Settings, or null. Null rules = the defaults. */
+export function childRulesError(raw: unknown): string | null {
+  if (raw === null) return null
+  const rules = cleanChildRules(raw)
+  if (!rules) return `Check the ages: whole years up to ${CHILD_AGE_MAX + 1}, and the adult price starts after the small children`
+  for (const group of ['young', 'child'] as const) {
+    for (const [type, share] of Object.entries((raw as ChildRules)[group])) {
+      if (!(CHILD_TYPES as readonly string[]).includes(type)) return 'Unknown type of service in the child prices'
+      if (typeof share !== 'number' || !(share >= 0 && share <= 100)) {
+        return `${CHILD_TYPE_LABELS[type as ChildType]}: a child pays between 0 and 100% of the adult price`
+      }
+    }
+  }
+  return null
+}
+
+/** The same rules with one share set, or left out (null). */
+export function withChildShare(rules: ChildRules, group: 'young' | 'child', type: ChildType, share: number | null): ChildRules {
+  const shares = { ...rules[group] }
+  if (share === null) delete shares[type]
+  else shares[type] = share
+  return { ...rules, [group]: shares }
+}
+
+/** Whether two sets of rules price every child the same. Null = the defaults. */
+export function sameChildRules(a: ChildRules | null | undefined, b: ChildRules | null | undefined): boolean {
+  const key = (r: ChildRules) => JSON.stringify([
+    r.youngUnder, r.adultFrom,
+    ...CHILD_TYPES.flatMap(t => [r.young[t] ?? 100, r.child[t] ?? (t === 'tickets' ? 'own' : 100)]),
+  ])
+  return key(a ?? DEFAULT_CHILD_RULES) === key(b ?? DEFAULT_CHILD_RULES)
 }
 
 const paysAsAdult = (age: ChildAge, rules: ChildRules) => age === null || age >= rules.adultFrom

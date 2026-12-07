@@ -14,6 +14,7 @@
 //
 // Pure: the route and the tests share it.
 
+import { CHILD_AGE_MAX, cleanChildAges, type ChildAge } from '@/lib/pricing/child-price'
 import type { PackageType } from '@/lib/package-types'
 
 /** The title of the tour as the website sent it, from the request's client note. */
@@ -25,6 +26,28 @@ export function tourTitleFromNote(note: string | null | undefined, reference: st
   // "Tour: <title> (<url>)" — the url is the website's page, not the name.
   const title = line.slice('Tour: '.length).replace(/\s*\(https?:\/\/[^)]*\)\s*$/, '').trim()
   return title || null
+}
+
+/** The children's ages as the visitor wrote them, from the same note ("Travellers: 2 adults, 2 children (ages 7 and 1)"). */
+export function childAgesFromNote(note: string | null | undefined, reference: string | null | undefined): string | null {
+  if (!note || !reference || !note.startsWith(`[Website enquiry ${reference}]`)) return null
+  const line = note.split('\n').find(l => l.startsWith('Travellers: '))
+  return line?.match(/\(ages (.+)\)\s*$/)?.[1].trim() || null
+}
+
+/**
+ * One age per child from the visitor's own words: "7", "7 and 1", "8 months, 4".
+ * What cannot be read stays unknown, which pays the adult price and is shown to
+ * staff. More numbers than children ("5-7" for one child): none is used.
+ */
+export function readChildAges(text: string | null | undefined, children: number): ChildAge[] {
+  const unknown: ChildAge[] = Array.from({ length: Math.max(0, children) }, () => null)
+  const found = [...String(text ?? '').matchAll(/(\d+(?:[.,]\d+)?)\s*(m(?:o|os|onths?|eses|ois)?\b|w(?:eeks?)?\b)?/gi)]
+    // "7,1" is two ages, "1.5" is one.
+    .flatMap(m => (m[1].includes(',') ? m[1].split(',') : [m[1]]).map(n => ({ n: Number(n), unit: (m[2] ?? '').toLowerCase()[0] })))
+    .map(({ n, unit }) => Math.floor(unit === 'm' ? n / 12 : unit === 'w' ? n / 52 : n))
+  if (found.length > unknown.length) return unknown
+  return unknown.map((_, i) => (i < found.length && found[i] <= CHILD_AGE_MAX ? found[i] : null))
 }
 
 /** Same tour name, whatever the case, spacing or punctuation. */
@@ -71,7 +94,10 @@ export interface QuoteStart {
   clientId: string | null
   /** YYYY-MM-DD, or null: a month or no date was given. */
   startDate: string | null
+  /** Everyone, children included. */
   pax: number | null
+  /** The children among them; null = age not given. */
+  childAges: ChildAge[]
   /** The tour title the request named, matched or not. */
   tourTitle: string | null
   tour: { id: string; code: string | null; name: string; draft: boolean } | null
@@ -97,7 +123,7 @@ export function tourDays(itinerary: unknown): QuoteStartDay[] {
 }
 
 /** What the grid opens with, for one request and the tour it names. */
-export function quoteStart(e: EnquiryRow, tourTitle: string | null, tour: TourRow | null): QuoteStart {
+export function quoteStart(e: EnquiryRow, tourTitle: string | null, tour: TourRow | null, childAges: string | null = null): QuoteStart {
   const from = e.dates?.from
   const pax = (e.adults ?? 0) + (e.children ?? 0) || e.travellers || null
   return {
@@ -106,6 +132,7 @@ export function quoteStart(e: EnquiryRow, tourTitle: string | null, tour: TourRo
     clientId: e.client_id,
     startDate: from && ISO_DATE.test(from) ? from : null,
     pax: pax && pax > 0 ? pax : null,
+    childAges: cleanChildAges(readChildAges(childAges, e.children ?? 0), pax ?? 0),
     tourTitle: tourTitle ?? tour?.template_name ?? null,
     tour: tour ? { id: tour.id, code: tour.template_code, name: tour.template_name || tour.template_code || 'Tour', draft: tour.is_active === false } : null,
     packageType: tour?.tour_type === 'day_tour' ? 'day-trips' : null,

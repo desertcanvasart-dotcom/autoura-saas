@@ -4,11 +4,15 @@ import { useState, useEffect } from 'react'
 import type { GridConfig, GridTotals, ClientType, PassportType } from '../types'
 import { VocabSelect } from '@/components/vocabulary'
 import { convertAmount, shownMarkup } from '../lib/calculator'
+import { childName, gridPriceRows, MAX_TRAVELLERS, removeChild, setTravellers } from '../lib/children'
+import { CHILD_AGE_MAX, cleanChildAges } from '@/lib/pricing/child-price'
+import { X } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
 
 interface GridHeaderProps {
   config: GridConfig
-  onChange: (config: GridConfig) => void
+  /** `removedChild`: the place of the child just removed, so what was typed for the others stays theirs. */
+  onChange: (config: GridConfig, removedChild?: number) => void
   totals?: GridTotals
   /** The languages the agency has guides in, for the trip's guide language. */
   guideLanguages?: string[]
@@ -40,6 +44,8 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
   const canB2b = isAdmin || isManager
   const update = (partial: Partial<GridConfig>) => onChange({ ...config, ...partial })
   const sym = getCurrencySymbol(config.currency)
+  const ages = cleanChildAges(config.childAges, config.pax)
+  const priceRows = totals ? gridPriceRows(totals, config) : null
   const fmt = (n: number) => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const cv = (n: number) => convertAmount(n, config.exchangeRate)
 
@@ -102,18 +108,50 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
 
           <div className="w-px h-5 bg-gray-200" />
 
-          {/* Pax */}
+          {/* Travellers: the children are part of config.pax (lib/children) */}
           <div className="flex items-center gap-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Pax</label>
+            <label htmlFor="grid-adults" className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Adults</label>
             <input
+              id="grid-adults"
               type="number"
               min={1}
-              max={50}
-              value={config.pax}
-              onChange={(e) => update({ pax: Math.max(1, parseInt(e.target.value) || 1) })}
+              max={MAX_TRAVELLERS}
+              value={config.pax - ages.length}
+              onChange={(e) => update(setTravellers(config, { adults: parseInt(e.target.value) || 1 }))}
               style={{ width: '4rem', padding: '0.25rem 0.5rem' }}
               className="!w-16 h-8 !p-1 text-sm border !border-gray-300 rounded-lg text-center font-bold !text-gray-900 bg-white focus:ring-2 focus:ring-blue-200 focus:border-blue-300"
             />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label htmlFor="grid-children" className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Children</label>
+            <select
+              id="grid-children"
+              value={ages.length}
+              onChange={(e) => update(setTravellers(config, { children: Number(e.target.value) }))}
+              className="h-8 !py-0 px-1.5 text-sm font-bold text-gray-900 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-200"
+            >
+              {Array.from({ length: Math.max(10, ages.length) + 1 }, (_, n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+            {ages.map((age, i) => (
+              <span key={i} className={`inline-flex items-center h-8 rounded-lg border bg-white ${age === null ? 'border-amber-400' : 'border-gray-300'}`}>
+                <select
+                  aria-label={`Age of child ${i + 1}`}
+                  title="Age on the first day of the trip"
+                  value={age ?? ''}
+                  onChange={(e) => update({ childAges: ages.map((a, j) => (j === i ? (e.target.value === '' ? null : Number(e.target.value)) : a)) })}
+                  className={`h-full !py-0 pl-1.5 text-sm bg-transparent border-0 rounded-lg focus:ring-2 focus:ring-blue-200 ${age === null ? 'text-amber-700' : 'text-gray-900'}`}
+                >
+                  <option value="">Age?</option>
+                  {Array.from({ length: CHILD_AGE_MAX + 1 }, (_, n) => <option key={n} value={n}>{n === 0 ? 'Under 1' : `Age ${n}`}</option>)}
+                </select>
+                <button type="button" aria-label={`Remove ${childName(ages, i)}`} title="Remove this child"
+                  onClick={() => onChange({ ...config, ...removeChild(config, i) }, i)}
+                  className="h-full px-1.5 text-gray-400 hover:text-red-600">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </span>
+            ))}
           </div>
 
           {/* Start Date */}
@@ -262,7 +300,8 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
 
       {/* Row 2: Live Pricing Summary (always visible when data exists) */}
       {totals && totals.totalCost > 0 ? (
-        <div className="border-t border-green-200 bg-gradient-to-r from-green-50/60 to-white">
+        // Not on a phone, where five amounts do not fit: the bottom bar has them.
+        <div className="hidden sm:block border-t border-green-200 bg-gradient-to-r from-green-50/60 to-white">
           <div className="flex items-center">
             {/* Live indicator */}
             <div className="px-3 py-2 flex items-center gap-1.5 border-r border-green-100">
@@ -271,7 +310,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
             </div>
             <div className="flex-1 grid grid-cols-5 divide-x divide-green-100">
               <div className="px-3 py-2">
-                <div className="text-xs text-gray-400 uppercase tracking-wider font-medium">Cost/PP</div>
+                <div className="text-xs text-gray-400 uppercase tracking-wider font-medium">{priceRows ? 'Cost/Adult' : 'Cost/PP'}</div>
                 <div className="text-sm font-bold text-gray-700">{sym}{fmt(cv(totals.costPerPerson))}</div>
               </div>
               <div className="px-3 py-2">
@@ -283,8 +322,11 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
                 <div className={`text-sm font-bold ${totals.marginAmount > 0 ? 'text-amber-600' : 'text-red-500'}`}>{sym}{fmt(cv(totals.marginAmount))}</div>
               </div>
               <div className="px-3 py-2 bg-green-50/50">
-                <div className="text-xs text-green-600 uppercase tracking-wider font-medium">Sell/PP</div>
+                <div className="text-xs text-green-600 uppercase tracking-wider font-medium">{priceRows ? 'Sell/Adult' : 'Sell/PP'}</div>
                 <div className="text-sm font-extrabold text-green-700">{sym}{fmt(cv(totals.sellingPricePerPerson))}</div>
+                {priceRows?.slice(1).map((r, i) => (
+                  <div key={i} className="text-xs text-green-700">{r.label} {r.price === 0 ? 'free' : `${sym}${fmt(cv(r.price))}`}</div>
+                ))}
               </div>
               <div className="px-3 py-2 bg-green-50/50">
                 <div className="text-xs text-green-600 uppercase tracking-wider font-medium">Sell Total</div>

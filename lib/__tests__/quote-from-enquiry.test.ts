@@ -42,7 +42,7 @@ describe('Quote this tour — what the grid opens with', () => {
   }
   it('client, date, travellers, Day Trips and the tour days', () => {
     expect(quoteStart(enquiry, 'Abu Simbel by Road from Aswan: Group Day Tour', tour)).toEqual({
-      enquiryId: 'e1', reference: 'T2E-SWSZBQ', clientId: 'c1', startDate: '2027-02-18', pax: 2,
+      enquiryId: 'e1', reference: 'T2E-SWSZBQ', clientId: 'c1', startDate: '2027-02-18', pax: 2, childAges: [],
       tourTitle: 'Abu Simbel by Road from Aswan: Group Day Tour',
       tour: { id: 't1', code: 'T2E-DT-ASW-08', name: 'Abu Simbel by Road from Aswan: Group Day Tour', draft: true },
       packageType: 'day-trips',
