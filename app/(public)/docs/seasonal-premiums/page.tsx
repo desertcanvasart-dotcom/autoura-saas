@@ -39,7 +39,7 @@ export default function SeasonalPremiumsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Setting up a season</h2>
         <p className="text-gray-600 mb-3">
-          Open <strong>Settings &rsaquo; Pricing &rsaquo; Seasonal premiums</strong> (the <strong>Demand calendar</strong>; admins and managers):
+          Open <strong>Settings &rsaquo; Pricing &amp; suppliers &rsaquo; Seasonal premiums</strong> (the <strong>Demand calendar</strong>; admins and managers):
         </p>
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
           <li>Add a <strong>season</strong> &mdash; a name (e.g. &ldquo;New Year&rdquo;) and a premium between 0 and 200%.</li>
@@ -54,7 +54,7 @@ export default function SeasonalPremiumsPage() {
           <li><strong>The departure date</strong> decides. A trip that leaves before a window and runs into it is an ordinary departure.</li>
           <li><strong>Overlapping windows</strong> &mdash; the higher premium wins; they are never added together.</li>
           <li>The date you quote does not matter: a Christmas trip quoted in July still takes the December premium.</li>
-          <li><strong>Your website</strong> &mdash; a site that reads your Publish data feed gets the same calendar (<code>/feed/v1/seasons</code>, with an optional <code>?date=</code>). It can then show a departure&rsquo;s peak price, which is the per-person price &times; (1 + premium), with the same higher-premium-wins rule. Seasons switched off or at 0% are left out. Publish &rsaquo; Embed shows an example call.</li>
+          <li><strong>Your website</strong> &mdash; a site that reads your Publish data feed gets the same calendar (<code>/api/publish/feed/v1/seasons</code>, with an optional <code>?date=</code>). It can then show a departure&rsquo;s peak price, which is the per-person price &times; (1 + premium), with the same higher-premium-wins rule. Seasons switched off or at 0% are left out. Publish &rsaquo; Embed shows an example call.</li>
         </ul>
         <Tip>
           Keep a broad &ldquo;Winter peak&rdquo; at a small premium and a short &ldquo;New Year&rdquo; window at a higher one: departures

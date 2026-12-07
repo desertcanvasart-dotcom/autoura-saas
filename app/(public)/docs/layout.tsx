@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   Menu,
   X,
-  Camera,
   BookOpen,
   Lightbulb,
 } from 'lucide-react'
@@ -18,13 +17,10 @@ import {
 // and it had dropped the Integrations entry).
 import { CATEGORIES } from './toc'
 
-export function ScreenshotPlaceholder({ caption }: { caption: string }) {
-  return (
-    <div className="my-6 bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
-      <Camera className="w-10 h-10 text-gray-400 mx-auto mb-2" />
-      <p className="text-sm text-gray-500">Screenshot: {caption}</p>
-    </div>
-  )
+// A picture still to be taken. It shows nothing: readers used to see empty
+// "Screenshot: …" boxes. The caption stays in the page as the note of what to take.
+export function ScreenshotPlaceholder(_props: { caption: string }) {
+  return null
 }
 
 export function DocScreenshot({ src, alt }: { src: string; alt: string }) {

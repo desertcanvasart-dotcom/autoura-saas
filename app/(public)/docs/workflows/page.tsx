@@ -29,8 +29,8 @@ export default function WorkflowsPage() {
           <li><strong>Parse</strong> &mdash; Open the conversation and click <strong>Parse</strong>. The <strong>Quote Builder</strong> opens with the chat loaded, reads the trip from it and prices every day from your rates.</li>
           <li><strong>Review and adjust</strong> &mdash; Check the days, services, hotels and margin in the grid.</li>
           <li><strong>Save</strong> &mdash; <strong>Save as Itinerary</strong> creates the itinerary and its B2C quote; for a partner, <strong>Save as B2B Quote</strong>.</li>
-          <li><strong>Send to client</strong> &mdash; Share the itinerary link, or send the quote PDF by WhatsApp or email.</li>
-          <li><strong>Client accepts</strong> &mdash; Either set the itinerary&rsquo;s status to <strong>Confirmed</strong>, which creates its booking, or open the quote under <strong>Quotes</strong> (the B2C quotes tab, or B2B quotes for partners), set its status to <strong>Accepted</strong> and click <strong>Convert to Booking</strong>. Each quote converts once.</li>
+          <li><strong>Send to client</strong> &mdash; Send the quote by WhatsApp or email, as a web page, a PDF or both. On the page the client can accept, ask a question or decline.</li>
+          <li><strong>Client accepts</strong> &mdash; Accepting on the quote page marks the quote <strong>Accepted</strong> and tells your team; it makes no booking. To book, either set the itinerary&rsquo;s status to <strong>Confirmed</strong>, which creates its booking, or open the quote under <strong>Quotes</strong> (the B2C quotes tab, or B2B quotes for partners), set its status to <strong>Accepted</strong> and click <strong>Convert to Booking</strong>. Each quote converts once.</li>
           <li><strong>Confirm suppliers</strong> &mdash; In the booking, track each supplier&apos;s confirmation status.</li>
           <li><strong>Invoice and get paid</strong> &mdash; Create the invoice, send it, and record payments as they arrive.</li>
           <li><strong>Complete trip</strong> &mdash; After the trip, mark the booking as completed; managers and admins review its P&amp;L.</li>
@@ -67,7 +67,7 @@ export default function WorkflowsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Triaging Concierge Leads</h2>
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
-          <li>Go to <strong>Leads</strong> (Communicate section) to see inbound briefs from your intake form</li>
+          <li>Go to <strong>Leads</strong> (Communicate section) to see everyone who enquired, including AI Concierge briefs</li>
           <li>Open a brief to review the trip request</li>
           <li>Follow up by WhatsApp or email &mdash; each brief already has its client in <strong>Clients</strong>, created when it arrived</li>
         </ol>
@@ -79,8 +79,8 @@ export default function WorkflowsPage() {
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
           <li>Open <strong>Copilot</strong> in the sidebar (Communicate) to see AI-drafted replies to incoming messages</li>
           <li>Review each draft, edit if needed, then send &mdash; nothing is sent without your approval, unless an admin has switched on WhatsApp AI auto-reply</li>
-          <li>On the Inbox&apos;s WhatsApp tab, Copilot suggestions also appear right in the composer</li>
-          <li>Improve future drafts by adding facts to <strong>Copilot knowledge</strong> (Settings &rsaquo; Content &amp; AI, admins and managers); admins tune <strong>Copilot settings</strong></li>
+          <li>In the Inbox, Copilot suggestions also appear right above the message box, for WhatsApp and email</li>
+          <li>Improve future drafts by adding facts to <strong>Copilot knowledge</strong> (Settings &rsaquo; AI &amp; content, admins and managers); admins tune <strong>Copilot settings</strong></li>
         </ol>
       </section>
 

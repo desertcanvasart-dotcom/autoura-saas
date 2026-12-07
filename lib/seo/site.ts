@@ -23,9 +23,9 @@ export const SOFTWARE_ID = `${SITE_URL}/#software`
 
 export const BRAND = {
   name: 'Autoura',
-  tagline: 'Tour operator software, from WhatsApp to invoice',
+  tagline: 'Run your whole travel agency from one place',
   description:
-    'Autoura is software for tour operators and DMCs: it turns WhatsApp and email enquiries into priced itineraries, branded quotes, bookings and invoices in one place.',
+    'Autoura is software for travel agencies, tour operators and DMCs: one place to answer enquiries, price trips from your own rates, win bookings and run trips.',
   email: 'hello@getautoura.net',
   supportEmail: 'support@getautoura.net',
   logo: `${SITE_URL}/get-autoura-logo.png`,
@@ -139,10 +139,13 @@ export function siteGraph() {
         publisher: { '@id': ORG_ID },
         featureList: [
           'WhatsApp and email enquiries in one inbox',
+          'AI-drafted replies that a person checks and sends',
+          'A sales board that shows every request and who is waiting',
           'AI itinerary drafting from a client conversation',
           'Pricing from your own rate sheets (hotels, cruises, guides, transport, entrance fees)',
-          'Branded B2C quotes and B2B partner rate sheets',
-          'Bookings, supplier confirmations and operations tasks',
+          'A quote web page in the agency’s own look, with an Accept button',
+          'B2B partner quotes and rate sheets',
+          'Bookings, online supplier answers and operations tasks',
           'Invoices, payments, expenses and per-trip profit & loss',
         ],
         ...(prices.length

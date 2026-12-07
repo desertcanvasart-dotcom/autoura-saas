@@ -95,7 +95,7 @@ export default function CommunicationPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Line breaks are kept</strong> &mdash; <strong>Enter</strong> sends and <strong>Shift+Enter</strong> starts a new line, as in WhatsApp Web. Pasted text keeps its layout, and <code>*bold*</code> shows bold on the client&apos;s phone.</li>
           <li><strong>Long messages</strong> &mdash; a message longer than WhatsApp allows goes out as several messages, split at a paragraph, line or sentence.</li>
-          <li><strong>Polish</strong> &mdash; type your reply your own way, in any language or a mix, as rough notes. Then pick a style (<strong>Professional &amp; friendly</strong>, <strong>Short</strong>, <strong>Detailed</strong> or <strong>Formal</strong>) and click <strong>Polish</strong>. The box fills with a ready-to-send message in the language of the client&apos;s last message. Nothing is sent until you press Send. <strong>Undo</strong> brings your notes back, and polishing again in another style starts from your notes. Polish adds no price, date, time or number of people that isn&apos;t in your notes or the chat. If one appears anyway, it&apos;s flagged for you to check. Polish is on both the WhatsApp tab and the Inbox&apos;s All tab.</li>
+          <li><strong>Polish</strong> &mdash; type your reply your own way, in any language or a mix, as rough notes. Then pick a style (<strong>Professional &amp; friendly</strong>, <strong>Short</strong>, <strong>Detailed</strong> or <strong>Formal</strong>) and click <strong>Polish</strong>. The box fills with a ready-to-send message in the language of the client&apos;s last message. Nothing is sent until you press Send. <strong>Undo</strong> brings your notes back, and polishing again in another style starts from your notes. Polish adds no price, date, time or number of people that isn&apos;t in your notes or the chat. If one appears anyway, it&apos;s flagged for you to check. Polish is on the WhatsApp, Email and All tabs.</li>
         </ul>
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Voice Notes, Photos and Files</h3>
@@ -108,7 +108,7 @@ export default function CommunicationPage() {
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Your WhatsApp Number</h3>
         <p className="text-gray-600 mb-3">
-          <strong>Settings &rsaquo; Messaging &rsaquo; WhatsApp</strong> (admins) shows the number your clients see under <strong>Your WhatsApp number</strong>:
+          <strong>Settings &rsaquo; Messaging &amp; integrations &rsaquo; WhatsApp</strong> (admins) shows the number your clients see under <strong>Your WhatsApp number</strong>:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Your own number</strong> &mdash; Every message to it reaches your company, even from someone who has never written before: they are added to your clients as a new <strong>Lead</strong>, and everything you send goes out from your number. The Autoura team sets it up for you.</li>
@@ -165,6 +165,9 @@ export default function CommunicationPage() {
           <li><strong>Filters</strong> &mdash; <strong>Business</strong> (the default: leaves out Gmail&apos;s Promotions, Social and Forums and automatic senders such as no-reply addresses &mdash; mail from your clients, partners and suppliers always shows), <strong>Everything</strong>, <strong>Unread</strong> and <strong>Starred</strong>; or <strong>Search emails</strong></li>
           <li><strong>Actions</strong> &mdash; Archive, Delete (moves the email to Gmail&apos;s Trash), mark read or unread, and star</li>
           <li><strong>Compose</strong>, <strong>Reply</strong> and <strong>Forward</strong> in a rich-text editor (formatting, links, images)</li>
+          <li><strong>AI Copilot</strong> &mdash; when you reply, <strong>Suggest Reply</strong> writes a draft; <strong>Use</strong> puts it in the email for you to edit and send</li>
+          <li><strong>Polish</strong> &mdash; rewrites what you typed as a finished email, in the language of the client&apos;s last email. Your signature and the quoted email stay as they are.</li>
+          <li><strong>Translate</strong> &mdash; shows an email you received in the language you choose</li>
           <li><strong>Templates</strong> &mdash; Insert a message template while composing; its placeholders are filled from the client, partner or itinerary</li>
           <li><strong>Signatures</strong> &mdash; Your default signature is added automatically; pick another from the Signatures menu</li>
           <li><strong>Attachments</strong> &mdash; Download what a client sent</li>
@@ -181,8 +184,8 @@ export default function CommunicationPage() {
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Copilot</strong> (Communicate) &mdash; The review queue: <strong>Approve</strong> and <strong>Send</strong> a WhatsApp draft (an email draft is <strong>Approve &amp; hand off</strong>: it opens on the Inbox&apos;s All tab, filled in, for you to send), <strong>Regenerate</strong> it, or <strong>Reject</strong> it. Choose the tone: professional, friendly or formal.</li>
-          <li><strong>Copilot knowledge</strong> (Settings &rsaquo; Content &amp; AI) &mdash; The FAQs, policies and tour facts Copilot draws on</li>
-          <li><strong>Copilot settings</strong> (Settings &rsaquo; Content &amp; AI, admins) &mdash; Including drafting replies in advance as messages arrive</li>
+          <li><strong>Copilot knowledge</strong> (Settings &rsaquo; AI &amp; content) &mdash; The FAQs, policies and tour facts Copilot draws on</li>
+          <li><strong>Copilot settings</strong> (Settings &rsaquo; AI &amp; content, admins) &mdash; Including drafting replies in advance as messages arrive</li>
           <li><strong>Reports &rsaquo; Copilot</strong> tab (admins and managers) &mdash; Draft volume and how many are accepted</li>
         </ul>
         <p className="text-gray-600 mt-3">

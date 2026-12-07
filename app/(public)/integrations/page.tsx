@@ -117,7 +117,7 @@ const activeIntegrations = [
     color: "from-[#647C47] to-[#4f6338]",
     bgColor: "bg-lime-50",
     borderColor: "border-lime-200",
-    status: "Live",
+    status: "On request",
     features: [
       "Two agents per company, free, outside your user seats",
       "Ready-made permission sets: Customer Experience, Tour Operations, Finance (read)",
@@ -186,7 +186,7 @@ const comingSoonIntegrations = [
     description: "Sync tour schedules, guide assignments, and client appointments to your calendar.",
     icon: Clock,
     region: "Global",
-    eta: "Q4 2026"
+    eta: "Planned"
   },
   {
     name: "Booking.com / Expedia",
@@ -304,7 +304,7 @@ export default function IntegrationsPage() {
                 Active Integrations
               </h2>
               <p className="text-stone-600 max-w-2xl mx-auto">
-                These integrations are live and ready to use in your Autoura account.
+                These work today. WhatsApp numbers and AI agents are set up by our team when you ask.
               </p>
             </div>
           </AnimatedSection>

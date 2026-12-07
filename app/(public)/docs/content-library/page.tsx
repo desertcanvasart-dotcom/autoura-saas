@@ -18,7 +18,7 @@ export default function ContentLibraryPage() {
 
       <h1 className="text-3xl font-bold text-gray-900 mb-4">Content Library &amp; Documents</h1>
       <p className="text-gray-600 mb-8">
-        <strong>Content library</strong>, <strong>Writing rules</strong> and <strong>AI prompts</strong> are in <strong>Settings &rsaquo; Content &amp; AI</strong>, for admins and managers (open Settings from the bottom of the sidebar or your account menu, or press &#8984;K and type the page&apos;s name). The Content Library and Writing Rules are what the Quote Builder&apos;s <strong>Write descriptions</strong> writes your days from. The <strong>Documents</strong> hub, for customer and supplier paperwork, is in the sidebar&apos;s Operate section.
+        <strong>Content library</strong>, <strong>Writing rules</strong> and <strong>AI prompts</strong> are in <strong>Settings &rsaquo; AI &amp; content</strong>, for admins and managers (open Settings from the bottom of the sidebar or your account menu, or press &#8984;K and type the page&apos;s name). The Content Library and Writing Rules are what the Quote Builder&apos;s <strong>Write descriptions</strong> writes your days from. The <strong>Documents</strong> hub, for customer and supplier paperwork, is in the sidebar&apos;s Operate section.
       </p>
 
       {/* Content Library */}

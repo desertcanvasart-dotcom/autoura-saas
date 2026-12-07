@@ -13,7 +13,7 @@
 // the app's Settings area, so the operator reads the same map in the docs and
 // in the app. Communicate sits second, straight under Home, as it does in the
 // app, and holds Concierge Leads (the "Leads" link). The Content Library lives
-// in Settings › Content & AI, so it is filed under Settings here. Getting
+// in Settings › AI & content, so it is filed under Settings here. Getting
 // Started is the one docs-only group. Each page's previous / next links are read from this order
 // (pager.tsx).
 //
@@ -154,7 +154,7 @@ export const CATEGORIES: DocCategory[] = [
       { href: '/docs/team-settings', icon: Settings, title: 'Team & Settings', description: 'The Settings area and its groups: your profile, email and notifications; Company, Team & roles, Supplier network and Billing; Pricing defaults and Currencies & rates; Destinations, Day blocks, Zones, Attraction names; Copilot, WhatsApp and blocked numbers; Webhooks and AI agents.' },
       { href: '/docs/vocabulary', icon: BookOpen, title: 'Your Vocabulary', description: 'The 41 lists behind your dropdowns — tiers, supplier types, vehicles and more: rename, add, hide, reorder, delete or reset them.' },
       { href: '/docs/seasonal-premiums', icon: CalendarRange, title: 'Seasonal Premiums', description: 'Your peak dates as a premium on the selling price after margin, matched by departure date; applied in the B2B Calculator and every B2C quote.' },
-      { href: '/docs/content-library', icon: Library, title: 'Content Library', description: 'Settings › Content & AI: reusable destination content, AI prompts, and house writing rules for generated itineraries.' },
+      { href: '/docs/content-library', icon: Library, title: 'Content Library', description: 'Settings › AI & content: reusable destination content, AI prompts, and house writing rules for generated itineraries.' },
       { href: '/docs/activity-summary', icon: Activity, title: 'Team Activity', description: 'Optional, transparent activity summaries: last seen, focused time, and work counts per member.' },
       { href: '/docs/ai-agents', icon: Bot, title: 'AI Agents & Webhooks', navLabel: 'AI Agents', description: 'Give your own AI agent a seat: a token with the permissions you choose to read leads, quotes, bookings and messages, add leads and notes, draft replies a person sends, move bookings on and record payments, every call logged. And webhooks that tell your systems when a lead, quote, booking or payment changes.' },
       { href: '/integrations', icon: Link2, title: 'Integrations', description: 'WhatsApp (on Autoura’s account) and your own Gmail for the inbox, your own AI agents through the API, and webhooks, all live today. Accounting sync (QuickBooks, Xero) is planned for the first quarter of 2027.' },

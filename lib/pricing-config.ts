@@ -19,11 +19,12 @@ import { Zap, Sparkles, Crown, Building2, LucideIcon } from 'lucide-react'
 //   - the pricing integrity system (missing-rate detection, incomplete-quote
 //     marking, the send-path output gate)
 //   - core finance: invoices, payments, receipts, AR aging, per-trip P&L
-//   - all 29 messaging languages
+//   - messaging in the client's language
 //   - the full 15-category rate engine
 //
-// Tiers differ on THROUGHPUT ONLY (the five limits below). Nothing else is
-// gated by plan: every capability the product has is on every tier. Things
+// Tiers differ on THROUGHPUT ONLY (the four limits below). Nothing else is
+// gated by plan: every capability the product has is on every tier (AI agents
+// and the API are switched on by Autoura on request, on any tier). Things
 // that do not exist yet are listed in ROADMAP_CAPABILITIES so the pricing
 // page can say so plainly — they are never modelled as tier flags.
 
@@ -56,8 +57,7 @@ export interface PricingTier {
   onboardingFeeUsd: number | null
   /**
    * Whether the PUBLIC pricing page shows a price and offers self-serve
-   * checkout. Agency flips to true when multi-brand branding and API access
-   * ship — until then it has a defined price for sales, not a published one.
+   * checkout. A tier can have a defined price for sales without a published one.
    *
    * This does NOT govern the in-app billing page. A signed-in operator sees a
    * real price and can buy any tier that HAS one (monthlyPrice !== null);
@@ -70,27 +70,26 @@ export interface PricingTier {
   description: string
   popular?: boolean
 
-  /** The six metered dimensions. null = unlimited. */
+  /** The metered dimensions. null = unlimited. */
   limits: {
     users: Limit
     itinerariesPerYear: Limit
     aiGenerationsPerMonth: Limit
     b2bPartners: Limit
-    brands: Limit
   }
 
 }
 
 /**
  * Sold as roadmap, never as a gate. Each has NO implementation as of
- * 2026-07-26 — verified against the codebase — so modelling them as tier
- * flags would advertise a switch that controls nothing.
+ * 2026-12-07 — verified against the codebase — so modelling them as tier
+ * flags would advertise a switch that controls nothing. Customer pages in the
+ * company's own look and the API exist, so neither is listed.
  */
 export const ROADMAP_CAPABILITIES = [
-  'multi-brand document branding',
-  'API access',
-  'white-label',
-  'SSO',
+  'several brands inside one company account',
+  'a white-label version of the staff app',
+  'single sign-on (SSO)',
 ] as const
 
 export const PRICING_TIERS: Record<string, PricingTier> = {
@@ -109,7 +108,6 @@ export const PRICING_TIERS: Record<string, PricingTier> = {
       itinerariesPerYear: 120,
       aiGenerationsPerMonth: 50,
       b2bPartners: 3,
-      brands: 1,
     },
   },
   studio: {
@@ -128,7 +126,6 @@ export const PRICING_TIERS: Record<string, PricingTier> = {
       itinerariesPerYear: 500,
       aiGenerationsPerMonth: 300,
       b2bPartners: 15,
-      brands: 1,
     },
   },
   agency: {
@@ -141,13 +138,12 @@ export const PRICING_TIERS: Record<string, PricingTier> = {
     annualPrice: 4490,
     onboardingFeeUsd: 1500,
     publiclyPriced: true,
-    description: 'For operators running serious B2B volume or more than one brand.',
+    description: 'For operators running serious B2B volume.',
     limits: {
       users: 30,
       itinerariesPerYear: 2000,
       aiGenerationsPerMonth: 1000,
       b2bPartners: null,
-      brands: 3,
     },
   },
   enterprise: {
@@ -165,7 +161,6 @@ export const PRICING_TIERS: Record<string, PricingTier> = {
       itinerariesPerYear: null,
       aiGenerationsPerMonth: null,
       b2bPartners: null,
-      brands: null,
     },
   },
 }
