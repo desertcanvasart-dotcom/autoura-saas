@@ -93,11 +93,11 @@ function makeQuery(rows: Row[], table?: string) {
       filtered = filtered.filter((r) => r[col] === val)
       return builder
     },
-    lte(col: string, val: any) {
+    lte(col: string, val: string | number) {
       filtered = filtered.filter((r) => r[col] != null && r[col] <= val)
       return builder
     },
-    gte(col: string, val: any) {
+    gte(col: string, val: string | number) {
       filtered = filtered.filter((r) => r[col] != null && r[col] >= val)
       return builder
     },
