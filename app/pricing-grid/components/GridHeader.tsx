@@ -12,6 +12,8 @@ interface GridHeaderProps {
   totals?: GridTotals
   /** The languages the agency has guides in, for the trip's guide language. */
   guideLanguages?: string[]
+  /** The company's own starting values; null until they are read. */
+  companyDefaults?: CompanyDefaults | null
 }
 
 interface B2BPartner {
@@ -23,14 +25,9 @@ interface B2BPartner {
 
 import { SUPPORTED_CURRENCIES, getCurrencySymbol } from '@/lib/currency'
 import { useTenant } from '@/app/contexts/TenantContext'
+import { DEFAULT_MARGINS, startingMargin, type CompanyDefaults } from '../lib/starting-config'
 
-
-const DEFAULT_MARGINS: Record<ClientType, number> = {
-  b2b: 10,
-  b2c: 25,
-}
-
-export default function GridHeader({ config, onChange, totals, guideLanguages = [] }: GridHeaderProps) {
+export default function GridHeader({ config, onChange, totals, guideLanguages = [], companyDefaults = null }: GridHeaderProps) {
   // Only the currencies the company has in use (Settings › Currencies &
   // rates), plus whatever this quote already shows.
   const { tenant } = useTenant()
@@ -62,7 +59,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
     const newType: ClientType = config.clientType === 'b2b' ? 'b2c' : 'b2b'
     update({
       clientType: newType,
-      marginPercent: DEFAULT_MARGINS[newType],
+      marginPercent: startingMargin(newType, companyDefaults),
       partnerId: null,
       partnerName: '',
     })
