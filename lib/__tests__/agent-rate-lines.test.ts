@@ -135,8 +135,12 @@ describe('nothing is guessed', () => {
     expect(d.complete).toBe(false)
     expect(d.holes.map(h => h.message).join()).toMatch(/lunch rate/)
   })
-  it("the engine's built-in water figure is a hole, not a rate", async () => {
-    const t = tables(); t.fixed_daily_costs = []
+  // Migration 211 seeds a shared "Water Bottle" at 2.00: a default, nobody's rate.
+  it.each([
+    ['built-in', []],
+    ['shared', [{ id: 'water-shared', tenant_id: null, is_active: true, cost_type: 'Water Bottle', cost_per_person_per_day: 2 }]],
+  ])('the %s default for water is a hole, not a rate', async (_name, rows) => {
+    const t = tables(); t.fixed_daily_costs = rows
     const d = await call(t)
     expect(d.complete).toBe(false)
     expect(d.holes.map(h => h.message).join()).toMatch(/Rates → Fixed costs/)

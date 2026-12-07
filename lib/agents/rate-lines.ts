@@ -13,10 +13,10 @@
 // the rate exactly as it was typed, with the one conversion made from it. The
 // two are compared, so a line never shows a rate the engine did not charge.
 //
-// Never guessed: a service with no rate, a figure that comes from no row (the
-// built-in water default) or a kind of service this call does not itemise
-// (hotel nights, cruises, tickets, land packages) is a hole, and `complete` is
-// false.
+// Never guessed: a service with no rate, a figure that is not the company's own
+// (the default for water, built in or shared) or a kind of service this call
+// does not itemise (hotel nights, cruises, tickets, land packages) is a hole,
+// and `complete` is false.
 //
 // Money is sent as decimal strings. For every line:
 //   unit_rate = original.unit_rate × fx.rate, half-up to the cent
@@ -217,7 +217,8 @@ export interface LinesInput {
   result: Pick<DayPricingResult, 'services' | 'lineSources' | 'groupHoles'>
   /** Rate rows as stored, by `table:id`. */
   rows: Map<string, Row>
-  /** The row that prices water, if the company has one. */
+  /** The company's OWN water row. The shared one is seeded at a default figure,
+   *  so it is nobody's rate. */
   water: Row | undefined
   suppliers: Map<string, string>
   bands: Array<{ key: string; min_pax: number; max_pax: number }>
@@ -247,7 +248,7 @@ export function buildLines(input: LinesInput): { complete: boolean; holes: Array
     const src = sourceOf(s)
     if (!src) {
       if (s.lineTotal === 0) continue // shown at 0 because another line pays for it
-      hole(s.serviceType === 'water' ? 'no rate is set, so quotes use a built-in figure. Set it in Rates → Fixed costs.'
+      hole(s.serviceType === 'water' ? 'you have no rate of your own, so quotes use a default figure. Set it in Rates → Fixed costs.'
         : s.serviceType === 'guide' ? "priced from a guide's own daily rate, not a rate card. Add one in Rates → Guides."
         : 'this call does not itemise this kind of service.')
       continue
@@ -365,19 +366,15 @@ export async function tourRateLines(tx: PoolClient, ctx: AgentContext, id: strin
   // The engine falls back to EUR when it cannot read the company's currency.
   if (result.currency !== runCurrency) throw new Error(`the pricing engine ran in ${result.currency}, not ${runCurrency}`)
 
-  /** The company's own active rows and the shared ones: exchange rates and the
-   *  water figure are the two things a company may take from the platform. */
-  const ownAndShared = async (table: 'exchange_rates' | 'fixed_daily_costs', columns: string) => (await Promise.all([
-    read(table, db.from(table).select(columns).eq('is_active', true).eq('tenant_id', tenantId)),
-    read(table, db.from(table).select(columns).eq('is_active', true).is('tenant_id', null)),
-  ])).flat()
+  const FX_COLUMNS = 'tenant_id, base_currency, target_currency, rate, is_active, source, api_fetched_at, set_at, last_updated_at'
 
   const ids = new Map<LineSource['table'], Set<string>>()
   for (const s of result.lineSources.values()) ids.set(s.table, (ids.get(s.table) ?? new Set()).add(s.id))
   const rows = new Map<string, Row>()
-  const [fxRows, fixed, bands] = await Promise.all([
-    ownAndShared('exchange_rates', 'tenant_id, base_currency, target_currency, rate, is_active, source, api_fetched_at, set_at, last_updated_at'),
-    ownAndShared('fixed_daily_costs', 'id, tenant_id, cost_type, cost_per_person_per_day, rate_currency, created_at, updated_at'),
+  const [ownFx, sharedFx, fixed, bands] = await Promise.all([
+    read('exchange_rates', db.from('exchange_rates').select(FX_COLUMNS).eq('is_active', true).eq('tenant_id', tenantId)),
+    read('exchange_rates', db.from('exchange_rates').select(FX_COLUMNS).eq('is_active', true).is('tenant_id', null)),
+    read('fixed_daily_costs', db.from('fixed_daily_costs').select('id, tenant_id, cost_type, cost_per_person_per_day, rate_currency, created_at, updated_at').eq('is_active', true).eq('tenant_id', tenantId)),
     vehicleBandsForTenant(db as never, tenantId),
     ...[...ids].map(async ([table, set]) => {
       for (const r of await read(table, db.from(table).select(`id, rate_currency, created_at, updated_at, ${COLUMNS[table]}`).eq('tenant_id', tenantId).in('id', [...set]))) rows.set(`${table}:${r.id}`, r)
@@ -396,7 +393,7 @@ export async function tourRateLines(tx: PoolClient, ctx: AgentContext, id: strin
   const built = buildLines({
     req, company: company.company_name, runCurrency, result, rows, suppliers, bands,
     water: pickWaterRow(fixed, tenantId),
-    fxRates: ratesForTenant(fxRows as unknown as FxRow[], tenantId),
+    fxRates: ratesForTenant([...ownFx, ...sharedFx] as unknown as FxRow[], tenantId),
   })
   return {
     status: 200,
