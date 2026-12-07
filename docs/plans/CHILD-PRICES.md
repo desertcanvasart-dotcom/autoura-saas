@@ -76,7 +76,7 @@ Child prices in the partner tour calculator, partner price lists, AI agents' quo
 | 1 | What does a child pay? | The table below, to start with. Each company can change it |
 | 2 | How are the car, guide and other shared costs split? | **Equally between everyone, children included.** The family's total is the same either way; only the split changes |
 | 3 | Does a small child count as a seat in the car? | **Yes, every child,** so there is room for a child seat |
-| 4 | One adult with children: who pays for the second bed? | **The first child pays the adult price for the room.** The Hamees and Jaz sheets both charge a full room here |
+| 4 | One adult with children: who pays for the second bed? | **The first child pays the adult price for the room.** Hamees charges the full double cabin. Jaz charges only the single room price, which is less, so staff can type that over |
 | 5 | More than one child for two adults? | **Warn, don't guess.** The price uses the table, and the quote asks staff to check the room, because many suppliers allow one child per room |
 | 6 | Does the customer see a price per child? | **Yes:** per adult, per child and the total |
 | 7 | Is the markup on a child's costs the same? | **Yes,** the same percentages as for adults |
