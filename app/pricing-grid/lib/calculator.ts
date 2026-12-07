@@ -118,6 +118,38 @@ function costPerPersonByType(days: GridDay[], config: GridConfig, throughoutGrou
   return byType
 }
 
+/**
+ * The whole group's cost by type at one size of the rate sheet. Uses the
+ * sheet's own rules: the vehicle re-chosen for the size, and beds at the double
+ * rate at every size (the supplement is sold apart).
+ */
+export function sheetCostByType(
+  days: GridDay[],
+  config: GridConfig,
+  pax: number,
+  tierIndex: TransportTierIndex,
+  opts?: { throughoutGroupExtraEur?: number; throughoutExtraSeats?: number; leader?: boolean },
+): Partial<Record<MarkupType, number>> {
+  const byType: Partial<Record<MarkupType, number>> = {}
+  const add = (type: MarkupType, amount: number) => { byType[type] = (byType[type] ?? 0) + amount }
+  const leader = opts?.leader === true
+  for (const day of days) {
+    for (const slot of day.slots) {
+      if (slot.slotId === 'route') continue
+      const cost = { group: 0, perPerson: 0 }
+      addSlotCost(slot, { ...config, pax: slot.slotId === 'accommodation' ? Math.max(2, pax) : leader && BASIS_SLOTS.has(slot.slotId) ? pax + 1 : pax }, cost)
+      // The tour leader costs one more person, in a single room.
+      add(markupTypeOfSlot(slot.slotId), cost.group + cost.perPerson * (leader ? pax + 1 : pax))
+      if (leader && slot.slotId === 'accommodation' && !(slot.customAmount > 0)) {
+        add('stay', slot.selectedItems.slice(1).reduce((sum, item) => sum + getRate(item, config.passport), 0))
+      }
+    }
+  }
+  add('transport', transportForPax(days, config, pax + (opts?.throughoutExtraSeats ?? 0) + (leader ? 1 : 0), tierIndex))
+  add('guide', opts?.throughoutGroupExtraEur ?? 0)
+  return byType
+}
+
 // --- Grand Totals ---
 
 export function calculateGrandTotals(
@@ -370,6 +402,10 @@ export function calculatePaxRange(
     // Transport and per-unit items are the costs that step with group size.
     transportAt: (pax) => transportForPax(days, config, pax + extraSeats, tierIndex) + unitCostsForPax(days, config, pax),
     tourLeaderCost: perPerson + singleSupplement,
+    // Each size by its own costs: one size's overall markup is never another's.
+    markupAdjustmentAt: config.markupByType
+      ? ({ pax, leader }) => markupAdjustment(sheetCostByType(days, config, pax, tierIndex, { ...opts, leader }), safeMargin, config.markupByType)
+      : undefined,
     paxFrom: opts?.paxFrom,
     paxTo: opts?.paxTo,
   })

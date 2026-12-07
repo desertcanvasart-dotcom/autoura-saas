@@ -112,7 +112,7 @@ describe('the public rate asks for land-only when the company says so', () => {
 
   it('one set of options: house margin, the guide by language, land-only', async () => {
     const db = fakeDb({ tenants: [{ id: T, default_margin_percent: 30, public_rate_excludes_flights: true }] })
-    expect(await publicRateEngineOptions(db, T, 'es')).toEqual({ marginPercent: 30, language: 'Spanish', flightsNotIncluded: true })
+    expect(await publicRateEngineOptions(db, T, 'es')).toEqual({ marginPercent: 30, markupByType: null, language: 'Spanish', flightsNotIncluded: true })
   })
 
   it('the copilot’s date-specific line is the same kind of price', async () => {

@@ -85,10 +85,10 @@ export async function publicRateForDate(db: Db, input: {
   const price = input.price ?? calculateAutoPricing
   // The public rate's own options (house margin, land-only when the company
   // says so): a date-specific line must be the same kind of price.
-  const { marginPercent, flightsNotIncluded } = await publicRateEngineOptions(db, input.tenantId)
+  const { marginPercent, markupByType, flightsNotIncluded } = await publicRateEngineOptions(db, input.tenantId)
   const base = {
     templateId: input.templateId, tenantId: input.tenantId, tier: input.tier,
-    numPax: input.pax, travelDate: input.travelDate, marginPercent, flightsNotIncluded,
+    numPax: input.pax, travelDate: input.travelDate, marginPercent, markupByType, flightsNotIncluded,
   }
   const [eu, other] = await Promise.all([
     price({ ...base, isEurPassport: true }),

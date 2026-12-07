@@ -49,6 +49,12 @@ export interface PaxRangeCoreInput {
    * and at pax+1 when a tour leader rides along. Absent = 0 (unchanged).
    */
   groupSizedAt?: (pax: number) => number
+  /**
+   * What types of service with a markup of their own add to the margin
+   * (lib/pricing/markup), worked out at each size from that size's costs.
+   * Absent = one markup, and the sums below are exactly as before.
+   */
+  markupAdjustmentAt?: (size: { pax: number; transport: number; groupSized: number; leader: boolean }) => number
   paxFrom?: number
   paxTo?: number
 }
@@ -65,6 +71,7 @@ function round2(n: number): number {
 export function priceAcrossPax(input: PaxRangeCoreInput): PaxPricingRow[] {
   const { groupFixed, perPerson, marginPercent, transportAt, tourLeaderCost } = input
   const sizedAt = input.groupSizedAt ?? (() => 0)
+  const adjustmentAt = input.markupAdjustmentAt ?? (() => 0)
   const from = Math.max(1, input.paxFrom ?? 1)
   const to = Math.max(from, input.paxTo ?? 40)
   const rate = marginPercent / 100
@@ -77,14 +84,19 @@ export function priceAcrossPax(input: PaxRangeCoreInput): PaxPricingRow[] {
     // reassociates the floats and shifts the last cent on some inputs.
 
     // ----- Without tour leader -----
-    const totalNoLeader = groupFixed + transportAt(pax) + sizedAt(pax) + perPerson * pax
-    const marginNoLeader = totalNoLeader * rate
+    const transport = transportAt(pax)
+    const groupSized = sizedAt(pax)
+    const totalNoLeader = groupFixed + transport + groupSized + perPerson * pax
+    const marginNoLeader = totalNoLeader * rate + adjustmentAt({ pax, transport, groupSized, leader: false })
     const sellingNoLeader = totalNoLeader + marginNoLeader
     const ppNoLeader = pax > 0 ? sellingNoLeader / pax : 0
 
     // ----- With tour leader (+1 transport seat, single room, own per-person) -----
-    const totalLeader = groupFixed + transportAt(pax + 1) + sizedAt(pax + 1) + perPerson * pax + tourLeaderCost
+    const transportLeader = transportAt(pax + 1)
+    const groupSizedLeader = sizedAt(pax + 1)
+    const totalLeader = groupFixed + transportLeader + groupSizedLeader + perPerson * pax + tourLeaderCost
     const marginLeader = totalLeader * rate
+      + adjustmentAt({ pax, transport: transportLeader, groupSized: groupSizedLeader, leader: true })
     const sellingLeader = totalLeader + marginLeader
     const ppLeader = pax > 0 ? sellingLeader / pax : 0
 

@@ -18,11 +18,14 @@
 import { ambiguityMessage, type Ambiguity } from '@/lib/pricing/candidate-selection'
 import { ambiguousFeeMessage } from '@/lib/pricing/entrance-fee-match'
 import { mealHoleMessage, type MealKind, type MealRatesResult } from '@/lib/auto-pricing-service'
+import { markupTypeOfLine, type MarkupType } from '@/lib/pricing/markup'
 import { applyActivityTiers, type ActivityTier } from '@/lib/rates/activity-tiers'
 
 export interface ItineraryServiceRow {
   service_type?: string | null
   service_name?: string | null
+  /** Names the Quote Builder row a grid line came from. */
+  description?: string | null
   quantity?: number | null
   unit_cost?: number | null
   total_cost?: number | null
@@ -86,6 +89,8 @@ export interface SnapshotLine {
 export interface RepriceResult {
   services: SnapshotLine[]
   subtotalCost: number
+  /** The same cost by type of service, the tour leader as a guide. */
+  costByType: Partial<Record<MarkupType, number>>
   tourLeaderCost: number
   singleSupplement: number
   holes: QuoteHole[]
@@ -123,6 +128,11 @@ export async function repriceItineraryServices(
   const holes: QuoteHole[] = []
   let subtotalCost = 0
   let singleSupplement = 0
+  const costByType: Partial<Record<MarkupType, number>> = {}
+  const addCost = (type: MarkupType, amount: number) => {
+    subtotalCost += amount
+    costByType[type] = (costByType[type] ?? 0) + amount
+  }
 
   // One lookup per distinct property (city + pin) — the same hotel on three
   // nights is resolved once, and the single supplement reads the same row.
@@ -249,7 +259,7 @@ export async function repriceItineraryServices(
       }
 
       if (!priced) continue
-      subtotalCost += lineTotal
+      addCost(markupTypeOfLine(svc), lineTotal)
       services.push({
         service_name: name,
         service_category: type,
@@ -290,7 +300,7 @@ export async function repriceItineraryServices(
     if (g && g.source === 'db') {
       const touringDays = Math.max(days.length - 1, 1)
       tourLeaderCost = g.dailyRate * touringDays
-      subtotalCost += tourLeaderCost
+      addCost('guide', tourLeaderCost)
     } else {
       holes.push({
         kind: 'guide',
@@ -305,6 +315,7 @@ export async function repriceItineraryServices(
   return {
     services,
     subtotalCost: round2(subtotalCost),
+    costByType,
     tourLeaderCost: round2(tourLeaderCost),
     singleSupplement: round2(singleSupplement),
     holes,

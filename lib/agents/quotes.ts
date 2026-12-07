@@ -27,7 +27,8 @@ import { fail } from './http'
 import { quoteTripName } from '@/lib/quotes/trip-name'
 import { isUuid } from './queries'
 import { priceVariation, type PriceCalculationResult } from '@/lib/b2b/price-variation'
-import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
+import { resolveMarkup } from '@/lib/pricing/resolve-margin'
+import type { MarkupByType } from '@/lib/pricing/markup'
 import { isBookableLine } from '@/lib/pricing/breakdown-order'
 import { calculatorPricingTable, rateSheetFromPaxTable } from '@/lib/quotes/calculator-pricing-table'
 
@@ -148,11 +149,12 @@ export function parseQuoteRequest(body: Body, saving: boolean, now = new Date())
 }
 
 /** The engine's request, with the company's margin (a partner's own margin, if any, wins inside the engine). */
-export function engineBody(r: QuoteRequest, marginPercent: number): Record<string, unknown> {
+export function engineBody(r: QuoteRequest, marginPercent: number, markupByType: MarkupByType | null = null): Record<string, unknown> {
   const b: Record<string, unknown> = {
     variation_id: r.variationId, num_pax: r.numPax, travel_date: r.travelDate, is_eur_passport: r.isEurPassport,
     margin_percent: marginPercent, partner_id: r.partnerId, tour_leader_included: r.tourLeader,
   }
+  if (markupByType) b.markup_by_type = markupByType
   if (r.language) b.language = r.language
   if (r.guideGrade) b.guide_grade = r.guideGrade
   if (r.guideMode) b.guide_mode = r.guideMode
@@ -230,11 +232,11 @@ async function price(tx: PoolClient, ctx: AgentContext, body: Body, saving: bool
     if (!rows[0]) return { ok: false, result: fail(404, 'not_found', 'No such partner in this company.') }
   }
 
-  const company = (await tx.query<{ default_margin_percent: string | number | null }>(
-    'select default_margin_percent from public.tenants where id = $1', [ctx.tenantId])).rows[0]
-  const margin = resolveMarginPercent({ tenantDefault: company?.default_margin_percent ?? null }).marginPercent
+  const company = (await tx.query<{ default_margin_percent: string | number | null; markup_by_type: unknown }>(
+    'select default_margin_percent, markup_by_type from public.tenants where id = $1', [ctx.tenantId])).rows[0]
+  const markup = resolveMarkup({ tenantDefault: company?.default_margin_percent ?? null, tenantByType: company?.markup_by_type })
 
-  const out = await engine.price(ctx.tenantId, engineBody(r, margin))
+  const out = await engine.price(ctx.tenantId, engineBody(r, markup.marginPercent, markup.byType))
   const p = out.body.data
   if (out.status >= 500) throw new Error(`pricing engine: ${out.body.error ?? out.status}`)
   if (out.status !== 200 || !p) return { ok: false, result: fail(422, 'not_priced', String(out.body.error ?? 'The price could not be calculated.')) }
@@ -312,6 +314,7 @@ export async function createQuote(tx: PoolClient, ctx: AgentContext, body: Body,
     ]),
     total_cost: p.total_cost,
     margin_percent: p.margin_percent,
+    markup_rules: p.markup_rules ? JSON.stringify(p.markup_rules) : null,
     margin_amount: p.margin_amount,
     selling_price: p.selling_price,
     price_per_person: p.price_per_person,

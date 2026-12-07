@@ -84,7 +84,7 @@ describe('margins', () => {
   })
 
   it('the margin the operator priced with is kept', () => {
-    expect(src('app/api/b2b/quote-from-itinerary/route.ts')).toContain('explicit: body.margin_percent,\n      partnerDefault: partnerCheck.partner?.default_margin_percent,')
+    expect(src('app/api/b2b/quote-from-itinerary/route.ts')).toContain('explicit: body.margin_percent,\n      explicitByType: body.markup_by_type ?? grid?.config?.markupByType,\n      partnerDefault: partnerCheck.partner?.default_margin_percent,')
   })
 
   it('no negative margin from the Quote Builder', () => {
