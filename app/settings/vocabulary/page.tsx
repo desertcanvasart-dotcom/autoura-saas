@@ -20,13 +20,12 @@ import { useAllVocabularies, clearVocabularyCache } from '@/hooks/useVocabulary'
 import {
   VOCABULARY_KINDS,
   VOCABULARY_GROUPS,
-  VOCABULARY_KIND_INFO,
   SUPPLIER_BEHAVIORS,
   slugifyKey,
-  wouldBreakMinimum,
   type VocabularyItem,
   type VocabularyKind,
 } from '@/lib/vocabulary'
+import { VOCABULARY_KIND_INFO, wouldBreakMinimum } from '@/lib/vocabulary-info'
 
 interface Notice { kind: 'success' | 'error'; text: string }
 

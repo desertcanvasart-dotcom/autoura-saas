@@ -1,3 +1,4 @@
+import { tripPartyText } from '@/lib/quotes/quote-travellers'
 import { sendGuard } from '@/lib/send-guard'
 // ============================================
 // API: SEND QUOTE VIA WHATSAPP
@@ -140,7 +141,6 @@ export async function POST(request: NextRequest) {
     })
 
     // Build message
-    const numChildren = itinerary.num_children ?? 0
     const message = (businessName ? `🌟 *${businessName}* 🌟\n\n` : '') +
       `Dear ${clientName || itinerary.client_name},\n\n` +
       `Thank you for your interest in travelling with us!\n\n` +
@@ -148,8 +148,7 @@ export async function POST(request: NextRequest) {
       `━━━━━━━━━━━━━━━━━━━━\n` +
       `🎯 *Tour:* ${itinerary.trip_name || 'Your tour'}\n` +
       `📅 *Dates:* ${startDate} - ${endDate}\n` +
-      `👥 *Travelers:* ${itinerary.num_adults || 1} adult${(itinerary.num_adults || 1) > 1 ? 's' : ''}` +
-      `${numChildren > 0 ? `, ${numChildren} child${numChildren > 1 ? 'ren' : ''}` : ''}\n` +
+      `👥 *Travelers:* ${tripPartyText({ ...itinerary, num_adults: itinerary.num_adults || 1 }) ?? `${itinerary.num_adults || 1} adult${(itinerary.num_adults || 1) > 1 ? 's' : ''}`}\n` +
       `💰 *Total Cost:* ${formatMoney(total, itinerary.currency || 'EUR')}\n\n` +
       // No fixed "What's Included" list: it promised a guide, entrance fees,
       // meals and pickups whatever the trip held.

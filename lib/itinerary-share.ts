@@ -15,6 +15,8 @@
 //    added later; an allowlist fails closed. Tests feed it a row containing
 //    the whole cost base and assert none of it survives.
 
+import { tripPartyText } from '@/lib/quotes/quote-travellers'
+
 export interface ClientItinerary {
   tripName: string
   code: string
@@ -23,6 +25,8 @@ export interface ClientItinerary {
   totalDays: number | null
   numAdults: number
   numChildren: number
+  /** "2 adults, 1 child (7)"; null without children. */
+  party: string | null
   currency: string | null
   /** The CLIENT price. This is the one number money-related field shown. */
   totalPrice: number | null
@@ -92,6 +96,7 @@ export function toClientItinerary(
     totalDays: num(itinerary.total_days),
     numAdults: num(itinerary.num_adults) ?? 0,
     numChildren: num(itinerary.num_children) ?? 0,
+    party: tripPartyText(itinerary),
     currency: str(itinerary.currency),
     totalPrice: num(itinerary.total_cost),
     tier: str(itinerary.tier),

@@ -25,6 +25,7 @@ import { freshQuotePdf } from '@/lib/quotes/fresh-quote-pdf'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { resolveSender } from '@/lib/tenant-email-domain'
 import { quoteCompleteness, describeGaps } from '@/lib/pricing/quote-completeness'
+import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { ensureQuoteLink, priceFingerprint, quotePageUrl } from '@/lib/quotes/quote-link'
 import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { quoteBooking } from '@/lib/trip-page/one-link'
@@ -263,6 +264,8 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
         duration: quote.itineraries?.total_days || 0,
         numTravelers: quote.num_travelers,
         pricePerPerson: quote.price_per_person,
+        party: quotePartyText(quote),
+        priceRows: quotePriceRows(quote),
         totalPrice: quote.selling_price,
         currency: quote.currency,
         validUntil: quote.valid_until,
@@ -374,6 +377,7 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
     // No dates yet: no Dates line, never today's date.
     const startDate = day(quote.itineraries?.start_date)
     const endDate = day(quote.itineraries?.end_date)
+    const priceRows = quotePriceRows(quote)
     message = (businessName ? `🌟 *${businessName}* 🌟\n\n` : '') +
       `Dear ${recipientName},\n\n` +
       `Thank you for your interest in travelling with us!\n\n` +
@@ -382,10 +386,12 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
       `🎯 *Tour:* ${tripName}\n` +
       (startDate ? `📅 *Dates:* ${startDate}${endDate ? ` - ${endDate}` : ''}\n` : '') +
       (quote.itineraries?.total_days ? `⏱️ *Duration:* ${quote.itineraries.total_days} days\n` : '') +
-      `👥 *Travelers:* ${quote.num_travelers} ${quote.num_travelers === 1 ? 'person' : 'people'}\n` +
+      `👥 *Travelers:* ${quotePartyText(quote) ?? `${quote.num_travelers} ${quote.num_travelers === 1 ? 'person' : 'people'}`}\n` +
       `🏆 *Service Level:* ${quote.tier.charAt(0).toUpperCase() + quote.tier.slice(1)}\n\n` +
       `💰 *TOTAL PRICE: ${formatMoney(quote.selling_price, quote.currency)}*\n` +
-      `💵 *Per Person: ${formatMoney(quote.price_per_person, quote.currency)}*\n\n` +
+      (priceRows
+        ? `${priceRows.map(row => `💵 *${row.label}: ${rowPrice(row, v => formatMoney(v, quote.currency))}*`).join('\n')}\n\n`
+        : `💵 *Per Person: ${formatMoney(quote.price_per_person, quote.currency)}*\n\n`) +
       // What is included is in the quote itself — not a fixed list that
       // promised a guide, entrance fees and meals whatever was quoted.
       (pageUrl ? `✨ *See your trip online:*\n${pageUrl}\n\n` : '') +

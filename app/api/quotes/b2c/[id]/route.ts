@@ -1,7 +1,8 @@
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server';
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
-import { priceB2cQuote, b2cPriceInputError, b2cPriceInputsChanged } from '@/lib/quotes/b2c-quote-price';
+import { FAMILY_TRAVELLERS_ERROR, quoteChildren } from '@/lib/quotes/quote-travellers';
+import { priceB2cQuote, repriceFamilyQuote, b2cPriceInputError, b2cPriceInputsChanged } from '@/lib/quotes/b2c-quote-price';
 import { createAuthenticatedClient, createAdminClient, requireAuth } from '@/lib/supabase-server';
 import { isQuoteStatus, quoteStatusError } from '@/lib/quotes/quote-status'
 
@@ -149,12 +150,18 @@ export async function PUT(
     if (total_cost !== undefined || margin_percent !== undefined || num_travelers !== undefined || currency !== undefined) {
       const { data: currentQuote } = await supabase
         .from('b2c_quotes')
-        .select('total_cost, margin_percent, num_travelers, currency, itinerary_id')
+        .select('total_cost, margin_percent, num_travelers, currency, itinerary_id, selling_price, price_per_person, child_prices')
         .eq('id', id)
         .eq('tenant_id', authResult.tenant_id)
         .maybeSingle();
       if (!currentQuote) {
         return NextResponse.json({ success: false, error: 'Quote not found' }, { status: 404 });
+      }
+      // With children the travellers' ages set the price: who travels is
+      // changed in the Quote Builder, never by a number here.
+      const children = quoteChildren(currentQuote);
+      if (children.length && num_travelers !== undefined && Number(num_travelers) !== Number(currentQuote.num_travelers)) {
+        return NextResponse.json({ success: false, error: FAMILY_TRAVELLERS_ERROR }, { status: 400 });
       }
       if (b2cPriceInputsChanged(currentQuote, { total_cost, margin_percent, num_travelers, currency })) {
         const cost = total_cost !== undefined ? total_cost : currentQuote.total_cost;
@@ -176,13 +183,20 @@ export async function PUT(
           departure = trip?.start_date ?? null;
         }
         const season = await quoteSeasonFor(authResult.tenant_id, departure);
-        Object.assign(updateData, priceB2cQuote({
+        const priceInput = {
           totalCost: cost,
           marginPercent: margin,
           travelers: num_travelers !== undefined ? num_travelers : currentQuote.num_travelers,
           currency: currency !== undefined ? currency : currentQuote.currency,
           seasonPercent: season.season_percent,
-        }), { season_name: season.season_name, season_percent: season.season_percent });
+        };
+        const price = children.length
+          ? repriceFamilyQuote({ selling_price: currentQuote.selling_price, price_per_person: currentQuote.price_per_person, children }, priceInput)
+          : priceB2cQuote(priceInput);
+        if (!price) {
+          return NextResponse.json({ success: false, error: 'This quote has no saved price to work from. Price the trip again in the Quote Builder.' }, { status: 400 });
+        }
+        Object.assign(updateData, price, { season_name: season.season_name, season_percent: season.season_percent });
         if (total_cost !== undefined) updateData.total_cost = Number(total_cost);
         if (margin_percent !== undefined) updateData.margin_percent = Number(margin_percent);
       }

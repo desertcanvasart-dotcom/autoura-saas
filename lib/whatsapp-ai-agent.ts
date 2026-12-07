@@ -6,6 +6,7 @@
 // Version: 2.0 - With Tool Calling Support
 // ============================================
 
+import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { quoteSentUpdate } from '@/lib/quotes/quote-sent-update'
 import { formatMoney } from '@/lib/currency-totals'
 import { DEFAULT_RUN_CURRENCY, getTenantRunCurrency } from '@/lib/rates/run-currency'
@@ -393,7 +394,7 @@ export class ToolExecutor {
       // Get quotes for this customer (tenant-scoped for defense in depth)
       let quotesQuery = this.supabase
         .from('b2c_quotes')
-        .select('id, quote_number, selling_price, price_per_person, currency, status, valid_until, tier, num_travelers')
+        .select('id, quote_number, selling_price, price_per_person, child_prices, currency, status, valid_until, tier, num_travelers')
         .eq('client_id', this.clientId)
       if (this.tenantId) {
         quotesQuery = quotesQuery.eq('tenant_id', this.tenantId)
@@ -461,10 +462,13 @@ export class ToolExecutor {
           trip_name: quote.itineraries?.trip_name,
           dates: `${quote.itineraries?.start_date} to ${quote.itineraries?.end_date}`,
           duration: quote.itineraries?.total_days,
-          travelers: quote.num_travelers,
+          travelers: quotePartyText(quote) ?? quote.num_travelers,
           tier: quote.tier,
           total_price: formatMoney(quote.selling_price, quote.currency),
-          price_per_person: formatMoney(quote.price_per_person, quote.currency),
+          // With children: each traveller's own price, not one per person.
+          ...(quotePriceRows(quote)
+            ? { prices: quotePriceRows(quote)!.map(row => `${row.label}: ${rowPrice(row, v => formatMoney(v, quote.currency))}`) }
+            : { price_per_person: formatMoney(quote.price_per_person, quote.currency) }),
           status: quote.status,
           valid_until: quote.valid_until,
           // No cost_breakdown: it is the operator's net cost per category, and
@@ -691,15 +695,18 @@ export class ToolExecutor {
 
       // The tenant's own name (Settings → Organization), not BUSINESS_NAME.
       const businessName = (await loadSenderTenant(this.tenantId))?.company_name || ''
+      const priceRows = quotePriceRows(quote)
       const message = (businessName ? `🌟 *${businessName}* 🌟\n\n` : '') +
         `Here's your quote for ${quote.itineraries?.trip_name || 'your tour'}!\n\n` +
         `📋 *Quote ${quote.quote_number}*\n` +
         `━━━━━━━━━━━━━━━━━━━━\n` +
         `⏱️ Duration: ${quote.itineraries?.total_days} days\n` +
-        `👥 Travelers: ${quote.num_travelers}\n` +
+        `👥 Travelers: ${quotePartyText(quote) ?? quote.num_travelers}\n` +
         `🏆 Service: ${quote.tier.charAt(0).toUpperCase() + quote.tier.slice(1)}\n\n` +
         `💰 *Total: ${formatMoney(quote.selling_price, quote.currency)}*\n` +
-        `💵 Per Person: ${formatMoney(quote.price_per_person, quote.currency)}\n\n` +
+        (priceRows
+          ? `${priceRows.map(row => `💵 ${row.label}: ${rowPrice(row, v => formatMoney(v, quote.currency))}`).join('\n')}\n\n`
+          : `💵 Per Person: ${formatMoney(quote.price_per_person, quote.currency)}\n\n`) +
         `📄 Detailed quote attached as PDF.\n\n` +
         `Reply to this message if you have any questions! ✨`
 

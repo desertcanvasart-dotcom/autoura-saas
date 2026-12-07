@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Tip } from '../layout'
 import { DocPager } from '../pager'
-import { VOCABULARY_GROUPS, VOCABULARY_KIND_INFO, SUPPLIER_BEHAVIORS } from '@/lib/vocabulary'
+import { VOCABULARY_GROUPS, SUPPLIER_BEHAVIORS } from '@/lib/vocabulary'
+import { VOCABULARY_KIND_INFO } from '@/lib/vocabulary-info'
 import { docMetadata } from '../seo'
 
 export const metadata = docMetadata('/docs/vocabulary')

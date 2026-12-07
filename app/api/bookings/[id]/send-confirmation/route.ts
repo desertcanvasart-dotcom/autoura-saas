@@ -49,7 +49,7 @@ export async function POST(
       .select(`
         booking_number, quote_type, trip_name, start_date, end_date, num_travelers, currency,
         total_amount, total_paid, balance_due, deposit_amount, payment_deadline, special_requests,
-        itineraries ( client_name, client_email, client_phone ),
+        itineraries ( client_name, client_email, client_phone, num_adults, num_children, child_ages ),
         clients ( full_name, email, phone, whatsapp )
       `)
       .eq('id', id)

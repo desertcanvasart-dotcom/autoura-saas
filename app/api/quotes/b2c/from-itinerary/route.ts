@@ -1,3 +1,4 @@
+import { pricedWithChildren } from '@/lib/quotes/quote-travellers';
 import { NextRequest, NextResponse } from 'next/server';
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server';
@@ -63,6 +64,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, error: 'Itinerary not found' },
         { status: 404 }
+      );
+    }
+
+    // A trip priced with child prices: this route splits the total equally,
+    // which is nobody's price. The Quote Builder makes that quote.
+    if (pricedWithChildren(itinerary)) {
+      return NextResponse.json(
+        { success: false, error: 'This trip has child prices. Make its quote in the Quote Builder.' },
+        { status: 400 }
       );
     }
 

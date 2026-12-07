@@ -1,3 +1,4 @@
+import { tripPartyText } from '@/lib/quotes/quote-travellers'
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { tripServices } from '@/lib/itineraries/trip-services'
@@ -132,6 +133,7 @@ export async function POST(request: NextRequest) {
       clientName: itinerary.client_name || 'Valued Guest',
       clientEmail: itinerary.client_email || undefined,
       numTravelers: numAdults + numChildren,
+      party: tripPartyText(itinerary),
       tourName,
       startDate: itinerary.start_date,
       endDate: itinerary.end_date,
@@ -172,8 +174,7 @@ export async function POST(request: NextRequest) {
       `━━━━━━━━━━━━━━━━━━━━\n` +
       `🎯 *Tour:* ${tourName}\n` +
       `📅 *Dates:* ${new Date(itinerary.start_date).toLocaleDateString()} - ${new Date(itinerary.end_date).toLocaleDateString()}\n` +
-      `👥 *Travelers:* ${numAdults} adult${numAdults > 1 ? 's' : ''}` +
-      `${numChildren > 0 ? `, ${numChildren} child${numChildren > 1 ? 'ren' : ''}` : ''}\n` +
+      `👥 *Travelers:* ${tripPartyText(itinerary) ?? `${numAdults} adult${numAdults > 1 ? 's' : ''}`}\n` +
       `💰 *Total:* ${contractPrice(totalCost, itinerary.currency)}\n\n` +
       `📄 Please review the attached contract carefully.\n\n` +
       `✍️ *Next Steps:*\n` +

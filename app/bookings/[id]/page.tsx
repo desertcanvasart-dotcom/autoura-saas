@@ -1,5 +1,6 @@
 'use client'
 
+import { bookingPartyText } from '@/lib/quotes/quote-travellers'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { use } from 'react'
@@ -62,6 +63,9 @@ interface Booking {
     client_name?: string | null
     client_email?: string | null
     client_phone?: string | null
+    num_adults?: number | null
+    num_children?: number | null
+    child_ages?: unknown
   } | null
 }
 
@@ -242,7 +246,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
           const r = data.reprice
           showToast('success', r?.method === 'per_person'
             ? `Approved — ${data.added} traveller(s) added, total now ${r.newTotal}`
-            : `Approved — ${data.added} traveller(s) added; reprice manually (no per-person base)`)
+            : `Approved — ${data.added} traveller(s) added; price them by hand (${r?.reason ?? 'no per-person base'})`)
         } else {
           showToast('info', 'Request rejected')
         }
@@ -654,7 +658,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                 </div>
                 <div>
                   <label className="text-sm text-gray-500">Number of Travelers</label>
-                  <p className="font-medium text-gray-900">{booking.num_travelers}</p>
+                  <p className="font-medium text-gray-900">{bookingPartyText(booking.num_travelers, booking.itineraries) ?? booking.num_travelers}</p>
                 </div>
                 <div>
                   <label className="text-sm text-gray-500">Confirmation Date</label>
