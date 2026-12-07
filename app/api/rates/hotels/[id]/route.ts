@@ -80,8 +80,8 @@ export async function PUT(
     const { id } = await params
     const body = await request.json()
 
-    // Six periods per rate, enforced here as well as in the editor and the
-    // CSV: a seventh saved through the API could never be shown or corrected.
+    // The period limit, enforced here as well as in the editor and the
+    // CSV: one too many saved through the API could never be shown or corrected.
     if ('seasons' in body) {
       const capError = ratePeriodCapError(body.seasons)
       if (capError) {

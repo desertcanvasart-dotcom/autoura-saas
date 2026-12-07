@@ -12,7 +12,7 @@ const NEW_PROPERTY = '__new__'
 import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Building2, Plus, Edit, Trash2, X, Check, Copy, LayoutGrid, List, Table2, Phone, Mail, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, AlertCircle, CheckCircle2, Crown, User, AtSign, Star, } from 'lucide-react'
+import { Building2, Plus, Edit, Trash2, X, Check, Copy, LayoutGrid, List, Table2, Phone, Mail, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, AlertCircle, CheckCircle2, Crown, User, AtSign, Star, FileText, } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import PreferredStar, { type PreferredToggleResult } from '@/app/components/PreferredStar'
 import { TierBadge, TierPicker, VocabSelect, VocabLabel, useVocabulary } from '@/components/vocabulary'
@@ -1128,7 +1128,10 @@ export default function HotelsContent() {
         subtitle={`${rates.length} ${rates.length === 1 ? 'hotel' : 'hotels'} · ${usedCities.length} ${usedCities.length === 1 ? 'city' : 'cities'}`}
         table="accommodation_rates"
         onImported={fetchRates}
-        extra={<RateHeaderLink href="/suppliers?type=hotel" icon={Building2}>Hotel companies</RateHeaderLink>}
+        extra={<>
+          <RateHeaderLink href="/rates/hotels/read-sheet" icon={FileText}>Read a rate sheet</RateHeaderLink>
+          <RateHeaderLink href="/suppliers?type=hotel" icon={Building2}>Hotel companies</RateHeaderLink>
+        </>}
         addLabel="Add hotel"
         onAdd={handleAddNew}
       />

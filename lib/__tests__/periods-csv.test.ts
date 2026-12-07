@@ -77,14 +77,15 @@ describe('parsePeriodsCsv — refusals name the problem', () => {
     expect(sheet.errors[0].message).toMatch(/must be real dates/)
   })
 
-  it('a seventh period for one property trips the cap', () => {
+  it('a 25th period for one property trips the cap', () => {
     const rows = ['Property Name,From,To,PP Double']
-    for (let m = 1; m <= 7; m++) {
-      rows.push(`Nile Star,2026-0${m}-01,2026-0${m}-28,10${m}`)
+    for (let d = 1; d <= 25; d++) {
+      const day = `2026-01-${String(d).padStart(2, '0')}`
+      rows.push(`Nile Star,${day},${day},100`)
     }
     const sheet = parsePeriodsCsv(parse(rows.join('\n')).data)
-    expect(sheet.groups[0].periods).toHaveLength(6)
-    expect(sheet.errors[0].message).toMatch(/caps at 6/)
+    expect(sheet.groups[0].periods).toHaveLength(24)
+    expect(sheet.errors[0].message).toMatch(/caps at 24/)
   })
 
   it('blank non-EU columns mirror the EU figures', () => {

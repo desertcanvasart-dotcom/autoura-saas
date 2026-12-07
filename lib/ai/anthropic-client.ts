@@ -43,6 +43,7 @@ interface RetryConfig {
   maxRetries: number      // Maximum number of retry attempts
   baseDelayMs: number     // Initial delay before first retry
   maxDelayMs: number      // Cap on exponential backoff
+  stream?: boolean        // Receive a long answer as it is written: past the client's timeout and the SDK's limit for one piece
 }
 
 const DEFAULT_RETRY_CONFIG: RetryConfig = {
@@ -72,14 +73,14 @@ export async function createMessageWithRetry(
   params: Anthropic.MessageCreateParamsNonStreaming,
   config: Partial<RetryConfig> = {}
 ): Promise<Anthropic.Message> {
-  const { maxRetries, baseDelayMs, maxDelayMs } = { ...DEFAULT_RETRY_CONFIG, ...config }
+  const { maxRetries, baseDelayMs, maxDelayMs, stream } = { ...DEFAULT_RETRY_CONFIG, ...config }
   const client = getAnthropicClient()
 
   let lastError: unknown = null
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      const message = await client.messages.create(params)
+      const message = stream ? await client.messages.stream(params).finalMessage() : await client.messages.create(params)
       return message
     } catch (error: unknown) {
       lastError = error

@@ -2,9 +2,9 @@
 
 // Step 3: what saving would do to each rate, date by date.
 
-import { VocabLabel } from '@/components/vocabulary'
+import type { ReactNode } from 'react'
 import { datesLabel } from '@/lib/rates/sheet-reader/cruise-sheet'
-import { figuresOf, isAccepted, needsChoice, tooManyPeriods, type PlannedPeriod, type PlannedRate } from '@/lib/rates/sheet-reader/cruise-plan'
+import { figuresOf, isAccepted, needsChoice, tooManyPeriods, type PlannedCore, type PlannedPeriod } from '@/lib/rates/sheet-reader/plan-core'
 import { Notice, PLAIN, Section } from './ui'
 
 const BADGE: Record<string, [string, string]> = {
@@ -15,8 +15,11 @@ const BADGE: Record<string, [string, string]> = {
   problem: ['Not ready', 'bg-red-100 text-red-800'],
 }
 
-export function SheetCompare({ plan, choices, onChoices, today, locked }: {
-  plan: PlannedRate[]
+export function SheetCompare<R extends PlannedCore & { rate: unknown }>({ plan, empty, heading, choices, onChoices, today, locked }: {
+  plan: R[]
+  /** What to do above before there is anything to compare. */
+  empty: string
+  heading: (r: R) => { title: ReactNode; detail: string }
   choices: Record<string, boolean>
   onChoices: (c: Record<string, boolean>) => void
   today: string
@@ -29,7 +32,7 @@ export function SheetCompare({ plan, choices, onChoices, today, locked }: {
 
   return (
     <Section title="Compare with your rates" hint="Only ticked dates are saved. Dates the sheet does not mention keep their price.">
-      {plan.length === 0 && <p className="text-sm text-gray-600">Choose the ship, its cruises and your cabin types above, and the comparison appears here.</p>}
+      {plan.length === 0 && <p className="text-sm text-gray-600">{empty}</p>}
       {overlaps.length > 1 && waiting.length > 0 && (
         <div className="mb-3">
           <Notice tone="amber">
@@ -44,11 +47,12 @@ export function SheetCompare({ plan, choices, onChoices, today, locked }: {
       <div className="space-y-3">
         {plan.map(r => {
           const cap = tooManyPeriods(r, choices, today)
+          const { title, detail } = heading(r)
           return (
             <article key={r.key} className="rounded-lg border border-gray-200">
               <header className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-t-lg bg-gray-50 px-3 py-2 text-sm">
-                <h3 className="text-sm font-semibold text-gray-900"><VocabLabel kind="cruise_cabin" value={r.cabin} /></h3>
-                <span className="text-gray-600">{r.link.name} · {r.sailing.nights.join(' or ')} nights, {r.sailing.embark} to {r.sailing.disembark}</span>
+                <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
+                <span className="text-gray-600">{detail}</span>
                 {!r.rate && <span className="rounded bg-green-100 px-1.5 py-0.5 text-xs font-medium text-green-800">New rate</span>}
               </header>
               {(r.blocked || cap) && <div className="p-3 pb-0"><Notice tone="red">{r.blocked || cap}</Notice></div>}
