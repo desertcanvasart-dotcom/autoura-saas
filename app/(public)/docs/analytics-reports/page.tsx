@@ -46,7 +46,7 @@ export default function AnalyticsReportsPage() {
           <li><strong>Which trips</strong> &mdash; trips <em>created</em> in the range are counted, not trips travelling in it. Growth compares with the same length of time just before.</li>
           <li><strong>Who sees it</strong> &mdash; every role, viewers included</li>
         </ul>
-        <DocScreenshot src="/docs/analytics-reports/analytics-overview.jpg" alt="Reports, Analytics tab: time range selector and the four KPI cards (Total Revenue, Total Bookings, Total Clients, Conversion Rate) with sparklines" />
+        <DocScreenshot src="/docs/analytics-reports/analytics-overview.webp" alt="Reports, Analytics tab: the time range, the forecast, four key figures (Total Revenue, Total Bookings, New Clients, Conversion Rate), the booking pipeline and highlights" />
       </section>
 
       {/* KPI + panels */}
@@ -65,7 +65,7 @@ export default function AnalyticsReportsPage() {
         <p className="text-gray-600 mt-3">
           If the Analytics tab cannot load, it says so instead of showing zeros; if only some figures fail, a banner names them.
         </p>
-        <DocScreenshot src="/docs/analytics-reports/analytics-forecast.jpg" alt="Reports, Analytics tab scrolled to the Revenue Forecast card with confidence %, Booking Pipeline, Highlights This Month, and the Revenue Trend & Forecast chart" />
+        <DocScreenshot src="/docs/analytics-reports/analytics-forecast.webp" alt="Further down the Analytics tab: Revenue Trend & Forecast, Top Destinations, Booking Status and Revenue by Destination" />
       </section>
 
       {/* Financial Reports */}
@@ -84,8 +84,8 @@ export default function AnalyticsReportsPage() {
         <p className="text-gray-600 mt-3">
           Every table exports to CSV, and the same FX provenance banner from the Analytics tab appears here so you always know how currencies were converted.
         </p>
-        <DocScreenshot src="/docs/analytics-reports/financial-reports-overview.jpg" alt="Reports, Finance tab: year selector and its five tabs, Overview active showing summary cards and Quarterly Performance" />
-        <DocScreenshot src="/docs/analytics-reports/financial-reports-cashflow.jpg" alt="Reports, Finance tab, Cash Flow showing Inflows, Outflows, Net, Pending Receivables, Pending Payables, Projected Cash, and the monthly table" />
+        <DocScreenshot src="/docs/analytics-reports/financial-reports-overview.webp" alt="Reports, Finance tab: the year, its five tabs, and Overview with summary cards, quarters and monthly revenue against expenses" />
+        <DocScreenshot src="/docs/analytics-reports/financial-reports-cashflow.webp" alt="Reports, Finance tab, Cash Flow showing Inflows, Outflows, Net, Pending Receivables, Pending Payables, Projected Cash, and the monthly table" />
         <Tip>
           <strong>Looking for per-trip numbers?</strong> The <Link href="/docs/profit-loss" className="text-primary-600 hover:underline">Profit &amp; Loss</Link> page breaks down revenue, supplier costs, commissions, and margin for each individual trip. Keep <Link href="/docs/expenses-commissions" className="text-primary-600 hover:underline">Expenses &amp; Commissions</Link> up to date so the reports here stay accurate.
         </Tip>

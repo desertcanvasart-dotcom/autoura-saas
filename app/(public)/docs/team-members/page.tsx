@@ -31,7 +31,7 @@ export default function TeamMembersDocPage() {
           department, and tick <strong>Show inactive</strong> to see deactivated members. <strong>Manage departments</strong>{' '}
           opens the department list (<strong>Settings &rsaquo; Team &amp; My Company &rsaquo; Departments</strong>).
         </p>
-        <DocScreenshot src="/docs/team-settings/team-members.jpg" alt="Staff directory with job-title roles, departments, and filters" />
+        <DocScreenshot src="/docs/team-settings/team-members.webp" alt="Staff directory with job-title roles, departments, and filters" />
       </section>
 
       <section className="mb-10">

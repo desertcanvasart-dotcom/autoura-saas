@@ -45,7 +45,7 @@ export default function B2BQuotesPage() {
         <p className="text-gray-600">
           Your partners (tour operators and agencies) are in <strong>Contacts &rarr; Partners</strong>, apart from your clients. Each has a <strong>Default Margin (%)</strong> (0% counts), which the Quote Builder puts in the margin when you pick the partner; a margin you change after that is the one the quote uses.
         </p>
-        <DocScreenshot src="/docs/b2b-quotes/partners.jpg" alt="The B2B Partners page" />
+        <DocScreenshot src="/docs/b2b-quotes/partners.webp" alt="The B2B Partners page: each partner's contact, country and default margin" />
       </section>
 
       {/* List */}
@@ -58,7 +58,7 @@ export default function B2BQuotesPage() {
           <li><strong>Tick quotes</strong> to <strong>Change Status&hellip;</strong>, <strong>Export CSV</strong> or <strong>Delete</strong> them together</li>
           <li><strong>New Quote</strong> opens the Quote Builder in B2B mode</li>
         </ul>
-        <DocScreenshot src="/docs/b2b-quotes/quotes-list.jpg" alt="The B2B quotes tab of Quotes, with its stats, search and status filter" />
+        <DocScreenshot src="/docs/b2b-quotes/quotes-list.webp" alt="The B2B quotes tab of Quotes, with its stats, search and status filter" />
       </section>
 
       {/* Detail */}

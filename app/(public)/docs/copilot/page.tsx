@@ -36,7 +36,7 @@ export default function CopilotPage() {
         <p className="text-gray-600 mt-3">
           In the header, choose your <strong>Tone</strong> &mdash; professional, friendly, or formal &mdash; for the drafts you ask for; it is saved for you. The refresh button reloads the queue. When nothing is waiting: <em>&ldquo;No threads awaiting review.&rdquo;</em>
         </p>
-        <DocScreenshot src="/docs/copilot/review-queue.jpg" alt="The Copilot page: the review queue on the left, the review panel on the right, and the Tone selector in the header" />
+        <DocScreenshot src="/docs/copilot/review-queue.webp" alt="The Copilot page: the review queue on the left, the review panel on the right, and the Tone selector in the header" />
       </section>
 
       {/* Reviewing a Draft */}
@@ -94,7 +94,7 @@ export default function CopilotPage() {
           <li><strong>Bulk import</strong> &mdash; Paste a document (at least 20 characters). <strong>AI-structured</strong> splits it into typed entries (up to 40); <strong>As a single entry</strong> keeps it whole, with the type and title you choose. Long text is split into chunks automatically. The result reads &ldquo;Imported X of Y entries&rdquo;.</li>
           <li><strong>Your copilot tone</strong> &mdash; The same tone choice as on the Copilot page</li>
         </ul>
-        <DocScreenshot src="/docs/copilot/knowledge.jpg" alt="Copilot Knowledge Base page with the FAQ, Policy, Tour and Other filter pills and their counts" />
+        <DocScreenshot src="/docs/copilot/knowledge.webp" alt="Copilot knowledge page with your tone, the FAQ, Policy, Tour and Other filters, and the entries" />
       </section>
 
       {/* Settings */}

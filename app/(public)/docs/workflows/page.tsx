@@ -149,7 +149,7 @@ export default function WorkflowsPage() {
           <li><strong>Table View</strong> &mdash; Spreadsheet-style list with sorting</li>
           <li><strong>List View</strong> &mdash; Simple list with filters</li>
         </ul>
-        <DocScreenshot src="/docs/workflows/tasks.jpg" alt="Tasks page, Tasks tab, showing Kanban board with draggable task cards" />
+        <DocScreenshot src="/docs/tasks-departures/tasks.webp" alt="Tasks page, Tasks tab: the To Do, In Progress and Done columns" />
       </section>
 
       {/* Tips */}

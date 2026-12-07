@@ -32,7 +32,7 @@ export default function MessageTemplatesPage() {
           <li>Filter by category: <strong>All Templates</strong>, <strong>Customer</strong>, <strong>Supplier</strong>, <strong>B2B Partner</strong>, <strong>Internal</strong></li>
           <li>Filter by channel: <strong>All Channels</strong>, <strong>Email</strong>, <strong>WhatsApp</strong>, <strong>SMS</strong>, <strong>Both</strong> (a template for every channel shows under each)</li>
         </ul>
-        <DocScreenshot src="/docs/message-templates/templates-list.jpg" alt="Message Templates list with search, category and channel filters, and template cards with Send buttons" />
+        <DocScreenshot src="/docs/message-templates/templates-list.webp" alt="Message Templates list with search, category and channel filters, and template cards with Send buttons" />
       </section>
 
       {/* Starter */}
