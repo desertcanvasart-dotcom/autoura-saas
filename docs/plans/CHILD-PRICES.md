@@ -1,6 +1,6 @@
 # Child prices in quotes
 
-Status: **plan, waiting for the owner's decisions** (2026-12-07). Nothing is built. The owner chose this from the Toogo comparison and put the rest of that list on hold.
+Status: **decisions made, stage A started** (2026-12-07). The owner chose this from the Toogo comparison and put the rest of that list on hold.
 
 ## 1. In short
 
@@ -69,9 +69,9 @@ Child prices in the partner tour calculator, partner price lists, AI agents' quo
 | B | Medium: 2 pull requests | Yes |
 | C | Not estimated | |
 
-## 6. Decisions
+## 6. Decisions (owner, 2026-12-07: as recommended)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | 1 | What does a child pay? | The table below, to start with. Each company can change it |
 | 2 | How are the car, guide and other shared costs split? | **Equally between everyone, children included.** The family's total is the same either way; only the split changes |
@@ -93,7 +93,7 @@ Child prices in the partner tour calculator, partner price lists, AI agents' quo
 | Flights and trains | 100% | 100% | 100% |
 | Everything else per person | 100% | 100% | 100% |
 
-Activities, flights and trains start at the full price because no child fare is saved for them. Too high is safer than too low, and staff can type the real fare. **Please check the entrance ticket row against the ticket offices' own rules:** it is the one row with no supplier sheet behind it.
+Activities, flights and trains start at the full price because no child fare is saved for them. Too high is safer than too low, and staff can type the real fare. The owner confirmed the entrance ticket row: free under 6, and the discount stops at 12.
 
 ## 7. Technical notes
 
