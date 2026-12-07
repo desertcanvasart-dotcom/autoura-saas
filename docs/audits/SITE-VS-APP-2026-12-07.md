@@ -145,7 +145,7 @@ Also consider:
 
 1. **Corrections:** remove the false claims, fix the pricing contradiction, hide the 38 empty boxes.
 2. **Homepage:** the new story, with real screenshots from a demo company with made-up data.
-3. **Docs, new pages:** Quote and trip page, Sales board, Your website, Supplier answers.
+3. **Docs, new pages:** Quote and trip page, Sales board, Your website, Supplier answers. *Written 7 December.*
 4. **Docs, updates:** Copilot, Email, Reports, Settings names, menus and screenshots.
 5. **Pricing:** what each plan includes, once the switches are decided.
 

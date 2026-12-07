@@ -95,7 +95,7 @@ export default function B2CPricingPage() {
           <li><strong>New Quote</strong> opens the Quote Builder</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          A quote has <strong>Quote PDF</strong>, <strong>Send Email</strong>, <strong>WhatsApp</strong>, its status, and <strong>Convert to Booking</strong> once accepted. <strong>Edit</strong> changes the base cost and margin; the selling price and price per person are worked out for you.
+          A quote has <strong>Quote PDF</strong>, <strong>Send Email</strong>, <strong>WhatsApp</strong>, its status, and <strong>Convert to Booking</strong> once accepted. <strong>Edit</strong> changes the base cost and margin; the selling price and price per person are worked out for you. The quote also has a web page the customer can accept: see <Link href="/docs/quote-trip-page" className="text-primary-600 hover:underline">Quote &amp; Trip Page</Link>.
         </p>
         <DocScreenshot src="/docs/b2c-pricing/b2c-quotes.jpg" alt="The B2C quotes tab of Quotes, with its stats, search, filters and the New Quote button" />
       </section>

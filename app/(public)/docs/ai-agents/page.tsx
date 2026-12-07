@@ -237,7 +237,7 @@ export default function AiAgentsPage() {
           <li><strong>Payments</strong> &mdash; Payment recorded, Invoice paid</li>
           <li><strong>Trips</strong> &mdash; Shared trip opened (a client opened the trip link you sent)</li>
           <li><strong>Messages</strong> &mdash; Message received, Message sent (WhatsApp and email; old mail brought in when a mailbox is first connected is not an event)</li>
-          <li><strong>Operations</strong> &mdash; Service line changed, Supplier replied (through its link, WhatsApp or email), Supplier missed its deadline, Supplier document made (voucher, service order, guide assignment)</li>
+          <li><strong>Operations</strong> &mdash; Service line changed, Supplier replied (through its link or its Autoura sign-in), Supplier missed its deadline, Supplier document made (voucher, service order, guide assignment)</li>
           <li><strong>Finance</strong> &mdash; Expense recorded</li>
           <li><strong>Approvals</strong> &mdash; Agent proposed an action, Proposal decided</li>
           <li><strong>Tasks</strong> &mdash; Task assigned (to a person, an AI agent or a seat), Task completed</li>

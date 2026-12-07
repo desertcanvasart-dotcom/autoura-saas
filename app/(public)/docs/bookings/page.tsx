@@ -82,6 +82,9 @@ export default function BookingsPage() {
         <p className="text-gray-600">
           Every service on the trip that needs a supplier, by date: <strong>Sync from itinerary</strong> fills the list. For each, track the status (To arrange, Requested, Accepted, Assigned, Done, Declined, No reply, Not needed) and the confirmation number. When a supplier accepts, its cost becomes a pending expense. Each cost is shown with its currency: the supplier&rsquo;s own (EGP for a guide, USD for a Nile cruise) when its itinerary line was priced in it, otherwise the trip&rsquo;s &mdash; and the expense is recorded in that currency, as the supplier is paid.
         </p>
+        <p className="text-gray-600 mt-3">
+          To ask a supplier to confirm with a link, and to see who has not answered, see <Link href="/docs/supplier-answers" className="text-primary-600 hover:underline">Supplier Answers</Link>.
+        </p>
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Passengers</h3>
         <p className="text-gray-600 mb-3">
@@ -107,7 +110,7 @@ export default function BookingsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">The Traveller Portal</h2>
         <p className="text-gray-600 mb-3">
-          The portal link lets travellers do their own paperwork. After confirming who they are, they:
+          The portal link opens the customer&apos;s trip page. <Link href="/docs/quote-trip-page" className="text-primary-600 hover:underline">Quote &amp; Trip Page</Link> describes everything on it; here is the paperwork part. After confirming who they are, travellers:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li>Fill in each traveller&apos;s details and upload passports and other documents</li>

@@ -42,7 +42,8 @@ export default function SuppliersPage() {
           network &mdash; keeps a profile of their own: their services, languages, cities and a few words about
           themselves. It shows on their card under <strong>Their own profile</strong>, with where their Autoura
           check stands. It is read-only: your record and your rates are not changed by it. Suppliers sign in from
-          the <strong>Supplier sign-in</strong> link at the foot of the Autoura website.
+          the <strong>Supplier sign-in</strong> link at the foot of the Autoura website. To ask
+          them to confirm a service, see <Link href="/docs/supplier-answers" className="text-primary-600 hover:underline">Supplier Answers</Link>.
         </p>
         <p className="text-gray-600 mb-3">
           A supplier is found by other agencies only after the Autoura team has checked their papers. One who
