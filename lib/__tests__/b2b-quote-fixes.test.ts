@@ -88,7 +88,8 @@ describe('margins', () => {
   })
 
   it('no negative margin from the Quote Builder', () => {
-    expect(src('app/pricing-grid/components/GridHeader.tsx')).toContain('Math.min(Math.max(parseFloat(e.target.value) || 0, 0), 100)')
+    expect(src('components/pricing/MarkupByType.tsx')).toContain('Math.min(max, Math.max(0, parseFloat(text) || 0))')
+    expect(src('app/pricing-grid/components/GridHeader.tsx')).toContain('<MarkupControl')
   })
 })
 

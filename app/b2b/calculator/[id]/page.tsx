@@ -12,6 +12,9 @@ import { useTenant } from '@/app/contexts/TenantContext'
 import { sortByItineraryFlow } from '@/lib/pricing/breakdown-order'
 import { DayBandRow, groupByDay } from '@/components/pricing/DayBand'
 import { useVocabulary } from '@/components/vocabulary'
+import { MarkupControl } from '@/components/pricing/MarkupByType'
+import { sameMarkupByType, type MarkupByType } from '@/lib/pricing/markup'
+import { readCompanyDefaults, startingMargin } from '@/app/pricing-grid/lib/starting-config'
 
 // ============================================
 // B2B TOUR PRICE CALCULATOR PAGE
@@ -69,6 +72,8 @@ interface PricingResult {
   optional_total?: number
   total_cost: number
   margin_percent: number
+  /** The percentages used, when types of service have a markup of their own. */
+  markup_rules?: unknown
   margin_amount: number
   /** Your seasonal premium on the departure date (Settings → Seasonal Premiums). */
   season_name?: string | null
@@ -153,7 +158,30 @@ export default function TourPriceCalculator() {
   const [numPax, setNumPax] = useState(2)
   const [travelDate, setTravelDate] = useState(todayLocal())
   const [isEurPassport, setIsEurPassport] = useState(true)
-  const [marginPercent, setMarginPercent] = useState(25)
+  // Starts at the company's own markup and types (Settings › Pricing defaults).
+  // Null until they are read: none is sent, and the server uses the company's.
+  const [markup, setMarkup] = useState<{ general: number | null; byType: MarkupByType | null }>({ general: null, byType: null })
+  const [companyMarkup, setCompanyMarkup] = useState(markup)
+  useEffect(() => {
+    fetch('/api/settings/pricing').then(r => r.json()).then(j => {
+      if (!j?.success || !j.data) return
+      const company = readCompanyDefaults(j.data)
+      const start = { general: startingMargin('b2c', company), byType: company.markupByType }
+      setCompanyMarkup(start)
+      // A markup typed, or a partner picked, in the meantime stays.
+      setMarkup(prev => (prev.general === null && prev.byType === null ? start : prev))
+    }).catch(() => undefined)
+  }, [])
+  const markupInputs = {
+    ...(markup.general !== null ? { margin_percent: markup.general } : {}),
+    ...(markup.byType ? { markup_by_type: markup.byType } : {}),
+  }
+  const pickPartnerMarkup = (previous: Partner | undefined, picked: Partner | undefined) => {
+    // An agreed margin is for everything. Leaving a partner who had one goes
+    // back to the company's; a markup typed since then stays.
+    if (picked?.default_margin_percent != null) setMarkup({ general: Number(picked.default_margin_percent), byType: null })
+    else if (previous?.default_margin_percent != null && !markup.byType && markup.general === Number(previous.default_margin_percent)) setMarkup(companyMarkup)
+  }
   // The programme's optional services the customer is buying, chosen one by
   // one (lib/b2b/optional-selection). Ticking re-prices immediately.
   const [selectedOptionals, setSelectedOptionals] = useState<string[]>([])
@@ -287,7 +315,7 @@ export default function TourPriceCalculator() {
     num_pax: numPax,
     travel_date: travelDate,
     is_eur_passport: isEurPassport,
-    margin_percent: marginPercent,
+    ...markupInputs,
     tour_leader_included: tourLeaderIncluded,
     guide_grade: guideGrade,
     guide_mode: guideMode,
@@ -336,7 +364,7 @@ export default function TourPriceCalculator() {
           num_pax: 2,
           travel_date: travelDate,
           is_eur_passport: isEurPassport,
-          margin_percent: marginPercent,
+          ...markupInputs,
           tour_leader_included: tourLeaderIncluded,
           guide_grade: guideGrade,
           guide_mode: guideMode,
@@ -371,7 +399,7 @@ export default function TourPriceCalculator() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               variation_id: variationId, num_pax: pax, travel_date: travelDate,
-              is_eur_passport: isEurPassport, margin_percent: marginPercent,
+              is_eur_passport: isEurPassport, ...markupInputs,
               tour_leader_included: tourLeaderIncluded, guide_grade: guideGrade, guide_mode: guideMode,
               language, extras: selectedExtraIds, selected_optional_ids: selectedOptionals,
             }),
@@ -737,7 +765,7 @@ export default function TourPriceCalculator() {
                     onChange={(e) => {
                       const picked = partners.find(p => p.id === e.target.value)
                       setQuoteForm({ ...quoteForm, partner_id: e.target.value })
-                      if (picked?.default_margin_percent != null) setMarginPercent(Number(picked.default_margin_percent))
+                      pickPartnerMarkup(partners.find(p => p.id === quoteForm.partner_id), picked)
                     }}
                     className="w-full px-3 py-2 border rounded-lg bg-white"
                   >
@@ -756,13 +784,13 @@ export default function TourPriceCalculator() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   <TrendingUp className="w-4 h-4 inline mr-1" />Markup (%)
                 </label>
-                <input
-                  type="number"
-                  value={marginPercent}
-                  onChange={(e) => setMarginPercent(parseFloat(e.target.value) || 0)}
-                  min="0"
-                  max="100"
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
+                <MarkupControl
+                  general={markup.general}
+                  byType={markup.byType}
+                  overall={result && pricedInputs && result.markup_rules && sameMarkupByType(pricedInputs.markup_by_type, markup.byType) && pricedInputs.margin_percent === markupInputs.margin_percent ? result.margin_percent : null}
+                  onChange={setMarkup}
+                  align="left"
+                  inputClassName="w-full min-w-0 px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
                 />
               </div>
 

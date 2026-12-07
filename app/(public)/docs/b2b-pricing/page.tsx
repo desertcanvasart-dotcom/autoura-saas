@@ -46,7 +46,7 @@ export default function B2BPricingPage() {
           <li><strong>Guide</strong> &mdash; <strong>Spot</strong> (a guide on the sightseeing days) or <strong>Throughout (+1)</strong> (one guide travels the whole trip: a fee every day, a bed each night at the property&apos;s guide rate, meals for small groups, one more vehicle seat); the <strong>Guide language</strong> (a language with no rate is marked <em>no rate</em>); and the <strong>grade</strong> &mdash; one of your own guide grades, the first being the default</li>
           <li><strong>Travel Date</strong> &mdash; Picks the dated hotel and cruise rates, and your seasonal premium (added to the markup and to every row of the rate sheet)</li>
           <li><strong>Passport Type</strong> &mdash; <strong>European Passport</strong> or <strong>Non-European Passport</strong>, for hotel and Nile cruise rates</li>
-          <li><strong>Markup (%)</strong> &mdash; added on top of cost; 25% to start</li>
+          <li><strong>Markup (%)</strong> &mdash; added on top of cost. It starts at your own markup (Settings &rarr; Pricing defaults), or 25% if you have not set one. <strong>By type</strong> gives hotels, cars, guides and so on a markup of their own. Picking a partner with an agreed margin uses that margin for everything</li>
           <li><strong>Extras</strong> &mdash; Tick the extras from your <Link href="/docs/extras" className="text-primary-600 hover:underline">Extras list</Link> to include</li>
         </ul>
       </section>

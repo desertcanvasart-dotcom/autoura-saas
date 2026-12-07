@@ -143,6 +143,7 @@ export default function TeamSettingsPage() {
           <li><strong>Cost calculation</strong> &mdash; the mode a new itinerary starts in: <strong>Auto-calculate</strong> (costs from your rates) or <strong>Manual entry</strong> (staff type each cost). Each itinerary&rsquo;s own switch still changes one trip.</li>
           <li><strong>Default service tier</strong> &mdash; one of your tiers (from Your Vocabulary), preselected for new quotes; Copilot picks suppliers of this tier for new itineraries.</li>
           <li><strong>Markup on supplier cost</strong> &mdash; your house markup, added to the total supplier cost to make the selling price. An example shows the selling price and the profit margin it gives. A margin typed on a quote always wins; 0% is allowed. Until it is set, new quotes start at the platform default.</li>
+          <li><strong>Markup by type of service</strong> &mdash; optional: a different markup for hotels and cruises, cars and trains, guides, entrance tickets, activities, meals, flights or everything else. An empty box uses the markup above. Saved trips and quotes keep theirs.</li>
           <li>A link to <strong>Seasonal premiums</strong>, applied after markup.</li>
         </ul>
         <DocScreenshot src="/docs/team-settings/settings-preferences.webp" alt="Pricing defaults: cost calculation, service tier, markup with a worked example, and flights in the public price" />

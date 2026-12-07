@@ -1364,8 +1364,8 @@ function PricingGridContent() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-8 bg-gray-50 min-h-screen">
-      {/* Sticky Header */}
-      <div className="sticky top-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-2 bg-gray-50">
+      {/* Sticky Header: above the day tabs and the bottom bar (z-20), which its markup list opens over */}
+      <div className="sticky top-0 z-[25] -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-2 bg-gray-50">
         <GridHeader config={config} onChange={changeConfig} totals={totals} guideLanguages={guideLanguageList} companyDefaults={companyDefaults} />
       </div>
 

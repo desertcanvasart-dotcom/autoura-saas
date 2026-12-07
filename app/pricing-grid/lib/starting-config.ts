@@ -10,6 +10,7 @@
 // Every fresh start goes through here. A saved trip and a quote being worked
 // on keep their own markup.
 
+import { cleanMarkupByType, type MarkupByType } from '@/lib/pricing/markup'
 import type { ClientType, GridConfig } from '../types'
 
 /** The markup when nobody has set one: the company (B2C) or the partner (B2B). */
@@ -22,6 +23,8 @@ export const DEFAULT_MARGINS: Record<ClientType, number> = {
 export interface CompanyDefaults {
   tier: string | null
   marginPercent: number | null
+  /** Types of service with a markup of their own. */
+  markupByType: MarkupByType | null
   currency: string | null
 }
 
@@ -32,6 +35,7 @@ export function readCompanyDefaults(data: Record<string, unknown>): CompanyDefau
   return {
     tier: (data.default_tier as string | null) || null,
     marginPercent: Number.isFinite(margin) ? margin : null,
+    markupByType: cleanMarkupByType(data.markup_by_type),
     currency: (data.default_quote_currency as string | null) || null,
   }
 }
@@ -40,6 +44,11 @@ export function readCompanyDefaults(data: Record<string, unknown>): CompanyDefau
 export function startingMargin(clientType: ClientType, company: CompanyDefaults | null): number {
   if (clientType === 'b2b') return DEFAULT_MARGINS.b2b
   return company?.marginPercent ?? DEFAULT_MARGINS.b2c
+}
+
+/** The company's types go with the company's markup, never with the B2B one. */
+export function startingMarkupByType(clientType: ClientType, company: CompanyDefaults | null): MarkupByType | null {
+  return clientType === 'b2b' ? null : company?.markupByType ?? null
 }
 
 /** A fresh quote: the built-in values, the company's over them, then what the caller knows. */
@@ -53,6 +62,7 @@ export function freshConfig(
     tier: company?.tier ?? builtIn.tier,
     currency: company?.currency ?? builtIn.currency,
     marginPercent: startingMargin(known.clientType ?? builtIn.clientType, company),
+    markupByType: startingMarkupByType(known.clientType ?? builtIn.clientType, company),
     ...known,
   }
 }
@@ -64,12 +74,13 @@ export function freshConfig(
  */
 export function applyLateDefaults(config: GridConfig, builtIn: GridConfig, company: CompanyDefaults): GridConfig {
   if (config.itineraryId) return config
-  const untouchedMargin = config.clientType === 'b2c' && config.marginPercent === DEFAULT_MARGINS.b2c
+  const untouchedMargin = config.clientType === 'b2c' && config.marginPercent === DEFAULT_MARGINS.b2c && !config.markupByType
   return {
     ...config,
     tier: config.tier === builtIn.tier ? company.tier ?? config.tier : config.tier,
     currency: config.currency === builtIn.currency ? company.currency ?? config.currency : config.currency,
     marginPercent: untouchedMargin ? startingMargin('b2c', company) : config.marginPercent,
+    markupByType: untouchedMargin ? startingMarkupByType('b2c', company) : config.markupByType,
   }
 }
 

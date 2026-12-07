@@ -9,6 +9,8 @@ import { useVocabulary } from '@/hooks/useVocabulary'
 import { getCurrencySymbol } from '@/lib/currency'
 import { DEFAULT_MARGIN_PERCENT } from '@/lib/ai/parsing-utils'
 import { SettingsCard, SettingsRow, Segmented, NumberStepper, Note, SaveBar, useUnsavedGuard } from '@/components/settings/SettingsUI'
+import { MarkupTypeInputs } from '@/components/pricing/MarkupByType'
+import { MARKUP_MAX, sameMarkupByType, type MarkupByType } from '@/lib/pricing/markup'
 import { sellingPrice, marginFromMarkup, markupForMargin, pct, SEASON_FORMULA } from '@/lib/pricing/markup-wording'
 
 // Settings › Pricing defaults: the company's cost mode, service tier and
@@ -20,12 +22,14 @@ interface Defaults {
   default_cost_mode: 'auto' | 'manual'
   default_tier: string | null
   default_margin_percent: number | null
+  markup_by_type: MarkupByType | null
   public_rate_excludes_flights: boolean
 }
 
-const FIELDS = ['default_cost_mode', 'default_tier', 'default_margin_percent', 'public_rate_excludes_flights'] as const
+const FIELDS = ['default_cost_mode', 'default_tier', 'default_margin_percent', 'markup_by_type', 'public_rate_excludes_flights'] as const
 
-const MAX_MARKUP = 200
+const changed = (a: Defaults, b: Defaults, k: (typeof FIELDS)[number]) =>
+  k === 'markup_by_type' ? !sameMarkupByType(a[k], b[k]) : a[k] !== b[k]
 
 export default function PricingDefaultsPage() {
   const { isAdmin } = useRole()
@@ -50,7 +54,7 @@ export default function PricingDefaultsPage() {
 
   const changes = useMemo(() => {
     if (!saved || !draft) return 0
-    return FIELDS.filter(k => saved[k] !== draft[k]).length
+    return FIELDS.filter(k => changed(saved, draft, k)).length
   }, [saved, draft])
   useUnsavedGuard(changes > 0)
 
@@ -77,7 +81,7 @@ export default function PricingDefaultsPage() {
     try {
       const body: Partial<Defaults> = {}
       for (const k of FIELDS) {
-        if (saved[k] !== draft[k]) Object.assign(body, { [k]: draft[k] })
+        if (changed(saved, draft, k)) Object.assign(body, { [k]: draft[k] })
       }
       const res = await fetch('/api/settings/pricing', {
         method: 'PATCH',
@@ -134,7 +138,7 @@ export default function PricingDefaultsPage() {
             label="Markup on supplier cost"
             disabled={readOnly}
             value={markup}
-            max={MAX_MARKUP}
+            max={MARKUP_MAX}
             onChange={v => set({ default_margin_percent: v })}
           />
           <Note>
@@ -149,6 +153,20 @@ export default function PricingDefaultsPage() {
             {draft.default_margin_percent === null && (
               <p className="mt-1 text-gray-500">Not set yet: new quotes start at {pct(DEFAULT_MARGIN_PERCENT)}%.</p>
             )}
+          </Note>
+        </SettingsRow>
+
+        <SettingsRow label="Markup by type of service" description="Optional. Leave a box empty to use the markup above.">
+          <MarkupTypeInputs
+            disabled={readOnly}
+            value={draft.markup_by_type}
+            general={markup}
+            onChange={v => set({ markup_by_type: v })}
+          />
+          <Note>
+            New quotes to your own customers start with these, and each quote can change them. A partner with an agreed
+            margin pays that margin on everything. Saved trips and quotes keep the markup they were made with. “Everything
+            else” covers tips, airport services and extras, for example.
           </Note>
         </SettingsRow>
 
