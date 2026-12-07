@@ -71,6 +71,9 @@ export default function WorkflowsPage() {
           <li>Open a brief to review the trip request</li>
           <li>Follow up by WhatsApp or email &mdash; each brief already has its client in <strong>Clients</strong>, created when it arrived</li>
         </ol>
+        <p className="text-gray-600 mt-3">
+          To see every request and who is still waiting for an answer, use the <Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales Board</Link>.
+        </p>
       </section>
 
       {/* Copilot replies */}
