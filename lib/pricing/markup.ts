@@ -16,6 +16,18 @@
 export const MARKUP_TYPES = ['stay', 'transport', 'guide', 'tickets', 'activities', 'meals', 'flights', 'other'] as const
 export type MarkupType = (typeof MARKUP_TYPES)[number]
 
+/** The types in the operator's words (Settings, the Quote Builder, the tour calculator). */
+export const MARKUP_TYPE_LABELS: Record<MarkupType, string> = {
+  stay: 'Hotels and cruises',
+  transport: 'Cars and trains',
+  guide: 'Guides',
+  tickets: 'Entrance tickets',
+  activities: 'Activities and boat rides',
+  meals: 'Meals',
+  flights: 'Flights',
+  other: 'Everything else',
+}
+
 /** Percentages on cost, for the types that have their own. 0 is a real one. */
 export type MarkupByType = Partial<Record<MarkupType, number>>
 
@@ -90,6 +102,32 @@ export function cleanMarkupByType(raw: unknown): MarkupByType | null {
     if (n !== null) out[type] = n
   }
   return Object.keys(out).length > 0 ? out : null
+}
+
+/** The same percentages with one type set, or left to the general markup (null). */
+export function withMarkupType(byType: MarkupByType | null | undefined, type: MarkupType, value: number | null): MarkupByType | null {
+  const next: MarkupByType = { ...byType }
+  if (value === null) delete next[type]
+  else next[type] = value
+  return Object.keys(next).length > 0 ? next : null
+}
+
+/** Whether two sets of percentages are the same; none and an empty set are. */
+export function sameMarkupByType(a: MarkupByType | null | undefined, b: MarkupByType | null | undefined): boolean {
+  return MARKUP_TYPES.every(type => a?.[type] === b?.[type])
+}
+
+/** Why percentages sent to Settings cannot be saved, or null. */
+export function markupByTypeError(raw: unknown): string | null {
+  if (raw === null) return null
+  if (typeof raw !== 'object' || Array.isArray(raw)) return 'The markup by type is not a list of percentages'
+  for (const [type, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!(MARKUP_TYPES as readonly string[]).includes(type)) return `Unknown type of service: ${type}`
+    if (typeof value !== 'number' || percent(value) === null) {
+      return `${MARKUP_TYPE_LABELS[type as MarkupType]}: the markup must be between 0 and ${MARKUP_MAX}%`
+    }
+  }
+  return null
 }
 
 /** A saved trip's rules; null when it was priced at one markup. */

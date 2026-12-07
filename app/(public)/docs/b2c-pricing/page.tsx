@@ -64,7 +64,7 @@ export default function B2CPricingPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Your Markup</h2>
         <p className="text-gray-600">
-          <strong>Markup %</strong> in the header starts at your company&apos;s own markup for B2C and at 10% for B2B (switching resets it; in B2B a partner&apos;s default markup applies). Admins set the company&apos;s markup in <strong>Settings &rarr; Pricing defaults</strong>, as <strong>Markup on supplier cost</strong>; until they do, it is 25%.
+          <strong>Markup %</strong> in the header starts at your company&apos;s own markup for B2C and at 10% for B2B (switching resets it; in B2B a partner&apos;s default markup applies). Admins set the company&apos;s markup in <strong>Settings &rarr; Pricing defaults</strong>, as <strong>Markup on supplier cost</strong>; until they do, it is 25%. <strong>By type</strong>, beside the box, gives hotels, cars, guides and other types of service a markup of their own for this quote; the box then shows the overall markup.
         </p>
       </section>
 

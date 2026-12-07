@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import type { GridConfig, GridTotals, ClientType, PassportType } from '../types'
 import { VocabSelect } from '@/components/vocabulary'
-import { convertAmount } from '../lib/calculator'
+import { convertAmount, shownMarkup } from '../lib/calculator'
 import { useRole } from '@/hooks/useRole'
 
 interface GridHeaderProps {
@@ -25,7 +25,8 @@ interface B2BPartner {
 
 import { SUPPORTED_CURRENCIES, getCurrencySymbol } from '@/lib/currency'
 import { useTenant } from '@/app/contexts/TenantContext'
-import { startingMargin, type CompanyDefaults } from '../lib/starting-config'
+import { startingMargin, startingMarkupByType, type CompanyDefaults } from '../lib/starting-config'
+import { MarkupControl } from '@/components/pricing/MarkupByType'
 
 export default function GridHeader({ config, onChange, totals, guideLanguages = [], companyDefaults = null }: GridHeaderProps) {
   // Only the currencies the company has in use (Settings › Currencies &
@@ -60,6 +61,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
     update({
       clientType: newType,
       marginPercent: startingMargin(newType, companyDefaults),
+      markupByType: startingMarkupByType(newType, companyDefaults),
       partnerId: null,
       partnerName: '',
     })
@@ -81,6 +83,8 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
         partnerName: partner.company_name,
         // None agreed with them: the company's own markup, as the server does.
         marginPercent: Math.min(partner.default_margin_percent ?? startingMargin('b2c', companyDefaults), 100),
+        // An agreed margin is for everything.
+        markupByType: partner.default_margin_percent == null ? startingMarkupByType('b2c', companyDefaults) : null,
       })
     } else {
       update({ partnerId: null, partnerName: '' })
@@ -244,14 +248,13 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
           {/* Markup % — separate visible input with label */}
           <div className="flex items-center gap-1.5">
             <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider whitespace-nowrap">Markup %</label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={config.marginPercent}
-              onChange={(e) => update({ marginPercent: Math.min(Math.max(parseFloat(e.target.value) || 0, 0), 100) })}
-              style={{ width: '4rem', padding: '0.25rem 0.5rem' }}
-              className="!w-16 h-8 !p-1 text-sm border !border-gray-300 rounded-lg text-center font-bold !text-gray-900 bg-white focus:ring-2 focus:ring-blue-200"
+            <MarkupControl
+              general={config.marginPercent}
+              byType={config.markupByType}
+              overall={totals && totals.totalCost > 0 ? shownMarkup(totals, config) : null}
+              onChange={next => update({ marginPercent: next.general ?? 0, markupByType: next.byType })}
+              inputStyle={{ width: '4rem', padding: '0.25rem 0.5rem' }}
+              inputClassName="!w-16 h-8 !p-1 text-sm border !border-gray-300 rounded-lg text-center font-bold !text-gray-900 bg-white focus:ring-2 focus:ring-blue-200"
             />
           </div>
         </div>
@@ -276,7 +279,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
                 <div className="text-sm font-bold text-gray-700">{sym}{fmt(cv(totals.totalCost))}</div>
               </div>
               <div className="px-3 py-2">
-                <div className="text-xs text-gray-400 uppercase tracking-wider font-medium">Markup ({config.marginPercent}%)</div>
+                <div className="text-xs text-gray-400 uppercase tracking-wider font-medium">Markup ({shownMarkup(totals, config)}%)</div>
                 <div className={`text-sm font-bold ${totals.marginAmount > 0 ? 'text-amber-600' : 'text-red-500'}`}>{sym}{fmt(cv(totals.marginAmount))}</div>
               </div>
               <div className="px-3 py-2 bg-green-50/50">
