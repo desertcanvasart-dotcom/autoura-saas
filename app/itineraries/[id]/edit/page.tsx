@@ -1338,7 +1338,7 @@ export default function ItineraryEditorPage() {
                     type="text"
                     value={day.title}
                     onChange={(e) => updateDay(day.id, { title: e.target.value })}
-                    className="w-full border-none text-[15px] font-semibold text-gray-900 bg-transparent focus:outline-none"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-[15px] font-semibold text-gray-900 bg-white focus:outline-none"
                     placeholder="Day title..."
                   />
                   <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
