@@ -73,7 +73,7 @@ export async function POST(
     const [{ data: services }, { data: allRates }] = await Promise.all([
       supabase
         .from('itinerary_services')
-        .select('id, supplier_currency, supplier_cost_original, quantity, unit_cost, total_cost')
+        .select('id, supplier_currency, supplier_cost_original, quantity, unit_cost, total_cost, child_costs')
         .eq('itinerary_id', id),
       supabase
         .from('exchange_rates')
@@ -99,6 +99,7 @@ export async function POST(
           unit_cost: patch.unit_cost,
           total_cost: patch.total_cost,
           exchange_rate_used: patch.exchange_rate_used,
+          ...(patch.child_costs ? { child_costs: patch.child_costs as unknown as Json } : {}),
         })
         .eq('id', patch.id)
       if (error) {

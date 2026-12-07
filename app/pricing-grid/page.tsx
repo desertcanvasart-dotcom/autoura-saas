@@ -37,6 +37,7 @@ import { displayRate } from './lib/display-rate'
 import { DEFAULT_MARGINS, applyLateDefaults, freshConfig, isUntouched, readCompanyDefaults, type CompanyDefaults } from './lib/starting-config'
 import { resolveItineraryMargin } from '@/lib/itinerary-client-total'
 import { readMarkupRules } from '@/lib/pricing/markup'
+import { cleanChildRules, savedTravellers } from '@/lib/pricing/child-price'
 import { takeConversation } from '@/lib/grid-handoff'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { readbackDays, readbackText } from './lib/readback'
@@ -1019,7 +1020,9 @@ function PricingGridContent() {
         clientId: itn.client_id || null,
         clientSource: null,
         tourName: itn.trip_name || '',
-        pax: itn.num_adults || 2,
+        // Children are travellers too: leaving them out priced the trip without them.
+        ...savedTravellers(itn),
+        childRules: cleanChildRules(itn.child_rules),
         tier: itn.tier || 'standard',
         currency: itn.currency || 'EUR',
         startDate: itn.start_date || prev.startDate,
@@ -1057,7 +1060,7 @@ function PricingGridContent() {
           // Reverse-map services to slots
           const services = dayData.services || []
           const slots = services.length > 0
-            ? mapServicesToSlots(services, itn.num_adults || 2)
+            ? mapServicesToSlots(services, savedTravellers(itn).pax)
             : SLOT_DEFINITIONS.map(def => ({ slotId: def.slotId, selectedItems: [], customAmount: 0 }))
 
           return {

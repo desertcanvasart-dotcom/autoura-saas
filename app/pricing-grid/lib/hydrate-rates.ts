@@ -82,6 +82,10 @@ export function hydrateDayRates(
         }
         // Whose tip it is, likewise the rate's (guide-rule.ts).
         if (opt.tip_role && !item.tipRole) next = { ...next, tipRole: opt.tip_role }
+        // The ticket's child discount, likewise.
+        if (opt.child_discount_percent != null && item.childDiscountPercent === undefined) {
+          next = { ...next, childDiscountPercent: opt.child_discount_percent }
+        }
         // A transport line reloads under the name it was saved with — which
         // may be an old route name, or one without the kind of journey — and
         // read as a route the agency does not have (operator, 2026-10-07).

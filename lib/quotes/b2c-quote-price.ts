@@ -37,6 +37,37 @@ export function withSeasonPremium(
   return { selling_price: selling, price_per_person: roundToCurrency(selling / pax, cur), season_premium: premium }
 }
 
+/** One child's price on a quote (b2c_quotes.child_prices). */
+export interface QuoteChildPrice {
+  age: number | null
+  price: number
+}
+
+/**
+ * The same, with children: each person's price takes the premium and is
+ * rounded, and the total is their sum, so the prices the customer sees add up.
+ */
+export function withChildPrices(
+  adultPrice: number,
+  children: QuoteChildPrice[],
+  seasonPercent: unknown,
+  travelers: number,
+  currency: string | null | undefined,
+): B2cQuotePrice & { child_prices: QuoteChildPrice[] } {
+  const cur = currency || 'EUR'
+  const factor = 1 + Math.max(0, Number(seasonPercent) || 0) / 100
+  const adults = Math.max(0, travelers - children.length)
+  const total = (f: number) => roundToCurrency(
+    roundToCurrency(adultPrice * f, cur) * adults + children.reduce((sum, c) => sum + roundToCurrency(c.price * f, cur), 0), cur)
+  const selling = total(factor)
+  return {
+    selling_price: selling,
+    price_per_person: roundToCurrency(adultPrice * factor, cur),
+    season_premium: roundToCurrency(selling - total(1), cur),
+    child_prices: children.map(c => ({ age: c.age, price: roundToCurrency(c.price * factor, cur) })),
+  }
+}
+
 export function priceB2cQuote(input: {
   totalCost: unknown
   marginPercent: unknown

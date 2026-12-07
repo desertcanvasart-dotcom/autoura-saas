@@ -1593,7 +1593,7 @@ export default function ViewItineraryPage() {
         <CoverageGrid rows={coverage} days={days.map(d => ({ day: d.day_number, date: d.date, city: d.city }))} />
         <div id="resource-assignment">
           <ResourceAssignmentV2
-            itineraryId={itinerary.id} startDate={itinerary.start_date} endDate={itinerary.end_date} numTravelers={itinerary.num_adults} clientName={itinerary.client_name} tripName={itinerary.trip_name}
+            itineraryId={itinerary.id} startDate={itinerary.start_date} endDate={itinerary.end_date} numTravelers={itinerary.num_adults + (itinerary.num_children || 0)} clientName={itinerary.client_name} tripName={itinerary.trip_name}
             types={coverage.map(r => r.type)}
             onUpdate={() => { setAssignmentsVersion(v => v + 1); fetchItinerary() }}
           />
