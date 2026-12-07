@@ -199,6 +199,34 @@ export default function ToursRatesPage() {
           <Link href="/docs/bulk-csv" className="text-primary-600 hover:underline">Bulk Import (CSV)</Link>.
         </p>
 
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Reading a cruise supplier&apos;s rate sheet</h3>
+        <p className="text-gray-600">
+          On <strong>Cruises</strong>, <strong>Read a rate sheet</strong> copies a supplier&apos;s prices for you. Choose the supplier,
+          then a PDF or picture, or paste their email or WhatsApp message.
+        </p>
+        <ol className="list-decimal pl-5 mt-3 space-y-2 text-gray-600">
+          <li>
+            <strong>Check what was read</strong> beside the original. You can correct everything. Say which passports the prices
+            are for, and link the ship, cruises and cabins to yours. A price the sheet does not give stays empty.
+          </li>
+          <li>
+            <strong>See the sums.</strong> Prices per cabin or for a whole cruise are worked out per person per night. A full
+            single price becomes the single extra, and a triple price becomes the saving.
+          </li>
+          <li>
+            <strong>Compare with your rates:</strong> new dates, new prices (old &rarr; new), and what is already saved. Where dates
+            overlap a saved period, choose the sheet&apos;s price or the saved one.
+          </li>
+          <li>
+            <strong>Save.</strong> Only ticked prices are saved, and dates the sheet does not mention keep theirs. The original goes
+            into the supplier&apos;s Documents.
+          </li>
+        </ol>
+        <p className="text-gray-600 mt-3">
+          AI can misread a sheet, so compare the figures before you save. Child prices, supplements and other rules are listed for you
+          to read, but not saved. Managers and above can use it.
+        </p>
+
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Labels in your own words</h3>
         <p className="text-gray-600">
           The choices in the forms and the words in the tables &mdash; tiers, vehicles, cabins, meal and

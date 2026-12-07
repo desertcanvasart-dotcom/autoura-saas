@@ -7,7 +7,7 @@ import { useSubmitGuard } from '@/app/hooks/useSubmitGuard'
 
 import { useEffect, useMemo, useState, useRef } from 'react'
 import Link from 'next/link'
-import { Ship, Edit, Trash2, X, Check, ChevronDown, AlertCircle, CheckCircle2, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Copy } from 'lucide-react'
+import { Ship, FileText, Edit, Trash2, X, Check, ChevronDown, AlertCircle, CheckCircle2, Star, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Copy } from 'lucide-react'
 import { SAILING_DAYS, dayName, sailingDaysLabel, sanitizeSailingDays, type SailingDay } from '@/lib/rates/cruise-sailing'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import PreferredStar, { type PreferredToggleResult } from '@/app/components/PreferredStar'
@@ -958,7 +958,10 @@ export default function CruisesPage() {
         subtitle={`${stats.total} ${stats.total === 1 ? 'rate' : 'rates'} · ${stats.ships} ${stats.ships === 1 ? 'ship' : 'ships'}`}
         table="nile_cruises"
         onImported={fetchCruises}
-        extra={<RateHeaderLink href="/suppliers?type=cruise" icon={Ship}>Cruise suppliers</RateHeaderLink>}
+        extra={<>
+          <RateHeaderLink href="/rates/cruises/read-sheet" icon={FileText}>Read a rate sheet</RateHeaderLink>
+          <RateHeaderLink href="/suppliers?type=cruise" icon={Ship}>Cruise suppliers</RateHeaderLink>
+        </>}
         addLabel="Add cruise"
         onAdd={handleAddNew}
       />
