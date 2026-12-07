@@ -17,7 +17,8 @@ import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
 import { getCurrencySymbol } from '@/lib/currency'
 import { rateServesMeal } from '@/lib/meals/meal-rate-meals'
-import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
+import { resolveMarkup } from '@/lib/pricing/resolve-margin'
+import { markupAdjustment, markupFor, markupTypeOfService, overallMarkup, type MarkupRules, type MarkupType } from '@/lib/pricing/markup'
 
 // ============================================
 // B2B TOUR PRICE CALCULATOR - v6
@@ -92,7 +93,10 @@ export interface PriceCalculationResult {
   optional_total: number
   total_cost: number
   tour_leader_cost: number  // NEW
+  /** The markup on cost: the overall figure when types have their own. */
   margin_percent: number
+  /** The percentages used, when types of service have a markup of their own. */
+  markup_rules?: MarkupRules
   /** The margin alone — the seasonal premium is its own line below. */
   margin_amount: number
   selling_price: number
@@ -157,10 +161,11 @@ async function loadExtras(tenantId: string, ids: string[]): Promise<CatalogueExt
 function foldExtras(
   result: PriceCalculationResult,
   catalogue: CatalogueExtra[],
-  selections: ExtraSelection[]
+  selections: ExtraSelection[],
+  /** The markup extras sell at: the 'other' type's, else the general one. */
+  m: number
 ): PriceCalculationResult {
   if (selections.length === 0) return result
-  const m = result.margin_percent
   const r2 = (n: number) => Math.round(n * 100) / 100
 
   const p = priceExtras(catalogue, selections, result.num_pax)
@@ -226,6 +231,20 @@ export function withProgrammeOptions(
     price_per_person: result.num_pax > 0 ? r2(selling / result.num_pax) : 0,
     holes,
     complete: holes.length === 0,
+  }
+}
+
+/**
+ * A price worked out by type of service carries the percentages it used, and
+ * its overall markup on cost as margin_percent. The seasonal premium is apart.
+ * With one markup the result is returned as it is.
+ */
+function withMarkupRules(result: PriceCalculationResult, rules: MarkupRules | null): PriceCalculationResult {
+  if (!rules) return result
+  return {
+    ...result,
+    margin_percent: overallMarkup(result.total_cost, result.selling_price - (result.season_premium ?? 0), rules.general),
+    markup_rules: rules,
   }
 }
 
@@ -383,9 +402,11 @@ async function getHotelRate(city: string, tier: string = 'standard', tenantId?: 
   }
 }
 
-async function companyMargin(tenantId: string): Promise<number | null> {
-  const { data } = await getSupabaseAdmin().from('tenants').select('default_margin_percent').eq('id', tenantId).maybeSingle()
-  return data?.default_margin_percent ?? null
+async function companyMarkup(tenantId: string): Promise<{ default_margin_percent: number | null; markup_by_type: unknown } | null> {
+  const { data, error } = await getSupabaseAdmin().from('tenants').select('default_margin_percent, markup_by_type').eq('id', tenantId).maybeSingle()
+  // Unread is not "none set": going on would price at the 25% fallback.
+  if (error) throw new Error(`reading the company's markup: ${error.message}`)
+  return data
 }
 
 export async function priceVariation(tenantId: string, body: any): Promise<PriceVariationResponse> {
@@ -489,10 +510,16 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
 
     // Determine effective margin (partner override)
     // None sent: the company's own markup, the same as everywhere else.
-    let effectiveMargin = resolveMarginPercent({
+    const company = body.margin_percent == null || body.margin_percent === '' ? await companyMarkup(tenantId) : null
+    const asked = resolveMarkup({
       explicit: body.margin_percent,
-      tenantDefault: body.margin_percent == null || body.margin_percent === '' ? await companyMargin(tenantId) : null,
-    }).marginPercent
+      explicitByType: body.markup_by_type,
+      tenantDefault: company?.default_margin_percent,
+      tenantByType: company?.markup_by_type,
+    })
+    let effectiveMargin = asked.marginPercent
+    // A margin agreed with the partner is for everything: no types beside it.
+    let markupByType = asked.byType
     if (partner_id) {
       const { data: partner } = await (getSupabaseAdmin() as any)
         .from('b2b_partners')
@@ -504,6 +531,7 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
       // A 0% default or override is a margin, not "none".
       if ((partner as any)?.default_margin_percent != null) {
         effectiveMargin = Number((partner as any).default_margin_percent)
+        markupByType = null
       }
 
       const { data: override } = await (getSupabaseAdmin() as any)
@@ -517,13 +545,17 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
 
       if ((override as any)?.margin_percent_override != null) {
         effectiveMargin = Number((override as any).margin_percent_override)
+        markupByType = null
       }
     }
+    const markupRules: MarkupRules | null = markupByType ? { general: effectiveMargin, byType: markupByType } : null
+    const extrasMarkup = markupFor('other', effectiveMargin, markupByType)
 
     const calculatedServices: CalculatedService[] = []
     const optionalServices: CalculatedService[] = []
     const holes: { kind?: string; message: string }[] = []
     let subtotalCost = 0
+    const costByType: Partial<Record<MarkupType, number>> = {}
     // One entry per CHOSEN optional service — see lib/b2b/optional-pricing.
     const chosenOptionals: OptionalContribution[] = []
 
@@ -761,6 +793,12 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
         pricing_note: pricingNote || undefined
       }
 
+      // An 'activity' row priced from an entrance fee is a ticket.
+      const markupType = rateSource === 'entrance_fees'
+        ? 'tickets'
+        : markupTypeOfService(service.rate_type || service.service_category)
+      const lineMarkup = markupFor(markupType, effectiveMargin, markupByType)
+
       if (service.is_optional) {
         // is_selected travels with the line so the caller can show what was
         // chosen — and so the quote can snapshot the chosen ones as real
@@ -775,11 +813,11 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
           // is one, otherwise cost + margin like any other service.
           selling_price: override
             ? Math.round(Number(override) * quantity * 100) / 100
-            : Math.round(lineTotal * (1 + effectiveMargin / 100) * 100) / 100,
+            : Math.round(lineTotal * (1 + lineMarkup / 100) * 100) / 100,
           price_basis: override ? 'operator_price' : 'cost_plus_margin',
         })
         if (selected) {
-          chosenOptionals.push(optionalContribution({ lineTotal, override, quantity }))
+          chosenOptionals.push(optionalContribution({ lineTotal, override, quantity, markupPercent: markupByType ? lineMarkup : undefined }))
           // A chosen option with neither a cost nor a set price cannot be
           // priced — flag it rather than sell it for nothing.
           if (unitCost === 0 && !override) {
@@ -792,6 +830,7 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
       } else {
         calculatedServices.push(calculatedService)
         subtotalCost += lineTotal
+        costByType[markupType] = (costByType[markupType] ?? 0) + lineTotal
       }
     }
 
@@ -816,6 +855,7 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
         language,
         travelDate: travel_date,
         marginPercent: effectiveMargin,
+        markupByType,
         tourLeaderIncluded: tour_leader_included,
         guideGrade: guide_grade || undefined,
         guideMode: guide_mode
@@ -915,7 +955,7 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
 
       return json({
         success: true,
-        data: foldExtras(withProgrammeOptions(result, optionalServices, chosenOptionals, effectiveMargin, holes), extrasCatalogue, extraSelections),
+        data: withMarkupRules(foldExtras(withProgrammeOptions(result, optionalServices, chosenOptionals, effectiveMargin, holes), extrasCatalogue, extraSelections, extrasMarkup), markupRules),
       })
     }
 
@@ -926,6 +966,7 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
       subtotalCost,
       optionals: chosenOptionals,
       marginPercent: effectiveMargin,
+      markupAdjustment: markupAdjustment(costByType, effectiveMargin, markupByType),
     })
     const totalCost = quoteTotals.costTotal
     const marginAmount = quoteTotals.marginAmount
@@ -979,7 +1020,7 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
 
     return json({
       success: true,
-      data: foldExtras(result, extrasCatalogue, extraSelections),
+      data: withMarkupRules(foldExtras(result, extrasCatalogue, extraSelections, extrasMarkup), markupRules),
     })
   } catch (error: any) {
     console.error('❌ Error calculating tour price:', error)

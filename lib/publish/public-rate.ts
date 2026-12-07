@@ -27,6 +27,7 @@
 
 import { z } from 'zod'
 import { calculateMultiTierPricing, type PricingResult } from '@/lib/auto-pricing-service'
+import { cleanMarkupByType, type MarkupByType } from '@/lib/pricing/markup'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { tierLadderForTenant, vocabularyLabelsForTenant } from '@/lib/vocabulary-server'
 import { DEFAULT_MARGIN_PERCENT } from '@/lib/ai/parsing-utils'
@@ -278,15 +279,19 @@ export interface EngineRuns {
   other: TierResults
 }
 
-/** The company's house margin, as the public rate is priced at. */
-export async function houseMarginPercent(db: Db, tenantId: string): Promise<number> {
-  const { data: tenant, error } = await db.from('tenants').select('default_margin_percent').eq('id', tenantId).maybeSingle()
+/** The company's house markup, as the public rate is priced at: the general
+ *  percentage and the types with their own (lib/pricing/markup). */
+export async function houseMarkup(db: Db, tenantId: string): Promise<{ marginPercent: number; markupByType: MarkupByType | null }> {
+  const { data: tenant, error } = await db.from('tenants').select('default_margin_percent, markup_by_type').eq('id', tenantId).maybeSingle()
   if (error) throw new Error(`reading the company: ${error.message}`)
   // null/absent is "not set" (25%), never 0%: Number(null) would be 0 and
   // publish every price at cost. A set 0% is a choice and is kept.
   const stored = tenant?.default_margin_percent
   const margin = stored === null || stored === undefined || stored === '' ? NaN : Number(stored)
-  return Number.isFinite(margin) && margin >= 0 ? margin : DEFAULT_MARGIN_PERCENT
+  return {
+    marginPercent: Number.isFinite(margin) && margin >= 0 ? margin : DEFAULT_MARGIN_PERCENT,
+    markupByType: cleanMarkupByType(tenant?.markup_by_type),
+  }
 }
 
 /** Whether the company's public rate is land-only (migration 502). */
@@ -300,12 +305,12 @@ export async function publicRateExcludesFlights(db: Db, tenantId: string): Promi
  * The engine options every public rate is priced with — the ONE place they
  * are decided, so Publish and anything that mirrors it ask the same question.
  */
-export async function publicRateEngineOptions(db: Db, tenantId: string, language = 'en'): Promise<{ marginPercent: number; language: string; flightsNotIncluded: boolean }> {
-  const [marginPercent, flightsNotIncluded] = await Promise.all([
-    houseMarginPercent(db, tenantId),
+export async function publicRateEngineOptions(db: Db, tenantId: string, language = 'en'): Promise<{ marginPercent: number; markupByType: MarkupByType | null; language: string; flightsNotIncluded: boolean }> {
+  const [markup, flightsNotIncluded] = await Promise.all([
+    houseMarkup(db, tenantId),
     publicRateExcludesFlights(db, tenantId),
   ])
-  return { marginPercent, language: guideLanguageFor(language), flightsNotIncluded }
+  return { ...markup, language: guideLanguageFor(language), flightsNotIncluded }
 }
 
 /**

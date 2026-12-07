@@ -22,7 +22,7 @@ describe('extras catalog currency selection', () => {
     expect(ROUTE).toMatch(/rateCurrency:\s*row\?\.rate_currency\s*\|\|\s*rateCurrency/)
   })
   it('selects rate_currency for the entrance-fee item', () => {
-    expect(ROUTE).toMatch(/price\(cost,\s*null,\s*a\)/)
+    expect(ROUTE).toMatch(/price\('tickets', cost,\s*null,\s*a\)/)
     expect(ROUTE).toMatch(/from\('entrance_fees'\)[\s\S]{0,300}rate_currency/)
   })
   it('an EGP row prices from EGP, not from the tenant currency', () => {

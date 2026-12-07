@@ -1398,6 +1398,7 @@ export interface Database {
           services_snapshot: Json | null
           total_cost: number | null
           margin_percent: number | null
+          markup_rules: Json | null
           margin_amount: number | null
           selling_price: number | null
           price_per_person: number | null
@@ -1458,6 +1459,7 @@ export interface Database {
           services_snapshot?: Json | null
           total_cost?: number | null
           margin_percent?: number | null
+          markup_rules?: Json | null
           margin_amount?: number | null
           selling_price?: number | null
           price_per_person?: number | null
@@ -1518,6 +1520,7 @@ export interface Database {
           services_snapshot?: Json | null
           total_cost?: number | null
           margin_percent?: number | null
+          markup_rules?: Json | null
           margin_amount?: number | null
           selling_price?: number | null
           price_per_person?: number | null
@@ -12480,6 +12483,7 @@ export interface Database {
           email_domain_status: string
           email_domain_verified_at: string | null
           default_margin_percent: number | null
+          markup_by_type: Json | null
           rates_currency: string | null
           deposit_percent: number | null
           day_tour_deposit_percent: number | null
@@ -12536,6 +12540,7 @@ export interface Database {
           email_domain_status?: string
           email_domain_verified_at?: string | null
           default_margin_percent?: number | null
+          markup_by_type?: Json | null
           rates_currency?: string | null
           deposit_percent?: number | null
           day_tour_deposit_percent?: number | null
@@ -12592,6 +12597,7 @@ export interface Database {
           email_domain_status?: string
           email_domain_verified_at?: string | null
           default_margin_percent?: number | null
+          markup_by_type?: Json | null
           rates_currency?: string | null
           deposit_percent?: number | null
           day_tour_deposit_percent?: number | null

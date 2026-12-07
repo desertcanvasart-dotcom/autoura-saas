@@ -23,7 +23,7 @@ const base = (over: Partial<PriceCalculationResult> = {}): PriceCalculationResul
 describe('B2B Calculator — options on a day-built programme', () => {
   it('the engine prices a programme whose only rows are options', () => {
     expect(B2B).toContain('const useEngine = !!templateId && !variationRows.some((s) => !s.is_optional)')
-    expect(B2B).toContain('data: foldExtras(withProgrammeOptions(result, optionalServices, chosenOptionals, effectiveMargin, holes), extrasCatalogue, extraSelections)')
+    expect(B2B).toContain('foldExtras(withProgrammeOptions(result, optionalServices, chosenOptionals, effectiveMargin, holes), extrasCatalogue, extraSelections, extrasMarkup)')
     expect(B2B).not.toContain('if ((!services || services.length === 0) && templateId)')
   })
 
