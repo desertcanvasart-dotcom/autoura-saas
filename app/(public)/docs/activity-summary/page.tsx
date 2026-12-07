@@ -38,7 +38,7 @@ export default function ActivitySummaryDocs() {
         <p className="text-gray-600 mb-3">
           Turning it off takes effect immediately: nothing is shown and no new presence or focused time is recorded while it is off. Last login always comes from the sign-in records, and only admins and managers see other people&rsquo;s.
         </p>
-        <DocScreenshot src="/docs/activity-summary/team-activity-settings.jpg" alt="Organization settings with the Team Activity card and informed-confirmation flow" />
+        <DocScreenshot src="/docs/activity-summary/team-activity-settings.webp" alt="Company settings with the Team Activity card switched on" />
       </section>
 
       {/* What it shows */}
@@ -63,8 +63,8 @@ export default function ActivitySummaryDocs() {
           <li><strong>Staff directory</strong> (the <strong>Team</strong> link, or Settings &rsaquo; Staff directory) &mdash; members with a login show an <strong>Activity</strong> button (admins and managers) that opens the summary</li>
           <li><strong>Your profile</strong> &mdash; account menu (your initials, top right) &rarr; <strong>Profile</strong>: every member sees their own <strong>Your Activity</strong> card, with the same numbers their manager sees</li>
         </ul>
-        <DocScreenshot src="/docs/activity-summary/activity-modal.jpg" alt="Activity summary for a team member: last login and last seen, focused-time bars, and output tiles" />
-        <DocScreenshot src="/docs/activity-summary/your-activity.jpg" alt="The Your Activity self-view on the profile page" />
+        <DocScreenshot src="/docs/activity-summary/activity-modal.webp" alt="Activity summary for a team member: last login and last seen, focused-time bars, and output tiles" />
+        <DocScreenshot src="/docs/activity-summary/your-activity.webp" alt="The Your Activity self-view on the profile page" />
       </section>
 
       {/* Honest limits */}

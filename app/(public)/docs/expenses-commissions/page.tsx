@@ -45,7 +45,7 @@ export default function ExpensesCommissionsPage() {
           <li><strong>Status</strong> &mdash; Pending, Approved, Paid or Rejected. Once Approved or Paid, the payment method (Cash, Bank Transfer, Credit Card, PayPal, Company Card), date and reference appear. A Paid expense with no payment date gets today&rsquo;s.</li>
         </ul>
         <p className="text-gray-600 mt-3">Click <strong>Add Expense</strong> (or <strong>Update Expense</strong> when editing).</p>
-        <DocScreenshot src="/docs/expenses-commissions/expenses-list.jpg" alt="Expenses page with add expense form, filters, and expense list" />
+        <DocScreenshot src="/docs/expenses-commissions/expenses-list.webp" alt="Expenses page with totals, search, and the expense list with categories, suppliers and statuses" />
       </section>
 
       {/* Managing */}
@@ -104,7 +104,7 @@ export default function ExpensesCommissionsPage() {
           <li>Link a supplier and a trip if you like; set the dates, the source and the status: Pending, Invoiced, Received, Paid, Cancelled or Disputed.</li>
         </ol>
         <p className="text-gray-600 mt-3">Every field can be changed with <strong>Edit</strong>.</p>
-        <DocScreenshot src="/docs/expenses-commissions/commissions-list.jpg" alt="Commission Tracking page with summary cards, filters, and commission list" />
+        <DocScreenshot src="/docs/expenses-commissions/commissions-list.webp" alt="Commission Tracking page with summary cards, filters, and commission list" />
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Tracking them</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
@@ -137,7 +137,7 @@ export default function ExpensesCommissionsPage() {
           <li><strong>Commissions</strong> &mdash; by type and by recipient</li>
         </ul>
         <p className="mt-3 text-gray-600">Every table has a CSV export button.</p>
-        <DocScreenshot src="/docs/profit-loss/financial-reports.jpg" alt="Reports, Finance tab, with Overview, Revenue, Cash Flow, Tax Summary, and Commissions tabs" />
+        <DocScreenshot src="/docs/analytics-reports/financial-reports-overview.webp" alt="Reports, Finance tab, with Overview, Revenue, Cash Flow, Tax Summary, and Commissions tabs" />
       </section>
 
       {/* Previous / next — from the docs order (pager.tsx) */}

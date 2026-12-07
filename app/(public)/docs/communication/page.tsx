@@ -76,7 +76,7 @@ export default function CommunicationPage() {
           <li>Type your reply in <strong>Type a message&hellip;</strong> and send. Each message you send shows whether it was sent, delivered, read or failed.</li>
         </ol>
         <p className="text-gray-600 mt-3">The list refreshes by itself every 15 seconds; the refresh button updates it at once.</p>
-        <DocScreenshot src="/docs/communication/whatsapp-inbox.jpg" alt="Inbox, WhatsApp tab: the conversation list on the left and an open chat with translation controls on the right" />
+        <DocScreenshot src="/docs/communication/whatsapp-inbox.webp" alt="Inbox, WhatsApp tab: the conversations on the left, and an open chat with Translate, a Copilot draft and Polish" />
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">In a Conversation</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
@@ -173,7 +173,7 @@ export default function CommunicationPage() {
           <li><strong>Attachments</strong> &mdash; Download what a client sent</li>
           <li><strong>Link to Client</strong> &mdash; Attach the email to a client record</li>
         </ul>
-        <DocScreenshot src="/docs/communication/email-inbox.jpg" alt="Inbox, Email tab, showing the message list with sender, subject, and preview for each email" />
+        <DocScreenshot src="/docs/communication/email-inbox.webp" alt="Inbox, Email tab, showing the message list with sender, subject, and preview for each email" />
       </section>
 
       {/* Copilot */}

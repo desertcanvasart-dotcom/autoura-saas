@@ -111,7 +111,7 @@ export default function TeamSettingsPage() {
           <li>Deactivating someone removes their access to <em>this</em> workspace only; any other company they work with is untouched.</li>
           <li>Someone who already works for another company on Autoura accepts with their usual password; they switch between companies from <strong>Switch company</strong> in the account menu.</li>
         </ul>
-        <DocScreenshot src="/docs/getting-started/user-management.jpg" alt="Team & roles page with users, roles, and invitation management" />
+        <DocScreenshot src="/docs/getting-started/user-management.webp" alt="Team & roles page with users, roles, and invitation management" />
         <Tip>
           What each role can see is in{' '}
           <Link href="/docs/getting-started" className="text-primary-600 underline hover:text-primary-700">Getting Started</Link>.
@@ -128,7 +128,7 @@ export default function TeamSettingsPage() {
           Its role is a job title, not a permission, and its staff type is what the guide and driver pickers read.
           The whole page is in <Link href="/docs/team-members" className="text-primary-600 underline hover:text-primary-700">Staff Directory</Link>.
         </p>
-        <DocScreenshot src="/docs/team-settings/team-members.jpg" alt="Staff directory with job-title roles, departments, and filters" />
+        <DocScreenshot src="/docs/team-settings/team-members.webp" alt="Staff directory with job-title roles, departments, and filters" />
       </section>
 
       {/* Pricing */}
@@ -145,7 +145,7 @@ export default function TeamSettingsPage() {
           <li><strong>Markup on supplier cost</strong> &mdash; your house markup, added to the total supplier cost to make the selling price. An example shows the selling price and the profit margin it gives. A margin typed on a quote always wins; 0% is allowed. Until it is set, new quotes start at the platform default.</li>
           <li>A link to <strong>Seasonal premiums</strong>, applied after markup.</li>
         </ul>
-        <DocScreenshot src="/docs/team-settings/settings-preferences.jpg" alt="Pricing defaults: cost mode, service tier and markup (screenshot from the earlier Preferences tab)" />
+        <DocScreenshot src="/docs/team-settings/settings-preferences.webp" alt="Pricing defaults: cost calculation, service tier, markup with a worked example, and flights in the public price" />
         <h3 className="text-lg font-medium text-gray-900 mb-3">Currencies &amp; rates</h3>
         <p className="text-gray-600 mb-3">Clients are charged in your agency currency. These settings only change how a quote is <em>shown</em> in another currency:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">

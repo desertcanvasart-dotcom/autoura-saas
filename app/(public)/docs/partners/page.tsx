@@ -30,7 +30,7 @@ export default function PartnersDocPage() {
           contact, country, default margin and status below. Search by name or code. The list shows active partners;
           the <strong>Active Only</strong> button switches to every partner.
         </p>
-        <DocScreenshot src="/docs/b2b-quotes/partners.jpg" alt="The B2B Partners page" />
+        <DocScreenshot src="/docs/b2b-quotes/partners.webp" alt="The B2B Partners page: each partner's contact, country and default margin" />
       </section>
 
       <section className="mb-10">

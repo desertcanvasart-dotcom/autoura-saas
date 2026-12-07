@@ -33,7 +33,7 @@ export default function ItinerariesPage() {
           <li><strong>Search</strong> by client name, trip name or code</li>
           <li>Each row has a <strong>status menu</strong> and View, Edit and Delete. Setting a trip to <strong>Confirmed</strong> creates its booking. A trip with bookings, invoices, payments, commissions or sent quotes cannot be deleted.</li>
         </ul>
-        <DocScreenshot src="/docs/itineraries/itinerary-list.jpg" alt="Itineraries list with status cards, search, and itinerary rows" />
+        <DocScreenshot src="/docs/itineraries/itinerary-list.webp" alt="Itineraries list with status cards, search, and itinerary rows" />
       </section>
 
       {/* Create */}
@@ -46,7 +46,7 @@ export default function ItinerariesPage() {
           <li>Set the <strong>Number of Adults</strong> and <strong>Children</strong>, the <strong>Currency</strong> (EUR, USD or GBP), and any notes</li>
           <li>Click <strong>Create Itinerary</strong>, then add the days in the editor</li>
         </ol>
-        <DocScreenshot src="/docs/itineraries/new-itinerary.jpg" alt="New itinerary form with trip, client, date, traveller and currency fields" />
+        <DocScreenshot src="/docs/itineraries/new-itinerary.webp" alt="New itinerary form with client, trip, date, traveller and currency fields" />
       </section>
 
       {/* Edit */}

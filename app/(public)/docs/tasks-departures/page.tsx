@@ -62,7 +62,7 @@ export default function TasksDeparturesPage() {
           <li>The person assigned is reminded the day before a task is due, and again while it is overdue (every three days), as your notification settings allow</li>
           <li>When a task someone else created is completed, they are told (their <strong>Task Completed</strong> setting decides how)</li>
         </ul>
-        <DocScreenshot src="/docs/tasks-departures/tasks.jpg" alt="Tasks page in Kanban view with metric cards across the top, the filter bar, and the To Do / In Progress / Done columns" />
+        <DocScreenshot src="/docs/tasks-departures/tasks.webp" alt="Tasks page in Kanban view with metric cards across the top, the filter bar, and the To Do / In Progress / Done columns" />
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Operations Tasks from a Trip</h3>
         <p className="text-gray-600 mb-3">
@@ -87,11 +87,11 @@ export default function TasksDeparturesPage() {
           <li><strong>Clone</strong> &mdash; the same tour on a new date</li>
           <li><strong>Delete</strong> &mdash; only while it has no pending or confirmed bookings</li>
         </ul>
-        <DocScreenshot src="/docs/tasks-departures/departures.jpg" alt="Departures list with rows showing status badges, booked/max capacity with spots remaining, occupancy bars, and price per person" />
+        <DocScreenshot src="/docs/tasks-departures/departures.webp" alt="Departures list with rows showing status badges, booked/max capacity with spots remaining, occupancy bars, and price per person" />
         <p className="text-gray-600 mt-3">
           <strong>New Departure</strong> asks for the <strong>Tour Template</strong> (or a <strong>Tour Name</strong> and <strong>Duration</strong> without one), the <strong>Start Date</strong>, <strong>Max Pax</strong> and <strong>Min Pax</strong>, the <strong>Price per Person</strong>, and the <strong>Status</strong>: <em>Draft (not visible)</em> or <em>Open (accepting bookings)</em>. One departure per tour per date.
         </p>
-        <DocScreenshot src="/docs/tasks-departures/new-departure-modal.jpg" alt="New Departure modal showing template, name, start date, duration, max/min pax, price per person, and status fields" />
+        <DocScreenshot src="/docs/tasks-departures/new-departure-modal.webp" alt="New Departure modal showing template, name, start date, duration, max/min pax, price per person, and status fields" />
         <Tip>
           The WhatsApp AI offers group tours from your departures that are Open, Limited or Guaranteed, have room for the party, and start after the booking cutoff.
         </Tip>
@@ -112,7 +112,7 @@ export default function TasksDeparturesPage() {
           <li>A booking that would go over a day&rsquo;s limit, or fall on a Blackout day, is refused with the days named &mdash; from a quote or by confirming an itinerary (the itinerary is still confirmed). A manager or admin can <strong>Book anyway</strong>.</li>
           <li>Changed dates are marked; <strong>Save N Changes</strong> saves them all. Leaving the page before saving loses them.</li>
         </ul>
-        <DocScreenshot src="/docs/tasks-departures/capacity.jpg" alt="Departures, Capacity view: General Capacity view showing a month with date statuses (available/limited/busy/blackout) and per-date capacity settings" />
+        <DocScreenshot src="/docs/tasks-departures/capacity.webp" alt="Departures, Capacity view: a month with each date's status (available, limited, busy or blackout) and the default limit per day" />
         <Tip>
           <strong>What the WhatsApp AI does with it:</strong> on a <strong>Blackout</strong> date it tells the client you are not operating, with your reason; when a date is full (its groups at its limit) it says the dates are busy and offers others; otherwise it says the dates work. For a trip starting within three days it does not check the calendar and answers that the notice is short.
         </Tip>

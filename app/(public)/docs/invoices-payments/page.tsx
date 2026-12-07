@@ -81,7 +81,7 @@ export default function InvoicesPaymentsPage() {
           <li><strong>Overdue</strong> is worked out from the due date: a sent invoice with a balance after its due date. A draft is never overdue.</li>
           <li>Search by invoice number, client name or email.</li>
         </ul>
-        <DocScreenshot src="/docs/invoices-payments/invoices-list.jpg" alt="Invoices, All tab, with summary cards, status filters, and invoice table" />
+        <DocScreenshot src="/docs/invoices-payments/invoices-list.webp" alt="Invoices, All tab, with summary cards, type and status filters, and the invoice table" />
       </section>
 
       {/* Creating */}
@@ -192,7 +192,7 @@ export default function InvoicesPaymentsPage() {
           <li><strong>Total Received</strong> and <strong>This Month</strong> count completed payments only &mdash; not pending, failed or refunded ones.</li>
           <li><strong>New Payment</strong> records a payment against an invoice or a trip (one or the other is needed).</li>
         </ul>
-        <DocScreenshot src="/docs/invoices-payments/payments-list.jpg" alt="Payments, Payments tab: unified invoice and itinerary payments, source and method filters" />
+        <DocScreenshot src="/docs/invoices-payments/payments-list.webp" alt="Payments, Payments tab: unified invoice and itinerary payments, source and method filters" />
       </section>
 
       {/* Receipts */}
@@ -204,7 +204,7 @@ export default function InvoicesPaymentsPage() {
           receipt, or send it on WhatsApp when the client has a phone number. A receipt can also be downloaded from
           the invoice page.
         </p>
-        <DocScreenshot src="/docs/invoices-payments/receipts.jpg" alt="Payments, Receipts tab, with totals cards, search, and per-payment receipt downloads" />
+        <DocScreenshot src="/docs/invoices-payments/receipts.webp" alt="Payments, Receipts tab, with totals cards, search, and per-payment receipt downloads" />
       </section>
 
       {/* Receivables */}
@@ -219,7 +219,7 @@ export default function InvoicesPaymentsPage() {
           <li>Filter by aging, search, and open a client to see their invoices.</li>
           <li><strong>Send Reminder</strong> opens a reminder email in your own mail program (the app&rsquo;s own reminders are on the Payment Reminders page).</li>
         </ul>
-        <DocScreenshot src="/docs/invoices-payments/accounts-receivable.jpg" alt="Invoices, Unpaid tab: the receivables aging report with aging buckets" />
+        <DocScreenshot src="/docs/invoices-payments/accounts-receivable.webp" alt="Invoices, Unpaid tab: the receivables aging report with aging buckets" />
       </section>
 
       {/* Payables */}
@@ -240,7 +240,7 @@ export default function InvoicesPaymentsPage() {
           <li>Filter by aging, supplier type and status (Pending Approval, Approved); search suppliers or expenses.</li>
           <li><strong>Approve</strong> a pending expense, then <strong>Mark as Paid</strong>. Marking an expense paid here does not mark its supplier invoice paid &mdash; pay the supplier bill on its own page (Bills tab), which pays its expenses too.</li>
         </ul>
-        <DocScreenshot src="/docs/invoices-payments/accounts-payable.jpg" alt="Supplier bills, Payables tab: the aging report with supplier type and status filters" />
+        <DocScreenshot src="/docs/invoices-payments/accounts-payable.webp" alt="Supplier bills, Payables tab: what is owed, how late it is, and the list by supplier" />
       </section>
 
       {/* Supplier invoices */}
@@ -275,7 +275,7 @@ export default function InvoicesPaymentsPage() {
           yet paid can be cancelled.
         </p>
         <Tip>The cards count every bill, with the total per currency.</Tip>
-        <DocScreenshot src="/docs/invoices-payments/supplier-invoices.jpg" alt="Supplier bills, Bills tab, with upload, AI extraction, statuses and match states" />
+        <DocScreenshot src="/docs/invoices-payments/supplier-invoices.webp" alt="Supplier bills, Bills tab: each bill with its match state, status and amount" />
       </section>
 
       {/* Previous / next — from the docs order (pager.tsx) */}
