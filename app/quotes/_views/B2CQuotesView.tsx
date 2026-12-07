@@ -447,7 +447,7 @@ export default function B2CQuotesPage() {
       {/* Filters */}
       <div className="max-w-7xl mx-auto px-4 py-4">
         <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             {/* Select All Checkbox */}
             {filteredQuotes.length > 0 && (
               <div className="flex items-center">
@@ -462,7 +462,7 @@ export default function B2CQuotesPage() {
             )}
 
             {/* Search */}
-            <div className="flex-1 relative">
+            <div className="flex-1 min-w-[12rem] relative">
               <input
                 type="text"
                 placeholder="Search by quote #, client name, or trip..."

@@ -144,7 +144,7 @@ export default function NewClientPage() {
 
   // Reusable input class
   const inputClass = "w-full h-9 px-3 text-sm border border-gray-200 rounded-md shadow-sm focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none"
-  const selectClass = "w-full h-9 px-3 text-sm border border-gray-200 rounded-md shadow-sm focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white"
+  const selectClass = "w-full h-9 px-3 py-0 text-sm border border-gray-200 rounded-md shadow-sm focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white"
   const labelClass = "block text-xs font-medium text-gray-600 mb-1"
 
   return (
