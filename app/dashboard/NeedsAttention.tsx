@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, MessageSquare, PackagePlus, MailWarning, UserPlus, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, MessageSquare, PackagePlus, MailWarning, Star, UserPlus, X } from 'lucide-react'
 // The item and its kinds are the API's own. This panel used to keep a copy of
 // the list, typed out by hand — and the copy stopped at four while the API
 // went on to six ('extra_request' in #300, 'awaiting_reply' in #449). An item
@@ -38,6 +38,7 @@ const ICONS: Record<AttentionType, IconType> = {
   change_request: MessageSquare,
   extra_request: PackagePlus,
   awaiting_reply: MailWarning,
+  review_request: Star,
 }
 
 /** The icon for an item. The fallback is for the one case the types cannot
@@ -79,6 +80,8 @@ export function describe(item: AttentionItem): string {
       return d.title ? `Extra requested: ${d.title}` : 'An extra was requested and is waiting on the office'
     case 'awaiting_reply':
       return `Waiting ${waitedFor(d.hours)} for our reply`
+    case 'review_request':
+      return `Trip ended ${d.endDate}: ask for a review`
     default:
       // Reached only by a kind this build has never heard of — see iconFor.
       return 'Needs a look'
