@@ -123,7 +123,7 @@ export default function WebsiteDocPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-4">
           <li>The person becomes a lead in <Link href="/docs/concierge-leads" className="text-primary-600 hover:underline">Leads</Link> and a card on the <Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales board</Link></li>
           <li>Your whole team gets an alert, also on their phones if they switched that on</li>
-          <li><strong>Quote this tour</strong> on the card opens the Quote Builder with the customer, dates, travellers and the days of the tour filled in</li>
+          <li><strong>Quote this tour</strong> on the card opens the Quote Builder with the customer, dates, travellers (children with their ages, when given) and the days of the tour filled in</li>
         </ul>
         <Tip>
           An enquiry sent with the form does not arrive as an email. Watch the alerts and the Sales board, and answer from there.

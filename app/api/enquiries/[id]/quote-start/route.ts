@@ -2,13 +2,13 @@
 // GET /api/enquiries/[id]/quote-start — a website request, for the Pricing Grid
 // ============================================
 // What "Quote this tour" opens the grid with: the client, the date, the
-// travellers, and the days of the tour the request names
+// travellers (children with their ages), and the days of the tour the request names
 // (lib/publish/quote-from-enquiry.ts). Read-only, under row-level security:
 // the request, its note and the tour are read as the signed-in member.
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
-import { ilikeExact, quoteStart, sameTourName, tourTitleFromNote, type EnquiryRow, type TourRow } from '@/lib/publish/quote-from-enquiry'
+import { childAgesFromNote, ilikeExact, quoteStart, sameTourName, tourTitleFromNote, type EnquiryRow, type TourRow } from '@/lib/publish/quote-from-enquiry'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,13 +33,16 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
     if (error) throw error
     if (!enquiry) return NextResponse.json({ success: false, error: 'Request not found' }, { status: 404 })
 
-    // The tour title the website sent lives in the request's client note.
+    // The tour title and the children's ages the website sent live in the
+    // request's client note.
     let tourTitle: string | null = null
+    let childAges: string | null = null
     if (enquiry.client_id && enquiry.external_ref) {
       const { data: notes } = await supabase.from('client_notes')
         .select('note_text').eq('client_id', enquiry.client_id)
         .like('note_text', `[Website enquiry ${ilikeExact(enquiry.external_ref)}]%`).limit(1)
       tourTitle = tourTitleFromNote(notes?.[0]?.note_text, enquiry.external_ref)
+      childAges = childAgesFromNote(notes?.[0]?.note_text, enquiry.external_ref)
     }
 
     let tour: TourRow | null = null
@@ -55,7 +58,7 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
       tour = ((data ?? []) as TourRow[]).find(t => sameTourName(t.template_name, tourTitle)) ?? null
     }
 
-    return NextResponse.json({ success: true, data: quoteStart(enquiry as EnquiryRow, tourTitle, tour) })
+    return NextResponse.json({ success: true, data: quoteStart(enquiry as EnquiryRow, tourTitle, tour, childAges) })
   } catch (err) {
     console.error('[quote-start]', err)
     return NextResponse.json({ success: false, error: 'Could not read the request' }, { status: 500 })
