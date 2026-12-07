@@ -12,14 +12,16 @@ const CURRENCIES = [...PREFERRED_FIRST, ...SUPPORTED_CURRENCIES.filter(c => !PRE
 const PASSPORTS: Array<[Passport, string]> = [['all', 'All passports'], ['eu', 'EU passports only'], ['non_eu', 'Non-EU passports only']]
 export const missing = (v: string) => (v ? '' : 'border-red-400')
 
-/** What to look at twice. `periods`: by their nights. */
-export function CheckFirst({ unclear, periods }: { unclear: string[]; periods: SheetPeriod[] }) {
+/** What to look at twice. `periods`: by their nights. `dates`: seasons whose
+ *  days do not add up, first because they stop the save. */
+export function CheckFirst({ unclear, periods, dates = [] }: { unclear: string[]; periods: SheetPeriod[]; dates?: string[] }) {
   const clashes = clashingRanges(periods)
-  if (!unclear.length && !clashes.length) return null
+  if (!unclear.length && !clashes.length && !dates.length) return null
   return (
     <Notice tone="amber">
       <p className="font-medium">Check these against the original</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5">
+        {dates.map(d => <li key={d} className="font-medium">{d}</li>)}
         {clashes.map(c => (
           <li key={`${c.name}${c.dates}`}>
             {c.name === c.dates ? c.dates : `${c.name}, ${c.dates}`} shares days with {c.others.length > 2 ? `${c.others.length} other periods` : c.others.join(' and ')}. Is a date wrong? On shared days the shorter period sets the price.
@@ -74,9 +76,11 @@ export function OtherRules({ notes }: { notes: string[] }) {
   )
 }
 
-/** `departs`: for a hotel, whether the last day printed is the day of departure. */
-export function PeriodRow({ n, period, currency, place, departs, onDeparts, onChange }: {
-  n: number; period: SheetPeriod; currency: string; place: Place; departs?: boolean; onDeparts?: (v: boolean) => void; onChange: (p: Partial<SheetPeriod>) => void
+/** `departs`: for a hotel, whether the last day printed is the day of departure.
+ *  `wrongDays`: the dates do not add up to the printed number of days. */
+export function PeriodRow({ n, period, currency, place, departs, onDeparts, wrongDays, confirmed, onConfirmed, onChange }: {
+  n: number; period: SheetPeriod; currency: string; place: Place; departs?: boolean; onDeparts?: (v: boolean) => void
+  wrongDays?: string | null; confirmed?: boolean; onConfirmed?: (v: boolean) => void; onChange: (p: Partial<SheetPeriod>) => void
 }) {
   const setRange = (i: number, patch: Partial<{ from: string; to: string }>) => onChange({ ranges: period.ranges.map((r, j) => (j === i ? { ...r, ...patch } : r)) })
   const otherCurrency = period.guide && period.guide_currency && currency && period.guide_currency !== currency
@@ -100,6 +104,12 @@ export function PeriodRow({ n, period, currency, place, departs, onDeparts, onCh
           ))}
           <button type="button" onClick={() => onChange({ ranges: [...period.ranges, { from: '', to: '' }] })} className="inline-flex items-center gap-1 text-xs font-medium text-primary-700 hover:underline"><Plus className="h-3.5 w-3.5" />Add dates</button>
           {onDeparts && <label className="flex items-center gap-1.5 text-xs text-gray-700"><input type="checkbox" checked={!!departs} onChange={e => onDeparts(e.target.checked)} />The last day is the day of departure</label>}
+          {wrongDays && (
+            <div className={`max-w-xs text-xs ${confirmed ? 'text-gray-600' : 'text-red-700'}`}>
+              <p>{wrongDays} Is a range in the wrong season?</p>
+              <label className="mt-1 flex items-center gap-1.5 text-gray-700"><input type="checkbox" checked={!!confirmed} onChange={e => onConfirmed?.(e.target.checked)} />These dates are right</label>
+            </div>
+          )}
         </div>
         <div className="w-32">
           <Field label={`Guide, a night${otherCurrency ? '' : currency && ` (${currency})`}`}>

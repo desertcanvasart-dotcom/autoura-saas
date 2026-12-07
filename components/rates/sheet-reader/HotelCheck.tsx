@@ -6,7 +6,7 @@
 import { VocabSelect } from '@/components/vocabulary'
 import { zonesOfCity, type CityZone } from '@/lib/rates/city-zones'
 import type { OfferAnswers } from '@/lib/rates/sheet-reader/cruise-sheet'
-import { hotelName, hotelsOn, nightPeriods, roomsOf, type HotelLine, type HotelLink, type HotelPeriod, type HotelSheet, type RoomChoice, type SavedHotel } from '@/lib/rates/sheet-reader/hotel-plan'
+import { hotelName, hotelsOn, nightPeriods, roomsOf, wrongDays, type HotelLine, type HotelLink, type HotelPeriod, type HotelSheet, type RoomChoice, type SavedHotel } from '@/lib/rates/sheet-reader/hotel-plan'
 import { CheckFirst, OtherRules, PeriodRow, PriceRows, WholeSheet, missing } from './SheetParts'
 import { Field, INPUT, Notice, Printed, Section } from './ui'
 
@@ -36,12 +36,14 @@ export function HotelCheck({ sheet, onSheet, answers, onAnswers, links, onLink, 
 
   return (
     <div className="space-y-4">
-      <CheckFirst unclear={sheet.unclear} periods={nightPeriods(periods)} />
+      <CheckFirst unclear={sheet.unclear} periods={nightPeriods(periods)}
+        dates={periods.flatMap((p, i) => { const w = !p.datesConfirmed && wrongDays(p); return w ? [`${p.label || `Period ${i + 1}`}: ${w}`] : [] })} />
       <WholeSheet sheet={sheet} answers={answers} onAnswers={onAnswers} />
       <Section title="Dates" hint="Both days are included, unless you tick that the last one is the day of departure.">
         <ul className="divide-y divide-gray-100">
           {periods.map((p, i) => (
-            <PeriodRow key={p.id} place="hotel" n={i + 1} period={p} currency={answers.currency} onChange={patch => setPeriod(p.id, patch)}
+            <PeriodRow key={p.id} place="hotel" n={i + 1} period={p} currency={answers.currency} onChange={patch => setPeriod(p.id, patch.ranges ? { ...patch, datesConfirmed: false } : patch)}
+              wrongDays={wrongDays(p)} confirmed={p.datesConfirmed} onConfirmed={datesConfirmed => setPeriod(p.id, { datesConfirmed })}
               departs={p.departs} onDeparts={departs => setPeriod(p.id, { departs })} />
           ))}
         </ul>

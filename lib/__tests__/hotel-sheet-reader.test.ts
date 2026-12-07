@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { NextResponse } from 'next/server'
 import { keepWaiting } from '@/lib/keep-waiting'
 import { checkHotelSheet } from '@/lib/rates/sheet-reader/read-hotel-sheet'
-import { hotelsOn, nightPeriods, planHotels, roomsOf, startingHotelLink, type HotelLink, type HotelSheet, type SavedHotel } from '@/lib/rates/sheet-reader/hotel-plan'
+import { hotelsOn, nightPeriods, planHotels, roomsOf, startingHotelLink, wrongDays, type HotelLink, type HotelSheet, type SavedHotel } from '@/lib/rates/sheet-reader/hotel-plan'
 
 // Made-up hotels and prices; the layouts follow real suppliers' sheets.
 type Row = Record<string, unknown>
@@ -41,9 +41,24 @@ describe('what a hotel sheet says', () => {
     expect(plan(read({ periods: [period({ ...stay, last_day: 'departure' })] }), [saved()])[0].periods[0].offer.to).toBe('2027-02-25')
   })
   it('a printed number of days is checked against the dates', () => {
-    expect(read({ periods: [period({ days: '153' })] }).unclear).toEqual([])
-    expect(read({ periods: [period({ days: '152' })] }).unclear).toEqual([])
-    expect(read({ periods: [period({ days: '123' })] }).unclear).toEqual(['Low: the sheet says 123 days, and these dates are 153.'])
+    const days = (d: string) => wrongDays(read({ periods: [period({ days: d })] }).periods[0])
+    expect([days('153'), days('152'), days('')]).toEqual([null, null, null])
+    expect(days('123')).toBe('The sheet says 123 days, and these dates are 153.')
+  })
+  it('a week read into the wrong season stops both seasons until corrected or confirmed', () => {
+    const r = (from: string, to: string) => ({ from, to })
+    const easter = r('2027-04-02', '2027-04-08')
+    const sheet = read({
+      periods: [period({ id: 'a', label: 'A', days: '30', ranges: [r('2027-11-01', '2027-11-30')] }),
+        period({ id: 'b', label: 'B', days: '63', ranges: [r('2027-01-02', '2027-03-05'), easter] }),
+        period({ id: 'c', label: 'C', days: '14', last_day: 'night', ranges: [r('2027-12-26', '2028-01-01')] })],
+      lines: [line({ prices: ['a', 'b', 'c'].map(p => ({ period: p, double: '80', single: '120', triple: '' })) })],
+    })
+    const stopped = (s: HotelSheet) => plan(s, [saved()])[0].periods.filter(p => p.offer.problems.length).map(p => p.offer.from)
+    expect(stopped(sheet)).toEqual(['2027-01-02', '2027-04-02', '2027-12-26'])
+    const [a, b, c] = sheet.periods
+    expect(stopped({ ...sheet, periods: [a, { ...b, ranges: [b.ranges[0]] }, { ...c, ranges: [...c.ranges, easter] }] })).toEqual([])
+    expect(stopped({ ...sheet, periods: [a, { ...b, datesConfirmed: true }, { ...c, datesConfirmed: true }] })).toEqual([])
   })
   it('an end before its start blocks those dates', () => {
     const [r] = plan(read({ periods: [period({ ranges: [{ from: '2027-12-24', to: '2027-01-04' }] })] }), [saved()])
