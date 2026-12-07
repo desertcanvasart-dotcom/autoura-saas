@@ -59,7 +59,8 @@ export async function GET(
             trip_name,
             start_date,
             end_date,
-            total_days
+            total_days,
+            own_hotels
           )
         `)
         .eq('id', id)

@@ -17,6 +17,8 @@ import { quoteLinkOpens } from '@/lib/trip-page/one-link'
 import type { NarrativeBundle } from '@/lib/publish/narrative'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import type { CustomerLook } from '@/lib/customer-page/look'
+import { mainTripName, readOwnHotels, type OwnHotelNight } from './own-hotels'
+import { otherVersionAccepted } from './quote-pair'
 import {
   isValidQuoteToken, quotePageState, toClientQuote, QUOTE_LINK_COLUMNS,
   type ClientQuote, type QuoteLinkRow, type QuotePageState,
@@ -38,6 +40,10 @@ export interface QuotePageData {
   /** Itinerary-level lists the office typed, when it did. */
   inclusions: string[]
   exclusions: string[]
+  /** The nights the customer books themselves (514); [] for every other trip. */
+  ownHotels: OwnHotelNight[]
+  /** Closed because they accepted the same trip's other version, with or without hotels. */
+  otherChosen: boolean
   language: string | null
   /** The trip the quote prices: its chat thread (lib/trips/trip-thread). */
   itineraryId: string | null
@@ -121,11 +127,11 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
       .from('tour_templates')
       .select('image_url, gallery_urls')
       .eq('tenant_id', link.tenant_id)
-      .ilike('template_name', quote.tripName.replace(/[%_\\]/g, ''))
+      .ilike('template_name', mainTripName(quote.tripName).replace(/[%_\\]/g, ''))
       .limit(1)
       .maybeSingle(),
     itineraryId
-      ? admin.from('itineraries').select('inclusions, exclusions, language, package_type').eq('id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
+      ? admin.from('itineraries').select('inclusions, exclusions, language, package_type, own_hotels').eq('id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
       : Promise.resolve({ data: null }),
     admin.from('road_times').select('city_a, city_b, km, minutes').eq('tenant_id', link.tenant_id),
     itineraryId
@@ -152,11 +158,14 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
   const tourPhoto = [tour?.image_url, ...(Array.isArray(tour?.gallery_urls) ? tour.gallery_urls : [])]
     .find((u): u is string => typeof u === 'string' && u.startsWith('https://')) ?? null
 
+  const state = quotePageState(link, row, now)
   return {
     link,
     look,
     quote,
-    state: quotePageState(link, row, now),
+    state,
+    ownHotels: readOwnHotels(itin?.own_hotels),
+    otherChosen: row.status === 'expired' && state === 'expired' && await otherVersionAccepted(admin, link.tenant_id, link.quote_id),
     days,
     heroImageUrl: tourPhoto ?? look.heroImageUrl,
     services,

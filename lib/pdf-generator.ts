@@ -7,6 +7,7 @@ import { pricedWithChildren, tripPartyText } from '@/lib/quotes/quote-travellers
 import { formatMoney, roundLinesToTotal } from '@/lib/currency-totals'
 import { applyDocumentFont, type JsPdfFont } from '@/lib/pdf/jspdf-font'
 import { jsPDF } from 'jspdf'
+import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
 import { overnightProperty, overnightLabel } from '@/lib/itineraries/overnight-property'
 import { formatDateOnly } from '@/lib/date-utils'
 import { identityFooterLine, brandColorRgb, tint, type CompanyIdentity } from './company-identity'
@@ -63,6 +64,8 @@ interface Itinerary {
   status: string
   notes?: string
   tier?: string
+  /** The nights the customer books themselves (514). */
+  own_hotels?: unknown
 }
 
 interface AggregatedService {
@@ -647,16 +650,18 @@ export function generateItineraryPDF(
     doc.setFont('helvetica', 'normal')
     doc.setTextColor(60, 60, 60)
 
+    const ownHotels = ownHotelsNote(readOwnHotels(itinerary.own_hotels))
     const exclusions = [
+      ...(ownHotels ? [`Hotels: you book your own. ${ownHotels}`] : []),
       'International flights',
       'Travel insurance',
       'Personal expenses and tips (optional)',
       'Any items not mentioned in inclusions'
     ]
 
-    exclusions.forEach(item => {
+    exclusions.flatMap(item => doc.splitTextToSize(`• ${item}`, pageWidth - margin * 2 - 3) as string[]).forEach(line => {
       ensureRoom(5)
-      doc.text(`• ${item}`, margin + 3, yPos)
+      doc.text(line, margin + 3, yPos)
       yPos += 5
     })
 

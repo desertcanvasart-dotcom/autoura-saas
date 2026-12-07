@@ -284,3 +284,57 @@ describe('507: safety', () => {
     ])
   })
 })
+
+describe('514: a trip with hotels and without is one sale', () => {
+  const pairOf = async () => {
+    const p = await person()
+    const main = await quote(p, await trip(p))
+    const without = await quote(p, await trip(p))
+    await link(without, main)
+    return { p, main, without }
+  }
+  const link = (version: string, main: string) => db.query('update b2c_quotes set without_hotels_of=$2 where id=$1', [version, main])
+  const set = (id: string, status: string) => db.query('update b2c_quotes set status=$2 where id=$1', [id, status])
+  const status = async (id: string) => (await one<{ status: string }>('select status from b2c_quotes where id=$1', [id])).status
+
+  it.each(['main', 'without'] as const)('accepting the %s quote closes the other, and only one can be accepted', async chosen => {
+    const pair = await pairOf()
+    const other = chosen === 'main' ? pair.without : pair.main
+    await set(other, 'sent')
+    await set(pair[chosen], 'accepted')
+    expect(await status(other)).toBe('expired')
+    await expect(set(other, 'accepted')).rejects.toThrow(/already accepted/)
+    expect(await status(other)).toBe('expired')
+  })
+
+  it('one the customer declined stays declined; a quote with no pair is accepted as before', async () => {
+    const { main, without } = await pairOf()
+    await set(without, 'rejected')
+    await set(main, 'accepted')
+    expect(await status(without)).toBe('rejected')
+    const alone = await quote(await person())
+    await set(alone, 'accepted')
+    expect(await status(alone)).toBe('accepted')
+  })
+
+  it('no second version, no version of a version, no other company', async () => {
+    const { p, main, without } = await pairOf()
+    const extra = await quote(p)
+    await expect(link(extra, main)).rejects.toThrow()
+    await expect(link(extra, without)).rejects.toThrow(/cannot be the main quote/)
+    await expect(link(main, extra)).rejects.toThrow(/cannot be the main quote/)
+    const t2 = (await one<{ id: string }>(`insert into tenants (company_name) values ('Other Co') returning id`)).id
+    await db.query('update b2c_quotes set tenant_id=$2, client_id=null, itinerary_id=null where id=$1', [extra, t2]).catch(() => undefined)
+    const moved = await one<{ tenant_id: string }>('select tenant_id from b2c_quotes where id=$1', [extra])
+    expect(moved.tenant_id).toBe(t2)
+    await expect(link(await quote(p), extra)).rejects.toThrow(/cannot be the main quote/)
+  })
+
+  it('both quotes sit on one case, and the board can tell them apart', async () => {
+    const { p, main, without } = await pairOf()
+    const cases = await casesOf(p)
+    expect(cases).toHaveLength(1)
+    const card = await one<CaseFacts>(`select * from sales_board_cards($1, 'any', current_date, null, $2)`, [T, cases[0].id])
+    expect(card.quotes.map(q => [q.id, q.without_hotels_of]).sort()).toEqual([[main, null], [without, main]].sort())
+  })
+})

@@ -16,6 +16,10 @@ import { repickVehicles } from './lib/option-filters'
 import { optionItems, cruiseForTier, hotelForTier } from './lib/option-item'
 import { linkParsedTransport, transportTypeWarnings } from './lib/parsed-transport'
 import { applyPackageToDays, describeRemoved } from './lib/package-apply'
+import { removeHotels, withOwnHotels } from './lib/own-hotels'
+import { withoutHotelsName } from '@/lib/quotes/own-hotels'
+import type { QuotePair } from '@/lib/quotes/quote-pair'
+import { formatMoney } from '@/lib/currency-totals'
 import { PACKAGE_TYPE_CONFIGS, type PackageType } from '@/lib/package-types'
 import { applyBlockToGridDay, type GridBlock } from '@/lib/day-blocks/grid-apply'
 import type { DayMatch } from '@/lib/day-blocks/match'
@@ -917,7 +921,7 @@ function PricingGridContent() {
       setBlockNotes({})
       setParseNotes([])
       setShowReadback(false)
-      setConfig(prev => ({ ...prev, itineraryId: null, itineraryCode: null }))
+      setConfig(prev => ({ ...prev, itineraryId: null, itineraryCode: null, withoutHotelsOf: null }))
       // Written in the agency's format: read here, by name, without the AI
       // (structured-itinerary.ts) — exact, instant, and free.
       if (rates && isStructuredItinerary(text)) {
@@ -1010,7 +1014,10 @@ function PricingGridContent() {
   }
 
   // --- Load from Existing Itinerary (full restore) ---
-  const handleLoadItinerary = async (itineraryId: string) => {
+  // `pair`: the trip of a main quote, opened to make its version without
+  // hotels. The hotels are taken out and the trip is let go of, so Save makes
+  // the version's own trip (or saves over the one it has) and never the main one.
+  const handleLoadItinerary = async (itineraryId: string, pair?: QuotePair) => {
     try {
       // Fetch itinerary header
       const headerRes = await fetch(`/api/itineraries/${itineraryId}`)
@@ -1022,6 +1029,7 @@ function PricingGridContent() {
       }
 
       const itn = headerData.data
+      setParseNotes([])
       // The itinerary's tier comes with its own hotels: not a change to swap for.
       prevTierRef.current = itn.tier || 'standard'
       // Nor is its date a change: its lines keep the prices they were saved at.
@@ -1067,8 +1075,18 @@ function PricingGridContent() {
         // A saved trip's guides are its own; the language follows them
         // (guide-language.ts), not the last trip's choice.
         guideLanguage: '',
+        withoutHotelsOf: null,
+        ...(pair ? {
+          tourName: withoutHotelsName(itn.trip_name || 'Tour'),
+          itineraryId: pair.without?.itineraryId ?? null,
+          itineraryCode: pair.without?.itineraryCode ?? null,
+          serverUpdatedAt: null,
+          withoutHotelsOf: { quoteId: pair.main.id, number: pair.main.number, fingerprint: pair.fingerprint, total: pair.main.total, currency: pair.main.currency },
+        } : {}),
       }))
-      setSavedSellingTotal(typeof itn.total_cost === 'number' ? itn.total_cost : Number(itn.total_cost) || null)
+      setSavedSellingTotal(pair ? pair.without?.total ?? null : typeof itn.total_cost === 'number' ? itn.total_cost : Number(itn.total_cost) || null)
+      setSavedQuoteId(null)
+      setSavedQuoteNumber(null)
 
       // Fetch days with services
       const daysRes = await fetch(`/api/itineraries/${itineraryId}/days?language=en`)
@@ -1117,7 +1135,21 @@ function PricingGridContent() {
         // A saved line with no price (rate_eur defaults to 0) takes the rate
         // list's; priced lines keep the price they were saved at.
         const rateList = ratesRef.current
-        setDays(rateList ? hydrateDayRates(loadedDays, rateList, 'missing').days : loadedDays)
+        const ready = withOwnHotels(rateList ? hydrateDayRates(loadedDays, rateList, 'missing').days : loadedDays, itn.own_hotels)
+        if (pair) {
+          const without = removeHotels(ready, nightProperties)
+          if (without.nights === 0) {
+            handleClearAll()
+            showToast('warning', `${pair.main.number} has no hotel nights in its price, so there is nothing to take out.`)
+            router.push(`/quotes/b2c/${pair.main.id}`)
+            return
+          }
+          setDays(without.days)
+          setParseNotes(without.notes)
+          setSaveMessage(`${pair.main.number} without hotels: check it, then save`)
+          return
+        }
+        setDays(ready)
         setSaveMessage(`Loaded ${itn.itinerary_code}`)
       }
     } catch (err) {
@@ -1144,6 +1176,32 @@ function PricingGridContent() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams])
 
+  // "Make a version without hotels" (?without_hotels=<main quote>, from the
+  // quote's page). The address keeps it until the trip is open, as ?enquiry=
+  // does. Waits for the rates: they bring the hotels' names for the day text.
+  const openedVersion = useRef(false)
+  useEffect(() => {
+    const quoteId = searchParams?.get('without_hotels')
+    if (!quoteId || !rates || openedVersion.current) return
+    openedVersion.current = true
+    void (async () => {
+      try {
+        const res = await fetch(`/api/quotes/b2c/${quoteId}/pair`)
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok || !json?.success) throw new Error(json?.error || 'Could not read the quote')
+        const pair = json.pair as QuotePair
+        if (!pair.canMake || !pair.main.itineraryId) throw new Error(`${pair.main.number} is closed, so a version without hotels cannot be made from it.`)
+        clearStorage()
+        await handleLoadItinerary(pair.main.itineraryId, pair)
+      } catch (err) {
+        showToast('error', (err as Error).message || 'Could not read the quote')
+      } finally {
+        window.history.replaceState(window.history.state, '', '/pricing-grid')
+      }
+    })()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, rates])
+
   // This browser's draft against the saved trip and the signed-in user
   // (lib/device-draft): another person's draft is cleared, a newer save made
   // on another computer is opened, an unsaved quote is kept.
@@ -1160,7 +1218,7 @@ function PricingGridContent() {
     // A hand-off, a client's "New booking" or a trip opened by link sets its
     // own state; it is this user's from here.
     const opened = new URLSearchParams(openedWith.current)
-    const flows = ['handoff', 'conversation', 'clientId', 'type', 'enquiry'].some(k => opened.get(k))
+    const flows = ['handoff', 'conversation', 'clientId', 'type', 'enquiry', 'without_hotels'].some(k => opened.get(k))
     if (flows || hasLoadedItineraryParam.current) { claim(); return }
 
     const local = { itineraryId: config.itineraryId, serverUpdatedAt: config.serverUpdatedAt, ownerId: config.ownerId }
@@ -1257,6 +1315,8 @@ function PricingGridContent() {
           itineraryId: data.itineraryId,
           itineraryCode: data.itineraryCode,
           clientId: data.clientId ?? prev.clientId,
+          // Linked now: from here it is a trip like any other.
+          ...(data.quoteId ? { withoutHotelsOf: null } : {}),
           ...(data.clientEmailDropped ? { clientEmail: '' } : {}),
         }))
         // The trip was saved at today's rates: show them, so the grid's total
@@ -1497,6 +1557,14 @@ function PricingGridContent() {
                 </button>
                 <button type="button" onClick={() => setOfferWrite(false)} className="text-gray-500 hover:underline">Not now</button>
               </span>
+            </div>
+          )}
+          {days.some(d => d.ownHotel) && (
+            <div role="status" className="mb-2 px-3 py-2 text-xs bg-[#556B2F]/5 border border-[#556B2F]/20 rounded-lg text-gray-800">
+              <span className="font-medium">Without hotels: the customer books their own.</span>{' '}
+              {config.withoutHotelsOf
+                ? <>Made from <Link href={`/quotes/b2c/${config.withoutHotelsOf.quoteId}`} className="underline">{config.withoutHotelsOf.number}</Link> (with hotels: {formatMoney(config.withoutHotelsOf.total, config.withoutHotelsOf.currency)}). Nothing is saved or sent yet.</>
+                : 'To put a night back in the price, pick its hotel on that day.'}
             </div>
           )}
           {parseNotes.length > 0 && (

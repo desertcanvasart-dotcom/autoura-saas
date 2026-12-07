@@ -184,7 +184,8 @@ export function gridCompleteness(
     const dn = day.dayNumber
 
     // --- Sleep (every overnight day) ---
-    if (c.overnight && !SLEEP_SLOTS.some((id) => slotIsPriced(getSlot(day, id)))) {
+    // Unless the customer books that night themselves (lib/own-hotels).
+    if (c.overnight && !day.ownHotel && !SLEEP_SLOTS.some((id) => slotIsPriced(getSlot(day, id)))) {
       issues.push({
         dayNumber: dn,
         severity: 'block',
@@ -270,7 +271,7 @@ export function gridCompleteness(
     }
 
     // --- Hotel services (check-in / check-out events) ---
-    if ((c.hotelCheckIn || c.hotelCheckOut) && !slotIsPriced(getSlot(day, HOTEL_SERVICES_SLOT))) {
+    if (!day.ownHotel && (c.hotelCheckIn || c.hotelCheckOut) && !slotIsPriced(getSlot(day, HOTEL_SERVICES_SLOT))) {
       const which = c.hotelCheckIn && c.hotelCheckOut ? 'check-in & check-out' : c.hotelCheckIn ? 'check-in' : 'check-out'
       issues.push({
         dayNumber: dn,
