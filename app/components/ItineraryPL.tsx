@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { quotedMargin } from '@/lib/itineraries/margin'
+import { serviceClientPrice } from '@/lib/itinerary-client-total'
 import { getCurrencySymbol } from '@/lib/currency'
 import type { TripPnL } from '@/lib/trip-pnl'
 import { 
@@ -27,6 +28,7 @@ interface Service {
   quantity: number
   total_cost: number
   client_price?: number
+  markup_percent?: number | null
 }
 
 interface DayWithServices {
@@ -94,9 +96,7 @@ export default function ItineraryPL({
     days.forEach(day => {
       (day.services || []).forEach(service => {
         const supplierCost = Number(service.total_cost) || 0
-        const clientPrice = service.client_price 
-          ? Number(service.client_price) 
-          : supplierCost * (1 + marginPercent / 100)
+        const clientPrice = serviceClientPrice(service, marginPercent)
 
 
         if (!byType[service.service_type]) {

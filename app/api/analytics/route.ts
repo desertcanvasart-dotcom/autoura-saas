@@ -179,7 +179,7 @@ export async function GET(request: NextRequest) {
         const { data: svc, error } = await fetchAllPages<PricedService & { itinerary_id: string | null }, DbError>((from, to) =>
           supabase
             .from('itinerary_services')
-            .select('id, itinerary_id, total_cost, client_price')
+            .select('id, itinerary_id, total_cost, client_price, markup_percent')
             .in('itinerary_id', ids.slice(i, i + 200))
             .order('id')
             .range(from, to))

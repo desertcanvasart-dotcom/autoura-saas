@@ -36,6 +36,7 @@ import type { ExchangeRate } from '@/lib/currency'
 import { displayRate } from './lib/display-rate'
 import { DEFAULT_MARGINS, applyLateDefaults, freshConfig, isUntouched, readCompanyDefaults, type CompanyDefaults } from './lib/starting-config'
 import { resolveItineraryMargin } from '@/lib/itinerary-client-total'
+import { readMarkupRules } from '@/lib/pricing/markup'
 import { takeConversation } from '@/lib/grid-handoff'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { readbackDays, readbackText } from './lib/readback'
@@ -1008,6 +1009,7 @@ function PricingGridContent() {
 
       // Update config from itinerary
       takesLateDefaults.current = false
+      const markupRules = readMarkupRules(itn.markup_rules)
       setConfig(prev => ({
         ...prev,
         clientName: itn.client_name || '',
@@ -1032,7 +1034,9 @@ function PricingGridContent() {
         // priced — reopening reset the margin, passport and nationality to
         // whatever the last trip had.
         // None recorded: the markup the rest of the app prices it at.
-        marginPercent: resolveItineraryMargin(itn.margin_percent),
+        // Priced by type: its general markup and the types', not the overall one.
+        marginPercent: markupRules?.general ?? resolveItineraryMargin(itn.margin_percent),
+        markupByType: markupRules?.byType ?? null,
         ...(itn.is_euro_passport != null ? { passport: itn.is_euro_passport ? 'eu' as const : 'non_eu' as const } : {}),
         ...(itn.nationality ? { nationality: itn.nationality } : {}),
         itineraryId: itn.id,

@@ -48,7 +48,7 @@ export async function GET(
     // The client total from the services (lib/itinerary-client-total), the
     // figure every other send quotes — itineraries.total_cost is a cache that
     // can be 0 or stale, and a template could quote a price nothing else did.
-    const { rows: priceLines } = await tripServices<{ total_cost: number | null; client_price: number | null }>(supabase, itineraryId, 'total_cost, client_price')
+    const { rows: priceLines } = await tripServices<{ total_cost: number | null; client_price: number | null; markup_percent: number | null }>(supabase, itineraryId, 'total_cost, client_price, markup_percent')
     const clientTotal = effectiveItineraryTotal(itinerary, priceLines)
 
     const placeholderData = (await (async () => {

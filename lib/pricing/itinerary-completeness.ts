@@ -64,7 +64,7 @@ export type ItineraryLinesResult =
       ok: true
       completeness: QuoteCompleteness
       /** The lines' cost and client price, for the client total (lib/itinerary-client-total). */
-      services: Array<{ total_cost: number | string | null; client_price: number | string | null }>
+      services: Array<{ total_cost: number | string | null; client_price: number | string | null; markup_percent: number | string | null }>
     }
   | { ok: false; status: 404 | 503; error: string }
 
@@ -99,12 +99,12 @@ export async function loadItineraryCompleteness(
     // itinerary_day_id), so an unhinted embed is ambiguous (PGRST201) and
     // this check failed on every itinerary — "Could not check this
     // itinerary's services" on Share link / Send (live 2026-09-24).
-    .select('day_number, services:itinerary_services!itinerary_services_day_id_fkey(service_name, rate_eur, total_cost, client_price, notes)')
+    .select('day_number, services:itinerary_services!itinerary_services_day_id_fkey(service_name, rate_eur, total_cost, client_price, markup_percent, notes)')
     .eq('itinerary_id', itineraryId)
   if (error) return { ok: false, status: 503, error: "Could not check this itinerary's services. Try again." }
 
   const rows = (days ?? []) as ItineraryDayRow[]
-  const services = rows.flatMap(d => ((d as { services?: unknown }).services as Array<{ total_cost?: number | string | null; client_price?: number | string | null }> | null) ?? [])
-    .map(s => ({ total_cost: s.total_cost ?? null, client_price: s.client_price ?? null }))
+  const services = rows.flatMap(d => ((d as { services?: unknown }).services as Array<{ total_cost?: number | string | null; client_price?: number | string | null; markup_percent?: number | string | null }> | null) ?? [])
+    .map(s => ({ total_cost: s.total_cost ?? null, client_price: s.client_price ?? null, markup_percent: s.markup_percent ?? null }))
   return { ok: true, completeness: itineraryCompleteness(rows), services }
 }

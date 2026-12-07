@@ -279,8 +279,8 @@ export default function ClientProfilePage() {
       const trips = tripsData || []
       const tripIds = trips.map(t => t.id)
       const { data: servicesData } = tripIds.length
-        ? await supabase.from('itinerary_services').select('itinerary_id, total_cost, client_price').in('itinerary_id', tripIds)
-        : { data: [] as Array<{ itinerary_id: string; total_cost: number | null; client_price: number | null }> }
+        ? await supabase.from('itinerary_services').select('itinerary_id, total_cost, client_price, markup_percent').in('itinerary_id', tripIds)
+        : { data: [] as Array<{ itinerary_id: string; total_cost: number | null; client_price: number | null; markup_percent: number | null }> }
       setBookings(trips.map(t => ({
         ...t,
         display_total: effectiveItineraryTotal(t, (servicesData || []).filter(sv => sv.itinerary_id === t.id)),

@@ -25,7 +25,7 @@ import {
 } from '@/lib/contract-terms'
 
 /** The contract price: the services' client total, else the stored total; null = no price yet. */
-function contractTotal(itin: { total_cost?: unknown; margin_percent?: unknown; itinerary_days?: { itinerary_services?: { total_cost: number | string | null; client_price?: number | string | null }[] | null }[] }): number | null {
+function contractTotal(itin: { total_cost?: unknown; margin_percent?: unknown; itinerary_days?: { itinerary_services?: { total_cost: number | string | null; client_price?: number | string | null; markup_percent?: number | string | null }[] | null }[] }): number | null {
   const services = (itin.itinerary_days ?? []).flatMap(d => d.itinerary_services ?? [])
   const total = effectiveItineraryTotal(
     { total_cost: typeof itin.total_cost === 'number' ? itin.total_cost : null, margin_percent: itin.margin_percent },
@@ -54,7 +54,7 @@ interface Itinerary {
     day_number?: number | null
     city?: string | null
     overnight_city?: string | null
-    itinerary_services?: { total_cost: number | string | null; client_price?: number | string | null }[] | null
+    itinerary_services?: { total_cost: number | string | null; client_price?: number | string | null; markup_percent?: number | string | null }[] | null
   }[]
 }
 

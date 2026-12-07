@@ -47,7 +47,7 @@ describe('changing the tier', () => {
 describe('reopening, re-dating and parsing', () => {
   const page = src('app/pricing-grid/page.tsx')
   it('a loaded trip keeps its margin, passport, nationality and guide', () => {
-    expect(page).toContain('marginPercent: resolveItineraryMargin(itn.margin_percent)')
+    expect(page).toContain('marginPercent: markupRules?.general ?? resolveItineraryMargin(itn.margin_percent)')
     expect(page).toContain("passport: itn.is_euro_passport ? 'eu' as const : 'non_eu' as const")
     expect(page).toContain("guideMode: throughout ? 'throughout' : 'spot'")
   })

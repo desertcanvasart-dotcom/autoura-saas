@@ -14,6 +14,7 @@ import { loadGridRates } from '@/lib/pricing/grid-rates'
 import { repriceGridDays } from '@/lib/pricing/grid-reprice'
 import { partnerInTenant } from '@/lib/quotes/partner-in-tenant'
 import { roleDenied } from '@/lib/api-role-gate'
+import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
 
 // POST /api/b2b/quote-from-itinerary
 // Creates a B2B quote from an itinerary. Lines the pricing grid already
@@ -69,13 +70,13 @@ export async function POST(request: NextRequest) {
     // The margin the operator priced with wins: picking a partner already
     // puts the partner's default in the grid, and a margin changed after that
     // is a decision — the server used to overwrite it with the default. With
-    // none sent, the partner's default (0% is a margin), else 25%.
-    const sentMargin = body.margin_percent === null || body.margin_percent === '' || body.margin_percent === undefined
-      ? NaN : Number(body.margin_percent)
-    let effectiveMargin = Number.isFinite(sentMargin) ? sentMargin : 25
-    if (!Number.isFinite(sentMargin) && partnerCheck.partner?.default_margin_percent != null) {
-      effectiveMargin = Number(partnerCheck.partner.default_margin_percent)
-    }
+    // none sent, the partner's default (0% is a margin), else the company's.
+    const { data: company } = await supabase.from('tenants').select('default_margin_percent').eq('id', tenant_id).maybeSingle()
+    const effectiveMargin = resolveMarginPercent({
+      explicit: body.margin_percent,
+      partnerDefault: partnerCheck.partner?.default_margin_percent,
+      tenantDefault: company?.default_margin_percent,
+    }).marginPercent
 
     const tier = itinerary.tier || 'standard'
     const numPax = (itinerary.num_adults || 2) + (itinerary.num_children || 0)

@@ -17,6 +17,7 @@ import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
 import { getCurrencySymbol } from '@/lib/currency'
 import { rateServesMeal } from '@/lib/meals/meal-rate-meals'
+import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
 
 // ============================================
 // B2B TOUR PRICE CALCULATOR - v6
@@ -382,6 +383,11 @@ async function getHotelRate(city: string, tier: string = 'standard', tenantId?: 
   }
 }
 
+async function companyMargin(tenantId: string): Promise<number | null> {
+  const { data } = await getSupabaseAdmin().from('tenants').select('default_margin_percent').eq('id', tenantId).maybeSingle()
+  return data?.default_margin_percent ?? null
+}
+
 export async function priceVariation(tenantId: string, body: any): Promise<PriceVariationResponse> {
   try {
     const {
@@ -389,7 +395,6 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
       num_pax = 2,
       travel_date = new Date().toISOString().split('T')[0],
       is_eur_passport = true,
-      margin_percent = 25,
       partner_id = null,
       // The guide's language: a vocabulary key from the calculator's picker.
       // Blank (an old client) keeps the historical default.
@@ -483,7 +488,11 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
     const symbol = getCurrencySymbol(runCurrency)
 
     // Determine effective margin (partner override)
-    let effectiveMargin = margin_percent
+    // None sent: the company's own markup, the same as everywhere else.
+    let effectiveMargin = resolveMarginPercent({
+      explicit: body.margin_percent,
+      tenantDefault: body.margin_percent == null || body.margin_percent === '' ? await companyMargin(tenantId) : null,
+    }).marginPercent
     if (partner_id) {
       const { data: partner } = await (getSupabaseAdmin() as any)
         .from('b2b_partners')
