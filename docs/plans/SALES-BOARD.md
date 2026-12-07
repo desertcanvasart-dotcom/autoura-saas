@@ -1,6 +1,6 @@
 # Sales board: every enquiry, from first message to finished trip
 
-Status: **stages A, B and C live, 2026-12-07** (migrations 506 and 507; on for Travel2Egypt, Sawa Tours, Sillage Egypte and Afford Egypt); review request built (migration 508); D not started. The owner asked for this after comparing an outside company's demo dashboard with Autoura, and accepted every recommendation in section 7 on 2026-12-07.
+Status: **stages A, B and C live, 2026-12-07** (migrations 506 and 507); on for every company and new sign-ups since migration 509; review request live (migration 508); D not started. The owner asked for this after comparing an outside company's demo dashboard with Autoura, and accepted every recommendation in section 7 on 2026-12-07.
 
 ## 1. Why
 
@@ -118,13 +118,13 @@ Each stage is its own PR and is useful alone.
 
 **As built** (where the plan left a choice):
 - Cases open, join and reopen in the database (triggers in migration 507), so no route can be missed. A fault there only warns; `/api/cron/sales-cases-check` opens what is missing every night and reports the number.
-- Every company gets cases now; only those with `tenants.sales_board_enabled` see the board.
+- Every company gets cases. Those with `tenants.sales_board_enabled` see the board: everyone, since migration 509.
 - Someone staff added themselves starts in **In conversation**, not New, until they write.
 - A cancelled booking goes to its own closed list, **Booking cancelled**. It is not counted as Lost.
 - "Not an enquiry" stays closed when they write again. A form, quote or booking reopens it.
 - A case with a booking cannot be closed by hand: cancel the booking.
 - Working hours are set on the board by an admin, in the company's time zone. Until set: every day, 09:00 to 18:00.
-- To switch it on: `UPDATE tenants SET sales_board_enabled = true WHERE id = …`.
+- To switch it off for one company: `UPDATE tenants SET sales_board_enabled = false WHERE id = …`.
 
 ### Stage C: lost reasons report and quiet cards
 - Reports: reasons for lost enquiries, and how many cases pass from each column to the next.
