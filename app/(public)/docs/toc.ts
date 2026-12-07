@@ -40,13 +40,16 @@ import {
   FolderOpen,
   Globe,
   Handshake,
+  Kanban,
   LayoutDashboard,
   Library,
   Lightbulb,
   Link2,
+  MailCheck,
   MailPlus,
   Map,
   MessageCircle,
+  MonitorSmartphone,
   Rocket,
   Settings,
   Sparkles,
@@ -99,12 +102,14 @@ export const CATEGORIES: DocCategory[] = [
   {
     label: 'Sell',
     items: [
+      { href: '/docs/sales-board', icon: Kanban, title: 'Sales Board', description: 'Every trip request on one board, from the first message to the finished trip: who is waiting, which quotes are out, and why requests are lost.' },
       { href: '/docs/itinerary-creation', icon: Wand2, title: 'Itinerary Creation', description: 'Build and price trips in the Quote Builder: paste a request, upload a file, or load an itinerary, and the AI lays out the days.' },
       { href: '/docs/itineraries', icon: Map, title: 'Itineraries', description: 'Build day-by-day trip plans with drag-and-drop reordering, shareable client links, and PDF export.' },
       { href: '/docs/b2c-pricing', icon: Calculator, title: 'B2C Pricing', description: 'How the Quote Builder prices a trip from your rates and markup, and the B2C quotes it makes.' },
       { href: '/docs/b2b-pricing', icon: Briefcase, title: 'B2B Pricing', description: 'The B2B Calculator: price a tour programme for partners, with a rate sheet for 1–10 travellers, tour leader and single supplement.' },
       { href: '/docs/b2b-quotes', icon: FileCheck, title: 'B2B Quotes', description: 'Partner rate sheets: save, send by email or WhatsApp, export as PDF, and convert to bookings.' },
       { href: '/docs/b2b-import', icon: FileInput, title: 'Converting Itineraries to B2B', description: 'Turn standard itineraries into B2B quotes, templates, and partner rate sheets.' },
+      { href: '/docs/quote-trip-page', icon: MonitorSmartphone, title: 'Quote & Trip Page', description: 'The web page your customer opens: read the quote, accept it or ask a question. After booking, the same link shows payments, guide and driver, documents and chat.' },
       { href: '/docs/bookings', icon: CalendarCheck, title: 'Bookings', description: 'Bookings from accepted quotes or confirmed itineraries: travellers, payments, suppliers, extras and the traveller portal.' },
       { href: '/docs/extras', icon: Sparkles, title: 'Extras & Upgrades', description: 'Add-ons and upgrades on top of a trip — at a set price or cost plus margin, on B2B quotes and bookings, and requested from the traveller portal.' },
     ],
@@ -115,6 +120,7 @@ export const CATEGORIES: DocCategory[] = [
       { href: '/docs/tasks-departures', icon: CheckSquare, title: 'Tasks, Departures & Capacity', description: 'Tasks and its Follow-ups tab, who sees which tasks, operations tasks from a trip, and Departures with its List and Capacity views.' },
       { href: '/docs/followups-reminders', icon: Bell, title: 'Follow-ups & Reminders', description: 'Follow-ups scheduled on a client and assigned to a teammate, the Follow-ups tab of Tasks, and the weekly payment reminder emails for unpaid invoices.' },
       { href: '/docs/resources-documents', icon: FolderOpen, title: 'Resources & Documents', description: 'Assign guides, drivers, vehicles and hotels to a trip, and generate and send vouchers and service orders.' },
+      { href: '/docs/supplier-answers', icon: MailCheck, title: 'Supplier Answers', description: 'Ask a driver, guide or hotel to confirm with a link. They accept, decline or name the car on their phone, and you see what is covered.' },
     ],
   },
   {
@@ -122,6 +128,7 @@ export const CATEGORIES: DocCategory[] = [
     items: [
       { href: '/docs/tour-programs', icon: ClipboardList, title: 'Tour Manager', description: 'Your tour catalogue: create, duplicate or import tours, edit their days, add variations by tier, and browse them in Tour Inventory.' },
       { href: '/docs/importing-tours', icon: Upload, title: 'Importing Tours', description: 'The two-sheet procedure — the tour and its day-by-day itinerary — in order, with the rules the import enforces: every meal and every day\'s sightseeing stated, nothing guessed.' },
+      { href: '/docs/website', icon: Globe, title: 'Your Website', description: 'Show your tours on the website you already have, or on a complete website built from them: pages, prices, texts, languages, domain and enquiries.' },
     ],
   },
   {

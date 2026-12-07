@@ -209,6 +209,10 @@ export default function TourProgramsPage() {
         </p>
       </section>
 
+      <p className="text-gray-600 mb-10">
+        To show these tours to the public, see <Link href="/docs/website" className="text-primary-600 hover:underline">Your Website</Link>.
+      </p>
+
       {/* Previous / next — from the docs order (pager.tsx) */}
       <DocPager href="/docs/tour-programs" />
     </div>

@@ -113,7 +113,7 @@ export default function GettingStartedPage() {
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Sell</td>
-                <td className="px-4 py-2.5">Sales board (where it is switched on) &middot; Quote Builder &middot; Quotes &middot; Itineraries &middot; Bookings &middot; Calendar</td>
+                <td className="px-4 py-2.5"><Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales board</Link> &middot; Quote Builder &middot; Quotes &middot; Itineraries &middot; Bookings &middot; Calendar</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Operate</td>
