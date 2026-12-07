@@ -122,7 +122,9 @@ export default function MarketingAnalytics() {
   }
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:max-w-sm z-50 bg-white border border-gray-200 rounded-xl shadow-lg p-4">
+    // Clear of the chat bubble (bottom right), which used to cover Accept:
+    // above it on a phone, in the other corner on a computer.
+    <div className="fixed bottom-24 left-4 right-4 sm:bottom-4 sm:right-auto sm:max-w-sm z-50 bg-white border border-gray-200 rounded-xl shadow-lg p-4">
       <p className="text-sm text-gray-700 mb-3">
         We use analytics cookies to understand how visitors use our site.
         No tracking happens unless you accept.

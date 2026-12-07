@@ -232,13 +232,30 @@ async function handleSubscriptionUpdate(eventSubscription: Stripe.Subscription) 
 
 
   // Get the plan from Stripe price ID
-  const priceId = subscription.items.data[0]?.price.id
+  const price = subscription.items.data[0]?.price
+  const priceId = price?.id
 
-  const { data: plan } = await (getSupabaseAdmin() as any)
+  const { data: currentPlan, error: planError } = await (getSupabaseAdmin() as any)
     .from('subscription_plans')
     .select('id')
     .or(`stripe_price_id_monthly.eq.${priceId},stripe_price_id_yearly.eq.${priceId}`)
-    .single()
+    .maybeSingle()
+  if (planError) throw new Error(`Could not read the plan for price ${priceId}: ${planError.message}`)
+
+  // subscription_plans holds only today's price. A company that subscribed
+  // before a price change stays on its old one, which names its plan in the
+  // metadata scripts/setup-stripe-plans.mjs puts on every price.
+  let plan = currentPlan
+  const planSlug = price?.metadata?.autoura_plan_slug
+  if (!plan && planSlug) {
+    const { data: namedPlan, error: namedPlanError } = await (getSupabaseAdmin() as any)
+      .from('subscription_plans')
+      .select('id')
+      .eq('slug', planSlug)
+      .maybeSingle()
+    if (namedPlanError) throw new Error(`Could not read the plan "${planSlug}": ${namedPlanError.message}`)
+    plan = namedPlan
+  }
 
   if (!plan) {
     // Throw, so Stripe retries and an alert goes out: returning recorded the

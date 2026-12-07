@@ -76,7 +76,8 @@ try {
 
   const { data: existing, error: readError } = await supabase
     .from('subscription_plans')
-    .select('slug, name, price_monthly, price_yearly, is_active')
+    // Every column: a changed limit or description is drift too, not only a price.
+    .select('*')
 
   if (readError) giveUp(`cannot read subscription_plans: ${readError.message}`)
 
