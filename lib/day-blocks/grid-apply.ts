@@ -63,6 +63,7 @@ function item(opt: RateOption): SelectedItem {
     pricingClass: opt.pricing_class,
     ...(opt.pricing_basis ? { pricingBasis: opt.pricing_basis, unitCapacity: opt.unit_capacity ?? null } : {}),
     ...(opt.tip_role ? { tipRole: opt.tip_role } : {}),
+    ...(opt.child_discount_percent != null ? { childDiscountPercent: opt.child_discount_percent } : {}),
   }
 }
 

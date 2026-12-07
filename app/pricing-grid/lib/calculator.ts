@@ -9,7 +9,7 @@ import type {
 } from '../types'
 import { priceAcrossPax } from '@/lib/pricing/pax-range'
 import { markupAdjustment, markupTypeOfSlot, overallMarkup, type MarkupType } from '@/lib/pricing/markup'
-import { childCosts, childParty, type ChildParty } from '@/lib/pricing/child-price'
+import { childCosts, childParty, type ChildCost, type ChildParty } from '@/lib/pricing/child-price'
 import { soldItems, customAmountSold } from './guide-rule'
 import { BASIS_SLOTS, itemCost, itemBasis } from './item-basis'
 import { unitsFor } from '@/lib/pricing/pricing-basis'
@@ -80,28 +80,45 @@ function addSlotCost(slot: SlotValue, config: GridConfig, into: { group: number;
   }
 }
 
-/**
- * What each child does NOT pay of the adult's cost in one slot. Group costs are
- * split equally, so only per person items count.
- */
-function childReductions(slot: SlotValue, config: GridConfig, party: ChildParty): number[] {
+/** One per person service of a slot, and what it costs an adult and each child. */
+export interface ChildLine {
+  /** Its place in selectedItems; null = the slot's typed amount. */
+  itemIndex: number | null
+  name: string | null
+  adult: number
+  children: ChildCost[]
+  /** The same by the rules alone, without the amounts staff typed. */
+  byRules: ChildCost[]
+}
+
+/** The slot's services a child can have an own price for. Group costs are split equally, so they are not here. */
+export function childLines(slot: SlotValue, config: GridConfig, party: ChildParty): ChildLine[] {
   const { pax, passport } = config
   const type = markupTypeOfSlot(slot.slotId)
-  const out = party.ages.map(() => 0)
-  const reduce = (adult: number, opts: Parameters<typeof childCosts>[3]) =>
-    childCosts(party, type, adult, opts).forEach((c, i) => { out[i] += adult - c.cost })
+  const line = (itemIndex: number | null, name: string | null, adult: number, opts: { ticketDiscount?: number | null; typed?: Array<number | null> }): ChildLine => ({
+    itemIndex, name, adult,
+    children: childCosts(party, type, adult, opts),
+    byRules: childCosts(party, type, adult, { ticketDiscount: opts.ticketDiscount }),
+  })
 
   if (slot.customAmount > 0) {
-    if (PP_SLOT_IDS.has(slot.slotId)) reduce(slot.customAmount, { typed: slot.childAmounts })
-    return out
+    return PP_SLOT_IDS.has(slot.slotId) ? [line(null, null, slot.customAmount, { typed: slot.childAmounts })] : []
   }
   const items = slot.slotId === 'accommodation' ? soldAccommodationItems(slot.selectedItems, pax) : slot.selectedItems
-  for (const item of items) {
+  return items.flatMap((item, i) => {
     const perPerson = BASIS_SLOTS.has(slot.slotId)
       ? itemBasis(slot.slotId, item) === 'per_person'
       : PP_SLOT_IDS.has(slot.slotId)
-    if (perPerson) reduce(getRate(item, passport), { ticketDiscount: item.childDiscountPercent, typed: item.childAmounts })
-  }
+    return perPerson
+      ? [line(i, item.name, getRate(item, passport), { ticketDiscount: item.childDiscountPercent, typed: item.childAmounts })]
+      : []
+  })
+}
+
+/** What each child does NOT pay of the adult's cost in one slot. */
+function childReductions(slot: SlotValue, config: GridConfig, party: ChildParty): number[] {
+  const out = party.ages.map(() => 0)
+  for (const l of childLines(slot, config, party)) l.children.forEach((c, i) => { out[i] += l.adult - c.cost })
   return out
 }
 
