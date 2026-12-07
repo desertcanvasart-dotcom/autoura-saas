@@ -33,6 +33,7 @@ Lines: one per ship, cabin type, length and passport group that has its own pric
 - "unit": what the double price is for: "per_person" (one of two people sharing) or "per_cabin" (the whole cabin or suite). "time": "per_night" or "per_cruise" (the whole stay). Use the document's own statement, which may differ between cabins and suites. "" when it does not say. Quote the words in "basis_source".
 - "single": what one person alone pays. "single_is": "price" when it is the full amount, "supplement" when it is an extra amount on top of the per person price, "percent" when the extra is a percentage (copy the percentage), "none" only when the document says there is no single supplement.
 - One price printed across both the single and the double column is the price for both: copy it into both.
+- A row with fewer prices than the table has columns has merged cells, so do not pair its prices with the column headings in order. For a price per cabin or suite, one person never pays more than two: under DBL, SGL and TPL, a lower price followed by a higher one is the price for one or two people (copy it into "double" and "single") and the price for three ("triple"). Say in "unclear" that you read it this way.
 - "triple": the triple price. "triple_is": "price", "reduction" (an amount taken off) or "percent" (a percentage taken off). "" when triples are not offered or not priced.
 - "source": the words and figures of that row and column, short, as printed.
 
