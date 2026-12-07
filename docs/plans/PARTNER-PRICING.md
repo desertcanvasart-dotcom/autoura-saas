@@ -1,6 +1,6 @@
 # Partner pricing: markup by type of service, commission, and rules per partner
 
-Status: **plan only, nothing built** (2026-12-07). The owner asked for it after the Toogo comparison of 4 December. Section 6 needs the owner's decisions.
+Status: **decisions made, stages A to C not started** (2026-12-07). The owner asked for this after the Toogo comparison of 4 December, and accepted every recommendation in section 6. Starting stage A needs the owner's OK. Fault 1 in section 3 is fixed in PR #969.
 
 ## 1. In short
 
@@ -35,7 +35,7 @@ The partner earns 10% of the selling price:
 | You receive | €1,180.00 |
 | **You keep** | **€180.00** |
 
-Your €180 stays the same whatever the commission is. If the 10% were taken out of €1,180 instead, you would keep €62. This is decision 1.
+Your €180 stays the same whatever the commission is. If the 10% were taken out of €1,180 instead, you would keep €62 (decision 1).
 
 ## 3. How it works today
 
@@ -51,7 +51,7 @@ Your €180 stays the same whatever the commission is. If the 10% were taken out
 ### Faults found while reading the code
 Read in the code, not tried on screen. Worth fixing whatever is decided about the rest:
 
-1. **The Quote Builder often starts at 25% instead of the company's own markup. Fix this first.** The company's markup is read once, when the page opens untouched. These then put 25% back: **New Quote** (clear all), switching from B2B to B2C, and, in a browser that already holds a priced quote, opening from a website request, from a client, or from the quotes list. (`DEFAULT_CONFIG` in `app/pricing-grid/page.tsx`, `DEFAULT_MARGINS` in `GridHeader.tsx`.) Travel2Egypt's markup is 30%. Of its 6 saved quotes, 5 are at 30% and one, **Q-2026-0028**, is at 25%: €294.46, already opened by the customer. At 30% it would be about €306. Whether this fault caused it, or someone chose 25%, is not known.
+1. **The Quote Builder often started at 25% instead of the company's own markup. Fixed in PR #969** (`app/pricing-grid/lib/starting-config.ts`). The company's markup was read once, when the page opened untouched. These then put 25% back: **New Quote** (clear all), switching from B2B to B2C, and, in a browser that already holds a priced quote, opening from a website request, from a client, or from the quotes list. Travel2Egypt's markup is 30%. Of its 6 saved quotes, 5 are at 30% and one, **Q-2026-0028**, is at 25%: €294.46, already opened by the customer. At 30% it would be about €306. Whether this fault caused it, or someone chose 25%, is not known.
 2. **A partner with no margin gets a different one in each place:** 10% in the Quote Builder; 25% on the server when no margin is sent.
 3. **The partner's currency is saved but not used** when a quote is made.
 4. **The seasonal premium** is added to partner quotes from the tour calculator, but not to those from the Quote Builder. (Decision 7.)
@@ -59,7 +59,7 @@ Read in the code, not tried on screen. Worth fixing whatever is decided about th
 ## 4. What would be built
 
 ### Stage 0: the faults above
-Faults 1 and 2: one shared rule for the starting markup, used by every way of opening the Quote Builder. Small, no database change. **Do this now, whatever is decided about the rest.**
+Fault 1 is fixed in PR #969. Fault 2 remains: the Quote Builder and the server must use the same margin for a partner who has none. Small, no database change; do it at the start of stage A.
 
 ### Stage A: markup by type of service
 - **Settings → Pricing defaults:** beside the general markup, an optional one for each type: hotels and cruises, transport, guides, tickets, activities, meals, flights, everything else. Empty means "use the general markup". With all of them empty, every price stays exactly as it is now.
@@ -81,7 +81,7 @@ Faults 1 and 2: one shared rule for the starting markup, used by every way of op
 ### Stage C: rules per partner
 - **Partner record:** their own markups by type, as in Settings, and a currency that is really used.
 - **Choosing the partner fills everything in.** Anything changed afterwards on the quote is kept.
-- **Currency:** the quote is made in the partner's currency. The exchange rate is fixed on the quote and shown to staff, and the booking and invoice use the same one. With no exchange rate available, the quote is refused, never guessed.
+- **Currency:** the quote is made in the partner's currency. The exchange rate, including the company's conversion buffer (decision 8), is fixed on the quote and shown to staff, and the booking and invoice use the same one. With no exchange rate available, the quote is refused, never guessed.
 - **Which markup wins:**
   1. what was typed on this quote;
   2. the partner's markup for that type;
@@ -113,9 +113,9 @@ Faults 1 and 2: one shared rule for the starting markup, used by every way of op
 
 **Proof for stage A:** with no types set, every existing pricing test and a saved set of real quotes give the same prices to the cent. With types set, the example in section 2 gives €1,180 in the Quote Builder, the saved trip, the PDF, the invoice and the tour engine.
 
-## 6. Decisions needed
+## 6. Decisions (owner, 2026-12-07: all as recommended)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | 1 | Is commission added on top, or taken from your margin? | **Added on top**, as a share of the selling price. You keep what you planned |
 | 2 | How does the partner get it? | **Set per partner:** "keeps it" (pays you the amount after commission) or "we pay it later". Start with "keeps it" |
@@ -124,8 +124,8 @@ Faults 1 and 2: one shared rule for the starting markup, used by every way of op
 | 5 | A partner has one general margin, and the company has markups by type. Which wins? | **The partner's margin, on everything** |
 | 6 | Does the partner see the commission on their quote? | **Yes:** price, commission, amount to pay. Never costs or markup |
 | 7 | Does the seasonal premium apply to partner quotes? | **Yes, in both places**, with a switch on the partner for those whose contract excludes it |
-| 8 | Add a safety percentage to the exchange rate for other currencies? | **Not at first.** Fix the rate on the quote; add this if rates move against you |
-| 9 | What to build, and when? | **Stage 0 at once, then A. B and C when a partner or an interested agency will use them** |
+| 8 | Add a safety percentage to the exchange rate for other currencies? | **Yes, the one already in Settings → Currencies** (`tenants.conversion_buffer_percent`). Today it only changes the price shown on screen; it must also apply to the price a partner pays. At 0% it adds nothing |
+| 9 | What to build, and when? | **Stage 0, then A. B and C when a partner or an interested agency will use them** |
 
 ## 7. Not included
 
