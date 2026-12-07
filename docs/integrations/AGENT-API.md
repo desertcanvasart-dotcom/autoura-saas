@@ -71,6 +71,7 @@ Newest first. `?limit=` from 1 to 100 (default 25). Pass the `next_cursor` you w
 | `GET /api/v1/bookings`, `/bookings/<id>` | `bookings:read` | `status`, `client_id`, `quote_id`, `itinerary_id` | |
 | `GET /api/v1/payments?kind=booking\|itinerary\|invoice`, `/payments/<id>` | `payments:read` | `status`, `booking_id`, `client_id`, `itinerary_id`, `invoice_id` (by kind) | `/payments/<id>` finds it in any ledger; `payment_kind` says which. |
 | `GET /api/v1/rates/tours`, `/rates/tours/<id>` | `rates:read` | `tour_type`, `is_active` | The company's tours: name, length, cities, inclusions, departure days, `public_rate`, the price(s) approved for its website (null if none), and `variations` (id, name, tier, group type, min and max group size), the ids `POST /api/v1/quotes` prices. |
+| `GET /api/v1/rates/tours/<id>/lines` | `rates:read` **and** `rates:cost:read` | `tier`, `pax`, `from`, `to`, `basis`, `currency` (all required) | What the tour is made of for one group, each service at its stored rate, before any margin. See [A tour line by line](#a-tour-line-by-line). |
 | `GET /api/v1/rates/departures`, `/rates/departures/<id>` | `rates:read` | `template_id`, `status` | Scheduled group departures, with `price_per_person` and seats booked. |
 | `GET /api/v1/rates/extras`, `/rates/extras/<id>` | `rates:read` | `category`, `is_active` | The extras catalogue at selling price (`supplier_cost` only with `rates:cost:read`). |
 | `GET /api/v1/finance/trips` | `finance:read` | `start_date`, `end_date` (YYYY-MM-DD), `status`, `itinerary_id`, `reporting_currency` | Per-trip profit and loss plus a `summary`, computed by the same code as the app's P&L report. Not paged; up to 500 trips (`meta.truncated`). |
@@ -122,6 +123,19 @@ Every write:
 - **The margin is never the agent's.** It is the company's default margin, or the partner's own when `partner_id` is given. A body with `margin_percent` or a price is refused.
 - The answer has `selling_price`, `price_per_person`, `currency`, `season`, the `services` by day, `optional_services` with their selling price, and `complete` with `holes` (services with no rate, counted at 0) and `warnings`. Costs, margin, single supplement and tour leader cost only with `rates:cost:read`.
 - `422 not_priced` when the tour has no rates for that date and group.
+
+### A tour line by line
+
+`GET /api/v1/rates/tours/<id>/lines?tier=standard&pax=2&from=2026-12-10&to=2027-02-28&basis=other&currency=USD` returns every service the pricing engine charges for that group, each at the rate stored in Rates. No margin, markup by type, season or tour leader is applied. It saves nothing.
+
+- `tier` is one of your tiers; `pax` is 1 to 100; `from` and `to` are the travel window (the engine prices at `from`; each line carries its own `valid_from` and `valid_to` to check against the window, null when the rate has none); `basis` is `eu` (EU passports) or `other`; `currency` is what the lines are converted into. The guide is an English-speaking one, your usual grade.
+- Each line: `line_key` (the same for the same rate on the same day), `day_number`, `kind` (`entrance`, `guide`, `transport`, `meal`, `tipping`, `activity`, `assistance`, `water`), `rate_table`, `rate_id`, `rate_updated_at`, `service_code`, `label`, `supplier`, `quantity_rule` (`per_person`, `per_group`, `per_vehicle`, `per_unit`), `quantity`, `vehicle`, `original` (the rate as typed, in its own currency), `fx` (null when no conversion was needed), `unit_rate`, `amount`, `valid_from`, `valid_to`, `official_url` (entrance fees).
+- Money is a decimal string. `unit_rate` is `original.unit_rate` × `fx.rate`, rounded half-up to the cent; `amount` is `quantity` × `unit_rate`, exactly. A rate charged several times (two transfers' tips) is one line each time.
+- `fx.rate_date` is the older of the dates when two stored rates were combined. `fx.set_by` is your company's name when one is your own rate.
+- `complete: false` means something could not be stated, and `holes` says what. Besides a missing rate, that is: hotel nights, cruises, flight and train tickets and land packages (not itemised here yet), a guide priced from the roster instead of Rates → Guides, and water with no figure of its own in Rates → Fixed costs.
+- Meals are at the exact rate; a quote rounds them to whole units, so the two can differ by less than one unit per meal.
+- It prices the tour's day-by-day programme. A variation with its own service list is priced from that list in a quote, not here.
+- `404 unknown_tier` lists your tiers. `400 invalid` says which parameter is wrong.
 
 ### Working its tasks
 

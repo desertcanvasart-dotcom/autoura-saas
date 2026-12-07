@@ -14,6 +14,7 @@ import { VocabSelect, VocabLabel } from '@/components/vocabulary'
 import { useCurrency } from '@/hooks/useCurrency'
 import { useDestinationCities } from '@/hooks/useDestinationCities'
 import RateCurrencyField, { rateCurrencyPatch } from '@/app/components/RateCurrencyField'
+import { officialUrlPatch } from '@/lib/rates/official-url'
 import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
 import { averageRateInOneCurrency } from '@/lib/currency-totals'
 import { useMapSites, SiteMapCell, SitePinDialog } from '@/components/maps/SitePins'
@@ -54,6 +55,8 @@ interface Attraction {
   is_sellable_extra?: boolean
   addon_note?: string  // NEW: Optional note for add-ons
   supplier_id?: string
+  // The authority's own page stating this fee (migration 513).
+  official_url?: string | null
   supplier?: { id: string; name: string }
   created_at?: string
   updated_at?: string
@@ -253,6 +256,7 @@ export default function AttractionsContent() {
     is_active: true,
     is_addon: false,  // NEW
     addon_note: '',   // NEW
+    official_url: '',
     supplier_id: ''
   })
 
@@ -411,6 +415,7 @@ export default function AttractionsContent() {
       is_active: true,
       is_addon: false,
       addon_note: '',
+      official_url: '',
       supplier_id: ''
     })
     setShowModal(true)
@@ -437,6 +442,7 @@ export default function AttractionsContent() {
       is_active: attraction.is_active,
       is_addon: attraction.is_addon || false,
       addon_note: attraction.addon_note || '',
+      official_url: attraction.official_url || '',
       supplier_id: attraction.supplier_id || ''
     })
     setShowModal(true)
@@ -462,8 +468,10 @@ export default function AttractionsContent() {
           && editingAttraction.non_eur_rate != null
           && editingAttraction.non_eur_rate !== editingAttraction.eur_rate
           && Number(formData.eur_rate) === Number(editingAttraction.eur_rate)
+        const { official_url, ...fields } = formData
         const submitData = {
-          ...formData,
+          ...fields,
+          ...officialUrlPatch(official_url, editingAttraction?.official_url),
           non_eur_rate: keptNonEu ? editingAttraction.non_eur_rate : formData.eur_rate,
           supplier_id: formData.supplier_id || null,
           ...rateCurrencyPatch(rateCurrency, (editingAttraction as { rate_currency?: string | null } | null)?.rate_currency),
@@ -600,6 +608,7 @@ export default function AttractionsContent() {
       is_active: rate.is_active,
       is_addon: rate.is_addon || false,
       addon_note: rate.addon_note || '',
+      official_url: rate.official_url || '',
       supplier_id: rate.supplier_id || ''
     })
     setShowModal(true)
@@ -1235,6 +1244,24 @@ export default function AttractionsContent() {
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Official price page */}
+              <div className="mb-4">
+                <label htmlFor="official_url" className="block text-xs font-medium text-gray-600 mb-1">
+                  Official price page (optional)
+                </label>
+                <input
+                  id="official_url"
+                  type="url"
+                  name="official_url"
+                  value={formData.official_url}
+                  onChange={handleChange}
+                  maxLength={2000}
+                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
+                  placeholder="https://"
+                />
+                <p className="text-xs text-gray-500 mt-1">The authority&apos;s own page that states this fee. It does not change any price.</p>
               </div>
 
               {/* Notes */}

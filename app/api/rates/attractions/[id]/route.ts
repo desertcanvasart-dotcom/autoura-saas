@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { rateCurrencyWriteField } from '@/lib/rates/rate-currency'
+import { officialUrlWriteField } from '@/lib/rates/official-url'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 
@@ -74,6 +75,7 @@ export async function GET(
       addon_note: data.addon_note,
       supplier_id: data.supplier_id,
       rate_currency: data.rate_currency ?? null,
+      official_url: data.official_url ?? null,
       created_at: data.created_at,
       updated_at: data.updated_at
     }
@@ -135,9 +137,13 @@ export async function PUT(
       supplier_id
     } = body
     
+    const official = officialUrlWriteField(body)
+    if (!official.ok) return NextResponse.json({ success: false, error: official.error }, { status: 400 })
+
     // Build update object - only include fields that are provided
     const updateData: Record<string, any> = {
       ...rateCurrencyWriteField(body),
+      ...official.fields,
       updated_at: new Date().toISOString()
     }
     
