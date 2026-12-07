@@ -3,7 +3,7 @@
 // ============================================
 
 import { latenessOf, type Lateness, type WorkingHours } from './working-hours'
-import { stageOf, valueOf, waitingSince, wasSent, type CaseFacts, type Stage } from './stage'
+import { sentQuotes, stageOf, valueOf, waitingSince, type CaseFacts, type Stage } from './stage'
 
 export const SALES_SOURCES = ['website', 'whatsapp', 'email', 'concierge', 'direct'] as const
 export const SOURCE_LABEL: Record<string, string> = {
@@ -61,7 +61,7 @@ export function toCard(c: CaseFacts, ctx: CardContext): SalesCard {
   const waiting = waitingSince(c, stage)
   const { booking, itinerary, enquiry, brief } = c
   const asked = enquiry?.dates
-  const sent = c.quotes.filter(wasSent)
+  const sent = sentQuotes(c.quotes)
   const lastSent = sent[0] ?? null
   const destinations = Array.isArray(brief?.destinations) ? brief.destinations.filter((d): d is string => typeof d === 'string') : []
 

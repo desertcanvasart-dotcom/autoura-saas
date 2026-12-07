@@ -197,7 +197,7 @@ export default function CasePanel({ id, currency, onClose, onChanged }: { id: st
                   <ul className="space-y-1.5 text-sm">
                     {detail.quotes.map(q => (
                       <li key={q.id} className="flex items-baseline justify-between gap-3">
-                        <Link href={`/quotes/b2c/${q.id}`} className="text-primary-700 hover:underline">{q.number || 'Quote'}</Link>
+                        <Link href={`/quotes/b2c/${q.id}`} className="text-primary-700 hover:underline">{q.number || 'Quote'}{q.without_hotels_of && ' (without hotels)'}</Link>
                         <span className="text-gray-500 capitalize">{q.status}{q.viewed_at && ` · opened ${when(q.viewed_at)}`}</span>
                         <span className="tabular-nums text-gray-900">{formatMoney(q.total, q.currency)}</span>
                       </li>

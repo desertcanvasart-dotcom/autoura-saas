@@ -1574,6 +1574,8 @@ export interface Database {
       }
       b2c_quotes: {
         Row: {
+          main_fingerprint: string | null
+          without_hotels_of: string | null
           child_prices: Json | null
           id: string
           tenant_id: string
@@ -1610,6 +1612,8 @@ export interface Database {
           sent_parts: string | null
         }
         Insert: {
+          main_fingerprint?: string | null
+          without_hotels_of?: string | null
           child_prices?: Json | null
           id?: string
           tenant_id: string
@@ -1646,6 +1650,8 @@ export interface Database {
           sent_parts?: string | null
         }
         Update: {
+          main_fingerprint?: string | null
+          without_hotels_of?: string | null
           child_prices?: Json | null
           id?: string
           tenant_id?: string
@@ -6789,6 +6795,7 @@ export interface Database {
       }
       itineraries: {
         Row: {
+          own_hotels: Json | null
           child_ages: Json | null
           child_rules: Json | null
           id: string
@@ -6865,6 +6872,7 @@ export interface Database {
           markup_rules: Json | null
         }
         Insert: {
+          own_hotels?: Json | null
           child_ages?: Json | null
           child_rules?: Json | null
           id?: string
@@ -6941,6 +6949,7 @@ export interface Database {
           markup_rules?: Json | null
         }
         Update: {
+          own_hotels?: Json | null
           child_ages?: Json | null
           child_rules?: Json | null
           id?: string

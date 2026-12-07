@@ -52,6 +52,7 @@ export async function POST(
       id,
       to: body.phone,
       parts,
+      bothPrices: body.both_prices === true,
       appBase: appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url),
       sentBy: user.id,
       allowIncomplete: allowsIncomplete(body.allow_incomplete),

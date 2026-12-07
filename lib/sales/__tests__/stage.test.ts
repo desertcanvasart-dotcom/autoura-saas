@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { stageOf, valueOf, waitingSince, type BookingFacts, type CaseFacts, type QuoteFacts } from '../stage'
+import { sentQuotes, stageOf, valueOf, waitingSince, type BookingFacts, type CaseFacts, type QuoteFacts } from '../stage'
 import { filterCards, orderCards, toCard, totalOf } from '../board'
 import { DEFAULT_WORKING_HOURS, latenessOf, parseWorkingHours, workingMinutes } from '../working-hours'
 import { caseUpdate, parseCaseAction } from '../actions'
@@ -155,5 +155,20 @@ describe('actions', () => {
 
   it('reopening clears the closing', () => {
     expect(caseUpdate({ action: 'reopen' }, 'u', new Date())).toMatchObject({ closed_as: null, closed_at: null, lost_reason: null, updated_by: 'u' })
+  })
+})
+
+describe('a trip priced with and without hotels counts once', () => {
+  const main = (status: string, o: Partial<QuoteFacts> = {}) => quote({ id: 'm', status, sent_at: '2026-12-05T00:00:00Z', ...o })
+  const without = (status: string, o: Partial<QuoteFacts> = {}) => quote({ id: 'w', total: 600, without_hotels_of: 'm', status, sent_at: '2026-12-05T00:00:00Z', ...o })
+  it.each([
+    ['both open: the main quote', main('sent'), without('sent'), 'm'],
+    ['without accepted', main('expired'), without('accepted'), 'w'],
+    ['main accepted', main('accepted'), without('expired'), 'm'],
+    ['main turned down, without still open', main('rejected'), without('sent'), 'w'],
+    ['only the version was sent', main('draft', { sent_at: null }), without('sent'), 'w'],
+  ])('%s', (_name, m, w, id) => {
+    expect(sentQuotes([w, m]).map(q => q.id)).toEqual([id])
+    expect(valueOf(facts({ quotes: [w, m] }))?.amount).toBe(id === 'm' ? 1000 : 600)
   })
 })

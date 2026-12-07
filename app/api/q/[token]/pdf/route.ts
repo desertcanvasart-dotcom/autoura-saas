@@ -30,7 +30,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // The PDF's own columns (as lib/quotes/send-quote.ts reads the quote).
   const { data: quote } = await admin
     .from('b2c_quotes')
-    .select('*, clients ( full_name, email, phone, nationality ), itineraries ( itinerary_code, trip_name, start_date, end_date, total_days )')
+    .select('*, clients ( full_name, email, phone, nationality ), itineraries ( itinerary_code, trip_name, start_date, end_date, total_days, own_hotels )')
     .eq('id', link.quote_id)
     .eq('tenant_id', link.tenant_id)
     .maybeSingle()

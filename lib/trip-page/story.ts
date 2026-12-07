@@ -218,7 +218,7 @@ export function tripCities(days: StoryDay[]): string[] {
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI']
 
-function listWords(xs: string[]): string {
+export function listWords(xs: string[]): string {
   if (xs.length <= 1) return xs[0] ?? ''
   return `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`
 }
@@ -285,9 +285,14 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** What the price covers, from the trip's own priced lines, each with the
  *  fact that backs it. The same items the itinerary PDF lists (tripInclusions). */
-export function coverIncluded(days: StoryDay[], services: StoryService[], extra: string[] = []): CoverItem[] {
+export function coverIncluded(days: StoryDay[], services: StoryService[], extra: string[] = [], ownHotelDays: readonly number[] = []): CoverItem[] {
   const out: CoverItem[] = []
   const nights = nightsCount(days)
+  // The customer books their own hotels: only a night with a hotel line of its
+  // own counts (a camp). A ship and a guide's room are typed 'accommodation' too.
+  if (ownHotelDays.length) {
+    nights.hotel = new Set(services.filter(s => ['accommodation', 'hotel'].includes(typeOf(s)) && !['cruise', 'throughout_guide'].includes(kindOf(s) ?? '')).map(s => s.dayNumber)).size
+  }
   const types = new Set(services.map(typeOf))
   const has = (...t: string[]) => t.some(x => types.has(x))
   if (nights.hotel > 0 && has('accommodation', 'hotel')) out.push({ heading: 'Hotels', text: `${plural(nights.hotel, 'night')} as set out day by day.` })
@@ -325,9 +330,11 @@ export const DEFAULT_NOT_INCLUDED: CoverItem[] = [
   { heading: 'Anything not listed as included', text: 'If you would like something added, just ask us.' },
 ]
 
-export function coverNotIncluded(exclusions: string[] = []): CoverItem[] {
+export function coverNotIncluded(exclusions: string[] = [], ownHotels: string | null = null): CoverItem[] {
   const own = exclusions.map(clean).filter(Boolean)
-  return own.length ? own.map(heading => ({ heading, text: null })) : DEFAULT_NOT_INCLUDED
+  const list = own.length ? own.map(heading => ({ heading, text: null })) : DEFAULT_NOT_INCLUDED
+  // First: it is what makes this version different (lib/quotes/own-hotels).
+  return ownHotels ? [{ heading: 'Hotels', text: `You book your own. ${ownHotels}` }, ...list] : list
 }
 
 export interface Glance { label: string; value: string; note: string | null }

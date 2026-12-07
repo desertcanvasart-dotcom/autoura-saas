@@ -35,6 +35,18 @@ interface B2CQuoteEmailProps {
   /** The quote's web page (/q/[token], migration 498), when the person
    *  sending chose to send it; the button is left out otherwise. */
   viewQuoteUrl?: string
+  /** The customer books their own hotels: what to know about the pick-up (lib/quotes/own-hotels). */
+  ownHotels?: string | null
+  /** The same trip's price without hotels, when both go in one email (lib/quotes/quote-pair). */
+  withoutHotels?: {
+    quoteNumber: string
+    totalPrice: number
+    pricePerPerson: number
+    priceRows: PriceRow[] | null
+    currency: string
+    note: string | null
+    url: string
+  } | null
   /** The PDF is attached to this email (the person chose PDF or Both). */
   pdfAttached?: boolean
   /** The company's main colour (its customer-page look), for the button. */
@@ -58,6 +70,8 @@ export default function B2CQuoteEmail({
   validUntil,
   clientNotes,
   viewQuoteUrl,
+  ownHotels,
+  withoutHotels,
   pdfAttached = true,
   accentColor,
   company,
@@ -154,10 +168,12 @@ export default function B2CQuoteEmail({
 
             <Row>
               <Column>
-                <Text style={label}>Total Price</Text>
+                <Text style={label}>{withoutHotels ? 'Total Price With Hotels' : 'Total Price'}</Text>
                 <Text style={totalPriceText}>{formatMoney(totalPrice, currency)}</Text>
               </Column>
             </Row>
+
+            {ownHotels && <Text style={{ ...text, margin: '15px 0 0 0' }}>Hotels are not included: you book your own. {ownHotels}</Text>}
 
             {validUntil && (
               <>
@@ -172,6 +188,25 @@ export default function B2CQuoteEmail({
               </>
             )}
           </Section>
+
+          {/* The other price of the same trip, with its own page. */}
+          {withoutHotels && (
+            <Section style={quoteBox}>
+              <Text style={label}>Or Without Hotels</Text>
+              <Text style={value}>You book your own hotels; the rest of the trip is the same. {withoutHotels.note}</Text>
+              {(withoutHotels.priceRows ?? [{ label: 'Price Per Person', count: 1, price: withoutHotels.pricePerPerson }]).map((row, i) => (
+                <React.Fragment key={i}>
+                  <Text style={label}>{row.label}</Text>
+                  <Text style={priceText}>{withoutHotels.priceRows ? rowPrice(row, v => formatMoney(v, withoutHotels.currency)) : formatMoney(row.price, withoutHotels.currency)}</Text>
+                </React.Fragment>
+              ))}
+              <Text style={label}>Total Price Without Hotels</Text>
+              <Text style={totalPriceText}>{formatMoney(withoutHotels.totalPrice, withoutHotels.currency)}</Text>
+              <Text style={{ ...text, margin: '15px 0 0 0' }}>
+                <a href={withoutHotels.url}>View this version</a> (quote {withoutHotels.quoteNumber})
+              </Text>
+            </Section>
+          )}
 
           {/* Client Notes */}
           {clientNotes && (

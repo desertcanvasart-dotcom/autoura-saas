@@ -6,6 +6,7 @@ import { QUOTE_PDF_FONT } from '@/lib/pdf/quote-fonts'
 import { formatMoney } from '@/lib/currency-totals'
 import { formatDateOnly } from '@/lib/date-utils'
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
+import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
 import type { PdfStory } from '@/lib/trip-page/pdf-story'
 
 // Styles take the agency's brand colour (Settings → Organization); they were
@@ -207,6 +208,8 @@ interface B2CQuotePDFProps {
       start_date: string
       end_date: string
       total_days: number
+      /** The nights the customer books themselves (514). */
+      own_hotels?: unknown
     } | null
   }
 }
@@ -219,6 +222,7 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
     .map(([key]) => key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()))
   const money = (n: unknown) => formatMoney(n, quote.currency)
   const priceRows = quotePriceRows(quote)
+  const ownHotels = ownHotelsNote(readOwnHotels(quote.itineraries?.own_hotels))
   // Calendar dates as dates: toLocaleDateString() with no locale printed
   // "11/8/2026" on the server, and a UTC parse moves a date-only value.
   const day = (d: string | null | undefined) => formatDateOnly(d, 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -326,6 +330,13 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
             <View style={styles.row}>
               <Text style={styles.label}>Includes:</Text>
               <Text style={styles.value}>{includedLabels.join(', ')}</Text>
+            </View>
+          )}
+
+          {ownHotels && (
+            <View style={styles.row}>
+              <Text style={styles.label}>Hotels:</Text>
+              <Text style={styles.value}>Not included: you book your own. {ownHotels}</Text>
             </View>
           )}
 
