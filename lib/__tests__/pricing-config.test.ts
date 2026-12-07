@@ -76,11 +76,11 @@ describe('PRICING_TIERS — catalog integrity', () => {
     expect(PRICING_TIERS.enterprise.annualPrice).toBeNull()
   })
 
-  it('the approved list: Solo $89, Studio $189, Agency $449', () => {
-    expect(PRICING_TIERS.solo.monthlyPrice).toBe(89)
-    expect(PRICING_TIERS.studio.monthlyPrice).toBe(189)
+  it('the approved list: Solo $199, Studio $299, Agency $499', () => {
+    expect(PRICING_TIERS.solo.monthlyPrice).toBe(199)
+    expect(PRICING_TIERS.studio.monthlyPrice).toBe(299)
     expect(PRICING_TIERS.agency.publiclyPriced).toBe(true)
-    expect(PRICING_TIERS.agency.monthlyPrice).toBe(449)
+    expect(PRICING_TIERS.agency.monthlyPrice).toBe(499)
   })
 
   it('every tier carries all five limits; null means unlimited, never 0', () => {
@@ -101,9 +101,9 @@ describe('PRICING_TIERS — catalog integrity', () => {
   })
 
   it('locks the agreed price points', () => {
-    expect(PRICING_TIERS.solo.monthlyPrice).toBe(89)
-    expect(PRICING_TIERS.studio.monthlyPrice).toBe(189)
-    expect(PRICING_TIERS.agency.monthlyPrice).toBe(449)
+    expect(PRICING_TIERS.solo.monthlyPrice).toBe(199)
+    expect(PRICING_TIERS.studio.monthlyPrice).toBe(299)
+    expect(PRICING_TIERS.agency.monthlyPrice).toBe(499)
     expect(PRICING_TIERS.enterprise.monthlyPrice).toBeNull()
   })
 

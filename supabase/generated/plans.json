@@ -3,8 +3,8 @@
     "name": "Agency",
     "slug": "agency",
     "description": "For operators running serious B2B volume.",
-    "price_monthly": 449,
-    "price_yearly": 4490,
+    "price_monthly": 499,
+    "price_yearly": 4990,
     "currency": "USD",
     "features": {
       "publiclyPriced": true
@@ -27,8 +27,8 @@
     "name": "Solo",
     "slug": "solo",
     "description": "For the operator who is still the whole operation.",
-    "price_monthly": 89,
-    "price_yearly": 890,
+    "price_monthly": 199,
+    "price_yearly": 1990,
     "currency": "USD",
     "features": {
       "publiclyPriced": true
@@ -39,8 +39,8 @@
     "name": "Studio",
     "slug": "studio",
     "description": "For a growing DMC with a real ops team.",
-    "price_monthly": 189,
-    "price_yearly": 1890,
+    "price_monthly": 299,
+    "price_yearly": 2990,
     "currency": "USD",
     "features": {
       "publiclyPriced": true
