@@ -12,7 +12,7 @@
 // The first real upload of exactly this shape bounced 9/9 rows with
 // "Property Name is required" — the flat importer read label-headers it
 // didn't know. This module understands the shape: rows group by property,
-// become RateSeason periods (capped at MAX six), and the importer UPDATES
+// become RateSeason periods (capped at MAX_RATE_PERIODS), and the importer UPDATES
 // the existing property's periods. It never creates a property: a rate
 // sheet without a city and tier would be an unpriceable ghost, so an
 // unknown code/name is a refusal naming the fix.
@@ -86,7 +86,7 @@ export interface PeriodsCsvParse {
 // Shape AND calendar: the regex alone passed 2026-02-30 (documents audit,
 // round 12) — isRealIsoDate checks the day exists.
 
-export function parsePeriodsCsv(rows: Array<Record<string, string>>, maxPeriods = MAX_RATE_PERIODS): PeriodsCsvParse {
+export function parsePeriodsCsv(rows: Array<Record<string, string>>): PeriodsCsvParse {
   const errors: PeriodsCsvParse['errors'] = []
   const byKey = new Map<string, PeriodsCsvGroup>()
 
@@ -152,11 +152,11 @@ export function parsePeriodsCsv(rows: Array<Record<string, string>>, maxPeriods 
     if (!group.service_code && code) group.service_code = code
     if (!group.property_name && name) group.property_name = name
 
-    if (group.periods.length >= maxPeriods) {
+    if (group.periods.length >= MAX_RATE_PERIODS) {
       errors.push({
         row: rowNum,
         column: 'period',
-        message: `"${name || code}" already has ${maxPeriods} periods — the model caps at ${maxPeriods} per rate`,
+        message: `"${name || code}" already has ${MAX_RATE_PERIODS} periods — the model caps at ${MAX_RATE_PERIODS} per rate`,
       })
       return
     }

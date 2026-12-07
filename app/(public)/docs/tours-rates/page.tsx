@@ -7,7 +7,7 @@ import { docMetadata } from '../seo'
 export const metadata = docMetadata('/docs/tours-rates')
 
 const CATEGORIES: Array<{ group: string; name: string; what: string }> = [
-  { group: 'Accommodation', name: 'Hotels', what: 'By city, its area within the city (when the city has zones), tier and board basis. Prices are dated rate periods (up to six): per person in a double, single supplement, triple reduction — each for EU and non-EU passports — and optional room supplements (a view, a meal plan) with low, high and peak prices, offered in the Quote Builder under Hotel Services on that hotel’s nights. One hotel per city and tier can be starred Preferred.' },
+  { group: 'Accommodation', name: 'Hotels', what: 'By city, its area within the city (when the city has zones), tier and board basis. Prices are dated rate periods (up to 24): per person in a double, single supplement, triple reduction — each for EU and non-EU passports — and optional room supplements (a view, a meal plan) with low, high and peak prices, offered in the Quote Builder under Hotel Services on that hotel’s nights. One hotel per city and tier can be starred Preferred.' },
   { group: 'Accommodation', name: 'Nile Cruises', what: 'By ship and cabin, with the sailing lengths and days it runs, embark and disembark cities, meals and sightseeing, in dated periods. One preferred ship per tier, route and sailing length.' },
   { group: 'Accommodation', name: 'Sleeping Trains', what: 'By route and cabin: one-way and round-trip fares, a guide fare, times and season.' },
   { group: 'Accommodation', name: 'Hotel Services', what: 'Porter, check-in and check-out help and the like, by hotel category; priced per group, per person or per unit.' },
@@ -199,9 +199,9 @@ export default function ToursRatesPage() {
           <Link href="/docs/bulk-csv" className="text-primary-600 hover:underline">Bulk Import (CSV)</Link>.
         </p>
 
-        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Reading a cruise supplier&apos;s rate sheet</h3>
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Reading a supplier&apos;s rate sheet</h3>
         <p className="text-gray-600">
-          On <strong>Cruises</strong>, <strong>Read a rate sheet</strong> copies a supplier&apos;s prices for you. Choose the supplier,
+          On <strong>Hotels</strong> and <strong>Cruises</strong>, <strong>Read a rate sheet</strong> copies a supplier&apos;s prices for you. Choose the supplier,
           then a PDF or picture, or paste their email or WhatsApp message.
         </p>
         <ol className="list-decimal pl-5 mt-3 space-y-2 text-gray-600">
@@ -210,7 +210,11 @@ export default function ToursRatesPage() {
             are for, and link the ship, cruises and cabins to yours. A price the sheet does not give stays empty.
           </li>
           <li>
-            <strong>See the sums.</strong> Prices per cabin or for a whole cruise are worked out per person per night. A full
+            <strong>For hotels, choose one room.</strong> A hotel rate holds one price per date, so pick the room and meal plan you
+            sell. One sheet can hold several hotels: link each to yours, add it, or leave it out.
+          </li>
+          <li>
+            <strong>See the sums.</strong> Prices per cabin or room, or for a whole cruise or stay, are worked out per person per night. A full
             single price becomes the single extra, and a triple price becomes the saving.
           </li>
           <li>

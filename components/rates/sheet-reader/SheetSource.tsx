@@ -7,13 +7,15 @@ import Link from 'next/link'
 import { FileText, Loader2, MessageSquareText, Upload } from 'lucide-react'
 import { MAX_CONTRACT_BYTES } from '@/lib/supplier-contracts'
 import { MAX_MESSAGE_CHARS } from '@/lib/rates/sheet-reader/limits'
+import type { Place } from '@/lib/rates/sheet-reader/cruise-sheet'
 import { Field, INPUT, Notice, PRIMARY, Section } from './ui'
 
 const TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
 
 export type SheetOriginal = { file: File } | { message: string }
 
-export function SheetSource({ suppliers, supplierId, onSupplier, reading, error, onRead }: {
+export function SheetSource({ place, suppliers, supplierId, onSupplier, reading, error, onRead }: {
+  place: Place
   suppliers: Array<{ id: string; name: string }> | null
   supplierId: string
   onSupplier: (id: string) => void
@@ -46,7 +48,7 @@ export function SheetSource({ suppliers, supplierId, onSupplier, reading, error,
             </select>
           </Field>
           {suppliers?.length === 0 && (
-            <p className="text-sm text-gray-600">You have no cruise suppliers yet. <Link href="/suppliers?type=cruise" className="font-medium text-primary-700 underline">Add one first</Link>.</p>
+            <p className="text-sm text-gray-600">You have no {place} suppliers yet. <Link href={`/suppliers?type=${place}`} className="font-medium text-primary-700 underline">Add one first</Link>.</p>
           )}
           <div className="flex gap-1 rounded-lg bg-gray-100 p-1">
             <button type="button" aria-pressed={way === 'file'} disabled={reading} onClick={() => setWay('file')} className={tab(way === 'file')}><FileText className="h-4 w-4" />PDF or picture</button>
@@ -65,7 +67,7 @@ export function SheetSource({ suppliers, supplierId, onSupplier, reading, error,
             </label>
           ) : (
             <Field label="The supplier’s email or WhatsApp message">
-              <textarea value={message} onChange={e => setMessage(e.target.value)} rows={9} disabled={reading} dir="auto" placeholder="Paste the whole message, with the dates and the ship’s name"
+              <textarea value={message} onChange={e => setMessage(e.target.value)} rows={9} disabled={reading} dir="auto" placeholder="Paste the whole message, with the dates and the name"
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-transparent focus:ring-2 focus:ring-primary-500" />
             </Field>
           )}

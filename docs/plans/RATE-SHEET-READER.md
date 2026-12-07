@@ -1,8 +1,8 @@
 # Reading a supplier's rate sheet with AI
 
-Status: **stage A (Nile cruises) built, waiting for the owner's OK to merge** (2026-12-07). Stage B (hotels) is not started.
+Status (2026-12-07): **stage A (Nile cruises) is live** (#974). **Stage B (hotels) is built, waiting for the owner's OK to merge.**
 
-Decided by the owner on 2026-12-07: cruises first, then hotels; passports are asked once per sheet with nothing chosen in advance; everything is worked out to per person per night with the sum shown; hotel periods go up to 24 in stage B; pasted emails and WhatsApp messages are read too, since most suppliers send rates on request.
+Decided by the owner on 2026-12-07: cruises first, then hotels; passports are asked once per sheet with nothing chosen in advance; everything is worked out to per person per night with the sum shown; hotel periods go up to 24 in stage B; pasted emails and WhatsApp messages are read too, since most suppliers send rates on request; for hotels, one main room per hotel is saved, and the person picks it from the sheet.
 
 ## 1. In short
 
@@ -53,7 +53,7 @@ Empty required values block saving that line. Other lines can still be saved.
 Not in A or B:
 - **Your other companies.** Each company's rates are separate, so the same sheet is uploaded and checked once in each.
 - **Extras on the sheet**, such as child prices, Christmas dinners and cancellation terms. They are listed on the checking screen so you know they exist, but not saved as prices.
-- **Hotel room types.** Autoura's hotel rates have no room type in use today (blank on all of them). If a hotel sheet prices several rooms, you choose which one to save.
+- **Hotel room types.** Autoura's hotel rates have no room type in use today (blank on all of them). If a hotel sheet prices several rooms, you choose which one to save. A new hotel's notes say which room its prices are for. Prices with other meals than the saved rate are refused.
 
 ## 5. How it works today
 
@@ -79,6 +79,7 @@ The spreadsheet import itself keeps working as it does now.
 - Managers, admins and owners only, as for rates today. Everything is read and saved within the signed-in company.
 - The AI only returns a table in a fixed form. It has no access to rates and cannot save. Text in the file is treated as content, never as instructions.
 - The app checks every value again: real dates, start before end, supported currency, positive prices, and your own cabin names.
+- A long sheet can take a few minutes. The connection is kept open meanwhile (`lib/keep-waiting.ts`).
 - If a long sheet is only partly read, it says so and stops. It never shows part of a sheet as the whole.
 - The comparison with saved rates is done by the app, not by the AI.
 

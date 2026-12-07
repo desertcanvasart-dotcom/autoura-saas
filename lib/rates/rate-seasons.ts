@@ -3,7 +3,7 @@
 // ============================================
 // Both catalogs used to carry three hardcoded price levels and four date
 // windows. Contracts do not: the number of dated periods depends on the
-// property, and six is ordinary. `seasons` (migration 305) is an ordered
+// property, and six a year is ordinary. `seasons` (migration 305) is an ordered
 // JSONB array on the rate row, each entry a real dated window carrying its
 // own complete rate set — the same shape as the activity tiers.
 //
@@ -37,21 +37,14 @@ export const seasonKey = (v: unknown): string | undefined => {
   return k || undefined
 }
 
+/** Free-text-named periods per hotel or cruise rate. A year of dated
+ *  departures needs many (operator, 2026-11-25), and a hotel holds this
+ *  season's and the next one's together (owner, 2026-12-07; it was six). */
+export const MAX_RATE_PERIODS = 24
+
 /** The rate fields each catalog's periods carry, in display order.
  *  These are THIS app's per-person-per-day model — the columns
  *  getHotelRates/getCruiseRates actually read. */
-/** Up to six free-text-named periods per hotel rate (every agency cuts its
- *  seasons differently — locked with the flexible-periods model). */
-export const MAX_RATE_PERIODS = 6
-
-/** A cruise contract is often a year of dated departures, one period each
- *  (operator, 2026-11-25: seven for one sailing), so cruises hold more. */
-export const MAX_CRUISE_PERIODS = 24
-
-export function maxRatePeriods(entity: RateSeasonEntity): number {
-  return entity === 'cruise' ? MAX_CRUISE_PERIODS : MAX_RATE_PERIODS
-}
-
 export const RATE_FIELDS = {
   accommodation: [
     'ppd_eur', 'single_supplement_eur', 'triple_reduction_eur',
@@ -131,13 +124,13 @@ export function countProposedSeasons(input: unknown): number {
 
 /** The cap, enforced at every WRITE. The editor and the CSV both stop at it,
  *  but the save routes did not — anything posting straight to the API (or a UI
- *  that drifts) stored a seventh period that the editor could then never show
+ *  that drifts) stored one period too many that the editor could then never show
  *  and the operator could never correct. Reads stay tolerant on purpose: a row
  *  that somehow holds more must still price, not fall back to the legacy
  *  columns. Returns the error message, or null when the payload is fine. */
-export function ratePeriodCapError(input: unknown, entity: RateSeasonEntity = 'accommodation'): string | null {
+export function ratePeriodCapError(input: unknown): string | null {
   const n = countProposedSeasons(input)
-  const max = maxRatePeriods(entity)
+  const max = MAX_RATE_PERIODS
   return n > max
     ? `A rate holds at most ${max} periods — this one has ${n}. Remove ${n - max} before saving.`
     : null

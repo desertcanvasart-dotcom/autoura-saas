@@ -1,5 +1,5 @@
 // ============================================
-// A supplier's cruise rate sheet: what was read, and what it means
+// A supplier's rate sheet: what was read, and what it means
 // ============================================
 // The AI copies the sheet as printed (read-cruise-sheet.ts). It does no sums.
 // This file turns those figures into what a rate stores: per person per
@@ -10,6 +10,9 @@
 // from a basis the person can see and correct, with the sum shown. A basis or
 // a price the sheet does not give stays empty and blocks that line: nothing
 // is filled in from a guess.
+//
+// Hotels (hotel-plan.ts) use the same sums: a room is a cabin, and a price for
+// the whole stay is a price for the whole cruise.
 //
 // Pure: the checking screen and the tests run the same code.
 
@@ -130,6 +133,13 @@ export function clashingRanges(periods: SheetPeriod[]): Array<{ name: string; da
   })
 }
 
+/** The same sums, said for a ship or for a hotel. */
+export type Place = 'cruise' | 'hotel'
+const WORDS: Record<Place, { unit: string; whole: string; noNights: string }> = {
+  cruise: { unit: 'cabin', whole: 'the whole cruise', noNights: 'This rate covers several lengths, so a price for the whole cruise cannot be split into nights.' },
+  hotel: { unit: 'room', whole: 'the whole stay', noNights: 'Enter how many nights this price is for.' },
+}
+
 export interface NightlyPrice {
   ppd: number | null
   single: number | null
@@ -143,12 +153,14 @@ export interface NightlyPrice {
 export function nightlyPrice(
   price: Pick<SheetPrice, 'double' | 'single' | 'single_is' | 'triple' | 'triple_is'>,
   basis: Pick<SheetLine, 'unit' | 'time'>,
-  nights: number | null
+  nights: number | null,
+  place: Place = 'cruise'
 ): NightlyPrice {
+  const w = WORDS[place]
   const out: NightlyPrice = { ppd: null, single: null, triple: null, sums: [], problems: [] }
-  if (!basis.unit) out.problems.push('Say whether the price is per person or per cabin.')
-  if (!basis.time) out.problems.push('Say whether the price is per night or for the whole cruise.')
-  if (basis.time === 'per_cruise' && !nights) out.problems.push('This rate covers several lengths, so a price for the whole cruise cannot be split into nights.')
+  if (!basis.unit) out.problems.push(`Say whether the price is per person or per ${w.unit}.`)
+  if (!basis.time) out.problems.push(`Say whether the price is per night or for ${w.whole}.`)
+  if (basis.time === 'per_cruise' && !nights) out.problems.push(w.noNights)
   if (out.problems.length) return out
 
   const div = basis.time === 'per_cruise' ? nights! : 1
@@ -167,7 +179,7 @@ export function nightlyPrice(
   const sgl = sheetAmount(price.single)
   if (price.single_is === 'none') out.single = 0
   else if (sgl === null) out.problems.push(basis.unit === 'per_cabin'
-    ? 'The single price is missing. If one person pays for the whole cabin, enter the same price as for two.'
+    ? `The single price is missing. If one person pays for the whole ${w.unit}, enter the same price as for two.`
     : 'The single price is missing. Enter it, or choose "No extra".')
   else if (price.single_is === 'percent') {
     out.single = round2((ppd * sgl) / 100)
@@ -222,29 +234,33 @@ const sides = (p: Passport): Array<'eur' | 'non_eur'> => (p === 'all' ? ['eur', 
 export const lineCovers = (line: Pick<SheetLine, 'nights'>, nights: number[]) =>
   line.nights.length === 0 || (nights.length > 0 && nights.every(n => line.nights.includes(n)))
 
+/** Every dated price the given lines offer one cruise rate. */
+export function offersForRate(sheet: Pick<CruiseSheet, 'periods'>, lines: SheetLine[], rateNights: number[], answers: OfferAnswers): PeriodOffer[] {
+  return datedOffers(sheet.periods, lines.filter(l => lineCovers(l, rateNights)), () => (rateNights.length === 1 ? rateNights[0] : null), answers, 'cruise')
+}
+
 /**
- * Every dated price the given lines offer one rate. EU and non-EU lines for
- * the same dates become one offer. Two different prices for the same dates
- * are a problem to settle, never a silent choice.
+ * The lines' prices by date. EU and non-EU lines for the same dates become one
+ * offer. Two different prices for the same dates are a problem to settle,
+ * never a silent choice.
  */
-export function offersForRate(
-  sheet: Pick<CruiseSheet, 'periods'>,
-  lines: SheetLine[],
-  rateNights: number[],
-  answers: OfferAnswers
+export function datedOffers<L extends Pick<SheetLine, 'passport' | 'unit' | 'time' | 'prices'>>(
+  periods: SheetPeriod[],
+  lines: L[],
+  nightsOf: (line: L) => number | null,
+  answers: OfferAnswers,
+  place: Place
 ): PeriodOffer[] {
   const byDates = new Map<string, PeriodOffer>()
-  const nights = rateNights.length === 1 ? rateNights[0] : null
   const add = (list: string[], v: string) => { if (v && !list.includes(v)) list.push(v) }
 
   for (const line of lines) {
-    if (!lineCovers(line, rateNights)) continue
     // A passport printed on the line wins; otherwise the one answer.
     const passport = line.passport === 'eu' || line.passport === 'non_eu' ? line.passport : answers.passport
     for (const price of line.prices) {
-      const period = sheet.periods.find(p => p.id === price.period)
+      const period = periods.find(p => p.id === price.period)
       if (!period) continue
-      const n = nightlyPrice(price, line, nights)
+      const n = nightlyPrice(price, line, nightsOf(line), place)
       for (const r of period.ranges) {
         const key = `${r.from}|${r.to}`
         const offer = byDates.get(key) ?? { from: r.from, to: r.to, name: periodName(period.label, r), rates: {}, sums: [], source: '', problems: [] }
@@ -280,10 +296,14 @@ export function offersForRate(
 
 const words = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/m\s*[/.]\s*[sv]\.?/g, 'ms').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-const bare = (s: string) => words(s).split(' ').filter(w => !['ms', 'mv', 'nile', 'cruise', 'cruises', 'the'].includes(w)).sort().join(' ')
+const SHIP_WORDS = ['ms', 'mv', 'nile', 'cruise', 'cruises', 'the']
 
 /** The saved ship with this name, or '' when none or more than one fits. */
-export function matchShip(name: string, saved: string[]): string {
+export const matchShip = (name: string, saved: string[]) => matchName(name, saved, SHIP_WORDS)
+
+/** The same for any property: `ignored` words do not tell two of them apart. */
+export function matchName(name: string, saved: string[], ignored: string[]): string {
+  const bare = (s: string) => words(s).split(' ').filter(w => !ignored.includes(w)).sort().join(' ')
   const exact = saved.filter(s => words(s) === words(name))
   if (exact.length === 1) return exact[0]
   const near = bare(name) ? saved.filter(s => bare(s) === bare(name)) : []

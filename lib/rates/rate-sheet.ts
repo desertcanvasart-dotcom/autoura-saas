@@ -1,7 +1,7 @@
 // ============================================
 // ONE rate sheet for hotels and cruises: details + every dated period
 // ============================================
-// Operator, 2026-09-24. A hotel prices from up to six DATED PERIODS
+// Operator, 2026-09-24. A hotel prices from up to 24 DATED PERIODS
 // (lib/rates/rate-seasons.ts); the old flat sheet is one row per property
 // with fixed low/high/peak columns, so it exported period 1 and nothing else.
 // A second "periods" file fixed the loss but split one hotel over two files,
@@ -31,7 +31,7 @@
 
 import type { RateTableConfig } from '@/lib/bulk-rate-service'
 import { parsePeriodsCsv, type PeriodsCsvParse } from '@/lib/rates/periods-csv'
-import { maxRatePeriods, type RateSeason, type RateSeasonEntity } from '@/lib/rates/rate-seasons'
+import { type RateSeason, type RateSeasonEntity } from '@/lib/rates/rate-seasons'
 
 /** The flat columns the periods replace, per table — left out of the sheet. */
 const PERIOD_CARRIED: Record<string, ReadonlySet<string>> = {
@@ -238,7 +238,7 @@ export function parseOneSheet(rows: Array<Record<string, string>>, config: RateT
     }
   })
 
-  const periods: PeriodsCsvParse = parsePeriodsCsv(periodRows, maxRatePeriods(ENTITY[config.tableName] ?? 'accommodation'))
+  const periods: PeriodsCsvParse = parsePeriodsCsv(periodRows)
   errors.push(...periods.errors.filter(e => !(e.column === 'service_code')))
   const periodsByKey = new Map(periods.groups.map(g => [g.key, g.periods]))
 
