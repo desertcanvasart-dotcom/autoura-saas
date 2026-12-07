@@ -20,6 +20,15 @@ describe('what a printed price means per person per night', () => {
     expect(n).toMatchObject({ ppd: 645, single: 645, triple: 71.67, problems: [] })
     expect(n.sums[0]).toBe('Double: 1290 ÷ 2 people = 645')
   })
+  it('one person never pays more than two for the same suite', () => {
+    const suite = { unit: 'per_cabin', time: 'per_night' } as const
+    const n = nightlyPrice(price({ double: '1290', single: '1720' }), suite, 4)
+    expect(n.single).toBeNull()
+    expect(n.problems).toEqual([expect.stringContaining('move it to Triple')])
+    expect(nightlyPrice(price({ double: '1290', single: '1720' }), suite, 4, 'hotel').problems[0]).toContain('whole room')
+    expect(nightlyPrice(price({ double: '5160', single: '6880' }), { unit: 'per_cabin', time: 'per_cruise' }, 4).problems).toHaveLength(1)
+    expect(nightlyPrice(price({ double: '1290', single: '1290' }), suite, 4)).toMatchObject({ single: 645, problems: [] })
+  })
   it('a price for the whole cruise is divided by its nights', () => {
     expect(nightlyPrice(price({ double: '1120', single: '60', single_is: 'percent' }), { unit: 'per_person', time: 'per_cruise' }, 4)).toMatchObject({ ppd: 280, single: 168, triple: null })
     expect(nightlyPrice(price({ double: '1120', single: '400', single_is: 'supplement' }), { unit: 'per_person', time: 'per_cruise' }, 4).single).toBe(100)
