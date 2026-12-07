@@ -281,6 +281,8 @@ export async function loadGridRates(
       rateNonEur: toNum(r.non_eur_rate),
       city: r.city,
       category: r.category,
+      // Empty = no child discount, never assumed (lib/pricing/child-price).
+      child_discount_percent: r.child_discount_percent == null ? null : toNum(r.child_discount_percent),
     })),
 
     flights: (flightRates || []).map((r: any) => ({

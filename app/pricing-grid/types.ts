@@ -1,6 +1,7 @@
 import type { PricingBasis } from '@/lib/pricing/pricing-basis'
 import type { PackageType } from '@/lib/package-types'
 import type { MarkupByType } from '@/lib/pricing/markup'
+import type { ChildAge, ChildRules } from '@/lib/pricing/child-price'
 
 // ============================================
 // PRICING GRID — Type Definitions
@@ -14,7 +15,13 @@ export type ClientType = 'b2b' | 'b2c'
 export type PassportType = 'eu' | 'non_eu'
 
 export interface GridConfig {
+  /** Everyone travelling, children included: each one is a seat. */
   pax: number
+  /** The children among them, by age (null = not known, pays as an adult).
+   *  Unset or empty = adults only (lib/pricing/child-price). */
+  childAges?: ChildAge[]
+  /** The child rules this quote uses; unset = the company's. */
+  childRules?: ChildRules | null
   passport: PassportType
   tier: Tier
   clientType: ClientType
@@ -189,12 +196,19 @@ export interface SelectedItem {
   /** Tipping only: who the tip is for (tipping_rates.role_type — 'guide',
    *  'driver' …). Switching the guide off drops the guide's tips by it. */
   tipRole?: string | null
+  /** Entrance fees only: the ticket's own child discount, in percent. */
+  childDiscountPercent?: number | null
+  /** What each child costs for this item, where staff typed it (by the
+   *  child's place in GridConfig.childAges; null = the rules). */
+  childAmounts?: Array<number | null>
 }
 
 export interface SlotValue {
   slotId: string
   selectedItems: SelectedItem[]
   customAmount: number  // For 'custom' slots (Other Group / Other PP)
+  /** As SelectedItem.childAmounts, for a typed per person amount. */
+  childAmounts?: Array<number | null>
 }
 
 // --- Day State ---
@@ -292,6 +306,8 @@ export interface RateOption {
   single_supp_non_eur?: number | null
   /** Tipping only: who the tip is for (tipping_rates.role_type). */
   tip_role?: string | null
+  /** Entrance fees only: the ticket's child discount, in percent. */
+  child_discount_percent?: number | null
 }
 
 export interface AllRates {
@@ -318,6 +334,7 @@ export interface DayCalc {
   groupTotal: number
   perPersonTotal: number
   groupPerPerson: number
+  /** An adult's. */
   dailyPerPerson: number
   dailyTotal: number
 }
@@ -326,8 +343,11 @@ export interface GridTotals {
   costPerPerson: number
   totalCost: number
   marginAmount: number
+  /** An adult's, when there are children. */
   sellingPricePerPerson: number
   sellingPriceTotal: number
+  /** Each child's cost and price; only when there are children. */
+  children?: Array<{ age: ChildAge; cost: number; price: number }>
 }
 
 // --- Multi-Pax Rate Sheet (B2B shape of the one grid engine) ---

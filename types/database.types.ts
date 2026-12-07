@@ -1574,6 +1574,7 @@ export interface Database {
       }
       b2c_quotes: {
         Row: {
+          child_prices: Json | null
           id: string
           tenant_id: string
           itinerary_id: string | null
@@ -1609,6 +1610,7 @@ export interface Database {
           sent_parts: string | null
         }
         Insert: {
+          child_prices?: Json | null
           id?: string
           tenant_id: string
           itinerary_id?: string | null
@@ -1644,6 +1646,7 @@ export interface Database {
           sent_parts?: string | null
         }
         Update: {
+          child_prices?: Json | null
           id?: string
           tenant_id?: string
           itinerary_id?: string | null
@@ -6783,6 +6786,8 @@ export interface Database {
       }
       itineraries: {
         Row: {
+          child_ages: Json | null
+          child_rules: Json | null
           id: string
           itinerary_code: string
           client_id: string | null
@@ -6857,6 +6862,8 @@ export interface Database {
           markup_rules: Json | null
         }
         Insert: {
+          child_ages?: Json | null
+          child_rules?: Json | null
           id?: string
           itinerary_code: string
           client_id?: string | null
@@ -6931,6 +6938,8 @@ export interface Database {
           markup_rules?: Json | null
         }
         Update: {
+          child_ages?: Json | null
+          child_rules?: Json | null
           id?: string
           itinerary_code?: string
           client_id?: string | null
@@ -7237,6 +7246,7 @@ export interface Database {
       }
       itinerary_services: {
         Row: {
+          child_costs: Json | null
           id: string
           itinerary_id: string | null
           day_id: string | null
@@ -7282,6 +7292,7 @@ export interface Database {
           markup_percent: number | null
         }
         Insert: {
+          child_costs?: Json | null
           id?: string
           itinerary_id?: string | null
           day_id?: string | null
@@ -7327,6 +7338,7 @@ export interface Database {
           markup_percent?: number | null
         }
         Update: {
+          child_costs?: Json | null
           id?: string
           itinerary_id?: string | null
           day_id?: string | null
@@ -12457,6 +12469,7 @@ export interface Database {
       }
       tenants: {
         Row: {
+          child_rules: Json | null
           id: string
           company_name: string
           contact_email: string | null
@@ -12514,6 +12527,7 @@ export interface Database {
           public_rate_excludes_flights: boolean
         }
         Insert: {
+          child_rules?: Json | null
           id?: string
           company_name: string
           contact_email?: string | null
@@ -12571,6 +12585,7 @@ export interface Database {
           public_rate_excludes_flights?: boolean
         }
         Update: {
+          child_rules?: Json | null
           id?: string
           company_name?: string
           contact_email?: string | null

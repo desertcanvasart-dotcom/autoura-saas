@@ -99,7 +99,7 @@ Activities, flights and trains start at the full price because no child fare is 
 
 - **One function:** `lib/pricing/child-price.ts` takes the rules, a type of service and an age and returns the share. The calculator and the save both call it. No second copy.
 - **Config:** `pax` stays the total number of people, so vehicles, per-unit items and group costs do not change. `childAges: number[]` is added; adults = `pax` − children. Empty = today's sums, to the cent.
-- **Saved lines:** per person lines keep the adult quantity and price; each reduced age gets its own line, tagged like the throughout guide's, so a reload rebuilds it instead of reading it twice. `total_cost` keeps adding up to the trip's cost, so suppliers' amounts, profit and markup by type need no change.
+- **Saved lines:** each service stays one line, so nobody books a hotel twice. `total_cost` is what everyone costs together, `unit_cost` the adult's, and `child_costs` holds each child's. Supplier amounts, profit and markup by type need no change. An amount staff type for a child is kept per service, as a cost, so the profit stays right.
 - **Columns:** `tenants.child_rules`, `itineraries.child_ages`, and on `b2c_quotes` the ages and the price of each child. `price_per_person` becomes the adult price when there are children. Every place that divides or multiplies by `num_travelers` must be checked, with a test that finds new ones.
 - **Old quotes keep their price:** the rules used are saved with the trip, as markup by type does.
 - **Single supplement:** `supplementSold(pax === 1)` stays right, because with decision 4 one adult and one child fill a double room.

@@ -13,7 +13,8 @@
 // repriced: the new price goes on a new draft instead.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { withSeasonPremium } from '@/lib/quotes/b2c-quote-price'
+import { withChildPrices, withSeasonPremium, type QuoteChildPrice } from '@/lib/quotes/b2c-quote-price'
+import type { Json } from '@/types/database.types'
 
 /** Statuses whose price may still change. */
 export const OPEN_QUOTE_STATUSES = ['draft', 'sent', 'viewed'] as const
@@ -25,6 +26,9 @@ export interface GridQuotePrice {
   supplierTotal: number
   sellingTotal: number
   marginPercent: number
+  /** With children: an adult's price and each child's, before the premium. */
+  adultPrice?: number
+  children?: QuoteChildPrice[]
   /** The departure's seasonal premium (lib/quotes/quote-season). */
   season?: { season_name: string | null; season_percent: number }
 }
@@ -57,7 +61,10 @@ export function quotePriceFields(p: GridQuotePrice) {
   const pax = Math.max(p.pax, 1)
   // The grid's selling total, plus the departure's seasonal premium on top
   // (after margin), recorded as its own line.
-  const price = withSeasonPremium(p.sellingTotal, p.season?.season_percent ?? 0, pax, p.currency)
+  const withChildren = p.children && p.children.length > 0 && p.adultPrice !== undefined
+    ? withChildPrices(p.adultPrice, p.children, p.season?.season_percent ?? 0, pax, p.currency)
+    : null
+  const price = withChildren ?? withSeasonPremium(p.sellingTotal, p.season?.season_percent ?? 0, pax, p.currency)
   return {
     num_travelers: pax,
     tier: p.tier,
@@ -65,7 +72,9 @@ export function quotePriceFields(p: GridQuotePrice) {
     total_cost: p.supplierTotal,
     margin_percent: p.marginPercent,
     selling_price: price.selling_price,
+    // An adult's price when there are children; theirs are beside it.
     price_per_person: price.price_per_person,
+    child_prices: (withChildren?.child_prices ?? null) as unknown as Json,
     season_name: p.season?.season_name ?? null,
     season_percent: p.season?.season_percent ?? 0,
     season_premium: price.season_premium,

@@ -18,6 +18,7 @@ export function optionItems(slotId: string, opt: RateOption): SelectedItem[] {
     serviceType: opt.service_type,
     pricingClass: opt.pricing_class,
     ...(opt.pricing_basis ? { pricingBasis: opt.pricing_basis, unitCapacity: opt.unit_capacity ?? null } : {}),
+    ...(opt.child_discount_percent !== undefined ? { childDiscountPercent: opt.child_discount_percent } : {}),
   }
   const items: SelectedItem[] = [item]
   if (slotId === 'accommodation') {
