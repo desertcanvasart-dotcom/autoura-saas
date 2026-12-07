@@ -106,7 +106,7 @@ export default function ToursRatesPage() {
           star your usual card.
         </p>
         <p className="text-gray-600 mb-3">
-          <strong>Transport by the hotel&apos;s area.</strong> When a city has zones (Settings &rsaquo; Catalog &rsaquo;{' '}
+          <strong>Transport by the hotel&apos;s area.</strong> When a city has zones (Settings &rsaquo; Trip building &rsaquo;{' '}
           <strong>Zones</strong>, such as Luxor: East Bank and West Bank), each hotel in it has an <strong>Area</strong>,
           and it is required. Hotels with none show <strong>No area yet</strong>, and a filter lists them.
           Each transport card has a <strong>Pickup area</strong>, which defaults to the city&apos;s default area when left empty.
@@ -166,7 +166,7 @@ export default function ToursRatesPage() {
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Currency</h3>
         <p className="text-gray-600">
-          Amounts are in your rates currency (Settings &rsaquo; Organization &rsaquo; Company) unless a rate says otherwise:
+          Amounts are in your rates currency (Settings &rsaquo; Company &amp; brand &rsaquo; Company) unless a rate says otherwise:
           each form&rsquo;s <strong>Rate currency</strong> lets one contract be entered in, say, EUR while
           the rest are in EGP. The amount is stored as you typed it; pricing converts it with your
           exchange rates.

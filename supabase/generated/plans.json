@@ -2,7 +2,7 @@
   {
     "name": "Agency",
     "slug": "agency",
-    "description": "For operators running serious B2B volume or more than one brand.",
+    "description": "For operators running serious B2B volume.",
     "price_monthly": 449,
     "price_yearly": 4490,
     "currency": "USD",

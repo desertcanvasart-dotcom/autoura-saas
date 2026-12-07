@@ -19,7 +19,7 @@ export default function DashboardPage() {
       <h1 className="text-3xl font-bold text-gray-900 mb-6">Dashboard</h1>
       <p className="text-gray-600 mb-8">
         The dashboard is your home base: what departs soon, what clients owe, what is waiting for a reply, and what must be
-        fixed before a group travels. Dates are counted in your company&rsquo;s timezone (Settings &rsaquo; Organization &rsaquo; Company).
+        fixed before a group travels. Dates are counted in your company&rsquo;s timezone (Settings &rsaquo; Company &amp; brand &rsaquo; Company).
       </p>
 
       <DocScreenshot src="/docs/dashboard/full-dashboard.jpg" alt="Dashboard with greeting, four action cards, list panels, and quick action buttons" />

@@ -43,7 +43,7 @@ export default function GettingStartedPage() {
         <ol className="list-decimal list-inside space-y-1 text-gray-700">
           <li><strong>Welcome</strong> &mdash; A quick introduction</li>
           <li><strong>Business</strong> &mdash; Your company details</li>
-          <li><strong>Your words</strong> &mdash; The cities you sell, what you call your service tiers, and the kinds of suppliers you work with. Egypt&apos;s defaults are pre-filled; every dropdown in the app follows your choices, and an admin can change them any time in Settings &rsaquo; Catalog &rsaquo; Vocabulary</li>
+          <li><strong>Your words</strong> &mdash; The cities you sell, what you call your service tiers, and the kinds of suppliers you work with. Egypt&apos;s defaults are pre-filled; every dropdown in the app follows your choices, and an admin can change them any time in Settings &rsaquo; Trip building &rsaquo; Vocabulary</li>
           <li><strong>Branding</strong> &mdash; Logo and colors used on your documents</li>
           <li><strong>Team</strong> &mdash; Invite your teammates: each gets an invitation email (if one cannot be sent, you are shown the link to pass on). Optional &mdash; you can invite people later from Settings &rsaquo; Team &amp; roles</li>
           <li><strong>Tour</strong> &mdash; A short tour of the app</li>
@@ -109,11 +109,11 @@ export default function GettingStartedPage() {
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Communicate</td>
-                <td className="px-4 py-2.5">Inbox &middot; Email &middot; WhatsApp &middot; Leads &middot; Copilot &middot; Message templates</td>
+                <td className="px-4 py-2.5">Inbox &middot; Email &middot; WhatsApp &middot; Leads &middot; Copilot &middot; Approvals &middot; Message templates</td>
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Sell</td>
-                <td className="px-4 py-2.5">Quote Builder &middot; Quotes &middot; Itineraries &middot; Bookings &middot; Calendar</td>
+                <td className="px-4 py-2.5">Sales board (where it is switched on) &middot; Quote Builder &middot; Quotes &middot; Itineraries &middot; Bookings &middot; Calendar</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Operate</td>
@@ -179,7 +179,7 @@ export default function GettingStartedPage() {
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-3 font-medium text-gray-900">Manager</td>
-                <td className="px-4 py-3 text-gray-600">All day-to-day operations plus Rates, all of Finance, Suppliers, Itineraries, Departures, Tours, Partners, the Team directory, Documents and the Finance and Copilot tabs of Reports; in Settings, the Organization, Pricing and Content &amp; AI pages not marked for admins</td>
+                <td className="px-4 py-3 text-gray-600">All day-to-day operations plus Rates, all of Finance, Suppliers, Itineraries, Departures, Tours, Partners, the Team directory, Documents and the Finance and Copilot tabs of Reports; in Settings, the Team, Pricing &amp; suppliers and AI &amp; content pages not marked for admins</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-3 font-medium text-gray-900">Member</td>

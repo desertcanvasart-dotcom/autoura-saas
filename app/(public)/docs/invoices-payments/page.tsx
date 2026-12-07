@@ -106,7 +106,7 @@ export default function InvoicesPaymentsPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Standard, deposit and final</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Standard</strong> &mdash; the whole amount.</li>
-          <li><strong>Deposit</strong> &mdash; a share of the trip. The percentage starts from your deposit rule in <strong>Settings &rsaquo; Organization &rsaquo; Company</strong> (Deposit %), and can be changed on the invoice.</li>
+          <li><strong>Deposit</strong> &mdash; a share of the trip. The percentage starts from your deposit rule in <strong>Settings &rsaquo; Company &amp; brand &rsaquo; Company</strong> (Deposit %), and can be changed on the invoice.</li>
           <li><strong>Final</strong> &mdash; the rest, created from the deposit invoice once the deposit is paid.</li>
         </ul>
         <p className="mt-3 text-gray-600">A deposit and its final invoice show a banner linking each to the other.</p>
