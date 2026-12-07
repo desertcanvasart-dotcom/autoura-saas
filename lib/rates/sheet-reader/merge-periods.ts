@@ -39,7 +39,7 @@ export const periodKey = (p: Dates) => `${p.from}|${p.to}`
 const meets = (a: Dates, b: Dates) => a.from <= b.to && b.from <= a.to
 const contains = (outer: Dates, inner: Dates) => outer.from <= inner.from && outer.to >= inner.to
 const span = (p: Dates) => Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)
-const shift = (iso: string, days: number) => {
+export const shift = (iso: string, days: number) => {
   const d = new Date(`${iso}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + days)
   return d.toISOString().slice(0, 10)

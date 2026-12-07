@@ -108,8 +108,8 @@ export async function POST(request: NextRequest) {
     //   - 013_accommodation_rates_rls.sql (applies trigger to this table)
     // The trigger automatically sets tenant_id from the authenticated user's session
     // RLS policies enforce that users can only insert rates for their own tenant
-    // Six periods per rate, enforced here as well as in the editor and the
-    // CSV: a seventh saved through the API could never be shown or corrected.
+    // The period limit, enforced here as well as in the editor and the
+    // CSV: one too many saved through the API could never be shown or corrected.
     if ('seasons' in body) {
       const capError = ratePeriodCapError(body.seasons)
       if (capError) {

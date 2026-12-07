@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { seasonForTravelDate, type RateSeason } from '@/lib/rates/rate-seasons'
 import { cabinNameVariants, clashingRanges, matchShip, nightlyPrice, offersForRate, periodName, type CruiseSheet, type SheetPrice } from '@/lib/rates/sheet-reader/cruise-sheet'
 import { comparePeriod, mergePeriods, periodKey, type AcceptedPeriod } from '@/lib/rates/sheet-reader/merge-periods'
-import { checkCruiseSheet, figuresIn, sheetTooLong } from '@/lib/rates/sheet-reader/read-cruise-sheet'
-import { acceptedPeriods, figuresOf, needsChoice, planRates, startingLink, tooManyPeriods, type SavedCruise } from '@/lib/rates/sheet-reader/cruise-plan'
+import { figuresIn, sheetTooLong } from '@/lib/rates/sheet-reader/read-checks'
+import { checkCruiseSheet } from '@/lib/rates/sheet-reader/read-cruise-sheet'
+import { acceptedPeriods, figuresOf, needsChoice, tooManyPeriods } from '@/lib/rates/sheet-reader/plan-core'
+import { planRates, startingLink, type SavedCruise } from '@/lib/rates/sheet-reader/cruise-plan'
 
 // Made-up ships and prices; the layouts follow real suppliers' sheets.
 const price = (p: Partial<SheetPrice>): SheetPrice => ({ period: 'p1', double: '', single: '', single_is: 'price', triple: '', triple_is: 'price', source: '', ...p })
