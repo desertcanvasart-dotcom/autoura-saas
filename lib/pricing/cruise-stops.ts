@@ -15,7 +15,20 @@ const DOCKSIDE = new Set(['edfu', 'komombo', 'esna'])
 
 const placeKey = (city: string | null | undefined) => String(city ?? '').toLowerCase().replace(/[^a-z]/g, '')
 
-/** A night aboard at Edfu, Kom Ombo or Esna: the sightseeing needs no vehicle. */
+/** The towns a day names: "Edfu / Kom Ombo" is two stops on one day. */
+const places = (city: string | null | undefined) =>
+  String(city ?? '').split(/[/,&+]|\sand\s|\s[-–—]\s/i).map(placeKey).filter(Boolean)
+
+/** A night aboard at Edfu, Kom Ombo or Esna (or two of them): the sightseeing needs no vehicle. */
 export function docksideCruiseStop(day: { city?: string | null; accommodation_type?: string | null }): boolean {
-  return day.accommodation_type === 'cruise' && DOCKSIDE.has(placeKey(day.city))
+  const named = places(day.city)
+  return day.accommodation_type === 'cruise' && named.length > 0 && named.every(p => DOCKSIDE.has(p))
+}
+
+/** Where a sailing ends and the party leaves the ship for good. */
+const PORTS = new Set(['luxor', 'aswan'])
+
+/** Luxor or Aswan: the morning the party leaves the ship, its sightseeing there is by road. */
+export function cruisePort(city: string | null | undefined): boolean {
+  return PORTS.has(placeKey(city))
 }

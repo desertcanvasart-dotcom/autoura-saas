@@ -10,7 +10,7 @@ vi.mock('@supabase/supabase-js', async () => {
   const mock = await import('./_mock-supabase')
   return { createClient: () => mock.createMockClient() }
 })
-import { calculateDayBasedPricing, clearVocabularyMemo } from '@/lib/auto-pricing-service'
+import { calculateDayBasedPricing, clearVocabularyMemo, previewDayTransport } from '@/lib/auto-pricing-service'
 import { cruiseSailings } from '@/lib/pricing/cruise-package'
 import { docksideCruiseStop } from '@/lib/pricing/cruise-stops'
 
@@ -34,6 +34,11 @@ describe('a sailing', () => {
 describe('a dockside stop', () => {
   it('Edfu, Kom Ombo and Esna aboard the ship; however the town is spelled', () => {
     for (const city of ['Edfu', 'Kom Ombo', 'Komombo', 'kom-ombo', 'Esna']) expect(docksideCruiseStop({ city, accommodation_type: 'cruise' }), city).toBe(true)
+  })
+  it('two of them on one day, however they are joined; not one of them with Luxor', () => {
+    for (const city of ['Edfu / Kom Ombo', 'Edfu & Kom Ombo', 'Edfu and Kom Ombo', 'Esna, Edfu', 'Edfu - Kom Ombo']) expect(docksideCruiseStop({ city, accommodation_type: 'cruise' }), city).toBe(true)
+    expect(docksideCruiseStop({ city: 'Edfu / Luxor', accommodation_type: 'cruise' })).toBe(false)
+    expect(docksideCruiseStop({ city: '', accommodation_type: 'cruise' })).toBe(false)
   })
   it('not Luxor or Aswan, and not a day ashore in the same towns', () => {
     expect(docksideCruiseStop({ city: 'Luxor', accommodation_type: 'cruise' })).toBe(false)
@@ -110,5 +115,47 @@ describe('priced', () => {
     expect(transport(r)).toContain('d4 Hotel → Full Day in Town (8 hrs) = 80')
     expect(r.warnings.some(w => /Day 4: no Aswan route names Nubia Museum/.test(w))).toBe(true)
   })
-})
 
+  // The day the party leaves the ship (2026-12-07): Travel2Egypt's 7-day
+  // package flies Luxor → Cairo that evening, so the day is filed under Cairo
+  // and lists its Luxor transport itself.
+  const LEAVING = { day: 5, title: 'Leave the ship, fly to Cairo', city: 'Cairo', meals: N, accommodation_type: 'hotel', attractions: ['Karnak Temple'], services: S(true),
+    transport_type: 'flight', leg_from: 'Luxor', leg_to: 'Cairo',
+    transport_lines: [{ city: 'Luxor', service_type: 'day_tour' }, { city: 'Luxor', service_type: 'transfer_within_city' }] }
+  const leaving = (over = {}) => CRUISE.map(d => d.day === 5 ? { ...LEAVING, ...over } : d)
+  const priced = (r: Awaited<ReturnType<typeof price>>) => transport(r).filter(l => !/no rate = 0$/.test(l))
+  const ROAD_OUT = ['Sedan', 'Van'].map(v => ({ id: `out-${v}`, service_code: 'OUT', service_type: 'transfer_within_city', vehicle_type: v, city: 'Luxor', destination_city: 'Aswan',
+    route_name: 'Hotel → Aswan', base_rate_eur: 103, base_rate_non_eur: 0, is_active: true, is_preferred: true, capacity_min: v === 'Sedan' ? 1 : 3, capacity_max: v === 'Sedan' ? 2 : 7 }))
+
+  it("leaving the ship: the sightseeing line takes the route naming the sights; the local transfer stays in the city", async () => {
+    const r = await price(leaving(), [...ROUTES, ...ROAD_OUT])
+    expect(priced(r).filter(l => /^d5 /.test(l))).toEqual(['d5 Hotel → Karnak Temple → Hotel = 30', 'd5 Airport ↔ Hotel = 20'])
+    expect(r.holes.filter(h => h.kind === 'transport' && h.dayNumber === 5 && h.vehicleType === 'Sedan')).toEqual([])
+  })
+
+  it('leaving the ship and staying in the port: the automatic car too', async () => {
+    const days = CRUISE.map(d => d.day === 5 ? { ...d, attractions: ['Philae Temple'], services: S(true) } : d)
+    expect(priced(await price(days, ROUTES))).toContain('d5 Hotel → Philae Temple → Hotel = 35')
+  })
+
+  it('not a day ashore with no night aboard before it, and not another city', async () => {
+    const ashore = await price(leaving().map(d => d.day === 4 ? { ...d, accommodation_type: 'hotel' } : d), ROUTES)
+    expect(priced(ashore).some(l => /^d5 Hotel → Karnak/.test(l))).toBe(false)
+    const cairo = ROUTES.map(x => ({ ...x, city: 'Cairo', destination_city: 'Cairo' }))
+    const r = await price(leaving({ transport_lines: [{ city: 'Cairo', service_type: 'day_tour' }] }), cairo)
+    expect(priced(r).some(l => /^d5 /.test(l))).toBe(false)
+  })
+
+  it('a missing dinner transfer aboard is a gap, never a temple visit', async () => {
+    const days = CRUISE.map(d => d.day === 4 ? { ...d, transport_lines: [{ city: 'Aswan', service_type: 'outside_dinner' }] } : d)
+    expect(priced(await price(days, ROUTES)).some(l => /^d4 /.test(l))).toBe(false)
+  })
+
+  it("the day editor's preview shows the cars pricing charges", async () => {
+    const days = leaving()
+    const r = await price(days, [...ROUTES, ...ROAD_OUT])
+    const preview = await previewDayTransport({ tenantId: 'test-tenant' } as never, days, { tourType: 'multi_day', pax: 2 })
+    const shown = preview.flatMap(d => d.lines.filter(l => l.cost != null).map(l => `d${d.day} ${l.rateName} = ${l.cost}`))
+    expect(shown).toEqual(priced(r))
+  })
+})

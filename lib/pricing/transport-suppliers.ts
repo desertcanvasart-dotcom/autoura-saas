@@ -194,6 +194,23 @@ export function chooseTransportCards<T extends RouteChoiceRow>(rows: readonly T[
   return out
 }
 
+/** "Transfer Within City" cards that run to ANOTHER city ("Hotel → Aswan"
+ *  filed under Luxor): a road, whatever it is filed as. */
+const WITHIN_CITY = new Set(['transfer_within_city', 'city_transfer'])
+const leavesCity = (r: TransportSupplierRow) => WITHIN_CITY.has(low(r.service_type))
+  && !!low(r.destination_city) && low(r.destination_city) !== low(r.origin_city || r.city)
+
+/**
+ * A local transfer is never answered by a road out of town while the city has
+ * a card that stays in it: Luxor's starred "Hotel → Aswan" priced a transfer
+ * inside Luxor (2026-12-07). A lookup with nothing but roads out is left as
+ * it is. Only the automatic choice: a day can still NAME the road's card.
+ */
+export function withoutRoadsOut<T extends TransportSupplierRow>(rows: readonly T[]): T[] {
+  const staying = new Set(rows.filter(r => !leavesCity(r)).map(transportLookupKey))
+  return rows.filter(r => !leavesCity(r) || !staying.has(transportLookupKey(r)))
+}
+
 /** The quote's warning for a cheapest-of-several pick. */
 export function routeChoiceWarning(day: number, what: string, c: RouteChoice): string {
   const all = [c.chosen, ...c.others]

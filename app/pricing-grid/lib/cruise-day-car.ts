@@ -13,7 +13,7 @@
 
 import type { AllRates, GridDay, RateOption, SelectedItem } from '../types'
 import { pickCruiseDayRoute, type RoutePick } from '@/lib/pricing/cruise-day-route'
-import { docksideCruiseStop } from '@/lib/pricing/cruise-stops'
+import { cruisePort, docksideCruiseStop } from '@/lib/pricing/cruise-stops'
 import { vehicleForPax } from './option-filters'
 import { optionItems } from './option-item'
 
@@ -55,25 +55,37 @@ export function carItems(option: RateOption): SelectedItem[] {
   return optionItems('route', option)
 }
 
+/** The day the party leaves the ship in Luxor or Aswan: last night aboard, not tonight. */
+const leavesShip = (day: GridDay, previous: GridDay | undefined) =>
+  !!previous && isAboard(previous) && !isAboard(day) && cruisePort(day.city)
+
 /**
  * Days aboard with sightseeing and no transport of their own: each takes its
- * car. A day the operator already gave transport keeps it. Returns the days
+ * car. So does the day the party leaves the ship, beside its airport transfer
+ * — only when it has entrance fees: a guide alone may be there for the
+ * transfer. A day the operator already gave transport keeps it. Returns the days
  * and a note per day filled, for the operator to check.
  */
 export function fillCruiseDayCars(days: GridDay[], rates: AllRates, pax: number): { days: GridDay[]; notes: string[] } {
   const notes: string[] = []
-  const out = days.map(day => {
-    if (!isAboard(day)) return day
+  const out = days.map((day, i) => {
+    const leaving = leavesShip(day, days[i - 1])
+    if (!isAboard(day) && !leaving) return day
     const route = day.slots.find(s => s.slotId === 'route')
-    if (!route || route.selectedItems.length > 0) return day
+    if (!route) return day
+    const own = route.selectedItems
+    const airportRun = (item: SelectedItem) =>
+      (item.serviceType ?? rates.route.find(o => o.id === item.rateId)?.service_type) === 'airport_transfer'
+    if (leaving ? !own.every(airportRun) : own.length > 0) return day
     const sights = feeSights(day, rates)
+    if (leaving && sights.length === 0) return day
     const hasGuide = (day.slots.find(s => s.slotId === 'guide')?.selectedItems.length ?? 0) > 0
     if (sights.length === 0 && !hasGuide) return day
     const car = cruiseDayCar(day.city, sights, rates, pax)
     if (!car) return day
-    notes.push(`Day ${day.dayNumber}: car aboard in ${day.city}: ${car.pick.name}` +
+    notes.push(`Day ${day.dayNumber}: ${leaving ? 'car on leaving the ship' : 'car aboard'} in ${day.city}: ${car.pick.name}` +
       (car.pick.uncovered.length ? ` (it does not name ${car.pick.uncovered.join(', ')})` : ''))
-    return { ...day, slots: day.slots.map(s => (s.slotId === 'route' ? { ...s, selectedItems: carItems(car.option) } : s)) }
+    return { ...day, slots: day.slots.map(s => (s.slotId === 'route' ? { ...s, selectedItems: [...carItems(car.option), ...own] } : s)) }
   })
   return { days: out, notes }
 }

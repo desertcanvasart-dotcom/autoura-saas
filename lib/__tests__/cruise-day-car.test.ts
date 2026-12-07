@@ -49,11 +49,12 @@ describe('after the AI parse: days aboard get their car', () => {
   it('Karnak + Luxor Temple aboard → that route, sedan for two, default area', () => expect(route(out[0])).toEqual(['kl__sedan']))
   it('the Valley of the Kings → the West Bank route', () => expect(route(out[1])).toEqual(['wb__sedan']))
   it('Kom Ombo aboard: no car — the ship docks at the temple', () => expect(route(out[2])).toEqual([]))
-  it('a day ashore is not touched', () => expect(route(out[3])).toEqual([]))
+  it('the day after the last night aboard, in port: its car too', () => expect(route(out[3])).toEqual(['k__sedan']))
   it("the operator's own pick stays", () => expect(route(out[4])).toEqual(['k__sedan']))
   it('each car is named for the operator', () => expect(notes).toEqual([
     'Day 1: car aboard in Luxor: Hotel → Karnak + Luxor Temples → Hotel',
     'Day 2: car aboard in Luxor: Hotel → West Bank → Hotel',
+    'Day 4: car on leaving the ship in Luxor: Hotel → Karnak Temple → Hotel',
   ]))
   it('a bigger group takes the bigger vehicle', () => expect(route(fillCruiseDayCars([days[0]], rates, 5).days[0])).toEqual(['kl__hiace']))
 })
@@ -82,6 +83,39 @@ describe('a cruise-day block', () => {
   })
 })
 
+describe('the day the party leaves the ship', () => {
+  const airport = { id: 'ap__sedan', name: 'Sedan — Airport ↔ Hotel', rateEur: 20, rateNonEur: 20, service_type: 'airport_transfer', city: 'Luxor', origin_city: 'Luxor', destination_city: 'Luxor', capacity_min: 1, capacity_max: 2, route_name: 'Airport ↔ Hotel', default_area: true }
+  const withAirport = { ...rates, route: [...rates.route, airport] } as unknown as AllRates
+  const aboard = day(1, 'Kom Ombo', { cruise: ['c1'] })
+  const block = {
+    code: 'CRZ-DISEMBARK-LXR-WB', name: 'Disembark Luxor, West Bank & airport', shorthand: [], day_type: 'departure', city: 'Luxor', to_city: null,
+    night: 'none', night_place: null, attractions: ['Valley Of Kings'], photo_stops: [], guide: 'egyptologist', meals: {},
+    transport: 'shore excursion + transfer to Luxor airport', assistance: ['leaving assist', 'airport departure'], optional_extras: [], description: null, notes: null, source: null,
+  } as unknown as GridBlock
+
+  it('block: the West Bank car and the airport transfer', () => {
+    expect(route(applyBlockToGridDay(day(2, '', {}), block, withAirport, 2).day)).toEqual(['wb__sedan', 'ap__sedan'])
+  })
+  it('block: no sights, the airport transfer alone; a departure not from a ship is unchanged', () => {
+    expect(route(applyBlockToGridDay(day(2, '', {}), { ...block, attractions: [] }, withAirport, 2).day)).toEqual(['ap__sedan'])
+    expect(route(applyBlockToGridDay(day(2, '', {}), { ...block, assistance: ['airport departure'] }, withAirport, 2).day)).toEqual(['ap__sedan'])
+  })
+  it('block: no route in the city, listed for the operator', () => {
+    expect(applyBlockToGridDay(day(2, '', {}), block, { ...rates, route: [airport] } as unknown as AllRates, 2).toPick).toContain('Sightseeing car in Luxor')
+  })
+  it('parse: the car beside the airport transfer', () => {
+    const { days: out, notes } = fillCruiseDayCars([aboard, day(2, 'Luxor', { entrance_fees: ['f-v'], route: ['ap__sedan'] })], withAirport, 2)
+    expect(route(out[1])).toEqual(['wb__sedan', 'ap__sedan'])
+    expect(notes).toEqual(['Day 2: car on leaving the ship in Luxor: Hotel → West Bank → Hotel'])
+  })
+  it("parse: the day's own car, a day with no sights, and the day after stay as they are", () => {
+    const keep = (d: GridDay, before = aboard) => route(fillCruiseDayCars([before, d], withAirport, 2).days[1])
+    expect(keep(day(2, 'Luxor', { entrance_fees: ['f-v'], route: ['k__sedan'] }))).toEqual(['k__sedan'])
+    expect(keep(day(2, 'Luxor', { guide: ['g'] }))).toEqual([])
+    expect(keep(day(3, 'Luxor', { entrance_fees: ['f-v'] }), day(2, 'Luxor', {}))).toEqual([])
+  })
+})
+
 describe('edges', () => {
   it('aboard = a cruise picked, or a cruise day type', () => {
     expect(isAboard(day(1, 'Luxor', { cruise: ['c1'] }))).toBe(true)
@@ -89,6 +123,7 @@ describe('edges', () => {
     expect(isAboard(day(1, 'Luxor', {}))).toBe(false)
   })
   it('Edfu and Esna: none', () => {
+    expect(cruiseDayCar('Edfu / Kom Ombo', [], rates, 2)).toBeNull()
     expect(cruiseDayCar('Edfu', ['Edfu Temple'], rates, 2)).toBeNull()
     expect(cruiseDayCar('Esna', [], rates, 2)).toBeNull()
   })

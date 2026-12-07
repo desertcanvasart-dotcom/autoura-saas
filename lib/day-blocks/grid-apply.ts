@@ -34,7 +34,7 @@ import { citiesFarApart as farApart } from '@/lib/pricing/day-trip'
 import type { DayBlock } from './blocks'
 import { preferLanguage } from '@/app/pricing-grid/lib/guide-language'
 import { coverDay, landPackageOptionId, sightCovered } from '@/lib/pricing/land-package'
-import { docksideCruiseStop } from '@/lib/pricing/cruise-stops'
+import { cruisePort, docksideCruiseStop } from '@/lib/pricing/cruise-stops'
 import { cruiseDayCar, carItems } from '@/app/pricing-grid/lib/cruise-day-car'
 
 export interface GridBlock extends DayBlock {
@@ -328,12 +328,15 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   // A day aboard in Luxor or Aswan: the city route naming the day's sights,
   // else its full day in town; at Edfu, Kom Ombo and Esna, none — the ship
   // docks at the temple (app/pricing-grid/lib/cruise-day-car).
-  if (!cover?.transport && block.day_type === 'cruise' && comps.hasSightseeing) {
+  // The day the party leaves the ship and sightsees before its flight: the
+  // same car, beside the airport transfer.
+  const leavesShip = block.day_type === 'departure' && cruisePort(city) && mentions(block.assistance, /leaving assist|disembark/i)
+  if (!cover?.transport && (block.day_type === 'cruise' || leavesShip) && comps.hasSightseeing) {
     const fees = (slots.get('entrance_fees')?.selectedItems ?? []).map(i => i.name.replace(/\s*\([^)]*\)\s*$/, '').trim())
     const sights = fees.length ? fees : [...block.attractions]
     const car = city && !docksideCruiseStop({ city, accommodation_type: 'cruise' }) ? cruiseDayCar(city, sights, rates, pax) : null
-    if (car) transport.push(...carItems(car.option))
-    else if (city && !docksideCruiseStop({ city, accommodation_type: 'cruise' })) toPick.push(`Car aboard in ${city}`)
+    if (car) transport.unshift(...carItems(car.option))
+    else if (city && !docksideCruiseStop({ city, accommodation_type: 'cruise' })) toPick.push(leavesShip ? `Sightseeing car in ${city}` : `Car aboard in ${city}`)
   }
   if (transport.length) {
     set('route', transport)
