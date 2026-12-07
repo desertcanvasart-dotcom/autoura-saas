@@ -291,6 +291,8 @@ export interface RateOption {
   route_name?: string
   covers_sights?: string[]
   default_area?: boolean
+  /** Transport only: the agency starred this route (Rates → Transportation). */
+  starred?: boolean
   /** The throughout guide's rate on this option (B-item 3): a hotel/cruise
    *  option's FIRST-period guide bed (null = no concession — an amber
    *  unpriced night, never a silent zero), or a flight's negotiated guide

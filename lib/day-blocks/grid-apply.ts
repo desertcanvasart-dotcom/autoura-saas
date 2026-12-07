@@ -35,6 +35,7 @@ import type { DayBlock } from './blocks'
 import { preferLanguage } from '@/app/pricing-grid/lib/guide-language'
 import { coverDay, landPackageOptionId, sightCovered } from '@/lib/pricing/land-package'
 import { cruisePort, docksideCruiseStop } from '@/lib/pricing/cruise-stops'
+import { isLayoverRoute } from '@/lib/rates/layover-route'
 import { cruiseDayCar, carItems } from '@/app/pricing-grid/lib/cruise-day-car'
 
 export interface GridBlock extends DayBlock {
@@ -90,6 +91,35 @@ function route(rates: AllRates, pax: number, match: (o: RouteOption) => boolean)
   }
   const first = byRoute.values().next()
   return first.done ? null : vehicleFor(first.value, pax)
+}
+
+/**
+ * The plain airport transfer in a city: from its default pickup area, the
+ * starred route, else the cheapest for the party — the tour calculator's rule
+ * (lib/pricing/transport-suppliers). The first one read was taken, so a Luxor
+ * departure got "Airport ↔ El-Modira", one far hotel, at twice the price of
+ * "Airport ↔ Hotel" (2026-12-07). Same price: the one that says "hotel".
+ * Each preference yields when no route meets it.
+ */
+function airportTransfer(rates: AllRates, pax: number, where: string | null | undefined): RateOption | null {
+  const prefer = (list: RouteOption[], test: (o: RouteOption) => boolean) => {
+    const some = list.filter(test)
+    return some.length ? some : list
+  }
+  let pool = (rates.route as RouteOption[]).filter(o => o.service_type === 'airport_transfer' && sameCity(o.origin_city ?? o.city, where))
+  pool = prefer(pool, o => !isLayoverRoute({ route_name: o.route_name ?? o.name }))
+  pool = prefer(pool, o => o.default_area !== false)
+  pool = prefer(pool, o => o.starred === true)
+  const byRoute = new Map<string, RateOption[]>()
+  for (const o of pool) {
+    const key = o.id.split('__')[0]
+    byRoute.set(key, [...(byRoute.get(key) ?? []), o])
+  }
+  // A route with no vehicle for the party never wins on price.
+  const seats = (o: RateOption) => (o.capacity_max ?? 99) >= pax ? 0 : 1
+  const toHotel = (o: RateOption) => /hotel/i.test(o.route_name ?? o.name) ? 0 : 1
+  return [...byRoute.values()].map(tiers => vehicleFor(tiers, pax)!)
+    .sort((a, b) => seats(a) - seats(b) || a.rateEur - b.rateEur || toHotel(a) - toHotel(b))[0] ?? null
 }
 
 /** A road move to another city with the night there. */
@@ -252,8 +282,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
       toPick.push(missing)
     }
   }
-  const airport = (where: string | null) =>
-    route(rates, pax, o => o.service_type === 'airport_transfer' && sameCity(o.origin_city ?? o.city, where))
+  const airport = (where: string | null) => airportTransfer(rates, pax, where)
   const comps = components(block)
   if (cover?.transport) {
     // The package's car, out and back: no transfer or day tour of our own.

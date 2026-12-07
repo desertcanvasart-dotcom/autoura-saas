@@ -535,6 +535,7 @@ export function groupVehicleRowsToTiers(
         // them (lib/pricing/cruise-day-route).
         route_name: keeper.route_name || routeLabel,
         covers_sights: Array.isArray(keeper.covers_sights) ? keeper.covers_sights : [],
+        ...(groupRows.some(x => x.is_preferred === true) ? { starred: true } : {}),
         default_area: defaultArea ? defaultArea(keeper.origin_city || keeper.city, keeper.zone) : !keeper.zone,
       })
     }
