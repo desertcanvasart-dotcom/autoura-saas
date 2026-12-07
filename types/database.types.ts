@@ -5189,6 +5189,7 @@ export interface Database {
           updated_at: string | null
           rate_currency: string | null
           is_sellable_extra: boolean
+          official_url: string | null
         }
         Insert: {
           id?: string
@@ -5215,6 +5216,7 @@ export interface Database {
           updated_at?: string | null
           rate_currency?: string | null
           is_sellable_extra?: boolean
+          official_url?: string | null
         }
         Update: {
           id?: string
@@ -5241,6 +5243,7 @@ export interface Database {
           updated_at?: string | null
           rate_currency?: string | null
           is_sellable_extra?: boolean
+          official_url?: string | null
         }
         Relationships: [
           {

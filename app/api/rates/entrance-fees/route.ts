@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { rateCurrencyWriteField } from '@/lib/rates/rate-currency'
+import { officialUrlWriteField } from '@/lib/rates/official-url'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { validateRatePayload } from '@/lib/rate-validation'
@@ -116,9 +117,12 @@ export async function POST(request: NextRequest) {
     }
     const nonEurRate = parseFloat(body.non_eur_rate)
 
+    const official = officialUrlWriteField(body)
+    if (!official.ok) return NextResponse.json({ success: false, error: official.error }, { status: 400 })
 
     const newFee = {
       ...rateCurrencyWriteField(body),
+      ...official.fields,
       tenant_id: authResult.tenant_id,
       service_code: body.service_code || `ENT-${Date.now().toString(36).toUpperCase()}`,
       attraction_name: body.attraction_name,
