@@ -12,7 +12,8 @@ vi.mock('@supabase/supabase-js', async () => {
   return { createClient: () => mock.createMockClient() }
 })
 import { getGuideRate, clearVocabularyMemo } from '@/lib/auto-pricing-service'
-import { VOCABULARY_KINDS, VOCABULARY_KIND_INFO, VOCABULARY_COLUMNS } from '@/lib/vocabulary'
+import { VOCABULARY_KINDS, VOCABULARY_COLUMNS } from '@/lib/vocabulary'
+import { VOCABULARY_KIND_INFO } from '@/lib/vocabulary-info'
 import { mealStatusLabel, summarizeMeals } from '@/lib/tours/day-meals'
 
 describe('the vocabulary', () => {

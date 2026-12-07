@@ -7,6 +7,7 @@
 // only the confirmation gate, and the booking renders exclusively behind
 // the verified cookie.
 
+import { bookingPartyText } from '@/lib/quotes/quote-travellers'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { openTripLinkForItinerary, openTripLinkToken } from '@/lib/trip-page/one-link'
@@ -54,7 +55,7 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
 
   const { data: booking } = await supabase
     .from('bookings')
-    .select('id, booking_number, trip_name, start_date, end_date, total_days, num_travelers, status, tenant_id, quote_id, itinerary_id')
+    .select('id, booking_number, trip_name, start_date, end_date, total_days, num_travelers, status, tenant_id, quote_id, itinerary_id, itineraries ( num_adults, num_children, child_ages )')
     .eq('id', link.booking_id)
     .maybeSingle()
   if (!booking || booking.tenant_id !== link.tenant_id) return <NotFound />
@@ -111,7 +112,7 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
               {booking.booking_number}
               {booking.start_date && ` · ${booking.start_date}`}
               {booking.end_date && ` → ${booking.end_date}`}
-              {booking.num_travelers ? ` · ${booking.num_travelers} traveller${booking.num_travelers === 1 ? '' : 's'}` : ''}
+              {booking.num_travelers ? ` · ${bookingPartyText(booking.num_travelers, booking.itineraries) ?? `${booking.num_travelers} traveller${booking.num_travelers === 1 ? '' : 's'}`}` : ''}
             </p>
           )}
         </div>

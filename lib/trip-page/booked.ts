@@ -17,6 +17,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { mintOrReusePassengerLink, portalLinkState } from '@/lib/booking-portal'
+import type { ChildAge } from '@/lib/pricing/child-price'
 import type { ConfirmationBooking } from '@/lib/bookings/confirmation-message'
 import { findQuoteBooking, tripPageOpen } from '@/lib/trip-page/one-link'
 
@@ -57,8 +58,9 @@ export function tripPhase(start: string | null, end: string | null, now: Date): 
   return 'before'
 }
 
-/** The booking in the shape the confirmation message reads (lib/bookings/confirmation-message). */
-export function asConfirmation(b: BookedTripRow): ConfirmationBooking {
+/** The booking in the shape the confirmation message reads (lib/bookings/confirmation-message).
+ *  The quote's children, when it has any, name the travellers. */
+export function asConfirmation(b: BookedTripRow, quote?: { numTravelers: number | null; childAges: ChildAge[] }): ConfirmationBooking {
   return {
     booking_number: b.booking_number,
     trip_name: b.trip_name,
@@ -71,6 +73,9 @@ export function asConfirmation(b: BookedTripRow): ConfirmationBooking {
     balance_due: b.balance_due,
     deposit_amount: b.deposit_amount,
     payment_deadline: b.payment_deadline,
+    ...(quote?.childAges.length ? { itineraries: {
+      num_adults: (quote.numTravelers ?? 0) - quote.childAges.length, num_children: quote.childAges.length, child_ages: quote.childAges,
+    } } : {}),
   }
 }
 

@@ -39,6 +39,7 @@ function toPdfQuote(quote: QuoteWithRelations): PdfQuote {
     tier: quote.tier,
     selling_price: quote.selling_price,
     price_per_person: quote.price_per_person,
+    child_prices: quote.child_prices,
     total_cost: quote.total_cost,
     margin_percent: quote.margin_percent,
     currency: quote.currency,

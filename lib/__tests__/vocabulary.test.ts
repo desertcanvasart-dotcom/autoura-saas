@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
   VOCABULARY_KINDS,
-  VOCABULARY_KIND_INFO,
   VOCABULARY_GROUPS,
   vocabularyColumnsFor,
   needsDestination,
@@ -13,11 +12,11 @@ import {
   activeInOrder,
   labelFor,
   validateVocabularyItem,
-  wouldBreakMinimum,
   groupByKind,
   type VocabularyItem,
   vehicleInUseWarning,
 } from '@/lib/vocabulary'
+import { VOCABULARY_KIND_INFO, wouldBreakMinimum } from '@/lib/vocabulary-info'
 import fs from 'node:fs'
 import path from 'node:path'
 

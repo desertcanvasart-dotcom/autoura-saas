@@ -5,6 +5,7 @@ import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/render
 import { QUOTE_PDF_FONT } from '@/lib/pdf/quote-fonts'
 import { formatMoney } from '@/lib/currency-totals'
 import { formatDateOnly } from '@/lib/date-utils'
+import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import type { PdfStory } from '@/lib/trip-page/pdf-story'
 
 // Styles take the agency's brand colour (Settings → Organization); they were
@@ -185,6 +186,8 @@ interface B2CQuotePDFProps {
     tier: string
     selling_price: number
     price_per_person: number
+    /** b2c_quotes.child_prices; price_per_person is then the adult's. */
+    child_prices?: unknown
     total_cost: number
     margin_percent: number
     currency: string
@@ -215,6 +218,7 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
     .filter(([, value]) => Number(value) > 0)
     .map(([key]) => key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()))
   const money = (n: unknown) => formatMoney(n, quote.currency)
+  const priceRows = quotePriceRows(quote)
   // Calendar dates as dates: toLocaleDateString() with no locale printed
   // "11/8/2026" on the server, and a UTC parse moves a date-only value.
   const day = (d: string | null | undefined) => formatDateOnly(d, 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -282,7 +286,7 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
             )}
             <View style={styles.row}>
               <Text style={styles.label}>Travelers:</Text>
-              <Text style={styles.value}>{quote.num_travelers} person{quote.num_travelers > 1 ? 's' : ''}</Text>
+              <Text style={styles.value}>{quotePartyText(quote) ?? `${quote.num_travelers} person${quote.num_travelers > 1 ? 's' : ''}`}</Text>
             </View>
             <View style={styles.row}>
               <Text style={styles.label}>Service Level:</Text>
@@ -333,15 +337,20 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
             </Text>
           </View>
 
-          {/* Per Person Price */}
-          <View style={styles.perPersonRow}>
+          {/* Per Person Price: with children, what each traveller pays */}
+          {priceRows ? priceRows.map((row, i) => (
+            <View key={i} style={styles.perPersonRow}>
+              <Text style={styles.perPersonLabel}>{row.label}</Text>
+              <Text style={styles.perPersonValue}>{rowPrice(row, money)}</Text>
+            </View>
+          )) : <View style={styles.perPersonRow}>
             <Text style={styles.perPersonLabel}>
               Price per person ({quote.num_travelers} traveler{quote.num_travelers > 1 ? 's' : ''})
             </Text>
             <Text style={styles.perPersonValue}>
               {money(quote.price_per_person)}
             </Text>
-          </View>
+          </View>}
         </View>
 
         {/* Client Notes */}

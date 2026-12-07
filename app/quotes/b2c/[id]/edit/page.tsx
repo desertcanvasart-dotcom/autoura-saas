@@ -4,7 +4,8 @@ import { use, useState, useEffect } from 'react'
 import { createClient } from '@/app/supabase'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { b2cPriceInputsChanged, priceB2cQuote } from '@/lib/quotes/b2c-quote-price'
+import { b2cPriceInputsChanged, priceB2cQuote, repriceFamilyQuote } from '@/lib/quotes/b2c-quote-price'
+import { quoteChildren, quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { MARGIN_MAX } from '@/lib/pricing-guards'
 import { VocabSelect } from '@/components/vocabulary'
 import {
@@ -21,6 +22,7 @@ interface B2CQuote {
   margin_percent: number
   selling_price: number
   price_per_person: number
+  child_prices: unknown
   season_premium: number | null
   status: string
   valid_until: string | null
@@ -60,6 +62,8 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
   // Calculated values
   const [sellingPrice, setSellingPrice] = useState(0)
   const [pricePerPerson, setPricePerPerson] = useState(0)
+  // Each child's price (lib/quotes/quote-travellers); pricePerPerson is then the adult's.
+  const [childPrices, setChildPrices] = useState<unknown>(null)
   // The departure's seasonal premium as saved; the server reprices it from
   // the trip's start date on save.
   const [seasonPercent, setSeasonPercent] = useState(0)
@@ -75,12 +79,19 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
     if (quote && !b2cPriceInputsChanged(quote, { total_cost: totalCost, margin_percent: marginPercent, num_travelers: numTravelers, currency })) {
       setSellingPrice(Number(quote.selling_price))
       setPricePerPerson(Number(quote.price_per_person))
+      setChildPrices(quote.child_prices)
       setSeasonPremium(Number(quote.season_premium ?? 0))
       return
     }
     // The server's own calculation (lib/quotes/b2c-quote-price): the preview
     // shows the price that is saved, in the currency's units.
-    const price = priceB2cQuote({ totalCost, marginPercent, travelers: numTravelers, currency, seasonPercent })
+    const input = { totalCost, marginPercent, travelers: numTravelers, currency, seasonPercent }
+    const children = quote ? quoteChildren(quote) : []
+    const family = quote && children.length
+      ? repriceFamilyQuote({ selling_price: quote.selling_price, price_per_person: quote.price_per_person, children }, input)
+      : null
+    const price = family ?? priceB2cQuote(input)
+    setChildPrices(family?.child_prices ?? null)
     setSellingPrice(price.selling_price)
     setPricePerPerson(price.price_per_person)
     setSeasonPremium(price.season_premium)
@@ -200,6 +211,10 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
 
   if (!quote) return null
 
+  const party = quotePartyText(quote)
+  const priceRows = quotePriceRows({ num_travelers: numTravelers, price_per_person: pricePerPerson, child_prices: childPrices })
+  const money = (v: number) => `${currency} ${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
   return (
     <>
       <div className="min-h-screen bg-gray-50">
@@ -246,7 +261,12 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Number of Travelers
                 </label>
-                <input
+                {party ? (
+                  <>
+                    <div className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700">{party}</div>
+                    <p className="mt-1 text-xs text-gray-500">To change who travels, open the trip in the Quote Builder.</p>
+                  </>
+                ) : <input
                   type="number"
                   min="1"
                   max="50"
@@ -254,7 +274,7 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
                   onChange={(e) => setNumTravelers(parseInt(e.target.value) || 1)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   required
-                />
+                />}
               </div>
 
               <div>
@@ -326,12 +346,21 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
                     {currency} {sellingPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                 </div>
-                <div>
+                {priceRows ? (
+                  <div className="space-y-1">
+                    {priceRows.map((row, i) => (
+                      <div key={i} className="flex items-baseline justify-between gap-3 text-blue-700">
+                        <span className="text-sm">{row.label}</span>
+                        <span className="text-lg font-bold">{rowPrice(row, money)}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : <div>
                   <div className="text-xs text-blue-600 uppercase tracking-wide mb-1">Price Per Person</div>
                   <div className="text-2xl font-bold text-blue-700">
                     {currency} {pricePerPerson.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
-                </div>
+                </div>}
                 {seasonPremium > 0 && (
                   <div className="col-span-2 text-xs text-amber-800">
                     Includes a seasonal premium{seasonName ? ` (${seasonName})` : ''} of {seasonPercent}%:{' '}
@@ -340,7 +369,9 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
                 )}
               </div>
               <p className="text-xs text-blue-600 mt-3">
-                These values are calculated automatically based on cost and margin
+                {priceRows
+                  ? "A change of cost or margin moves every traveller's price by the same proportion"
+                  : 'These values are calculated automatically based on cost and margin'}
               </p>
             </div>
           </div>

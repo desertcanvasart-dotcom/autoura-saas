@@ -15,10 +15,9 @@ import { requireAuth } from '@/lib/supabase-server'
 import {
   isVocabularyKind,
   validateVocabularyItem,
-  wouldBreakMinimum,
-  VOCABULARY_KIND_INFO,
   vehicleInUseWarning,
 } from '@/lib/vocabulary'
+import { wouldBreakMinimum, VOCABULARY_KIND_INFO } from '@/lib/vocabulary-info'
 import { vehicleTypeUsage, vocabularyKeyUsage } from '@/lib/vocabulary-server'
 import { COLS, WRITE_ROLES, WRITE_DENIED } from '../route'
 

@@ -10,6 +10,7 @@
 // See docs/PRICING-HARNESS-PLAN.md.
 
 import type { PricingHole } from './pricing-types'
+import { quoteChildren } from './quotes/quote-travellers'
 
 export interface DeliverablePriceInput {
   /** From the engine result — when present, must be true. */
@@ -19,6 +20,8 @@ export interface DeliverablePriceInput {
   sellingPrice?: number | null
   pricePerPerson?: number | null
   numPax?: number | null
+  /** What each child pays; pricePerPerson is then the adult's. 0 is a price. */
+  childPrices?: number[]
   marginPercent?: number | null
   currency?: string | null
   /** Engine line items — none may be backed by a non-'db'/'fixed' source. */
@@ -72,11 +75,12 @@ export function checkDeliverablePrice(input: DeliverablePriceInput): Deliverable
     input.sellingPrice != null && Number.isFinite(input.sellingPrice) &&
     input.numPax != null && input.numPax > 0
   ) {
-    const expected = input.pricePerPerson * input.numPax
+    const children = input.childPrices ?? []
+    const expected = input.pricePerPerson * (input.numPax - children.length) + children.reduce((sum, p) => sum + p, 0)
     const tolerance = Math.max(input.numPax, input.sellingPrice * 0.02)
     if (Math.abs(expected - input.sellingPrice) > tolerance) {
       violations.push(
-        `Price-per-person × pax (${expected.toFixed(2)}) does not reconcile with the selling price (${input.sellingPrice}).`
+        `${children.length ? "The travellers' prices added up" : 'Price-per-person × pax'} (${expected.toFixed(2)}) does not reconcile with the selling price (${input.sellingPrice}).`
       )
     }
   }
@@ -123,6 +127,7 @@ export function checkQuoteRowDeliverable(
       sellingPrice: quote?.selling_price,
       pricePerPerson: quote?.price_per_person,
       numPax: quote?.num_travelers,
+      childPrices: quoteChildren(quote ?? {}).map(c => c.price),
       currency: quote?.currency,
     })
   }

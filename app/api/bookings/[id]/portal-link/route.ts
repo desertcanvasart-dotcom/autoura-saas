@@ -61,7 +61,7 @@ export async function POST(
     if (quoteId) {
       const { data: quote } = await admin
         .from('b2c_quotes')
-        .select('id, selling_price, price_per_person, currency, num_travelers, tier, valid_until')
+        .select('id, selling_price, price_per_person, child_prices, currency, num_travelers, tier, valid_until')
         .eq('id', quoteId)
         .eq('tenant_id', tenant_id)
         .maybeSingle()

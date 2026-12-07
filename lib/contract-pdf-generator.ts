@@ -34,6 +34,8 @@ interface ContractData {
   clientName: string
   clientEmail?: string
   numTravelers: number
+  /** "2 adults, 1 child (7)" when there are children. */
+  party?: string | null
   tourName: string
   startDate: string
   endDate: string
@@ -126,7 +128,7 @@ export async function generateContractPDF(data: ContractData): Promise<Uint8Arra
   y += 3
   line('Client', data.clientName)
   if (data.clientEmail) line('Email', data.clientEmail, { muted: true })
-  line('Travelers', `${data.numTravelers} person${data.numTravelers > 1 ? 's' : ''}`)
+  line('Travelers', data.party ?? `${data.numTravelers} person${data.numTravelers > 1 ? 's' : ''}`)
   y += 6
 
   // Tour details

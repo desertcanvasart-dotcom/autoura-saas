@@ -320,7 +320,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
           <div className={cs.facts}>
             {it.startDate && <span className={cs.fact}>Dates<strong>{fmtDate(it.startDate)}{it.endDate ? ` – ${fmtDate(it.endDate)}` : ''}</strong></span>}
             {it.totalDays ? <span className={cs.fact}>Length<strong>{it.totalDays} days</strong></span> : null}
-            {travellers > 0 && <span className={cs.fact}>Travellers<strong>{travellers}</strong></span>}
+            {travellers > 0 && <span className={cs.fact}>Travellers<strong>{it.party ?? travellers}</strong></span>}
             {it.tier && <span className={cs.fact}>Service level<strong>{it.tier.charAt(0).toUpperCase() + it.tier.slice(1)}</strong></span>}
           </div>
         </div>
@@ -499,7 +499,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         {it.totalPrice !== null && it.totalPrice > 0 && (
           <div className="mt-8 bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">Total for {travellers || 'your'} traveller{travellers === 1 ? '' : 's'}</p>
+              <p className="text-sm text-gray-500">Total for {it.party ?? `${travellers || 'your'} traveller${travellers === 1 ? '' : 's'}`}</p>
               <p className="text-2xl font-bold text-gray-900">
                 {it.currency ? formatMoney(it.totalPrice, it.currency) : it.totalPrice.toLocaleString('en-US', { maximumFractionDigits: 2 })}
               </p>
