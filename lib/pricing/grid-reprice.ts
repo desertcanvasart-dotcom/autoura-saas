@@ -53,6 +53,7 @@ function rateFor(slotId: string, item: SelectedItem, options: RateOption[]): Sel
       // How the rate applies to the group, and whose tip it is: the rate's.
       ...(byId.pricing_basis ? { pricingBasis: byId.pricing_basis, unitCapacity: byId.unit_capacity ?? null } : {}),
       ...(byId.tip_role ? { tipRole: byId.tip_role } : {}),
+      ...(byId.child_discount_percent !== undefined ? { childDiscountPercent: byId.child_discount_percent } : {}),
     }
   }
   if (slotId === 'accommodation' && id.endsWith(SUPP_SUFFIX)) {

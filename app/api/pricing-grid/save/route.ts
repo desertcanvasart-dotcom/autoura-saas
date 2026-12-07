@@ -19,6 +19,9 @@ import { quoteSeasonFor } from '@/lib/quotes/quote-season'
 import { isOwnAddress, loadOwnAddresses } from '@/lib/email/own-address'
 import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
 import { cleanMarkupByType, markupFor, markupTypeOfSlot, overallMarkup } from '@/lib/pricing/markup'
+import {
+  childCosts, childParty, cleanChildAges, cleanChildRules, DEFAULT_CHILD_RULES, partyLineTotal, roomNeedsCheck,
+} from '@/lib/pricing/child-price'
 import { ratePin, currencySource } from '@/lib/pricing/rate-pin'
 import { gridDayComponents } from '@/lib/pricing/grid-day-components'
 import { gridOvernightCities } from '@/lib/itineraries/grid-overnight'
@@ -52,6 +55,8 @@ interface SavedGridItem {
   pricingBasis?: 'flat' | 'per_person' | 'per_unit'; unitCapacity?: number | null
   /** Tipping: who the tip is for (guide-rule.ts). */
   tipRole?: string | null
+  /** Entrance fees: the ticket's child discount; and what staff typed per child. */
+  childDiscountPercent?: number | null; childAmounts?: Array<number | null>
 }
 
 // Group slots are charged once for the whole group; per-person slots scale by pax.
@@ -125,7 +130,24 @@ export async function POST(request: NextRequest) {
     const round2 = (n: number) => Math.round(n * 100) / 100
     // Types of service with a markup of their own (lib/pricing/markup).
     const markupByType = cleanMarkupByType(config.markupByType)
-    const gridConfig = { ...config, pax, passport, withGuide, marginPercent: marginPct, markupByType } as GridConfig
+    // Children (lib/pricing/child-price): the trip's own rules when it has
+    // them, so a re-save never moves to rules changed in Settings since.
+    const childAges = cleanChildAges(config.childAges, pax)
+    let childRules = cleanChildRules(config.childRules)
+    if (childAges.length > 0 && !childRules) {
+      const { data: company, error: rulesError } = await supabase
+        .from('tenants').select('child_rules').eq('id', tenant_id).maybeSingle()
+      if (rulesError) throw rulesError
+      childRules = cleanChildRules(company?.child_rules) ?? DEFAULT_CHILD_RULES
+    }
+    const gridConfig = { ...config, pax, passport, withGuide, marginPercent: marginPct, markupByType, childAges, childRules } as GridConfig
+    const party = childParty(gridConfig)
+    // A per person line: adults at the rate, each child at their own cost.
+    const perPersonLine = (slotId: string, unit: number, opts: Parameters<typeof childCosts>[3]) => {
+      if (!party) return { total_cost: unit * pax }
+      const costs = childCosts(party, markupTypeOfSlot(slotId), unit, opts)
+      return { total_cost: partyLineTotal(unit, pax, costs), child_costs: costs }
+    }
     // Each line keeps the markup it was sold at; with one markup for the trip
     // it carries none and follows margin_percent, as it always has.
     const lineMarkup = (slotId: string) =>
@@ -158,6 +180,16 @@ export async function POST(request: NextRequest) {
     // (ITN-S-2026-8987 carried the admin's). Dropped — not saved on the trip,
     // not used to find or create the client — and said so.
     const warnings: string[] = repriceWarnings(priced.repriced, priced.kept, passport)
+    if (party) {
+      const unknown = party.ages.filter(age => age === null).length
+      if (unknown > 0) {
+        warnings.push(`${unknown === 1 ? 'One child has' : `${unknown} children have`} no age, so ${unknown === 1 ? 'they pay' : 'each pays'} the adult price.`)
+      }
+      const hasStay = days.some(d => d.slots.some(s => (s.slotId === 'accommodation' || s.slotId === 'cruise') && (s.selectedItems.length > 0 || s.customAmount > 0)))
+      if (hasStay && roomNeedsCheck(party.ages, pax, party.rules)) {
+        warnings.push('There is more than one child per room. Many hotels and ships allow only one at the child price, so please check the rooms.')
+      }
+    }
     let clientEmailDropped = false
     if (config.clientEmail && isOwnAddress(await loadOwnAddresses(supabase, tenant_id, user), config.clientEmail)) {
       warnings.push(`${config.clientEmail} is your own office's address, so it was not saved as the client's email.`)
@@ -189,8 +221,11 @@ export async function POST(request: NextRequest) {
       start_date: startDate,
       end_date: endDate,
       total_days: totalDays,
-      num_adults: pax,
-      num_children: 0,
+      num_adults: pax - childAges.length,
+      num_children: childAges.length,
+      child_ages: childAges.length > 0 ? childAges : null,
+      // The rules that priced it; none for a partner's trip (adult prices).
+      child_rules: party ? (party.rules as unknown as Json) : null,
       tier: config.tier || 'standard',
       // Was hardcoded 'land-package' — EVERY grid-saved itinerary was
       // stamped a land package whatever it actually was, and anything
@@ -318,7 +353,7 @@ export async function POST(request: NextRequest) {
             description: `[pricing-grid:${slot.slotId}] custom`,
             quantity: isGroup ? 1 : pax,
             unit_cost: unit,
-            total_cost: isGroup ? unit : unit * pax,
+            ...(isGroup ? { total_cost: unit } : perPersonLine(slot.slotId, unit, { typed: slot.childAmounts })),
             is_included: true,
             ...lineMarkup(slot.slotId),
           })
@@ -346,7 +381,9 @@ export async function POST(request: NextRequest) {
             description: `[pricing-grid:${slot.slotId}] ${item.name || ''}${idNote}`,
             quantity: byBasis ? byBasis.quantity : isGroup ? 1 : pax,
             unit_cost: rate,
-            total_cost: byBasis ? byBasis.lineTotal : isGroup ? rate : rate * pax,
+            ...((byBasis ? byBasis.basis === 'per_person' : !isGroup)
+              ? perPersonLine(slot.slotId, rate, { ticketDiscount: item.childDiscountPercent, typed: item.childAmounts })
+              : { total_cost: byBasis ? byBasis.lineTotal : rate }),
             is_included: true,
             ...lineMarkup(slot.slotId),
             ...pin,
@@ -468,6 +505,7 @@ export async function POST(request: NextRequest) {
           ...quotePriceFields({
             pax, tier: config.tier || 'standard', currency: recordCurrency,
             supplierTotal: finalSupplierTotal, sellingTotal: finalSellingTotal, marginPercent: recordMargin,
+            adultPrice: totals.sellingPricePerPerson, children: totals.children?.map(c => ({ age: c.age, price: c.price })),
             season: quoteSeason,
           }),
           ...(linkedClientId ? { client_id: linkedClientId } : {}),
@@ -503,6 +541,7 @@ export async function POST(request: NextRequest) {
         const newQuotePrice = quotePriceFields({
           pax, tier: config.tier || 'standard', currency: recordCurrency,
           supplierTotal: finalSupplierTotal, sellingTotal: finalSellingTotal, marginPercent: recordMargin,
+          adultPrice: totals.sellingPricePerPerson, children: totals.children?.map(c => ({ age: c.age, price: c.price })),
           season: quoteSeason,
         })
 
@@ -528,6 +567,7 @@ export async function POST(request: NextRequest) {
             // Rounded as the quote editor rounds (grid-quote-sync.ts).
             selling_price: newQuotePrice.selling_price,
             price_per_person: newQuotePrice.price_per_person,
+            child_prices: newQuotePrice.child_prices,
             season_name: newQuotePrice.season_name,
             season_percent: newQuotePrice.season_percent,
             season_premium: newQuotePrice.season_premium,
