@@ -97,7 +97,7 @@ export async function GET(
     // (itineraries.total_cost is a cache that can be 0 or stale).
     let latestItinerary = storedItinerary
     if (storedItinerary) {
-      const { rows: priceLines } = await tripServices<{ total_cost: number | null; client_price: number | null }>(supabase, storedItinerary.id, 'total_cost, client_price')
+      const { rows: priceLines } = await tripServices<{ total_cost: number | null; client_price: number | null; markup_percent: number | null }>(supabase, storedItinerary.id, 'total_cost, client_price, markup_percent')
       latestItinerary = { ...storedItinerary, total_cost: effectiveItineraryTotal(storedItinerary, priceLines) }
     }
 

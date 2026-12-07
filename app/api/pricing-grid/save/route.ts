@@ -18,6 +18,7 @@ import { defaultCostMode } from '@/lib/itineraries/default-cost-mode'
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
 import { isOwnAddress, loadOwnAddresses } from '@/lib/email/own-address'
 import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
+import { cleanMarkupByType, markupFor, markupTypeOfSlot, overallMarkup } from '@/lib/pricing/markup'
 import { ratePin, currencySource } from '@/lib/pricing/rate-pin'
 import { gridDayComponents } from '@/lib/pricing/grid-day-components'
 import { gridOvernightCities } from '@/lib/itineraries/grid-overnight'
@@ -122,7 +123,13 @@ export async function POST(request: NextRequest) {
     // resold it at 25%. Clamped as the grid's engine clamps it.
     const marginPct = Math.min(Math.max(resolveMarginPercent({ explicit: config.marginPercent }).marginPercent, 0), 200)
     const round2 = (n: number) => Math.round(n * 100) / 100
-    const gridConfig = { ...config, pax, passport, withGuide, marginPercent: marginPct } as GridConfig
+    // Types of service with a markup of their own (lib/pricing/markup).
+    const markupByType = cleanMarkupByType(config.markupByType)
+    const gridConfig = { ...config, pax, passport, withGuide, marginPercent: marginPct, markupByType } as GridConfig
+    // Each line keeps the markup it was sold at; with one markup for the trip
+    // it carries none and follows margin_percent, as it always has.
+    const lineMarkup = (slotId: string) =>
+      markupByType ? { markup_percent: markupFor(markupTypeOfSlot(slotId), marginPct, markupByType) } : {}
 
     // The throughout guide's bed / meals / flight seats (B-item 3), from the
     // repriced picks and the rates' guide figures — the grid's own math.
@@ -136,6 +143,8 @@ export async function POST(request: NextRequest) {
     const totals = calculateGrandTotals(days, gridConfig, { throughoutGroupExtraEur: throughout.totalEur })
     const finalSupplierTotal = totals.totalCost
     const finalSellingTotal = totals.sellingPriceTotal
+    // What the record calls its margin: the overall markup on cost.
+    const recordMargin = markupByType ? overallMarkup(finalSupplierTotal, finalSellingTotal, marginPct) : marginPct
     // Every figure above is in the tenant's run currency — the rates' own
     // (lib/rates/run-currency.ts). The grid's Currency is a display choice
     // only, so the record is labelled with the currency its amounts are in:
@@ -195,7 +204,8 @@ export async function POST(request: NextRequest) {
       // `config.marginPercent || 25` stored 25 for an at-cost grid whose
       // price had been calculated at 0 — the record then disagreed with
       // its own total.
-      margin_percent: marginPct,
+      margin_percent: recordMargin,
+      markup_rules: markupByType ? ({ general: marginPct, byType: markupByType } as unknown as Json) : null,
       profit: round2(finalSellingTotal - finalSupplierTotal),
       currency: recordCurrency,
       status: 'draft',
@@ -310,6 +320,7 @@ export async function POST(request: NextRequest) {
             unit_cost: unit,
             total_cost: isGroup ? unit : unit * pax,
             is_included: true,
+            ...lineMarkup(slot.slotId),
           })
           continue
         }
@@ -337,6 +348,7 @@ export async function POST(request: NextRequest) {
             unit_cost: rate,
             total_cost: byBasis ? byBasis.lineTotal : isGroup ? rate : rate * pax,
             is_included: true,
+            ...lineMarkup(slot.slotId),
             ...pin,
           }
           if (!('rate_id' in pin)) {
@@ -362,6 +374,7 @@ export async function POST(request: NextRequest) {
           unit_cost: Number(extra.amountEur) || 0,
           total_cost: Number(extra.amountEur) || 0,
           is_included: true,
+          ...lineMarkup('throughout_guide'),
         })
       }
 
@@ -454,7 +467,7 @@ export async function POST(request: NextRequest) {
         .update({
           ...quotePriceFields({
             pax, tier: config.tier || 'standard', currency: recordCurrency,
-            supplierTotal: finalSupplierTotal, sellingTotal: finalSellingTotal, marginPercent: marginPct,
+            supplierTotal: finalSupplierTotal, sellingTotal: finalSellingTotal, marginPercent: recordMargin,
             season: quoteSeason,
           }),
           ...(linkedClientId ? { client_id: linkedClientId } : {}),
@@ -489,7 +502,7 @@ export async function POST(request: NextRequest) {
         const { data: quoteNum } = await adminClient.rpc('generate_b2c_quote_number')
         const newQuotePrice = quotePriceFields({
           pax, tier: config.tier || 'standard', currency: recordCurrency,
-          supplierTotal: finalSupplierTotal, sellingTotal: finalSellingTotal, marginPercent: marginPct,
+          supplierTotal: finalSupplierTotal, sellingTotal: finalSellingTotal, marginPercent: recordMargin,
           season: quoteSeason,
         })
 
@@ -511,7 +524,7 @@ export async function POST(request: NextRequest) {
       // `config.marginPercent || 25` stored 25 for an at-cost grid whose
       // price had been calculated at 0 — the record then disagreed with
       // its own total.
-      margin_percent: marginPct,
+      margin_percent: recordMargin,
             // Rounded as the quote editor rounds (grid-quote-sync.ts).
             selling_price: newQuotePrice.selling_price,
             price_per_person: newQuotePrice.price_per_person,

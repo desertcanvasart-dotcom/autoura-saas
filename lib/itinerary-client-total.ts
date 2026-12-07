@@ -14,8 +14,10 @@
 import { roundToCurrency } from '@/lib/currency-totals'
 
 export interface PricedService {
-  total_cost: number | string | null
+  total_cost?: number | string | null
   client_price?: number | string | null
+  /** The line's own markup on cost (migration 510); unset = the trip's. */
+  markup_percent?: number | string | null
 }
 
 /**
@@ -29,10 +31,14 @@ export function resolveItineraryMargin(marginPercent: unknown): number {
   return Number.isFinite(raw) ? raw : 25
 }
 
-/** One service's client price: an explicit client_price wins, else cost × (1 + margin). */
+/**
+ * One service's client price: an explicit client_price wins, else cost plus
+ * the line's own markup, else cost plus the trip's. Every query that feeds
+ * this reads all three columns (markup-by-type.test.ts).
+ */
 export function serviceClientPrice(s: PricedService, marginPercent: unknown): number {
   const supplier = Number(s.total_cost) || 0
-  return s.client_price != null ? Number(s.client_price) : supplier * (1 + resolveItineraryMargin(marginPercent) / 100)
+  return s.client_price != null ? Number(s.client_price) : supplier * (1 + resolveItineraryMargin(s.markup_percent ?? marginPercent) / 100)
 }
 
 /** Sum of per-service client prices (serviceClientPrice). Rounded to cents. */

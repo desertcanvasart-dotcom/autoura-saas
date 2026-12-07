@@ -77,14 +77,14 @@ describe('B2B quote saving and conversion', () => {
 
 describe('margins', () => {
   it('a partner’s 0% is a margin everywhere', () => {
-    expect(src('app/pricing-grid/components/GridHeader.tsx')).toContain('partner.default_margin_percent ?? DEFAULT_MARGINS.b2b')
+    expect(src('app/pricing-grid/components/GridHeader.tsx')).toContain("partner.default_margin_percent ?? startingMargin('b2c', companyDefaults)")
     const pv = src('lib/b2b/price-variation.ts')
     expect(pv).toContain('default_margin_percent != null')
     expect(pv).toContain('margin_percent_override != null')
   })
 
   it('the margin the operator priced with is kept', () => {
-    expect(src('app/api/b2b/quote-from-itinerary/route.ts')).toContain('let effectiveMargin = Number.isFinite(sentMargin) ? sentMargin : 25')
+    expect(src('app/api/b2b/quote-from-itinerary/route.ts')).toContain('explicit: body.margin_percent,\n      partnerDefault: partnerCheck.partner?.default_margin_percent,')
   })
 
   it('no negative margin from the Quote Builder', () => {

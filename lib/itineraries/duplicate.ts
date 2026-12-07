@@ -26,7 +26,7 @@ type Row = Record<string, unknown>
 export const ITINERARY_COPY_COLUMNS = [
   'client_id', 'client_name', 'client_email', 'client_phone', 'trip_name', 'travel_date',
   'start_date', 'end_date', 'total_days', 'num_adults', 'num_children', 'num_infants', 'num_travelers',
-  'package_type', 'tier', 'total_cost', 'supplier_cost', 'profit', 'margin_percent', 'selling_price',
+  'package_type', 'tier', 'total_cost', 'supplier_cost', 'profit', 'margin_percent', 'markup_rules', 'selling_price',
   'currency', 'cost_mode', 'notes', 'internal_notes', 'source', 'ai_model', 'generation_mode',
   'nationality', 'language', 'is_euro_passport', 'pickup_location', 'pickup_time', 'destinations',
   'partner_id', 'partner_commission_percent', 'partner_commission_amount', 'inclusions', 'exclusions',
@@ -44,7 +44,7 @@ export const DAY_COPY_COLUMNS = [
 /** commission_status is left out: back to its default ('pending'), the copy has earned nothing yet. */
 export const SERVICE_COPY_COLUMNS = [
   'day_id', 'itinerary_day_id', 'service_type', 'service_name', 'description', 'supplier_id', 'supplier_name',
-  'quantity', 'unit_cost', 'total_cost', 'service_date', 'is_included', 'client_price', 'rate_eur',
+  'quantity', 'unit_cost', 'total_cost', 'service_date', 'is_included', 'client_price', 'markup_percent', 'rate_eur',
   'rate_non_eur', 'notes', 'commission_percent', 'commission_amount', 'commission_rate',
   'is_preferred_supplier', 'vehicle_type', 'is_optional', 'service_code', 'selling_price', 'cost',
   'currency', 'pickup_location', 'dropoff_location', 'pickup_time', 'supplier_currency',

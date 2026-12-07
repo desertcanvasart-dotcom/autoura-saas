@@ -61,7 +61,7 @@ export async function GET(
     // invoice prints "Full trip cost / Balance" from it.
     let tripTotal = payment.itineraries?.total_cost ?? null
     if (payment.itinerary_id && payment.itineraries) {
-      const services = await tripServices<PricedService>(supabase, payment.itinerary_id, 'total_cost, client_price')
+      const services = await tripServices<PricedService>(supabase, payment.itinerary_id, 'total_cost, client_price, markup_percent')
       if (services.ok) tripTotal = effectiveItineraryTotal(payment.itineraries, services.rows)
     }
 

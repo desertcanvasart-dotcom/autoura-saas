@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
       // or some trips' totals were computed from part of their services.
       const { data: svc } = await fetchAllPages((from, to) => supabase
         .from('itinerary_services')
-        .select('id, itinerary_id, total_cost, client_price')
+        .select('id, itinerary_id, total_cost, client_price, markup_percent')
         .in('itinerary_id', ids.slice(i, i + 200))
         .order('id', { ascending: true })
         .range(from, to))

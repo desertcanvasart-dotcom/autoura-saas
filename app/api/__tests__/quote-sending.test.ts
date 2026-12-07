@@ -204,6 +204,6 @@ describe('B2B partners', () => {
     for (const f of ['app/api/b2b/quote-from-itinerary/route.ts'] /* app/api/quotes/b2b has no POST since quote prices moved to the server */) {
       expect(readFileSync(join(process.cwd(), f), 'utf8')).toContain('partnerInTenant(supabase, partner_id')
     }
-    expect(readFileSync(join(process.cwd(), 'app/api/b2b/quote-from-itinerary/route.ts'), 'utf8')).toContain('default_margin_percent != null')
+    expect(readFileSync(join(process.cwd(), 'app/api/b2b/quote-from-itinerary/route.ts'), 'utf8')).toContain('partnerDefault: partnerCheck.partner?.default_margin_percent')
   })
 })

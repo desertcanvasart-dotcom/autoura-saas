@@ -29,7 +29,8 @@ beforeAll(async () => {
       id uuid primary key default gen_random_uuid(),
       itinerary_id uuid not null references itineraries(id) on delete cascade,
       tenant_id uuid, day_number integer not null, date date, title varchar(255),
-      description text, city varchar(100), overnight_city varchar(100));
+      description text, city varchar(100), overnight_city varchar(100),
+      hotel_included boolean default true, lunch_included boolean default false, dinner_included boolean default false);
     create table itinerary_services(
       id uuid primary key default gen_random_uuid(), itinerary_id uuid, tenant_id uuid,
       day_id uuid references itinerary_days(id) on delete cascade,
@@ -43,6 +44,8 @@ beforeAll(async () => {
   await db.exec(mig('391_pricing_grid_day_components_atomic_save.sql'))
   await db.exec(mig('405_itinerary_day_block_code.sql'))
   await db.exec(mig('455_grid_records_supplier_currency.sql'))
+  await db.exec(mig('504_grid_day_included_flags.sql'))
+  await db.exec(mig('510_markup_by_type.sql'))
   await db.query(`insert into itineraries values ($1, $2)`, [IT, T])
 }, 60_000) // booting PGlite under a full parallel run can exceed the 10 s default
 
@@ -96,6 +99,15 @@ describe('save_pricing_grid_days', () => {
       expect(s.tenant_id).toBe(T)
     }
     expect(services[0]).toMatchObject({ service_name: 'Airport transfer', rate_table: 'transportation_rates', rate_id: rateId })
+  })
+
+  it('keeps each line\'s own markup (510); a line sent without one has none, and 0 is kept', async () => {
+    await save([day(1, {}, [svc('A', { markup_percent: 15 }), svc('B', { markup_percent: 0 }), svc('C')])])
+    const { rows } = await db.query(`select service_name, markup_percent from itinerary_services order by service_name`)
+    expect(rows).toEqual([
+      { service_name: 'A', markup_percent: '15.00' }, { service_name: 'B', markup_percent: '0.00' }, { service_name: 'C', markup_percent: null },
+    ])
+    await expect(save([day(1, {}, [svc('D', { markup_percent: 250 })])])).rejects.toThrow(/markup_percent/)
   })
 
   it('a re-save replaces the days and their services — nothing doubles', async () => {

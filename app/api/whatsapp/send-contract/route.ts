@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
     // No price yet = "To be confirmed", never 0.00.
     // The client total from the services (lib/itinerary-client-total), the
     // figure the quote sends use; the header cache can be 0 or stale.
-    const { rows: priceLines } = await tripServices<{ total_cost: number | null; client_price: number | null }>(supabase, itineraryId, 'total_cost, client_price')
+    const { rows: priceLines } = await tripServices<{ total_cost: number | null; client_price: number | null; markup_percent: number | null }>(supabase, itineraryId, 'total_cost, client_price, markup_percent')
     const clientTotal = effectiveItineraryTotal(itinerary, priceLines)
     const totalCost: number | null = edits.totalCost !== undefined
       ? edits.totalCost
