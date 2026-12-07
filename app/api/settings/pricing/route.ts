@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
+import { cleanMarkupByType, markupByTypeError, MARKUP_MAX, type MarkupByType } from '@/lib/pricing/markup'
 
 // ============================================
 // /api/settings/pricing — the company's pricing defaults (migration 456)
 // ============================================
 // Cost calculation mode, default service tier and markup on supplier cost,
 // used for every new quote and itinerary (each can still override them), and
-// whether the public rate leaves flights out (migration 502).
+// whether the public rate leaves flights out (migration 502). Types of
+// service may have a markup of their own (migration 511).
 // Everyone who works reads them; only owners and admins change them.
-
-const MAX_MARKUP = 200 // the Quote Builder's own clamp (calculator.ts)
 
 export async function GET() {
   const auth = await requireAuth()
@@ -19,7 +19,7 @@ export async function GET() {
   const { data, error } = await supabase
     .from('tenants')
     // The quote currency rides along for the Quote Builder's fresh grid.
-    .select('default_cost_mode, default_tier, default_margin_percent, default_quote_currency, public_rate_excludes_flights')
+    .select('default_cost_mode, default_tier, default_margin_percent, markup_by_type, default_quote_currency, public_rate_excludes_flights')
     .eq('id', tenant_id)
     .single()
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
@@ -36,7 +36,7 @@ export async function PATCH(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
   if (!body) return NextResponse.json({ success: false, error: 'Nothing to save' }, { status: 400 })
 
-  const patch: { default_cost_mode?: string; default_tier?: string | null; default_margin_percent?: number | null; public_rate_excludes_flights?: boolean } = {}
+  const patch: { default_cost_mode?: string; default_tier?: string | null; default_margin_percent?: number | null; markup_by_type?: MarkupByType | null; public_rate_excludes_flights?: boolean } = {}
   if ('default_cost_mode' in body) {
     if (body.default_cost_mode !== 'auto' && body.default_cost_mode !== 'manual') {
       return NextResponse.json({ success: false, error: 'Cost calculation is auto or manual' }, { status: 400 })
@@ -52,10 +52,16 @@ export async function PATCH(request: NextRequest) {
   }
   if ('default_margin_percent' in body) {
     const m = body.default_margin_percent
-    if (m !== null && (typeof m !== 'number' || !Number.isFinite(m) || m < 0 || m > MAX_MARKUP)) {
-      return NextResponse.json({ success: false, error: `The markup must be between 0 and ${MAX_MARKUP}%` }, { status: 400 })
+    if (m !== null && (typeof m !== 'number' || !Number.isFinite(m) || m < 0 || m > MARKUP_MAX)) {
+      return NextResponse.json({ success: false, error: `The markup must be between 0 and ${MARKUP_MAX}%` }, { status: 400 })
     }
     patch.default_margin_percent = m === null ? null : Math.round(m * 100) / 100
+  }
+
+  if ('markup_by_type' in body) {
+    const problem = markupByTypeError(body.markup_by_type)
+    if (problem) return NextResponse.json({ success: false, error: problem }, { status: 400 })
+    patch.markup_by_type = cleanMarkupByType(body.markup_by_type)
   }
 
   if ('public_rate_excludes_flights' in body) {
@@ -69,7 +75,7 @@ export async function PATCH(request: NextRequest) {
     .from('tenants')
     .update(patch)
     .eq('id', tenant_id)
-    .select('default_cost_mode, default_tier, default_margin_percent, public_rate_excludes_flights')
+    .select('default_cost_mode, default_tier, default_margin_percent, markup_by_type, public_rate_excludes_flights')
     .single()
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   return NextResponse.json({ success: true, data })

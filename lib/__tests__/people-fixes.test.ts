@@ -78,7 +78,7 @@ describe('partner writes', () => {
 
   it('the calculator applies the partner\'s default margin', () => {
     const calc = src('app/b2b/calculator/[id]/page.tsx')
-    expect(calc).toMatch(/setMarginPercent\(Number\(picked\.default_margin_percent\)\)/)
+    expect(calc).toMatch(/setMarkup\(\{ general: Number\(picked\.default_margin_percent\), byType: null \}\)/)
   })
 })
 
