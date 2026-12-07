@@ -217,9 +217,9 @@ tour manager. Time-poor, margin-sensitive, WhatsApp-native.
 
 | Plan | Monthly | Onboarding | Notes |
 |---|---|---|---|
-| Solo | $89 | $500 one-time | Full product, volume-limited |
-| Studio | $189 | $1,000 one-time | |
-| Agency | $449 | $1,500 one-time | |
+| Solo | $199 | $500 one-time | Full product, volume-limited |
+| Studio | $299 | $1,000 one-time | |
+| Agency | $499 | $1,500 one-time | |
 | Enterprise | contact sales | scoped | |
 
 - **14-day free trial, no card required.** Nothing auto-charges at trial end.
