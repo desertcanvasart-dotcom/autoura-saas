@@ -29,7 +29,7 @@ export default function GettingStartedPage() {
         <p className="mt-3 text-gray-600">
           Forgot your password? Use the <strong>Forgot password</strong> link on the login page to reset it by email.
         </p>
-        <DocScreenshot src="/docs/getting-started/login-page.jpg" alt="Login page with email and password fields and a Forgot password link" />
+        <DocScreenshot src="/docs/getting-started/login-page.webp" alt="Login page with email and password fields and a Forgot password link" />
       </section>
 
       {/* Creating an Account */}
@@ -192,7 +192,7 @@ export default function GettingStartedPage() {
             </tbody>
           </table>
         </div>
-        <DocScreenshot src="/docs/getting-started/user-management.jpg" alt="Team & roles page listing users with their assigned roles" />
+        <DocScreenshot src="/docs/getting-started/user-management.webp" alt="Team & roles page listing users with their assigned roles" />
       </section>
 
       {/* Getting Help */}

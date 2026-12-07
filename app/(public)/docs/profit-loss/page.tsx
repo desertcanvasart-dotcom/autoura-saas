@@ -63,7 +63,7 @@ export default function ProfitLossPage() {
           status and dates &mdash; a trip is in the range when any of its days are; sort by date, profit or margin.
           Profit sorts in your agency&rsquo;s currency, so trips in different currencies compare.
         </p>
-        <DocScreenshot src="/docs/profit-loss/pl-overview.jpg" alt="Profit & Loss overview with eight summary cards, filters, and trip list" />
+        <DocScreenshot src="/docs/profit-loss/pl-overview.webp" alt="Profit & Loss overview with eight summary cards, filters, and trip list" />
       </section>
 
       {/* Per-trip */}
@@ -81,7 +81,7 @@ export default function ProfitLossPage() {
         <p className="mt-3 text-gray-600">
           Below it: spend by category, the trip&rsquo;s expenses and invoices (each in its own currency), and the trip&rsquo;s details.
         </p>
-        <DocScreenshot src="/docs/profit-loss/trip-pl.jpg" alt="Per-trip P&L page with the Revenue − Expenses ± Commission equation, margin badge, and breakdown panels" />
+        <DocScreenshot src="/docs/profit-loss/trip-pl.webp" alt="Per-trip P&L page with the Revenue − Expenses ± Commission equation, margin badge, and breakdown panels" />
       </section>
 
       {/* Currency */}

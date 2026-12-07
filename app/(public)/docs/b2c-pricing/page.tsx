@@ -79,7 +79,7 @@ export default function B2CPricingPage() {
         <p className="text-gray-600 mt-3">
           The <strong>Currency</strong> setting shows the prices in any of 12 currencies. The itinerary and its quote are saved in the currency your rates are in.
         </p>
-        <DocScreenshot src="/docs/b2c-pricing/pricing-grid.jpg" alt="The Quote Builder" />
+        <DocScreenshot src="/docs/b2c-pricing/pricing-grid.webp" alt="The Quote Builder: the live price at the top, the days as tabs, and one day open with its services and costs" />
       </section>
 
       {/* B2C quotes */}
@@ -97,7 +97,7 @@ export default function B2CPricingPage() {
         <p className="text-gray-600 mt-3">
           A quote has <strong>Quote PDF</strong>, <strong>Send Email</strong>, <strong>WhatsApp</strong>, its status, and <strong>Convert to Booking</strong> once accepted. <strong>Edit</strong> changes the base cost and margin; the selling price and price per person are worked out for you. The quote also has a web page the customer can accept: see <Link href="/docs/quote-trip-page" className="text-primary-600 hover:underline">Quote &amp; Trip Page</Link>.
         </p>
-        <DocScreenshot src="/docs/b2c-pricing/b2c-quotes.jpg" alt="The B2C quotes tab of Quotes, with its stats, search, filters and the New Quote button" />
+        <DocScreenshot src="/docs/b2c-pricing/b2c-quotes.webp" alt="The B2C quotes tab of Quotes, with its stats, search, filters and the New Quote button" />
       </section>
 
       {/* Previous / next — from the docs order (pager.tsx) */}

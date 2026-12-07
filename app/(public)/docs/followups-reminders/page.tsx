@@ -55,7 +55,7 @@ export default function FollowupsRemindersPage() {
         <p className="text-gray-600">
           New follow-ups are made from the client, not here. A follow-up is overdue once its day has passed &mdash; there is no status to set. With nothing to show: <em>&ldquo;All Caught Up!&rdquo;</em>
         </p>
-        <DocScreenshot src="/docs/followups-reminders/followups.jpg" alt="Tasks page, Follow-ups tab: the Follow-up Dashboard with Due Today, This Week, Overdue, and All Pending stat cards and the pending list" />
+        <DocScreenshot src="/docs/followups-reminders/followups.webp" alt="Tasks page, Follow-ups tab: the Follow-up Dashboard with Due Today, This Week, Overdue, and All Pending stat cards and the pending list" />
       </section>
 
       {/* Payment Reminders */}
@@ -94,7 +94,7 @@ export default function FollowupsRemindersPage() {
         <Tip>
           <strong>Send Reminder</strong> on the <strong>Unpaid</strong> tab of Invoices opens an email draft in your own mail program; it is not sent or recorded by the app. Payment Reminders are for invoices only &mdash; for anything else, schedule a follow-up on the client.
         </Tip>
-        <DocScreenshot src="/docs/followups-reminders/reminders.jpg" alt="Payment Reminders page with Pending/History tabs, stat tiles, and batch-send selection" />
+        <DocScreenshot src="/docs/followups-reminders/reminders.webp" alt="Payment Reminders page with Pending/History tabs, stat tiles, and batch-send selection" />
       </section>
 
       {/* Previous / next — from the docs order (pager.tsx) */}

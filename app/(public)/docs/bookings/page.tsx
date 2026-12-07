@@ -48,7 +48,7 @@ export default function BookingsPage() {
           <li><strong>Stat cards</strong> &mdash; Total Bookings, Pending Deposit, Confirmed (including paid in full), In Progress and Completed</li>
           <li><strong>Search</strong> by booking number, client name or trip, and the <strong>status filter</strong></li>
         </ul>
-        <DocScreenshot src="/docs/bookings/bookings-list.jpg" alt="The Bookings list with its tabs, stat cards, search and status filter" />
+        <DocScreenshot src="/docs/bookings/bookings-list.webp" alt="The Bookings list with its tabs, stat cards, search and status filter" />
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Statuses</h3>
         <p className="text-gray-600 mb-3">Three follow the payments by themselves:</p>

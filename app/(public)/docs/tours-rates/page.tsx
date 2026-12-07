@@ -45,7 +45,7 @@ export default function ToursRatesPage() {
           <Link href="/docs/tour-programs" className="text-primary-600 hover:underline">Tour Manager</Link>.
           To schedule dated departures on a tour, use <strong>Operate &rarr; Departures</strong>.
         </p>
-        <DocScreenshot src="/docs/tours-rates/tours-list.jpg" alt="Tour Inventory page with tier and category filters and tour cards" />
+        <DocScreenshot src="/docs/tours-rates/tours-list.webp" alt="Tour Inventory page with tier and category filters and tour cards" />
       </section>
 
       {/* Rates */}
@@ -188,7 +188,7 @@ export default function ToursRatesPage() {
           you mean, since each sheet has its own columns. If the counts cannot be loaded, the page says so rather than showing zeros.
           The buttons on some sheets and in the Tour Manager that read <strong>&larr; Rates Hub</strong> open this page.
         </p>
-        <DocScreenshot src="/docs/tours-rates/rates-hub.jpg" alt="Earlier Rates Hub page with stats cards, category tabs, filters, and the rates table (now the Rates overview)" />
+        <DocScreenshot src="/docs/tours-rates/rates-hub.webp" alt="The Rates overview: rates on file, those about to expire, and every rate sheet with its last update" />
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Importing rates from a spreadsheet</h3>
         <p className="text-gray-600">
