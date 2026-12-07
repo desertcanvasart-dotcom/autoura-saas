@@ -46,6 +46,8 @@ beforeAll(async () => {
   await db.exec(mig('455_grid_records_supplier_currency.sql'))
   await db.exec(mig('504_grid_day_included_flags.sql'))
   await db.exec(mig('510_markup_by_type.sql'))
+  await db.exec('create table tenants(id uuid primary key); create table b2c_quotes(id uuid primary key);')
+  await db.exec(mig('512_child_prices.sql'))
   await db.query(`insert into itineraries values ($1, $2)`, [IT, T])
 }, 60_000) // booting PGlite under a full parallel run can exceed the 10 s default
 
@@ -78,6 +80,19 @@ beforeEach(async () => {
 })
 
 describe('save_pricing_grid_days', () => {
+  it('keeps each child\'s cost on the line (512); a line without any has none', async () => {
+    await save([day(1, {}, [
+      svc('Hotel', { child_costs: [{ age: 7, cost: 75 }, { age: null, cost: 150 }], markup_percent: 15 }),
+      svc('Van'), svc('Zoo', { child_costs: null }),
+    ])])
+    const { rows } = await db.query(`select service_name, child_costs, markup_percent::float as markup from itinerary_services order by service_name`)
+    expect(rows).toEqual([
+      { service_name: 'Hotel', child_costs: [{ age: 7, cost: 75 }, { age: null, cost: 150 }], markup: 15 },
+      { service_name: 'Van', child_costs: null, markup: null },
+      { service_name: 'Zoo', child_costs: null, markup: null },
+    ])
+  })
+
   it('stores each day with its type and overrides, and its services, in one call', async () => {
     const rateId = '00000000-0000-0000-0000-0000000000c1'
     const res = await save([

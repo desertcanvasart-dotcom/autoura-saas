@@ -9,6 +9,7 @@ import type {
 } from '../types'
 import { priceAcrossPax } from '@/lib/pricing/pax-range'
 import { markupAdjustment, markupTypeOfSlot, overallMarkup, type MarkupType } from '@/lib/pricing/markup'
+import { childCosts, childParty, type ChildParty } from '@/lib/pricing/child-price'
 import { soldItems, customAmountSold } from './guide-rule'
 import { BASIS_SLOTS, itemCost, itemBasis } from './item-basis'
 import { unitsFor } from '@/lib/pricing/pricing-basis'
@@ -79,6 +80,31 @@ function addSlotCost(slot: SlotValue, config: GridConfig, into: { group: number;
   }
 }
 
+/**
+ * What each child does NOT pay of the adult's cost in one slot. Group costs are
+ * split equally, so only per person items count.
+ */
+function childReductions(slot: SlotValue, config: GridConfig, party: ChildParty): number[] {
+  const { pax, passport } = config
+  const type = markupTypeOfSlot(slot.slotId)
+  const out = party.ages.map(() => 0)
+  const reduce = (adult: number, opts: Parameters<typeof childCosts>[3]) =>
+    childCosts(party, type, adult, opts).forEach((c, i) => { out[i] += adult - c.cost })
+
+  if (slot.customAmount > 0) {
+    if (PP_SLOT_IDS.has(slot.slotId)) reduce(slot.customAmount, { typed: slot.childAmounts })
+    return out
+  }
+  const items = slot.slotId === 'accommodation' ? soldAccommodationItems(slot.selectedItems, pax) : slot.selectedItems
+  for (const item of items) {
+    const perPerson = BASIS_SLOTS.has(slot.slotId)
+      ? itemBasis(slot.slotId, item) === 'per_person'
+      : PP_SLOT_IDS.has(slot.slotId)
+    if (perPerson) reduce(getRate(item, passport), { ticketDiscount: item.childDiscountPercent, typed: item.childAmounts })
+  }
+  return out
+}
+
 export function calculateDay(day: GridDay, config: GridConfig): DayCalc {
   const { pax } = config
   const sum = { group: 0, perPerson: 0 }
@@ -88,7 +114,12 @@ export function calculateDay(day: GridDay, config: GridConfig): DayCalc {
 
   const groupPerPerson = pax > 0 ? groupTotal / pax : 0
   const dailyPerPerson = groupPerPerson + perPersonTotal
-  const dailyTotal = dailyPerPerson * pax
+  // Adults and shared costs as always, less what the children do not pay.
+  const party = childParty(config)
+  const reduction = party
+    ? day.slots.reduce((sum, slot) => sum + childReductions(slot, config, party).reduce((a, b) => a + b, 0), 0)
+    : 0
+  const dailyTotal = dailyPerPerson * pax - reduction
 
   return {
     groupTotal: round2(groupTotal),
@@ -182,6 +213,38 @@ export function calculateGrandTotals(
     ? markupAdjustment(costPerPersonByType(days, config, opts?.throughoutGroupExtraEur ?? 0), safeMargin, config.markupByType)
     : 0
   const sellingPricePerPerson = round2(costPerPerson * marginMultiplier + ownMarkups)
+
+  const party = childParty(config)
+  if (party) {
+    // A child's price is the adult's, less what the child does not pay, at the
+    // same markups. Each person's price is rounded, then added up.
+    const children = party.ages.map((age, i) => {
+      const byType: Partial<Record<MarkupType, number>> = {}
+      let reduction = 0
+      for (const day of days) {
+        for (const slot of day.slots) {
+          const amount = childReductions(slot, config, party)[i]
+          const type = markupTypeOfSlot(slot.slotId)
+          byType[type] = (byType[type] ?? 0) + amount
+          reduction += amount
+        }
+      }
+      const cost = costPerPerson - reduction
+      const price = cost * marginMultiplier + ownMarkups - markupAdjustment(byType, safeMargin, config.markupByType)
+      return { age, cost, price: round2(price) }
+    })
+    const cost = round2(costPerPerson * (pax - children.length) + children.reduce((sum, c) => sum + c.cost, 0))
+    const price = round2(sellingPricePerPerson * (pax - children.length) + children.reduce((sum, c) => sum + c.price, 0))
+    return {
+      costPerPerson: round2(costPerPerson),
+      totalCost: cost,
+      marginAmount: round2(price - cost),
+      sellingPricePerPerson,
+      sellingPriceTotal: price,
+      children: children.map(c => ({ ...c, cost: round2(c.cost) })),
+    }
+  }
+
   const sellingPriceTotal = round2(sellingPricePerPerson * pax)
   const marginAmount = round2(sellingPriceTotal - totalCost)
 

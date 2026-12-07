@@ -12,6 +12,7 @@
 // Reprice restates what the trip COSTS, not what the client was quoted.
 
 import { convertCurrency, type ExchangeRate } from '@/lib/currency'
+import { partyLineTotal, type ChildCost } from '@/lib/pricing/child-price'
 
 // Historical default; the tenant's run currency (C3.4) is passed in where known.
 export const FX_BASE = 'EUR'
@@ -76,6 +77,8 @@ export interface ServiceLineForFx {
   quantity?: number | null
   unit_cost?: number | null
   total_cost?: number | null
+  /** Each child's cost on the line (512); null = everyone at unit_cost. */
+  child_costs?: unknown
 }
 
 export interface FxRepricePatch {
@@ -83,6 +86,8 @@ export interface FxRepricePatch {
   unit_cost: number
   total_cost: number
   exchange_rate_used: number
+  /** Only on a line with child prices, restated with the rest. */
+  child_costs?: ChildCost[]
 }
 
 export interface FxRepriceResult {
@@ -125,6 +130,24 @@ export function computeFxReprice(
       continue
     }
     const quantity = line.quantity ?? 1
+    const children = Array.isArray(line.child_costs) ? (line.child_costs as ChildCost[]) : []
+    if (children.length > 0) {
+      // Children pay their own share of the unit, so the line is not unit × quantity.
+      const oldUnit = Number(line.unit_cost) || 0
+      if (oldUnit <= 0) {
+        skipped.push({ id: line.id, reason: 'has child prices but no unit cost to restate them from' })
+        continue
+      }
+      const restated = children.map(c => ({ ...c, cost: round2((Number(c.cost) || 0) * (unitCost / oldUnit)) }))
+      patches.push({
+        id: line.id,
+        unit_cost: round2(unitCost),
+        total_cost: partyLineTotal(unitCost, quantity, restated),
+        exchange_rate_used: round6(unitCost / original),
+        child_costs: restated,
+      })
+      continue
+    }
     patches.push({
       id: line.id,
       unit_cost: round2(unitCost),

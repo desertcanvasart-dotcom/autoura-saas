@@ -4,6 +4,7 @@
 
 import type { GridDay, GridConfig, SlotValue, SelectedItem } from '../types'
 import { SLOT_DEFINITIONS } from '../types'
+import { typedChildAmounts } from '@/lib/pricing/child-price'
 
 // --- Slot → Service Type ---
 
@@ -129,6 +130,8 @@ export function mapServicesToSlots(
      *  line at, and the rate row it came from. */
     unit_cost?: number | null
     rate_id?: string | null
+    /** Each child's cost on the line (512): only typed amounts are read back. */
+    child_costs?: unknown
   }>,
   pax: number
 ): SlotValue[] {
@@ -179,9 +182,12 @@ export function mapServicesToSlots(
     const rateEur = Number(svc.rate_eur) > 0 ? Number(svc.rate_eur) : unit
     const rateNonEur = Number(svc.rate_non_eur) > 0 ? Number(svc.rate_non_eur) : unit
 
+    const typed = typedChildAmounts(svc.child_costs)
+
     // Check if this was a custom amount
     if (metaSource.includes('custom_amount') || (gridTag && gridTag[2] === 'custom')) {
       slot.customAmount = Number(svc.rate_eur) > 0 ? Number(svc.rate_eur) : unit
+      if (typed) slot.childAmounts = typed
       continue
     }
 
@@ -197,6 +203,7 @@ export function mapServicesToSlots(
       name: svc.service_name,
       rateEur,
       rateNonEur,
+      ...(typed ? { childAmounts: typed } : {}),
     })
   }
 
