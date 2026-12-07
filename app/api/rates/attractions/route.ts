@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { rateCurrencyWriteField } from '@/lib/rates/rate-currency'
+import { officialUrlWriteField } from '@/lib/rates/official-url'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { validateRatePayload } from '@/lib/rate-validation'
@@ -98,6 +99,7 @@ export async function GET(request: NextRequest) {
       // the WRITE side of this route but not this hand-built read shape, so
       // an EGP row rendered as EUR and the edit form reopened on the default.
       rate_currency: item.rate_currency ?? null,
+      official_url: item.official_url ?? null,
       created_at: item.created_at,
       updated_at: item.updated_at
     })) || []
@@ -167,6 +169,9 @@ export async function POST(request: NextRequest) {
       supplier_id
     } = body
     
+    const official = officialUrlWriteField(body)
+    if (!official.ok) return NextResponse.json({ success: false, error: official.error }, { status: 400 })
+
     // Validate required fields
     if (!attraction_name || !city) {
       return NextResponse.json({ 
@@ -184,6 +189,7 @@ export async function POST(request: NextRequest) {
         // so a NULL tenant_id was rejected by RLS on every manual add.
         tenant_id,
         ...rateCurrencyWriteField(body),
+        ...official.fields,
         service_code: service_code || `ENT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
         attraction_name,
         city,
