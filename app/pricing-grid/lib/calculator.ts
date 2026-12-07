@@ -8,7 +8,7 @@ import type {
   DayCalc, GridTotals, PaxRangeResult, SLOT_DEFINITIONS,
 } from '../types'
 import { priceAcrossPax } from '@/lib/pricing/pax-range'
-import { markupAdjustment, markupTypeOfSlot, type MarkupType } from '@/lib/pricing/markup'
+import { markupAdjustment, markupTypeOfSlot, overallMarkup, type MarkupType } from '@/lib/pricing/markup'
 import { soldItems, customAmountSold } from './guide-rule'
 import { BASIS_SLOTS, itemCost, itemBasis } from './item-basis'
 import { unitsFor } from '@/lib/pricing/pricing-basis'
@@ -208,6 +208,12 @@ export function calculateGrandTotals(
 // vehicle tier (Sedan→Minivan→Van→Minibus→Bus) is re-selected by group size.
 // This mirrors auto-pricing-service's per-pax loop exactly; here the inputs are
 // grid slots instead of derived day services. "One engine, two shapes."
+
+/** The markup to show: the quote's one percentage, or the overall one when types have their own. */
+export function shownMarkup(totals: GridTotals, config: Pick<GridConfig, 'marginPercent' | 'markupByType'>): number {
+  if (!config.markupByType) return config.marginPercent
+  return Math.round(overallMarkup(totals.totalCost, totals.sellingPriceTotal, config.marginPercent) * 10) / 10
+}
 
 const MARGIN_CAP = 200
 

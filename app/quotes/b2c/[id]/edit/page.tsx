@@ -4,7 +4,8 @@ import { use, useState, useEffect } from 'react'
 import { createClient } from '@/app/supabase'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { priceB2cQuote } from '@/lib/quotes/b2c-quote-price'
+import { b2cPriceInputsChanged, priceB2cQuote } from '@/lib/quotes/b2c-quote-price'
+import { MARGIN_MAX } from '@/lib/pricing-guards'
 import { VocabSelect } from '@/components/vocabulary'
 import {
   ArrowLeft, Save, Loader2, AlertCircle
@@ -20,6 +21,7 @@ interface B2CQuote {
   margin_percent: number
   selling_price: number
   price_per_person: number
+  season_premium: number | null
   status: string
   valid_until: string | null
   internal_notes: string | null
@@ -69,13 +71,20 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
   }, [params.id])
 
   useEffect(() => {
+    // Nothing the price is worked out from has changed: it stays as saved.
+    if (quote && !b2cPriceInputsChanged(quote, { total_cost: totalCost, margin_percent: marginPercent, num_travelers: numTravelers, currency })) {
+      setSellingPrice(Number(quote.selling_price))
+      setPricePerPerson(Number(quote.price_per_person))
+      setSeasonPremium(Number(quote.season_premium ?? 0))
+      return
+    }
     // The server's own calculation (lib/quotes/b2c-quote-price): the preview
     // shows the price that is saved, in the currency's units.
     const price = priceB2cQuote({ totalCost, marginPercent, travelers: numTravelers, currency, seasonPercent })
     setSellingPrice(price.selling_price)
     setPricePerPerson(price.price_per_person)
     setSeasonPremium(price.season_premium)
-  }, [totalCost, marginPercent, numTravelers, currency, seasonPercent])
+  }, [quote, totalCost, marginPercent, numTravelers, currency, seasonPercent])
 
   const fetchQuote = async () => {
     try {
@@ -296,9 +305,9 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
                 </label>
                 <input
                   type="number"
-                  step="0.1"
+                  step="0.01"
                   min="0"
-                  max="100"
+                  max={MARGIN_MAX}
                   value={marginPercent}
                   onChange={(e) => setMarginPercent(parseFloat(e.target.value) || 0)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"

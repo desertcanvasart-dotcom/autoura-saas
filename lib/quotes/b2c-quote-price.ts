@@ -51,6 +51,26 @@ export function priceB2cQuote(input: {
   return withSeasonPremium(cost * (1 + margin / 100), input.seasonPercent, input.travelers, currency)
 }
 
+export interface B2cPriceInputs {
+  total_cost?: unknown
+  margin_percent?: unknown
+  num_travelers?: unknown
+  currency?: string | null
+}
+
+/**
+ * Whether an edit changes what the price is worked out from. The editor sends
+ * all four with every save, and the stored markup is rounded to two decimals:
+ * repricing from it for a change of notes could move the price by cents.
+ */
+export function b2cPriceInputsChanged(current: B2cPriceInputs, next: B2cPriceInputs): boolean {
+  const moved = (a: unknown, b: unknown) => b !== undefined && Number(a ?? NaN) !== Number(b ?? NaN)
+  return moved(current.total_cost, next.total_cost)
+    || moved(current.margin_percent, next.margin_percent)
+    || moved(current.num_travelers, next.num_travelers)
+    || (next.currency !== undefined && (next.currency || 'EUR') !== (current.currency || 'EUR'))
+}
+
 /** Why a base cost / margin pair cannot be priced, or null. */
 export function b2cPriceInputError(totalCost: unknown, marginPercent: unknown): string | null {
   const cost = Number(totalCost)

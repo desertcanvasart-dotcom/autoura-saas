@@ -2,7 +2,7 @@
 
 import { Save, ExternalLink, Loader2, AlertTriangle } from 'lucide-react'
 import type { GridTotals, GridConfig } from '../types'
-import { convertAmount } from '../lib/calculator'
+import { convertAmount, shownMarkup } from '../lib/calculator'
 import { getCurrencySymbol } from '@/lib/currency'
 
 interface GridSummaryProps {
@@ -24,7 +24,7 @@ interface GridSummaryProps {
 }
 
 export default function GridSummary({ totals, config, dayCount, unpricedGuideBedDays = [], onSave, isSaving, savedItineraryId, savedItineraryCode, savedQuoteId, savedQuoteNumber, saveMessage, savedSellingTotal = null }: GridSummaryProps) {
-  const { pax, marginPercent, currency } = config
+  const { pax, currency } = config
   const sym = getCurrencySymbol(currency)
   const fmt = (n: number) => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const cv = (n: number) => convertAmount(n, config.exchangeRate)
@@ -78,7 +78,7 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
           <SummaryCell label="Cost / person" value={cv(totals.costPerPerson)} symbol={sym} />
           <SummaryCell label="Total cost" value={cv(totals.totalCost)} symbol={sym} />
           <SummaryCell
-            label={`Markup (${marginPercent}%)`}
+            label={`Markup (${shownMarkup(totals, config)}%)`}
             value={cv(totals.marginAmount)}
             symbol={sym}
             color={totals.marginAmount > 0 ? 'text-amber-600' : 'text-red-500'}

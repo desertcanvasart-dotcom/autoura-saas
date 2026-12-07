@@ -1,7 +1,7 @@
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server';
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
-import { priceB2cQuote, b2cPriceInputError } from '@/lib/quotes/b2c-quote-price';
+import { priceB2cQuote, b2cPriceInputError, b2cPriceInputsChanged } from '@/lib/quotes/b2c-quote-price';
 import { createAuthenticatedClient, createAdminClient, requireAuth } from '@/lib/supabase-server';
 import { isQuoteStatus, quoteStatusError } from '@/lib/quotes/quote-status'
 
@@ -144,7 +144,8 @@ export async function PUT(
 
     // The selling price and price per person are worked out here from the
     // base cost, margin, travellers and currency — never taken from the body
-    // (lib/quotes/b2c-quote-price). Any of the four changing reprices.
+    // (lib/quotes/b2c-quote-price). Any of the four changing
+    // reprices; the same values sent again leave the price as it is.
     if (total_cost !== undefined || margin_percent !== undefined || num_travelers !== undefined || currency !== undefined) {
       const { data: currentQuote } = await supabase
         .from('b2c_quotes')
@@ -155,34 +156,36 @@ export async function PUT(
       if (!currentQuote) {
         return NextResponse.json({ success: false, error: 'Quote not found' }, { status: 404 });
       }
-      const cost = total_cost !== undefined ? total_cost : currentQuote.total_cost;
-      const margin = margin_percent !== undefined ? margin_percent : currentQuote.margin_percent;
-      const inputError = b2cPriceInputError(cost, margin);
-      if (inputError) {
-        return NextResponse.json({ success: false, error: inputError }, { status: 400 });
+      if (b2cPriceInputsChanged(currentQuote, { total_cost, margin_percent, num_travelers, currency })) {
+        const cost = total_cost !== undefined ? total_cost : currentQuote.total_cost;
+        const margin = margin_percent !== undefined ? margin_percent : currentQuote.margin_percent;
+        const inputError = b2cPriceInputError(cost, margin);
+        if (inputError) {
+          return NextResponse.json({ success: false, error: inputError }, { status: 400 });
+        }
+        // The departure's seasonal premium, from the trip's start date now —
+        // an edit reprices it like the rest of the price.
+        let departure: string | null = null;
+        if (currentQuote.itinerary_id) {
+          const { data: trip } = await supabase
+            .from('itineraries')
+            .select('start_date')
+            .eq('id', currentQuote.itinerary_id)
+            .eq('tenant_id', authResult.tenant_id)
+            .maybeSingle();
+          departure = trip?.start_date ?? null;
+        }
+        const season = await quoteSeasonFor(authResult.tenant_id, departure);
+        Object.assign(updateData, priceB2cQuote({
+          totalCost: cost,
+          marginPercent: margin,
+          travelers: num_travelers !== undefined ? num_travelers : currentQuote.num_travelers,
+          currency: currency !== undefined ? currency : currentQuote.currency,
+          seasonPercent: season.season_percent,
+        }), { season_name: season.season_name, season_percent: season.season_percent });
+        if (total_cost !== undefined) updateData.total_cost = Number(total_cost);
+        if (margin_percent !== undefined) updateData.margin_percent = Number(margin_percent);
       }
-      // The departure's seasonal premium, from the trip's start date now —
-      // an edit reprices it like the rest of the price.
-      let departure: string | null = null;
-      if (currentQuote.itinerary_id) {
-        const { data: trip } = await supabase
-          .from('itineraries')
-          .select('start_date')
-          .eq('id', currentQuote.itinerary_id)
-          .eq('tenant_id', authResult.tenant_id)
-          .maybeSingle();
-        departure = trip?.start_date ?? null;
-      }
-      const season = await quoteSeasonFor(authResult.tenant_id, departure);
-      Object.assign(updateData, priceB2cQuote({
-        totalCost: cost,
-        marginPercent: margin,
-        travelers: num_travelers !== undefined ? num_travelers : currentQuote.num_travelers,
-        currency: currency !== undefined ? currency : currentQuote.currency,
-        seasonPercent: season.season_percent,
-      }), { season_name: season.season_name, season_percent: season.season_percent });
-      if (total_cost !== undefined) updateData.total_cost = Number(total_cost);
-      if (margin_percent !== undefined) updateData.margin_percent = Number(margin_percent);
     }
 
     if (cost_breakdown !== undefined) updateData.cost_breakdown = cost_breakdown;
