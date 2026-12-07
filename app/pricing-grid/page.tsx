@@ -34,6 +34,8 @@ import { useAuth } from '@/app/contexts/AuthContext'
 import { draftDecision, gridPath, type ServerTrip } from './lib/device-draft'
 import type { ExchangeRate } from '@/lib/currency'
 import { displayRate } from './lib/display-rate'
+import { DEFAULT_MARGINS, applyLateDefaults, freshConfig, isUntouched, readCompanyDefaults, type CompanyDefaults } from './lib/starting-config'
+import { resolveItineraryMargin } from '@/lib/itinerary-client-total'
 import { takeConversation } from '@/lib/grid-handoff'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { readbackDays, readbackText } from './lib/readback'
@@ -87,7 +89,7 @@ const DEFAULT_CONFIG: GridConfig = {
   withGuide: true,
   guideMode: 'spot',
   currency: 'EUR',
-  marginPercent: 25,
+  marginPercent: DEFAULT_MARGINS.b2c,
   exchangeRate: null,
   startDate: todayLocal(),
   clientName: '',
@@ -184,36 +186,29 @@ function PricingGridContent() {
   }, [])
 
   // The company's pricing defaults (Settings › Pricing defaults and
-  // Currencies, migration 456) start a fresh grid: tier, markup, currency.
-  const hasLoadedPrefs = useRef(false)
+  // Currencies, migration 456) start every fresh quote: tier, markup, currency
+  // (lib/starting-config). Kept for the whole visit. A quote started before
+  // they arrive takes them when they do.
+  const [companyDefaults, setCompanyDefaults] = useState<CompanyDefaults | null>(null)
+  const companyDefaultsRef = useRef<CompanyDefaults | null>(null)
+  const takesLateDefaults = useRef(isUntouched(config, days.length))
+  const startFresh = (known: (prev: GridConfig) => Partial<GridConfig> = () => ({})) => {
+    const company = companyDefaultsRef.current
+    takesLateDefaults.current = company === null
+    setConfig(prev => freshConfig(DEFAULT_CONFIG, company, known(prev)))
+  }
   useEffect(() => {
-    if (hasLoadedPrefs.current) return
-    hasLoadedPrefs.current = true
-    // Only apply preferences if config is at defaults (no localStorage override)
-    const isDefault = config.tier === DEFAULT_CONFIG.tier &&
-      config.marginPercent === DEFAULT_CONFIG.marginPercent &&
-      config.currency === DEFAULT_CONFIG.currency
-    if (!isDefault) return
-
-    const loadPrefs = async () => {
-      try {
-        const res = await fetch('/api/settings/pricing')
-        const data = await res.json()
-        if (data.success && data.data) {
-          const prefs = data.data
-          setConfig(prev => ({
-            ...prev,
-            tier: prefs.default_tier || prev.tier,
-            marginPercent: prefs.default_margin_percent ?? prev.marginPercent,
-            currency: prefs.default_quote_currency || prev.currency,
-          }))
-        }
-      } catch (err) {
-        console.error('Failed to load the pricing defaults:', err)
-      }
-    }
-    loadPrefs()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    fetch('/api/settings/pricing')
+      .then(res => res.json())
+      .then(json => {
+        if (!json?.success || !json.data) return
+        const company = readCompanyDefaults(json.data)
+        companyDefaultsRef.current = company
+        setCompanyDefaults(company)
+        if (takesLateDefaults.current) setConfig(prev => applyLateDefaults(prev, DEFAULT_CONFIG, company))
+        takesLateDefaults.current = false
+      })
+      .catch(err => console.error('Failed to load the pricing defaults:', err))
   }, [])
 
   // Fetch rates. A tier or date change starts a new request while an older
@@ -377,8 +372,7 @@ function PricingGridContent() {
       const json = await res.json().catch(() => ({}))
       if (!res.ok || !json?.success) throw new Error(json?.error || 'Could not read the request')
       const start = json.data as QuoteStart
-      setConfig(prev => ({
-        ...DEFAULT_CONFIG,
+      startFresh(prev => ({
         currency: prev.currency,
         exchangeRate: prev.exchangeRate,
         clientId: start.clientId,
@@ -429,8 +423,7 @@ function PricingGridContent() {
       setSavedQuoteId(null)
       setSavedQuoteNumber(null)
       clearStorage()
-      setConfig(prev => ({
-        ...DEFAULT_CONFIG,
+      startFresh(prev => ({
         currency: prev.currency,
         exchangeRate: prev.exchangeRate,
         ...(typeParam === 'b2b' || typeParam === 'b2c' ? { clientType: typeParam } : {}),
@@ -476,16 +469,16 @@ function PricingGridContent() {
     const clientNameParam = searchParams?.get('clientName')
     const clientIdParam = searchParams?.get('clientId')
     const sourceParam = searchParams?.get('source')
-    setConfig(prev => ({
-      ...prev,
+    // A fresh quote: the last one's markup, partner and travellers are not this client's.
+    startFresh(prev => ({
+      currency: prev.currency,
+      exchangeRate: prev.exchangeRate,
       clientEmail: emailParam || '',
       clientPhone: phoneParam || '',
       clientName: clientNameParam || '',
       // The CRM client the inbox already knows this person as.
       clientId: clientIdParam || null,
       clientSource: sourceParam === 'email' || sourceParam === 'whatsapp' ? sourceParam : null,
-      itineraryId: null,
-      itineraryCode: null,
     }))
 
     // Clear localStorage so reload doesn't bring back old data
@@ -779,7 +772,7 @@ function PricingGridContent() {
   const handleClearAll = () => {
     setDays([])
     setBlockNotes({})
-    setConfig(DEFAULT_CONFIG)
+    startFresh()
     clearStorage()
     setSaveMessage(null)
   }
@@ -1014,6 +1007,7 @@ function PricingGridContent() {
       if (itn.start_date) prevStartRef.current = itn.start_date
 
       // Update config from itinerary
+      takesLateDefaults.current = false
       setConfig(prev => ({
         ...prev,
         clientName: itn.client_name || '',
@@ -1037,7 +1031,8 @@ function PricingGridContent() {
         // The trip's own pricing settings, so a re-save prices it as it was
         // priced — reopening reset the margin, passport and nationality to
         // whatever the last trip had.
-        ...(itn.margin_percent != null ? { marginPercent: Number(itn.margin_percent) } : {}),
+        // None recorded: the markup the rest of the app prices it at.
+        marginPercent: resolveItineraryMargin(itn.margin_percent),
         ...(itn.is_euro_passport != null ? { passport: itn.is_euro_passport ? 'eu' as const : 'non_eu' as const } : {}),
         ...(itn.nationality ? { nationality: itn.nationality } : {}),
         itineraryId: itn.id,
@@ -1150,7 +1145,7 @@ function PricingGridContent() {
         setSaveMessage(null)
         setSavedQuoteId(null)
         setSavedQuoteNumber(null)
-        setConfig(prev => ({ ...DEFAULT_CONFIG, currency: prev.currency, exchangeRate: prev.exchangeRate, ownerId: user.id }))
+        startFresh(prev => ({ currency: prev.currency, exchangeRate: prev.exchangeRate, ownerId: user.id }))
         window.history.replaceState(window.history.state, '', gridPath(null))
         return
       }
@@ -1367,7 +1362,7 @@ function PricingGridContent() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-8 bg-gray-50 min-h-screen">
       {/* Sticky Header */}
       <div className="sticky top-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-2 bg-gray-50">
-        <GridHeader config={config} onChange={changeConfig} totals={totals} guideLanguages={guideLanguageList} />
+        <GridHeader config={config} onChange={changeConfig} totals={totals} guideLanguages={guideLanguageList} companyDefaults={companyDefaults} />
       </div>
 
       {/* Client Info */}
