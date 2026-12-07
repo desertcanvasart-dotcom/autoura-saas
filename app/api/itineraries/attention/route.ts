@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
         supabase.from('itinerary_days').select('id, itinerary_id, day_number, date, accommodation_type, is_cruise_day').in('itinerary_id', c).order('id').range(a, b)),
       readAll<AttentionService & { itinerary_id: string | null; itinerary_day_id: string | null; rate_table: string | null; rate_id: string | null }>(ids, (c, a, b) =>
         supabase.from('itinerary_services')
-          .select('itinerary_id, itinerary_day_id, service_type, service_name, description, supplier_name, total_cost, client_price, rate_table, rate_id')
+          .select('itinerary_id, itinerary_day_id, service_type, service_name, description, supplier_name, total_cost, client_price, markup_percent, rate_table, rate_id')
           .in('itinerary_id', c).order('id').range(a, b)),
       // Assignments that fail to load call nothing missing (null), as on the page.
       readAll<CoverageAssignment & { itinerary_id: string }>(ids, (c, a, b) =>

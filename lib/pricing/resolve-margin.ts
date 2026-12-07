@@ -12,6 +12,8 @@
 // ORDER (migration 279):
 //   explicit  the value on the request or the quote record — an operator who
 //             typed a number always wins
+//   partner   b2b_partners.default_margin_percent — what was agreed with them;
+//             a partner with none pays the company rate
 //   user      user_preferences.default_margin_percent
 //   tenant    tenants.default_margin_percent — the house rate
 //   constant  DEFAULT_MARGIN_PERCENT, the platform floor
@@ -29,7 +31,7 @@
 
 import { DEFAULT_MARGIN_PERCENT } from '@/lib/ai/parsing-utils'
 
-export type MarginSource = 'explicit' | 'user' | 'tenant' | 'constant'
+export type MarginSource = 'explicit' | 'partner' | 'user' | 'tenant' | 'constant'
 
 export interface MarginResolution {
   marginPercent: number
@@ -40,6 +42,8 @@ export interface MarginResolution {
 export interface MarginInputs {
   /** From the request body or the quote record. */
   explicit?: number | string | null
+  /** b2b_partners.default_margin_percent, when quoting a partner */
+  partnerDefault?: number | string | null
   /** user_preferences.default_margin_percent */
   userDefault?: number | string | null
   /** tenants.default_margin_percent */
@@ -59,6 +63,9 @@ function usable(v: number | string | null | undefined): number | null {
 export function resolveMarginPercent(inputs: MarginInputs): MarginResolution {
   const explicit = usable(inputs.explicit)
   if (explicit !== null) return { marginPercent: explicit, source: 'explicit' }
+
+  const partner = usable(inputs.partnerDefault)
+  if (partner !== null) return { marginPercent: partner, source: 'partner' }
 
   const user = usable(inputs.userDefault)
   if (user !== null) return { marginPercent: user, source: 'user' }
