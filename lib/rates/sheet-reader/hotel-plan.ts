@@ -29,6 +29,10 @@ export interface HotelLine extends Omit<SheetLine, 'ship' | 'cabin' | 'nights'> 
 export interface HotelPeriod extends SheetPeriod {
   /** The last day printed is the day of departure, not a night. */
   departs: boolean
+  /** The number of days printed for the season; null = not printed. */
+  daysPrinted: number | null
+  /** The person says the dates are right although the number differs. */
+  datesConfirmed: boolean
 }
 
 export interface HotelSheet extends Omit<CruiseSheet, 'periods' | 'lines' | 'sailings'> {
@@ -76,6 +80,15 @@ type Dates = { from: string; to: string }
 /** Days from the first to the last, both counted; 0 when they are not dates. */
 export const daysIn = (r: Dates) =>
   isRealIsoDate(r.from) && isRealIsoDate(r.to) && r.to >= r.from ? Math.round((Date.parse(r.to) - Date.parse(r.from)) / 86_400_000) + 1 : 0
+
+/** A printed number of days that the dates, as printed, do not add up to:
+ *  usually a date range read into the wrong season. Counted with or without
+ *  the last day of each range. */
+export function wrongDays(p: Pick<HotelPeriod, 'ranges' | 'daysPrinted'>): string | null {
+  const counted = p.ranges.reduce((n, r) => n + daysIn(r), 0)
+  if (!p.daysPrinted || !counted || p.daysPrinted === counted || p.daysPrinted === counted - p.ranges.length) return null
+  return `The sheet says ${p.daysPrinted} days, and these dates are ${counted}.`
+}
 
 /** The periods by their nights: without the day of departure. */
 export const nightPeriods = (periods: HotelPeriod[]): HotelPeriod[] =>
@@ -149,6 +162,12 @@ export function planHotels(args: {
     if (!room || (!link.isNew && !rate)) continue
     const offers = datedOffers(periods, room.lines.map(i => sheet.lines[i]), l => l.nights, answers, 'hotel')
     if (!offers.length) continue
+    const priced = new Set(room.lines.flatMap(i => sheet.lines[i].prices.map(p => p.period)))
+    sheet.periods.forEach((p, i) => {
+      const wrong = priced.has(p.id) && !p.datesConfirmed && wrongDays(p)
+      if (!wrong) return
+      for (const o of offers) if (periods[i].ranges.some(r => r.from === o.from && r.to === o.to)) o.problems.push(`${wrong} Correct them under Dates, or confirm them there.`)
+    })
 
     const currency = rate?.rate_currency || args.companyCurrency
     const sameRate = hotelsOn(sheet).filter(h => rate && !links[h]?.isNew && links[h]?.rateId === rate.id)
