@@ -37,6 +37,7 @@ describe('every AI route sits under the ceiling', () => {
     'app/api/ai/parse-file/route.ts',
     'app/api/ai/parse-whatsapp/route.ts',
     'app/api/ai/parse-supplier-invoice/route.ts',
+    'app/api/ai/parse-rate-sheet/route.ts',
     'app/api/ai/suggest-reply/route.ts',
     'app/api/ai/suggest-email-reply/route.ts',
     'app/api/email/polish/route.ts',
