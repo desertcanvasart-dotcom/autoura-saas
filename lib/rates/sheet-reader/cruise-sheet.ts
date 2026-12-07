@@ -190,6 +190,8 @@ export function nightlyPrice(
   } else {
     const extra = round2(sgl / div - ppd)
     if (extra < 0) out.problems.push('The single price is lower than the price per person sharing. Is it an extra, not a full price?')
+    // A price for three read as the price for one (two merged table cells).
+    else if (basis.unit === 'per_cabin' && sgl > dbl) out.problems.push(`The single price is higher than the price of the whole ${w.unit} for two. If it is the price for three people, move it to Triple and enter what one person pays.`)
     else {
       out.single = extra
       out.sums.push(`Single extra: ${price.single}${overNights} − ${show(ppd)} = ${extra}`)
