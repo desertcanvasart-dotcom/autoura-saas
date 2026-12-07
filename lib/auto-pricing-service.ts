@@ -75,6 +75,7 @@ import { chooseEntranceFee, ambiguousFeeMessage } from '@/lib/pricing/entrance-f
 // The shared multi-pax rate-sheet primitive — the ONE engine both the pricing
 // grid and this service feed. See lib/pricing/pax-range.ts and STEP 10 below.
 import { markupAdjustment, type MarkupByType, type MarkupType } from '@/lib/pricing/markup'
+import { houseMarkup } from '@/lib/pricing/house-markup'
 import { priceAcrossPax } from '@/lib/pricing/pax-range'
 import { ANY_ZONE, isNonDefaultZone, zoneLabel, type CityZone } from '@/lib/rates/city-zones'
 import { chooseCardForSights, chooseNamedCard, pickupZoneFor } from '@/lib/pricing/transport-zone'
@@ -5577,7 +5578,8 @@ export async function calculateMultiTierPricing(
 
 /**
  * The tour card's "starting from" figure. Prices every tenant tier for two
- * travellers on a non-EU passport (the card basis, sibling #461) and picks one
+ * travellers on a non-EU passport (the card basis, sibling #461), at the
+ * company's own markup as a new quote would be (2026-12-07), and picks one
  * by pickStartingPrice: the cheapest COMPLETE tier, or — when none is complete
  * — the tier missing the fewest services, marked incomplete with that count.
  * Returns the figure in the tenant's run currency, or null when nothing priced.
@@ -5587,8 +5589,11 @@ export async function getTemplateStartingPrice(
   tenantId: string,
   isEurPassport: boolean = false,
 ): Promise<{ minPrice: number; tier: ServiceTier; complete: boolean; gaps: number; currency: string } | null> {
-  const tiers: ServiceTier[] = await tenantTierLadder(tenantId)
-  const results = await calculateMultiTierPricing(templateId, tenantId, tiers, 2, isEurPassport)
+  const [tiers, markup]: [ServiceTier[], Awaited<ReturnType<typeof houseMarkup>>] = await Promise.all([
+    tenantTierLadder(tenantId),
+    houseMarkup(getSupabaseAdmin(), tenantId),
+  ])
+  const results = await calculateMultiTierPricing(templateId, tenantId, tiers, 2, isEurPassport, markup)
 
   let currency = 'EUR'
   const tierPrices: TierPrice[] = []
