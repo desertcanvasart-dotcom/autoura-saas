@@ -42,7 +42,7 @@ export default function ClientsPage() {
           <strong>VIP Clients</strong>, <strong>New (This Month)</strong> and <strong>Leads</strong>. Below them each
           client shows its name and code, contact, type and stage, lead source, number of bookings and revenue.
         </p>
-        <DocScreenshot src="/docs/clients/client-list.jpg" alt="Client list with stats cards, search, filters, and columns for client, contact, type and status, lead source, bookings, and revenue" />
+        <DocScreenshot src="/docs/clients/client-list.webp" alt="Client list with stats cards, search, filters, and columns for client, contact, type and status, lead source, bookings, and revenue" />
         <ul className="list-disc list-inside space-y-2 text-gray-700 mt-4">
           <li><strong>Search</strong> matches name, email, phone or client code.</li>
           <li><strong>Filters</strong> narrow by stage, client type, lead source, VIP, or the date the client was added. <strong>Clear</strong> resets them.</li>
@@ -77,7 +77,7 @@ export default function ClientsPage() {
           yet. If it is missing when you save, the form goes back to step 1 and says so. An email that is not an
           email address is refused.
         </p>
-        <DocScreenshot src="/docs/clients/new-client-wizard.jpg" alt="New Client wizard on the Basic Info step, showing First Name, Last Name, nationality, and passport type fields" />
+        <DocScreenshot src="/docs/clients/new-client-wizard.webp" alt="New Client wizard on the Basic Info step, showing First Name, Last Name, nationality, and passport type fields" />
         <Tip>
           From a WhatsApp chat, <strong>Create</strong> in the conversation header opens this form with the phone filled
           in and WhatsApp as the lead source, and links the chat to the new client when you save.

@@ -82,7 +82,7 @@ export default function ResourcesDocumentsPage() {
         <p className="text-gray-600 mb-3">
           A document moves Draft &rarr; Sent &rarr; Confirmed &rarr; Completed; <strong>Cancelled</strong> is set from its edit page.
         </p>
-        <DocScreenshot src="/docs/resources-documents/documents.jpg" alt="Documents hub with Customer Documents and Supplier Documents link cards" />
+        <DocScreenshot src="/docs/resources-documents/documents.webp" alt="Documents page with links to customer contracts and to each kind of supplier document" />
       </section>
 
       {/* Sending */}

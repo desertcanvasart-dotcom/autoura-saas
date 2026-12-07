@@ -69,7 +69,7 @@ export default function ItineraryCreationPage() {
         <p className="text-gray-600 mt-3">
           The AI fills in the days and their cities, the travellers, start date, nationality, tour name and client name. It reads WhatsApp messages, emails, day-by-day plans, PDFs and photos, and the common travel shorthand.
         </p>
-        <DocScreenshot src="/docs/itinerary-creation/parser-review.jpg" alt="The Quote Builder with its settings header and the Paste Text, Upload and Load / Build inputs" />
+        <DocScreenshot src="/docs/itinerary-creation/parser-review.webp" alt="The Quote Builder with its settings header and the Paste Text, Upload and Load / Build inputs" />
       </section>
 
       {/* Slots */}

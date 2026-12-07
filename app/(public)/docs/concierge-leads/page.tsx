@@ -60,7 +60,7 @@ export default function ConciergeLeadsPage() {
         <p className="text-gray-600 mt-3">
           The page shows the 200 most recent briefs. The counts reflect the list as it was loaded &mdash; refresh the page to see briefs that arrived since.
         </p>
-        <DocScreenshot src="/docs/concierge-leads/briefs-list.jpg" alt="Concierge Leads page with the Needs Review / In Progress / Responded / Archived / All tabs and their counts, and a list of brief cards" />
+        <DocScreenshot src="/docs/concierge-leads/briefs-list.webp" alt="The Leads page with all sources shown: source and stage filters, and concierge briefs that need a review" />
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">When a Lead Arrives</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
