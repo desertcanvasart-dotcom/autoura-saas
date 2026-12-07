@@ -131,7 +131,7 @@ export default function ItinerariesPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Sharing with the Client</h2>
         <p className="text-gray-600 mb-3">
-          A share link opens a page for the client, under your brand, showing the trip day by day and the total for the travellers &mdash; never your costs. It always shows the latest version. A draft or unpriced itinerary cannot be shared.
+          A share link opens a page for the client, under your brand, showing the trip day by day and the total for the travellers &mdash; never your costs. It always shows the latest version. A trip with no total price cannot be shared. If some services have no price, the app names them and asks before sharing.
         </p>
         <p className="text-gray-600 mb-3">
           The client&apos;s page also has live updates during the trip, their guide&apos;s and driver&apos;s contacts, a trip chat, and <strong>Report a problem</strong>. When they open it, the Dashboard shows it under <strong>Clients reading their proposal</strong>.

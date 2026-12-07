@@ -271,10 +271,6 @@ export default function BillingPlansPage() {
                         <Check className="w-3 h-3 text-primary-500 flex-shrink-0" />
                         <span className="font-medium">{formatLimit(tier.limits.b2bPartners)}</span> B2B partners
                       </li>
-                      <li className="flex items-center gap-1.5 text-xs text-gray-700">
-                        <Check className="w-3 h-3 text-primary-500 flex-shrink-0" />
-                        <span className="font-medium">{formatLimit(tier.limits.brands)}</span> brand{tier.limits.brands === 1 ? '' : 's'}
-                      </li>
                     </ul>
                   </div>
 

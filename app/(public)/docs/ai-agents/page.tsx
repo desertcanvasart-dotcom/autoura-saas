@@ -28,14 +28,14 @@ export default function AiAgentsPage() {
         <li><strong>Webhooks</strong> &mdash; Autoura tells your system the moment something happens: a new lead, a quote, a booking, a payment, a message in or out, a supplier&apos;s answer.</li>
       </ul>
       <p className="text-gray-600 mb-8">
-        Both are in <strong>Settings &rsaquo; Messaging</strong>, for admins. AI agents are switched on for each company by the Autoura team; ask us if the page says they are not on yet.
+        For admins: <strong>AI agents</strong> is in <strong>Settings &rsaquo; Team &amp; My Company</strong>, and <strong>Webhooks</strong> in <strong>Settings &rsaquo; Messaging &amp; integrations</strong>. AI agents are switched on for each company by the Autoura team; ask us if the page says they are not on yet.
       </p>
 
       {/* Adding an agent */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Adding an Agent</h2>
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
-          <li>Open <strong>Settings &rsaquo; Messaging &rsaquo; AI agents</strong> and click <strong>Add agent</strong>.</li>
+          <li>Open <strong>Settings &rsaquo; Team &amp; My Company &rsaquo; AI agents</strong> and click <strong>Add agent</strong>.</li>
           <li>Give it a <strong>Name</strong> (it is shown on everything the agent does) and, if you like, <strong>What it does</strong>.</li>
           <li>Pick a ready-made set under <strong>Start from a ready-made set</strong>, or tick the <strong>Permissions</strong> one by one.</li>
           <li>Click <strong>Add agent</strong>. Its token is shown once: <strong>Copy</strong> it into your agent now. It will not be shown again.</li>
@@ -164,7 +164,7 @@ export default function AiAgentsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Approvals</h2>
         <p className="text-gray-600 mb-3">
-          An agent with a <strong>Propose</strong> permission can ask for a quote to be sent or a supplier to be asked. Nothing goes out: the proposal waits on the <strong>Approvals</strong> page (under Communicate, next to Copilot). The sidebar shows how many are waiting, and the bell tells your team when one arrives. Agents&apos; reply drafts are listed there too, with a link to Copilot.
+          An agent with a <strong>Propose</strong> permission can ask for a quote to be sent or a supplier to be asked. Nothing goes out: the proposal waits on the <strong>Approvals</strong> page (in the sidebar under My Company, or under Communicate where My Company is off). The sidebar shows how many are waiting, and the bell tells your team when one arrives. Agents&apos; reply drafts are listed there too, with a link to Copilot.
         </p>
         <p className="text-gray-600 mb-3">
           Each proposal shows what would be sent, to whom (always the client, partner or supplier on file &mdash; an agent cannot choose), the price, and the agent&apos;s note. You can:
@@ -187,7 +187,7 @@ export default function AiAgentsPage() {
           You don&apos;t need to run the agent yourself. Autoura can run it for you on the tasks of the seat it holds (see <Link href="/docs/tasks-departures" className="text-primary-600 hover:underline">Tasks</Link> and <strong>Seats</strong> in <Link href="/docs/team-settings" className="text-primary-600 hover:underline">Team &amp; Settings</Link>). Its runs use the agent&apos;s own permissions, through the same checks as a token.
         </p>
         <ol className="list-decimal list-inside space-y-2 text-gray-700 mb-3">
-          <li>On <strong>Settings &rsaquo; Messaging &rsaquo; AI agents</strong>, click <strong>Switch on</strong> under <strong>Run agents in Autoura</strong>. This is the company switch: switching it off stops every run at once.</li>
+          <li>On <strong>Settings &rsaquo; Team &amp; My Company &rsaquo; AI agents</strong>, click <strong>Switch on</strong> under <strong>Run agents in Autoura</strong>. This is the company switch: switching it off stops every run at once.</li>
           <li>On the agent, tick <strong>Runs in Autoura</strong> and write its <strong>Instructions</strong> in your own words: which suppliers come first, the tone to use, what to leave for a person. Set <strong>Most runs a day</strong> (30 by default).</li>
           <li>Give the agent a seat in <strong>Settings &rsaquo; Seats</strong>. Choose who hears about it when the agent hands a task back; with nobody chosen, your owners and admins do.</li>
         </ol>
@@ -228,7 +228,7 @@ export default function AiAgentsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Webhooks</h2>
         <p className="text-gray-600 mb-3">
-          <strong>Settings &rsaquo; Messaging &rsaquo; Webhooks</strong> (admins). Click <strong>Add endpoint</strong>, enter your system&apos;s address (https), and tick the events it wants:
+          <strong>Settings &rsaquo; Messaging &amp; integrations &rsaquo; Webhooks</strong> (admins). Click <strong>Add endpoint</strong>, enter your system&apos;s address (https), and tick the events it wants:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Leads</strong> &mdash; New lead, Lead became a customer</li>

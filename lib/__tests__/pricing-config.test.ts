@@ -19,7 +19,6 @@ const LIMIT_KEYS = [
   'itinerariesPerYear',
   'aiGenerationsPerMonth',
   'b2bPartners',
-  'brands',
 ] as const
 
 /** Tiers with a published, self-serve price. */
@@ -110,16 +109,16 @@ describe('PRICING_TIERS — catalog integrity', () => {
 
   it('locks the agreed limits', () => {
     expect(PRICING_TIERS.solo.limits).toEqual({
-      users: 3, itinerariesPerYear: 120, aiGenerationsPerMonth: 50, b2bPartners: 3, brands: 1,
+      users: 3, itinerariesPerYear: 120, aiGenerationsPerMonth: 50, b2bPartners: 3,
     })
     expect(PRICING_TIERS.studio.limits).toEqual({
-      users: 12, itinerariesPerYear: 500, aiGenerationsPerMonth: 300, b2bPartners: 15, brands: 1,
+      users: 12, itinerariesPerYear: 500, aiGenerationsPerMonth: 300, b2bPartners: 15,
     })
     expect(PRICING_TIERS.agency.limits).toEqual({
-      users: 30, itinerariesPerYear: 2000, aiGenerationsPerMonth: 1000, b2bPartners: null, brands: 3,
+      users: 30, itinerariesPerYear: 2000, aiGenerationsPerMonth: 1000, b2bPartners: null,
     })
     expect(PRICING_TIERS.enterprise.limits).toEqual({
-      users: null, itinerariesPerYear: null, aiGenerationsPerMonth: null, b2bPartners: null, brands: null,
+      users: null, itinerariesPerYear: null, aiGenerationsPerMonth: null, b2bPartners: null,
     })
   })
 
