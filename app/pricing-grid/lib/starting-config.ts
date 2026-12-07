@@ -10,6 +10,7 @@
 // Every fresh start goes through here. A saved trip and a quote being worked
 // on keep their own markup.
 
+import { cleanChildRules, type ChildRules } from '@/lib/pricing/child-price'
 import { cleanMarkupByType, type MarkupByType } from '@/lib/pricing/markup'
 import type { ClientType, GridConfig } from '../types'
 
@@ -26,6 +27,8 @@ export interface CompanyDefaults {
   /** Types of service with a markup of their own. */
   markupByType: MarkupByType | null
   currency: string | null
+  /** What children pay; null = the usual rules. */
+  childRules: ChildRules | null
 }
 
 /** /api/settings/pricing, as starting values. A markup of 0 is a real markup. */
@@ -37,6 +40,7 @@ export function readCompanyDefaults(data: Record<string, unknown>): CompanyDefau
     marginPercent: Number.isFinite(margin) ? margin : null,
     markupByType: cleanMarkupByType(data.markup_by_type),
     currency: (data.default_quote_currency as string | null) || null,
+    childRules: cleanChildRules(data.child_rules),
   }
 }
 
@@ -63,6 +67,7 @@ export function freshConfig(
     currency: company?.currency ?? builtIn.currency,
     marginPercent: startingMargin(known.clientType ?? builtIn.clientType, company),
     markupByType: startingMarkupByType(known.clientType ?? builtIn.clientType, company),
+    childRules: company?.childRules ?? null,
     ...known,
   }
 }
@@ -82,6 +87,15 @@ export function applyLateDefaults(config: GridConfig, builtIn: GridConfig, compa
     marginPercent: untouchedMargin ? startingMargin('b2c', company) : config.marginPercent,
     markupByType: untouchedMargin ? startingMarkupByType('b2c', company) : config.markupByType,
   }
+}
+
+/**
+ * A quote or saved trip with no child rules of its own takes the company's, as
+ * the save does, so the price on screen is the price saved. A trip already
+ * priced with children keeps the rules saved with it.
+ */
+export function withCompanyChildRules(config: GridConfig, company: CompanyDefaults | null): GridConfig {
+  return config.childRules || !company?.childRules ? config : { ...config, childRules: company.childRules }
 }
 
 /** Nothing in it yet: an empty grid, not a draft being worked on. */

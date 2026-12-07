@@ -60,6 +60,24 @@ export default function B2CPricingPage() {
         </p>
       </section>
 
+      {/* Children */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Children</h2>
+        <p className="text-gray-600 mb-3">
+          Set <strong>Children</strong> in the header and choose each child&apos;s age. The price is then shown per adult, per child and in total, here and on the customer&apos;s quote:
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700">
+          <li>For hotels, cruises, meals, tickets and other per-person services, a child pays a share of the adult price, by age. To start with, hotels, cruises, meals and tickets are free under 6; from 6 to 11, hotels, cruises and meals are half price and each ticket takes its own child discount; from 12 a child pays the adult price. Admins change this in <strong>Settings &rarr; Pricing defaults &rarr; Children</strong></li>
+          <li>The car, the guide and other group services are split equally between everyone, and every child has a seat</li>
+          <li>With one adult, the oldest child pays the adult price for the room</li>
+          <li>To use another cost for one child, open the child prices under a service and type it. It is the cost before your markup, for this quote only</li>
+          <li>A child without an age pays the adult price, and the bottom bar says so. It also asks you to check the rooms when there is more than one child per two adults at a child price</li>
+        </ul>
+        <p className="text-gray-600 mt-3">
+          A saved trip with children keeps the rules it was priced with. B2B quotes use the adult price for children.
+        </p>
+      </section>
+
       {/* Margin */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Your Markup</h2>

@@ -31,7 +31,7 @@ const rates = {
     { id: 'h-cai', name: 'Mena House Cairo (standard | BB)', rateEur: 90, rateNonEur: 90, city: 'Cairo' },
   ],
   entrance_fees: [
-    { id: 'f-giza', name: 'Giza Pyramids', rateEur: 20, rateNonEur: 20, city: 'Giza' },
+    { id: 'f-giza', name: 'Giza Pyramids', rateEur: 20, rateNonEur: 20, city: 'Giza', child_discount_percent: 50 },
     { id: 'f-gem', name: 'Grand Egyptian Museum', rateEur: 30, rateNonEur: 30, city: 'Cairo' },
     { id: 'f-cat', name: 'Catacombs of Kom El Shoqafa', rateEur: 10, rateNonEur: 10, city: 'Alexandria' },
   ],
@@ -67,6 +67,11 @@ describe('a day tour block', () => {
       { name: 'Giza Plateau', ok: true, fees: ['Giza Pyramids'] },
       { name: 'Grand Egyptian Museum', ok: true, fees: ['Grand Egyptian Museum'] },
     ],
+  })
+
+  it('keeps each ticket\'s child discount', () => {
+    const { day } = applyBlockToGridDay(emptyDay(), giza, rates, 4)
+    expect(day.slots.find(s => s.slotId === 'entrance_fees')!.selectedItems.map(i => i.childDiscountPercent)).toEqual([50, undefined])
   })
 
   it('takes its title, city, description and type, and picks its services from the rates', () => {

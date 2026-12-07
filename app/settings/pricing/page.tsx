@@ -10,6 +10,8 @@ import { getCurrencySymbol } from '@/lib/currency'
 import { DEFAULT_MARGIN_PERCENT } from '@/lib/ai/parsing-utils'
 import { SettingsCard, SettingsRow, Segmented, NumberStepper, Note, SaveBar, useUnsavedGuard } from '@/components/settings/SettingsUI'
 import { MarkupTypeInputs } from '@/components/pricing/MarkupByType'
+import { ChildRulesInputs } from '@/components/pricing/ChildRules'
+import { sameChildRules, type ChildRules } from '@/lib/pricing/child-price'
 import { MARKUP_MAX, sameMarkupByType, type MarkupByType } from '@/lib/pricing/markup'
 import { sellingPrice, marginFromMarkup, markupForMargin, pct, SEASON_FORMULA } from '@/lib/pricing/markup-wording'
 
@@ -23,13 +25,17 @@ interface Defaults {
   default_tier: string | null
   default_margin_percent: number | null
   markup_by_type: MarkupByType | null
+  /** Null = the usual rules (DEFAULT_CHILD_RULES). */
+  child_rules: ChildRules | null
   public_rate_excludes_flights: boolean
 }
 
-const FIELDS = ['default_cost_mode', 'default_tier', 'default_margin_percent', 'markup_by_type', 'public_rate_excludes_flights'] as const
+const FIELDS = ['default_cost_mode', 'default_tier', 'default_margin_percent', 'markup_by_type', 'child_rules', 'public_rate_excludes_flights'] as const
 
 const changed = (a: Defaults, b: Defaults, k: (typeof FIELDS)[number]) =>
-  k === 'markup_by_type' ? !sameMarkupByType(a[k], b[k]) : a[k] !== b[k]
+  k === 'markup_by_type' ? !sameMarkupByType(a[k], b[k])
+    : k === 'child_rules' ? !sameChildRules(a[k], b[k])
+      : a[k] !== b[k]
 
 export default function PricingDefaultsPage() {
   const { isAdmin } = useRole()
@@ -167,6 +173,16 @@ export default function PricingDefaultsPage() {
             New quotes to your own customers start with these, and each quote can change them. A partner with an agreed
             margin pays that margin on everything. Saved trips and quotes keep the markup they were made with. “Everything
             else” covers tips, airport services and extras, for example.
+          </Note>
+        </SettingsRow>
+
+        <SettingsRow label="Children" description="What a child pays, as a share of the adult price, by age on the first day of the trip.">
+          <ChildRulesInputs disabled={readOnly} value={draft.child_rules} onChange={v => set({ child_rules: v })} />
+          <Note>
+            Used in new quotes to your own customers; each child’s price can still be typed over in a quote. The car, the
+            guide and other shared costs are split equally between everyone. With one adult, the oldest child pays the adult
+            price for the room. Saved trips with children keep the rules they were priced with, and partner quotes use the
+            adult price.
           </Note>
         </SettingsRow>
 

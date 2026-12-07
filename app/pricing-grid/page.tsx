@@ -28,13 +28,14 @@ import { alignGuideLanguage, guideLanguages, majorityGuideLanguage } from './lib
 import InputPanel from './components/InputPanel'
 import DayRow from './components/DayRow'
 import GridSummary from './components/GridSummary'
+import { childNotes, gridPartyText, keepChildAmounts, pastedChildrenNote } from './lib/children'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { draftDecision, gridPath, type ServerTrip } from './lib/device-draft'
 import type { ExchangeRate } from '@/lib/currency'
 import { displayRate } from './lib/display-rate'
-import { DEFAULT_MARGINS, applyLateDefaults, freshConfig, isUntouched, readCompanyDefaults, type CompanyDefaults } from './lib/starting-config'
+import { DEFAULT_MARGINS, applyLateDefaults, freshConfig, isUntouched, readCompanyDefaults, withCompanyChildRules, type CompanyDefaults } from './lib/starting-config'
 import { resolveItineraryMargin } from '@/lib/itinerary-client-total'
 import { readMarkupRules } from '@/lib/pricing/markup'
 import { cleanChildRules, savedTravellers } from '@/lib/pricing/child-price'
@@ -148,6 +149,9 @@ function PricingGridContent() {
     loadFromStorage(STORAGE_KEY_DAYS, [])
   )
   const [rates, setRates] = useState<AllRates | null>(null)
+  // The latest rates, for a trip that finishes loading after they arrived.
+  const ratesRef = useRef<AllRates | null>(null)
+  useEffect(() => { ratesRef.current = rates }, [rates])
   const guideLanguageList = useMemo(() => guideLanguages(rates?.guide ?? []), [rates])
   // The agency's day blocks (Settings → Day blocks); empty until imported.
   const [blocks, setBlocks] = useState<GridBlock[]>([])
@@ -209,6 +213,7 @@ function PricingGridContent() {
         setCompanyDefaults(company)
         if (takesLateDefaults.current) setConfig(prev => applyLateDefaults(prev, DEFAULT_CONFIG, company))
         takesLateDefaults.current = false
+        setConfig(prev => withCompanyChildRules(prev, company))
       })
       .catch(err => console.error('Failed to load the pricing defaults:', err))
   }, [])
@@ -378,7 +383,7 @@ function PricingGridContent() {
         currency: prev.currency,
         exchangeRate: prev.exchangeRate,
         clientId: start.clientId,
-        ...(start.pax ? { pax: start.pax } : {}),
+        ...(start.pax ? { pax: start.pax, childAges: start.childAges ?? [] } : {}),
         ...(start.startDate ? { startDate: start.startDate } : {}),
         ...(start.packageType ? { packageType: start.packageType } : {}),
         tourName: start.tour?.name ?? start.tourTitle ?? '',
@@ -574,7 +579,15 @@ function PricingGridContent() {
     config.guideLanguage || (rates ? majorityGuideLanguage(days, rates.guide) : null)
 
   // The header's guide language changed: every day's guide moves to it.
-  const changeConfig = (next: GridConfig) => {
+  const changeConfig = (next: GridConfig, removedChild?: number) => {
+    // A child left: what was typed for them goes, the others keep theirs.
+    const had = config.childAges?.length ?? 0
+    const left = next.childAges?.length ?? 0
+    if (left < had) {
+      const places = Array.from({ length: had }, (_, i) => i)
+      const keep = removedChild === undefined ? places.slice(0, left) : places.filter(i => i !== removedChild)
+      setDays(prev => keepChildAmounts(prev, keep))
+    }
     if (rates && next.guideLanguage && next.guideLanguage !== config.guideLanguage) {
       const { days: aligned, changed, unmatched } = alignGuideLanguage(days, rates.guide, next.guideLanguage)
       if (changed.length) setDays(aligned)
@@ -731,8 +744,10 @@ function PricingGridContent() {
       let updatedSlots = d.slots.map(s => s.slotId === slotId ? value : s)
 
       // Reactive meal adjustment: when accommodation changes, update meals based on board basis
-      if (slotId === 'accommodation' && rates) {
-        const hotelId = value.selectedItems[0]?.rateId
+      // (a child's price typed under the same hotel leaves the meals alone)
+      const hotelId = value.selectedItems[0]?.rateId
+      const hotelBefore = d.slots.find(s => s.slotId === 'accommodation')?.selectedItems[0]?.rateId
+      if (slotId === 'accommodation' && rates && hotelId !== hotelBefore) {
         const hotelRate = (rates as AllRates).accommodation.find((r: any) => r.id === hotelId)
         const boardBasis = ((hotelRate as any)?.board_basis || 'BB').toUpperCase()
         const cityLower = d.city?.toLowerCase()?.trim()
@@ -872,7 +887,8 @@ function PricingGridContent() {
     const { days: read, unmatched } = parseStructuredItinerary(text, list, header.pax ?? config.pax, () => crypto.randomUUID())
     setDays(read)
     setShowReadback(read.length > 0)
-    setParseNotes([...unmatched, ...transportTypeWarnings(read, list.route)])
+    const childrenNote = pastedChildrenNote(text, !!header.pax && !!config.childAges?.length)
+    setParseNotes([...(childrenNote ? [childrenNote] : []), ...unmatched, ...transportTypeWarnings(read, list.route)])
     setWrittenFrom({})
     setLibraryMissing([])
     setOfferWrite(read.length > 0)
@@ -880,7 +896,7 @@ function PricingGridContent() {
       ...prev,
       ...(header.packageType && { packageType: header.packageType }),
       ...(tier && { tier }),
-      ...(header.pax && { pax: header.pax }),
+      ...(header.pax && { pax: header.pax, childAges: [] }),
       ...(header.startDate && { startDate: header.startDate }),
     }))
     setSaveMessage(`Read from your itinerary format — ${read.length} day${read.length === 1 ? '' : 's'}, matched by name, no AI used`)
@@ -941,7 +957,9 @@ function PricingGridContent() {
         }
         setDays(hydrated)
         setShowReadback(hydrated.length > 0)
+        const childrenNote = pastedChildrenNote(text, data.metadata?.pax != null && !!config.childAges?.length)
         setParseNotes([
+          ...(childrenNote ? [childrenNote] : []),
           ...(Array.isArray(data.notes) ? data.notes.map(String) : []),
           ...carNotes,
           ...(rates ? transportTypeWarnings(hydrated, rates.route) : []),
@@ -967,7 +985,8 @@ function PricingGridContent() {
           itineraryId: null,
           itineraryCode: null,
           // Only apply metadata fields if they exist and the field isn't already set
-          ...(meta?.pax != null && { pax: meta.pax }),
+          // A number of people, not who is a child: staff add the children.
+          ...(meta?.pax != null && { pax: meta.pax, childAges: [] }),
           ...(meta?.startDate && { startDate: meta.startDate }),
           ...(meta?.passport && { passport: meta.passport as 'eu' | 'non_eu' }),
           ...(meta?.tourName && { tourName: meta.tourName }),
@@ -1022,7 +1041,7 @@ function PricingGridContent() {
         tourName: itn.trip_name || '',
         // Children are travellers too: leaving them out priced the trip without them.
         ...savedTravellers(itn),
-        childRules: cleanChildRules(itn.child_rules),
+        childRules: cleanChildRules(itn.child_rules) ?? companyDefaultsRef.current?.childRules ?? null,
         tier: itn.tier || 'standard',
         currency: itn.currency || 'EUR',
         startDate: itn.start_date || prev.startDate,
@@ -1097,7 +1116,8 @@ function PricingGridContent() {
         }
         // A saved line with no price (rate_eur defaults to 0) takes the rate
         // list's; priced lines keep the price they were saved at.
-        setDays(rates ? hydrateDayRates(loadedDays, rates, 'missing').days : loadedDays)
+        const rateList = ratesRef.current
+        setDays(rateList ? hydrateDayRates(loadedDays, rateList, 'missing').days : loadedDays)
         setSaveMessage(`Loaded ${itn.itinerary_code}`)
       }
     } catch (err) {
@@ -1367,8 +1387,8 @@ function PricingGridContent() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-8 bg-gray-50 min-h-screen">
-      {/* Sticky Header: above the day tabs and the bottom bar (z-20), which its markup list opens over */}
-      <div className="sticky top-0 z-[25] -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-2 bg-gray-50">
+      {/* Sticky Header (not on a phone, where it would fill the screen): above the day tabs and the bottom bar (z-20), which its markup list opens over */}
+      <div className="sm:sticky top-0 z-[25] -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-2 bg-gray-50">
         <GridHeader config={config} onChange={changeConfig} totals={totals} guideLanguages={guideLanguageList} companyDefaults={companyDefaults} />
       </div>
 
@@ -1435,7 +1455,7 @@ function PricingGridContent() {
             <div className="text-xs text-gray-500">
               <span className="font-semibold text-gray-700">{days.length}</span> days
               {' · '}
-              <span className="font-semibold text-gray-700">{config.pax}</span> pax
+              <span className="font-semibold text-gray-700">{gridPartyText(config)}</span>
               {' · '}
               <span className="font-semibold text-gray-700 capitalize">{config.tier}</span>
               {config.itineraryCode && (
@@ -1644,6 +1664,7 @@ function PricingGridContent() {
             config={config}
             dayCount={days.length}
             unpricedGuideBedDays={config.guideMode === 'throughout' ? throughoutGuide.unpricedBedDays : []}
+            childNotes={childNotes(config, days)}
             onSave={handleSave}
             isSaving={isSaving}
             savedItineraryId={config.itineraryId}

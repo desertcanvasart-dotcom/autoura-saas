@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
+import { childRulesError, cleanChildRules } from '@/lib/pricing/child-price'
+import type { Json } from '@/types/database.types'
 import { cleanMarkupByType, markupByTypeError, MARKUP_MAX, type MarkupByType } from '@/lib/pricing/markup'
 
 // ============================================
@@ -9,7 +11,8 @@ import { cleanMarkupByType, markupByTypeError, MARKUP_MAX, type MarkupByType } f
 // Cost calculation mode, default service tier and markup on supplier cost,
 // used for every new quote and itinerary (each can still override them), and
 // whether the public rate leaves flights out (migration 502). Types of
-// service may have a markup of their own (migration 511).
+// service may have a markup of their own (migration 511), and children pay
+// the company's own shares of the adult price (migration 512).
 // Everyone who works reads them; only owners and admins change them.
 
 export async function GET() {
@@ -19,7 +22,7 @@ export async function GET() {
   const { data, error } = await supabase
     .from('tenants')
     // The quote currency rides along for the Quote Builder's fresh grid.
-    .select('default_cost_mode, default_tier, default_margin_percent, markup_by_type, default_quote_currency, public_rate_excludes_flights')
+    .select('default_cost_mode, default_tier, default_margin_percent, markup_by_type, child_rules, default_quote_currency, public_rate_excludes_flights')
     .eq('id', tenant_id)
     .single()
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
@@ -36,7 +39,7 @@ export async function PATCH(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
   if (!body) return NextResponse.json({ success: false, error: 'Nothing to save' }, { status: 400 })
 
-  const patch: { default_cost_mode?: string; default_tier?: string | null; default_margin_percent?: number | null; markup_by_type?: MarkupByType | null; public_rate_excludes_flights?: boolean } = {}
+  const patch: { default_cost_mode?: string; default_tier?: string | null; default_margin_percent?: number | null; markup_by_type?: MarkupByType | null; child_rules?: Json | null; public_rate_excludes_flights?: boolean } = {}
   if ('default_cost_mode' in body) {
     if (body.default_cost_mode !== 'auto' && body.default_cost_mode !== 'manual') {
       return NextResponse.json({ success: false, error: 'Cost calculation is auto or manual' }, { status: 400 })
@@ -64,6 +67,12 @@ export async function PATCH(request: NextRequest) {
     patch.markup_by_type = cleanMarkupByType(body.markup_by_type)
   }
 
+  if ('child_rules' in body) {
+    const problem = childRulesError(body.child_rules)
+    if (problem) return NextResponse.json({ success: false, error: problem }, { status: 400 })
+    patch.child_rules = cleanChildRules(body.child_rules) as Json | null
+  }
+
   if ('public_rate_excludes_flights' in body) {
     if (typeof body.public_rate_excludes_flights !== 'boolean') {
       return NextResponse.json({ success: false, error: 'Flights in the public price: included or not' }, { status: 400 })
@@ -75,7 +84,7 @@ export async function PATCH(request: NextRequest) {
     .from('tenants')
     .update(patch)
     .eq('id', tenant_id)
-    .select('default_cost_mode, default_tier, default_margin_percent, markup_by_type, public_rate_excludes_flights')
+    .select('default_cost_mode, default_tier, default_margin_percent, markup_by_type, child_rules, public_rate_excludes_flights')
     .single()
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   return NextResponse.json({ success: true, data })

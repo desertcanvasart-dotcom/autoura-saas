@@ -41,7 +41,7 @@ export default function ItineraryCreationPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">The Trip Settings</h2>
         <p className="text-gray-600 mb-3">The header holds the settings the whole trip is priced with:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Pax</strong> &mdash; The number of travellers</li>
+          <li><strong>Adults</strong> and <strong>Children</strong> &mdash; Who travels, with each child&apos;s age on the first day of the trip. Children are priced by age: see <Link href="/docs/b2c-pricing" className="text-primary-600 hover:underline">B2C Pricing</Link></li>
           <li><strong>Start</strong> &mdash; The start date: hotels are priced from the rate period that covers it</li>
           <li><strong>EU</strong> / <strong>Non-EU</strong> &mdash; Passport, for hotel and Nile cruise rates (Non-EU to start)</li>
           <li><strong>Tier</strong> &mdash; Your tiers (Budget, Standard, Deluxe, Luxury, or your own names); it picks the hotels and cruises offered</li>
@@ -67,7 +67,7 @@ export default function ItineraryCreationPage() {
           <li><strong>Load / Build</strong> &mdash; Load a saved itinerary by its ID, add a day, or start a <strong>Day from block</strong> &mdash; one of your saved day blocks</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          The AI fills in the days and their cities, the travellers, start date, nationality, tour name and client name. It reads WhatsApp messages, emails, day-by-day plans, PDFs and photos, and the common travel shorthand.
+          The AI fills in the days and their cities, the travellers, start date, nationality, tour name and client name. It reads WhatsApp messages, emails, day-by-day plans, PDFs and photos, and the common travel shorthand. It reads how many people travel, not who is a child: set the children and their ages yourself.
         </p>
         <DocScreenshot src="/docs/itinerary-creation/parser-review.webp" alt="The Quote Builder with its settings header and the Paste Text, Upload and Load / Build inputs" />
       </section>

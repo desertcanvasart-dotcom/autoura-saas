@@ -47,6 +47,9 @@ export function quoteChildren(quote: FamilyQuote): QuoteChildPrice[] {
 
 const ageWords = (age: number) => (age < 1 ? 'under 1' : String(age))
 
+/** "Child (7)", "Child (under 1)", "Child". */
+export const childLabel = (age: ChildAge, word = 'Child') => (age === null ? word : `${word} (${ageWords(age)})`)
+
 /** "2 adults", "2 adults, 1 child (7)", "2 adults, 2 children (4, 7)". Ages only when all are known. */
 export function partyText(adults: number, ages: ChildAge[]): string {
   const grown = `${adults} adult${adults === 1 ? '' : 's'}`
@@ -114,8 +117,7 @@ export function quotePriceRows(quote: FamilyQuote): PriceRow[] | null {
     else groups.set(key, { ...c, count: 1 })
   }
   for (const g of groups.values()) {
-    const age = g.age === null ? '' : ` (${ageWords(g.age)})`
-    rows.push({ label: `${g.count === 1 ? 'Child' : 'Each child'}${age}`, count: g.count, price: g.price })
+    rows.push({ label: childLabel(g.age, g.count === 1 ? 'Child' : 'Each child'), count: g.count, price: g.price })
   }
   return rows
 }
