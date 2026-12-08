@@ -22,7 +22,7 @@
 // SelectedItem shape. See docs/PRICING-CONSOLIDATION-PLAN.md (Phase B) and the
 // migration 20260627_itinerary_days_day_type_components.sql.
 
-import { PACKAGE_TYPE_CONFIGS, type PackageType } from '@/lib/package-types'
+import { airportChoice, packageConfig, type PackageType } from '@/lib/package-types'
 import type {
   GridDay,
   GridConfig,
@@ -100,7 +100,7 @@ const SEG_LABEL: Record<string, string> = {
 /**
  * What the PACKAGE removes from a day's default requirements.
  *
- * The presets in DAY_TYPE_DEFAULTS describe a FULL PACKAGE day ('arrival'
+ * The presets in DAY_TYPE_DEFAULTS describe a day with hotel and airport ('arrival'
  * means airport pickup + hotel check-in), and until this mask existed the
  * gate enforced them for every product: a tours-only trip — no hotels, no
  * airport transfers sold — was BLOCKED for having no accommodation priced
@@ -113,9 +113,11 @@ const SEG_LABEL: Record<string, string> = {
  * tours-only trip does include one airport pickup, we agreed it specially"
  * is a real sale, and the operator saying so beats the product definition.
  */
-function packageMask(packageType: PackageType | undefined): Partial<DayComponents> {
-  const cfg = PACKAGE_TYPE_CONFIGS.find(p => p.slug === (packageType ?? 'full-package'))
-  if (!cfg) return {}
+type TripAirport = Pick<GridConfig, 'airportPickup' | 'airportDropoff'>
+
+function packageMask(packageType: PackageType | undefined, trip: TripAirport = {}): Partial<DayComponents> {
+  const cfg = packageConfig(packageType)
+  const airport = airportChoice({ packageType, airportPickup: trip.airportPickup, airportDropoff: trip.airportDropoff })
   const mask: Partial<DayComponents> = {}
   if (!cfg.includes.accommodation) {
     mask.overnight = false
@@ -123,10 +125,8 @@ function packageMask(packageType: PackageType | undefined): Partial<DayComponent
     mask.hotelCheckIn = false
     mask.hotelCheckOut = false
   }
-  if (!cfg.includes.airportTransfers) {
-    mask.airportArrival = false
-    mask.airportDeparture = false
-  }
+  if (!airport.pickup) mask.airportArrival = false
+  if (!airport.dropoff) mask.airportDeparture = false
   if (!cfg.includes.internalTransfers) {
     mask.intercity = 'none'
   }
@@ -134,8 +134,8 @@ function packageMask(packageType: PackageType | undefined): Partial<DayComponent
 }
 
 /** Preset defaults, masked by the package, overridden by explicit day flags. */
-export function resolveComponents(day: GridDay, packageType?: PackageType): DayComponents {
-  const base = { ...DAY_TYPE_DEFAULTS[day.dayType ?? DEFAULT_DAY_TYPE], ...packageMask(packageType) }
+export function resolveComponents(day: GridDay, packageType?: PackageType, trip?: TripAirport): DayComponents {
+  const base = { ...DAY_TYPE_DEFAULTS[day.dayType ?? DEFAULT_DAY_TYPE], ...packageMask(packageType, trip) }
   return {
     overnight: day.overnight ?? base.overnight,
     hasSightseeing: day.hasSightseeing ?? base.hasSightseeing,
@@ -180,7 +180,7 @@ export function gridCompleteness(
   }
 
   for (const day of dayList) {
-    const c = resolveComponents(day, config?.packageType)
+    const c = resolveComponents(day, config?.packageType, config ?? undefined)
     const dn = day.dayNumber
 
     // --- Sleep (every overnight day) ---

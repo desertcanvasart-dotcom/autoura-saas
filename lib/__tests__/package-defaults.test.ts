@@ -20,7 +20,7 @@ import { PACKAGE_TYPE_CONFIGS } from '@/lib/package-types'
 const bareDay = (title: string) => ({ title, description: '' })
 
 describe('parseItinerary — package-gated service defaults', () => {
-  it('single-day, no package (historical full-package): airport yes, hotel NO', () => {
+  it('single-day, no package (historical default): airport yes, hotel NO', () => {
     // One day = no overnight = nothing to check into, whatever the package.
     const [d] = parseItinerary([bareDay('Cairo Day Tour')])
     expect(d.services.airport_arrival).toBe(true)
@@ -35,17 +35,17 @@ describe('parseItinerary — package-gated service defaults', () => {
     expect(d.services.hotel_checkin).toBe(false)
   })
 
-  it('multi-day full-package keeps the historical defaults', () => {
+  it('multi-day, no package, keeps the historical defaults', () => {
     const days = parseItinerary([bareDay('Arrival'), bareDay('Giza'), bareDay('Departure')])
     expect(days[0].services.airport_arrival).toBe(true)
     expect(days[0].services.hotel_checkin).toBe(true)
     expect(days[2].services.airport_departure).toBe(true)
   })
 
-  it('multi-day land-package: hotels defaulted, airport transfers not', () => {
+  it('multi-day land-package: hotels and airport, as Full Package had them', () => {
     const days = parseItinerary([bareDay('Arrival'), bareDay('Departure')], { packageType: 'land-package' })
-    expect(days[0].services.hotel_checkin).toBe(true)
-    expect(days[0].services.airport_arrival).toBe(false)
+    expect(days).toEqual(parseItinerary([bareDay('Arrival'), bareDay('Departure')]))
+    expect(days[0].services.airport_arrival).toBe(true)
   })
 
   it('explicit day.services beat the package gate', () => {
@@ -67,13 +67,13 @@ describe('packageRules — what the AI is told to exclude', () => {
     expect(r).toContain('NO airport transfers')
   })
 
-  it('land-package excludes airport transfers but keeps hotels', () => {
-    const r = rules('land-package')
+  it('land-package with the airport unticked excludes the transfers but keeps hotels', () => {
+    const r = packageRules(PACKAGE_TYPE_CONFIGS.find(c => c.slug === 'land-package')!, { pickup: false, dropoff: false })
     expect(r).toContain('NO airport transfers')
     expect(r).not.toContain('NO accommodation')
   })
 
-  it('full-package changes nothing — the day templates apply as written', () => {
-    expect(rules('full-package')).toContain('apply as written')
+  it('land-package changes nothing — the day templates apply as written', () => {
+    expect(rules('land-package')).toContain('apply as written')
   })
 })

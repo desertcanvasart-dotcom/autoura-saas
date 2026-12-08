@@ -22,7 +22,10 @@ import { Loader2 } from 'lucide-react'
 import { withoutHotelsName } from '@/lib/quotes/own-hotels'
 import type { QuotePair } from '@/lib/quotes/quote-pair'
 import { formatMoney } from '@/lib/currency-totals'
-import { PACKAGE_TYPE_CONFIGS, type PackageType } from '@/lib/package-types'
+import { airportChoice, packageConfig, packageSold, packageTypeOf, DEFAULT_PACKAGE, type AirportChoice, type PackageType } from '@/lib/package-types'
+import { airportGaps, airportLegs, fitAirportLegs, fitTripAirport, joinDayAndAirport, legsWanted } from './lib/airport-legs'
+import { checkRequest, cleanRequestItems, openItems, type RequestItem } from '@/lib/requests/checklist'
+import RequestChecklist from './components/RequestChecklist'
 import { applyBlockToGridDay, type GridBlock } from '@/lib/day-blocks/grid-apply'
 import type { DayMatch } from '@/lib/day-blocks/match'
 import SaveAsBlockDialog from '@/components/day-blocks/SaveAsBlockDialog'
@@ -94,7 +97,11 @@ const DEFAULT_CONFIG: GridConfig = {
   passport: 'non_eu',
   tier: 'standard',
   clientType: 'b2c',
-  packageType: 'full-package',
+  packageType: DEFAULT_PACKAGE,
+  airportPickup: null,
+  airportDropoff: null,
+  requestText: null,
+  requestItems: [],
   withGuide: true,
   guideMode: 'spot',
   currency: 'EUR',
@@ -148,9 +155,10 @@ export default function PricingGridPage() {
 
 function PricingGridContent() {
   const router = useRouter()
-  const [config, setConfig] = useState<GridConfig>(() =>
-    loadFromStorage(STORAGE_KEY_CONFIG, DEFAULT_CONFIG)
-  )
+  const [config, setConfig] = useState<GridConfig>(() => {
+    const draft = loadFromStorage(STORAGE_KEY_CONFIG, DEFAULT_CONFIG)
+    return { ...draft, packageType: packageTypeOf(draft.packageType) }
+  })
   const [days, setDays] = useState<GridDay[]>(() =>
     loadFromStorage(STORAGE_KEY_DAYS, [])
   )
@@ -572,7 +580,10 @@ function PricingGridContent() {
   const applyBlockToDay = (dayId: string, block: GridBlock) => {
     const target = days.find(d => d.id === dayId)
     if (!rates || !target) return
-    const { day, filled, toPick } = applyBlockToGridDay(target, block, rates, config.pax, { guideLanguage: tripGuideLanguage() })
+    const { day: built, filled, toPick } = applyBlockToGridDay(target, block, rates, config.pax, { guideLanguage: tripGuideLanguage() })
+    // A block knows nothing of this trip's airport: what the day had stays.
+    const wanted = Math.min(legsWanted(target, days, airport), airportLegs(target, rates))
+    const day = airportLegs(built, rates) < wanted ? fitAirportLegs(built, wanted, rates, config.pax, { text: config.requestText ?? '' }).day : built
     setDays(prev => prev.map(d => (d.id === dayId ? day : d)))
     setBlockNotes(prev => ({ ...prev, [dayId]: { kind: 'applied', code: block.code, by: 'manual', toPick } }))
     showToast(toPick.length ? 'warning' : 'success', `Day ${target.dayNumber} ← ${blockSummary(block.code, filled, toPick)}`)
@@ -660,8 +671,14 @@ function PricingGridContent() {
   const [parseNotes, setParseNotes] = useState<string[]>([])
   // After a parse: the grid read back as lines, to check the reading at a glance.
   const [showReadback, setShowReadback] = useState(false)
-  const readback = useMemo(() => (showReadback ? readbackDays(days) : []), [showReadback, days])
+  const readback = useMemo(() => (showReadback ? readbackDays(days, config.withGuide) : []), [showReadback, days, config.withGuide])
   const [offerWrite, setOfferWrite] = useState(false)
+  // What the customer asked for, against the days as they stand now.
+  const checkedRequest = useMemo(
+    () => checkRequest(config.requestItems ?? [], { days, withGuide: config.withGuide, airportLegs: d => airportLegs(d, rates),
+      tickets: (rates?.entrance_fees ?? []).filter(f => f.rateEur > 0 || f.rateNonEur > 0).map(f => f.name) }),
+    [config.requestItems, config.withGuide, days, rates],
+  )
   // A day whose text names a hotel or ship other than the one priced that
   // night: the PDF and the share page print both, so the quote contradicts
   // itself. Said here, with the priced name one click away.
@@ -804,7 +821,8 @@ function PricingGridContent() {
   }
 
   // --- Day blocks for a parsed itinerary ---
-  const matchParsedDaysToBlocks = async (text: string, parsed: GridDay[], pax: number, guideLanguage: string | null) => {
+  // `settle` puts the trip's airport back on the days a block rebuilt.
+  const matchParsedDaysToBlocks = async (text: string, parsed: GridDay[], pax: number, guideLanguage: string | null, settle: (days: GridDay[]) => { days: GridDay[]; notes: string[] } = d => ({ days: d, notes: [] })) => {
     if (!rates) return
     try {
       // The day's own words, when the text is split into D1 / Day 1 parts.
@@ -839,7 +857,11 @@ function PricingGridContent() {
         }
       }
       // Only the days still there: the operator may have edited meanwhile.
-      setDays(prev => prev.map(d => applied.get(d.id) ?? d))
+      if (applied.size > 0) {
+        setDays(prev => settle(prev.map(d => applied.get(d.id) ?? d)).days)
+        const said = settle(parsed.map(d => applied.get(d.id) ?? d)).notes
+        if (said.length) setParseNotes(prev => [...new Set([...prev, ...said])])
+      }
       setBlockNotes(prev => ({ ...prev, ...notes }))
       const count = (k: BlockNote['kind']) => Object.values(notes).filter(n => n.kind === k).length
       const unmatched = count('unmatched'), suggested = count('suggested')
@@ -857,10 +879,20 @@ function PricingGridContent() {
   // A package change applies to the days already built: what the new
   // package does not sell is removed, after the operator agrees to it
   // (package-apply.ts). It only used to steer the next parse.
+  const airport = airportChoice(config)
   const changePackageType = async (p: PackageType) => {
-    const pkg = PACKAGE_TYPE_CONFIGS.find(c => c.slug === p)
-    if (pkg && days.length > 0) {
+    const next = airportChoice({ ...config, packageType: p })
+    const pkg = packageSold(p, next)
+    if (days.length > 0) {
       const result = applyPackageToDays(days, pkg)
+      // A full-day car with the airport in it becomes a day tour again.
+      const gone = { pickup: airport.pickup && !next.pickup, dropoff: airport.dropoff && !next.dropoff }
+      if (rates && (gone.pickup || gone.dropoff)) {
+        const legs = (ds: GridDay[]) => ds.reduce((n, d) => n + airportLegs(d, rates), 0)
+        const fitted = fitTripAirport(result.days, next, rates, config.pax, { only: gone, text: config.requestText ?? '' }).days
+        result.removed.airport += Math.max(0, legs(result.days) - legs(fitted))
+        result.days = fitted
+      }
       const what = describeRemoved(result.removed)
       if (what) {
         const ok = await dialog.confirm({
@@ -875,6 +907,20 @@ function PricingGridContent() {
       }
     }
     setConfig(prev => ({ ...prev, packageType: p }))
+  }
+
+  // Airport pick-up / drop-off ticked or unticked: priced on the first and the
+  // last day at once (airport-legs.ts), and what changed is said.
+  const changeAirport = (end: keyof AirportChoice, on: boolean) => {
+    const next = { ...airport, [end]: on }
+    setConfig(prev => ({ ...prev, ...(end === 'pickup' ? { airportPickup: on } : { airportDropoff: on }) }))
+    if (!rates || days.length === 0) return
+    const fitted = fitTripAirport(days, next, rates, config.pax, {
+      only: { pickup: end === 'pickup', dropoff: end === 'dropoff' }, text: config.requestText ?? '',
+    })
+    setDays(fitted.days)
+    const short = airportGaps(fitted.days, { pickup: end === 'pickup' && on, dropoff: end === 'dropoff' && on }, rates).length > 0
+    for (const n of fitted.notes) showToast(short ? 'warning' : 'success', n)
   }
 
   // The format's text names this tier's rates: when it asks for another
@@ -904,6 +950,7 @@ function PricingGridContent() {
     setConfig(prev => ({
       ...prev,
       ...(header.packageType && { packageType: header.packageType }),
+      ...(header.airportPickup !== undefined && { airportPickup: header.airportPickup, airportDropoff: header.airportDropoff }),
       ...(tier && { tier }),
       ...(header.pax && { pax: header.pax, childAges: [] }),
       ...(header.startDate && { startDate: header.startDate }),
@@ -912,8 +959,7 @@ function PricingGridContent() {
   }
 
   const formatTemplate = () => {
-    const pkg = PACKAGE_TYPE_CONFIGS.find(c => c.slug === config.packageType)
-    return itineraryTemplate(rates, { packageName: pkg?.name, tier: config.tier, pax: config.pax, startDate: config.startDate })
+    return itineraryTemplate(rates, { packageName: packageConfig(config.packageType).name, airport, tier: config.tier, pax: config.pax, startDate: config.startDate })
   }
 
   const handleParseDays = async (text: string) => {
@@ -926,7 +972,7 @@ function PricingGridContent() {
       setBlockNotes({})
       setParseNotes([])
       setShowReadback(false)
-      setConfig(prev => ({ ...prev, itineraryId: null, itineraryCode: null, withoutHotelsOf: null }))
+      setConfig(prev => ({ ...prev, itineraryId: null, itineraryCode: null, withoutHotelsOf: null, requestText: null, requestItems: [] }))
       // Written in the agency's format: read here, by name, without the AI
       // (structured-itinerary.ts) — exact, instant, and free.
       if (rates && isStructuredItinerary(text)) {
@@ -936,7 +982,7 @@ function PricingGridContent() {
       const res = await fetch('/api/pricing-grid/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, tier: config.tier, pax: config.pax, package_type: config.packageType, start_date: config.startDate || null })
+        body: JSON.stringify({ text, tier: config.tier, pax: config.pax, package_type: config.packageType, airport_pickup: config.airportPickup ?? null, airport_dropoff: config.airportDropoff ?? null, start_date: config.startDate || null })
       })
       const data = await res.json()
       if (data.success && data.days) {
@@ -964,6 +1010,29 @@ function PricingGridContent() {
           hydrated = cars.days
           carNotes = cars.notes
         }
+        // The airport as the request has it. What it does not say is as the
+        // trip was ticked; a single day starts and ends there only if said.
+        const request = data.request as { items?: unknown; airport?: { pickup: boolean | null; dropoff: boolean | null }; startCity?: string | null; endCity?: string | null } | null
+        const requestItems: RequestItem[] = cleanRequestItems(request?.items)
+        const asked = request?.airport ?? { pickup: null, dropoff: null }
+        const oneDay = hydrated.length === 1
+        const pickup = asked.pickup ?? config.airportPickup ?? (oneDay ? false : null)
+        const dropoff = asked.dropoff ?? config.airportDropoff ?? (oneDay ? false : null)
+        const tripAirport = airportChoice({ packageType: config.packageType, airportPickup: pickup, airportDropoff: dropoff })
+        const settle = (ds: GridDay[]) => {
+          if (!rates) return { days: ds, notes: [] }
+          const ends = fitTripAirport(ds, tripAirport, rates, parsedPax, {
+            only: { pickup: asked.pickup === true, dropoff: asked.dropoff === true },
+            text, pickupCity: request?.startCity, dropoffCity: request?.endCity,
+          })
+          const joined = joinDayAndAirport(ends.days, rates, parsedPax, text)
+          return { days: joined.days, notes: [...ends.notes, ...joined.notes] }
+        }
+        const settled = settle(hydrated)
+        hydrated = settled.days
+        const sellsHotels = packageConfig(config.packageType).includes.accommodation
+        const fitNote = oneDay && sellsHotels && !hydrated[0].slots.some(s => (s.slotId === 'accommodation' || s.slotId === 'cruise') && s.selectedItems.length > 0)
+          ? [`This is one day with no hotel, but the package is ${packageConfig(config.packageType).name}. Day Trips fits it better: choose it above.`] : []
         setDays(hydrated)
         setShowReadback(hydrated.length > 0)
         const childrenNote = pastedChildrenNote(text, data.metadata?.pax != null && !!config.childAges?.length)
@@ -971,6 +1040,8 @@ function PricingGridContent() {
           ...(childrenNote ? [childrenNote] : []),
           ...(Array.isArray(data.notes) ? data.notes.map(String) : []),
           ...carNotes,
+          ...settled.notes,
+          ...fitNote,
           ...(rates ? transportTypeWarnings(hydrated, rates.route) : []),
         ])
         // The parse wrote its own brief descriptions: offer the library's.
@@ -981,7 +1052,7 @@ function PricingGridContent() {
         // the services (lib/day-blocks/match.ts); the AI's reading stays only
         // where no block fits, and is flagged.
         if (rates && blocks.length > 0) {
-          void matchParsedDaysToBlocks(text, hydrated, data.metadata?.pax ?? config.pax, guideLanguage)
+          void matchParsedDaysToBlocks(text, hydrated, data.metadata?.pax ?? config.pax, guideLanguage, settle)
         }
         // Show indicator if itinerary was AI-generated (not parsed from detailed text)
         if (data.generationMode === 'generated') {
@@ -993,6 +1064,12 @@ function PricingGridContent() {
           ...prev,
           itineraryId: null,
           itineraryCode: null,
+          requestText: text,
+          requestItems,
+          airportPickup: pickup,
+          airportDropoff: dropoff,
+          // "Driver only, no guide": the guide is switched off, not priced.
+          ...(requestItems.some(i => i.kind === 'no_guide') && !requestItems.some(i => i.kind === 'guide') ? { withGuide: false } : {}),
           // Only apply metadata fields if they exist and the field isn't already set
           // A number of people, not who is a child: staff add the children.
           ...(meta?.pax != null && { pax: meta.pax, childAges: [] }),
@@ -1106,7 +1183,12 @@ function PricingGridContent() {
         // Grid saves used to stamp every trip 'land-package' regardless, so
         // a stored value may be that stamp rather than a choice — it is
         // still the best information available, and new saves are honest.
-        packageType: (itn.package_type as GridConfig['packageType']) || 'full-package',
+        packageType: packageTypeOf(itn.package_type),
+        airportPickup: itn.airport_pickup ?? null,
+        airportDropoff: itn.airport_dropoff ?? null,
+        // The request it was made from, with what staff marked as dealt with.
+        requestText: itn.source_conversation ?? null,
+        requestItems: cleanRequestItems(itn.request_checklist),
         partnerId: itn.partner_id || null,
         // The trip's own pricing settings, so a re-save prices it as it was
         // priced — reopening reset the margin, passport and nationality to
@@ -1277,6 +1359,17 @@ function PricingGridContent() {
       confirmText: 'Save anyway',
     }))) return
 
+    // Asked for by the customer, or ticked above, and not in the price.
+    const missing = [
+      ...openItems(checkedRequest).map(i => `${i.label}${i.why ? ` (${i.why})` : ''}`),
+      ...(openItems(checkedRequest).some(i => i.kind === 'airport_pickup' || i.kind === 'airport_dropoff') ? [] : airportGaps(days, airport, rates)),
+    ]
+    if (missing.length > 0 && !(await dialog.confirm({
+      title: 'Not in the price yet',
+      message: `${missing.length === 1 ? 'This is' : 'These are'} asked for, but not in the quote: ${missing.join('; ')}. Add ${missing.length === 1 ? 'it' : 'them'}, or save anyway?`,
+      confirmText: 'Save anyway',
+    }))) return
+
     if (nightMismatches.length > 0 && !(await dialog.confirm({
       title: 'The text names another hotel or ship',
       message: `${nightMismatches.map(mismatchLine).join(' ')} The client reads both in the PDF. Save anyway?`,
@@ -1301,7 +1394,7 @@ function PricingGridContent() {
         headers: { 'Content-Type': 'application/json' },
         // The picks only: the save prices them from the rates as they are now
         // and works out the totals and the throughout guide itself.
-        body: JSON.stringify({ config, days })
+        body: JSON.stringify({ config, days, requestChecklist: checkedRequest })
       })
 
       const data = await res.json()
@@ -1466,7 +1559,9 @@ function PricingGridContent() {
         onAddDayFromBlock={addDayFromBlock}
         onLoadItinerary={id => handleLoadItinerary(id)}
         isBusy={isOpening || isSaving}
-        packageType={config.packageType ?? 'full-package'}
+        packageType={packageTypeOf(config.packageType)}
+        airport={airport}
+        onAirportChange={changeAirport}
         onPackageTypeChange={changePackageType}
         onClearAll={handleClearAll}
         isParsing={isParsing}
@@ -1573,6 +1668,16 @@ function PricingGridContent() {
                 : 'To put a night back in the price, pick its hotel on that day.'}
             </div>
           )}
+          {(checkedRequest.length > 0 || config.requestText) && (
+            <RequestChecklist
+              items={checkedRequest}
+              text={config.requestText ?? null}
+              onDone={(index, done) => setConfig(prev => ({
+                ...prev,
+                requestItems: (prev.requestItems ?? []).map((it, i) => (i === index ? { ...it, done } : it)),
+              }))}
+            />
+          )}
           {parseNotes.length > 0 && (
             <div role="status" className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
               <p className="font-medium mb-1">Check before pricing</p>
@@ -1635,8 +1740,7 @@ function PricingGridContent() {
                   type="button"
                   className="font-medium text-[#556B2F] hover:underline"
                   onClick={() => {
-                    const pkg = PACKAGE_TYPE_CONFIGS.find(c => c.slug === config.packageType)
-                    void navigator.clipboard?.writeText(readbackText(days, { packageName: pkg?.name, tier: config.tier, pax: config.pax, startDate: config.startDate }))
+                    void navigator.clipboard?.writeText(readbackText(days, { packageName: packageConfig(config.packageType).name, airport, tier: config.tier, pax: config.pax, startDate: config.startDate, withGuide: config.withGuide }))
                       .then(() => showToast('success', 'Copied'), () => showToast('error', 'Could not copy'))
                   }}
                 >

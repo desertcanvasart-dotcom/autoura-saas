@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { PACKAGE_TYPE_CONFIGS } from '@/lib/package-types'
+import { PACKAGE_TYPE_CONFIGS, packageSold } from '@/lib/package-types'
 import { packageRules } from '@/lib/ai/package-prompt-rules'
 import { applyPackageToDays, describeRemoved } from '@/app/pricing-grid/lib/package-apply'
 
@@ -17,7 +17,7 @@ describe('every package is its own product', () => {
     expect(packageRules(pkg('tours-only'))).not.toMatch(/ONE base/)
     expect(packageRules(pkg('shore-excursions'))).toMatch(/cruise port/)
     expect(packageRules(pkg('cruise-land'))).toMatch(/CRUISE INCLUDED/)
-    expect(packageRules(pkg('full-package'))).toMatch(/Full package: the day templates/)
+    expect(packageRules(pkg('land-package'))).toMatch(/The day templates below apply/)
   })
 })
 
@@ -40,8 +40,8 @@ describe('switching package on the grid', () => {
     ],
   } as never
 
-  it('Land Package removes the airport, keeps hotels and tours', () => {
-    const r = applyPackageToDays([day], pkg('land-package'))
+  it('the airport unticked removes it, keeps hotels and tours', () => {
+    const r = applyPackageToDays([day], packageSold('land-package', { pickup: false, dropoff: false }))
     const slots = (r.days[0] as { slots: Array<{ slotId: string; selectedItems: Array<{ rateId: string }> }> }).slots
     expect(slots.find(s => s.slotId === 'route')!.selectedItems.map(i => i.rateId)).toEqual(['tour', 'drop'])
     expect(slots.find(s => s.slotId === 'accommodation')!.selectedItems).toHaveLength(1)
@@ -54,7 +54,7 @@ describe('switching package on the grid', () => {
     expect(describeRemoved(r.removed)).toBe('1 hotel night, 2 airport services and 1 overnight transfer to another city')
   })
 
-  it('Full Package removes nothing', () => {
-    expect(describeRemoved(applyPackageToDays([day], pkg('full-package')).removed)).toBe('')
+  it('Land Package removes nothing', () => {
+    expect(describeRemoved(applyPackageToDays([day], pkg('land-package')).removed)).toBe('')
   })
 })
