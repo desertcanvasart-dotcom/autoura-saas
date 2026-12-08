@@ -10,7 +10,7 @@ import { createAdminClient, createAuthenticatedClient } from '@/lib/supabase-ser
 type Db = any
 
 /** The signed-in user behind this request, if any (null for webhooks/jobs). */
-async function currentUserId(): Promise<string | null> {
+export async function currentUserId(): Promise<string | null> {
   try {
     const { data } = await (await createAuthenticatedClient()).auth.getUser()
     return data.user?.id ?? null

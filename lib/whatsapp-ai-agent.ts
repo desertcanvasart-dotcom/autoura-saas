@@ -712,6 +712,7 @@ export class ToolExecutor {
 
       // Send via WhatsApp
       const result = await sendWhatsAppMessage({
+        chat: 'caller',
         to: this.phoneNumber,
         body: message,
         mediaUrl: pdf.url,

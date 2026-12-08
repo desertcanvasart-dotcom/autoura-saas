@@ -762,6 +762,7 @@ async function processInboundWhatsAppMessage({
           if (aiResponse.success && aiResponse.shouldRespond && aiResponse.reply) {
             // Send the AI-generated response (via the active provider)
             const sendResult = await sendWhatsAppMessage({
+              chat: 'caller',
               to: phoneNumber,
               body: aiResponse.reply,
               tenantId

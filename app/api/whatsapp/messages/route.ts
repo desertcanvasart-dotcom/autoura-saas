@@ -127,6 +127,7 @@ export async function POST(request: NextRequest) {
 
     // Send via the active provider (Twilio or Meta Cloud API)
     const sendResult = await sendWhatsAppMessage({
+      chat: 'caller',
       to: formattedPhone,
       body: message,
       // From the company's own number when it has one (lib/whatsapp-tenant).

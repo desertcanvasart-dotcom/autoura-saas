@@ -82,6 +82,7 @@ export async function POST(request: NextRequest) {
 
     const to = conv.phone_number.startsWith('+') ? conv.phone_number : `+${conv.phone_number}`
     const sent = await sendWhatsAppMessage({
+      chat: 'caller',
       to,
       body: caption,
       mediaUrl: signed.signedUrl,

@@ -23,6 +23,15 @@ import { splitWhatsAppText, META_TEXT_LIMIT, TWILIO_TEXT_LIMIT } from './whatsap
 
 export type WhatsAppProvider = 'twilio' | 'meta'
 
+/**
+ * A message and where it shows. `chat` is REQUIRED, so no new sender forgets
+ * it (a quote the customer had read was missing from their chat, 2026-12-08):
+ *   'save'   — sent to a customer: saved in their chat (lib/whatsapp-chat-record)
+ *   'caller' — the sender writes the chat row itself (the inbox, the AI reply)
+ *   'none'   — not to a customer (a guide, a supplier, a test)
+ */
+export type OutgoingWhatsApp = WhatsAppMessage & { chat: 'save' | 'caller' | 'none' }
+
 export type { WhatsAppMessage }
 export { formatWhatsAppNumber }
 
@@ -36,9 +45,14 @@ export function getWhatsAppProvider(): WhatsAppProvider {
  * it goes into whatsapp_messages.message_sid and stays unique.
  */
 export async function sendWhatsAppMessage(
-  message: WhatsAppMessage
+  { chat, ...message }: OutgoingWhatsApp
 ): Promise<{ success: boolean; messageId?: string; error?: string; warning?: string }> {
   const ready = { ...message, to: await internationalNumber(message.to, message.tenantId) }
+  const saveInChat = async (messageSid: string | undefined, body: string) => {
+    if (chat !== 'save' || !messageSid || !message.tenantId) return
+    const { saveSendInChat } = await import('@/lib/whatsapp-chat-record')
+    await saveSendInChat({ tenantId: message.tenantId, messageSid, to: ready.to, typedTo: message.to, body, mediaUrl: message.mediaUrl })
+  }
   const provider = getWhatsAppProvider()
 
   // Longer than one message may be (Twilio 1,600, Meta 4,096): sent as
@@ -52,14 +66,21 @@ export async function sendWhatsAppMessage(
     for (let i = 0; i < parts.length; i++) {
       const sent = await sendOne(provider, { ...ready, body: parts[i] }, message.tenantId)
       if (!sent.success) {
-        return i === 0 ? sent : { ...first!, warning: `Only ${i} of ${parts.length} parts were sent: ${sent.error ?? 'unknown error'}` }
+        if (i === 0) return sent
+        // The chat shows what the customer got, not what was meant to go.
+        await saveInChat(first!.messageId, parts.slice(0, i).join('\n\n'))
+        return { ...first!, warning: `Only ${i} of ${parts.length} parts were sent: ${sent.error ?? 'unknown error'}` }
       }
       first ??= sent
     }
+    // One chat entry for the whole text, as the inbox saves its own.
+    await saveInChat(first!.messageId, message.body)
     return { ...first!, warning: `Sent as ${parts.length} messages (WhatsApp allows ${limit.toLocaleString('en-US')} characters in one).` }
   }
 
-  return sendOne(provider, ready, message.tenantId)
+  const sent = await sendOne(provider, ready, message.tenantId)
+  if (sent.success) await saveInChat(sent.messageId, message.body)
+  return sent
 }
 
 async function sendOne(
@@ -158,7 +179,8 @@ export async function testWhatsAppConnection(
   const result = await sendWhatsAppMessage({
     to: testPhone,
     body: `✅ Success! Your WhatsApp integration (${provider}) is working correctly. This is a test message from Autoura.`,
-    tenantId: null
+    tenantId: null,
+    chat: 'none',
   })
   return {
     success: result.success,
