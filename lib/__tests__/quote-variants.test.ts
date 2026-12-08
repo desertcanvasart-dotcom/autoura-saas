@@ -3,18 +3,19 @@ import { calculateGrandTotals } from '@/app/pricing-grid/lib/calculator'
 import { ownHotelNights, removeHotels, withOwnHotels } from '@/app/pricing-grid/lib/own-hotels'
 import { buildGuideRateIndex, computeThroughoutGuideExtras } from '@/app/pricing-grid/lib/throughout-guide'
 import type { GridConfig, GridDay, SelectedItem } from '@/app/pricing-grid/types'
-import { askOf, currentChoices, makeVariant, readVariantAsk, removeRestaurants, variantAddress, type VariantAsk } from '@/app/pricing-grid/lib/make-variant'
+import { askOf, currentChoices, levelMissing, makeVariant, notAsNamed, readVariantAsk, removeRestaurants, variantAddress, type VariantAsk } from '@/app/pricing-grid/lib/make-variant'
 import type { RateOption } from '@/app/pricing-grid/types'
 import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
 import { otherVersionBooking, toGroup } from '@/lib/quotes/quote-variants'
-import { mainTripName, readVariantChoices, variantGuideNote, variantKey, variantLabels, variantName, variantNotes, variantTripName, type VariantChoices } from '@/lib/quotes/variant-choices'
+import { mainTripName, readVariantChoices, variantGuideNote, variantKey, variantLabels, variantName, variantNightsNote, variantNotes, variantTripName, type VariantChoices } from '@/lib/quotes/variant-choices'
 import { holdGuideExtras, holdMainPrices, readMainLines } from '@/lib/pricing/main-prices'
+import { repriceGridDays } from '@/lib/pricing/grid-reprice'
 import { placesToFree } from '@/lib/pricing/variant-save'
 import { otherVersionIds } from '@/lib/quotes/send-parts'
 import { coverIncluded, coverNotIncluded, type StoryService } from '@/lib/trip-page/story'
 import { summariseQuotes } from '@/lib/dashboard-metrics'
 
-// docs/plans/WITH-WITHOUT-HOTEL.md, stage A, and docs/plans/QUOTE-VERSIONS.md, stage 1.
+// docs/plans/WITH-WITHOUT-HOTEL.md, stage A, and docs/plans/QUOTE-VERSIONS.md, stages 1 and 2.
 
 const sent = vi.hoisted(() => ({ email: [] as string[], whatsapp: [] as string[] }))
 vi.mock('resend', () => ({ Resend: class { emails = { send: async (m: { html: string }) => { sent.email.push(m.html); return { data: { id: 'e' }, error: null } } } } }))
@@ -112,6 +113,8 @@ describe('what the customer reads', () => {
 const guide = (id: string, language: string, cities: string[], rate: number) =>
   ({ id, name: `${language} (egyptologist)`, language, cities, category: 'egyptologist', rateEur: rate, rateNonEur: rate }) as RateOption
 const guides = [guide('en', 'English', ['Cairo', 'Fayoum'], 50), guide('es', 'Spanish', ['Cairo', 'Luxor'], 70), guide('en-asw', 'English', ['Aswan'], 50), guide('nl', 'Dutch', ['Siwa'], 60)]
+const NOTHING: VariantAsk = { hotels: false, level: null, ship: false, guide: null, restaurants: false }
+const rates = { guides, hotels: [], ships: [] }
 const ES: VariantChoices = { guide: { language: 'Spanish', main: 'English', except: [] } }
 
 describe('another version: each choice changes only its own lines', () => {
@@ -122,7 +125,7 @@ describe('another version: each choice changes only its own lines', () => {
     day(3, { route: [item('r', 'Car', 40)], meals: [] }),
   ]
   const typed = () => { const d = guided(); d[2].slots.find(s => s.slotId === 'meals')!.customAmount = 20; return d }
-  const make = (ask: Partial<VariantAsk>, days = guided()) => makeVariant(days, { hotels: false, guide: null, restaurants: false, ...ask }, { guides, properties: hotels })
+  const make = (ask: Partial<VariantAsk>, days = guided()) => makeVariant(days, { ...NOTHING, ...ask }, { guides, hotels: [], ships: [], properties: hotels, levels: [] })
   const made = (ask: Partial<VariantAsk>, days = guided()) => { const m = make(ask, days); if (!m.ok) throw new Error(m.error); return m }
   /** Everything but one slot, to show the rest is untouched. */
   const besides = (days: GridDay[], ...slots: string[]) => days.map(d => [d.description, d.slots.filter(s => !slots.includes(s.slotId))])
@@ -163,15 +166,121 @@ describe('another version: each choice changes only its own lines', () => {
 
   it('what is not as the version says is read from the days, each time they are saved', () => {
     const all: VariantChoices = { ...ES, restaurants: { except: [] } }
-    expect(currentChoices(all, guided(), guides)).toEqual({ guide: { language: 'Spanish', main: 'English', except: [1, 2] }, restaurants: { except: [1] } })
-    expect(currentChoices(all, guided(), guides, false).guide?.except).toEqual([])
-    expect(currentChoices({ hotels: 'without' }, guided(), guides)).toEqual({ hotels: 'without' })
+    expect(currentChoices(all, guided(), rates)).toEqual({ guide: { language: 'Spanish', main: 'English', except: [1, 2] }, restaurants: { except: [1] } })
+    expect(currentChoices(all, guided(), rates, false).guide?.except).toEqual([])
+    expect(currentChoices({ hotels: 'without' }, guided(), rates)).toEqual({ hotels: 'without' })
   })
 
   it('the choices travel in the address', () => {
-    const ask = { hotels: true, guide: 'Brazilian Portuguese', restaurants: true }
+    const ask = { ...NOTHING, hotels: true, guide: 'Brazilian Portuguese', restaurants: true }
     expect(readVariantAsk(new URL(`http://x${variantAddress('m', ask)}`).searchParams)).toEqual(ask)
-    expect(askOf({ hotels: 'without' })).toEqual({ hotels: true, guide: null, restaurants: false })
+    expect(askOf({ hotels: 'without' })).toEqual({ ...NOTHING, hotels: true })
+    const deluxe = { ...NOTHING, level: 'deluxe', ship: true }
+    expect(readVariantAsk(new URL(`http://x${variantAddress('m', deluxe)}`).searchParams)).toEqual(deluxe)
+    expect(askOf({ hotels: { level: 'deluxe', name: 'Deluxe', main: null, except: [] }, ship: { level: 'deluxe', name: 'Deluxe', main: null, except: [] } })).toEqual(deluxe)
+  })
+})
+
+describe('another level of hotels', () => {
+  const hotel = (id: string, name: string, city: string, tier: string, rate: number, over: Partial<RateOption> = {}) =>
+    ({ id, name: `${name} ${city} (${tier} | BB)`, city, tier, rateEur: rate, rateNonEur: rate, board_basis: 'BB', single_supp_eur: 0, ...over }) as RateOption
+  const ship = (id: string, name: string, tier: string, rate: number, over: object = {}) =>
+    ({ id, name: `${name} (3N, Standard)`, tier, rateEur: rate, rateNonEur: rate, category: 'Standard', origin_city: 'Aswan', destination_city: 'Luxor', duration_nights: [3], ...over }) as RateOption
+  const all = {
+    guides,
+    hotels: [
+      hotel('c-std', 'Pyramids Park Resort', 'Giza', 'standard', 50), hotel('c-dlx', 'Grand Tahrir Palace', 'Cairo', 'deluxe', 120, { single_supp_eur: 60, single_supp_non_eur: 60 }),
+      hotel('l-std', 'Luxor Garden', 'Luxor', 'standard', 40), hotel('l-a', 'Winter Gate', 'Luxor', 'deluxe', 110), hotel('l-b', 'Karnak Bay', 'Luxor', 'deluxe', 100),
+      hotel('a-std', 'Aswan View', 'Aswan', 'standard', 45), hotel('a-0', 'Elephantine Rock', 'Aswan', 'deluxe', 0),
+    ],
+    ships: [ship('s-std', 'MS Amarna Star', 'standard', 90), ship('s-dlx', 'MS Nefer Dawn', 'deluxe', 150), ship('s-4', 'MS Long River', 'deluxe', 140, { duration_nights: [4] }), ship('s-back', 'MS Return', 'deluxe', 130, { origin_city: 'Luxor', destination_city: 'Aswan' })],
+  }
+  const properties = [...all.hotels, ...all.ships].map(o => ({ id: o.id, name: o.name.replace(/ \(.*/, '').replace(/ (Cairo|Giza|Luxor|Aswan)$/, ''), kind: o.id.startsWith('s-') ? 'ship' as const : 'hotel' as const }))
+  const levels = [{ key: 'standard', label: 'Standard' }, { key: 'deluxe', label: 'Deluxe' }, { key: 'luxury', label: 'Luxury' }]
+  const night = (slot: string, id: string) => ({ [slot]: [item(id, [...all.hotels, ...all.ships].find(o => o.id === id)!.name, 1)] })
+  const nile = () => [
+    day(1, { ...night('accommodation', 'c-std'), hotel_services: [item('p', 'Porter', 5), item('c-std__rsupp_view', 'View supplement', 9)], meals: [item('l', 'Lunch', 12)] }, { description: 'Transfer to the Pyramids Park Resort.' }),
+    ...[2, 3, 4].map(n => day(n, night('cruise', 's-std'), { city: 'Aswan', description: n === 2 ? 'Check out of Pyramids Park Resort, then board the MS Amarna Star.' : '' })),
+    day(5, night('accommodation', 'l-std'), { city: 'Luxor' }),
+    day(6, night('accommodation', 'a-std'), { city: 'Aswan' }),
+    day(7, { accommodation: [item('k', 'White Desert Camp', 30)] }),
+  ]
+  const make = (ask: Partial<VariantAsk>, days = nile(), rates = all) => makeVariant(days, { ...NOTHING, ...ask }, { ...rates, properties, levels })
+  const made = (...a: Parameters<typeof make>) => { const m = make(...a); if (!m.ok) throw new Error(m.error); return m }
+
+  it('moves where there is one hotel; several, none or no price keep the night and say so', () => {
+    const m = made({ level: 'deluxe' })
+    expect(m.days.map(ids)).toEqual([['c-dlx', 'c-dlx_supp', 'p', 'l'], ['s-std'], ['s-std'], ['s-std'], ['l-std'], ['a-std'], ['k']])
+    expect(m.choices).toEqual({ hotels: { level: 'deluxe', name: 'Deluxe', main: 'Standard', except: [5, 6] } })
+    const notes = m.notes.join('\n')
+    expect(notes).toMatch(/Day 1: Pyramids Park Resort Giza is now Grand Tahrir Palace Cairo\./)
+    expect(notes).toMatch(/Day 5: there are several Deluxe hotels \(Winter Gate Luxor, Karnak Bay Luxor\)/)
+    expect(notes).toMatch(/Day 6: no Deluxe hotel found in Aswan with a price/)
+    expect(notes).toMatch(/View supplement taken out/)
+    expect(notes).toMatch(/The ship is the same/)
+  })
+
+  it('the preferred one is taken where there are several; the same hotel before any other', () => {
+    const starred = { ...all, hotels: all.hotels.map(h => (h.id === 'l-b' ? { ...h, starred: true } : h)) }
+    expect(ids(made({ level: 'deluxe' }, nile(), starred).days[4])).toEqual(['l-b'])
+    const both = { ...starred, hotels: [...starred.hotels, hotel('l-same', 'Luxor Garden', 'Luxor', 'deluxe', 70)] }
+    expect(ids(made({ level: 'deluxe' }, nile(), both).days[4])).toEqual(['l-same'])
+  })
+
+  it('another board is said, for the meals', () => {
+    const hb = { ...all, hotels: all.hotels.map(h => (h.id === 'c-dlx' ? { ...h, board_basis: 'HB' } : h)) }
+    expect(made({ level: 'deluxe' }, nile(), hb).notes.join(' ')).toMatch(/Day 1: the board is HB, not BB/)
+  })
+
+  it('the ship only when asked, and only one with the same sailing', () => {
+    const m = made({ level: 'deluxe', ship: true })
+    expect(m.days.slice(1, 4).map(ids)).toEqual([['s-dlx'], ['s-dlx'], ['s-dlx']])
+    expect(variantName(m.choices)).toBe('Deluxe hotels, Deluxe ship')
+    // Both names on one day, each with its own.
+    expect(m.days[1].description).toBe('Check out of Grand Tahrir Palace, then board the MS Nefer Dawn.')
+    expect(m.days[0].description).toBe('Transfer to the Grand Tahrir Palace.')
+    const cruise = made({ level: 'deluxe', ship: true }, nile().slice(1, 4))
+    expect(cruise.choices).toEqual({ ship: { level: 'deluxe', name: 'Deluxe', main: 'Standard', except: [] } })
+  })
+
+  it('refuses a level no night can have', () => {
+    const error = (...a: Parameters<typeof make>) => { const m = make(...a); return m.ok ? null : m.error }
+    expect(error({ level: 'luxury' })).toMatch(/No Luxury hotel in your rates/)
+    expect(error({ level: 'standard' })).toMatch(/already Standard/)
+    expect(error({ level: 'gone' })).toMatch(/no longer in your settings/)
+    expect(error({ level: 'deluxe' }, nile().slice(1, 4))).toMatch(/no hotel nights/)
+  })
+
+  it('is checked again at each save: staff agree to each night, and one at least must be at the level', () => {
+    const { days, choices } = made({ level: 'deluxe' })
+    const now = currentChoices(choices, days, all)
+    expect(notAsNamed(now)).toEqual([{ what: 'hotels', days: [5, 6], text: 'Days 5–6: the hotel is not Deluxe.' }])
+    expect(levelMissing(now, days)).toBeNull()
+    expect(levelMissing(currentChoices(choices, nile(), all), nile())).toMatch(/No night is at a Deluxe hotel/)
+    const chosen = days.map(d => (d.dayNumber === 5 ? day(5, night('accommodation', 'l-a')) : d))
+    expect(notAsNamed(currentChoices(choices, chosen, all))[0].days).toEqual([6])
+  })
+
+  it('a night at another tier than the trip’s is priced from the rates, with the guide’s bed', () => {
+    const lists = { accommodation: [], accommodation_other_tiers: [hotel('h', 'Old Post', 'Luxor', 'standard', 55, { guide_rate_eur: 18 }), hotel('z', 'No Price', 'Luxor', 'standard', 0)] }
+    const r = repriceGridDays([day(1, { accommodation: [item('h', 'Old Post', 50)] }), day(2, { accommodation: [item('z', 'No Price', 33)] })], lists)
+    expect(r.days.map(d => d.slots[0].selectedItems[0].rateEur)).toEqual([55, 33])
+    expect(r.kept.map(k => k.dayNumber)).toEqual([2])
+    expect(buildGuideRateIndex(lists).get('h')).toBe(18)
+  })
+
+  it('what staff and the customer read', () => {
+    const deluxe: VariantChoices = { hotels: { level: 'deluxe', name: 'Deluxe', main: 'Standard', except: [6] } }
+    expect(variantLabels([null, deluxe, { hotels: 'without' }, ES])).toEqual([
+      'Standard hotels, English guide', 'Deluxe hotels, English guide', 'Without hotels, English guide', 'Standard hotels, Spanish guide'])
+    expect(variantNotes(deluxe).map(n => n.text)).toEqual(['Your hotels are Deluxe, except on the night of day 6.'])
+    expect(variantNotes({ hotels: { ...(deluxe.hotels as object), except: [] } })).toEqual([])
+    expect(readVariantChoices(JSON.parse(JSON.stringify(deluxe)))).toEqual(deluxe)
+    expect(variantKey(deluxe)).not.toBe(variantKey({ hotels: 'without' }))
+    expect(mainTripName(variantTripName('Nile', deluxe), deluxe)).toBe('Nile')
+    const nights = [{ dayNumber: 1, overnightCity: 'Cairo' }] as unknown as Parameters<typeof coverIncluded>[0]
+    const lines = [{ dayNumber: 1, type: 'accommodation', kind: 'accommodation', name: 'H' }] as unknown as StoryService[]
+    expect(coverIncluded(nights, lines, [], [], null, variantNightsNote(deluxe))[0].text).toBe('1 night as set out day by day. Your hotels are Deluxe, except on the night of day 6.')
   })
 })
 

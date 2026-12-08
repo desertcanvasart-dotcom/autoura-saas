@@ -285,7 +285,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** What the price covers, from the trip's own priced lines, each with the
  *  fact that backs it. The same items the itinerary PDF lists (tripInclusions). */
-export function coverIncluded(days: StoryDay[], services: StoryService[], extra: string[] = [], ownHotelDays: readonly number[] = [], guideNote: string | null = null): CoverItem[] {
+export function coverIncluded(days: StoryDay[], services: StoryService[], extra: string[] = [], ownHotelDays: readonly number[] = [], guideNote: string | null = null, nightsNote: string | null = null): CoverItem[] {
   const out: CoverItem[] = []
   const nights = nightsCount(days)
   // The customer books their own hotels: only a night with a hotel line of its
@@ -295,8 +295,8 @@ export function coverIncluded(days: StoryDay[], services: StoryService[], extra:
   }
   const types = new Set(services.map(typeOf))
   const has = (...t: string[]) => t.some(x => types.has(x))
-  if (nights.hotel > 0 && has('accommodation', 'hotel')) out.push({ heading: 'Hotels', text: `${plural(nights.hotel, 'night')} as set out day by day.` })
-  if (nights.cruise > 0) out.push({ heading: 'Nile cruise', text: `${plural(nights.cruise, 'night')} on board.` })
+  if (nights.hotel > 0 && has('accommodation', 'hotel')) out.push({ heading: 'Hotels', text: `${plural(nights.hotel, 'night')} as set out day by day.${nightsNote ? ` ${nightsNote}` : ''}` })
+  if (nights.cruise > 0) out.push({ heading: 'Nile cruise', text: `${plural(nights.cruise, 'night')} on board.${nightsNote && !out.length ? ` ${nightsNote}` : ''}` })
   const flights = uniq(services.filter(isFlight).map(s => tidyName(s.name)))
   if (flights.length) out.push({ heading: 'Domestic flights', text: flights.join(' · ') })
   if (services.some(isAirportHelp)) out.push({ heading: 'Airport assistance', text: 'Met on arrival and helped on departure.' })

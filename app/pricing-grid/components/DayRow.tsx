@@ -14,6 +14,7 @@ import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { getCurrencySymbol } from '@/lib/currency'
 import { optionCities } from '../lib/option-filters'
+import { optionsOfEveryTier } from '../lib/rate-options'
 import { guideCitiesOfDay } from '../lib/two-guides'
 import { longDriveMessage, type DayDrive } from '@/lib/maps/day-drives'
 import { formatDriveTime } from '@/lib/maps/road-times'
@@ -328,7 +329,10 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
   // The cruise search looks in every tier, the trip's own first: a ship of
   // another tier could not be found at all (M/S A SARA, Budget — 2026-12-05).
   const getAllOptions = (slotId: string) =>
-    slotId === 'cruise' ? [...getSlotOptions(slotId), ...(rates.cruise_other_tiers ?? [])] : getSlotOptions(slotId)
+    slotId === 'cruise' ? [...getSlotOptions(slotId), ...(rates.cruise_other_tiers ?? [])]
+      // Another version of a quote: its nights can be at either level.
+      : slotId === 'accommodation' && config.variantOf ? optionsOfEveryTier(rates, slotId)
+      : getSlotOptions(slotId)
 
   // The cruise picked on this day, when its rate already includes the
   // sightseeing: entrance fees added here would be charged twice.

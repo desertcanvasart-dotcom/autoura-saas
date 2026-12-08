@@ -21,7 +21,7 @@ import type { NarrativeBundle } from '@/lib/publish/narrative'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import type { CustomerLook } from '@/lib/customer-page/look'
 import { readOwnHotels, type OwnHotelNight } from './own-hotels'
-import { mainTripName, readVariantChoices, variantGuideNote, variantNotes } from './variant-choices'
+import { mainTripName, readVariantChoices, variantGuideNote, variantNightsNote, variantNotes } from './variant-choices'
 import { otherVersionAccepted } from './quote-variants'
 import {
   isValidQuoteToken, quotePageState, toClientQuote, QUOTE_LINK_COLUMNS,
@@ -50,6 +50,8 @@ export interface QuotePageData {
   leftOut: Array<{ heading: string; text: string }>
   /** The days its guide does not speak the version's language. */
   guideNote: string | null
+  /** The nights not at the level the version is named after. */
+  nightsNote: string | null
   /** Closed because they accepted the same trip's other version, with or without hotels. */
   otherChosen: boolean
   language: string | null
@@ -196,14 +198,16 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
 
   const state = quotePageState(link, row, now)
   const guideNote = variantGuideNote(row.variant_choices)
+  const nightsNote = variantNightsNote(row.variant_choices)
   return {
     link,
     look,
     quote,
     state,
     ownHotels: readOwnHotels(itin?.own_hotels),
-    leftOut: variantNotes(row.variant_choices).filter(n => n.text !== guideNote),
+    leftOut: variantNotes(row.variant_choices).filter(n => n.text !== guideNote && n.text !== nightsNote),
     guideNote,
+    nightsNote,
     otherChosen: row.status === 'expired' && state === 'expired' && await otherVersionAccepted(admin, link.tenant_id, link.quote_id),
     days,
     heroImageUrl: tourPhoto ?? look.heroImageUrl,

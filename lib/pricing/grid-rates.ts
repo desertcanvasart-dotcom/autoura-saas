@@ -88,7 +88,7 @@ export async function loadGridRates(
     fetchEveryRow('hotel_staff_rates', () => supabase.from('hotel_staff_rates').select('*').eq('is_active', true)),
     fetchEveryRow('tipping_rates', () => supabase.from('tipping_rates').select('*').eq('is_active', true)),
     fetchEveryRow('activity_rates', () => supabase.from('activity_rates').select('*').eq('is_active', true)),
-    fetchEveryRow('accommodation_rates', () => supabase.from('accommodation_rates').select('*').eq('is_active', true).eq('tier', tier)),
+    fetchEveryRow('accommodation_rates', () => supabase.from('accommodation_rates').select('*').eq('is_active', true)),
     fetchEveryRow('entrance_fees', () => supabase.from('entrance_fees').select('*').eq('is_active', true)),
     fetchEveryRow('meal_rates', () => supabase.from('meal_rates').select('*').eq('is_active', true)),
     // Every tier: the trip's tier is the list, the others are found by search
@@ -252,27 +252,9 @@ export async function loadGridRates(
         ...basisOf(r),
       })),
 
-    accommodation: (accommodationRates || []).map((r: any) => {
-      // Priced from the hotel's periods, whichever column family it was
-      // saved in (lib/rates/grid-hotel-rate.ts).
-      const price = gridHotelRate(r, startDate)
-      const board = r.board_basis || 'BB'
-      const note = price.gapDate ? ` | no rate period covers ${price.gapDate}` : price.periodName ? ` | ${price.periodName}` : ''
-      return {
-        id: r.id,
-        name: `${r.property_name} ${r.city} (${r.tier} | ${board})`,
-        rateEur: price.ppdEur,
-        rateNonEur: price.ppdNonEur,
-        city: r.city,
-        details: `${r.tier} | ${board}${note}`,
-        board_basis: board,
-        single_supp_eur: price.singleSuppEur,
-        single_supp_non_eur: price.singleSuppNonEur,
-        // The throughout guide's bed, from the same period as the price.
-        // Null = no concession on file; the grid shows an amber unpriced night.
-        guide_rate_eur: price.guideRateEur,
-      }
-    }),
+    accommodation: (accommodationRates || []).filter((r: { tier?: string | null }) => r.tier === tier).map(r => hotelOption(r, startDate)),
+    // Not listed, but a night can be at one (app/pricing-grid/lib/rate-options).
+    accommodation_other_tiers: (accommodationRates || []).filter((r: { tier?: string | null }) => r.tier !== tier).map(r => hotelOption(r, startDate)),
 
     entrance_fees: (entranceFees || []).map((r: any) => ({
       id: r.id,
@@ -354,6 +336,31 @@ export async function loadGridRates(
   return rates
 }
 
+/** A hotel rate row as a grid option, priced for the trip's start date. */
+function hotelOption(r: any, startDate: string | null): RateOption {
+  // Priced from the hotel's periods, whichever column family it was
+  // saved in (lib/rates/grid-hotel-rate.ts).
+  const price = gridHotelRate(r, startDate)
+  const board = r.board_basis || 'BB'
+  const note = price.gapDate ? ` | no rate period covers ${price.gapDate}` : price.periodName ? ` | ${price.periodName}` : ''
+  return {
+    id: r.id,
+    name: `${r.property_name} ${r.city} (${r.tier} | ${board})`,
+    rateEur: price.ppdEur,
+    rateNonEur: price.ppdNonEur,
+    city: r.city,
+    details: `${r.tier} | ${board}${note}`,
+    board_basis: board,
+    single_supp_eur: price.singleSuppEur,
+    single_supp_non_eur: price.singleSuppNonEur,
+    // The throughout guide's bed, from the same period as the price.
+    // Null = no concession on file; the grid shows an amber unpriced night.
+    guide_rate_eur: price.guideRateEur,
+    tier: r.tier || undefined,
+    ...(r.is_preferred === true ? { starred: true } : {}),
+  }
+}
+
 /** A cruise rate row as a grid option, priced for the trip's start date
  *  (lib/rates/grid-cruise-rate.ts): the period covering it, not the first. */
 function cruiseOption(r: any, startDate: string | null): RateOption & Record<string, unknown> {
@@ -381,6 +388,7 @@ function cruiseOption(r: any, startDate: string | null): RateOption & Record<str
       guide_rate_eur: price.guideRateEur,
       sightseeing_included: r.sightseeing_included === true,
       tier: r.tier || undefined,
+      ...(r.is_preferred === true ? { starred: true } : {}),
   })
 }
 

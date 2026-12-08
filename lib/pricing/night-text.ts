@@ -264,18 +264,17 @@ export function fixNightText<T extends DayLike>(days: readonly T[], catalog: rea
 const CITY_AT_END = new RegExp(`[\\s,-]+(?:${EGYPT_CITIES.join('|')})$`, 'i')
 
 /**
- * The days with "your hotel" in place of these hotels' names, for a trip
- * whose customer books their own. Only the hotels taken out: a lunch at
- * another hotel keeps its name. `changed` is the days to read again, because
- * the text around the name may describe the hotel too.
+ * Rates may add the city to a hotel's name ("Pyramids Park Resort Cairo")
+ * where the text does not: both are looked for. Two words must be left:
+ * "Pyramids" alone is the sight.
  */
-export function writeOwnHotel<T extends DayLike>(days: readonly T[], catalog: readonly NightProperty[], hotelIds: ReadonlySet<string>): { days: T[]; changed: number[] } {
-  // Rates may add the city to the name ("Pyramids Park Resort Cairo") where the
-  // text does not. Two words must be left: "Pyramids" alone is the sight.
-  const known = knownProperties(catalog.filter(p => p.kind === 'hotel' && hotelIds.has(p.id)).flatMap(p => {
-    const short = p.name.trim().replace(CITY_AT_END, '')
-    return short !== p.name.trim() && nightNameWords(short, 'hotel').length >= 2 ? [p, { ...p, name: short }] : [p]
-  }))
+const withShortNames = (list: readonly NightProperty[]): NightProperty[] => list.flatMap(p => {
+  const short = p.name.trim().replace(CITY_AT_END, '')
+  return p.kind === 'hotel' && short !== p.name.trim() && nightNameWords(short, 'hotel').length >= 2 ? [p, { ...p, name: short }] : [p]
+})
+
+/** The days with `write` in place of each name found; `changed` is the days it was found on. */
+function rewriteNames<T extends DayLike>(days: readonly T[], known: Known[], write: (before: string, found: Found, after: string) => string, tidy = (text: string) => text): { days: T[]; changed: number[] } {
   const changed: number[] = []
   const next = days.map(day => {
     const found = mentionsIn(day, known)
@@ -283,20 +282,54 @@ export function writeOwnHotel<T extends DayLike>(days: readonly T[], catalog: re
     changed.push(day.dayNumber)
     const out = { ...day }
     for (const field of ['title', 'description'] as const) {
+      // From the end, so earlier positions stay true.
       const mine = found.filter(f => f.field === field).sort((a, b) => b.start - a.start)
       if (mine.length === 0) continue
       let text = String(day[field] ?? '')
-      for (const f of mine) {
-        const before = text.slice(0, f.start).replace(/\b(?:the|your)\s+$/i, '')
-        const starts = /(?:^|[.!?:\n]\s*)$/.test(before)
-        text = `${before}${starts ? 'Your' : 'your'} hotel${text.slice(f.end)}`
-      }
-      // "your hotel, the Mena House," has said it already.
-      ;(out as DayLike)[field] = text.replace(/\b(your hotel),? your hotel\b,?/gi, '$1')
+      for (const f of mine) text = write(text.slice(0, f.start), f, text.slice(f.end))
+      ;(out as DayLike)[field] = tidy(text)
     }
     return out
   })
   return { days: next, changed }
+}
+
+/**
+ * The days with "your hotel" in place of these hotels' names, for a trip
+ * whose customer books their own. Only the hotels taken out: a lunch at
+ * another hotel keeps its name. `changed` is the days to read again, because
+ * the text around the name may describe the hotel too.
+ */
+export function writeOwnHotel<T extends DayLike>(days: readonly T[], catalog: readonly NightProperty[], hotelIds: ReadonlySet<string>): { days: T[]; changed: number[] } {
+  return rewriteNames(days, knownProperties(withShortNames(catalog.filter(p => p.kind === 'hotel' && hotelIds.has(p.id)))),
+    (text, _found, after) => {
+      const before = text.replace(/\b(?:the|your)\s+$/i, '')
+      const starts = /(?:^|[.!?:\n]\s*)$/.test(before)
+      return `${before}${starts ? 'Your' : 'your'} hotel${after}`
+    },
+    // "your hotel, the Mena House," has said it already.
+    text => text.replace(/\b(your hotel),? your hotel\b,?/gi, '$1'))
+}
+
+/**
+ * The days with the new property's name where the text has the old one's, for
+ * a version at another level. `renamed`: the old rate's id to the new one's.
+ * By name, not by night: "check out of A, transfer to B" has both.
+ */
+export function renameProperties<T extends DayLike>(days: readonly T[], catalog: readonly NightProperty[], renamed: ReadonlyMap<string, string>): { days: T[]; changed: number[] } {
+  const byId = new Map(catalog.map(p => [p.id, p]))
+  const keyOf = (p: NightProperty) => `${p.kind}:${nightNameWords(p.name, p.kind).join(' ')}`
+  const to = new Map<string, string>()
+  const old: NightProperty[] = []
+  for (const [from, next] of renamed) {
+    const [a, b] = [byId.get(from), byId.get(next)]
+    if (!a || !b || keyOf(a) === keyOf(b)) continue
+    for (const p of withShortNames([a])) {
+      old.push(p)
+      if (!to.has(keyOf(p))) to.set(keyOf(p), b.name.trim())
+    }
+  }
+  return rewriteNames(days, knownProperties(old), (before, found, after) => `${before}${to.get(found.known.key) ?? found.known.name}${after}`)
 }
 
 /** "Day 1 names Steigenberger Hotel El Tahrir, but the night is priced at Le Passage." */
