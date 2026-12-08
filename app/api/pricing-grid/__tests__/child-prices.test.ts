@@ -155,7 +155,7 @@ describe('what a child pays', () => {
 
 describe('the save', () => {
   it("uses the trip's own rules, else the company's, else the built-in ones", async () => {
-    const half = { ...rules, child: { stay: 25, meals: 50 } }
+    const half = { groups: [rules.groups[0], { under: 12, shares: { stay: 25, meals: 50 } }] }
     db.companyRules = half
     await save(config({ childAges: [7] }), example())
     expect(db.inserted.itineraries[0]).toMatchObject({ child_rules: half })
@@ -205,8 +205,27 @@ describe('what is accepted', () => {
   })
   it('rules that make sense only', () => {
     expect(cleanChildRules(rules)).toEqual(rules)
-    expect(cleanChildRules({ ...rules, child: { stay: 120, meals: 50, guide: 10 } })?.child).toEqual({ meals: 50 })
-    for (const bad of [null, [], {}, { ...rules, youngUnder: 13 }, { ...rules, adultFrom: 19 }, { ...rules, young: null }]) expect(cleanChildRules(bad)).toBeNull()
+    const group = (under: unknown, shares: unknown = {}) => ({ under, shares })
+    expect(cleanChildRules({ groups: [group(12, { stay: 120, meals: 50, guide: 10 })] })).toEqual({ groups: [group(12, { meals: 50 })] })
+    for (const bad of [
+      null, [], {}, { groups: {} }, { groups: [null] }, { groups: [group(0)] }, { groups: [group(6), group(6)] }, { groups: [group(6), group(2)] },
+      { groups: [group(19)] }, { groups: [group(2.5)] }, { groups: [group(12, null)] }, { groups: [1, 2, 3, 4, 5, 6, 7].map(n => group(n)) },
+    ]) expect(cleanChildRules(bad), JSON.stringify(bad)).toBeNull()
+  })
+  it('three age groups each pay their own share', () => {
+    const three = { groups: [{ under: 2, shares: { stay: 0, tickets: 0 } }, { under: 6, shares: { stay: 20 } }, { under: 12, shares: { stay: 40 } }] }
+    expect([0, 1, 2, 5, 6, 11, 12, null].map(age => childShare('stay', age, three))).toEqual([0, 0, 20, 20, 40, 40, 100, 100])
+    // Tickets left empty: the ticket's own discount, in every group.
+    expect([1, 3, 8].map(age => childShare('tickets', age, three, { ticketDiscount: 50 }))).toEqual([0, 50, 50])
+  })
+  it('rules saved with two fixed groups price every age as before', () => {
+    const old = (youngUnder: number, adultFrom: number, young: object, child: object) => cleanChildRules({ youngUnder, adultFrom, young, child })!
+    expect(old(6, 12, { stay: 0, meals: 0, tickets: 0 }, { stay: 50, meals: 50 })).toEqual(rules)
+    // A small child's empty ticket box was the full price.
+    expect([3, 8].map(age => childShare('tickets', age, old(6, 12, {}, {}), { ticketDiscount: 50 }))).toEqual([100, 50])
+    expect(old(0, 12, {}, { stay: 50 }).groups.map(g => g.under)).toEqual([12])
+    expect(old(2, 2, { stay: 0 }, { stay: 50 }).groups.map(g => g.under)).toEqual([2])
+    expect(cleanChildRules({ youngUnder: 13, adultFrom: 12, young: {}, child: {} })).toBeNull()
   })
 })
 

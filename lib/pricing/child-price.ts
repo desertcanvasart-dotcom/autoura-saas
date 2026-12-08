@@ -26,25 +26,33 @@ export const CHILD_TYPE_LABELS: Record<ChildType, string> = {
   other: 'Everything else per person',
 }
 
-/** Percent of the adult price. A type left out pays 100%. */
+/** Percent of the adult price. A type left out pays 100%; tickets left out = the discount saved on each ticket. */
 export type ChildShares = Partial<Record<ChildType, number>>
 
+/** Children from the group before (or birth) up to, not including, `under`. */
+export interface ChildGroup {
+  under: number
+  shares: ChildShares
+}
+
+/**
+ * The age groups, youngest first. From the last one's `under`, a child pays as
+ * an adult. Rules saved before there could be more than two groups
+ * ({ youngUnder, adultFrom, young, child }) are read by cleanChildRules.
+ */
 export interface ChildRules {
-  /** Ages below this use `young`. */
-  youngUnder: number
-  /** From this age a child pays as an adult. */
-  adultFrom: number
-  young: ChildShares
-  /** Tickets left out here = the discount saved on each ticket. */
-  child: ChildShares
+  groups: ChildGroup[]
 }
 
 export const DEFAULT_CHILD_RULES: ChildRules = {
-  youngUnder: 6,
-  adultFrom: 12,
-  young: { stay: 0, meals: 0, tickets: 0 },
-  child: { stay: 50, meals: 50 },
+  groups: [
+    { under: 6, shares: { stay: 0, meals: 0, tickets: 0 } },
+    { under: 12, shares: { stay: 50, meals: 50 } },
+  ],
 }
+
+/** More columns than this is a typing slip, not a price list. */
+export const CHILD_GROUPS_MAX = 6
 
 /** Age on the trip's first day; null = not known, which pays as an adult. */
 export type ChildAge = number | null
@@ -86,27 +94,41 @@ function cleanShares(raw: unknown): ChildShares | null {
   return out
 }
 
+/** The two-group shape as age groups. A small child's ticket left out was the full price, not the ticket's discount. */
+function fromTwoGroups(r: Record<string, unknown>): unknown {
+  const { youngUnder, adultFrom, young, child } = r
+  const y = numberOrNull(youngUnder), a = numberOrNull(adultFrom)
+  if (y === null || a === null || y < 0 || a < y || !cleanShares(young) || !cleanShares(child)) return null
+  return [
+    ...(y > 0 ? [{ under: y, shares: { tickets: 100, ...(young as object) } }] : []),
+    ...(a > y ? [{ under: a, shares: child }] : []),
+  ]
+}
+
 /** Rules from a request or the database; null when they cannot be used. */
 export function cleanChildRules(raw: unknown): ChildRules | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
-  const r = raw as Record<string, unknown>
-  const youngUnder = numberOrNull(r.youngUnder)
-  const adultFrom = numberOrNull(r.adultFrom)
-  const young = cleanShares(r.young)
-  const child = cleanShares(r.child)
-  if (youngUnder === null || adultFrom === null || !young || !child) return null
-  if (!Number.isInteger(youngUnder) || !Number.isInteger(adultFrom)) return null
-  if (youngUnder < 0 || adultFrom < youngUnder || adultFrom > CHILD_AGE_MAX + 1) return null
-  return { youngUnder, adultFrom, young, child }
+  const list = 'groups' in raw ? raw.groups : fromTwoGroups(raw as Record<string, unknown>)
+  if (!Array.isArray(list) || list.length > CHILD_GROUPS_MAX) return null
+  const groups: ChildGroup[] = []
+  for (const g of list as Array<Record<string, unknown> | null>) {
+    const under = numberOrNull(g?.under)
+    const shares = cleanShares(g?.shares)
+    if (under === null || !shares || !Number.isInteger(under)) return null
+    if (under <= (groups.at(-1)?.under ?? 0) || under > CHILD_AGE_MAX + 1) return null
+    groups.push({ under, shares })
+  }
+  return { groups }
 }
 
 /** What is wrong with rules typed in Settings, or null. Null rules = the defaults. */
 export function childRulesError(raw: unknown): string | null {
   if (raw === null) return null
   const rules = cleanChildRules(raw)
-  if (!rules) return `Check the ages: whole years up to ${CHILD_AGE_MAX + 1}, and the adult price starts after the small children`
-  for (const group of ['young', 'child'] as const) {
-    for (const [type, share] of Object.entries((raw as ChildRules)[group])) {
+  if (!rules) return `Check the age groups: up to ${CHILD_GROUPS_MAX}, in whole years up to ${CHILD_AGE_MAX + 1}, each older than the one before`
+  const r = raw as { groups?: ChildGroup[]; young?: ChildShares; child?: ChildShares }
+  for (const shares of r.groups ? r.groups.map(g => g.shares) : [r.young, r.child]) {
+    for (const [type, share] of Object.entries(shares ?? {})) {
       if (!(CHILD_TYPES as readonly string[]).includes(type)) return 'Unknown type of service in the child prices'
       if (typeof share !== 'number' || !(share >= 0 && share <= 100)) {
         return `${CHILD_TYPE_LABELS[type as ChildType]}: a child pays between 0 and 100% of the adult price`
@@ -117,23 +139,63 @@ export function childRulesError(raw: unknown): string | null {
 }
 
 /** The same rules with one share set, or left out (null). */
-export function withChildShare(rules: ChildRules, group: 'young' | 'child', type: ChildType, share: number | null): ChildRules {
-  const shares = { ...rules[group] }
-  if (share === null) delete shares[type]
-  else shares[type] = share
-  return { ...rules, [group]: shares }
+export function withChildShare(rules: ChildRules, group: number, type: ChildType, share: number | null): ChildRules {
+  return {
+    groups: rules.groups.map((g, i) => {
+      if (i !== group) return g
+      const shares = { ...g.shares }
+      if (share === null) delete shares[type]
+      else shares[type] = share
+      return { ...g, shares }
+    }),
+  }
+}
+
+/** The same rules with one more group: the widest is split in two, both at its prices, so no price changes yet. */
+export function withGroupAdded(rules: ChildRules): ChildRules {
+  const { groups } = rules
+  if (groups.length >= CHILD_GROUPS_MAX) return rules
+  const from = (i: number) => groups[i - 1]?.under ?? 0
+  let widest = 0
+  groups.forEach((g, i) => { if (g.under - from(i) > groups[widest].under - from(widest)) widest = i })
+  const wide = groups[widest]
+  if (!wide || wide.under - from(widest) < 2) return rules
+  const split = { under: from(widest) + Math.floor((wide.under - from(widest)) / 2), shares: { ...wide.shares } }
+  return { groups: [...groups.slice(0, widest), split, ...groups.slice(widest)] }
+}
+
+/** The same rules without one group: its ages join the group after it, or, for the oldest, the one before. */
+export function withGroupRemoved(rules: ChildRules, group: number): ChildRules {
+  const { groups } = rules
+  if (groups.length < 2) return rules
+  const left = groups.filter((_, i) => i !== group)
+  if (group === groups.length - 1) left[left.length - 1] = { ...left[left.length - 1], under: groups[group].under }
+  return { groups: left }
+}
+
+/** "Under 2", "2 to 5", "11". */
+export function childGroupName(rules: ChildRules, group: number): string {
+  const from = rules.groups[group - 1]?.under ?? 0
+  const last = rules.groups[group].under - 1
+  return from === 0 ? `Under ${last + 1}` : from === last ? `${last}` : `${from} to ${last}`
 }
 
 /** Whether two sets of rules price every child the same. Null = the defaults. */
 export function sameChildRules(a: ChildRules | null | undefined, b: ChildRules | null | undefined): boolean {
-  const key = (r: ChildRules) => JSON.stringify([
-    r.youngUnder, r.adultFrom,
-    ...CHILD_TYPES.flatMap(t => [r.young[t] ?? 100, r.child[t] ?? (t === 'tickets' ? 'own' : 100)]),
-  ])
-  return key(a ?? DEFAULT_CHILD_RULES) === key(b ?? DEFAULT_CHILD_RULES)
+  const key = (raw: ChildRules | null | undefined) => {
+    const rules = cleanChildRules(raw) ?? DEFAULT_CHILD_RULES
+    return JSON.stringify(Array.from({ length: CHILD_AGE_MAX + 1 }, (_, age) => {
+      const shares = rules.groups.find(g => age < g.under)?.shares
+      return CHILD_TYPES.map(t => shares ? shares[t] ?? (t === 'tickets' ? 'own' : 100) : 'adult')
+    }))
+  }
+  return key(a) === key(b)
 }
 
-const paysAsAdult = (age: ChildAge, rules: ChildRules) => age === null || age >= rules.adultFrom
+/** From this age a child pays as an adult. */
+export const adultFrom = (rules: ChildRules): number => rules.groups.at(-1)?.under ?? 0
+
+const paysAsAdult = (age: ChildAge, rules: ChildRules) => age === null || age >= adultFrom(rules)
 
 /**
  * The children who pay the adult price for the room. A room is sold for two:
@@ -171,13 +233,10 @@ export function childShare(
   if (paysAsAdult(age, rules)) return 100
   if (type === 'stay' && opts.fullRoom) return 100
   if (!(CHILD_TYPES as readonly string[]).includes(type)) return 100
-  const young = (age as number) < rules.youngUnder
-  const set = (young ? rules.young : rules.child)[type as ChildType]
+  const set = rules.groups.find(g => (age as number) < g.under)?.shares[type as ChildType]
   if (set !== undefined) return set
-  if (type === 'tickets' && !young) {
-    // No discount saved, or 0: the full price. Never assumed to be half.
-    return 100 - Math.min(100, Math.max(0, Number(opts.ticketDiscount) || 0))
-  }
+  // No discount saved, or 0: the full price. Never assumed to be half.
+  if (type === 'tickets') return 100 - Math.min(100, Math.max(0, Number(opts.ticketDiscount) || 0))
   return 100
 }
 
