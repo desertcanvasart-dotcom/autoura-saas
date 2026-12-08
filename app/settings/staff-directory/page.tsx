@@ -26,6 +26,8 @@ import {
 } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { useTenant } from '@/app/contexts/TenantContext'
+import { StaffCompactList, StaffTable, StaffViewSwitch } from '@/components/team/StaffViews'
+import { loadStaffView, saveStaffView, type StaffView } from '@/lib/team/staff-directory-views'
 
 interface TeamMember {
   id: string
@@ -122,6 +124,9 @@ export default function TeamMembersPage() {
   const [roleFilter, setRoleFilter] = useState('')
   const [departmentFilter, setDepartmentFilter] = useState('')
   const [showInactive, setShowInactive] = useState(false)
+  // Read straight from the browser: the first paint is always the spinner, so
+  // the server's HTML and the browser's cannot differ over it.
+  const [viewMode, setViewMode] = useState<StaffView>(loadStaffView)
   const [showModal, setShowModal] = useState(false)
   const [editingMember, setEditingMember] = useState<TeamMember | null>(null)
   const [formData, setFormData] = useState({
@@ -350,6 +355,27 @@ export default function TeamMembersPage() {
     return matchesSearch && matchesRole && matchesDepartment
   })
 
+  const changeView = (view: StaffView) => {
+    setViewMode(view)
+    saveStaffView(view)
+  }
+
+  const clearFilters = () => {
+    setSearchTerm('')
+    setRoleFilter('')
+    setDepartmentFilter('')
+  }
+
+  const viewProps = {
+    members: filteredMembers,
+    roleConfig: getRoleConfig,
+    departmentName,
+    onActivity: activitySummaryEnabled ? openActivityModal : undefined,
+    onEdit: handleEdit,
+    onDeactivate: handleDelete,
+    onReactivate: handleReactivate
+  }
+
   if (loading) {
     return (
       <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-7xl flex items-center justify-center min-h-[400px]">
@@ -361,7 +387,8 @@ export default function TeamMembersPage() {
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-7xl space-y-5">
       {/* Toolbar */}
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-end gap-3">
+        <StaffViewSwitch view={viewMode} onChange={changeView} />
         <button
           onClick={openAddModal}
           className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-primary-500 text-white rounded-lg hover:bg-primary-700 transition-colors"
@@ -448,21 +475,27 @@ export default function TeamMembersPage() {
         </label>
       </div>
 
-      {/* Team Members Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-        {filteredMembers.length === 0 ? (
-          <div className="col-span-full bg-white border border-gray-200 rounded-lg p-8 text-center">
-            <Users className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-            <p className="text-gray-500">No team members found</p>
-            <button
-              onClick={openAddModal}
-              className="mt-3 text-sm text-primary-500 hover:underline"
-            >
-              Add your first team member
-            </button>
-          </div>
-        ) : (
-          filteredMembers.map(member => {
+      {/* Team Members: the same people in the chosen view */}
+      {filteredMembers.length === 0 ? (
+        <div className="bg-white border border-gray-200 rounded-lg p-8 text-center">
+          <Users className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+          <p className="text-gray-500">
+            {members.length > 0 ? 'No team members match your search or filters' : 'No team members found'}
+          </p>
+          <button
+            onClick={members.length > 0 ? clearFilters : openAddModal}
+            className="mt-3 text-sm text-primary-500 hover:underline"
+          >
+            {members.length > 0 ? 'Clear search and filters' : 'Add your first team member'}
+          </button>
+        </div>
+      ) : viewMode === 'table' ? (
+        <StaffTable {...viewProps} />
+      ) : viewMode === 'compact' ? (
+        <StaffCompactList {...viewProps} />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          {filteredMembers.map(member => {
             const roleConfig = getRoleConfig(member.role)
             return (
               <div 
@@ -560,9 +593,9 @@ export default function TeamMembersPage() {
                 </div>
               </div>
             )
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
 
       {/* Add/Edit Modal */}
       {showModal && (
