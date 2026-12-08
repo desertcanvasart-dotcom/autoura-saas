@@ -31,6 +31,12 @@ export default function TeamMembersDocPage() {
           department, and tick <strong>Show inactive</strong> to see deactivated members. <strong>Manage departments</strong>{' '}
           opens the department list (<strong>Settings &rsaquo; Team &amp; My Company &rsaquo; Departments</strong>).
         </p>
+        <p className="text-gray-600 mb-3">
+          The three small buttons beside <strong>Add Member</strong> change how the same people are shown:{' '}
+          <strong>Table</strong> (one row each with every detail; click Name, Role, Department or Status to sort), <strong>Cards</strong>{' '}
+          (the usual view) or <strong>Compact</strong> (one short line each, for a long list). Search, filters and
+          buttons work in all three, and your browser remembers the one you chose.
+        </p>
         <DocScreenshot src="/docs/team-settings/team-members.webp" alt="Staff directory with job-title roles, departments, and filters" />
       </section>
 
