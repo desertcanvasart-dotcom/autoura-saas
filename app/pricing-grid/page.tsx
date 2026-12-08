@@ -1003,7 +1003,8 @@ function PricingGridContent() {
           // Client name: URL param takes precedence, then AI-extracted
           ...(meta?.clientName && !prev.clientName && { clientName: meta.clientName }),
           // The email and phone the AI found (asked for, then dropped here).
-          // The office's own address is filtered at the save (own-address).
+          // The office's own address never comes back from the parse, and is
+          // filtered again at the save (own-address).
           ...(meta?.clientEmail && !prev.clientEmail && { clientEmail: String(meta.clientEmail).trim() }),
           ...(meta?.clientPhone && !prev.clientPhone && { clientPhone: String(meta.clientPhone).trim() }),
         }))

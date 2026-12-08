@@ -4,8 +4,8 @@ import { useState, useEffect, useRef } from 'react'
 import { Loader2, Mail, Star, Archive, User, Send } from 'lucide-react'
 import EmailReplyComposer from './EmailReplyComposer'
 import { useAuth } from '@/app/contexts/AuthContext'
-import { sanitizeEmailHtml } from '@/lib/sanitize-html'
-import { linkifyEmailHtml } from '@/lib/email/linkify'
+import LinkedText from '@/components/inbox/LinkedText'
+import { renderEmailHtml } from '@/lib/email/render-body'
 
 interface Message {
   id: string
@@ -138,9 +138,9 @@ export default function UnifiedMessageThread({ conversation, onConversationUpdat
                 </div>
                 {msg.body_html ? (
                   <div className="text-sm text-gray-700 prose prose-sm max-w-none [&_*]:!text-sm [&_img]:!max-w-full"
-                    dangerouslySetInnerHTML={{ __html: linkifyEmailHtml(sanitizeEmailHtml(msg.body_html)) }} />
+                    dangerouslySetInnerHTML={{ __html: renderEmailHtml(msg.body_html) }} />
                 ) : (
-                  <p className="text-sm text-gray-700 whitespace-pre-wrap">{msg.body_text || msg.snippet}</p>
+                  <p className="text-sm text-gray-700 whitespace-pre-wrap"><LinkedText text={msg.body_text || msg.snippet} /></p>
                 )}
                 {msg.attachments?.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1">

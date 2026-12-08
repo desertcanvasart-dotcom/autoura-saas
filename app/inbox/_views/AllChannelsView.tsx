@@ -3,6 +3,9 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useAuth } from '@/app/contexts/AuthContext'
 import UnifiedConversationComposer from '@/components/unified/UnifiedConversationComposer'
+import LinkedText from '@/components/inbox/LinkedText'
+import { renderEmailHtml } from '@/lib/email/render-body'
+import { emailHtmlToText } from '@/lib/email/polish-email'
 import TranslatableEmail from '@/components/inbox/TranslatableEmail'
 import { showToast } from '@/app/contexts/ToastContext'
 import { conversationTitle } from '@/lib/email/contact-name'
@@ -14,6 +17,9 @@ interface Message {
   channel: 'whatsapp' | 'email' | 'trip'
   content: string
   subject?: string
+  /** Emails: both forms, as received (either can be missing). */
+  body_text?: string | null
+  body_html?: string | null
   direction: 'inbound' | 'outbound'
   message_at: string
   status?: string
@@ -440,9 +446,18 @@ export default function ConversationsPage() {
                           {/* Message content */}
                           {msg.channel === 'email' && msg.direction === 'inbound' ? (
                             // An email the customer sent: readable in the reader's language.
-                            <TranslatableEmail text={msg.content || ''}>
-                              <p className="whitespace-pre-wrap break-words">{msg.content}</p>
-                            </TranslatableEmail>
+                            !msg.body_text && msg.body_html ? (
+                              // Sent as HTML only: `content` is just Gmail's short preview.
+                              <TranslatableEmail text={emailHtmlToText(msg.body_html)}>
+                                <div className="email-body-content overflow-x-auto" dangerouslySetInnerHTML={{ __html: renderEmailHtml(msg.body_html) }} />
+                              </TranslatableEmail>
+                            ) : (
+                              <TranslatableEmail text={msg.content || ''}>
+                                <p className="whitespace-pre-wrap break-words"><LinkedText text={msg.content} /></p>
+                              </TranslatableEmail>
+                            )
+                          ) : msg.channel === 'email' ? (
+                            <p className="whitespace-pre-wrap break-words"><LinkedText text={msg.content} /></p>
                           ) : (
                             <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                           )}
