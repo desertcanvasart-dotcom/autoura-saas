@@ -31,8 +31,7 @@ import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { resolveGridClient } from '@/lib/grid-client-link'
 import { findOpenGridQuote, quotePriceFields } from '@/lib/pricing/grid-quote-sync'
 import { ownHotelNights } from '@/app/pricing-grid/lib/own-hotels'
-import { currentChoices } from '@/app/pricing-grid/lib/make-variant'
-import { dayList } from '@/app/pricing-grid/lib/grid-completeness'
+import { currentChoices, levelMissing, notAsNamed, variantRates } from '@/app/pricing-grid/lib/make-variant'
 import { mainLinesFor, variantForSave } from '@/lib/pricing/variant-save'
 import { holdGuideExtras, holdMainPrices, mainLineKey, type MainLine } from '@/lib/pricing/main-prices'
 import { variantName } from '@/lib/quotes/variant-choices'
@@ -147,16 +146,23 @@ export async function POST(request: NextRequest) {
     }
     const days = priced.days
 
-    // What is different, as the days are now: a day whose guide does not speak
-    // the version's language is one staff agreed to, and the customer reads it.
-    const choices = variant ? currentChoices(variant.choices, days, (gridRates as Record<string, RateOption[]>).guide ?? [], withGuide) : null
-    const otherGuideDays = choices?.guide?.except ?? []
-    const agreed: unknown[] = Array.isArray(config.keptGuideDays) ? config.keptGuideDays : []
-    if (variant?.making && otherGuideDays.some(n => !agreed.includes(n))) {
-      return NextResponse.json({
-        success: false,
-        error: `${dayList(otherGuideDays)}: the guide does not speak ${choices!.guide!.language}. Choose another guide, or save again and agree to keep this one.`,
-      }, { status: 409 })
+    // What is different, as the days are now. Where the version is not what its
+    // name says (a guide, a hotel level), staff agreed to it and the customer
+    // reads it.
+    const choices = variant ? currentChoices(variant.choices, days, variantRates(gridRates), withGuide) : null
+    const exceptions = choices ? notAsNamed(choices) : []
+    if (variant?.making) {
+      const missing = levelMissing(choices!, days)
+      if (missing) return NextResponse.json({ success: false, error: missing }, { status: 409 })
+      // A tab opened before hotel levels sends keptGuideDays.
+      const kept = (config.keptDays ?? { guide: config.keptGuideDays }) as Record<string, unknown>
+      const notAgreed = exceptions.filter(e => e.days.some(n => !(Array.isArray(kept[e.what]) && (kept[e.what] as unknown[]).includes(n))))
+      if (notAgreed.length > 0) {
+        return NextResponse.json({
+          success: false,
+          error: `${notAgreed.map(e => e.text).join(' ')} Choose another, or save again and agree to keep it.`,
+        }, { status: 409 })
+      }
     }
     const variantFields = variant
       ? { variant_choices: choices as unknown as Json, ...(variant.making ? { variant_of: variant.main.id, main_fingerprint: variant.fingerprint } : {}) }
@@ -219,8 +225,8 @@ export async function POST(request: NextRequest) {
     // (ITN-S-2026-8987 carried the admin's). Dropped — not saved on the trip,
     // not used to find or create the client — and said so.
     const warnings: string[] = repriceWarnings(priced.repriced, priced.kept, passport)
-    if (variant && !variant.making && otherGuideDays.length > 0) {
-      warnings.push(`${dayList(otherGuideDays)}: the guide does not speak ${choices!.guide!.language}. The quote tells the customer so.`)
+    if (variant && !variant.making && exceptions.length > 0) {
+      warnings.push(`${exceptions.map(e => e.text).join(' ')} The quote tells the customer so.`)
     }
     if (party) {
       const unknown = party.ages.filter(age => age === null).length

@@ -16,6 +16,7 @@
 // carries, and the save says so — it is never silently priced at 0.
 
 import type { GridDay, RateOption, SelectedItem } from '@/app/pricing-grid/types'
+import { optionsOfEveryTier } from '@/app/pricing-grid/lib/rate-options'
 import { WATER_CUSTOM_ID } from '@/app/pricing-grid/lib/hydrate-rates'
 
 export interface RepricedLine {
@@ -77,7 +78,7 @@ export function repriceGridDays(
   const out = days.map(day => ({
     ...day,
     slots: (day.slots ?? []).map(slot => {
-      const options = rates[slot.slotId] ?? []
+      const options = optionsOfEveryTier(rates, slot.slotId)
       const selectedItems = (slot.selectedItems ?? []).map(item => {
         // A typed water amount is the operator's own figure.
         if (slot.slotId === 'water' && item.rateId === WATER_CUSTOM_ID) return item

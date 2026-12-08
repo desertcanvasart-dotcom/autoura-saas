@@ -12,7 +12,7 @@ import type { GridDay, SlotValue } from '../types'
 import { dayList } from './grid-completeness'
 
 // Rates have no property type for a desert camp: its name says it.
-const isCamp = (name: string) => /\bcamps?\b/i.test(name)
+export const isCamp = (name: string) => /\bcamps?\b/i.test(name)
 const slotOf = (day: GridDay, id: string) => day.slots.find(s => s.slotId === id)
 const isFilled = (slot: SlotValue | undefined) => !!slot && (slot.selectedItems.length > 0 || slot.customAmount > 0)
 

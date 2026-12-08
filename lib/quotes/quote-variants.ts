@@ -25,6 +25,7 @@ export interface GroupQuote {
   currency: string
   itineraryId: string | null
   itineraryCode: string | null
+  tier: string | null
   /** What it is beside the others: "With hotels, Spanish guide". */
   label: string
 }
@@ -63,6 +64,7 @@ const shape = (q: Row, label: string): GroupQuote => {
     currency: String(q.currency ?? 'EUR'),
     itineraryId: (q.itinerary_id as string | null) ?? null,
     itineraryCode: (trip?.itinerary_code as string | null) ?? null,
+    tier: (q.tier as string | null) ?? null,
     label,
   }
 }
