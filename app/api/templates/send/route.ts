@@ -77,7 +77,11 @@ export async function POST(request: NextRequest) {
     if (channel === 'email') {
       result = await sendEmail(recipient, subject, messageBody, authResult.user!.id, tenant_id, request.headers.get('cookie') || '', new URL(request.url).origin)
     } else if (channel === 'whatsapp') {
-      result = await sendWhatsApp(recipient, messageBody, tenant_id)
+      result = await sendWhatsApp(
+        recipient, messageBody, tenant_id,
+        // A hotel, guide or colleague is not a customer: no chat is opened for them.
+        !recipientType || recipientType === 'client' || recipientType === 'b2b_partner' ? 'save' : 'none',
+      )
     } else if (channel === 'sms') {
       result = await sendSMS(recipient, messageBody)
     } else {
@@ -234,8 +238,8 @@ async function sendEmail(to: string, subject: string, body: string, userId: stri
 // WHATSAPP SENDING (via active provider)
 // ============================================
 
-async function sendWhatsApp(to: string, body: string, tenantId?: string | null): Promise<{ success: boolean; error?: string }> {
-  const result = await sendWhatsAppMessage({ to, body, tenantId: tenantId ?? null })
+async function sendWhatsApp(to: string, body: string, tenantId: string | null | undefined, chat: 'save' | 'none'): Promise<{ success: boolean; error?: string }> {
+  const result = await sendWhatsAppMessage({ to, body, tenantId: tenantId ?? null, chat })
   if (!result.success) {
     return { success: false, error: result.error || 'Failed to send WhatsApp message' }
   }

@@ -141,6 +141,7 @@ export async function POST(request: NextRequest) {
 
 
     const result = await sendWhatsAppMessage({
+      chat: 'none',
       // A local number takes this tenant's country code (lib/whatsapp).
       tenantId: authResult.tenant_id,
       to: guidePhone,

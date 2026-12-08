@@ -713,7 +713,7 @@ export default function ViewItineraryPage() {
       }
   
       markAsSent('WhatsApp')
-      setSendSuccess('Quote sent via WhatsApp!')
+      setSendSuccess(data.message || 'Quote sent via WhatsApp!')
       setTimeout(() => setSendSuccess(null), 5000)
     } catch (error: any) {
       console.error('WhatsApp send error:', error)
