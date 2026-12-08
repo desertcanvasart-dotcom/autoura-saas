@@ -14,6 +14,7 @@ import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { getCurrencySymbol } from '@/lib/currency'
 import { optionCities } from '../lib/option-filters'
+import { guideCitiesOfDay } from '../lib/two-guides'
 import { longDriveMessage, type DayDrive } from '@/lib/maps/day-drives'
 import { formatDriveTime } from '@/lib/maps/road-times'
 import { docksideCruiseStop } from '@/lib/pricing/cruise-stops'
@@ -344,6 +345,7 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
       allOptions={getAllOptions(def.slotId)}
       passport={config.passport}
       pax={config.pax}
+      guideCities={def.slotId === 'guide' ? guideCitiesOfDay(allDays, day.id) : undefined}
       onChange={(val) => onUpdateSlot(def.slotId, val)}
       onApplyToAllDays={onApplyToAllDays && APPLY_TO_ALL_SLOTS.has(def.slotId) && allDays.length > 1
         ? () => onApplyToAllDays(def.slotId, getSlotValue(def.slotId))
