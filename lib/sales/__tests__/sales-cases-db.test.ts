@@ -133,6 +133,29 @@ describe('507: a request from first message to booking', () => {
   })
 })
 
+describe('515: why it was not an enquiry', () => {
+  it('is one of four words, kept in the history; closing can be undone whole', async () => {
+    const p = await person('whatsapp')
+    const [c] = await casesOf(p)
+    const close = (kind: string | null) => db.query(`update sales_cases set closed_as='not_enquiry', closed_at=now(), lost_reason=$2 where id=$1`, [c.id, kind])
+    await expect(close('too_expensive')).rejects.toThrow(/sales_cases_closing/)
+    await close('supplier')
+    expect(await rows('select event, detail from sales_case_history where case_id=$1', [c.id])).toEqual([{ event: 'not_enquiry', detail: { reason: 'supplier' } }])
+    await expect(db.query(`update sales_cases set closed_as=null, closed_at=null where id=$1`, [c.id])).rejects.toThrow(/sales_cases_closing/)
+    await db.query(`update sales_cases set closed_as=null, closed_at=null, lost_reason=null where id=$1`, [c.id])
+    await db.query(`delete from sales_case_history where case_id=$1 and event in ('lost','not_enquiry','reopened')`, [c.id])
+    expect(await rows('select 1 from sales_case_history where case_id=$1', [c.id])).toEqual([])
+    expect(await stage(c.id)).toBe('new')
+  })
+  it('a form opens a closed one again, whatever it was', async () => {
+    const p = await person('email')
+    const [c] = await casesOf(p)
+    await db.query(`update sales_cases set closed_as='not_enquiry', closed_at=$2, lost_reason='spam' where id=$1`, [c.id, ago(30)])
+    await form(p)
+    expect(await casesOf(p)).toMatchObject([{ id: c.id, closed_as: null, lost_reason: null }])
+  })
+})
+
 describe('507: one request at a time', () => {
   it('more messages, forms, trips and quotes join the request without a booking', async () => {
     const p = await person('whatsapp')

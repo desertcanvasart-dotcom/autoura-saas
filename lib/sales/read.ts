@@ -5,6 +5,7 @@
 
 import type { RequireAuthResult } from '@/lib/supabase-server'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
+import { toWhatsAppE164 } from '@/lib/whatsapp-tenant'
 import type { CaseFacts } from './stage'
 import { quietCutoff, type RecentSteps } from './quiet'
 
@@ -46,4 +47,37 @@ export async function isLostReason(db: Db, tenantId: string, key: string): Promi
   const { data } = await db.from('tenant_vocabularies').select('id')
     .eq('tenant_id', tenantId).eq('kind', 'lost_reason').eq('key', key).eq('is_active', true).maybeSingle()
   return Boolean(data)
+}
+
+/** An active person of the company's team? */
+export async function isActiveMember(db: Db, tenantId: string, id: string): Promise<boolean> {
+  const { data } = await db.from('team_members').select('id')
+    .eq('id', id).eq('tenant_id', tenantId).eq('is_active', true).maybeSingle()
+  return Boolean(data)
+}
+
+export interface Contact {
+  /** Their email and numbers, for the board's search. */
+  contact: string[]
+  /** The WhatsApp number Block would block; null without one in international form. */
+  blockable: string | null
+}
+
+/** How each client can be reached, by client id. Throws when it cannot be read. */
+export async function contactsOf(db: Db, tenantId: string, clientIds: readonly string[]): Promise<Map<string, Contact>> {
+  const ids = [...new Set(clientIds)]
+  const parts = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100))
+  const read = await Promise.all(parts.map(part =>
+    db.from('clients').select('id, email, phone, whatsapp').eq('tenant_id', tenantId).in('id', part)))
+  const out = new Map<string, Contact>()
+  for (const { data, error } of read) {
+    if (error) throw new Error(error.message)
+    for (const c of data ?? []) {
+      out.set(c.id, {
+        contact: [...new Set([c.email, c.phone, c.whatsapp].filter((v): v is string => Boolean(v)))],
+        blockable: toWhatsAppE164(c.whatsapp) ?? toWhatsAppE164(c.phone),
+      })
+    }
+  }
+  return out
 }

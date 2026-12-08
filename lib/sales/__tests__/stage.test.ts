@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { sentQuotes, stageOf, valueOf, waitingSince, type BookingFacts, type CaseFacts, type QuoteFacts } from '../stage'
-import { filterCards, orderCards, toCard, totalOf } from '../board'
+import { closedReason, sentQuotes, stageOf, valueOf, waitingSince, type BookingFacts, type CaseFacts, type QuoteFacts } from '../stage'
+import { filterCards, matchesSearch, orderCards, toCard, totalOf } from '../board'
 import { DEFAULT_WORKING_HOURS, latenessOf, parseWorkingHours, workingMinutes } from '../working-hours'
 import { caseUpdate, parseCaseAction } from '../actions'
 
@@ -142,7 +142,24 @@ describe('cards', () => {
   })
 })
 
+describe('search', () => {
+  const card = { name: 'José Peña', trip: 'Nile in March', contact: ['Jose@Mail.com', '+20 100 123 4567'] } as unknown as ReturnType<typeof toCard>
+  it.each(['', '  ', 'jose', 'PEÑA nile', 'jose@mail', '+20 100', '0100 123-4567', '01001234567', '4567'])('finds it by "%s"', q => expect(matchesSearch(card, q)).toBe(true))
+  it.each(['maria', 'jose cairo', '999 4567'])('not by "%s"', q => expect(matchesSearch(card, q)).toBe(false))
+  it('a card without contacts is still found by name', () => expect(matchesSearch({ ...card, contact: undefined }, 'pena')).toBe(true))
+})
+
 describe('actions', () => {
+  it('"not an enquiry" says what it was, in its own words', () => {
+    expect(parseCaseAction({ action: 'not_enquiry', kind: 'job_seeker' })).toEqual({ action: 'not_enquiry', kind: 'job_seeker' })
+    expect(parseCaseAction({ action: 'not_enquiry' })).toHaveProperty('error')
+    expect(parseCaseAction({ action: 'not_enquiry', kind: 'toString' })).toHaveProperty('error')
+    const lost = (k: string) => `lost: ${k}`
+    expect(closedReason('not_enquiry', 'other', lost)).toBe('Something else')
+    expect(closedReason('lost', 'other', lost)).toBe('lost: other')
+    expect(closedReason('not_enquiry', null, lost)).toBe(null)
+  })
+
   it('reads each one and refuses the rest', () => {
     expect(parseCaseAction({ action: 'quoted', amount: '1250.505', currency: 'EUR' })).toEqual({ action: 'quoted', amount: 1250.51, currency: 'EUR' })
     expect(parseCaseAction({ action: 'lost', reason: 'too_expensive', note: ' ' })).toEqual({ action: 'lost', reason: 'too_expensive', note: null })
