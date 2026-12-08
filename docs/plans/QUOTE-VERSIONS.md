@@ -1,6 +1,6 @@
 # One trip, several prices: hotel level, guide language, restaurants
 
-Status: **stage 1 built** (2026-12-08): guide language, restaurants and without hotels, up to three other versions, migration 517. Stages 2 and 3 are not started. Extends WITH-WITHOUT-HOTEL.md.
+Status: **stage 1 live** (2026-12-08): guide language, restaurants and without hotels, up to three other versions, migration 517. **Stage 2 built** (2026-12-08): hotel level, and the ship when ticked; no migration. Stage 3 is not started. Extends WITH-WITHOUT-HOTEL.md.
 
 ## 1. In short
 

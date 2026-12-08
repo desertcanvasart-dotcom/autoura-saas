@@ -12,6 +12,7 @@
 // zero bed.
 
 import type { GridDay, GridConfig, RateOption, SelectedItem } from '../types'
+import { optionsOfEveryTier } from './rate-options'
 
 export const GRID_GUIDE_MEALS_MAX_PAX = 3
 
@@ -22,12 +23,14 @@ export type GuideRateIndex = Map<string, number | null>
 
 export function buildGuideRateIndex(allRates: {
   accommodation?: RateOption[]
+  accommodation_other_tiers?: RateOption[]
   cruise?: RateOption[]
+  cruise_other_tiers?: RateOption[]
   flights?: RateOption[]
 }): GuideRateIndex {
   const index: GuideRateIndex = new Map()
-  for (const list of [allRates.accommodation, allRates.cruise, allRates.flights]) {
-    for (const opt of list ?? []) {
+  for (const slotId of ['accommodation', 'cruise', 'flights']) {
+    for (const opt of optionsOfEveryTier(allRates, slotId)) {
       index.set(opt.id, typeof opt.guide_rate_eur === 'number' ? opt.guide_rate_eur : null)
     }
   }

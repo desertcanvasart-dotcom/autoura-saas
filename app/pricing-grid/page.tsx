@@ -17,7 +17,9 @@ import { optionItems, cruiseForTier, hotelForTier } from './lib/option-item'
 import { linkParsedTransport, transportTypeWarnings } from './lib/parsed-transport'
 import { applyPackageToDays, describeRemoved } from './lib/package-apply'
 import { withOwnHotels } from './lib/own-hotels'
-import { currentChoices, makeVariant, readVariantAsk, type VariantAsk } from './lib/make-variant'
+import { currentChoices, levelMissing, makeVariant, notAsNamed, readVariantAsk, variantRates, type VariantAsk } from './lib/make-variant'
+import type { Level } from './lib/night-level'
+import { optionsOfEveryTier } from './lib/rate-options'
 import { fetchTrip } from './lib/fetch-trip'
 import { Loader2 } from 'lucide-react'
 import { variantKey, variantName, variantTripName } from '@/lib/quotes/variant-choices'
@@ -702,8 +704,8 @@ function PricingGridContent() {
   const roadRows = useRoadTimes()
   const drives = useMemo(() => {
     const nights = overnightCitiesFor(days, {
-      hotelCity: new Map((rates?.accommodation ?? []).map(r => [r.id, r.city ?? null])),
-      cruiseShip: new Map((rates?.cruise ?? []).map(r => [r.id, r.name ?? null])),
+      hotelCity: new Map(optionsOfEveryTier(rates ?? {}, 'accommodation').map(r => [r.id, r.city ?? null])),
+      cruiseShip: new Map(optionsOfEveryTier(rates ?? {}, 'cruise').map(r => [r.id, r.name ?? null])),
     })
     return dayDrives(days.map(d => ({
       day_number: d.dayNumber,
@@ -771,10 +773,11 @@ function PricingGridContent() {
       let updatedSlots = d.slots.map(s => s.slotId === slotId ? value : s)
 
       // Reactive meal adjustment: when accommodation changes, update meals based on board basis
-      // (a child's price typed under the same hotel leaves the meals alone)
+      // (a child's price typed under the same hotel leaves the meals alone,
+      // and so does another version of a quote: its meals are the main quote's)
       const hotelId = value.selectedItems[0]?.rateId
       const hotelBefore = d.slots.find(s => s.slotId === 'accommodation')?.selectedItems[0]?.rateId
-      if (slotId === 'accommodation' && rates && hotelId !== hotelBefore) {
+      if (slotId === 'accommodation' && rates && hotelId !== hotelBefore && !config.variantOf) {
         const hotelRate = (rates as AllRates).accommodation.find((r: any) => r.id === hotelId)
         const boardBasis = ((hotelRate as any)?.board_basis || 'BB').toUpperCase()
         const cityLower = d.city?.toLowerCase()?.trim()
@@ -1103,7 +1106,7 @@ function PricingGridContent() {
   // own trip (or saves over the one it has) and never the main one.
   // Resolves to whether the trip was opened. Nothing on the page changes until
   // all of it is read (lib/fetch-trip): its details and days go in together.
-  const handleLoadItinerary = async (itineraryId: string, from?: { group: QuoteGroup; ask: VariantAsk }): Promise<boolean> => {
+  const handleLoadItinerary = async (itineraryId: string, from?: { group: QuoteGroup; ask: VariantAsk; levels: Level[] }): Promise<boolean> => {
     // A save still running would put its trip's number on the one opened here.
     if (savingRef.current) {
       showToast('warning', 'Wait for the save to finish, then open the trip.')
@@ -1146,10 +1149,21 @@ function PricingGridContent() {
       })
       // A saved line with no price (rate_eur defaults to 0) takes the rate
       // list's; priced lines keep the price they were saved at.
-      const rateList = ratesRef.current
+      let rateList = ratesRef.current
+      let properties = nightProperties
+      // Another version picks from the rates of the trip's own date: the page
+      // may still have those of the trip before it.
+      if (from) {
+        const params = new URLSearchParams({ tier: from.ask.level || itn.tier || 'standard' })
+        if (itn.start_date) params.set('date', itn.start_date)
+        const list = await fetch(`/api/pricing-grid/rates?${params}`).then(r => r.json())
+        if (!list?.success) throw new Error(list?.error || 'Could not load the rates')
+        rateList = list.data as AllRates
+        if (Array.isArray(list.nightProperties)) properties = list.nightProperties
+      }
       const ready = withOwnHotels(rateList ? hydrateDayRates(loadedDays, rateList, 'missing').days : loadedDays, itn.own_hotels)
       const main = from?.group.main
-      const made = from ? makeVariant(ready, from.ask, { guides: rateList?.guide ?? [], properties: nightProperties }) : null
+      const made = from ? makeVariant(ready, from.ask, { ...variantRates(rateList), properties, levels: from.levels }) : null
       if (main && made && !made.ok) {
         showToast('warning', `${main.number}: ${made.error}`)
         router.push(`/quotes/b2c/${main.id}`)
@@ -1161,7 +1175,9 @@ function PricingGridContent() {
 
       setParseNotes([])
       // The itinerary's tier comes with its own hotels: not a change to swap for.
-      prevTierRef.current = itn.tier || 'standard'
+      // A version at another level is a trip of that tier, its hotels already moved.
+      const tier = (variant && !from?.ask.hotels && from?.ask.level) || itn.tier || 'standard'
+      prevTierRef.current = tier
       // Nor is its date a change: its lines keep the prices they were saved at.
       if (itn.start_date) prevStartRef.current = itn.start_date
 
@@ -1180,7 +1196,7 @@ function PricingGridContent() {
         // Children are travellers too: leaving them out priced the trip without them.
         ...savedTravellers(itn),
         childRules: cleanChildRules(itn.child_rules) ?? companyDefaultsRef.current?.childRules ?? null,
-        tier: itn.tier || 'standard',
+        tier,
         currency: itn.currency || 'EUR',
         startDate: itn.start_date || prev.startDate,
         clientType: itn.source?.startsWith('b2b') ? 'b2b' : 'b2c',
@@ -1279,7 +1295,7 @@ function PricingGridContent() {
         if (!res.ok || !json?.success) throw new Error(json?.error || 'Could not read the quote')
         const group = json.group as QuoteGroup
         if (!group.canMake || !group.main.itineraryId) throw new Error(`${group.main.number} is closed, so another version cannot be made from it.`)
-        await handleLoadItinerary(group.main.itineraryId, { group, ask })
+        await handleLoadItinerary(group.main.itineraryId, { group, ask, levels: (json.levels ?? []) as Level[] })
       } catch (err) {
         showToast('error', (err as Error).message || 'Could not read the quote')
       } finally {
@@ -1389,15 +1405,19 @@ function PricingGridContent() {
       confirmText: 'Save anyway',
     }))) return
 
-    // A version in another language, with a day whose guide does not speak it:
-    // kept only if staff say so. The save refuses it otherwise.
-    const guideNow = config.variantOf ? currentChoices(config.variantOf.choices, days, rates?.guide ?? [], config.withGuide).guide : undefined
-    const keptGuideDays = guideNow?.except ?? []
-    if (guideNow && keptGuideDays.length > 0 && !(await dialog.confirm({
-      title: `Not every guide speaks ${guideNow.language}`,
-      message: `${dayList(keptGuideDays)}: the guide does not speak ${guideNow.language}. Choose another guide, or keep ${keptGuideDays.length === 1 ? 'this one' : 'these'}? The quote will tell the customer.`,
+    // A version that is not what its name says on some days (a guide who does
+    // not speak the language, a hotel of another level): kept only if staff say
+    // so. The save refuses it otherwise.
+    const choicesNow = config.variantOf ? currentChoices(config.variantOf.choices, days, variantRates(rates), config.withGuide) : null
+    const noLevel = choicesNow && levelMissing(choicesNow, days)
+    if (noLevel) { showToast('warning', noLevel); return }
+    const exceptions = choicesNow ? notAsNamed(choicesNow) : []
+    if (exceptions.length > 0 && !(await dialog.confirm({
+      title: `Not everything is ${variantName(choicesNow!)}`,
+      message: `${exceptions.map(e => e.text).join(' ')} Choose another, or keep ${exceptions.length === 1 && exceptions[0].days.length === 1 ? 'this one' : 'these'}? The quote will tell the customer.`,
       confirmText: 'Keep and save',
     }))) return
+    const keptDays = Object.fromEntries(exceptions.map(e => [e.what, e.days]))
 
     // Not while another trip is being opened: its days are about to replace these.
     if (openingRef.current || savingRef.current) return
@@ -1411,7 +1431,7 @@ function PricingGridContent() {
         headers: { 'Content-Type': 'application/json' },
         // The picks only: the save prices them from the rates as they are now
         // and works out the totals and the throughout guide itself.
-        body: JSON.stringify({ config: { ...config, keptGuideDays }, days, requestChecklist: checkedRequest })
+        body: JSON.stringify({ config: { ...config, keptDays }, days, requestChecklist: checkedRequest })
       })
 
       const data = await res.json()

@@ -244,7 +244,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
   const glance = atAGlance({ totalDays: quote.totalDays ?? (storyDays.length || null), travellers: quote.numTravelers, language: data.language, tier: quote.tier, nights })
   // The approved written story, only the parts still true to the trip today.
   const writing = tripWriting(data.writing, tripFacts(storyDays, services))
-  const included = coverIncluded(storyDays, services, data.inclusions, data.ownHotels.map(n => n.day), data.guideNote)
+  const included = coverIncluded(storyDays, services, data.inclusions, data.ownHotels.map(n => n.day), data.guideNote, data.nightsNote)
   const includedList = included.length ? included : quote.included.map(heading => ({ heading, text: null }))
   const notIncluded = coverNotIncluded(data.exclusions, ownHotelsNote(data.ownHotels), data.leftOut)
   const dates = dateSpan(quote.startDate, quote.endDate)

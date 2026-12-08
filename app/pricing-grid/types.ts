@@ -270,7 +270,7 @@ export interface RateOption {
   details?: string  // e.g., "4★", "Standard cabin", "Aswan → Luxor"
   /** Cruises: the rate already includes the sightseeing (entrance fees). */
   sightseeing_included?: boolean
-  /** Cruises: the trip's own tier first; other tiers are offered after it. */
+  /** Hotels and cruises: their tier. Cruises: the trip's own first; other tiers are offered after it. */
   tier?: string
   /** Guides: the language, in the agency's word (a dropdown filter). */
   language?: string
@@ -306,7 +306,7 @@ export interface RateOption {
   route_name?: string
   covers_sights?: string[]
   default_area?: boolean
-  /** Transport only: the agency starred this route (Rates → Transportation). */
+  /** Transport, hotels and cruises: marked preferred in Rates. */
   starred?: boolean
   /** The throughout guide's rate on this option (B-item 3): a hotel/cruise
    *  option's FIRST-period guide bed (null = no concession — an amber
@@ -341,6 +341,8 @@ export interface AllRates {
   meals: RateOption[]
   water: RateOption[]
   cruise: RateOption[]
+  /** Hotels of the other tiers: a night at one is priced, and a version of a quote can move to one. */
+  accommodation_other_tiers?: RateOption[]
   /** Cruises of the other tiers: found by the cruise search, listed after the trip's own. */
   cruise_other_tiers?: RateOption[]
 }

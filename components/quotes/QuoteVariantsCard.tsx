@@ -12,14 +12,17 @@ import { AlertTriangle, Layers } from 'lucide-react'
 import { askOf, variantAddress, type VariantAsk } from '@/app/pricing-grid/lib/make-variant'
 import { formatMoney } from '@/lib/currency-totals'
 import type { QuoteGroup, Variant } from '@/lib/quotes/quote-variants'
-import { MAX_VARIANTS, variantKey } from '@/lib/quotes/variant-choices'
+import { hotelLevel, MAX_VARIANTS } from '@/lib/quotes/variant-choices'
 
-const NOTHING: VariantAsk = { hotels: false, guide: null, restaurants: false }
-const keyOf = (ask: VariantAsk) => variantKey({
-  ...(ask.hotels ? { hotels: 'without' as const } : {}),
-  ...(ask.guide ? { guide: { language: ask.guide, main: null, except: [] } } : {}),
-  ...(ask.restaurants ? { restaurants: { except: [] } } : {}),
-})
+/** A level of the company's, and whether its rates have hotels or ships at it. */
+export interface OfferedLevel { key: string; label: string; hotels: boolean; ships: boolean }
+
+const NOTHING: VariantAsk = { hotels: false, level: null, ship: false, guide: null, restaurants: false }
+/** The version that has these differences already. A trip with only a ship, or
+ *  none, stores one of the two levels, so they are compared as they were asked. */
+const sameAsk = (a: VariantAsk, b: VariantAsk) =>
+  a.hotels === b.hotels && a.level === b.level && a.ship === b.ship && a.restaurants === b.restaurants
+  && (a.guide ?? '').toLowerCase() === (b.guide ?? '').toLowerCase()
 
 /** "+120.00", in its currency, beside the main quote's price; nothing across currencies. */
 function difference(v: Variant, group: QuoteGroup): string | null {
@@ -29,7 +32,7 @@ function difference(v: Variant, group: QuoteGroup): string | null {
   return by === 0 ? 'same price' : `${by > 0 ? '+' : '−'}${formatMoney(Math.abs(by), v.currency)}`
 }
 
-export default function QuoteVariantsCard({ quoteId, group, languages }: { quoteId: string; group: QuoteGroup; languages: string[] }) {
+export default function QuoteVariantsCard({ quoteId, group, languages, levels }: { quoteId: string; group: QuoteGroup; languages: string[]; levels: OfferedLevel[] }) {
   const [open, setOpen] = useState(false)
   const [ask, setAsk] = useState<VariantAsk>(NOTHING)
   const { main, variants } = group
@@ -37,14 +40,15 @@ export default function QuoteVariantsCard({ quoteId, group, languages }: { quote
 
   const button = 'inline-flex w-full items-center justify-center rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50'
   const accepted = [main, ...variants].find(q => q.status === 'accepted')
-  const same = variants.find(v => variantKey(v.choices) === keyOf(ask))
-  const chosen = ask.hotels || !!ask.guide || ask.restaurants
+  const same = variants.find(v => sameAsk(askOf(v.choices), ask))
+  const offered = levels.filter(l => (l.hotels || l.ships) && l.key !== main.tier)
+  const chosen = ask.hotels || !!ask.level || !!ask.guide || ask.restaurants
 
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
       <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Layers className="h-4 w-4 text-gray-500" />Versions of this trip</h3>
       {variants.length === 0 ? (
-        <p className="mt-2 text-xs text-gray-600">Give the customer the same trip at other prices: without hotels, with a guide in another language, or without restaurants. They accept one.</p>
+        <p className="mt-2 text-xs text-gray-600">Give the customer the same trip at other prices: with hotels of another level or without hotels, with a guide in another language, or without restaurants. They accept one.</p>
       ) : (
         <ul className="mt-2 space-y-2 text-sm">
           {[main, ...variants].map(q => {
@@ -63,6 +67,9 @@ export default function QuoteVariantsCard({ quoteId, group, languages }: { quote
                   </span>
                   {by && <span className="shrink-0 tabular-nums">{by}</span>}
                 </div>
+                {[hotelLevel(variant?.choices), variant?.choices.ship].map((l, i) => l && l.except.length > 0 && (
+                  <p key={i} className="text-xs text-gray-500">{i ? 'Ship' : 'Hotel'} not {l.name} on day {l.except.join(', ')}</p>
+                ))}
                 {variant?.choices.guide && variant.choices.guide.except.length > 0 && (
                   <p className="text-xs text-gray-500">Not {variant.choices.guide.language} on day {variant.choices.guide.except.join(', ')}</p>
                 )}
@@ -95,10 +102,27 @@ export default function QuoteVariantsCard({ quoteId, group, languages }: { quote
       {group.canMake && group.hasRoom && open && (
         <fieldset className="mt-3 space-y-2 rounded-md border border-gray-200 p-3 text-sm text-gray-800">
           <legend className="px-1 text-xs font-medium text-gray-600">What is different from {main.number}?</legend>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={ask.hotels} onChange={e => setAsk({ ...ask, hotels: e.target.checked })} />
-            Without hotels
+          <label className="block">
+            <span className="mb-1 block">Hotels</span>
+            <select
+              value={ask.hotels ? 'without' : ask.level ? `level:${ask.level}` : ''}
+              onChange={e => {
+                const level = e.target.value.startsWith('level:') ? e.target.value.slice(6) : null
+                setAsk({ ...ask, hotels: e.target.value === 'without', level, ship: ask.ship && !!levels.find(l => l.key === level)?.ships })
+              }}
+              className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+            >
+              <option value="">Same as the main quote</option>
+              {offered.map(l => <option key={l.key} value={`level:${l.key}`}>{l.label}</option>)}
+              <option value="without">Without hotels</option>
+            </select>
           </label>
+          {offered.some(l => l.key === ask.level && l.ships) && (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={ask.ship} onChange={e => setAsk({ ...ask, ship: e.target.checked })} />
+              Change the ship too
+            </label>
+          )}
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={ask.restaurants} onChange={e => setAsk({ ...ask, restaurants: e.target.checked })} />
             Without restaurants
