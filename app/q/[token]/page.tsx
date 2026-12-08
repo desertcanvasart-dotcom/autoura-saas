@@ -498,6 +498,11 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
           <h2 className={t.priceTitle}>Everything above, for one price</h2>
           {showPrice && (
             <>
+              {quote.sale && (
+                <div className={t.priceSub}>
+                  {quote.sale.name}: {formatMoney(quote.sale.discount, quote.currency)} off the regular price of <s>{formatMoney(quote.sale.regularTotal, quote.currency)}</s>
+                </div>
+              )}
               <div className={t.priceFigure}>{formatMoney(quote.totalPrice, quote.currency)}</div>
               <div className={t.priceSub}>
                 Total for {quote.party ?? `${quote.numTravelers ?? ''} ${quote.numTravelers === 1 ? 'traveller' : 'travellers'}`}
@@ -510,7 +515,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
                   ))}
                 </dl>
               )}
-              {quote.validUntil && state === 'open' && <div className={t.priceValid}>Valid until {day(quote.validUntil)}</div>}
+              {quote.validUntil && state === 'open' && <div className={t.priceValid}>{quote.sale ? 'Sale price until' : 'Valid until'} {day(quote.validUntil)}</div>}
               {deposit && (state === 'open' || state === 'accepted') && (
                 <div className={t.priceValid}>
                   {deposit.percent != null

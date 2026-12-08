@@ -13,7 +13,7 @@ export async function fetchItineraryClientTotal(itinerary: { id: string; total_c
     const services = ((data?.itinerary_days ?? []) as Array<{ itinerary_services?: PricedService[] | null }>)
       .flatMap(d => d.itinerary_services ?? [])
     const stored = itinerary.total_cost ?? data?.total_cost
-    return effectiveItineraryTotal({ total_cost: stored, margin_percent: data?.margin_percent }, services)
+    return effectiveItineraryTotal({ total_cost: stored, margin_percent: data?.margin_percent, sale: data?.sale }, services)
   } catch {
     return Number(itinerary.total_cost) || 0
   }

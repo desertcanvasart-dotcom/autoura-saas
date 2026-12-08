@@ -1,5 +1,5 @@
 import { tripServices } from '@/lib/itineraries/trip-services'
-import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
+import { effectiveItineraryTotal, totalAfterSale } from '@/lib/itinerary-client-total'
 import { formatMoney } from '@/lib/currency-totals'
 import { NextRequest, NextResponse } from 'next/server'
 import { loadSenderTenant } from '@/lib/sender-tenant'
@@ -30,7 +30,7 @@ export async function GET(
         trip_name, start_date, end_date, total_days, num_adults, num_children,
         total_cost, deposit_amount, balance_due, total_paid, currency,
         payment_status, status, pickup_time, pickup_location, notes,
-        guide_notes, vehicle_notes, tier, selling_price, margin_percent
+        guide_notes, vehicle_notes, tier, selling_price, margin_percent, sale
       `)
       .eq('id', itineraryId)
       .single()
@@ -53,7 +53,7 @@ export async function GET(
 
     const placeholderData = (await (async () => {
       const senderTenant = await loadSenderTenant(authResult.tenant_id)
-      return buildPlaceholderData({ ...itinerary, total_cost: clientTotal }, days || [], senderTenant?.company_name || '')
+      return buildPlaceholderData({ ...itinerary, total_cost: clientTotal, selling_price: itinerary.selling_price === null ? null : totalAfterSale(Number(itinerary.selling_price), itinerary.sale) }, days || [], senderTenant?.company_name || '')
     })())
 
     return NextResponse.json({

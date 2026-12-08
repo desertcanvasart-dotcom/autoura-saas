@@ -574,7 +574,7 @@ export function generateItineraryPDF(
     // show it: the stored total_cost is a cache that is often 0, so the
     // email said EUR 3,000 while the attached PDF said EUR 0.00.
     const totalPrice = effectiveItineraryTotal(
-      { total_cost: itinerary.total_cost ?? null, margin_percent: (itinerary as { margin_percent?: unknown }).margin_percent },
+      { total_cost: itinerary.total_cost ?? null, margin_percent: (itinerary as { margin_percent?: unknown }).margin_percent, sale: (itinerary as { sale?: unknown }).sale },
       days.flatMap(day => (day.services || []) as PricedService[])
     )
     const totalPax = (itinerary.num_adults || 0) + (itinerary.num_children || 0)

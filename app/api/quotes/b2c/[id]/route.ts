@@ -4,6 +4,8 @@ import { quoteSeasonFor } from '@/lib/quotes/quote-season'
 import { FAMILY_TRAVELLERS_ERROR, quoteChildren } from '@/lib/quotes/quote-travellers';
 import { priceB2cQuote, repriceFamilyQuote, b2cPriceInputError, b2cPriceInputsChanged } from '@/lib/quotes/b2c-quote-price';
 import { createAuthenticatedClient, createAdminClient, requireAuth } from '@/lib/supabase-server';
+import { applySale } from '@/lib/promotions/server';
+import { readQuoteSale, withoutSale } from '@/lib/promotions/sale';
 import { isQuoteStatus, quoteStatusError } from '@/lib/quotes/quote-status'
 
 /**
@@ -137,6 +139,7 @@ export async function PUT(
     } = body;
 
     const updateData: any = {};
+    let saleNote: string | null = null;
 
     // Pricing fields
     if (num_travelers !== undefined) updateData.num_travelers = num_travelers;
@@ -147,13 +150,20 @@ export async function PUT(
     // base cost, margin, travellers and currency — never taken from the body
     // (lib/quotes/b2c-quote-price). Any of the four changing
     // reprices; the same values sent again leave the price as it is.
-    if (total_cost !== undefined || margin_percent !== undefined || num_travelers !== undefined || currency !== undefined) {
-      const { data: currentQuote } = await supabase
+    if (total_cost !== undefined || margin_percent !== undefined || num_travelers !== undefined || currency !== undefined || valid_until !== undefined) {
+      const { data: savedQuote } = await supabase
         .from('b2c_quotes')
-        .select('total_cost, margin_percent, num_travelers, currency, itinerary_id, selling_price, price_per_person, child_prices')
+        .select('total_cost, margin_percent, num_travelers, currency, itinerary_id, selling_price, price_per_person, child_prices, valid_until, sale')
         .eq('id', id)
         .eq('tenant_id', authResult.tenant_id)
         .maybeSingle();
+      // The sale price ends with the sale: the quote cannot outlive it.
+      const sale = readQuoteSale(savedQuote?.sale);
+      if (sale && valid_until !== undefined && (!valid_until || String(valid_until).slice(0, 10) > sale.ends_on)) {
+        return NextResponse.json({ success: false, error: `This quote has a sale price until ${sale.ends_on}, so it cannot be valid for longer. To give it more time, take the sale off on the quote page first.` }, { status: 400 });
+      }
+      // Priced from the regular price; today's sale goes on again after.
+      const currentQuote = savedQuote ? withoutSale(savedQuote) : null;
       if (!currentQuote) {
         return NextResponse.json({ success: false, error: 'Quote not found' }, { status: 404 });
       }
@@ -173,14 +183,16 @@ export async function PUT(
         // The departure's seasonal premium, from the trip's start date now —
         // an edit reprices it like the rest of the price.
         let departure: string | null = null;
+        let tourId: string | null = null;
         if (currentQuote.itinerary_id) {
           const { data: trip } = await supabase
             .from('itineraries')
-            .select('start_date')
+            .select('start_date, tour_template_id, partner_id')
             .eq('id', currentQuote.itinerary_id)
             .eq('tenant_id', authResult.tenant_id)
             .maybeSingle();
           departure = trip?.start_date ?? null;
+          tourId = trip?.partner_id ? null : trip?.tour_template_id ?? null;
         }
         const season = await quoteSeasonFor(authResult.tenant_id, departure);
         const priceInput = {
@@ -196,7 +208,16 @@ export async function PUT(
         if (!price) {
           return NextResponse.json({ success: false, error: 'This quote has no saved price to work from. Price the trip again in the Quote Builder.' }, { status: 400 });
         }
-        Object.assign(updateData, price, { season_name: season.season_name, season_percent: season.season_percent });
+        const onSale = await applySale(supabase as never, authResult.tenant_id!, { tourId, departure }, {
+          selling_price: price.selling_price, price_per_person: price.price_per_person,
+          child_prices: 'child_prices' in price ? price.child_prices as never : null,
+          num_travelers: Number(priceInput.travelers), currency: priceInput.currency || 'EUR',
+          total_cost: Number(cost), season_percent: season.season_percent,
+          // A date typed with this save is the one to keep; the sale's own end is not one.
+          valid_until: valid_until !== undefined && valid_until !== savedQuote!.valid_until ? valid_until || null : currentQuote.valid_until,
+        });
+        Object.assign(updateData, price, { season_name: season.season_name, season_percent: season.season_percent }, onSale.fields);
+        saleNote = onSale.refused;
         if (total_cost !== undefined) updateData.total_cost = Number(total_cost);
         if (margin_percent !== undefined) updateData.margin_percent = Number(margin_percent);
       }
@@ -209,7 +230,8 @@ export async function PUT(
       return NextResponse.json({ success: false, error: quoteStatusError('b2c') }, { status: 400 });
     }
     if (status !== undefined) updateData.status = status;
-    if (valid_until !== undefined) updateData.valid_until = valid_until;
+    // Repriced above: the date went with the price.
+    if (valid_until !== undefined && !('sale' in updateData)) updateData.valid_until = valid_until;
     if (internal_notes !== undefined) updateData.internal_notes = internal_notes;
     if (client_notes !== undefined) updateData.client_notes = client_notes;
     if (sent_via !== undefined) updateData.sent_via = sent_via;
@@ -264,6 +286,7 @@ export async function PUT(
 
     return NextResponse.json({
       success: true,
+      ...(saleNote ? { warnings: [saleNote] } : {}),
       quote
     });
 

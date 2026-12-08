@@ -21,8 +21,8 @@ describe('the Settings menu groups', () => {
   })
   it('every page is listed once, and no address changed', () => {
     const hrefs = SETTINGS_NAV.flatMap(g => g.items.map(i => i.href))
-    expect(hrefs).toHaveLength(32)
-    expect(new Set(hrefs).size).toBe(32)
+    expect(hrefs).toHaveLength(33)
+    expect(new Set(hrefs).size).toBe(33)
     expect(hrefs).toContain('/settings/agents')
   })
 })

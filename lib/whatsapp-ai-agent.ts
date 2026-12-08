@@ -7,6 +7,7 @@
 // ============================================
 
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
+import { quoteSaleEnded, saleLine, utcToday } from '@/lib/promotions/sale'
 import { quoteSentUpdate } from '@/lib/quotes/quote-sent-update'
 import { formatMoney } from '@/lib/currency-totals'
 import { DEFAULT_RUN_CURRENCY, getTenantRunCurrency } from '@/lib/rates/run-currency'
@@ -681,7 +682,7 @@ export class ToolExecutor {
       // The same price gate as the office's own send: never a non-deliverable
       // price. (B2C quotes keep no per-service snapshot, so there is no
       // unpriced-service list to check here.)
-      if (!checkQuoteRowDeliverable(quote, 'b2c').ok) {
+      if (!checkQuoteRowDeliverable(quote, 'b2c').ok || quoteSaleEnded(quote, utcToday())) {
         return { success: false, error: 'This quote cannot be sent yet. Please ask the team to re-price it.' }
       }
 
@@ -696,6 +697,7 @@ export class ToolExecutor {
       // The tenant's own name (Settings → Organization), not BUSINESS_NAME.
       const businessName = (await loadSenderTenant(this.tenantId))?.company_name || ''
       const priceRows = quotePriceRows(quote)
+      const sale = saleLine(quote, formatMoney)
       const message = (businessName ? `🌟 *${businessName}* 🌟\n\n` : '') +
         `Here's your quote for ${quote.itineraries?.trip_name || 'your tour'}!\n\n` +
         `📋 *Quote ${quote.quote_number}*\n` +
@@ -707,6 +709,7 @@ export class ToolExecutor {
         (priceRows
           ? `${priceRows.map(row => `💵 ${row.label}: ${rowPrice(row, v => formatMoney(v, quote.currency))}`).join('\n')}\n\n`
           : `💵 Per Person: ${formatMoney(quote.price_per_person, quote.currency)}\n\n`) +
+        (sale ? `ℹ️ ${sale}\n\n` : '') +
         `📄 Detailed quote attached as PDF.\n\n` +
         `Reply to this message if you have any questions! ✨`
 

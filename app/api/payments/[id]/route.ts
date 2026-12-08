@@ -48,7 +48,8 @@ export async function GET(
           client_phone,
           client_email,
           total_cost,
-          margin_percent
+          margin_percent,
+          sale
         )
       `)
       .eq('id', id)

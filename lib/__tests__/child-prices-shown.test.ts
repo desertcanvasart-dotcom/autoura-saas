@@ -152,7 +152,7 @@ describe('editing a family quote', () => {
     expect(db.update).toBeNull()
     db.current = { ...saved, ...couple }
     expect((await put({ num_travelers: 4 })).status).toBe(200)
-    expect(db.update).not.toHaveProperty('child_prices')
+    expect(db.update!.child_prices).toBeNull()
   })
   it('a quote is not made by splitting a family trip equally', async () => {
     db.current = { id: 'i1', child_ages: [7], itinerary_services: [] }

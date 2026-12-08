@@ -26,7 +26,7 @@ type Row = Record<string, unknown>
 export const ITINERARY_COPY_COLUMNS = [
   'client_id', 'client_name', 'client_email', 'client_phone', 'trip_name', 'travel_date',
   'start_date', 'end_date', 'total_days', 'num_adults', 'num_children', 'num_infants', 'num_travelers',
-  'child_ages', 'child_rules', 'own_hotels',
+  'child_ages', 'child_rules', 'own_hotels', 'tour_template_id',
   'package_type', 'airport_pickup', 'airport_dropoff', 'tier', 'total_cost', 'supplier_cost', 'profit', 'margin_percent', 'markup_rules', 'selling_price',
   'currency', 'cost_mode', 'notes', 'internal_notes', 'source', 'ai_model', 'generation_mode',
   'nationality', 'language', 'is_euro_passport', 'pickup_location', 'pickup_time', 'destinations',
