@@ -64,7 +64,9 @@ export function computeThroughoutGuideExtras(
     // ---- BED: the night's chosen property's guide rate ----
     const stay =
       day.slots.find(s => s.slotId === 'accommodation')?.selectedItems[0] ??
-      day.slots.find(s => s.slotId === 'cruise')?.selectedItems[0]
+      day.slots.find(s => s.slotId === 'cruise')?.selectedItems[0] ??
+      // The customer books their own hotel; the guide still needs the room.
+      (day.ownHotel ? { rateId: day.ownHotel.rateId ?? '', name: 'own-hotel night' } : undefined)
     if (stay) {
       const bedRate = index.get(stay.rateId)
       if (typeof bedRate === 'number' && bedRate > 0) {

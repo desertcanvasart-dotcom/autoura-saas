@@ -21,6 +21,7 @@
 // "Steigenberger Hotel El Tahrir" is found by "el tahrir", whole words, with
 // chain and generic words free to sit in between or on either side.
 
+import { EGYPT_CITIES } from '@/lib/constants/egypt-cities'
 import { isFillerWord } from '@/lib/pricing/hotel-mentions'
 
 export type NightKind = 'hotel' | 'ship'
@@ -258,6 +259,44 @@ export function fixNightText<T extends DayLike>(days: readonly T[], catalog: rea
     }
     return next
   })
+}
+
+const CITY_AT_END = new RegExp(`[\\s,-]+(?:${EGYPT_CITIES.join('|')})$`, 'i')
+
+/**
+ * The days with "your hotel" in place of these hotels' names, for a trip
+ * whose customer books their own. Only the hotels taken out: a lunch at
+ * another hotel keeps its name. `changed` is the days to read again, because
+ * the text around the name may describe the hotel too.
+ */
+export function writeOwnHotel<T extends DayLike>(days: readonly T[], catalog: readonly NightProperty[], hotelIds: ReadonlySet<string>): { days: T[]; changed: number[] } {
+  // Rates may add the city to the name ("Pyramids Park Resort Cairo") where the
+  // text does not. Two words must be left: "Pyramids" alone is the sight.
+  const known = knownProperties(catalog.filter(p => p.kind === 'hotel' && hotelIds.has(p.id)).flatMap(p => {
+    const short = p.name.trim().replace(CITY_AT_END, '')
+    return short !== p.name.trim() && nightNameWords(short, 'hotel').length >= 2 ? [p, { ...p, name: short }] : [p]
+  }))
+  const changed: number[] = []
+  const next = days.map(day => {
+    const found = mentionsIn(day, known)
+    if (found.length === 0) return day
+    changed.push(day.dayNumber)
+    const out = { ...day }
+    for (const field of ['title', 'description'] as const) {
+      const mine = found.filter(f => f.field === field).sort((a, b) => b.start - a.start)
+      if (mine.length === 0) continue
+      let text = String(day[field] ?? '')
+      for (const f of mine) {
+        const before = text.slice(0, f.start).replace(/\b(?:the|your)\s+$/i, '')
+        const starts = /(?:^|[.!?:\n]\s*)$/.test(before)
+        text = `${before}${starts ? 'Your' : 'your'} hotel${text.slice(f.end)}`
+      }
+      // "your hotel, the Mena House," has said it already.
+      ;(out as DayLike)[field] = text.replace(/\b(your hotel),? your hotel\b,?/gi, '$1')
+    }
+    return out
+  })
+  return { days: next, changed }
 }
 
 /** "Day 1 names Steigenberger Hotel El Tahrir, but the night is priced at Le Passage." */

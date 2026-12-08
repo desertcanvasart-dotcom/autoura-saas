@@ -28,6 +28,8 @@ import { gridOvernightCities } from '@/lib/itineraries/grid-overnight'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { resolveGridClient } from '@/lib/grid-client-link'
 import { findOpenGridQuote, quotePriceFields } from '@/lib/pricing/grid-quote-sync'
+import { ownHotelNights } from '@/app/pricing-grid/lib/own-hotels'
+import { isOpenQuote, loadQuotePair } from '@/lib/quotes/quote-pair'
 import { soldItems, customAmountSold } from '@/app/pricing-grid/lib/guide-rule'
 import { fillTipRoles, type TipRoleReader } from '@/lib/pricing/tip-roles'
 import { BASIS_SLOTS, itemCost } from '@/app/pricing-grid/lib/item-basis'
@@ -96,6 +98,32 @@ export async function POST(request: NextRequest) {
     if (!config || typeof config !== 'object' || !Array.isArray(body.days)) {
       return NextResponse.json({ success: false, error: 'Missing config or days' }, { status: 400 })
     }
+
+    // The first save of a quote's version without hotels (lib/quotes/quote-pair):
+    // checked before anything is written. Later saves are ordinary ones.
+    let versionOf: { mainId: string; mainNumber: string; fingerprint: string; version: { id: string; open: boolean } | null } | null = null
+    if (config.withoutHotelsOf) {
+      const refuse = (error: string) => NextResponse.json({ success: false, error }, { status: 409 })
+      if (config.clientType !== 'b2c') return refuse('A version without hotels is for customer quotes only.')
+      const pair = await loadQuotePair(supabase as never, tenant_id, String(config.withoutHotelsOf.quoteId))
+      if (!pair || pair.main.id !== config.withoutHotelsOf.quoteId || !pair.canMake) {
+        return refuse('The main quote is closed or no longer there, so a version without hotels cannot be made from it.')
+      }
+      // Made meanwhile by somebody else, or this tab would write over another trip.
+      if ((pair.without?.itineraryId ?? null) !== (config.itineraryId ?? null)) {
+        return refuse(pair.without
+          ? `${pair.main.number} already has a version without hotels: ${pair.without.number}. Open ${pair.main.number} and make it again from there.`
+          : `The version without hotels was deleted. Open ${pair.main.number} and make it again from there.`)
+      }
+      versionOf = {
+        mainId: pair.main.id,
+        mainNumber: pair.main.number,
+        // The main quote as staff saw it: one changed since is out of date at once.
+        fingerprint: String(config.withoutHotelsOf.fingerprint ?? ''),
+        version: pair.without ? { id: pair.without.id, open: isOpenQuote(pair.without.status) } : null,
+      }
+    }
+    const versionFields = versionOf ? { without_hotels_of: versionOf.mainId, main_fingerprint: versionOf.fingerprint } : {}
 
     const pax = Math.max(Math.floor(Number(config.pax)) || 1, 1)
     const passport: 'eu' | 'non_eu' = config.passport === 'eu' ? 'eu' : 'non_eu'
@@ -209,6 +237,10 @@ export async function POST(request: NextRequest) {
     })
     const clientId = clientLink.clientId
 
+    // Where each night is spent: the booked hotel's city, not the day's
+    // sightseeing city (lib/itineraries/overnight-city.ts).
+    const overnightByDay = await gridOvernightCities(supabase as unknown as Parameters<typeof gridOvernightCities>[0], days)
+
     // 1. Create/update itinerary record
     const itineraryData: TablesInsert<'itineraries'> = {
       tenant_id,
@@ -233,6 +265,8 @@ export async function POST(request: NextRequest) {
       // product now; missing (older clients) means full-package, the shape
       // the gate always assumed.
       package_type: config.packageType || 'full-package',
+      // The nights the customer books themselves (514); none on any other trip.
+      own_hotels: ownHotelNights(days, n => overnightByDay.get(n)) as unknown as Json,
       total_cost: finalSellingTotal,
       selling_price: finalSellingTotal,
       // The SAME resolved value the price was computed from above.
@@ -321,10 +355,6 @@ export async function POST(request: NextRequest) {
     // Lines priced from a rate row they are not pinned to (a transport
     // vehicle): the row their supplier currency is read from (rate-pin).
     const currencySources: CurrencySources = new Map()
-    // Where each night is spent: the booked hotel's city, not the day's
-    // sightseeing city (lib/itineraries/overnight-city.ts).
-    const overnightByDay = await gridOvernightCities(supabase as unknown as Parameters<typeof gridOvernightCities>[0], days)
-
     for (const day of days) {
       const dayDate = new Date(new Date(startDate).getTime() + (day.dayNumber - 1) * 86400000)
         .toISOString().split('T')[0]
@@ -509,6 +539,7 @@ export async function POST(request: NextRequest) {
             season: quoteSeason,
           }),
           ...(linkedClientId ? { client_id: linkedClientId } : {}),
+          ...versionFields,
           updated_at: new Date().toISOString(),
         })
         .eq('id', openQuote.id)
@@ -537,6 +568,11 @@ export async function POST(request: NextRequest) {
     } else if (config.clientType === 'b2c') {
       try {
         const adminClient = createAdminClient()
+        // A closed version keeps its own history; the new one takes its place.
+        if (versionOf?.version && !versionOf.version.open) {
+          const { error } = await supabase.from('b2c_quotes').update({ without_hotels_of: null }).eq('id', versionOf.version.id)
+          if (error) throw error
+        }
         const { data: quoteNum } = await adminClient.rpc('generate_b2c_quote_number')
         const newQuotePrice = quotePriceFields({
           pax, tier: config.tier || 'standard', currency: recordCurrency,
@@ -571,7 +607,8 @@ export async function POST(request: NextRequest) {
             season_name: newQuotePrice.season_name,
             season_percent: newQuotePrice.season_percent,
             season_premium: newQuotePrice.season_premium,
-            internal_notes: 'Created via Pricing Grid',
+            internal_notes: versionOf ? `${versionOf.mainNumber} without hotels` : 'Created via Pricing Grid',
+            ...versionFields,
           })
           .select()
           .single()
@@ -588,6 +625,10 @@ export async function POST(request: NextRequest) {
         console.error('B2C quote creation error:', b2cError instanceof Error ? b2cError.message : b2cError)
         // Non-fatal: itinerary was still saved
       }
+    }
+
+    if (versionOf && !quoteId) {
+      warnings.push(`The trip was saved, but its quote was not saved and is not linked to ${versionOf.mainNumber}. Open ${versionOf.mainNumber} and make the version again.`)
     }
 
     return NextResponse.json({

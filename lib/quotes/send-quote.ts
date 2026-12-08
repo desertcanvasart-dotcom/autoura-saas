@@ -31,6 +31,8 @@ import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { quoteBooking } from '@/lib/trip-page/one-link'
 import { includesPage, includesPdf, type SendParts } from '@/lib/quotes/send-parts'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
+import { isOpenQuote, loadQuotePair } from '@/lib/quotes/quote-pair'
+import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
 import { loadPdfStory } from '@/lib/trip-page/pdf-story'
 import B2BQuotePDF from '@/components/pdf/B2BQuotePDF'
@@ -50,6 +52,9 @@ export interface SendQuoteInput {
   /** What goes: the web page, the PDF, or both (lib/quotes/send-parts). Left
    *  out means the PDF alone, as every send did before the quote page. */
   parts?: SendParts
+  /** Also give the price of the version without hotels, with its own page
+   *  link (lib/quotes/quote-pair). Sent from the main quote. */
+  bothPrices?: boolean
   /** The app's address, for the quote page link (/q/…). */
   appBase?: string
   /** Who is sending (recorded on the link). */
@@ -89,7 +94,7 @@ async function loadQuote(db: SupabaseClient, tenantId: string, type: QuoteType, 
       .select(`
         *,
         clients ( full_name, email, phone, nationality ),
-        itineraries ( itinerary_code, trip_name, start_date, end_date, total_days )
+        itineraries ( itinerary_code, trip_name, start_date, end_date, total_days, own_hotels )
       `)
       .eq('id', id)
       .eq('tenant_id', tenantId) // Multi-tenancy check
@@ -200,6 +205,33 @@ async function pageLink(db: SupabaseClient, input: SendQuoteInput, quote: QuoteR
   return { url: quotePageUrl(base, made.link.token) }
 }
 
+interface SecondPrice { quote: QuoteRow; url: string; note: string | null }
+
+/** The version without hotels, checked like the quote itself, before anything goes. */
+async function checkSecondPrice(db: SupabaseClient, input: SendQuoteInput, parts: SendParts): Promise<{ other: QuoteRow | null } | SendQuoteResult> {
+  if (!input.bothPrices) return { other: null }
+  if (input.type !== 'b2c' || !includesPage(parts)) {
+    return answer(400, { success: false, error: 'Both prices go as web pages: choose Web page or Both.' })
+  }
+  const pair = await loadQuotePair(db, input.tenantId, input.id)
+  if (!pair?.without || pair.main.id !== input.id || !isOpenQuote(pair.main.status) || !isOpenQuote(pair.without.status)) {
+    return answer(409, { success: false, error: 'This quote has no open version without hotels to send with it.' })
+  }
+  if (pair.outOfDate) {
+    return answer(409, { success: false, error: `${pair.without.number}, the version without hotels, is out of date. Make it again before sending both prices.` })
+  }
+  const loaded = await loadQuote(db, input.tenantId, 'b2c', pair.without.id)
+  if ('json' in loaded) return loaded
+  return priceGates(loaded.quote, 'b2c', input.allowIncomplete) ?? { other: loaded.quote }
+}
+
+async function secondPriceLink(db: SupabaseClient, input: SendQuoteInput, other: QuoteRow | null): Promise<{ second: SecondPrice | null } | SendQuoteResult> {
+  if (!other) return { second: null }
+  const link = await pageLink(db, { ...input, id: other.id }, other)
+  if ('json' in link) return link
+  return { second: { quote: other, url: link.url, note: ownHotelsNote(readOwnHotels(other.itineraries?.own_hotels)) } }
+}
+
 /** Email the quote — its page, its PDF or both — from the company's sender. */
 export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
   const { tenantId, type, id } = input
@@ -215,6 +247,8 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
   const chosen = partsFor(input)
   if ('json' in chosen) return chosen
   const { parts } = chosen
+  const checked = await checkSecondPrice(db, input, parts)
+  if ('json' in checked) return checked
 
   // Who it is from: the tenant (Settings → Organization). The email said
   // "AUTOURA" and "Egypt", listed the platform's own email and phone, and
@@ -254,6 +288,9 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
     viewQuoteUrl = link.url
     accentColor = (await loadCustomerLook(db, tenantId)).palette.primary
   }
+  const linked = await secondPriceLink(db, input, checked.other)
+  if ('json' in linked) return linked
+  const { second } = linked
   const emailHtml = type === 'b2c'
     ? await render(createElement(B2CQuoteEmail, {
         clientName: recipientName,
@@ -271,6 +308,16 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
         validUntil: quote.valid_until,
         clientNotes: quote.client_notes,
         viewQuoteUrl,
+        ownHotels: ownHotelsNote(readOwnHotels(quote.itineraries?.own_hotels)),
+        withoutHotels: second && {
+          quoteNumber: second.quote.quote_number,
+          totalPrice: second.quote.selling_price,
+          pricePerPerson: second.quote.price_per_person,
+          priceRows: quotePriceRows(second.quote),
+          currency: second.quote.currency,
+          note: second.note,
+          url: second.url,
+        },
         pdfAttached: !!pdfBuffer,
         accentColor,
         company,
@@ -319,6 +366,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
   }
 
   await markSent(db, tenantId, type, id, quote.status, 'email', parts, quote.send_parts)
+  if (second) await markSent(db, tenantId, type, second.quote.id, second.quote.status, 'email', 'page', second.quote.send_parts)
   return answer(200, { success: true, message: 'Quote sent successfully', email: toEmail, emailId: emailData?.id, parts, pageUrl: viewQuoteUrl ?? null })
 }
 
@@ -337,6 +385,8 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
   const chosen = partsFor(input)
   if ('json' in chosen) return chosen
   const { parts } = chosen
+  const checked = await checkSecondPrice(db, input, parts)
+  if ('json' in checked) return checked
 
   // A fresh PDF for every send that carries one (lib/quotes/fresh-quote-pdf):
   // it reused quote.pdf_url, which expired after 7 days or showed old prices.
@@ -357,6 +407,9 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
     if ('json' in link) return link
     pageUrl = link.url
   }
+  const linked = await secondPriceLink(db, input, checked.other)
+  if ('json' in linked) return linked
+  const { second } = linked
 
   // The tenant's own name and email (Settings → Organization) — the email
   // was the platform's (BUSINESS_EMAIL, else hello@getautoura.net).
@@ -377,7 +430,13 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
     // No dates yet: no Dates line, never today's date.
     const startDate = day(quote.itineraries?.start_date)
     const endDate = day(quote.itineraries?.end_date)
-    const priceRows = quotePriceRows(quote)
+    const perPerson = (q: QuoteRow) => {
+      const rows = quotePriceRows(q)
+      return rows
+        ? rows.map(row => `💵 *${row.label}: ${rowPrice(row, v => formatMoney(v, q.currency))}*`).join('\n')
+        : `💵 *Per Person: ${formatMoney(q.price_per_person, q.currency)}*`
+    }
+    const ownHotels = ownHotelsNote(readOwnHotels(quote.itineraries?.own_hotels))
     message = (businessName ? `🌟 *${businessName}* 🌟\n\n` : '') +
       `Dear ${recipientName},\n\n` +
       `Thank you for your interest in travelling with us!\n\n` +
@@ -388,13 +447,18 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
       (quote.itineraries?.total_days ? `⏱️ *Duration:* ${quote.itineraries.total_days} days\n` : '') +
       `👥 *Travelers:* ${quotePartyText(quote) ?? `${quote.num_travelers} ${quote.num_travelers === 1 ? 'person' : 'people'}`}\n` +
       `🏆 *Service Level:* ${quote.tier.charAt(0).toUpperCase() + quote.tier.slice(1)}\n\n` +
-      `💰 *TOTAL PRICE: ${formatMoney(quote.selling_price, quote.currency)}*\n` +
-      (priceRows
-        ? `${priceRows.map(row => `💵 *${row.label}: ${rowPrice(row, v => formatMoney(v, quote.currency))}*`).join('\n')}\n\n`
-        : `💵 *Per Person: ${formatMoney(quote.price_per_person, quote.currency)}*\n\n`) +
+      `💰 *${second ? 'WITH HOTELS' : 'TOTAL PRICE'}: ${formatMoney(quote.selling_price, quote.currency)}*\n` +
+      `${perPerson(quote)}\n\n` +
+      (ownHotels ? `🏨 *Hotels are not included: you book your own.* ${ownHotels}\n\n` : '') +
       // What is included is in the quote itself — not a fixed list that
       // promised a guide, entrance fees and meals whatever was quoted.
-      (pageUrl ? `✨ *See your trip online:*\n${pageUrl}\n\n` : '') +
+      (pageUrl ? `✨ *See your trip online${second ? ' (with hotels)' : ''}:*\n${pageUrl}\n\n` : '') +
+      (second
+        ? `💰 *WITHOUT HOTELS: ${formatMoney(second.quote.selling_price, second.quote.currency)}* (you book your own)\n` +
+          `${perPerson(second.quote)}\n` +
+          (second.note ? `${second.note}\n` : '') +
+          `✨ *See this version:*\n${second.url}\n\n`
+        : '') +
       (mediaUrl
         ? `📄 *Your detailed quote with what is included is attached as a PDF.*\n\n`
         : `📄 *Your day-by-day itinerary and what is included are on your quote page.*\n\n`) +
@@ -440,6 +504,7 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
   if (!result.success) return answer(500, { success: false, error: result.error || 'Failed to send WhatsApp message' })
 
   await markSent(db, tenantId, type, id, quote.status, 'whatsapp', parts, quote.send_parts)
+  if (second) await markSent(db, tenantId, type, second.quote.id, second.quote.status, 'whatsapp', 'page', second.quote.send_parts)
   return answer(200, {
     success: true,
     message: 'Quote sent successfully via WhatsApp',

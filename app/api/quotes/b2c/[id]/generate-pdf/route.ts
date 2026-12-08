@@ -17,7 +17,7 @@ type QuoteWithRelations = Tables<'b2c_quotes'> & {
   > | null;
   itineraries: Pick<
     Tables<'itineraries'>,
-    'id' | 'itinerary_code' | 'trip_name' | 'start_date' | 'end_date' | 'total_days'
+    'id' | 'itinerary_code' | 'trip_name' | 'start_date' | 'end_date' | 'total_days' | 'own_hotels'
   > | null;
 };
 
@@ -62,6 +62,7 @@ function toPdfQuote(quote: QuoteWithRelations): PdfQuote {
           start_date: quote.itineraries.start_date ?? '',
           end_date: quote.itineraries.end_date ?? '',
           total_days: quote.itineraries.total_days ?? 0,
+          own_hotels: quote.itineraries.own_hotels,
         }
       : null,
   };
@@ -112,7 +113,8 @@ export async function POST(
           trip_name,
           start_date,
           end_date,
-          total_days
+          total_days,
+          own_hotels
         )
       `)
       .eq('id', quoteId)
@@ -239,7 +241,8 @@ export async function GET(
           trip_name,
           start_date,
           end_date,
-          total_days
+          total_days,
+          own_hotels
         )
       `)
       .eq('id', quoteId)

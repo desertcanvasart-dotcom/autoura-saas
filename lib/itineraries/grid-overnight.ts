@@ -15,7 +15,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** The rate row a slot's night is booked from: its first item, when it is a real row id. */
 function bookedRateId(day: GridDay, slotId: 'accommodation' | 'cruise'): string | null {
+  // A night the customer books themselves is where the main quote's hotel is.
   const id = day.slots?.find(s => s.slotId === slotId)?.selectedItems?.[0]?.rateId
+    ?? (slotId === 'accommodation' ? day.ownHotel?.rateId : null)
   return typeof id === 'string' && UUID_RE.test(id) ? id : null
 }
 

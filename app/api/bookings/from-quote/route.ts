@@ -9,6 +9,7 @@ import { roundToCurrency } from '@/lib/currency-totals'
 import { shiftDateISO } from '@/lib/today'
 import { tenantToday } from '@/lib/tenant-today'
 import { roleDenied, roleAllows } from '@/lib/api-role-gate'
+import { otherVersionBooking } from '@/lib/quotes/quote-pair'
 import { bookingCapacityProblems, describeCapacityProblems } from '@/lib/capacity/booking-capacity'
 
 export async function POST(request: NextRequest) {
@@ -212,6 +213,19 @@ export async function POST(request: NextRequest) {
             error: `This trip is already booked as ${already.booking_number}`,
             booking_number: already.booking_number,
             booking_id: already.id,
+          },
+          { status: 409 }
+        )
+      }
+      // The same trip with or without hotels is two trips, and still one sale.
+      const other = quote_type === 'b2c' ? await otherVersionBooking(adminClient as never, tenant_id, itinerary_id) : null
+      if (other) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `The other version of this trip is already booked as ${other.booking_number}`,
+            booking_number: other.booking_number,
+            booking_id: other.id,
           },
           { status: 409 }
         )
