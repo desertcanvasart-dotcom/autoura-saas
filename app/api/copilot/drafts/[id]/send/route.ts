@@ -64,7 +64,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (!claimed || claimed.length === 0) {
         return NextResponse.json({ success: false, error: 'Draft already sent' }, { status: 409 })
       }
-      const res = await sendWhatsAppMessage({ to: thread.contact_info, body: finalBody, tenantId: tenant_id })
+      const res = await sendWhatsAppMessage({ chat: 'save', to: thread.contact_info, body: finalBody, tenantId: tenant_id })
       if (!res.success) {
         // Not sent after all: back to where it was, so it can be retried.
         await supabase.from('communication_drafts').update({

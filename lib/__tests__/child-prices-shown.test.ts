@@ -102,7 +102,7 @@ describe('sending', () => {
   })
   it('everything that makes or checks a link reads the child prices', () => {
     expect(QUOTE_PAGE_COLUMNS).toContain('child_prices')
-    for (const f of ['app/api/bookings/[id]/portal-link/route.ts', 'app/api/itineraries/[id]/share/route.ts', 'app/api/quotes/[type]/[id]/page-link/route.ts']) {
+    for (const f of ['app/api/bookings/[id]/portal-link/route.ts', 'lib/quotes/trip-quote.ts', 'app/api/quotes/[type]/[id]/page-link/route.ts']) {
       expect(readFileSync(f, 'utf8'), f).toMatch(/selling_price, price_per_person, child_prices/)
     }
   })
