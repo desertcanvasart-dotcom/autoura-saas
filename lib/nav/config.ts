@@ -74,15 +74,14 @@ import type { PermissionRole } from '@/lib/roles'
 // THE NAVIGATION, IN ONE PLACE
 // ============================================
 //
-// The main sidebar, the Settings area's sidebar, the Rates page's category
-// menu and the ⌘K jump-to all read this file — nothing hand-writes a link
+// The main sidebar, the Settings area's sidebar, the Rates overview and the ⌘K jump-to all read this file — nothing hand-writes a link
 // list. Each entry carries who may see it; the middleware's ROUTE_PERMISSIONS
 // enforces the same on the server (lib/__tests__/nav-config.test.ts keeps the
 // two in step).
 //
 // The main sidebar holds the daily work only. Setup — rate sheets, catalog
-// words, templates, AI content — lives in Settings or the Rates page's own
-// menu, and every page stays one ⌘K away.
+// words, templates, AI content — lives in Settings, and every page stays one
+// ⌘K away.
 
 /** Everyone who works in the app ("all" in the brief). Viewers are added per item. */
 const ALL: PermissionRole[] = ['admin', 'manager', 'member']
@@ -91,7 +90,7 @@ const AM: PermissionRole[] = ['admin', 'manager']
 const A: PermissionRole[] = ['admin']
 
 // ============================================
-// RATES PAGE CATEGORY MENU
+// THE RATE SHEETS
 // ============================================
 
 export interface RateCategory {
@@ -172,27 +171,19 @@ export interface NavItem {
 export type NavFeature = 'sales_board'
 export type NavFeatures = Partial<Record<NavFeature, boolean>>
 
-/** A foldable group inside a section (the rate sheets). */
-export interface NavGroup {
-  key: string
-  title: string
-  items: NavItem[]
-}
-
 export interface NavSection {
   key: string
   /** No title: the top group (Dashboard, Reports). */
   title?: string
   items: NavItem[]
-  /** Folded until opened; an opened group stays open (per login). */
-  groups?: NavGroup[]
 }
 
 // The menu the operator approved on 2026-10-31, after the first cut hid
 // pages used every day: Communicate is back as its own section (Inbox and
-// each channel), every rate sheet is in the sidebar again (folded under
-// its group), and each finance list has its own link. Setup stays in
-// Settings; Message templates is in both places.
+// each channel), and each finance list has its own link. Setup stays in
+// Settings; Message templates is in both places. Since 2026-12-08 the rate
+// sheets are setup too (the operator: entered once a season, then left), and
+// Suppliers, needed any working day, is with the Contacts.
 export const MAIN_NAV: NavSection[] = [
   {
     key: 'top',
@@ -260,35 +251,16 @@ export const MAIN_NAV: NavSection[] = [
     ],
   },
   {
-    key: 'suppliers',
-    title: 'Suppliers & rates',
-    items: [
-      {
-        label: 'Suppliers', href: '/suppliers', icon: Truck, roles: AM,
-        match: ['/resources', '/airport-staff'],
-        keywords: ['network suppliers'],
-      },
-      // The shared Autoura network, where an agency finds more suppliers
-      // (operator, 2026-10-31: it must be visible, not only a tab).
-      {
-        label: 'Supplier network', href: '/suppliers?tab=network', icon: Network, roles: AM,
-        keywords: ['network suppliers', 'find suppliers'],
-      },
-      { label: 'Rates overview', href: '/rates', icon: Tag, roles: AM, keywords: ['rates', 'rates hub', 'rate sheets'] },
-      { label: 'Rates check', href: '/rates/check', icon: ScanLine, roles: AM },
-    ],
-    groups: RATE_GROUPS.map(g => ({
-      key: `rates-${g.key}`,
-      title: g.title,
-      items: g.categories.map(c => ({ label: c.label, href: `/rates/${c.slug}`, icon: c.icon, roles: AM, keywords: ['rates'] })),
-    })),
-  },
-  {
     key: 'contacts',
     title: 'Contacts',
     items: [
       { label: 'Clients', href: '/clients', icon: User, roles: ALL, keywords: ['customers', 'crm'] },
       { label: 'Partners', href: '/b2b/partners', icon: Handshake, roles: AM, keywords: ['b2b'] },
+      {
+        label: 'Suppliers', href: '/suppliers', icon: Truck, roles: AM,
+        match: ['/resources', '/airport-staff'],
+        keywords: ['network suppliers'],
+      },
       {
         label: 'Team', href: '/settings/staff-directory', icon: Users, roles: AM,
         keywords: ['staff directory', 'team members', 'guides', 'drivers'],
@@ -341,8 +313,8 @@ export const PLATFORM_ADMIN_LINK: NavItem = {
 // ============================================
 
 export interface SettingsItem extends NavItem {
-  /** The one-line description under the page's H1. */
-  description: string
+  /** The one-line description under the page's H1. None: the page writes its own header (the rate sheets). */
+  description?: string
   /** Shows the "Admins only" badge. */
   adminOnly?: boolean
 }
@@ -351,6 +323,8 @@ export interface SettingsGroup {
   key: string
   title: string
   items: SettingsItem[]
+  /** Groups inside it (the rate sheets), folded until opened; an opened one stays open. */
+  groups?: Array<{ key: string; title: string; items: SettingsItem[] }>
 }
 
 export const SETTINGS_NAV: SettingsGroup[] = [
@@ -432,6 +406,19 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         description: 'Give your own AI agent a seat: it reads and, with your permission, adds leads, drafts replies and quotes, and moves bookings on. It never sends.',
       },
     ],
+  },
+  {
+    key: 'rates',
+    title: 'Rates',
+    items: [
+      { label: 'Rates overview', href: '/rates', icon: Tag, roles: AM, keywords: ['rates', 'rates hub', 'rate sheets'] },
+      { label: 'Rates check', href: '/rates/check', icon: ScanLine, roles: AM },
+    ],
+    groups: RATE_GROUPS.map(g => ({
+      key: `rates-${g.key}`,
+      title: g.title,
+      items: g.categories.map(c => ({ label: c.label, href: `/rates/${c.slug}`, icon: c.icon, roles: AM, keywords: ['rates'] })),
+    })),
   },
   {
     key: 'pricing',
@@ -574,6 +561,9 @@ export const JUMP_ONLY_PAGES: JumpPage[] = [
   { label: 'B2B quotes', href: '/quotes?tab=b2b', icon: File, roles: AM, hint: 'Quotes' },
   { label: 'New itinerary', href: '/itineraries/new', icon: Map, roles: ALL, hint: 'Itineraries' },
   { label: 'Follow-ups', href: '/tasks?type=follow-up', icon: Clock, roles: ALL, hint: 'Tasks', keywords: ['reminders'] },
+  // The shared Autoura network, where an agency finds more suppliers: a tab of
+  // Suppliers, also linked from Settings › Supplier network.
+  { label: 'Find suppliers in the network', href: '/suppliers?tab=network', icon: Network, roles: AM, hint: 'Suppliers', keywords: ['supplier network', 'network suppliers'] },
   { label: 'Capacity calendar', href: '/departures?view=capacity', icon: CalendarRange, roles: A, hint: 'Departures' },
 ]
 
@@ -597,25 +587,33 @@ export function featureAllows(item: Pick<NavItem, 'feature'>, features: NavFeatu
 export function mainNavFor(role: PermissionRole, features: NavFeatures = {}): NavSection[] {
   const shown = (i: NavItem) => canSee(i.roles, role) && featureAllows(i, features)
   return MAIN_NAV
-    .map(section => ({
-      ...section,
-      items: section.items.filter(shown),
-      groups: section.groups
-        ?.map(g => ({ ...g, items: g.items.filter(shown) }))
-        .filter(g => g.items.length > 0),
-    }))
-    .filter(section => section.items.length > 0 || (section.groups?.length ?? 0) > 0)
+    .map(section => ({ ...section, items: section.items.filter(shown) }))
+    .filter(section => section.items.length > 0)
 }
 
-/** Every link in a section, its groups' included. */
-export function sectionItems(section: NavSection): NavItem[] {
+/** Every link in a Settings group, its inner groups' included. */
+export function settingsItems(section: SettingsGroup): SettingsItem[] {
   return [...section.items, ...(section.groups ?? []).flatMap(g => g.items)]
 }
 
 export function settingsNavFor(role: PermissionRole): SettingsGroup[] {
+  const shown = (i: SettingsItem) => canSee(i.roles, role)
   return SETTINGS_NAV
-    .map(group => ({ ...group, items: group.items.filter(i => canSee(i.roles, role)) }))
-    .filter(group => group.items.length > 0)
+    .map(group => ({
+      ...group,
+      items: group.items.filter(shown),
+      groups: group.groups?.map(g => ({ ...g, items: g.items.filter(shown) })).filter(g => g.items.length > 0),
+    }))
+    .filter(group => settingsItems(group).length > 0)
+}
+
+/**
+ * Shown inside the Settings area: its own pages, and the rate sheets, which
+ * keep their /rates addresses. Extras (/rates/extras) is a product, in the
+ * main sidebar.
+ */
+export function inSettingsArea(pathname: string): boolean {
+  return covers('/settings', pathname) || (covers('/rates', pathname) && !covers('/rates/extras', pathname))
 }
 
 function covers(prefix: string, pathname: string): boolean {
@@ -650,7 +648,7 @@ export function activeHref<T extends Pick<NavItem, 'href' | 'match'>>(items: T[]
 
 /** The settings entry (and its group) a path belongs to. */
 export function settingsEntryFor(pathname: string): { group: SettingsGroup; item: SettingsItem } | null {
-  const all = SETTINGS_NAV.flatMap(group => group.items.map(item => ({ group, item })))
+  const all = SETTINGS_NAV.flatMap(group => settingsItems(group).map(item => ({ group, item })))
   const href = activeHref(all.map(e => e.item), pathname)
   return href ? all.find(e => e.item.href === href) ?? null : null
 }

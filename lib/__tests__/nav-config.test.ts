@@ -11,7 +11,8 @@ import {
   mainNavFor,
   settingsNavFor,
   activeHref,
-  sectionItems,
+  settingsItems,
+  inSettingsArea,
   settingsEntryFor,
 } from '@/lib/nav/config'
 import { jumpEntriesFor, rankJump } from '@/components/nav/CommandPalette'
@@ -39,26 +40,42 @@ function pageExists(href: string): boolean {
 }
 
 const everyEntry = [
-  ...MAIN_NAV.flatMap(sectionItems),
+  ...MAIN_NAV.flatMap(s => s.items),
   SETTINGS_LINK,
-  ...SETTINGS_NAV.flatMap(g => g.items),
+  ...SETTINGS_NAV.flatMap(settingsItems),
   ...JUMP_ONLY_PAGES,
 ]
 
 describe('the main sidebar', () => {
   // The menu the operator approved on 2026-10-31: the first cut (27 links)
-  // hid pages used every day, so Communicate, every rate sheet (folded under
-  // its group) and each finance list are back in the sidebar.
-  const linksFor = (r: PermissionRole) => mainNavFor(r).flatMap(sectionItems).map(i => i.href)
+  // hid pages used every day, so Communicate and each finance list are back
+  // in the sidebar.
+  const linksFor = (r: PermissionRole) => mainNavFor(r).flatMap(s => s.items).map(i => i.href)
 
-  it('managers and admins see every rate sheet, folded under its group; staff see none', () => {
-    const suppliers = mainNavFor('admin').find(s => s.key === 'suppliers')!
-    expect(suppliers.groups?.map(g => g.title)).toEqual(RATE_GROUPS.map(g => g.title))
-    for (const g of RATE_GROUPS) for (const c of g.categories) {
-      expect(linksFor('admin')).toContain(`/rates/${c.slug}`)
-      expect(linksFor('manager')).toContain(`/rates/${c.slug}`)
-      expect(linksFor('member')).not.toContain(`/rates/${c.slug}`)
+  // Entered once a season, then left (operator, 2026-12-08).
+  it('has no rate sheet; they are in Settings › Rates, for managers and admins', () => {
+    const rates = settingsNavFor('manager').find(g => g.key === 'rates')!
+    expect(rates.items.map(i => i.href)).toEqual(['/rates', '/rates/check'])
+    expect(rates.groups?.map(g => g.title)).toEqual(RATE_GROUPS.map(g => g.title))
+    for (const r of ROLES) {
+      expect(linksFor(r).filter(h => h.startsWith('/rates') && h !== '/rates/extras')).toEqual([])
+      const sheets = settingsNavFor(r).flatMap(settingsItems).map(i => i.href).filter(h => h.startsWith('/rates/') && h !== '/rates/check')
+      expect(sheets, r).toEqual(r === 'admin' || r === 'manager' ? RATE_GROUPS.flatMap(g => g.categories.map(c => `/rates/${c.slug}`)) : [])
     }
+  })
+
+  it('Suppliers is with the Contacts', () => {
+    expect(mainNavFor('manager').find(s => s.key === 'contacts')!.items.map(i => i.label)).toEqual(['Clients', 'Partners', 'Suppliers', 'Team'])
+    expect(mainNavFor('member').find(s => s.key === 'contacts')!.items.map(i => i.label)).toEqual(['Clients'])
+  })
+
+  it('the rate sheets open inside the Settings area; Extras, a product, does not', () => {
+    for (const p of ['/settings', '/settings/team', '/rates', '/rates/check', '/rates/hotels/read-sheet']) expect(inSettingsArea(p), p).toBe(true)
+    for (const p of ['/rates/extras', '/suppliers', '/dashboard', '/ratesheet']) expect(inSettingsArea(p), p).toBe(false)
+    const items = SETTINGS_NAV.flatMap(settingsItems)
+    expect(activeHref(items, '/rates/check')).toBe('/rates/check')
+    expect(activeHref(items, '/rates/hotels/read-sheet')).toBe('/rates/hotels')
+    expect(activeHref(items, '/rates')).toBe('/rates')
   })
 
   it('Communicate holds the Inbox and each channel; every finance list has its own link', () => {
@@ -82,20 +99,17 @@ describe('the main sidebar', () => {
   })
 
   it('an empty section is dropped for a role', () => {
-    for (const r of ROLES) for (const s of mainNavFor(r)) expect(sectionItems(s).length).toBeGreaterThan(0)
-    expect(mainNavFor('member').map(s => s.key)).not.toContain('suppliers')
+    for (const r of ROLES) for (const s of mainNavFor(r)) expect(s.items.length).toBeGreaterThan(0)
+    expect(settingsNavFor('member').map(g => g.key)).not.toContain('rates')
   })
 
   it('the longest matching link is the current page', () => {
-    const items = MAIN_NAV.flatMap(sectionItems)
+    const items = MAIN_NAV.flatMap(s => s.items)
     expect(activeHref(items, '/tours/manage/abc')).toBe('/tours/manage')
     expect(activeHref(items, '/tours/123')).toBe('/tours')
-    expect(activeHref(items, '/rates/check')).toBe('/rates/check')
-    expect(activeHref(items, '/rates/hotels')).toBe('/rates/hotels')
-    expect(activeHref(items, '/rates')).toBe('/rates')
     expect(activeHref(items, '/airport-staff')).toBe('/suppliers')
     expect(activeHref(items, '/suppliers')).toBe('/suppliers')
-    expect(activeHref(items, '/suppliers', 'tab=network')).toBe('/suppliers?tab=network')
+    expect(activeHref(items, '/suppliers', 'tab=network')).toBe('/suppliers')
     expect(activeHref(items, '/suppliers', 'supplier=abc&tab=documents')).toBe('/suppliers')
     expect(activeHref(items, '/supplier-bills')).toBe('/supplier-bills')
     expect(activeHref(items, '/supplier-bills', 'tab=payables')).toBe('/supplier-bills?tab=payables')
@@ -108,7 +122,7 @@ describe('the main sidebar', () => {
   })
 
   it('links sharing a page are told apart by the query', () => {
-    const items = MAIN_NAV.flatMap(sectionItems)
+    const items = MAIN_NAV.flatMap(s => s.items)
     expect(activeHref(items, '/inbox', '')).toBe('/inbox?channel=all')
     expect(activeHref(items, '/inbox', 'channel=all')).toBe('/inbox?channel=all')
     expect(activeHref(items, '/inbox', 'channel=email')).toBe('/inbox?channel=email')
@@ -123,17 +137,19 @@ describe('the Settings area', () => {
 
   it('admin-only pages are hidden from managers and staff', () => {
     for (const r of ['manager', 'member'] as PermissionRole[]) {
-      const hrefs = settingsNavFor(r).flatMap(g => g.items.map(i => i.href))
-      for (const item of SETTINGS_NAV.flatMap(g => g.items).filter(i => i.adminOnly)) {
+      const hrefs = settingsNavFor(r).flatMap(settingsItems).map(i => i.href)
+      for (const item of SETTINGS_NAV.flatMap(settingsItems).filter(i => i.adminOnly)) {
         expect(hrefs, `${item.href} for ${r}`).not.toContain(item.href)
       }
     }
   })
 
-  it('every settings entry lives under /settings, with a description for its header', () => {
-    for (const item of SETTINGS_NAV.flatMap(g => g.items)) {
-      expect(item.href.startsWith('/settings/'), item.href).toBe(true)
-      expect(item.description.length, item.href).toBeGreaterThan(10)
+  it('every entry but the rate sheets lives under /settings, with a description for its header', () => {
+    for (const item of SETTINGS_NAV.flatMap(settingsItems)) {
+      expect(inSettingsArea(item.href), item.href).toBe(true)
+      // The rate sheets write their own headers.
+      if (item.href.startsWith('/rates')) { expect(item.description, item.href).toBeUndefined(); continue }
+      expect(item.description?.length, item.href).toBeGreaterThan(10)
     }
     expect(settingsEntryFor('/settings/billing/plans')?.item.label).toBe('Billing & plan')
     expect(settingsEntryFor('/settings/email-signatures')?.item.label).toBe('Email & signature')

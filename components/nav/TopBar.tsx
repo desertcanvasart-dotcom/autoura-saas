@@ -42,7 +42,7 @@ function initials(name: string): string {
 }
 
 interface TopBarProps {
-  /** The Settings area shows the brand and the account menu only. */
+  /** The Settings area has its own menu, so no button for the main one. */
   variant?: 'app' | 'settings'
   sidebarOpen?: boolean
   onToggleSidebar?: () => void
@@ -106,33 +106,27 @@ export default function TopBar({ variant = 'app', sidebarOpen, onToggleSidebar }
         </span>
       </Link>
 
-      {variant === 'app' && (
+      <button
+        type="button"
+        onClick={() => setPaletteOpen(true)}
+        className="hidden sm:flex items-center gap-2 flex-1 min-w-0 max-w-xl h-9 px-3 rounded-lg border border-gray-200 bg-gray-50 text-sm text-gray-500 hover:border-gray-300"
+        aria-label="Search or jump to"
+      >
+        <Search size={16} strokeWidth={1.7} aria-hidden />
+        <span className="truncate">Search or jump to… bookings, clients, rate pages, settings</span>
+        <kbd className="ml-auto text-xs border border-gray-200 rounded px-1.5 py-0.5 bg-white">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+      </button>
+
+      <div className="ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
         <button
           type="button"
           onClick={() => setPaletteOpen(true)}
-          className="hidden sm:flex items-center gap-2 flex-1 min-w-0 max-w-xl h-9 px-3 rounded-lg border border-gray-200 bg-gray-50 text-sm text-gray-500 hover:border-gray-300"
+          className="sm:hidden p-2 rounded-md text-gray-600 hover:bg-gray-100"
           aria-label="Search or jump to"
         >
-          <Search size={16} strokeWidth={1.7} aria-hidden />
-          <span className="truncate">Search or jump to… bookings, clients, rate pages, settings</span>
-          <kbd className="ml-auto text-xs border border-gray-200 rounded px-1.5 py-0.5 bg-white">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+          <Search size={18} strokeWidth={1.7} />
         </button>
-      )}
-
-      <div className="ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
-        {variant === 'app' && (
-          <>
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="sm:hidden p-2 rounded-md text-gray-600 hover:bg-gray-100"
-              aria-label="Search or jump to"
-            >
-              <Search size={18} strokeWidth={1.7} />
-            </button>
-            <NotificationBell />
-          </>
-        )}
+        <NotificationBell />
         <AccountMenu />
       </div>
 
