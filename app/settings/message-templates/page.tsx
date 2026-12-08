@@ -92,7 +92,7 @@ interface Recipient {
   phone?: string
   /** The person to address (a partner's or supplier's contact), when known. */
   contactName?: string
-  type: 'client' | 'hotel' | 'cruise' | 'transport' | 'guide' | 'b2b_partner'
+  type: 'client' | 'hotel' | 'cruise' | 'transport' | 'guide' | 'b2b_partner' | 'team_member'
 }
 
 // ============================================
@@ -1438,7 +1438,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
       } else if (isInternalTemplate) {
         // Internal team members
         endpoint = '/api/team-members?active=true' // a deactivated member is not a recipient
-        recipientType = 'client' // Using client type for team members
+        recipientType = 'team_member'
       }
       // else: Customer templates use /api/clients (default)
 

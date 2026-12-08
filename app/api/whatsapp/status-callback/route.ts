@@ -119,8 +119,8 @@ export async function POST(request: NextRequest) {
         message: error.message,
       })
     }
-    // The outbound record (migration 430): sends from invoices, reminders,
-    // quotes… have no conversation row, only this. A failure notifies the
+    // The outbound record (migration 430): sends to guides and suppliers
+    // have no conversation row, only this. A failure notifies the
     // sender.
     const { applyOutboundStatus } = await import('@/lib/whatsapp-outbound')
     const matchedOutbound = await applyOutboundStatus({ messageSid, status, errorCode, errorMessage })

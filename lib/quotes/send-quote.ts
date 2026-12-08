@@ -495,6 +495,7 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
   }
 
   const result = await sendWhatsAppMessage({
+    chat: 'save',
     // A local number takes this tenant's country code (lib/whatsapp).
     tenantId,
     to: toPhone,
