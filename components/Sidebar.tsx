@@ -8,6 +8,7 @@ import { useAuth } from '@/app/contexts/AuthContext'
 import { useRole } from '@/hooks/useRole'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useInboxUnreadCount, useTeamBadges } from '@/lib/use-inbox-unread'
+import NavCount from '@/components/nav/NavCount'
 import { mainNavFor, activeHref, sectionItems, SETTINGS_LINK, PLATFORM_ADMIN_LINK, LAST_APP_PATH_KEY, type NavBadge, type NavItem } from '@/lib/nav/config'
 
 // The main sidebar, built from lib/nav/config.ts — no link is written here.
@@ -43,20 +44,20 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
   const { user, isSuperAdmin } = useAuth()
   const { role, canAccess } = useRole()
   const { tenant } = useTenant()
-  const myCompany = Boolean(tenant?.my_company_enabled)
   const salesBoard = Boolean(tenant?.sales_board_enabled)
-  const sections = useMemo(() => mainNavFor(role, { my_company: myCompany, sales_board: salesBoard }), [role, myCompany, salesBoard])
+  const sections = useMemo(() => mainNavFor(role, { sales_board: salesBoard }), [role, salesBoard])
 
   // Unread emails in the user's Gmail inbox, badged on Email (a new arrival
   // also pops a toast — except on the Inbox, which shows it itself); the
-  // team's unread WhatsApp messages on WhatsApp; leads awaiting review on Leads.
+  // team's unread WhatsApp messages on WhatsApp; leads awaiting review on Leads;
+  // AI agents' proposals waiting for a person on Settings, where Approvals is.
   const works = canAccess(['admin', 'manager', 'member'])
   const inboxUnread = useInboxUnreadCount(works ? user?.id : null, { notify: !pathname.startsWith('/inbox') })
   const team = useTeamBadges(works, {
     notify: {
       whatsapp: !pathname.startsWith('/inbox'),
       concierge: !pathname.startsWith('/concierge-briefs'),
-      approvals: !pathname.startsWith('/approvals'),
+      approvals: true,
     },
   })
   const badges: Record<NavBadge, number | null> = {
@@ -127,14 +128,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
       >
         <Icon {...ICON_PROPS} className={`shrink-0 ${isActive ? 'text-primary-700' : 'text-gray-500'}`} aria-hidden />
         <span className="truncate">{item.label}</span>
-        {badge !== null && (
-          <span
-            className="ml-auto min-w-[22px] px-1.5 py-0.5 rounded-full bg-primary-700 text-white text-xs font-semibold leading-none text-center"
-            aria-label={`${badge} new`}
-          >
-            {badge > 99 ? '99+' : badge}
-          </span>
-        )}
+        {badge !== null && <NavCount n={badge} label="new" />}
       </Link>
     )
   }
@@ -227,6 +221,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
           >
             <SettingsIcon {...ICON_PROPS} className="shrink-0 text-gray-500" aria-hidden />
             {SETTINGS_LINK.label}
+            {badges.approvals !== null && <NavCount n={badges.approvals} label="waiting for approval" besideName />}
           </Link>
         </div>
       </aside>

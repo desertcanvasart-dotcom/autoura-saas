@@ -164,7 +164,7 @@ export default function AiAgentsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Approvals</h2>
         <p className="text-gray-600 mb-3">
-          An agent with a <strong>Propose</strong> permission can ask for a quote to be sent or a supplier to be asked. Nothing goes out: the proposal waits on the <strong>Approvals</strong> page (in the sidebar under My Company, or under Communicate where My Company is off). The sidebar shows how many are waiting, and the bell tells your team when one arrives. Agents&apos; reply drafts are listed there too, with a link to Copilot.
+          An agent with a <strong>Propose</strong> permission can ask for a quote to be sent or a supplier to be asked. Nothing goes out: the proposal waits on the <strong>Approvals</strong> page (<strong>Settings &rsaquo; Team &amp; My Company &rsaquo; Approvals</strong>). The <strong>Settings</strong> link in the sidebar shows how many are waiting, and the bell tells your team when one arrives. Agents&apos; reply drafts are listed there too, with a link to Copilot.
         </p>
         <p className="text-gray-600 mb-3">
           Each proposal shows what would be sent, to whom (always the client, partner or supplier on file &mdash; an agent cannot choose), the price, and the agent&apos;s note. You can:

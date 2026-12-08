@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { isMine, mineFilter, deliverableLink, parseDeliverables } from '@/lib/tasks/my-tasks'
-import { mainNavFor, sectionItems, featureAllows } from '@/lib/nav/config'
+import { mainNavFor, sectionItems, settingsNavFor } from '@/lib/nav/config'
 import { jumpEntriesFor } from '@/components/nav/CommandPalette'
 
 // Seats and tasks, stage C (docs/integrations/SEATS-AND-TASKS.md).
@@ -27,38 +27,33 @@ describe('My tasks', () => {
     expect(deliverableLink({ type: 'quote', id: 'q', quote_kind: 'b2b' }).href).toBe('/quotes/b2b/q')
     expect(deliverableLink({ type: 'quote', id: 'q' }).href).toBe('/quotes/b2c/q')
     expect(deliverableLink({ type: 'itinerary', id: 'i' }).href).toBe('/itineraries/i')
-    expect(deliverableLink({ type: 'intent', id: 'x' })).toEqual({ label: 'Proposal', href: '/approvals' })
+    expect(deliverableLink({ type: 'intent', id: 'x' })).toEqual({ label: 'Proposal', href: '/settings/approvals' })
     expect(deliverableLink({ type: 'document', id: 'd' }).href).toBeNull()
     expect(parseDeliverables([{ type: 'quote', id: 'q' }, { type: 'nope', id: 'x' }, 'x', null])).toEqual([{ type: 'quote', id: 'q' }])
     expect(parseDeliverables(null)).toEqual([])
   })
 })
 
-describe('the My Company sidebar group', () => {
-  const labels = (role: 'admin' | 'member', on: boolean, key: string) =>
-    mainNavFor(role, { my_company: on }).find(s => s.key === key)?.items.map(i => i.label) ?? []
+// My Company is set up once, so it lives in Settings only (operator, 2026-12-08).
+describe('My Company is in Settings, not the main sidebar', () => {
+  const MINE = ['/settings/approvals', '/settings/seats', '/settings/agents', '/settings/departments']
+  const inSettings = (role: 'admin' | 'member') =>
+    settingsNavFor(role).flatMap(g => g.items.map(i => i.href)).filter(h => MINE.includes(h))
 
-  it('only where it is switched on; Approvals moves into it', () => {
-    expect(labels('admin', false, 'my-company')).toEqual([])
-    expect(labels('admin', false, 'communicate')).toContain('Approvals')
-    expect(labels('admin', true, 'my-company')).toEqual(['Approvals', 'Seats', 'AI agents'])
-    expect(labels('admin', true, 'communicate')).not.toContain('Approvals')
-  })
-
-  it('staff see Approvals there, not Seats', () => {
-    expect(labels('member', true, 'my-company')).toEqual(['Approvals'])
-  })
-
-  it('every link appears once, on or off', () => {
-    for (const on of [false, true]) {
-      const hrefs = mainNavFor('admin', { my_company: on }).flatMap(sectionItems).map(i => i.href)
-      expect(hrefs.filter(h => h === '/approvals')).toHaveLength(1)
+  it('no role has any of it in the main sidebar', () => {
+    for (const role of ['admin', 'manager', 'member', 'viewer'] as const) {
+      const main = mainNavFor(role, { sales_board: true })
+      expect(main.map(s => s.key)).not.toContain('my-company')
+      for (const h of MINE) expect(main.flatMap(sectionItems).map(i => i.href)).not.toContain(h)
     }
-    expect(featureAllows({ feature: 'my_company' }, {})).toBe(false)
-    expect(featureAllows({ hiddenWith: 'my_company' }, { my_company: true })).toBe(false)
+  })
+
+  it('admins have all of it in Settings; staff only Approvals', () => {
+    expect(inSettings('admin').sort()).toEqual([...MINE].sort())
+    expect(inSettings('member')).toEqual(['/settings/approvals'])
   })
 
   it('⌘K lists Approvals once', () => {
-    expect(jumpEntriesFor('admin').filter(e => e.href === '/approvals')).toHaveLength(1)
+    expect(jumpEntriesFor('member').filter(e => e.href === '/settings/approvals')).toHaveLength(1)
   })
 })

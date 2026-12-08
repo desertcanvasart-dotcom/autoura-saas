@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { ChevronDown, ChevronLeft, Lock } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
+import { useTeamBadges } from '@/lib/use-inbox-unread'
+import NavCount from '@/components/nav/NavCount'
 import { settingsNavFor, settingsEntryFor, activeHref, LAST_APP_PATH_KEY } from '@/lib/nav/config'
 
 // The Settings area: "← Back to app", then the grouped settings sidebar from
@@ -17,10 +19,13 @@ const SETTINGS_COLLAPSED_KEY = 'autoura:settings-nav-collapsed'
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { role } = useRole()
+  const { role, canAccess } = useRole()
   const groups = useMemo(() => settingsNavFor(role), [role])
   const current = activeHref(groups.flatMap(g => g.items), pathname)
   const entry = settingsEntryFor(pathname)
+  // AI agents' proposals waiting for a person, counted on Approvals. The main
+  // sidebar, which counts them elsewhere in the app, is not mounted here.
+  const waiting = useTeamBadges(canAccess(['admin', 'manager', 'member'])).approvals || null
 
   // Groups fold like the main menu's sections: a click on the title, kept
   // per browser; the group holding the open page always stays open.
@@ -69,7 +74,9 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
           {groups.map(group => (
             <optgroup key={group.key} label={group.title}>
               {group.items.map(item => (
-                <option key={item.href} value={item.href}>{item.label}</option>
+                <option key={item.href} value={item.href}>
+                  {item.badge === 'approvals' && waiting !== null ? `${item.label} (${waiting})` : item.label}
+                </option>
               ))}
             </optgroup>
           ))}
@@ -96,6 +103,9 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                 className="flex items-center w-full px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-gray-500 hover:text-gray-700"
               >
                 {group.title}
+                {!isOpen && waiting !== null && group.items.some(i => i.badge === 'approvals') && (
+                  <span className="ml-2 w-2 h-2 rounded-full bg-primary-700" title="Something new inside" />
+                )}
                 <ChevronDown
                   size={14}
                   strokeWidth={1.7}
@@ -112,11 +122,12 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                       key={item.href}
                       href={item.href}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`block px-3 py-1.5 rounded-lg text-[14px] ${
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[14px] ${
                         isActive ? 'bg-primary-100/70 text-primary-800 font-medium' : 'text-gray-700 hover:bg-gray-100'
                       }`}
                     >
                       {item.label}
+                      {item.badge === 'approvals' && waiting !== null && <NavCount n={waiting} label="waiting for approval" />}
                     </Link>
                   )
                 })}

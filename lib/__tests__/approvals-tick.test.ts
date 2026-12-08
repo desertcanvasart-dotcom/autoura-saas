@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { approvalsTick, bellText, approvalsBellKey, APPROVER_ROLES } from '@/lib/approvals/tick'
-import { MAIN_NAV } from '@/lib/nav/config'
+import { SETTINGS_NAV, SETTINGS_LINK } from '@/lib/nav/config'
 
 // lib/approvals/tick.ts — the bell for new proposals and the 7-day expiry,
 // on the events worker's tick (docs/integrations/APPROVAL-QUEUE.md, stage C).
@@ -49,9 +49,9 @@ describe('approvalsTick', () => {
     const r = await approvalsTick(db, { notify: async (x) => { rang.push(x) } })
     expect(r).toEqual({ expired: 2, notified: 3 })
     expect(rang).toEqual([
-      { tenant_id: A, dedupe_key: approvalsBellKey(A), type: 'approval', link: '/approvals', roles: APPROVER_ROLES,
+      { tenant_id: A, dedupe_key: approvalsBellKey(A), type: 'approval', link: '/settings/approvals', roles: APPROVER_ROLES,
         title: '3 proposals waiting for approval', message: 'CX proposes: Ask Nile Boat about Cruise by WhatsApp' },
-      { tenant_id: B, dedupe_key: approvalsBellKey(B), type: 'approval', link: '/approvals', roles: APPROVER_ROLES,
+      { tenant_id: B, dedupe_key: approvalsBellKey(B), type: 'approval', link: '/settings/approvals', roles: APPROVER_ROLES,
         title: '1 proposal waiting for approval', message: 'An AI agent proposes: an action' },
     ])
     expect(stamped).toEqual([['i1', 'i2'], ['i3']])
@@ -78,12 +78,11 @@ describe('wiring', () => {
     expect(tick.indexOf('runEventsCycle(')).toBeLessThan(tick.indexOf('approvalsTick(admin)'))
   })
 
-  it('Approvals sits next to Copilot with its count; the page is for staff; deciding clears the bell when the queue empties', () => {
-    const items = MAIN_NAV.flatMap(s => s.items)
-    const i = items.findIndex(x => x.href === '/approvals')
-    expect(items[i - 1]?.href).toBe('/copilot')
-    expect(items[i].badge).toBe('approvals')
-    expect(src('middleware.ts')).toContain("'/approvals': ['admin', 'manager', 'member']")
+  it('Approvals is in Settings with its count, also shown on the Settings link; the page is for staff; deciding clears the bell when the queue empties', () => {
+    const item = SETTINGS_NAV.flatMap(g => g.items).find(x => x.href === '/settings/approvals')
+    expect(item?.badge).toBe('approvals')
+    expect(SETTINGS_LINK.badge).toBe('approvals')
+    expect(src('middleware.ts')).toContain("'/settings/approvals': ['admin', 'manager', 'member']")
     expect(src('app/api/badges/route.ts')).toContain("from('action_intents')")
     for (const f of ['app/api/approvals/[id]/approve/route.ts', 'app/api/approvals/[id]/reject/route.ts']) expect(src(f), f).toContain('await s.settled()')
   })
