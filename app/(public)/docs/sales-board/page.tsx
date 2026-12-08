@@ -63,7 +63,7 @@ export default function SalesBoardDocPage() {
           <li><strong>Assigned to</strong> names the person responsible</li>
           <li><strong>Quoted by message</strong> &mdash; you gave the price by WhatsApp, email or phone. Enter the total, and the card moves to Quoted</li>
           <li><strong>Lost</strong> &mdash; choose a reason, with a note if you like. If they write again, the request reopens by itself</li>
-          <li><strong>Not an enquiry</strong> &mdash; spam, suppliers and job seekers. They are left out of the figures</li>
+          <li><strong>Not an enquiry</strong> &mdash; say what it was: a supplier or partner, a job seeker, spam or something else. It is left out of the figures, and stays closed if they only write again</li>
         </ul>
         <DocScreenshot src="/docs/sales-board/request.webp" alt="A request opened from the board, with Reply, Quote this tour, the person responsible and the reason it was lost" />
         <p className="text-gray-600 mb-3">
@@ -75,9 +75,28 @@ export default function SalesBoardDocPage() {
       </section>
 
       <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Keeping the Board Clean</h2>
+        <p className="text-gray-600 mb-3">You do not have to open a card to deal with it. Click <strong>&#8943;</strong> on the card:</p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
+          <li><strong>Assign</strong> names the person responsible</li>
+          <li><strong>Not an enquiry</strong> and <strong>Lost</strong> close it</li>
+          <li><strong>Block</strong> &mdash; (managers and admins) blocks the WhatsApp number, so new messages from it no longer reach Autoura, and closes the card as spam</li>
+        </ul>
+        <p className="text-gray-600 mb-3">
+          To do the same for several, tick their boxes, or click <strong>Choose all</strong> above a column. The buttons appear at the bottom of the page. Only cards you can see are changed, so you can filter or search first.
+        </p>
+        <p className="text-gray-600 mb-3">
+          After closing or blocking, <strong>Undo</strong> stays on screen for a minute. Later, open the card in <strong>Closed</strong> and click <strong>Reopen</strong>. Nothing is deleted: the conversation stays in the Inbox, and the person stays under Clients.
+        </p>
+        <p className="text-gray-600">
+          The search box finds a request by name, phone, email or trip.
+        </p>
+      </section>
+
+      <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Gone Quiet, and Closed</h2>
         <p className="text-gray-600 mb-3">
-          <strong>Gone quiet</strong> lists requests where nothing has happened for 21 days. Nothing closes by itself. Tick several, choose the reason, and click <strong>Close as lost</strong>, or <strong>Not enquiries</strong>.
+          <strong>Gone quiet</strong> lists requests where nothing has happened for 21 days. Nothing closes by itself. Tick several, click <strong>Lost</strong> and choose the reason, or click <strong>Not an enquiry</strong>.
         </p>
         <p className="text-gray-600 mb-3">
           People <strong>still waiting for our answer</strong> are in their own list. Answer them, or close them with the true reason.
