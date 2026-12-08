@@ -3,6 +3,7 @@
 import SupplierSourcingSetting from '@/components/SupplierSourcingSetting'
 import SupplierSignInRequests from '@/components/SupplierSignInRequests'
 import { useRole } from '@/hooks/useRole'
+import Link from 'next/link'
 
 // Settings › Supplier network: where this agency books suppliers from (its
 // own list, the Autoura network, or both), and the suppliers waiting for the
@@ -13,6 +14,9 @@ export default function SupplierNetworkSettingsPage() {
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-5xl space-y-6">
       <SupplierSourcingSetting canEdit={isAdmin} />
+      <p className="text-sm text-gray-600">
+        Looking for a new supplier? <Link href="/suppliers?tab=network" className="text-primary-600 hover:underline">Search the network</Link>
+      </p>
       <section>
         <h2 className="text-base font-semibold text-gray-900">Supplier sign-in requests</h2>
         <p className="text-sm text-gray-600 mt-0.5 mb-3">

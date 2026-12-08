@@ -124,14 +124,10 @@ export default function GettingStartedPage() {
                 <td className="px-4 py-2.5">Tours &middot; Inventory &middot; Extras &middot; Website</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
-                <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Suppliers &amp; rates</td>
-                <td className="px-4 py-2.5">Suppliers &middot; Supplier network &middot; Rates overview &middot; Rates check, then the rate sheets in four foldable groups (Accommodation; Transport &amp; tickets; Guides &amp; services; Costs)</td>
+                <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Contacts</td>
+                <td className="px-4 py-2.5">Clients &middot; Partners &middot; Suppliers &middot; Team</td>
               </tr>
               <tr className="border-b border-gray-100">
-                <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Contacts</td>
-                <td className="px-4 py-2.5">Clients &middot; Partners &middot; Team</td>
-              </tr>
-              <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Finance</td>
                 <td className="px-4 py-2.5">Invoices &middot; Receivables &middot; Payments &middot; Receipts &middot; Supplier bills &middot; Payables &middot; Expenses &middot; Commissions &middot; Profit &amp; loss</td>
               </tr>
@@ -179,7 +175,7 @@ export default function GettingStartedPage() {
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-3 font-medium text-gray-900">Manager</td>
-                <td className="px-4 py-3 text-gray-600">All day-to-day operations plus Rates, all of Finance, Suppliers, Itineraries, Departures, Tours, Partners, the Team directory, Documents and the Finance and Copilot tabs of Reports; in Settings, the Team, Pricing &amp; suppliers and AI &amp; content pages not marked for admins</td>
+                <td className="px-4 py-3 text-gray-600">All day-to-day operations plus Rates, all of Finance, Suppliers, Itineraries, Departures, Tours, Partners, the Team directory, Documents and the Finance and Copilot tabs of Reports; in Settings, the Rates group, and the Team, Pricing &amp; suppliers and AI &amp; content pages not marked for admins</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-3 font-medium text-gray-900">Member</td>

@@ -1365,7 +1365,7 @@ export default function TransportationContent() {
                     ))}
                   </select>
                   <p className="mt-1 text-xs text-gray-400">
-                    Who drives this route. Only suppliers whose type behaves as a transport company are listed; add one under CRM → Suppliers. Several companies can price the same route: add each as its own route with its own company, then star the one to use by default.
+                    Who drives this route. Only suppliers whose type behaves as a transport company are listed; add one under Contacts → Suppliers. Several companies can price the same route: add each as its own route with its own company, then star the one to use by default.
                   </p>
                 </div>
 
