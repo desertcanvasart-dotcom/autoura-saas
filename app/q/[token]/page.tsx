@@ -28,6 +28,7 @@ import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import type { CustomerLook } from '@/lib/customer-page/look'
 import { loadTripTeam } from '@/lib/trip-page/team'
 import TripTeam from '@/components/customer-page/TripTeam'
+import ItineraryMap from '@/components/ItineraryMap'
 import TripDocuments from '@/components/customer-page/TripDocuments'
 import { listTripDocuments } from '@/lib/trip-page/documents'
 import ReportProblem from '@/components/customer-page/ReportProblem'
@@ -392,6 +393,12 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
               <p className={s.eyebrow}>Day by day</p>
               <h2 className={t.headTitle}>Your journey</h2>
             </div>
+            {data.map && (
+              <div style={{ marginBottom: 48 }}>
+                <ItineraryMap defaultExpanded forClient title="Your route" color={look.palette.primary}
+                  days={data.map.days} cities={data.map.cities} pins={data.map.pins} />
+              </div>
+            )}
             {storyDays.map((d, i) => {
               const st = dayStory(d, services, i === 0, i === storyDays.length - 1)
               return (

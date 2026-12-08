@@ -20,6 +20,8 @@
 // documents ("About 3h30 by road from Luxor"). Pure.
 
 import { citiesFarApart } from '@/lib/pricing/day-trip'
+import { DAY_TRIP_MINUTES } from '@/lib/itineraries/overnight-city'
+import { aboard } from './travel'
 import { roadTime, formatDriveTime, type RoadTimeRow, type RoadTimeSource } from './road-times'
 
 export interface DriveDay {
@@ -32,6 +34,8 @@ export interface DriveDay {
   /** flight / train / sleeping_train move the party by ticket, not by road. */
   transport_type?: string | null
   is_cruise_day?: boolean | null
+  day_type?: string | null
+  title?: string | null
   /** The day has a flight or train line booked (ticketLine): a flight day
    *  often says so only there (live ITN-S-2026-7981, "Fly to Cairo"). */
   ticket?: boolean
@@ -60,14 +64,10 @@ export interface DayDrive {
 /** More than five hours in the vehicle is a long day. */
 export const LONG_DRIVE_MINUTES = 300
 
-const ON_BOARD = /^on board\b/i
 const clean = (s: string | null | undefined) => String(s ?? '').trim()
 const TICKETS = new Set(['flight', 'train', 'sleeping_train'])
 
-/** A service line that moves the party by ticket: a flight, train or sleeper. */
-export function ticketLine(serviceType: string | null | undefined): boolean {
-  return /^(flights?|trains?|sleeping_train|sleeper(_train)?)$/i.test(clean(serviceType))
-}
+export { ticketLine } from './travel'
 
 /** Two names for one place, as far as a vehicle is concerned. */
 function samePlace(a: string, b: string): boolean {
@@ -83,7 +83,7 @@ export function dayDrives(days: readonly DriveDay[], yours: RoadTimeRow[] = []):
   for (const day of sorted) {
     const city = clean(day.city)
     const night = clean(day.overnight_city)
-    const onBoard = day.is_cruise_day === true || ON_BOARD.test(night)
+    const onBoard = aboard(day)
     const ticket = day.ticket === true || day.intercity === 'flight' || TICKETS.has(clean(day.transport_type).toLowerCase())
 
     if (woke && city && !onBoard && !ticket) {
@@ -142,13 +142,16 @@ export function longDriveMessage(d: DayDrive): string {
  * "About 2h45 each way by road from Cairo" on a day trip. Null for a rough
  * estimate: a guess is not put in front of a client. Null too for a long move
  * the day does not mark as by road: Aswan to Cairo with no transfer type is
- * far likelier an unrecorded flight than an eleven-hour drive.
+ * far likelier an unrecorded flight than an eleven-hour drive. And null for a
+ * "day trip" too far to be one: the night on file is wrong, not the traveller
+ * sitting seven hours each way.
  */
 export function documentDriveLine(d: DayDrive): string | null {
   if (d.estimate) return null
   if (d.kind === 'move' && d.long && !d.roadSaid) return null
   if (d.kind === 'day-trip') {
     const out = d.legs[0]
+    if (out.minutes > DAY_TRIP_MINUTES) return null
     return `About ${aboutDriveTime(out.minutes)} each way by road from ${d.from}`
   }
   return `About ${aboutDriveTime(d.minutes)} by road from ${d.from}`

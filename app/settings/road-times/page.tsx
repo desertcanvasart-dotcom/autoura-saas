@@ -62,15 +62,15 @@ export default function RoadTimesPage() {
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-5xl">
       {/* The Settings frame shows the title and description (lib/nav/config.ts). */}
       <p className="text-sm text-gray-600">
         The figures assume clear roads, so real drives are often longer. Put in your own drivers&apos; times where you know them: yours are always used.
       </p>
 
-      <div className="mt-4 flex items-center gap-3">
-        <label className="text-sm text-gray-700">From</label>
-        <select value={city} onChange={e => { setEditing(null); setCity(e.target.value) }} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <label htmlFor="road-from" className="text-sm font-medium text-gray-700">Driving from</label>
+        <select id="road-from" value={city} onChange={e => { setEditing(null); setCity(e.target.value) }} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm">
           {(data?.cities ?? [city]).map(c => <option key={c} value={c}>{c}</option>)}
         </select>
         {data && data.yours > 0 && <span className="text-xs text-gray-500">{data.yours} of your own figures kept</span>}
@@ -78,10 +78,10 @@ export default function RoadTimesPage() {
 
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
 
-      <div className="mt-4 overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      <div className="mt-4 overflow-x-auto rounded-lg border border-gray-200 bg-white">
+        <table className="w-full min-w-[34rem] text-sm">
           <thead className="bg-gray-50 text-left text-xs text-gray-600">
-            <tr><th className="px-4 py-2">To</th><th className="px-4 py-2 text-right">Distance</th><th className="px-4 py-2 text-right">Driving time</th><th className="px-4 py-2">From</th><th className="px-4 py-2" /></tr>
+            <tr><th className="px-4 py-2">To</th><th className="px-4 py-2 text-right">Distance</th><th className="px-4 py-2 text-right">Driving time</th><th className="px-4 py-2">Source</th><th className="px-4 py-2"><span className="sr-only">Change</span></th></tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {!data && <tr><td colSpan={5} className="px-4 py-6 text-center text-gray-500"><Loader2 className="inline h-4 w-4 animate-spin" /></td></tr>}

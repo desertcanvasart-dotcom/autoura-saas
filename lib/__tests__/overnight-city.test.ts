@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { resolveOvernightCities, type OvernightDay } from '@/lib/itineraries/overnight-city'
 import { overnightCitiesFor } from '@/lib/itineraries/grid-overnight'
+import { aboard, dayTickets, ticketRoute } from '@/lib/maps/travel'
+import { dayDrives, documentDriveLine } from '@/lib/maps/day-drives'
 import type { GridDay } from '@/app/pricing-grid/types'
 
 // ============================================================================
@@ -60,6 +62,67 @@ describe('resolveOvernightCities', () => {
 
   it('blank values are not cities', () => {
     expect(resolveOvernightCities([day('  ', { propertyCity: ' ' }), day('Cairo', { propertyCity: '' })])).toEqual([null, 'Cairo'])
+  })
+})
+
+// A trip with no hotels picked: every night used to stay in Cairo, all the way
+// up the Nile, and the editor warned of 26 hours by road.
+describe('with no hotel or ship picked', () => {
+  const fly = (name: string) => dayTickets([{ service_type: 'flight', service_name: name }])
+
+  it('flights, a cruise and a night in Abu Simbel move the nights', () => {
+    expect(resolveOvernightCities([
+      day('Cairo'), day('Cairo'),
+      day('Luxor', { title: 'Flight to Luxor - Nile Cruise Embarkation', tickets: fly('Cairo to Luxor') }),
+      day('Luxor'),
+      day('Aswan', { cruise: true }),
+      day('Aswan'),
+      day('Abu Simbel', { title: 'Disembarkation - Road to Abu Simbel' }),
+      day('Aswan', { title: 'Road to Aswan - Flight to Cairo', tickets: fly('Aswan to Cairo') }),
+      day('Cairo', { overnight: false }),
+    ])).toEqual(['Cairo', 'Cairo', 'Luxor', 'Luxor', 'Aswan', 'Aswan', 'Abu Simbel', 'Cairo', null])
+  })
+
+  it('towns that follow each other up the river are moves', () => {
+    expect(resolveOvernightCities([day('Luxor'), day('Edfu'), day('Aswan'), day('Aswan')])).toEqual(['Luxor', 'Edfu', 'Aswan', 'Aswan'])
+  })
+
+  it('a real day trip still comes back', () => {
+    expect(resolveOvernightCities([day('Cairo'), day('Alexandria'), day('Cairo')])).toEqual(['Cairo', 'Cairo', 'Cairo'])
+    expect(resolveOvernightCities([day('Aswan'), day('Abu Simbel'), day('Aswan')])).toEqual(['Aswan', 'Aswan', 'Aswan'])
+    // The next day flies from the stay.
+    expect(resolveOvernightCities([day('Cairo'), day('Alexandria'), day('Luxor', { tickets: fly('Cairo to Luxor') })])).toEqual(['Cairo', 'Cairo', 'Luxor'])
+    // There and back by air, whichever ticket is listed first.
+    expect(resolveOvernightCities([day('Cairo'), day('Luxor', { tickets: [...fly('Luxor to Cairo'), ...fly('Cairo to Luxor')] })])).toEqual(['Cairo', 'Cairo'])
+  })
+
+  it('a far city is a move even with no ticket, unless the day says it returns', () => {
+    expect(resolveOvernightCities([day('Cairo'), day('Luxor')])).toEqual(['Cairo', 'Luxor'])
+    expect(resolveOvernightCities([day('Cairo'), day('Luxor', { description: 'Return to Cairo in the evening.' })])).toEqual(['Cairo', 'Cairo'])
+  })
+
+  it('a road day filed under the city it leaves sleeps where the next day is', () => {
+    expect(resolveOvernightCities([day('Aswan'), day('Aswan', { intercity: 'road' }), day('Luxor')])).toEqual(['Aswan', 'Luxor', 'Luxor'])
+  })
+
+  it('reads a ticket’s route from its name', () => {
+    expect(ticketRoute('EgyptAir Cairo→Luxor (economy)')).toEqual({ from: 'Cairo', to: 'Luxor' })
+    expect(ticketRoute('Aswan to Cairo')).toEqual({ from: 'Aswan', to: 'Cairo' })
+    expect(ticketRoute('Abu Simbel → Cairo')).toEqual({ from: 'Abu Simbel', to: 'Cairo' })
+    expect(ticketRoute('Domestic flight')).toEqual({ from: null, to: null })
+  })
+
+  it('a title names a cruise day, but not a day that boards or leaves the ship', () => {
+    expect(aboard({ city: 'Edfu', title: 'Sailing to Edfu & Kom Ombo - Cruise' })).toBe(true)
+    expect(aboard({ city: 'Luxor', title: 'Drive to Luxor & embark your Nile cruise' })).toBe(false)
+    expect(aboard({ city: 'Aswan', title: 'Felucca sailing' })).toBe(false)
+    expect(aboard({ city: 'Cairo', title: 'Dinner cruise' })).toBe(false)
+  })
+
+  it('a customer never reads a "day trip" of seven hours each way', () => {
+    const [drive] = dayDrives([{ day_number: 1, city: 'Cairo', overnight_city: 'Cairo' }, { day_number: 2, city: 'Luxor', overnight_city: 'Cairo' }])
+    expect(drive.kind).toBe('day-trip')
+    expect(documentDriveLine(drive)).toBeNull()
   })
 })
 
