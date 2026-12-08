@@ -4,11 +4,12 @@
 // The grid has one city per day — where the day is SPENT. The save used to
 // store it as the night's city too, so a day trip to Alexandria from a Cairo
 // hotel said "Overnight in Alexandria". The night is where its bed is: the
-// accommodation picked that day (its city in Rates) or the cruise (on board),
-// resolved by the shared rule (overnight-city.ts).
+// accommodation picked that day (its city in Rates) or the cruise (on board);
+// with neither picked, the day's flights, type and distance say. Resolved by the shared rule (overnight-city.ts).
 
 import { resolveComponents } from '@/app/pricing-grid/lib/grid-completeness'
 import type { GridDay } from '@/app/pricing-grid/types'
+import { dayTickets, type Ticket } from '@/lib/maps/travel'
 import { resolveOvernightCities } from './overnight-city'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -19,6 +20,12 @@ function bookedRateId(day: GridDay, slotId: 'accommodation' | 'cruise'): string 
   const id = day.slots?.find(s => s.slotId === slotId)?.selectedItems?.[0]?.rateId
     ?? (slotId === 'accommodation' ? day.ownHotel?.rateId : null)
   return typeof id === 'string' && UUID_RE.test(id) ? id : null
+}
+
+/** The flights picked on a grid day, with the route each one's name gives. */
+export function gridTickets(day: GridDay): Ticket[] {
+  const picked = day.slots?.find(s => s.slotId === 'flights')?.selectedItems ?? []
+  return dayTickets(picked.map(p => ({ service_type: 'flight', service_name: p.name })))
 }
 
 export interface StayLookup {
@@ -43,6 +50,10 @@ export function overnightCitiesFor(days: readonly GridDay[], stays: StayLookup):
       intercity: parts.intercity,
       propertyCity: hotel ? stays.hotelCity.get(hotel) ?? null : null,
       cruiseShip: cruise ? stays.cruiseShip.get(cruise) ?? null : null,
+      cruise: day.dayType === 'cruise' || !!cruise,
+      tickets: gridTickets(day),
+      title: day.title,
+      description: day.description,
     }
   }))
   return new Map(ordered.map((day, i) => [day.dayNumber, cities[i]]))

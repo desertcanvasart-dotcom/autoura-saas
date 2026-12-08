@@ -25,7 +25,9 @@ import ReportProblem from '@/components/customer-page/ReportProblem'
 import { loadTripTeam } from '@/lib/trip-page/team'
 import TripChat from './TripChat'
 import ItineraryMap from '@/components/ItineraryMap'
-import type { MapCity } from '@/lib/maps/route'
+import type { MapCity, MapDay, MapPin } from '@/lib/maps/route'
+import { dayTickets } from '@/lib/maps/travel'
+import { loadTripPins } from '@/lib/maps/trip-pins'
 import { dayDrives, documentDriveLine, ticketLine, type DriveDay } from '@/lib/maps/day-drives'
 import type { RoadTimeRow } from '@/lib/maps/road-times'
 
@@ -69,7 +71,7 @@ interface Operator {
   operatingCountry: string | null
 }
 
-async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary: ClientItinerary; operator: Operator; team: ClientTeamMember[]; events: ClientTripEvent[]; messages: ClientTripMessage[]; mapCities: MapCity[] } | null> {
+async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary: ClientItinerary; operator: Operator; team: ClientTeamMember[]; events: ClientTripEvent[]; messages: ClientTripMessage[]; mapCities: MapCity[]; mapDays: MapDay[]; mapPins: MapPin[] } | null> {
   if (!isValidShareToken(token)) return null
   const supabase = admin()
 
@@ -179,8 +181,8 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
   // Explicit columns: these rows carry costs, which never reach this page.
   const dayIds = (days ?? []).map(d => d.id)
   const { data: ticketRows } = dayIds.length
-    ? await supabase.from('itinerary_services').select('itinerary_day_id, service_type').in('itinerary_day_id', dayIds)
-    : { data: [] as Array<{ itinerary_day_id: string; service_type: string }> }
+    ? await supabase.from('itinerary_services').select('itinerary_day_id, service_type, service_name').in('itinerary_day_id', dayIds)
+    : { data: [] as Array<{ itinerary_day_id: string; service_type: string; service_name: string }> }
   const ticketDays = new Set((ticketRows ?? []).filter(r => ticketLine(r.service_type)).map(r => r.itinerary_day_id))
   const roadLines = new Map<number, string>()
   const driveDays = (days ?? []).map(d => ({ ...d, ticket: ticketDays.has(d.id) })) as DriveDay[]
@@ -210,6 +212,13 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
       }))
     ),
     mapCities: (cityRows ?? []) as MapCity[],
+    // Only what the map draws from: no costs, suppliers or notes.
+    mapDays: (days ?? []).map((d): MapDay => ({
+      day_number: d.day_number, title: d.title, city: d.city, overnight_city: d.overnight_city,
+      is_cruise_day: d.is_cruise_day, day_type: d.day_type, intercity: d.intercity, transport_type: d.transport_type,
+      tickets: dayTickets((ticketRows ?? []).filter(r => r.itinerary_day_id === d.id)),
+    })),
+    mapPins: await loadTripPins(supabase as never, share.tenant_id, share.itinerary_id).catch(() => []),
     messages: toClientTripMessages((messageRows ?? []) as Array<Record<string, unknown>>),
     events: tripTeam.events,
     team: tripTeam.team,
@@ -264,7 +273,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   const data = await loadShare(token)
   if (!data) notFound()
 
-  const { look, itinerary: it, operator: op, team, events, messages, mapCities } = data
+  const { look, itinerary: it, operator: op, team, events, messages, mapCities, mapDays, mapPins } = data
   const EVENT_LABEL: Record<ClientTripEvent['kind'], string> = {
     departed: 'Departed', en_route: 'En route', arrived: 'Arrived',
     picked_up: 'Picked up', dropped_off: 'Dropped off',
@@ -331,10 +340,12 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         <div className="mb-6">
           <ItineraryMap
             defaultExpanded
+            forClient
             title="Your route"
             color={op.brandHex}
             cities={mapCities}
-            days={it.days.map(d => ({ day_number: d.dayNumber, city: d.city, overnight_city: d.overnightCity, is_cruise_day: d.isCruiseDay }))}
+            days={mapDays}
+            pins={mapPins}
             taps={events.filter(e => e.lat !== null && e.lng !== null).map(e => ({
               lat: e.lat as number, lng: e.lng as number,
               label: `${e.teamMemberName || 'Your team'} — ${EVENT_LABEL[e.kind]} · ${fmtTime(e.occurredAt)}`,

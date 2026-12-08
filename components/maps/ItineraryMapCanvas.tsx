@@ -8,39 +8,43 @@
 
 import 'leaflet/dist/leaflet.css'
 import { MapContainer, TileLayer, Polyline, CircleMarker, Tooltip, Popup } from 'react-leaflet'
-import type { RouteStop, RouteSegment } from '@/lib/maps/route'
+import type { MapPin, RouteLeg, RouteStop } from '@/lib/maps/route'
 import { daysLabel } from '@/lib/maps/route'
 import { TILE_REFERRER_POLICY, type TileSource } from '@/lib/maps/tiles'
+import { CRUISE_COLOR, HOTEL_COLOR, SITE_COLOR, TAP_COLOR, travelStyles } from './travel-styles'
 
 export interface MapTap { lat: number; lng: number; label: string }
 
-const CRUISE_COLOR = '#3B82F6'
-const TAP_COLOR = '#D97706'
-
-export default function ItineraryMapCanvas({ stops, segments, taps, tiles, height, color }: {
-  stops: RouteStop[]; segments: RouteSegment[]; taps: MapTap[]; tiles: TileSource; height: number; color: string
+export default function ItineraryMapCanvas({ stops, legs, pins, taps, tiles, height, color }: {
+  stops: RouteStop[]; legs: RouteLeg[]; pins: MapPin[]; taps: MapTap[]; tiles: TileSource; height: number; color: string
 }) {
-  const points: [number, number][] = [
-    ...stops.map(s => [s.at.lat, s.at.lng] as [number, number]),
-    ...taps.map(t => [t.lat, t.lng] as [number, number]),
-  ]
+  const points: [number, number][] = [...stops.map(s => s.at), ...pins, ...taps].map(p => [p.lat, p.lng])
   const one = points.length === 1
+  const styles = travelStyles(color)
   return (
     <div style={{ height }} className="relative z-0">
       <MapContainer
-        {...(one ? { center: points[0], zoom: 10 } : { bounds: points, boundsOptions: { padding: [30, 30] } })}
+        // Bounds are read once, when the map is made: pins arrive after the route.
+        key={points.length}
+        {...(one ? { center: points[0], zoom: 10 } : { bounds: points, boundsOptions: { padding: [30, 30], maxZoom: 13 } })}
         style={{ height: '100%', width: '100%' }}
         scrollWheelZoom={false}
       >
         <TileLayer url={tiles.url} attribution={tiles.attribution} referrerPolicy={TILE_REFERRER_POLICY} />
-        {segments.map((seg, i) => (
-          <Polyline key={i} positions={seg.points}
-            pathOptions={{ color: seg.cruise ? CRUISE_COLOR : color, weight: 3, opacity: 0.75, dashArray: seg.cruise ? '8 6' : undefined }} />
+        {legs.map((leg, i) => (
+          <Polyline key={i} positions={[[leg.from.lat, leg.from.lng], [leg.to.lat, leg.to.lng]]}
+            pathOptions={{ color: styles[leg.mode].color, weight: 3, opacity: 0.8, dashArray: styles[leg.mode].dash }} />
         ))}
-        {stops.map((s, i) => (
-          <CircleMarker key={`${s.place}-${i}`} center={[s.at.lat, s.at.lng]} radius={7}
+        {stops.map(s => (
+          <CircleMarker key={s.place} center={[s.at.lat, s.at.lng]} radius={8}
             pathOptions={{ color: '#fff', weight: 2, fillColor: s.cruise ? CRUISE_COLOR : color, fillOpacity: 1 }}>
-            <Tooltip direction="top" offset={[0, -6]}>{daysLabel(s.days)}: {s.place}</Tooltip>
+            <Tooltip direction="top" offset={[0, -6]}>{s.place}: {daysLabel(s.days)}</Tooltip>
+          </CircleMarker>
+        ))}
+        {pins.map((p, i) => (
+          <CircleMarker key={`pin-${i}`} center={[p.lat, p.lng]} radius={p.kind === 'hotel' ? 6 : 4.5}
+            pathOptions={{ color: '#fff', weight: 1.5, fillColor: p.kind === 'hotel' ? HOTEL_COLOR : SITE_COLOR, fillOpacity: 1 }}>
+            <Tooltip direction="top" offset={[0, -4]}>{p.name}: {daysLabel(p.days)}</Tooltip>
           </CircleMarker>
         ))}
         {taps.map((t, i) => (
