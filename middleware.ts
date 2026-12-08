@@ -98,6 +98,7 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   // rule above caught them first. The longest matching route wins (below).
   '/settings/email-signatures': ['admin', 'manager', 'member'],
   '/settings/seasons': ['admin', 'manager'],
+  '/settings/sales': ['admin', 'manager'],
   // Your own profile, password and notifications, and your own Gmail
   // (connected per person): everyone with a login. The Inbox sends members
   // here to connect Gmail; they were turned away. Office addresses and

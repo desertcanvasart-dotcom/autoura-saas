@@ -98,7 +98,7 @@ export async function GET(request: NextRequest) {
     // Previous equal-length window, for the growth comparison.
     const previousStartDate = new Date(startDate.getTime() - (now.getTime() - startDate.getTime()))
 
-    const ITINERARY_COLS = 'id, itinerary_code, status, total_cost, currency, start_date, destinations, created_at'
+    const ITINERARY_COLS = 'id, itinerary_code, status, total_cost, sale, currency, start_date, destinations, created_at'
 
     // Every read is paged: past 1,000 rows ("Last Year" for a busy agency)
     // PostgREST cut them short and revenue, bookings and growth read low.

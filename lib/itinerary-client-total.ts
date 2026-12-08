@@ -48,13 +48,25 @@ export function itineraryClientTotal(services: PricedService[], marginPercent: u
   return Math.round(total * 100) / 100
 }
 
-/** What the header, invoice and client email show: the services' total when positive, else the stored total_cost. */
+/**
+ * A trip's total with its sale off it. itineraries.sale (migration 518) is the
+ * sale on the trip's quote: until it is accepted or booked, it ends with the sale.
+ */
+export function totalAfterSale(total: number, sale: unknown, today = new Date().toISOString().slice(0, 10)): number {
+  const { discount, until } = (sale && typeof sale === 'object' ? sale : {}) as { discount?: unknown; until?: unknown }
+  const off = Number(discount) || 0
+  if (!(off > 0) || off >= total || (typeof until === 'string' && until < today)) return total
+  return Math.round((total - off) * 100) / 100
+}
+
+/** What the header, invoice and client email show: the services' total when positive, else the stored total_cost, with the trip's sale off it. */
 export function effectiveItineraryTotal(
-  itinerary: { total_cost: number | string | null; margin_percent: unknown },
+  // `sale` is asked for, not optional: a query that leaves it out would bill the full price.
+  itinerary: { total_cost: number | string | null; margin_percent: unknown; sale: unknown },
   services: PricedService[]
 ): number {
   const computed = itineraryClientTotal(services, itinerary.margin_percent)
-  return computed > 0 ? computed : Number(itinerary.total_cost) || 0
+  return totalAfterSale(computed > 0 ? computed : Number(itinerary.total_cost) || 0, itinerary.sale)
 }
 
 /**

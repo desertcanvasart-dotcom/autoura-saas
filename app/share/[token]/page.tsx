@@ -156,7 +156,7 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
   // WhatsApp sends quote. itineraries.total_cost is a cache that can be 0 or
   // stale, so a traveller could see two different prices.
   const tripTotal = lines.ok
-    ? effectiveItineraryTotal(itinerary as { total_cost: number | string | null; margin_percent: unknown }, lines.services)
+    ? effectiveItineraryTotal(itinerary as { total_cost: number | string | null; margin_percent: unknown; sale: unknown }, lines.services)
     : (itinerary as { total_cost?: unknown }).total_cost
   // Plus the confirmed extras on the trip's booking (bookings.extras_total).
   const { data: bookings } = await supabase

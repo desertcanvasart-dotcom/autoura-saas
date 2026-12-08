@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { b2cPriceInputsChanged, priceB2cQuote, repriceFamilyQuote } from '@/lib/quotes/b2c-quote-price'
 import { quoteChildren, quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
+import { priceWithSale, quoteSaleEnded, readQuoteSale, utcToday, withoutSale } from '@/lib/promotions/sale'
+import { showToast } from '@/app/contexts/ToastContext'
 import { MARGIN_MAX } from '@/lib/pricing-guards'
 import { VocabSelect } from '@/components/vocabulary'
 import {
@@ -23,6 +25,7 @@ interface B2CQuote {
   selling_price: number
   price_per_person: number
   child_prices: unknown
+  sale: unknown
   season_premium: number | null
   status: string
   valid_until: string | null
@@ -69,6 +72,8 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
   const [seasonPercent, setSeasonPercent] = useState(0)
   const [seasonName, setSeasonName] = useState<string | null>(null)
   const [seasonPremium, setSeasonPremium] = useState(0)
+  // The quote's sale on the new price; the server checks the sale is still on.
+  const [saleOff, setSaleOff] = useState(0)
 
   useEffect(() => {
     fetchQuote()
@@ -81,19 +86,27 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
       setPricePerPerson(Number(quote.price_per_person))
       setChildPrices(quote.child_prices)
       setSeasonPremium(Number(quote.season_premium ?? 0))
+      setSaleOff(readQuoteSale(quote.sale)?.discount ?? 0)
       return
     }
     // The server's own calculation (lib/quotes/b2c-quote-price): the preview
     // shows the price that is saved, in the currency's units.
     const input = { totalCost, marginPercent, travelers: numTravelers, currency, seasonPercent }
-    const children = quote ? quoteChildren(quote) : []
-    const family = quote && children.length
-      ? repriceFamilyQuote({ selling_price: quote.selling_price, price_per_person: quote.price_per_person, children }, input)
+    const sale = quote && !quoteSaleEnded(quote, utcToday()) ? readQuoteSale(quote.sale) : null
+    const regular = quote && withoutSale(quote)
+    const children = regular ? quoteChildren(regular) : []
+    const family = regular && children.length
+      ? repriceFamilyQuote({ selling_price: regular.selling_price, price_per_person: regular.price_per_person, children }, input)
       : null
     const price = family ?? priceB2cQuote(input)
-    setChildPrices(family?.child_prices ?? null)
-    setSellingPrice(price.selling_price)
-    setPricePerPerson(price.price_per_person)
+    const off = sale && priceWithSale({
+      ...price, child_prices: family?.child_prices ?? null, num_travelers: numTravelers, currency, total_cost: totalCost, season_percent: seasonPercent,
+    }, { ...sale, currency: quote?.currency ?? null })
+    const onSale = off && 'price' in off ? off : null
+    setSaleOff(onSale?.discount ?? 0)
+    setChildPrices(onSale ? onSale.price.child_prices : family?.child_prices ?? null)
+    setSellingPrice(onSale?.price.selling_price ?? price.selling_price)
+    setPricePerPerson(onSale?.price.price_per_person ?? price.price_per_person)
     setSeasonPremium(price.season_premium)
   }, [quote, totalCost, marginPercent, numTravelers, currency, seasonPercent])
 
@@ -170,6 +183,9 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
       if (!response.ok) {
         throw new Error(data.error || 'Failed to update quote')
       }
+
+      // A sale that no longer applies to the new price.
+      for (const w of (data.warnings ?? []) as string[]) showToast('warning', w)
 
       // Redirect to detail page
       router.push(`/quotes/b2c/${quote.id}`)
@@ -365,6 +381,11 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
                   <div className="col-span-2 text-xs text-amber-800">
                     Includes a seasonal premium{seasonName ? ` (${seasonName})` : ''} of {seasonPercent}%:{' '}
                     {currency} {seasonPremium.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                )}
+                {saleOff > 0 && (
+                  <div className="col-span-2 text-xs text-green-800">
+                    Sale “{readQuoteSale(quote.sale)?.name}”: {money(saleOff)} is already taken off.
                   </div>
                 )}
               </div>
