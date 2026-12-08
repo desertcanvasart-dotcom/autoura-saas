@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     // browser-supplied total could put any figure in front of a client.
     const { data: itinerary } = await auth.supabase!
       .from('itineraries')
-      .select('id, itinerary_code, trip_name, client_name, currency, total_cost, margin_percent')
+      .select('id, itinerary_code, trip_name, client_name, currency, total_cost, margin_percent, sale')
       .eq('id', itineraryId)
       .eq('tenant_id', auth.tenant_id!)
       .maybeSingle()

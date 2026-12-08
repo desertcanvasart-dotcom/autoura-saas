@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
     const { data: itineraries, error: itinError } = await fetchAllPages<PnlItinerary>((from, to) => {
       let q = supabase
         .from('itineraries')
-        .select('id, tenant_id, itinerary_code, trip_name, client_name, start_date, end_date, status, currency, total_cost')
+        .select('id, tenant_id, itinerary_code, trip_name, client_name, start_date, end_date, status, currency, total_cost, sale')
         .order('start_date', { ascending: false })
         .order('id', { ascending: true })
       if (itineraryId) q = q.eq('id', itineraryId)

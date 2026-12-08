@@ -76,6 +76,7 @@ export async function GET(
         total_paid,
         currency,
         margin_percent,
+        sale,
         payment_status,
         status
       `)
