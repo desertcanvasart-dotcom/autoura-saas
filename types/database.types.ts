@@ -6795,6 +6795,9 @@ export interface Database {
       }
       itineraries: {
         Row: {
+          airport_dropoff: boolean | null
+          airport_pickup: boolean | null
+          request_checklist: Json | null
           own_hotels: Json | null
           child_ages: Json | null
           child_rules: Json | null
@@ -6872,6 +6875,9 @@ export interface Database {
           markup_rules: Json | null
         }
         Insert: {
+          airport_dropoff?: boolean | null
+          airport_pickup?: boolean | null
+          request_checklist?: Json | null
           own_hotels?: Json | null
           child_ages?: Json | null
           child_rules?: Json | null
@@ -6949,6 +6955,9 @@ export interface Database {
           markup_rules?: Json | null
         }
         Update: {
+          airport_dropoff?: boolean | null
+          airport_pickup?: boolean | null
+          request_checklist?: Json | null
           own_hotels?: Json | null
           child_ages?: Json | null
           child_rules?: Json | null

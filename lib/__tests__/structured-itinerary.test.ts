@@ -50,7 +50,7 @@ describe('the structured format', () => {
   })
 
   it('reads the header', () => {
-    expect(readStructuredHeader(TEXT)).toEqual({ packageType: 'full-package', tier: 'luxury', pax: 2, startDate: '2026-11-01' })
+    expect(readStructuredHeader(TEXT)).toEqual({ packageType: 'land-package', airportPickup: true, airportDropoff: true, tier: 'luxury', pax: 2, startDate: '2026-11-01' })
   })
 
   it('matches every line to a rate, by name, without guessing', () => {

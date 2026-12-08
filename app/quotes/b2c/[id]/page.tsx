@@ -15,6 +15,7 @@ import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import ConvertToBookingButton from '@/components/quotes/ConvertToBookingButton'
 import { postQuoteSend } from '@/lib/quotes/send-quote-client'
+import { openItems, savedChecklist } from '@/lib/requests/checklist'
 import SendQuoteDialog from '@/components/quotes/SendQuoteDialog'
 import QuotePairCard from '@/components/quotes/QuotePairCard'
 import type { QuotePair } from '@/lib/quotes/quote-pair'
@@ -75,6 +76,8 @@ interface B2CQuote {
     total_days: number | null
     num_adults: number | null
     num_children: number | null
+    /** What the customer asked for, as it stood at the last save. */
+    request_checklist?: unknown
   } | null
 }
 
@@ -131,7 +134,8 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
             end_date,
             total_days,
             num_adults,
-            num_children
+            num_children,
+            request_checklist
           )
         `)
         .eq('id', params.id)
@@ -184,7 +188,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
   }
 
   /** Opens the Send dialog: the person chooses the web page, the PDF or both. */
-  const handleSendQuote = (method: SendChannel = 'email') => {
+  const handleSendQuote = async (method: SendChannel = 'email') => {
     if (!quote) return
     if (method === 'email' && !quote.clients?.email) {
       showToast('error', 'Cannot send quote: No client email address found')
@@ -194,8 +198,15 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
       showToast('error', 'Cannot send quote: No client phone number found')
       return
     }
+    if (notInQuote.length > 0 && !(await dialog.confirm({
+      title: 'Not in the quote',
+      message: `The customer asked for this, and it is not in the quote: ${notInQuote.map(i => i.label).join('; ')}. Send it anyway?`,
+      confirmText: 'Send anyway',
+    }))) return
     setSendChannel(method)
   }
+
+  const notInQuote = openItems(savedChecklist(quote?.itineraries?.request_checklist))
 
   const doSend = async (method: SendChannel, parts: SendParts, bothPrices: boolean) => {
     if (!quote) return
@@ -407,6 +418,17 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
         <div className="grid grid-cols-3 gap-6">
           {/* Left Column - Main Info */}
           <div className="col-span-2 space-y-6">
+            {notInQuote.length > 0 && (
+              <div role="status" className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900">
+                <p className="font-semibold">The customer asked for this, and it is not in the quote</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {notInQuote.map((i, n) => <li key={n}>{i.label}{i.why ? ` (${i.why})` : ''}</li>)}
+                </ul>
+                {quote.itineraries && (
+                  <Link href={`/pricing-grid?itinerary=${quote.itineraries.id}`} className="inline-block mt-2 font-medium underline">Open it in the Quote Builder</Link>
+                )}
+              </div>
+            )}
             {/* Client Information */}
             {quote.clients && (
               <div className="bg-white rounded-xl border border-gray-200 p-6">

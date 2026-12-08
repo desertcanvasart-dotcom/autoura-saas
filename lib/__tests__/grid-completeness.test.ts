@@ -271,9 +271,9 @@ describe('gridCompleteness — package-aware requirements (ported from travel-op
     expect(r.issues.map(i => i.code)).not.toContain('missing-airport_services')
   })
 
-  it('land-package: hotels required, airport pickup not', () => {
+  it('land-package, airport unticked: hotels required, airport pickup not', () => {
     const d = day(1, [emptySlot('accommodation'), emptySlot('airport_services')], { dayType: 'arrival' })
-    const r = gridCompleteness([d], cfg({ packageType: 'land-package' }))
+    const r = gridCompleteness([d], cfg({ packageType: 'land-package', airportPickup: false, airportDropoff: false }))
     expect(r.issues.map(i => i.code)).toContain('missing-sleep')
     expect(r.issues.map(i => i.code)).not.toContain('missing-airport_services')
   })
@@ -289,7 +289,7 @@ describe('gridCompleteness — package-aware requirements (ported from travel-op
     expect(r.issues.map(i => i.code)).toContain('missing-airport_services')
   })
 
-  it('no packageType (older saved configs) behaves exactly like full-package', () => {
+  it('no packageType (older saved configs) behaves like Land Package with the airport', () => {
     const d = day(1, [emptySlot('accommodation')], { dayType: 'arrival' })
     const bare = gridCompleteness([d], cfg())
     const full = gridCompleteness([d], cfg({ packageType: 'full-package' }))

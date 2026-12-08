@@ -1,5 +1,6 @@
 import type { PricingBasis } from '@/lib/pricing/pricing-basis'
 import type { PackageType } from '@/lib/package-types'
+import type { RequestItem } from '@/lib/requests/checklist'
 import type { MarkupByType } from '@/lib/pricing/markup'
 import type { ChildAge, ChildRules } from '@/lib/pricing/child-price'
 
@@ -26,13 +27,16 @@ export interface GridConfig {
   tier: Tier
   clientType: ClientType
   /** What the customer is buying — decides which day components the grid
-   *  requires. The grid was a full-package engine in disguise: it demanded
-   *  accommodation on every overnight and airport services on every arrival
-   *  whatever the product was, and stamped every saved itinerary
-   *  'land-package' regardless (see lib/package-types.ts). Older saved
-   *  configs lack the field; consumers default it to 'full-package', which
-   *  is the behaviour the gate always had. */
+   *  requires (lib/package-types.ts). Unset on older configs = Land Package. */
   packageType?: PackageType
+  /** The trip starts at / ends at the airport, on any package. Unset = as
+   *  the package usually does (lib/package-types: airportChoice). */
+  airportPickup?: boolean | null
+  airportDropoff?: boolean | null
+  /** The customer's request, as it came in, and what it asks for
+   *  (lib/requests/checklist). Kept with the trip. */
+  requestText?: string | null
+  requestItems?: RequestItem[]
   withGuide: boolean
   /** Spot (default): the per-day guide slots as picked. Throughout (B-item
    *  3): ONE guide travels the whole trip — his bed from each night's

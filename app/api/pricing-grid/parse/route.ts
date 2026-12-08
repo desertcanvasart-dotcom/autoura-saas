@@ -3,13 +3,16 @@ import { operatingCountryOf, regionTravelPhrase, isEgypt } from '@/lib/tenant-re
 // ============================================
 // POST /api/pricing-grid/parse
 // AI-powered text-to-grid parser
-// Two-stage: structured parse → generative fallback
+// The request is read first, on its own (lib/ai/request-reading), then
+// priced: structured parse → generative fallback
 // ============================================
 
 import { NextRequest, NextResponse } from 'next/server'
 import { loadVocabularyForTenant } from '@/lib/vocabulary-server'
 import { labelFor } from '@/lib/vocabulary'
-import { PACKAGE_TYPE_CONFIGS } from '@/lib/package-types'
+import { airportChoice, packageSold } from '@/lib/package-types'
+import { airportRoute } from '@/lib/rates/airport-route'
+import { airportAsked, READING_PROMPT, readingForPrompt, toReading } from '@/lib/ai/request-reading'
 import { packageRules } from '@/lib/ai/package-prompt-rules'
 import { gridHotelRate } from '@/lib/rates/grid-hotel-rate'
 import { hotelsMentioned, namedHotelFor } from '@/lib/pricing/hotel-mentions'
@@ -144,6 +147,10 @@ async function fetchAllRates(tenantId: string) {
   }
 }
 
+/** The two airport cards that are not transfers (lib/rates/airport-route). */
+const routeMark = (r: { service_type?: string | null; route_name?: string | null; origin_city?: string | null; destination_city?: string | null }) =>
+  airportRoute(r)?.kind === 'full_day' ? ' (FULL DAY + AIRPORT)' : isLayoverRoute(r) ? ' (LAYOVER TOUR)' : ''
+
 // ============================================
 // Build rate catalog string for AI prompt
 // ============================================
@@ -161,7 +168,7 @@ function buildRateCatalog(rates: Record<string, any[]>, tier: string, startDate:
   if (rates.transportation.length > 0) {
     catalog += '\n## TRANSPORT (group cost)\n'
     for (const r of rates.transportation) {
-      catalog += `ID: ${r.id} | ${r.service_type}${isLayoverRoute(r) ? ' (LAYOVER TOUR)' : ''} | ${r.route_name ? r.route_name + ' | ' : ''}${r.vehicle_type || ''} | ${r.origin_city || r.city}${r.destination_city ? ' → ' + r.destination_city : ''} | ${r.capacity_min || '?'}-${r.capacity_max || '?'} pax | €${r.base_rate_eur || 0}\n`
+      catalog += `ID: ${r.id} | ${r.service_type}${routeMark(r)} | ${r.route_name ? r.route_name + ' | ' : ''}${r.vehicle_type || ''} | ${r.origin_city || r.city}${r.destination_city ? ' → ' + r.destination_city : ''} | ${r.capacity_min || '?'}-${r.capacity_max || '?'} pax | €${r.base_rate_eur || 0}\n`
     }
   }
 
@@ -303,12 +310,12 @@ function buildRateMap(rates: Record<string, any[]>, startDate: string | null): M
 // text for a platform fault. Now a service failure THROWS (the caller answers
 // with aiServiceFailure, which names it), and only a reply that is not usable
 // JSON comes back as null.
-async function askForJson(system: string, userContent: string): Promise<unknown> {
+async function askForJson(system: string, userContent: string, effort: 'low' | 'medium' = 'medium'): Promise<unknown> {
   const response = await createMessageWithRetry({
     model: CLAUDE_MODEL,
     max_tokens: 16000,
     // Matching lines to rate ids needs some reasoning, not deep thought.
-    output_config: { effort: 'medium' },
+    output_config: { effort },
     system,
     messages: [{ role: 'user', content: userContent }],
   })
@@ -353,11 +360,6 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { text, tier = 'standard', pax = 2, mode = 'full', package_type } = body
     const startDate = typeof body.start_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.start_date) ? body.start_date : null
-    // What the customer is buying. Decides what the AI is TOLD to include and
-    // what the scrub allows — until this existed the parser built every trip
-    // full-package shaped, and the save stamped them all 'land-package'.
-    const pkg = PACKAGE_TYPE_CONFIGS.find(c => c.slug === package_type) ??
-      PACKAGE_TYPE_CONFIGS.find(c => c.slug === 'full-package')!
 
     if (!text || typeof text !== 'string' || text.trim().length < 10) {
       return NextResponse.json({ success: false, error: 'Text input is required (min 10 chars)' }, { status: 400 })
@@ -387,12 +389,29 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    // 2. Stage 1: AI structured parse
+    // 2. What the customer asked for, read without rates or package. A reply
+    // that cannot be used leaves no list, and the operator is told so; the
+    // pricing goes on as before.
+    const reading = toReading(await askForJson(READING_PROMPT, `Read this request:\n\n${text}`, 'low'), text)
+    const asked = airportAsked(reading)
+
+    // What the customer is buying. Decides what the AI is TOLD to include and
+    // what the scrub allows. The airport is the trip's own: what the request
+    // says wins over the ticks, and the ticks over the package.
+    const ticked = airportChoice({
+      packageType: package_type,
+      airportPickup: typeof body.airport_pickup === 'boolean' ? body.airport_pickup : null,
+      airportDropoff: typeof body.airport_dropoff === 'boolean' ? body.airport_dropoff : null,
+    })
+    const airport = { pickup: asked.pickup ?? ticked.pickup, dropoff: asked.dropoff ?? ticked.dropoff }
+    const pkg = packageSold(package_type, airport)
+
+    // 2b. Stage 1: AI structured parse
 
     const systemPrompt = `You are a ${regionTravelPhrase(country)} itinerary parser for a tour operator pricing system.
 
 Given a text input (WhatsApp message, email, booking request, or itinerary), extract a structured day-by-day itinerary.
-${packageRules(pkg)}
+${packageRules(pkg, airport)}
 
 ${glossary}
 
@@ -418,7 +437,7 @@ Return valid JSON only (no markdown, no backticks):
       "dayNumber": 1,
       "title": "Day title",
       "city": "Primary city",
-      "description": "Brief description",
+      "description": "What happens that day, in order: the pick-up place and time, every stop the text names, the final drop-off. Short, for the customer to read. Nothing the text does not say",
       "slots": {
         "route": ["rate_id1", "rate_id2"],
         "guide": "rate_id or null",
@@ -450,6 +469,8 @@ The transport catalog has different service_type values. A single day often need
 - "intercity_overnight" — by road to another city, a night there, and back the NEXT day (priced once, on the day out)
 
 **Airport transfer and day tour are ALWAYS separate entries, even in the same city on the same day.**
+
+**Never pick a route marked (FULL DAY + AIRPORT) yourself.** Pick the day_tour and the airport_transfer; the system puts the combined price in their place.
 
 **A LAYOVER TOUR is not a transfer.** An airport_transfer marked (LAYOVER TOUR) — e.g. "Airport → Full Day → Airport" — is for travellers in transit: met at the airport, touring, and back to the airport for an onward flight the same day. Use it ONLY when the text says the party is in transit / on a layover and does not stay at a hotel. An arrival (airport → hotel) or departure (hotel → airport) takes a plain airport_transfer, plus a day_tour if they sightsee.
 
@@ -490,14 +511,14 @@ Match the origin_city and destination_city of each transport entry to the day's 
 
     aiResult = await askForJson(
       systemPrompt,
-      `Parse this travel inquiry/itinerary into a priced day-by-day grid:\n\n${text}`,
+      `Parse this travel inquiry/itinerary into a priced day-by-day grid:\n\n${text}${readingForPrompt(reading)}`,
     )
 
     // 3. Stage 2: Generative fallback if 0 days
     if (!aiResult || !aiResult.days || aiResult.days.length === 0) {
       generationMode = 'generated'
       const genPrompt = `You are a ${regionTravelPhrase(country)} expert. The user sent a vague inquiry. Generate a suggested ${pax}-person itinerary.
-${packageRules(pkg)}
+${packageRules(pkg, airport)}
 
 ${glossary}
 
@@ -562,19 +583,34 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
         .filter(r => types.includes(String(r.service_type ?? '')))
         .map(r => String(r.id)),
     )
-    const airportRows = rowsOfType(['airport_transfer'])
+    const airportRows = new Set(
+      (rates.transportation as Array<{ id: string; service_type?: string | null; route_name?: string | null }>)
+        .filter(r => airportRoute(r))
+        .map(r => String(r.id)),
+    )
     const overnightMoveRows = rowsOfType(['intercity_dropoff', 'intercity_overnight', 'intercity_transfer'])
     const dropRoutes = (day: { slots: ScrubbableSlot[] }, ids: Set<string>) => {
       const slot = day.slots.find(sl => sl.slotId === 'route')
       if (!slot?.selectedItems) return
       slot.selectedItems = slot.selectedItems.filter(it => !ids.has(String((it as { rateId?: string }).rateId)))
     }
+    // What it takes out is said: a thing the customer asked for must not go
+    // without a word.
+    const notes: string[] = []
+    const count = (day: { slots: ScrubbableSlot[] }) => (slotId: string) => day.slots.find(sl => sl.slotId === slotId)?.selectedItems?.length ?? 0
+    const said = (what: string, day: { dayNumber: number }) =>
+      notes.push(`Day ${day.dayNumber}: ${what} was left out, because ${pkg.name} does not include it. If the customer asked for it, choose another package or add it by hand.`)
     for (const day of days) {
+      const before = count(day)
+      const had = { hotel: before('accommodation'), cruise: before('cruise'), route: before('route') }
+      const airportBefore = (day.slots as ScrubbableSlot[]).find(sl => sl.slotId === 'route')?.selectedItems?.filter(it => airportRows.has(String((it as { rateId?: string }).rateId))).length ?? 0
       if (!pkg.includes.accommodation) {
         clearSlot(day, 'accommodation')
         clearSlot(day, 'hotel_services')
       }
-      if (!pkg.includes.airportTransfers) {
+      // A flight between two cities keeps its transfers: they are part of the move.
+      const noAirport = !pkg.includes.airportTransfers && before('flights') === 0
+      if (noAirport) {
         clearSlot(day, 'airport_services')
         dropRoutes(day, airportRows)
       }
@@ -583,6 +619,11 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
       // may still carry a cruise the text names; Cruise + Land requires one.
       if (!pkg.includes.accommodation) clearSlot(day, 'cruise')
       if (pkg.includes.meals === 'none') clearSlot(day, 'meals')
+      if (had.hotel > 0 && before('accommodation') === 0) said('the hotel', day)
+      if (had.cruise > 0 && before('cruise') === 0) said('the cruise', day)
+      const airportGone = noAirport ? airportBefore : 0
+      if (airportGone > 0) notes.push(`Day ${day.dayNumber}: an airport transfer was left out, because the airport is not ticked for this trip. Tick it above if the customer needs it.`)
+      if (had.route - airportGone > before('route')) said('a transfer to spend the night in another city', day)
     }
 
     // 4b'. NO LAYOVER TOUR ON AN ARRIVAL — "Airport → Full Day → Airport" is
@@ -590,17 +631,22 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
     // transfer. Unless the text says the party is in transit, it is swapped
     // for the plain transfer in that city (same vehicle), or named for the
     // operator when there is none.
-    const notes: string[] = []
     if (!LAYOVER_TEXT.test(text)) {
       type TRow = { id: string; route_name?: string | null; service_type?: string | null; vehicle_type?: string | null; city?: string | null; origin_city?: string | null; destination_city?: string | null }
       const tRows = (rates.transportation as TRow[]).map(r => ({ ...r, id: String(r.id) }))
       const tById = new Map(tRows.map(r => [r.id, r]))
+      const toursOn = (day: { dayNumber: number; slots: Array<{ slotId: string; selectedItems?: unknown[] }> }) =>
+        day.slots.some(sl => ['entrance_fees', 'guide'].includes(sl.slotId) && (sl.selectedItems?.length ?? 0) > 0)
+        || !!reading?.items.some(i => i.kind === 'stop' && (i.day ?? day.dayNumber) === day.dayNumber)
       for (const day of days as Array<{ dayNumber: number; slots: Array<{ slotId: string; selectedItems?: unknown[] }> }>) {
         const slot = day.slots.find(sl => sl.slotId === 'route')
         if (!slot?.selectedItems) continue
         slot.selectedItems = slot.selectedItems.map(it => {
           const row = tById.get(String((it as { rateId?: string }).rateId))
           if (!row || !isLayoverRoute(row)) return it
+          // The day's car with the airport at one end is right on a day that
+          // tours; only a plain arrival or departure has no use for it.
+          if (airportRoute(row)?.kind === 'full_day' && toursOn(day)) return it
           const plain = plainTransferFor(row, tRows)
           const info = plain ? rateMap.get(plain.id) : undefined
           if (!plain || !info) {
@@ -686,6 +732,8 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
       }
     }
 
+    if (!reading) notes.push('The request could not be listed item by item this time. Compare the quote with the original text before you send it.')
+
     // 5. Auto-fill water on days that don't have it
     for (const day of days) {
       const waterSlot = day.slots.find((s: any) => s.slotId === 'water')
@@ -716,6 +764,8 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
       needsReview,
       needsHumanInputCount,
       notes,
+      // What the customer asked for; the grid checks the quote against it.
+      request: reading ? { items: reading.items, airport: asked, startCity: reading.startCity, endCity: reading.endCity } : null,
       reviewReason:
         generationMode === 'generated'
           ? 'AI generated a suggested itinerary — review every line and confirm prices before sending.'
