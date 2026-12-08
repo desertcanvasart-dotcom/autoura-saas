@@ -81,7 +81,7 @@ export default function ItineraryCreationPage() {
           <li><strong>Per person</strong> &mdash; Accommodation, Entrance fees, Flights, Experiences, Meals, Water, Nile cruise, Other (PP)</li>
         </ul>
         <p className="text-gray-600 mt-3 mb-3">
-          Empty services are hidden: <strong>Add service</strong> brings one in, <strong>Show all services</strong> shows them all. Pick a rate from the list (filtered to the day&apos;s city), or remove it; <strong>Other (Group)</strong> and <strong>Other (PP)</strong> take a typed amount. Picking a hotel adds its meals by its board basis.
+          Empty services are hidden: <strong>Add service</strong> brings one in, <strong>Show all services</strong> shows them all. Pick a rate from the list (filtered to the day&apos;s city), or remove it; <strong>Other (Group)</strong> and <strong>Other (PP)</strong> take a typed amount. Picking a hotel adds its meals by its board basis. On a day in two cities, <strong>Add a second guide</strong> gives each city its own guide.
         </p>
         <p className="text-gray-600">
           Each day has a type &mdash; arrival, sightseeing, travel, cruise, free or departure &mdash; and can be saved as a day block to reuse. <strong>Expand All</strong> / <strong>Collapse All</strong> and the day bar move you around the trip.

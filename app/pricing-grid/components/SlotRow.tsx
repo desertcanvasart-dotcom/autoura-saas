@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { SlotDefinition, SlotValue, RateOption, PassportType } from '../types'
 import { citiesOf, facetsOf, filterOptions, humanize, onePerRoute, optionCities, routeKey, routeLabel, vehicleLabel, FACET_LABEL, type FacetField } from '../lib/option-filters'
 import { optionItems } from '../lib/option-item'
+import { MAX_GUIDES, addSecondGuide, secondGuideOptions } from '../lib/two-guides'
 
 /** Single-choice services picked from the filtered list rather than a plain
  *  select: every hotel of the tier, every guide, every cruise and cabin —
@@ -26,13 +27,16 @@ interface SlotRowProps {
   onApplyToAllDays?: () => void
   /** Group size: the transport list shows each route at the vehicle that seats it. */
   pax?: number
+  /** Guide only: the cities the day touches, for a second guide (two-guides.ts). */
+  guideCities?: string[]
 }
 
-export default function SlotRow({ definition, value, options, allOptions, passport, onChange, hidden, onApplyToAllDays, pax = 2 }: SlotRowProps) {
+export default function SlotRow({ definition, value, options, allOptions, passport, onChange, hidden, onApplyToAllDays, pax = 2, guideCities }: SlotRowProps) {
   const [search, setSearch] = useState('')
   const [cityFilter, setCityFilter] = useState('')
   const [facetFilters, setFacetFilters] = useState<Partial<Record<FacetField, string>>>({})
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+  const [addingGuide, setAddingGuide] = useState(false)
 
   if (hidden) return null
 
@@ -44,11 +48,19 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
 
   // Transport: each route once, at the vehicle for the group (option-filters.ts).
   const isRoute = definition.slotId === 'route'
-  const dayPool = isRoute ? onePerRoute(options, pax) : options
-  const allPool = isRoute ? onePerRoute(allOptions || options, pax) : (allOptions || options)
+  const isGuide = definition.slotId === 'guide'
+  const guides = allOptions || options
+  const adding = isGuide && addingGuide && value.selectedItems.length === 1
+  const dayPool = isRoute ? onePerRoute(options, pax)
+    : adding ? secondGuideOptions(guides, value.selectedItems[0], guideCities ?? [])
+    : options
+  const allPool = isRoute ? onePerRoute(guides, pax)
+    : adding ? guides.filter(g => g.id !== value.selectedItems[0].rateId)
+    : guides
   const facets = facetsOf(allPool)
   const dropdownOptions = filterOptions(dayPool, allPool, { city: cityFilter, facets: facetFilters, search })
-  const showCity = cityFilter === '*' || !!search
+  // Guides all read "English (egyptologist)": the city tells them apart.
+  const showCity = cityFilter === '*' || !!search || isGuide
   // A route is chosen whatever vehicle it was saved with.
   const sameEntry = (rateId: string, opt: RateOption) =>
     isRoute ? routeKey({ id: rateId } as RateOption) === routeKey(opt) : rateId === opt.id
@@ -142,7 +154,7 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                     const isSelected = isChosen(opt)
                     const vehicle = isRoute ? vehicleLabel(opt.name) : null
                     const kind = isRoute && opt.service_type ? humanize(opt.service_type) : null
-                    const where = showCity ? optionCities(opt).filter((c, i, a) => a.findIndex(x => x.toLowerCase() === c.toLowerCase()) === i).join(' → ') : ''
+                    const where = showCity ? optionCities(opt).filter((c, i, a) => a.findIndex(x => x.toLowerCase() === c.toLowerCase()) === i).join(isGuide ? ', ' : ' → ') : ''
                     return (
                       <label
                         key={opt.id}
@@ -205,33 +217,56 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
             className="w-full px-2 py-0.5 text-xs border border-gray-200 rounded-md bg-gray-50 focus:bg-white focus:ring-1 focus:ring-blue-200 transition-all"
           />
         ) : PICKER_SLOTS.has(definition.slotId) ? (
-          /* Single choice from the filtered list (hotel, guide) */
+          /* Single choice from the filtered list (hotel, guide); a guide may have a second */
           (() => {
             const selected = value.selectedItems[0]
+            // A hotel's second item is its single supplement, not a choice.
+            const chosen = isGuide ? value.selectedItems : value.selectedItems.slice(0, 1)
+            const openList = (second: boolean) => {
+              setIsDropdownOpen(!isDropdownOpen || second !== addingGuide)
+              setAddingGuide(second)
+              setSearch('')
+              if (second !== addingGuide) setCityFilter('')
+            }
             return (
               <div className="space-y-0.5">
-                {selected && (
+                {chosen.map((item, i) => (
                   <span
+                    key={`${item.rateId}-${i}`}
                     className="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs bg-blue-50 text-blue-700 rounded cursor-pointer hover:bg-red-50 hover:text-red-600 transition-colors"
-                    onClick={() => selectSingle(null)}
-                    title={`${selected.name} — click to remove`}
+                    onClick={() => {
+                      setIsDropdownOpen(false)
+                      if (chosen.length > 1) onChange({ ...value, selectedItems: chosen.filter((_, n) => n !== i) })
+                      else selectSingle(null)
+                    }}
+                    title={`${item.name} — click to remove`}
                   >
-                    {selected.name.length > 60 ? selected.name.substring(0, 60) + '…' : selected.name}
-                    {' '}{money(selected[rateKey])}
+                    {item.name.length > 60 ? item.name.substring(0, 60) + '…' : item.name}
+                    {' '}{money(item[rateKey])}
                     <span className="font-bold ml-0.5 text-xs">×</span>
                   </span>
-                )}
-                {allPool.length > 0 && (
+                ))}
+                {guides.length > 0 && chosen.length < MAX_GUIDES && (
                   <button
                     type="button"
-                    onClick={() => { setIsDropdownOpen(!isDropdownOpen); setSearch('') }}
+                    onClick={() => openList(false)}
                     className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
                   >
-                    {isDropdownOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                    {selected ? `Change (${dayPool.length} here)` : `Select… (${dayPool.length} here)`}
+                    {isDropdownOpen && !adding ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                    {selected ? `Change (${options.length} here)` : `Select… (${options.length} here)`}
                   </button>
                 )}
-                {allPool.length === 0 && !selected && (
+                {isGuide && chosen.length === 1 && guides.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => openList(true)}
+                    className="ml-1 text-xs text-blue-600 hover:text-blue-800 hover:underline whitespace-nowrap"
+                    title="For a day in two cities, with a guide in each"
+                  >
+                    Add a second guide
+                  </button>
+                )}
+                {guides.length === 0 && !selected && (
                   <span className="text-xs text-gray-300 px-1 italic">No options</span>
                 )}
                 {onApplyToAllDays && selected && (
@@ -244,7 +279,12 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                     Apply to all days
                   </button>
                 )}
-                {isDropdownOpen && renderPanel(opt => { selectSingle(opt); setIsDropdownOpen(false) }, false)}
+                {isDropdownOpen && renderPanel(opt => {
+                  if (adding) onChange({ ...value, selectedItems: addSecondGuide(value.selectedItems, opt, guides, guideCities ?? []), customAmount: 0 })
+                  else selectSingle(opt)
+                  setIsDropdownOpen(false)
+                  setAddingGuide(false)
+                }, false)}
               </div>
             )
           })()

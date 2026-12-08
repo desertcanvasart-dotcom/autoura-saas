@@ -22,7 +22,8 @@
 
 import { SLOT_DEFINITIONS, type AllRates, type GridDay, type RateOption, type SelectedItem } from '../types'
 import { optionItems } from './option-item'
-import { vehicleForPax } from './option-filters'
+import { inCity, vehicleForPax } from './option-filters'
+import { MAX_GUIDES, splitGuidePlace, withGuidePlace } from './two-guides'
 import { PACKAGE_TYPE_CONFIGS, type PackageType } from '@/lib/package-types'
 
 /** The words a line may start with, for each grid slot. */
@@ -158,6 +159,15 @@ function pickRoute(written: string, options: RateOption[], city: string, pax: nu
   return family.find(o => vehicleOf(o.id) === wantVehicle) ?? vehicleForPax(family, pax)
 }
 
+/** "English (egyptologist) – Aswan" → the Aswan guide, under that name (two-guides.ts);
+ *  without a city, as any other line. */
+function pickGuide(written: string, options: RateOption[], city: string): RateOption | null {
+  const { name, place } = splitGuidePlace(written)
+  const there = place ? options.filter(o => inCity(o, place)) : []
+  const hit = there.length ? matchOption(name, there, place!) : null
+  return hit ? { ...hit, name: withGuidePlace(hit.name, place) } : matchOption(written, options, city)
+}
+
 export interface StructuredResult {
   days: GridDay[]
   header: StructuredHeader
@@ -217,12 +227,25 @@ export function parseStructuredItinerary(text: string, rates: AllRates, pax: num
     }
     const options = (rates as unknown as Record<string, RateOption[]>)[slotId] ?? []
     for (const name of splitNames(value)) {
-      const opt = slotId === 'route' ? pickRoute(name, options, current.city, party) : matchOption(name, options, current.city)
+      const opt = slotId === 'route' ? pickRoute(name, options, current.city, party)
+        : slotId === 'guide' ? pickGuide(name, options, current.city)
+        : matchOption(name, options, current.city)
       if (!opt) {
         unmatched.push(`Day ${current.dayNumber}: ${def.label} "${name}" matches none of your rates${slotId === 'accommodation' ? ' on this tier' : ''} — pick it in the grid, or write it as it is named in Rates.`)
         continue
       }
       const picked = optionItems(slotId, opt)
+      if (slotId === 'guide') {
+        // A day in two cities names two guides; the same one twice is one.
+        const have = items.guide ?? []
+        if (have.some(g => g.rateId === opt.id)) continue
+        if (have.length >= MAX_GUIDES) {
+          unmatched.push(`Day ${current.dayNumber}: Guide "${name}" was left out — a day takes ${MAX_GUIDES} guides.`)
+          continue
+        }
+        items.guide = [...have, ...picked]
+        continue
+      }
       items[slotId] = def.selectionMode === 'single' ? picked : [...(items[slotId] ?? []), ...picked]
     }
   }
