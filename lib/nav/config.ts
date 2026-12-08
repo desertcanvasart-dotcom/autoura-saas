@@ -164,14 +164,12 @@ export interface NavItem {
   match?: string[]
   /** Extra words ⌘K matches on (old names, synonyms). */
   keywords?: string[]
-  /** Shown only when the company has this switched on (tenants.my_company_enabled, sales_board_enabled). */
+  /** Shown only when the company has this switched on (tenants.sales_board_enabled). */
   feature?: NavFeature
-  /** Hidden when the company has this switched on (it moved into that feature's group). */
-  hiddenWith?: NavFeature
 }
 
 /** Per-company switches that change the sidebar. */
-export type NavFeature = 'my_company' | 'sales_board'
+export type NavFeature = 'sales_board'
 export type NavFeatures = Partial<Record<NavFeature, boolean>>
 
 /** A foldable group inside a section (the rate sheets). */
@@ -222,32 +220,7 @@ export const MAIN_NAV: NavSection[] = [
         keywords: ['concierge', 'briefs'],
       },
       { label: 'Copilot', href: '/copilot', icon: Sparkles, roles: ALL, keywords: ['drafts', 'review'] },
-      {
-        label: 'Approvals', href: '/approvals', icon: ShieldCheck, roles: ALL, badge: 'approvals',
-        keywords: ['ai agents', 'proposals', 'approve'], hiddenWith: 'my_company',
-      },
       { label: 'Message templates', href: '/settings/message-templates', icon: MessageSquare, roles: ALL, keywords: ['templates'] },
-    ],
-  },
-  // My Company (docs/integrations/SEATS-AND-TASKS.md, stage C): who holds each
-  // kind of work and what the AI agents ask to do. Only where it is switched on;
-  // Approvals then moves here from Communicate.
-  {
-    key: 'my-company',
-    title: 'My Company',
-    items: [
-      {
-        label: 'Approvals', href: '/approvals', icon: ShieldCheck, roles: ALL, badge: 'approvals',
-        keywords: ['ai agents', 'proposals', 'approve'], feature: 'my_company',
-      },
-      {
-        label: 'Seats', href: '/settings/seats', icon: Armchair, roles: A, feature: 'my_company',
-        keywords: ['my company', 'seats', 'jobs', 'agents', 'tasks'],
-      },
-      {
-        label: 'AI agents', href: '/settings/agents', icon: Bot, roles: A, feature: 'my_company',
-        keywords: ['my company', 'agents', 'api', 'tokens'],
-      },
     ],
   },
   {
@@ -342,10 +315,13 @@ export const MAIN_NAV: NavSection[] = [
   },
 ]
 
-/** Pinned at the bottom of the main sidebar. Everyone has the Account group. */
+/**
+ * Pinned at the bottom of the main sidebar. Everyone has the Account group.
+ * It carries the count of proposals waiting in Settings › Approvals.
+ */
 export const SETTINGS_LINK: NavItem = {
   label: 'Settings', href: '/settings/profile', icon: Settings, roles: ALL_AND_VIEWER,
-  match: ['/settings'],
+  match: ['/settings'], badge: 'approvals',
 }
 
 /**
@@ -421,7 +397,14 @@ export const SETTINGS_NAV: SettingsGroup[] = [
   {
     key: 'team',
     title: 'Team & My Company',
+    // My Company is here only, never in the main sidebar (operator,
+    // 2026-12-08): it is set up once, and the main menu stays short.
     items: [
+      {
+        label: 'Approvals', href: '/settings/approvals', icon: ShieldCheck, roles: ALL, badge: 'approvals',
+        keywords: ['my company', 'ai agents', 'proposals', 'approve'],
+        description: 'Your AI agents never send to a client or supplier themselves. They propose; you approve, change the channel, or reject.',
+      },
       {
         label: 'Team & roles', href: '/settings/team', icon: UserCog, roles: A, adminOnly: true,
         keywords: ['users', 'user management', 'invite', 'roles'],
@@ -606,10 +589,8 @@ export function canSee(roles: PermissionRole[], role: PermissionRole): boolean {
 }
 
 /** Shown for this company: its switches allow it. */
-export function featureAllows(item: Pick<NavItem, 'feature' | 'hiddenWith'>, features: NavFeatures): boolean {
-  if (item.feature && !features[item.feature]) return false
-  if (item.hiddenWith && features[item.hiddenWith]) return false
-  return true
+export function featureAllows(item: Pick<NavItem, 'feature'>, features: NavFeatures): boolean {
+  return !item.feature || Boolean(features[item.feature])
 }
 
 /** The main sidebar for one role: hidden items dropped, empty sections dropped. */

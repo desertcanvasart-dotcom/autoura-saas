@@ -48,7 +48,7 @@ export async function approvalsTick(admin: SupabaseClient, deps: TickDeps = { no
       .eq('tenant_id', tenantId).eq('status', 'proposed')
     const text = bellText(mine[mine.length - 1], Math.max(count ?? mine.length, mine.length))
     try {
-      await deps.notify({ tenant_id: tenantId, dedupe_key: approvalsBellKey(tenantId), type: 'approval', link: '/approvals', roles: APPROVER_ROLES, ...text })
+      await deps.notify({ tenant_id: tenantId, dedupe_key: approvalsBellKey(tenantId), type: 'approval', link: '/settings/approvals', roles: APPROVER_ROLES, ...text })
     } catch (e) {
       // Not stamped: the next tick tries again.
       console.error('[approvals] bell failed', tenantId, (e as Error)?.message)
