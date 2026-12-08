@@ -138,7 +138,7 @@ export default function WebhooksPage() {
   if (state === 'failed') return <div className="p-8 text-red-700">Could not load your webhooks. Only owners and admins can open this page.</div>
 
   return (
-    <div className="max-w-4xl mx-auto p-6 space-y-6">
+    <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-5xl space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900 flex items-center gap-2"><Webhook className="w-6 h-6" /> Webhooks</h1>

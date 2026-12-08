@@ -102,6 +102,7 @@ interface ItineraryDay {
   intercity?: string | null
   transport_type?: string | null
   is_cruise_day?: boolean | null
+  day_type?: string | null
   /** The number the database holds for this day (day-save-plan.ts). */
   saved_number?: number
 }
@@ -370,6 +371,7 @@ export default function ItineraryEditorPage() {
         intercity: day.intercity,
         transport_type: day.transport_type,
         is_cruise_day: day.is_cruise_day,
+        day_type: day.day_type,
         saved_number: day.day_number,
       }))
 
@@ -985,7 +987,7 @@ export default function ItineraryEditorPage() {
   const stays = tripStays(checkDays, lineCities)
   // A long day on the road (lib/maps/day-drives), with what disagrees.
   const drives = dayDrives(days.map(d => ({
-    day_number: d.day_number, city: d.city, overnight_city: nightOf(d),
+    day_number: d.day_number, title: d.title, day_type: d.day_type, city: d.city, overnight_city: nightOf(d),
     intercity: d.intercity, transport_type: d.transport_type, is_cruise_day: d.is_cruise_day,
     ticket: services.some(sv => sv.itinerary_day_id === d.id && !sv.isDeleted && ticketLine(sv.service_type)),
   })), roadRows)

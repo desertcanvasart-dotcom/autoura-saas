@@ -149,13 +149,13 @@ export default function CustomerPageSettings() {
   }
 
   if (loading || !form || !preview) {
-    return <div className="p-6 text-sm text-gray-500">Loading…</div>
+    return <div className="px-4 sm:px-6 lg:px-8 py-6 text-sm text-gray-500">Loading…</div>
   }
 
   const fonts = lookFonts(preview)
   const input = 'mt-1 block w-full rounded-md border-gray-300 text-sm disabled:bg-gray-50'
   return (
-    <div className="max-w-6xl">
+    <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-7xl">
       {/* The Settings frame shows the title and description (lib/nav/config.ts). */}
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>

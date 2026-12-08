@@ -12,7 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { StoryService } from './story'
 
 export const TRIP_DAY_COLUMNS =
-  'id, day_number, date, title, description, city, overnight_city, intercity, transport_type, attractions, lunch_included, dinner_included, hotel_included, is_arrival, is_departure, is_free_day, is_cruise_day, flight_from, flight_to'
+  'id, day_number, date, title, description, city, overnight_city, intercity, transport_type, attractions, lunch_included, dinner_included, hotel_included, is_arrival, is_departure, is_free_day, is_cruise_day, day_type, flight_from, flight_to'
 
 export interface TripRows {
   dayRows: Array<Record<string, unknown>>
