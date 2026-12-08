@@ -4,7 +4,7 @@ import type { GridConfig, GridDay, SelectedItem, SlotValue } from '@/app/pricing
 import { calculateGrandTotals, childLines } from '@/app/pricing-grid/lib/calculator'
 import { childName, childNotes, gridPartyText, gridPriceRows, keepChildAmounts, pastedChildrenNote, removeChild, setTravellers, withChildAmount } from '@/app/pricing-grid/lib/children'
 import { applyLateDefaults, freshConfig, readCompanyDefaults, withCompanyChildRules } from '@/app/pricing-grid/lib/starting-config'
-import { childParty, childRulesError, DEFAULT_CHILD_RULES, sameChildRules, withChildShare } from '@/lib/pricing/child-price'
+import { childGroupName, childParty, childRulesError, DEFAULT_CHILD_RULES, sameChildRules, withChildShare, withGroupAdded, withGroupRemoved } from '@/lib/pricing/child-price'
 import { enquiryNote, type ExternalEnquiry } from '@/lib/publish/external-enquiry'
 import { childAgesFromNote, quoteStart, readChildAges } from '@/lib/publish/quote-from-enquiry'
 
@@ -24,7 +24,8 @@ const { PATCH } = await import('@/app/api/settings/pricing/route')
 const patch = async (child_rules: unknown) => (await PATCH({ json: async () => ({ child_rules }) } as unknown as NextRequest)).status
 beforeEach(() => { db.role = 'admin'; db.update = null })
 
-const own = { youngUnder: 4, adultFrom: 13, young: { stay: 0 }, child: { stay: 60, tickets: 25 } }
+const own = { groups: [{ under: 4, shares: { stay: 0 } }, { under: 13, shares: { stay: 60, tickets: 25 } }] }
+const older = (shares: unknown, under: unknown = 13) => ({ groups: [own.groups[0], { under, shares }] })
 
 describe('the table in Settings', () => {
   it('saves the rules, and null goes back to the usual ones', async () => {
@@ -35,8 +36,8 @@ describe('the table in Settings', () => {
   })
   it('refuses what it cannot price with', async () => {
     for (const bad of [
-      'x', [], {}, { ...own, adultFrom: 3 }, { ...own, adultFrom: 19 }, { ...own, youngUnder: 4.5 },
-      { ...own, child: { stay: 101 } }, { ...own, child: { stay: -1 } }, { ...own, child: { stay: '50' } }, { ...own, young: { hotel: 0 } }, { ...own, young: null },
+      'x', [], {}, older({}, 3), older({}, 19), older({}, 4.5),
+      older({ stay: 101 }), older({ stay: -1 }), older({ stay: '50' }), older({ hotel: 0 }), older(null),
     ]) {
       expect(childRulesError(bad), JSON.stringify(bad)).not.toBeNull()
       expect(await patch(bad)).toBe(400)
@@ -50,9 +51,20 @@ describe('the table in Settings', () => {
   it('knows when nothing changed', () => {
     expect(sameChildRules(null, DEFAULT_CHILD_RULES)).toBe(true)
     // An empty box is 100%, but an empty ticket box is each ticket's own discount.
-    expect(sameChildRules(null, withChildShare(DEFAULT_CHILD_RULES, 'child', 'flights', 100))).toBe(true)
-    expect(sameChildRules(null, withChildShare(DEFAULT_CHILD_RULES, 'child', 'tickets', 100))).toBe(false)
-    expect(withChildShare(DEFAULT_CHILD_RULES, 'young', 'meals', null).young).toEqual({ stay: 0, tickets: 0 })
+    expect(sameChildRules(null, withChildShare(DEFAULT_CHILD_RULES, 1, 'flights', 100))).toBe(true)
+    expect(sameChildRules(null, withChildShare(DEFAULT_CHILD_RULES, 1, 'tickets', 100))).toBe(false)
+    expect(withChildShare(DEFAULT_CHILD_RULES, 0, 'meals', null).groups[0].shares).toEqual({ stay: 0, tickets: 0 })
+  })
+  it('adding a group changes no price until its box is changed; removing one gives its ages to the next', () => {
+    const added = withGroupAdded(DEFAULT_CHILD_RULES)
+    expect(added.groups.map((_, i) => childGroupName(added, i))).toEqual(['Under 3', '3 to 5', '6 to 11'])
+    expect(sameChildRules(added, null)).toBe(true)
+    expect(withGroupRemoved(added, 0).groups.map(g => g.under)).toEqual([6, 12])
+    // The oldest goes to the one before, so the adult price still starts at 12.
+    expect(withGroupRemoved(added, 2).groups.map(g => g.under)).toEqual([3, 12])
+    const one = { groups: [{ under: 1, shares: {} }] }
+    expect(withGroupRemoved(one, 0)).toBe(one)
+    expect(withGroupAdded(one)).toBe(one)
   })
 })
 
