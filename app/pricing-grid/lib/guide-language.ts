@@ -13,6 +13,7 @@
 // Pure: page.tsx, grid-apply.ts and the tests share it.
 
 import type { GridDay, RateOption, SelectedItem } from '../types'
+import { splitGuidePlace, withGuidePlace } from './two-guides'
 
 const norm = (s: string | null | undefined) => String(s ?? '').trim().toLowerCase()
 
@@ -28,16 +29,19 @@ export function guideLanguages(guides: RateOption[]): string[] {
   return [...new Set(guides.flatMap(languagesOf))].sort((a, b) => a.localeCompare(b))
 }
 
-const guideItem = (day: GridDay): SelectedItem | undefined =>
-  day.slots.find(s => s.slotId === 'guide')?.selectedItems[0]
+/** The day's guides: one, or two on a day in two cities (two-guides.ts). */
+const guideItems = (day: GridDay): SelectedItem[] =>
+  day.slots.find(s => s.slotId === 'guide')?.selectedItems ?? []
 
 /** The language most of the trip's guides speak (the first-seen on a tie), or null. */
 export function majorityGuideLanguage(days: GridDay[], guides: RateOption[]): string | null {
   const byId = new Map(guides.map(g => [g.id, g]))
   const counts = new Map<string, number>()
   for (const day of days) {
-    const guide = byId.get(guideItem(day)?.rateId ?? '')
-    for (const lang of guide ? languagesOf(guide) : []) counts.set(lang, (counts.get(lang) ?? 0) + 1)
+    for (const item of guideItems(day)) {
+      const guide = byId.get(item.rateId)
+      for (const lang of guide ? languagesOf(guide) : []) counts.set(lang, (counts.get(lang) ?? 0) + 1)
+    }
   }
   let best: string | null = null
   for (const [lang, n] of counts) if (best === null || n > (counts.get(best) ?? 0)) best = lang
@@ -78,25 +82,34 @@ export function alignGuideLanguage(days: GridDay[], guides: RateOption[], langua
   const changed: number[] = []
   const unmatched: number[] = []
   const next = days.map(day => {
-    const item = guideItem(day)
-    const current = item ? byId.get(item.rateId) : undefined
-    if (!current || languagesOf(current).length === 0 || speaks(current, language)) return day
-    const swap = counterpart(current, language, guides)
-    if (!swap) {
-      unmatched.push(day.dayNumber)
-      return day
-    }
+    let moved = false
+    let left = false
+    const items = [...guideItems(day)]
+    items.forEach((item, i) => {
+      const current = byId.get(item.rateId)
+      if (!current || languagesOf(current).length === 0 || speaks(current, language)) return
+      // Never the day's other guide a second time.
+      const others = new Set(items.filter((_, n) => n !== i).map(o => o.rateId))
+      const swap = counterpart(current, language, guides.filter(g => !others.has(g.id)))
+      if (!swap) {
+        left = true
+        return
+      }
+      moved = true
+      items[i] = {
+        rateId: swap.id,
+        name: withGuidePlace(swap.name, splitGuidePlace(item.name).place),
+        rateEur: swap.rateEur,
+        rateNonEur: swap.rateNonEur,
+        ...(swap.pricing_basis ? { pricingBasis: swap.pricing_basis, unitCapacity: swap.unit_capacity ?? null } : {}),
+      }
+    })
+    if (left) unmatched.push(day.dayNumber)
+    if (!moved) return day
     changed.push(day.dayNumber)
-    const replacement: SelectedItem = {
-      rateId: swap.id,
-      name: swap.name,
-      rateEur: swap.rateEur,
-      rateNonEur: swap.rateNonEur,
-      ...(swap.pricing_basis ? { pricingBasis: swap.pricing_basis, unitCapacity: swap.unit_capacity ?? null } : {}),
-    }
     return {
       ...day,
-      slots: day.slots.map(s => (s.slotId === 'guide' ? { ...s, selectedItems: [replacement], customAmount: 0 } : s)),
+      slots: day.slots.map(s => (s.slotId === 'guide' ? { ...s, selectedItems: items, customAmount: 0 } : s)),
     }
   })
   return { days: changed.length ? next : days, changed, unmatched }
