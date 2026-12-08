@@ -6,6 +6,7 @@ import type { GridConfig, GridDay, SelectedItem } from '@/app/pricing-grid/types
 import { askOf, currentChoices, levelMissing, makeVariant, notAsNamed, readVariantAsk, removeRestaurants, variantAddress, type VariantAsk } from '@/app/pricing-grid/lib/make-variant'
 import type { RateOption } from '@/app/pricing-grid/types'
 import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
+import { priceFingerprint } from '@/lib/quotes/quote-link'
 import { otherVersionBooking, toGroup } from '@/lib/quotes/quote-variants'
 import { mainTripName, readVariantChoices, variantGuideNote, variantKey, variantLabels, variantName, variantNightsNote, variantNotes, variantTripName, type VariantChoices } from '@/lib/quotes/variant-choices'
 import { holdGuideExtras, holdMainPrices, readMainLines } from '@/lib/pricing/main-prices'
@@ -15,14 +16,14 @@ import { otherVersionIds } from '@/lib/quotes/send-parts'
 import { coverIncluded, coverNotIncluded, type StoryService } from '@/lib/trip-page/story'
 import { summariseQuotes } from '@/lib/dashboard-metrics'
 
-// docs/plans/WITH-WITHOUT-HOTEL.md, stage A, and docs/plans/QUOTE-VERSIONS.md, stages 1 and 2.
+// docs/plans/WITH-WITHOUT-HOTEL.md, stage A, and docs/plans/QUOTE-VERSIONS.md, stages 1 to 3.
 
 const sent = vi.hoisted(() => ({ email: [] as string[], whatsapp: [] as string[] }))
 vi.mock('resend', () => ({ Resend: class { emails = { send: async (m: { html: string }) => { sent.email.push(m.html); return { data: { id: 'e' }, error: null } } } } }))
 vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: async (m: { body: string }) => { sent.whatsapp.push(m.body); return { success: true } } }))
 vi.mock('@/lib/email-suppression', () => ({ suppressedAmong: async () => new Set() }))
 vi.mock('@/lib/sender-tenant', () => ({ loadSenderTenant: async () => ({ company_name: 'Co' }) }))
-vi.mock('@/lib/trip-page/one-link', () => ({ quoteBooking: async () => null, quoteLinkOpens: async () => true }))
+vi.mock('@/lib/trip-page/one-link', () => ({ quoteBooking: async () => null, quoteLinkOpens: async () => true, openTripLinkToken: async (_db: unknown, _t: string, id: string) => `token-${id}` }))
 vi.mock('@/lib/customer-page/host-check', () => ({ customerLinkBaseFor: async (_db: unknown, _t: string, base: string) => base }))
 vi.mock('@/lib/customer-page/load-look', () => ({ loadCustomerLook: async () => ({ palette: { primary: '#123456' } }) }))
 vi.mock('@/lib/notifications', () => ({ notifyTeam: async () => undefined }))
@@ -460,16 +461,18 @@ describe('several prices in one message', () => {
   const input = (over: Row = {}) => ({ tenantId: 't', type: 'b2c', id: 'm', parts: 'page', withVersions: ['w'], allowIncomplete: false, appBase: 'https://app.test', ...over }) as never
   const load = () => import('@/lib/quotes/send-quote')
 
-  it('each price has its own link, with hotels first, and both quotes are marked sent', async () => {
+  it('both prices, with hotels first, one link on WhatsApp, and both quotes are marked sent', async () => {
     const { sendQuoteEmail, sendQuoteWhatsApp } = await load()
     expect((await sendQuoteEmail(db, input())).json).toMatchObject({ success: true })
     expect((await sendQuoteWhatsApp(db, input())).json).toMatchObject({ success: true })
     for (const text of [sent.email[0], sent.whatsapp[0]]) {
-      const at = ['1,000', '/q/token-m', '750', '/q/token-w'].map(x => text.indexOf(x))
-      expect(at.every(i => i >= 0)).toBe(true)
+      for (const x of ['1,000', '/q/token-m', '750']) expect(text).toContain(x)
       expect(text.indexOf('1,000')).toBeLessThan(text.indexOf('750'))
       expect(text).toContain('Pick-up from your hotel in Giza')
     }
+    expect(sent.email[0]).toContain('/q/token-w')
+    expect(sent.whatsapp[0].match(/\/q\/token-/g)).toHaveLength(1)
+    expect(sent.whatsapp[0]).toContain('compare the 2 versions on one page')
     expect(sent.whatsapp[0]).toContain('WITH HOTELS: ')
     expect(sent.whatsapp[0]).not.toContain('GUIDE')
     expect(tables.b2c_quotes.map(q => q.status)).toEqual(['sent', 'sent', 'draft'])
@@ -485,7 +488,7 @@ describe('several prices in one message', () => {
       expect(chat).toContain(name.toUpperCase())
     }
     for (const text of [mail, chat]) {
-      for (const link of ['/q/token-m', '/q/token-w', '/q/token-x']) expect(text).toContain(link)
+      expect(text).toContain('/q/token-m')
       expect(text).toContain('Your guide speaks Spanish, except on day 2.')
       expect(text.replace(/<!-- -->/g, '')).toContain('one of these 3 prices')
     }
@@ -519,5 +522,88 @@ describe('several prices in one message', () => {
     expect((await sendQuoteEmail(db, input())).status).toBe(409)
     expect(sent.email).toEqual([])
     expect(tables.b2c_quotes[0].status).toBe('draft')
+  })
+})
+
+describe('switching between the versions on the customer page', () => {
+  const NOW = new Date('2026-12-08T12:00:00Z')
+  const row = (id: string, over: Row = {}): Row => ({
+    tenant_id: 't', id, client_id: 'c', status: 'sent', num_travelers: 2, tier: 'standard', currency: 'EUR', selling_price: 1000, price_per_person: 500,
+    created_at: id, variant_of: null, itinerary_id: `i${id}`, itineraries: {}, ...over,
+  })
+  const set = (over: Record<string, Row> = {}) => {
+    const main = row('m', over.m)
+    const main_fingerprint = toGroup(main, []).fingerprint
+    const quotes = [
+      main,
+      row('w', { selling_price: 750, price_per_person: 375, variant_of: 'm', variant_choices: { hotels: 'without' }, main_fingerprint, ...over.w }),
+      row('x', { selling_price: 1100, price_per_person: 550, variant_of: 'm', variant_choices: ES, main_fingerprint, ...over.x }),
+    ]
+    tables.b2c_quotes = quotes
+    tables.quote_links = quotes.map(q => ({
+      tenant_id: 't', id: `l${q.id}`, quote_id: q.id, token: `token-${q.id}`, hide_price: false, revoked_at: null, expires_at: '2027-03-01', price_fingerprint: priceFingerprint(q),
+    }))
+  }
+  const load = async (id: string) => {
+    const { loadVersionSwitch } = await import('@/lib/quotes/version-switch')
+    return loadVersionSwitch(db, 't', id, NOW)
+  }
+  const tokens = async (id: string) => (await load(id)).options.map(o => o.token)
+
+  it('lists every version sent, from any of them, and marks the one they are on', async () => {
+    set()
+    expect((await load('w')).options).toEqual([
+      { token: 'token-m', label: 'With hotels, English guide', total: 1000, perPerson: 500, currency: 'EUR', current: false },
+      { token: 'token-w', label: 'Without hotels, English guide', total: 750, perPerson: 375, currency: 'EUR', current: true },
+      { token: 'token-x', label: 'With hotels, Spanish guide', total: 1100, perPerson: 550, currency: 'EUR', current: false },
+    ])
+  })
+
+  it('never shows a draft, even one with a link, but keeps the page they were handed', async () => {
+    set({ w: { status: 'draft' } })
+    expect(await tokens('m')).toEqual(['token-m', 'token-x'])
+    expect(await tokens('w')).toEqual(['token-m', 'token-w', 'token-x'])
+    set({ w: { status: 'draft' }, x: { status: 'draft' } })
+    expect(await tokens('m')).toEqual([])
+  })
+
+  it('leaves out what cannot be accepted: no link, revoked, re-priced, past its date, out of date, another client, declined', async () => {
+    const only = ['token-m', 'token-x']
+    set(); tables.quote_links.splice(1, 1)
+    expect(await tokens('m')).toEqual(only)
+    set(); tables.quote_links[1].revoked_at = '2026-12-01'
+    expect(await tokens('m')).toEqual(only)
+    set(); tables.quote_links[1].hide_price = true
+    expect(await tokens('m')).toEqual(only)
+    set(); tables.b2c_quotes[1].selling_price = 760
+    expect(await tokens('m')).toEqual(only)
+    for (const w of [{ valid_until: '2026-12-01' }, { main_fingerprint: 'old' }, { client_id: 'someone-else' }, { status: 'rejected' }, { status: 'expired' }] as Row[]) {
+      set({ w })
+      expect(await tokens('m')).toEqual(only)
+    }
+  })
+
+  it('on a version they declined, the others are still offered', async () => {
+    set({ w: { status: 'rejected' } })
+    expect((await load('w')).options.map(o => [o.label, o.current])).toEqual([['With hotels, English guide', false], ['With hotels, Spanish guide', false]])
+  })
+
+  it('once one is accepted there is nothing to choose, and the closed ones point to it', async () => {
+    set({ m: { status: 'expired' }, w: { status: 'accepted' }, x: { status: 'expired' } })
+    expect(await load('m')).toEqual({ options: [], acceptedToken: 'token-w' })
+    expect(await load('w')).toEqual({ options: [], acceptedToken: null })
+  })
+
+  it('a quote with no other version has no switch', async () => {
+    set(); tables.b2c_quotes.splice(1)
+    expect(await load('m')).toEqual({ options: [], acceptedToken: null })
+  })
+
+  it('the messages of the versions they were given read as one conversation', async () => {
+    const { versionThreads } = await import('@/lib/quotes/version-switch')
+    set({ x: { status: 'draft' } })
+    expect(await versionThreads(db, 't', 'w', 'iw')).toEqual(['iw', 'im'])
+    set({ w: { client_id: 'someone-else' } })
+    expect(await versionThreads(db, 't', 'm', 'im')).toEqual(['im', 'ix'])
   })
 })

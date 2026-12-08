@@ -23,6 +23,7 @@ import type { CustomerLook } from '@/lib/customer-page/look'
 import { readOwnHotels, type OwnHotelNight } from './own-hotels'
 import { mainTripName, readVariantChoices, variantGuideNote, variantNightsNote, variantNotes } from './variant-choices'
 import { otherVersionAccepted } from './quote-variants'
+import { loadVersionSwitch, NO_SWITCH, type VersionSwitch } from './version-switch'
 import {
   isValidQuoteToken, quotePageState, toClientQuote, QUOTE_LINK_COLUMNS,
   type ClientQuote, type QuoteLinkRow, type QuotePageState,
@@ -54,6 +55,8 @@ export interface QuotePageData {
   nightsNote: string | null
   /** Closed because they accepted the same trip's other version, with or without hotels. */
   otherChosen: boolean
+  /** The trip's other versions they were sent, to switch between (stage 3). */
+  versions: VersionSwitch
   language: string | null
   /** The trip the quote prices: its chat thread (lib/trips/trip-thread). */
   itineraryId: string | null
@@ -198,6 +201,11 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
 
   const state = quotePageState(link, row, now)
   const guideNote = variantGuideNote(row.variant_choices)
+  // Extra: without it, the page is the one quote it always was. A link without the price has no versions to price.
+  const versions = link.hide_price ? NO_SWITCH : await loadVersionSwitch(admin, link.tenant_id, link.quote_id, now).catch(e => {
+    console.error('Quote page, other versions:', (e as Error).message)
+    return NO_SWITCH
+  })
   const nightsNote = variantNightsNote(row.variant_choices)
   return {
     link,
@@ -209,6 +217,7 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
     guideNote,
     nightsNote,
     otherChosen: row.status === 'expired' && state === 'expired' && await otherVersionAccepted(admin, link.tenant_id, link.quote_id),
+    versions,
     days,
     heroImageUrl: tourPhoto ?? look.heroImageUrl,
     services,
