@@ -5,9 +5,9 @@ import type { TravelMode } from '@/lib/maps/route'
 
 export interface TravelStyle { label: string; color: string; dash?: string }
 
-export const HOTEL_COLOR = '#7C3AED'
-export const SITE_COLOR = '#0F766E'
-export const TAP_COLOR = '#D97706'
+export const HOTEL_COLOR = '#DC2626'
+export const SITE_COLOR = '#D97706'
+export const TAP_COLOR = '#7C3AED'
 export const CRUISE_COLOR = '#2563EB'
 
 /** `road` takes the company's colour. Dashes differ too: colour alone is not enough. */
