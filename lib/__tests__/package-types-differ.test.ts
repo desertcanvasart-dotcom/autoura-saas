@@ -3,6 +3,7 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import { PACKAGE_TYPE_CONFIGS, packageSold } from '@/lib/package-types'
 import { packageRules } from '@/lib/ai/package-prompt-rules'
+import { nightsWithoutStay } from '@/app/pricing-grid/lib/grid-completeness'
 import { applyPackageToDays, describeRemoved } from '@/app/pricing-grid/lib/package-apply'
 
 const pkg = (slug: string) => PACKAGE_TYPE_CONFIGS.find(p => p.slug === slug)!
@@ -56,5 +57,26 @@ describe('switching package on the grid', () => {
 
   it('Land Package removes nothing', () => {
     expect(describeRemoved(applyPackageToDays([day], pkg('land-package')).removed)).toBe('')
+  })
+})
+
+describe('Cruise Only', () => {
+  const item = (rateId: string) => ({ rateId, name: rateId, rateEur: 1, rateNonEur: 1 })
+  const day = (n: number, slotId: string) =>
+    ({ id: `d${n}`, dayNumber: n, title: '', city: 'Luxor', description: '', isExpanded: false, dayType: 'tour', slots: [{ slotId, selectedItems: [item(slotId)], customAmount: 0 }] }) as never
+
+  it('keeps the ship and removes the hotels; a package with neither removes both', () => {
+    const days = [day(1, 'cruise'), day(2, 'accommodation')]
+    expect(applyPackageToDays(days, pkg('cruise-package')).removed).toEqual({ hotels: 1, airport: 0, overnightMoves: 0, cruises: 0 })
+    expect(applyPackageToDays(days, pkg('tours-only')).removed).toMatchObject({ hotels: 1, cruises: 1 })
+  })
+  it('tells the AI to fill the ship, never to leave it empty', () => {
+    const rules = packageRules(pkg('cruise-package'))
+    expect(rules).toMatch(/CRUISE ONLY/)
+    expect(rules).toMatch(/CRUISE INCLUDED/)
+    expect(rules).not.toMatch(/and "cruise" slots EMPTY|SHORE EXCURSIONS/)
+  })
+  it('a night with no ship is said on saving', () => {
+    expect(nightsWithoutStay([day(1, 'cruise'), day(2, 'guide')], { packageType: 'cruise-package' })).toEqual([2])
   })
 })

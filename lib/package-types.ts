@@ -13,6 +13,7 @@ export type PackageType =
   | 'day-trips'
   | 'tours-only'
   | 'land-package'
+  | 'cruise-package'
   | 'cruise-land'
   | 'shore-excursions'
 
@@ -60,6 +61,12 @@ export const PACKAGE_TYPE_CONFIGS: PackageTypeConfig[] = [
     includes: { accommodation: true, airportTransfers: true, internalTransfers: true, tours: true, meals: 'per-hotel', overnightMoves: true, startPoint: 'airport', cruise: false },
   },
   {
+    slug: 'cruise-package',
+    name: 'Cruise Only',
+    description: 'Nile cruise with its sightseeing and transfers. Every night on board, no hotels.',
+    includes: { accommodation: false, airportTransfers: false, internalTransfers: true, tours: true, meals: 'per-hotel', overnightMoves: true, startPoint: 'port', cruise: true },
+  },
+  {
     slug: 'cruise-land',
     name: 'Cruise + Land',
     description: 'Nile cruise combined with hotels and land tours.',
@@ -98,6 +105,10 @@ export function packageConfig(value: unknown): PackageTypeConfig {
   return PACKAGE_TYPE_CONFIGS.find(p => p.slug === slug) ?? PACKAGE_TYPE_CONFIGS.find(p => p.slug === DEFAULT_PACKAGE)!
 }
 
+/** Nights on a ship may be sold. A package with hotels may carry a cruise the
+ *  text names; Cruise Only sells the ship and no hotel. */
+export const sellsCruise = (pkg: PackageTypeConfig): boolean => pkg.includes.accommodation || pkg.includes.cruise
+
 /** The trip's airport pick-up and drop-off; one not chosen is as the package usually has it. */
 export function airportChoice(trip: { packageType?: unknown; airportPickup?: boolean | null; airportDropoff?: boolean | null }): AirportChoice {
   const usual = packageConfig(trip.packageType).includes.airportTransfers
@@ -121,7 +132,9 @@ export function getPackageTypeInstructions(packageType: PackageType): string {
   const instructions: string[] = []
 
   // Accommodation instructions
-  if (pkg.includes.accommodation) {
+  if (pkg.includes.cruise && !pkg.includes.accommodation) {
+    instructions.push('- INCLUDE the Nile cruise for every night; DO NOT include any hotels')
+  } else if (pkg.includes.accommodation) {
     instructions.push('- INCLUDE accommodation/hotels for each night of the trip')
     instructions.push('- Suggest appropriate hotels based on the tier (Budget/Standard/Deluxe/Luxury)')
   } else {
@@ -187,6 +200,7 @@ export function getPackageTypeSummary(packageType: PackageType): {
   } else {
     excludes.push('Hotels/Accommodation')
   }
+  if (pkg.includes.cruise) includes.push('Nile Cruise')
 
   if (pkg.includes.airportTransfers) {
     includes.push('Airport Transfers')
