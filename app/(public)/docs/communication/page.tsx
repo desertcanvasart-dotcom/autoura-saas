@@ -133,6 +133,7 @@ export default function CommunicationPage() {
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
           <li>In a WhatsApp conversation, click <strong>Parse</strong>. On the Inbox&apos;s Email tab, click the purple sparkles icon on the email (<strong>Parse and price in the Pricing Grid</strong>).</li>
           <li>The Quote Builder opens and reads the request: the days and their cities, the number of travellers, start date, nationality, tour name and client name are filled in for you</li>
+          <li>From an email, the client&apos;s address is filled in too, even when the email came from you: a website form sent from your own address, or a request a colleague forwarded to another of your mailboxes. Your company&apos;s own addresses are never used. If the email names no client, the box stays empty for you to fill in.</li>
           <li>Review each day, adjust services, tier and margin, then <strong>Save</strong></li>
         </ol>
 
@@ -168,6 +169,7 @@ export default function CommunicationPage() {
           <li><strong>AI Copilot</strong> &mdash; when you reply, <strong>Suggest Reply</strong> writes a draft; <strong>Use</strong> puts it in the email for you to edit and send</li>
           <li><strong>Polish</strong> &mdash; rewrites what you typed as a finished email, in the language of the client&apos;s last email. Your signature and the quoted email stay as they are.</li>
           <li><strong>Translate</strong> &mdash; shows an email you received in the language you choose</li>
+          <li><strong>Links</strong> &mdash; web addresses, email addresses and international phone numbers in an email can be clicked, here, in its translation and on the All tab</li>
           <li><strong>Templates</strong> &mdash; Insert a message template while composing; its placeholders are filled from the client, partner or itinerary</li>
           <li><strong>Signatures</strong> &mdash; Your default signature is added automatically; pick another from the Signatures menu</li>
           <li><strong>Attachments</strong> &mdash; Download what a client sent</li>

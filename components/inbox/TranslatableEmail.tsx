@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { Languages, Loader2 } from 'lucide-react'
+import LinkedText from './LinkedText'
 import { READ_LANGUAGES, readLanguage, type ReadLanguage } from '@/lib/email/translate-email'
 
 const LANG_KEY = 'autoura.email.readLanguage'
@@ -102,7 +103,7 @@ export default function TranslatableEmail({ text, children }: {
           <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-blue-700">
             {sameLanguage ? `Already in ${readLanguage(result.lang).name}` : `Translated${result.source ? ` from ${result.source}` : ''} — AI translation, check names and figures against the original`}
           </p>
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-900">{result.translation}</p>
+          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-900"><LinkedText text={result.translation} /></p>
           {result.trimmed && <p className="mt-2 text-xs italic text-gray-500">Earlier messages quoted below the email were not translated.</p>}
         </div>
       ) : children}
