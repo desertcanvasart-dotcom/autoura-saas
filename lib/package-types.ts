@@ -13,12 +13,12 @@ export type PackageType =
   | 'day-trips'
   | 'tours-only'
   | 'land-package'
-  | 'full-package'
   | 'cruise-land'
   | 'shore-excursions'
 
 export interface PackageTypeIncludes {
   accommodation: boolean
+  /** Usually sold with it. The trip's own choice wins (airportChoice). */
   airportTransfers: boolean
   internalTransfers: boolean
   tours: boolean
@@ -44,7 +44,7 @@ export const PACKAGE_TYPE_CONFIGS: PackageTypeConfig[] = [
   {
     slug: 'day-trips',
     name: 'Day Trips',
-    description: 'Day excursions from one base — every day returns there. No hotels or airport transfers sold.',
+    description: 'Day excursions from one base — every day returns there. No hotels sold.',
     includes: { accommodation: false, airportTransfers: false, internalTransfers: true, tours: true, meals: 'optional', overnightMoves: false, startPoint: 'hotel', cruise: false },
   },
   {
@@ -56,13 +56,7 @@ export const PACKAGE_TYPE_CONFIGS: PackageTypeConfig[] = [
   {
     slug: 'land-package',
     name: 'Land Package',
-    description: 'Hotels, tours, and internal transfers. No airport pickup.',
-    includes: { accommodation: true, airportTransfers: false, internalTransfers: true, tours: true, meals: 'per-hotel', overnightMoves: true, startPoint: 'hotel', cruise: false },
-  },
-  {
-    slug: 'full-package',
-    name: 'Full Package',
-    description: 'Everything included: hotels, all transfers, tours.',
+    description: 'Hotels, tours and transfers between cities.',
     includes: { accommodation: true, airportTransfers: true, internalTransfers: true, tours: true, meals: 'per-hotel', overnightMoves: true, startPoint: 'airport', cruise: false },
   },
   {
@@ -78,6 +72,43 @@ export const PACKAGE_TYPE_CONFIGS: PackageTypeConfig[] = [
     includes: { accommodation: false, airportTransfers: false, internalTransfers: true, tours: true, meals: 'optional', overnightMoves: false, startPoint: 'port', cruise: false },
   },
 ]
+
+// ============================================
+// The airport is the trip's choice, not the package's
+// ============================================
+// Airport transfers used to come with the package, and only packages with
+// hotels had them: a day tour ending at the airport fitted none, and its
+// transfer was taken out without a word (ITN-S-2026-8417, 2026-12-08). Any
+// package can now have a pick-up, a drop-off, both or neither. Full Package
+// was Land Package with both, so it is retired (migration 516).
+
+export interface AirportChoice { pickup: boolean; dropoff: boolean }
+
+export const DEFAULT_PACKAGE: PackageType = 'land-package'
+
+/** The package a saved or sent value means. Full Package, and nothing at all
+ *  (older trips), are Land Package; another value is kept as it is. */
+export function packageTypeOf(value: unknown): PackageType {
+  return typeof value === 'string' && value && value !== 'full-package' ? (value as PackageType) : DEFAULT_PACKAGE
+}
+
+/** Its definition; a value that is no package of the grid's reads as Land Package. */
+export function packageConfig(value: unknown): PackageTypeConfig {
+  const slug = packageTypeOf(value)
+  return PACKAGE_TYPE_CONFIGS.find(p => p.slug === slug) ?? PACKAGE_TYPE_CONFIGS.find(p => p.slug === DEFAULT_PACKAGE)!
+}
+
+/** The trip's airport pick-up and drop-off; one not chosen is as the package usually has it. */
+export function airportChoice(trip: { packageType?: unknown; airportPickup?: boolean | null; airportDropoff?: boolean | null }): AirportChoice {
+  const usual = packageConfig(trip.packageType).includes.airportTransfers
+  return { pickup: trip.airportPickup ?? usual, dropoff: trip.airportDropoff ?? usual }
+}
+
+/** The package as this trip sells it: its own includes, with the airport as chosen. */
+export function packageSold(value: unknown, airport: AirportChoice): PackageTypeConfig {
+  const pkg = packageConfig(value)
+  return { ...pkg, includes: { ...pkg.includes, airportTransfers: airport.pickup || airport.dropoff } }
+}
 
 /**
  * Get the AI prompt instructions based on package type

@@ -59,7 +59,7 @@ export default function ItineraryCreationPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Starting the Days</h2>
         <p className="text-gray-600 mb-3">
-          First choose the <strong>Package Type</strong> &mdash; Day Trips, Tours Only, Land Package, Full Package, Cruise + Land, or Shore Excursions &mdash; so the AI knows what the client is buying. Then:
+          First choose the <strong>Package Type</strong> &mdash; Day Trips, Tours Only, Land Package, Cruise + Land, or Shore Excursions &mdash; so the AI knows what the client is buying. Tick <strong>Airport pick-up</strong> or <strong>Airport drop-off</strong> if the trip starts or ends at the airport; both work with any package. Then:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Paste Text</strong> &mdash; Paste the request and click <strong>Parse &amp; Generate Quote</strong>. A vague request gets an AI-suggested trip, marked so, for you to review.</li>
@@ -68,6 +68,9 @@ export default function ItineraryCreationPage() {
         </ul>
         <p className="text-gray-600 mt-3">
           The AI fills in the days and their cities, the travellers, start date, nationality, tour name and client name. It reads WhatsApp messages, emails, day-by-day plans, PDFs and photos, and the common travel shorthand. It reads how many people travel, not who is a child: set the children and their ages yourself.
+        </p>
+        <p className="text-gray-600 mt-3">
+          Above the days, <strong>What the customer asked for</strong> lists the request item by item, in the customer&apos;s own words, and shows what is priced, included, or not in the quote yet. If the request asks for the airport, the airport box is ticked for you. Tick <strong>Dealt with</strong> on an item you have handled another way. You are told of anything still missing when you save the quote and when you send it from its page. The original request is kept with the trip.
         </p>
         <DocScreenshot src="/docs/itinerary-creation/parser-review.webp" alt="The Quote Builder with its settings header and the Paste Text, Upload and Load / Build inputs" />
       </section>

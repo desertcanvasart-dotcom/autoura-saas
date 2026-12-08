@@ -101,7 +101,7 @@ function route(rates: AllRates, pax: number, match: (o: RouteOption) => boolean)
  * "Airport ↔ Hotel" (2026-12-07). Same price: the one that says "hotel".
  * Each preference yields when no route meets it.
  */
-function airportTransfer(rates: AllRates, pax: number, where: string | null | undefined): RateOption | null {
+export function airportTransfer(rates: Pick<AllRates, 'route'>, pax: number, where: string | null | undefined): RateOption | null {
   const prefer = (list: RouteOption[], test: (o: RouteOption) => boolean) => {
     const some = list.filter(test)
     return some.length ? some : list

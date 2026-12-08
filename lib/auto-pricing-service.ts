@@ -26,7 +26,7 @@
 // ============================================
 
 import { createClient } from '@supabase/supabase-js'
-import { PACKAGE_TYPE_CONFIGS } from '@/lib/package-types'
+import { packageConfig } from '@/lib/package-types'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { getCurrencySymbol } from '@/lib/currency'
@@ -736,7 +736,8 @@ export function parseItinerary(itineraryData: any, opts?: {
    *  product with no airport transfers must not default them onto days, and
    *  a product with no accommodation has no hotel check-ins to price.
    *  EXPLICIT day.services always win — same precedence as the grid.
-   *  Omitted = full-package, the engine's historical assumption. */
+   *  Omitted = hotels and airport transfers (Land Package), the
+   *  engine's historical assumption. */
   packageType?: string
   /** A DAY TOUR (operator, 2026-09-21): "Overnight at a certain city is used
    *  only in packages, but day tours do not require overnight or stays to be
@@ -852,9 +853,7 @@ export function parseItinerary(itineraryData: any, opts?: {
     // departure AND hotel check-in AND check-out onto its one day — a day
     // tour priced like a whole package — and no product ever escaped the
     // full-package assumption. Explicit day.services still win.
-    const pkgIncludes = PACKAGE_TYPE_CONFIGS.find(
-      p => p.slug === (opts?.packageType ?? 'full-package')
-    )?.includes ?? PACKAGE_TYPE_CONFIGS.find(p => p.slug === 'full-package')!.includes
+    const pkgIncludes = packageConfig(opts?.packageType).includes
     const isSingleDay = itineraryData.length === 1
 
     // On a day tour the guide is not something a day has to ask for: it is

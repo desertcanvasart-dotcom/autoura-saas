@@ -3,7 +3,7 @@
 import { useState, useRef } from 'react'
 import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
-import { PACKAGE_TYPE_CONFIGS, type PackageType } from '@/lib/package-types'
+import { PACKAGE_TYPE_CONFIGS, type AirportChoice, type PackageType } from '@/lib/package-types'
 import { Plus, FileText, Upload, Loader2, Trash2, X, File, Image, FileSpreadsheet } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 
@@ -68,6 +68,9 @@ interface InputPanelProps {
    *  product does not sell, and the value is saved onto the itinerary. */
   packageType: PackageType
   onPackageTypeChange: (p: PackageType) => void
+  /** The trip starts / ends at the airport: on any package. */
+  airport: AirportChoice
+  onAirportChange: (end: keyof AirportChoice, on: boolean) => void
   /** The agency's itinerary format, written with its own rate names: text
    *  in it is read by name, without the AI (structured-itinerary.ts). */
   formatTemplate?: () => string
@@ -75,7 +78,7 @@ interface InputPanelProps {
   namesList?: () => string
 }
 
-export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFromBlock, onLoadItinerary, onClearAll, isParsing, isBusy = false, hasDays, packageType, onPackageTypeChange, formatTemplate, namesList }: InputPanelProps) {
+export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFromBlock, onLoadItinerary, onClearAll, isParsing, isBusy = false, hasDays, packageType, onPackageTypeChange, airport, onAirportChange, formatTemplate, namesList }: InputPanelProps) {
   const [text, setText] = useState('')
   const [showPaste, setShowPaste] = useState(false)
   const [itineraryId, setItineraryId] = useState('')
@@ -205,8 +208,8 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
       )}
 
       {/* Package Type — pick the product BEFORE pasting anything. The parse
-          prompt, the scrub and the completeness gate all read it; Full
-          Package is the grid's historical behaviour. */}
+          prompt, the scrub and the completeness gate all read it. The
+          airport is ticked beside it, for any package. */}
       <div className="px-4 pt-3 pb-2.5 border-b border-gray-100">
         <div className="flex items-center gap-2 mb-1.5">
           <div className="text-xs font-bold text-gray-400 uppercase tracking-widest">Package Type</div>
@@ -228,6 +231,21 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
               {pkg.name}
             </button>
           ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs text-gray-700">
+          {([['pickup', 'Airport pick-up'], ['dropoff', 'Airport drop-off']] as const).map(([end, label]) => (
+            <label key={end} className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={airport[end]}
+                disabled={isWorking}
+                onChange={e => onAirportChange(end, e.target.checked)}
+                className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              />
+              {label}
+            </label>
+          ))}
+          <span className="text-gray-400">The trip starts or ends at the airport. Works with any package.</span>
         </div>
       </div>
 

@@ -95,7 +95,8 @@ describe('pricing-grid parse — AI service failures are named', () => {
     const json = await res.json()
     expect(res.status).toBe(422)
     expect(json.error).toBe('Could not parse or generate itinerary from the provided text')
-    expect(create).toHaveBeenCalledTimes(2)
+    // The reading, the parse, the fallback.
+    expect(create).toHaveBeenCalledTimes(3)
   })
 
   it('full mode: a good reply still parses into days', async () => {
@@ -132,5 +133,29 @@ describe('pricing-grid parse — AI service failures are named', () => {
       customAmount: 0,
       selectedItems: [{ rateId: 'water-standard', name: 'Water Bottles', rateEur: 0, rateNonEur: 0 }],
     })
+  })
+
+  it('the request is read first, without rates or package, and its airport wins over the package', async () => {
+    create
+      .mockResolvedValueOnce(reply(JSON.stringify({
+        startsAt: 'elsewhere', endsAt: 'airport', endCity: 'Cairo',
+        items: [{ kind: 'airport_dropoff', label: 'Drop-off at the airport', quote: 'museum on day two', day: 2, names: [] }],
+      })))
+      .mockResolvedValueOnce(reply(JSON.stringify({ metadata: {}, days: [{ dayNumber: 1, title: 'Giza', city: 'Cairo', slots: {} }] })))
+    const json = await (await post({ text: TEXT, package_type: 'tours-only' })).json()
+    const [read, price] = create.mock.calls.map(c => c[0] as { system: string; messages: Array<{ content: string }> })
+    expect(read.system).not.toContain('ent-1')
+    expect(price.system).toContain('AIRPORT DROP-OFF ONLY')
+    expect(price.messages[0].content).toContain('Day 2: Drop-off at the airport')
+    expect(json.request).toMatchObject({ airport: { pickup: false, dropoff: true }, endCity: 'Cairo' })
+  })
+
+  it('a request that could not be listed is said', async () => {
+    create
+      .mockResolvedValueOnce(reply('no'))
+      .mockResolvedValueOnce(reply(JSON.stringify({ metadata: {}, days: [{ dayNumber: 1, title: 'Giza', city: 'Cairo', slots: {} }] })))
+    const json = await (await post({ text: TEXT })).json()
+    expect(json.request).toBeNull()
+    expect(json.notes.join()).toContain('could not be listed')
   })
 })

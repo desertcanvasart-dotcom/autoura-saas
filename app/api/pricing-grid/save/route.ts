@@ -15,6 +15,8 @@ import { gridDayFlags, gridOvernightCity } from '@/lib/itineraries/grid-day-flag
 
 import { NextRequest, NextResponse } from 'next/server'
 import { defaultCostMode } from '@/lib/itineraries/default-cost-mode'
+import { packageTypeOf } from '@/lib/package-types'
+import { savedChecklist } from '@/lib/requests/checklist'
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
 import { isOwnAddress, loadOwnAddresses } from '@/lib/email/own-address'
 import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
@@ -259,12 +261,15 @@ export async function POST(request: NextRequest) {
       // The rules that priced it; none for a partner's trip (adult prices).
       child_rules: party ? (party.rules as unknown as Json) : null,
       tier: config.tier || 'standard',
-      // Was hardcoded 'land-package' — EVERY grid-saved itinerary was
-      // stamped a land package whatever it actually was, and anything
-      // reading the field downstream believed it. The grid is told the
-      // product now; missing (older clients) means full-package, the shape
-      // the gate always assumed.
-      package_type: config.packageType || 'full-package',
+      // What the customer is buying, and the airport at either end of it
+      // (lib/package-types); NULL = as the package usually has it.
+      package_type: packageTypeOf(config.packageType),
+      airport_pickup: typeof config.airportPickup === 'boolean' ? config.airportPickup : null,
+      airport_dropoff: typeof config.airportDropoff === 'boolean' ? config.airportDropoff : null,
+      // The request and its list. A tab opened before they existed sends
+      // neither, and a re-save from it leaves what the trip has.
+      ...('requestText' in config ? { source_conversation: typeof config.requestText === 'string' ? config.requestText.slice(0, 100_000) || null : null } : {}),
+      ...(Array.isArray(body.requestChecklist) ? { request_checklist: (body.requestChecklist.length ? savedChecklist(body.requestChecklist) : null) as unknown as Json } : {}),
       // The nights the customer books themselves (514); none on any other trip.
       own_hotels: ownHotelNights(days, n => overnightByDay.get(n)) as unknown as Json,
       total_cost: finalSellingTotal,

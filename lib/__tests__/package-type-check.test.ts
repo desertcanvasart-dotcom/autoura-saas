@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { PACKAGE_TYPE_CONFIGS } from '@/lib/package-types'
+import { DEFAULT_PACKAGE, PACKAGE_TYPE_CONFIGS } from '@/lib/package-types'
 
 // ============================================
 // package_type: the TS vocabularies must fit the DB CHECK
@@ -56,8 +56,7 @@ describe('package_type vocabulary vs DB CHECK', () => {
 
   it("the pricing grid's default package type is accepted by the CHECK", () => {
     const src = readFileSync(path.join(ROOT, 'app', 'api', 'pricing-grid', 'save', 'route.ts'), 'utf8')
-    const m = src.match(/package_type:[^\n]*\|\|\s*'([^']+)'/)
-    if (!m) throw new Error('pricing-grid save: could not find the package_type default')
-    expect(allowed, `grid default '${m[1]}' is missing from migration 322's CHECK`).toContain(m[1])
+    expect(src).toContain('package_type: packageTypeOf(config.packageType)')
+    expect(allowed).toContain(DEFAULT_PACKAGE)
   })
 })
