@@ -32,6 +32,7 @@
 // journey), never a name it was saved under.
 
 import type { AllRates, GridDay, RateOption, SelectedItem, SlotValue } from '../types'
+import { optionsOfEveryTier } from './rate-options'
 import { supplementItem } from './single-supplement'
 
 export type HydrateMode = 'all' | 'missing'
@@ -62,7 +63,7 @@ export function hydrateDayRates(
   const next = days.map(day => {
     let dayChanged = false
     const slots = day.slots.map(slot => {
-      const options: RateOption[] = (rates as Record<string, RateOption[] | undefined>)[slot.slotId] ?? []
+      const options = optionsOfEveryTier(rates, slot.slotId)
       let out = slot
       if (slot.slotId === 'water') {
         out = waterSlot(slot, options, mode)

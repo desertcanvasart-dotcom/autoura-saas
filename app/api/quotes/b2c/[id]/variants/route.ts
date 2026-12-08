@@ -18,14 +18,21 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     if (!group) return NextResponse.json({ success: false, error: 'Quote not found' }, { status: 404 })
     // The languages to offer: those with a guide price. Extra: without them the
     // rest of the card still works.
-    const [items, { data: rates, error: ratesError }] = await Promise.all([
+    const [items, { data: rates, error: ratesError }, tiers, { data: hotels, error: hotelsError }, { data: ships, error: shipsError }] = await Promise.all([
       loadVocabulary(supabase, 'guide_language').catch(() => []),
       supabase.from('guide_rates').select('id, guide_language, other_languages, city, other_cities, full_day_rate, base_rate_eur').eq('is_active', true),
+      loadVocabulary(supabase, 'tier').catch(() => []),
+      supabase.from('accommodation_rates').select('tier').eq('is_active', true),
+      supabase.from('nile_cruises').select('tier').eq('is_active', true),
     ])
     if (ratesError) console.error('Quote versions, guide languages:', ratesError.message)
+    if (hotelsError || shipsError) console.error('Quote versions, hotel levels:', (hotelsError ?? shipsError)!.message)
+    // Every level by name, and whether the rates have a hotel or a ship at it.
+    const has = (rows: Array<{ tier: string | null }> | null, key: string) => !!rows?.some(r => r.tier === key)
+    const levels = tiers.map(t => ({ key: t.key, label: t.label, hotels: has(hotels, t.key), ships: has(ships, t.key) }))
     const languages = languagesWithRates(items.filter(i => i.is_active).map(i => ({ key: i.key, label: i.label })), rates ?? [])
       .filter(l => l.hasRate).map(l => l.label)
-    return NextResponse.json({ success: true, group, languages })
+    return NextResponse.json({ success: true, group, languages, levels })
   } catch (error) {
     console.error('Quote versions error:', error)
     return NextResponse.json({ success: false, error: 'Could not read the versions of this quote' }, { status: 500 })
