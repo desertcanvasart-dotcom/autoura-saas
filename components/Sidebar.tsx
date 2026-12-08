@@ -9,11 +9,11 @@ import { useRole } from '@/hooks/useRole'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useInboxUnreadCount, useTeamBadges } from '@/lib/use-inbox-unread'
 import NavCount from '@/components/nav/NavCount'
-import { mainNavFor, activeHref, sectionItems, SETTINGS_LINK, PLATFORM_ADMIN_LINK, LAST_APP_PATH_KEY, type NavBadge, type NavItem } from '@/lib/nav/config'
+import { mainNavFor, activeHref, SETTINGS_LINK, PLATFORM_ADMIN_LINK, LAST_APP_PATH_KEY, type NavBadge, type NavItem } from '@/lib/nav/config'
 
 // The main sidebar, built from lib/nav/config.ts — no link is written here.
 // Setup lives in the Settings area (its own layout); the account and
-// notifications in the top bar. The rate sheets sit in foldable groups.
+// notifications in the top bar.
 
 interface SidebarProps {
   /** Small screens: the sidebar is a drawer opened from the top bar. */
@@ -24,17 +24,6 @@ interface SidebarProps {
 // Collapsed sections, remembered per login. Storing the COLLAPSED ones means
 // a section added later starts open.
 const storageKey = (userId: string) => `autoura-sidebar-sections:${userId}`
-// Groups (the rate sheets) start folded; the OPENED ones are remembered.
-const groupsKey = (userId: string) => `autoura-sidebar-groups:${userId}`
-
-function readList(key: string): string[] {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) || '[]')
-    return Array.isArray(saved) ? saved.filter((k: unknown): k is string => typeof k === 'string') : []
-  } catch {
-    return []
-  }
-}
 
 export const ICON_PROPS = { size: 18, strokeWidth: 1.7 } as const
 
@@ -67,24 +56,9 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
     approvals: team.approvals || null,
   }
 
-  const allItems = useMemo(() => sections.flatMap(sectionItems), [sections])
+  const allItems = useMemo(() => sections.flatMap(s => s.items), [sections])
   const current = activeHref([...allItems, SETTINGS_LINK], pathname, search)
-  const currentSection = sections.find(s => sectionItems(s).some(i => i.href === current))?.key
-  const currentGroup = sections.flatMap(s => s.groups ?? []).find(g => g.items.some(i => i.href === current))?.key
-
-  const [openGroups, setOpenGroups] = useState<string[]>([])
-  const [groupsLoadedFor, setGroupsLoadedFor] = useState<string | null>(null)
-  useEffect(() => {
-    if (!user?.id) return
-    setOpenGroups(readList(groupsKey(user.id)))
-    setGroupsLoadedFor(user.id)
-  }, [user?.id])
-  useEffect(() => {
-    if (!user?.id || groupsLoadedFor !== user.id) return
-    try { localStorage.setItem(groupsKey(user.id), JSON.stringify(openGroups)) } catch { /* private mode */ }
-  }, [openGroups, user?.id, groupsLoadedFor])
-  const toggleGroup = (key: string) =>
-    setOpenGroups(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]))
+  const currentSection = sections.find(s => s.items.some(i => i.href === current))?.key
 
   const [collapsed, setCollapsed] = useState<string[]>([])
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
@@ -152,7 +126,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
           {sections.map(section => {
             const isOpen = section.key === currentSection || !collapsed.includes(section.key)
             const folded = !isOpen
-            const hasNews = folded && sectionItems(section).some(i => i.badge && badges[i.badge])
+            const hasNews = folded && section.items.some(i => i.badge && badges[i.badge])
             return (
               <div key={section.key}>
                 {section.title && (
@@ -173,30 +147,6 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
                   </button>
                 )}
                 {isOpen && <div className="space-y-0.5">{section.items.map(renderItem)}</div>}
-                {isOpen && section.groups?.map(group => {
-                  const groupOpen = group.key === currentGroup || openGroups.includes(group.key)
-                  return (
-                    <div key={group.key} className="mt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => toggleGroup(group.key)}
-                        aria-expanded={groupOpen}
-                        className="flex items-center gap-2 w-full px-3 py-1.5 rounded-lg text-[14px] text-gray-700 hover:bg-gray-100"
-                      >
-                        <ChevronDown
-                          size={16}
-                          strokeWidth={1.7}
-                          className={`shrink-0 text-gray-500 transition-transform ${groupOpen ? '' : '-rotate-90'}`}
-                          aria-hidden
-                        />
-                        <span className="truncate">{group.title}</span>
-                      </button>
-                      {groupOpen && (
-                        <div className="ml-5 pl-2 border-l border-gray-200 space-y-0.5">{group.items.map(renderItem)}</div>
-                      )}
-                    </div>
-                  )
-                })}
               </div>
             )
           })}

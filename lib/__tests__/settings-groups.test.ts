@@ -8,7 +8,7 @@ describe('the Settings menu groups', () => {
 
   it('has these groups, in this order', () => {
     expect(SETTINGS_NAV.map(g => g.title)).toEqual([
-      'Account', 'Company & brand', 'Team & My Company', 'Pricing & suppliers',
+      'Account', 'Company & brand', 'Team & My Company', 'Rates', 'Pricing & suppliers',
       'Trip building', 'Messaging & integrations', 'AI & content',
     ])
   })
@@ -21,8 +21,8 @@ describe('the Settings menu groups', () => {
   })
   it('every page is listed once, and no address changed', () => {
     const hrefs = SETTINGS_NAV.flatMap(g => g.items.map(i => i.href))
-    expect(hrefs).toHaveLength(30)
-    expect(new Set(hrefs).size).toBe(30)
+    expect(hrefs).toHaveLength(32)
+    expect(new Set(hrefs).size).toBe(32)
     expect(hrefs).toContain('/settings/agents')
   })
 })

@@ -44,7 +44,7 @@ export function jumpEntriesFor(role: PermissionRole, opts: { platformStaff?: boo
   if (canSee(RATES_ROLES, role)) {
     for (const group of RATE_GROUPS) {
       for (const c of group.categories) {
-        out.push({ label: c.label, href: rateCategoryHref(c.slug), icon: c.icon, hint: `Rates › ${group.title}`, keywords: ['rates'] })
+        out.push({ label: c.label, href: rateCategoryHref(c.slug), icon: c.icon, hint: `Settings › Rates › ${group.title}`, keywords: ['rates'] })
       }
     }
   }

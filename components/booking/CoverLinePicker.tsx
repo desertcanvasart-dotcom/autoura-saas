@@ -92,7 +92,7 @@ export default function CoverLinePicker({
           ) : options.own.length === 0 && options.suppliers.length === 0 ? (
             <p className="text-xs text-gray-600">
               Nobody to offer: no own people or cars, and no supplier of this kind in your supplier book.
-              Add one under CRM → Suppliers{options.uses_network ? <>, or <a href="/suppliers?tab=network" className="text-blue-700 underline">find one in the network</a></> : null}.
+              Add one under Contacts → Suppliers{options.uses_network ? <>, or <a href="/suppliers?tab=network" className="text-blue-700 underline">find one in the network</a></> : null}.
             </p>
           ) : (
             <>

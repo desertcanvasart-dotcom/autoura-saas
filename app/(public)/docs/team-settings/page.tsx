@@ -52,18 +52,22 @@ export default function TeamSettingsPage() {
                 <td className="px-4 py-2.5">Approvals (all staff) &middot; Team &amp; roles (admins) &middot; Staff directory &middot; Departments &middot; Seats (admins) &middot; AI agents (admins)</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
+                <td className="px-4 py-2.5 font-medium whitespace-nowrap">Rates</td>
+                <td className="px-4 py-2.5">Rates overview &middot; Rates check, then the <Link href="/docs/tours-rates" className="text-primary-600 hover:underline">rate sheets</Link> in four foldable groups &mdash; admins and managers</td>
+              </tr>
+              <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Pricing &amp; suppliers</td>
                 <td className="px-4 py-2.5">Pricing defaults (admins) &middot; Currencies &amp; rates (admins) &middot; Seasonal premiums &middot; Supplier network</td>
               </tr>
-              <tr className="border-b border-gray-100">
+              <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Trip building</td>
                 <td className="px-4 py-2.5">Destinations &middot; Day blocks &middot; Zones &middot; Road times &middot; Attraction names &middot; Vocabulary &mdash; all admins</td>
               </tr>
-              <tr className="border-b border-gray-100 bg-gray-50/50">
+              <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Messaging &amp; integrations</td>
                 <td className="px-4 py-2.5">Message templates &middot; WhatsApp (admins) &middot; Webhooks (admins)</td>
               </tr>
-              <tr className="border-b border-gray-100">
+              <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">AI &amp; content</td>
                 <td className="px-4 py-2.5">Content library &middot; Writing rules &middot; AI prompts &middot; Copilot knowledge &middot; Copilot settings (admins)</td>
               </tr>
