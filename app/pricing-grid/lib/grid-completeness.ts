@@ -22,7 +22,7 @@
 // SelectedItem shape. See docs/PRICING-CONSOLIDATION-PLAN.md (Phase B) and the
 // migration 20260627_itinerary_days_day_type_components.sql.
 
-import { airportChoice, packageConfig, type PackageType } from '@/lib/package-types'
+import { airportChoice, packageConfig, sellsCruise, type PackageType } from '@/lib/package-types'
 import type {
   GridDay,
   GridConfig,
@@ -120,7 +120,8 @@ function packageMask(packageType: PackageType | undefined, trip: TripAirport = {
   const airport = airportChoice({ packageType, airportPickup: trip.airportPickup, airportDropoff: trip.airportDropoff })
   const mask: Partial<DayComponents> = {}
   if (!cfg.includes.accommodation) {
-    mask.overnight = false
+    // Cruise Only still has its nights, on board.
+    if (!sellsCruise(cfg)) mask.overnight = false
     // No accommodation sold → no hotel check-in/out services to price either.
     mask.hotelCheckIn = false
     mask.hotelCheckOut = false

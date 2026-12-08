@@ -32,6 +32,7 @@ const PACKAGE_TYPE_UI: Record<PackageType, { icon: React.ElementType; color: str
   'day-trips': { icon: Sun, color: 'text-amber-600', bgColor: 'bg-amber-50', borderColor: 'border-amber-200' },
   'tours-only': { icon: Map, color: 'text-blue-600', bgColor: 'bg-blue-50', borderColor: 'border-blue-200' },
   'land-package': { icon: Building2, color: 'text-primary-600', bgColor: 'bg-primary-50', borderColor: 'border-primary-200' },
+  'cruise-package': { icon: Ship, color: 'text-blue-600', bgColor: 'bg-blue-50', borderColor: 'border-blue-200' },
   'cruise-land': { icon: Ship, color: 'text-primary-600', bgColor: 'bg-primary-50', borderColor: 'border-primary-200' },
   'shore-excursions': { icon: Anchor, color: 'text-primary-600', bgColor: 'bg-primary-50', borderColor: 'border-primary-200' },
 }
