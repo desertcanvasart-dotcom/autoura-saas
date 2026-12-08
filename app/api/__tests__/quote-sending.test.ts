@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   emails: [] as Row[],
   whatsapp: [] as Row[],
   uploads: [] as string[],
+  links: [] as Row[],
   updates: [] as { table: string; data: Row }[],
 }))
 
@@ -41,7 +42,7 @@ function chain(table: string) {
     return { data: rows(), error: null }
   }
   const b: Row = {
-    select: () => b, eq: () => b, in: () => b, order: () => b,
+    select: () => b, eq: () => b, in: () => b, order: () => b, not: () => b, limit: async () => ({ data: [rows()].filter(Boolean), error: null }),
     update: (d: Row) => { mode = 'update'; payload = d; return b },
     single: async () => done(), maybeSingle: async () => done(),
     then: (r: (v: unknown) => void) => r(done()),
@@ -61,6 +62,10 @@ vi.mock('resend', () => ({ Resend: class { emails = { send: async (m: Row) => { 
 vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: async (m: Row) => { h.whatsapp.push(m); return { success: true, messageId: 'wa' } } }))
 vi.mock('@/lib/storage/shareable-pdf', () => ({
   uploadShareablePdf: async (_db: unknown, o: { fileName: string }) => { h.uploads.push(o.fileName); return { ok: true, url: `https://signed/${o.fileName}`, path: o.fileName } },
+}))
+vi.mock('@/lib/quotes/quote-link', async (orig) => ({
+  ...(await orig<object>()),
+  ensureQuoteLink: async (_db: unknown, o: Row) => { h.links.push(o); return { ok: true, link: { token: 'tok' } } },
 }))
 vi.mock('@/lib/pricing/itinerary-completeness', () => ({
   loadItineraryCompleteness: async () => ({ ok: true, completeness: { complete: true, gaps: [] } }),
@@ -90,7 +95,7 @@ const b2cQuote = (over: Row = {}) => ({
 })
 
 beforeEach(() => {
-  h.emails.length = 0; h.whatsapp.length = 0; h.uploads.length = 0; h.updates.length = 0
+  h.emails.length = 0; h.whatsapp.length = 0; h.uploads.length = 0; h.links.length = 0; h.updates.length = 0
   h.tenant = {
     company_name: 'Atlas Trails', tagline: 'Morocco, slowly', contact_email: 'hi@atlas.example',
     company_phone: '+212 5 22', company_website: 'atlas.example',
@@ -173,7 +178,26 @@ describe('POST /api/whatsapp/send-quote (itinerary)', () => {
     total_cost: 0, margin_percent: 25, start_date: '2026-11-01', end_date: '2026-11-07', num_adults: 2, num_children: 0,
   })
 
-  it('goes to the trip’s client at the total the page shows, as the agency', async () => {
+  it('a trip with a quote sends that quote: its page link, at its price, to the trip’s client', async () => {
+    h.itinerary = { ...itinerary('draft'), client_name: 'Robin' }
+    h.services = [{ total_cost: 2000, client_price: 2400 }]
+    h.quote = b2cQuote({ clients: null }) // a quote with no client of its own still goes
+    const res = await sendItineraryQuote(post({ itineraryId: 'it-1' }))
+    expect(res.status).toBe(200)
+    expect((await res.json()).message).toContain('3,000.00')
+    expect(h.whatsapp).toHaveLength(1)
+    expect(h.whatsapp[0]).toMatchObject({ to: '+212600000000', chat: 'save' })
+    expect(h.whatsapp[0].body).toContain('Dear Robin')
+    expect(h.whatsapp[0].body).toMatch(/https?:\/\/\S+\/q\/tok/)
+    expect(h.whatsapp[0].body).toContain('3,000.00')
+    expect(h.whatsapp[0].body).not.toContain('2,400.00')
+    // The link Share copied a minute ago keeps working.
+    expect(h.links).toEqual([expect.objectContaining({ quoteId: 'q1', fresh: false })])
+    expect(h.updates.some(u => u.table === 'itineraries' && u.data.status === 'sent')).toBe(true)
+  })
+
+  it('without a quote, goes to the trip’s client at the total the page shows, as the agency', async () => {
+    h.quote = null
     h.itinerary = itinerary('draft')
     h.services = [{ total_cost: 2000, client_price: 2400 }]
     expect((await sendItineraryQuote(post({ itineraryId: 'it-1', clientPhone: '+19999999999' }))).status).toBe(200)
@@ -185,6 +209,7 @@ describe('POST /api/whatsapp/send-quote (itinerary)', () => {
 
   it('never moves a confirmed trip back to "sent"', async () => {
     h.itinerary = itinerary('confirmed')
+    h.quote = null
     h.services = [{ total_cost: 2000, client_price: 2400 }]
     await sendItineraryQuote(post({ itineraryId: 'it-1' }))
     expect(h.updates.some(u => u.table === 'itineraries')).toBe(false)

@@ -10,6 +10,7 @@ import { generateShareToken } from '@/lib/itinerary-share'
 import { appRedirectBase } from '@/lib/oauth-config'
 import { openTripLinkForItinerary, quoteBooking } from '@/lib/trip-page/one-link'
 import { ensureQuoteLink, priceFingerprint, quotePageUrl } from '@/lib/quotes/quote-link'
+import { latestClientQuote } from '@/lib/quotes/trip-quote'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /** The statuses sharing moves to 'sent' (as mark-sent); any later one is kept. */
@@ -48,15 +49,8 @@ async function markItinerarySent(supabase: SupabaseClient, tenantId: string, id:
  */
 async function quotePageForItinerary(tenantId: string, itineraryId: string, userId: string, request: NextRequest): Promise<string | null | 'error'> {
   const admin = createAdminClient()
-  const { data: quotes } = await admin
-    .from('b2c_quotes')
-    .select('id, status, selling_price, price_per_person, child_prices, currency, num_travelers, tier, valid_until')
-    .eq('tenant_id', tenantId)
-    .eq('itinerary_id', itineraryId)
-    .not('status', 'in', '(rejected,expired)')
-    .order('created_at', { ascending: false })
-    .limit(1)
-  const quote = (quotes?.[0] ?? null) as (Record<string, unknown> & { id: string; status: string | null; valid_until: string | null }) | null
+  const quote = await latestClientQuote(admin as never, tenantId, itineraryId).catch(() => 'error' as const)
+  if (quote === 'error') return 'error'
   if (!quote) return null
   const made = await ensureQuoteLink(admin as never, {
     tenantId,

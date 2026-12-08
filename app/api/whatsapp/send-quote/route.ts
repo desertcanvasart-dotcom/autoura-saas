@@ -10,7 +10,10 @@ import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { allowsIncomplete, describeGaps } from '@/lib/pricing/quote-completeness'
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
-import { requireAuth } from '@/lib/supabase-server'
+import { createAdminClient, requireAuth } from '@/lib/supabase-server'
+import { appRedirectBase } from '@/lib/oauth-config'
+import { sendQuoteWhatsApp } from '@/lib/quotes/send-quote'
+import { latestClientQuote } from '@/lib/quotes/trip-quote'
 import { checkAmountDeliverable } from '@/lib/pricing-guards'
 import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
 
@@ -90,6 +93,43 @@ export async function POST(request: NextRequest) {
         { success: false, error: 'Client phone number is required' },
         { status: 400 }
       )
+    }
+
+    // Mark the trip sent — only one still being quoted. Re-sending the quote
+    // for a confirmed (or later) trip moved it back to "sent".
+    const markTripSent = async () => {
+      if (itinerary.status && itinerary.status !== 'draft') return
+      const { error: statusError } = await supabase
+        .from('itineraries')
+        .update({ status: 'sent', updated_at: new Date().toISOString() })
+        .eq('id', itineraryId)
+        .eq('tenant_id', authResult.tenant_id)
+      if (statusError) console.error('send-quote: status not updated:', statusError.message)
+    }
+
+    // The trip has a client quote: send that quote, with the link to its page.
+    // The client used to get a short summary with nothing to open. Its price
+    // is the quote's, so the message and the page behind it always agree.
+    const quote = await latestClientQuote(createAdminClient() as never, authResult.tenant_id!, itineraryId)
+    if (quote) {
+      const sent = await sendQuoteWhatsApp(createAdminClient() as never, {
+        tenantId: authResult.tenant_id!,
+        type: 'b2c',
+        id: quote.id,
+        to: clientPhone,
+        toName: clientName,
+        parts: 'page',
+        keepLink: true,
+        appBase: appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url),
+        sentBy: authResult.user!.id,
+        allowIncomplete: allowsIncomplete(body?.allow_incomplete),
+      })
+      if (!sent.ok) return NextResponse.json(sent.json, { status: sent.status })
+      await markTripSent()
+      return NextResponse.json({
+        ...sent.json,
+        message: `Quote ${quote.quote_number} sent via WhatsApp with its page link, at ${formatMoney(Number(quote.selling_price), quote.currency || 'EUR')}`,
+      })
     }
 
     // The total the itinerary page and the client email show (the services'
@@ -177,18 +217,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Mark the quote sent — only a trip still being quoted. Re-sending the
-    // quote for a confirmed (or later) trip moved it back to "sent".
-    if (!itinerary.status || itinerary.status === 'draft') {
-      const { error: statusError } = await supabase
-        .from('itineraries')
-        .update({ status: 'sent', updated_at: new Date().toISOString() })
-        .eq('id', itineraryId)
-        .eq('tenant_id', authResult.tenant_id)
-      if (statusError) console.error('send-quote: status not updated:', statusError.message)
-    }
-
-
+    await markTripSent()
 
     return NextResponse.json({
       success: true,

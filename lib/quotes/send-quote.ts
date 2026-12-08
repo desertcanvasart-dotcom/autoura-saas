@@ -47,6 +47,11 @@ export interface SendQuoteInput {
   id: string
   /** The address or number to send to; the client's / partner's own when left out. */
   to?: string | null
+  /** Who it is addressed to, for a quote with no client of its own (the trip's client). */
+  toName?: string | null
+  /** Send the link the quote already has while it opens at this price, instead
+   *  of a new one: sent from the trip page, whose Share copies the same link. */
+  keepLink?: boolean
   /** The person said they mean to send a quote with unpriced services. */
   allowIncomplete: boolean
   /** What goes: the web page, the PDF, or both (lib/quotes/send-parts). Left
@@ -87,7 +92,7 @@ type QuoteRow = any
 interface Loaded { quote: QuoteRow; recipientName: string; email: string; phone: string }
 
 /** The quote with its client or partner, in this company. */
-async function loadQuote(db: SupabaseClient, tenantId: string, type: QuoteType, id: string): Promise<Loaded | SendQuoteResult> {
+async function loadQuote(db: SupabaseClient, tenantId: string, type: QuoteType, id: string, toName?: string | null): Promise<Loaded | SendQuoteResult> {
   if (type === 'b2c') {
     const { data, error } = await db
       .from('b2c_quotes')
@@ -102,8 +107,8 @@ async function loadQuote(db: SupabaseClient, tenantId: string, type: QuoteType, 
     if (error) throw error
     const quote = data as QuoteRow
     if (!quote) return answer(404, { success: false, error: 'Quote not found' })
-    if (!quote.clients) return answer(400, { success: false, error: 'Quote has no associated client' })
-    return { quote, recipientName: quote.clients.full_name, email: quote.clients.email, phone: quote.clients.phone }
+    if (!quote.clients && !toName) return answer(400, { success: false, error: 'Quote has no associated client' })
+    return { quote, recipientName: toName || quote.clients.full_name, email: quote.clients?.email, phone: quote.clients?.phone }
   }
   const { data, error } = await db
     .from('b2b_quotes')
@@ -193,7 +198,7 @@ async function pageLink(db: SupabaseClient, input: SendQuoteInput, quote: QuoteR
     fingerprint: priceFingerprint(quote),
     validUntil: quote.valid_until ?? null,
     createdBy: input.sentBy ?? null,
-    fresh: true,
+    fresh: !input.keepLink,
     booked: !!(await quoteBooking(db, input.tenantId, input.id)),
   })
   if (!made.ok) {
@@ -373,7 +378,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
 /** WhatsApp the quote — its page, a fresh PDF or both — from the company's number. */
 export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
   const { tenantId, type, id } = input
-  const loaded = await loadQuote(db, tenantId, type, id)
+  const loaded = await loadQuote(db, tenantId, type, id, input.toName)
   if ('json' in loaded) return loaded
   const { quote, recipientName } = loaded
 
