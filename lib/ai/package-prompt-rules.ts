@@ -22,7 +22,11 @@ export function packageRules(pkg: PackageTypeConfig, airport: AirportChoice = { 
     `## PACKAGE TYPE: ${pkg.name.toUpperCase()} — ${pkg.description}`,
     `These package rules OVERRIDE the day templates below where they conflict:`,
   ]
-  if (!pkg.includes.accommodation) {
+  if (!pkg.includes.accommodation && pkg.includes.cruise) {
+    rules.push(
+      `- CRUISE ONLY: every night is on board. Leave "accommodation" and "hotel_services" EMPTY on every day: no hotels are sold, also before or after the sailing.`
+    )
+  } else if (!pkg.includes.accommodation) {
     rules.push(
       `- NO accommodation: leave the "accommodation" and "cruise" slots EMPTY on every day. The client arranges their own hotels.`,
       `- NO hotel_services: leave "hotel_services" EMPTY on every day (no check-in/check-out porterage is sold).`
@@ -50,7 +54,7 @@ export function packageRules(pkg: PackageTypeConfig, airport: AirportChoice = { 
       `- ONE base: every day starts and ends at the same place. No "intercity_dropoff" and no "intercity_overnight"; a visit to another city is an "intercity_day_trip" from the base.`
     )
   }
-  if (pkg.includes.startPoint === 'port') {
+  if (pkg.includes.startPoint === 'port' && !pkg.includes.cruise) {
     rules.push(
       `- SHORE EXCURSIONS: each day starts and ends at the cruise port or terminal (the day's city is the port city). Transport is from the port and back; no hotels.`
     )

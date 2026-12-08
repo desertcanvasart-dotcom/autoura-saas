@@ -10,7 +10,7 @@ import { operatingCountryOf, regionTravelPhrase, isEgypt } from '@/lib/tenant-re
 import { NextRequest, NextResponse } from 'next/server'
 import { loadVocabularyForTenant } from '@/lib/vocabulary-server'
 import { labelFor } from '@/lib/vocabulary'
-import { airportChoice, packageSold } from '@/lib/package-types'
+import { airportChoice, packageSold, sellsCruise } from '@/lib/package-types'
 import { airportRoute } from '@/lib/rates/airport-route'
 import { airportAsked, READING_PROMPT, readingForPrompt, toReading } from '@/lib/ai/request-reading'
 import { packageRules } from '@/lib/ai/package-prompt-rules'
@@ -615,9 +615,9 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
         dropRoutes(day, airportRows)
       }
       if (!pkg.includes.overnightMoves) dropRoutes(day, overnightMoveRows)
-      // No accommodation sold = no nights on a ship either. A full package
-      // may still carry a cruise the text names; Cruise + Land requires one.
-      if (!pkg.includes.accommodation) clearSlot(day, 'cruise')
+      // A package with hotels may carry a cruise the text names; the two
+      // cruise packages require one; the others sell no night at all.
+      if (!sellsCruise(pkg)) clearSlot(day, 'cruise')
       if (pkg.includes.meals === 'none') clearSlot(day, 'meals')
       if (had.hotel > 0 && before('accommodation') === 0) said('the hotel', day)
       if (had.cruise > 0 && before('cruise') === 0) said('the cruise', day)
@@ -706,7 +706,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
     // Cruises, and an unnamed ship of another tier (the model ignoring the
     // tier) is said so it is checked. Before, a named ship of another tier
     // could not be picked at all (ITN-S-2026-7981).
-    if (pkg.includes.cruise || pkg.includes.accommodation) {
+    if (sellsCruise(pkg)) {
       const ships = (rates.cruises as Array<{ id: string; ship_name?: string | null; tier?: string | null }>)
         .filter(r => r.ship_name)
       const shipById = new Map(ships.map(r => [String(r.id), r]))

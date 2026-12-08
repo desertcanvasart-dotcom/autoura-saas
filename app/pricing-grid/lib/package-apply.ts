@@ -11,7 +11,7 @@
 // A full-day car with the airport in it ("AIRPORT-FULL DAY") is the day's car
 // too, so it is not removed here: airport-legs.ts puts a day tour in its place.
 
-import type { PackageTypeConfig } from '@/lib/package-types'
+import { sellsCruise, type PackageTypeConfig } from '@/lib/package-types'
 import { airportRoute } from '@/lib/rates/airport-route'
 import type { GridDay } from '../types'
 
@@ -37,7 +37,7 @@ export function applyPackageToDays(days: GridDay[], pkg: PackageTypeConfig): Pac
         changed = true
         return { ...slot, selectedItems: [] }
       }
-      if (!pkg.includes.accommodation && slot.slotId === 'cruise') {
+      if (!sellsCruise(pkg) && slot.slotId === 'cruise') {
         removed.cruises++
         changed = true
         return { ...slot, selectedItems: [] }
