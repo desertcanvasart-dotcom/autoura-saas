@@ -110,6 +110,8 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   // /settings without its own entry is admin-only (the rule above).
   '/settings/notifications': ['admin', 'manager', 'member', 'viewer'],
   '/settings/team': ['admin'],
+  // Everyone who works sees what the AI agents propose; the API decides who may approve.
+  '/settings/approvals': ['admin', 'manager', 'member'],
   // The staff directory (guides, drivers, office staff — not logins).
   '/settings/staff-directory': ['admin', 'manager'],
   // Sourcing (admins change it) and supplier sign-in approvals (admins decide).
@@ -156,7 +158,6 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   // approve and publish (lib/publish/admin-route.ts).
   '/publish': ['admin', 'manager', 'member'],
   '/copilot': ['admin', 'manager', 'member'],
-  '/approvals': ['admin', 'manager', 'member'],
   // Receipts, invoices and contracts open from Payments and Itineraries.
   '/documents': ['admin', 'manager', 'member'],
   '/whatsapp-parser': ['admin', 'manager', 'member'],

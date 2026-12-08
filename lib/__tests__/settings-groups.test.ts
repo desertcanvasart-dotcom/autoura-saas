@@ -13,7 +13,7 @@ describe('the Settings menu groups', () => {
     ])
   })
   it('AI agents sits with the people and the seats', () => {
-    expect(groups['Team & My Company']).toEqual(['Team & roles', 'Staff directory', 'Departments', 'Seats', 'AI agents'])
+    expect(groups['Team & My Company']).toEqual(['Approvals', 'Team & roles', 'Staff directory', 'Departments', 'Seats', 'AI agents'])
   })
   it('supplier network sits with pricing; webhooks with messaging', () => {
     expect(groups['Pricing & suppliers']).toContain('Supplier network')
@@ -21,8 +21,8 @@ describe('the Settings menu groups', () => {
   })
   it('every page is listed once, and no address changed', () => {
     const hrefs = SETTINGS_NAV.flatMap(g => g.items.map(i => i.href))
-    expect(hrefs).toHaveLength(29)
-    expect(new Set(hrefs).size).toBe(29)
+    expect(hrefs).toHaveLength(30)
+    expect(new Set(hrefs).size).toBe(30)
     expect(hrefs).toContain('/settings/agents')
   })
 })

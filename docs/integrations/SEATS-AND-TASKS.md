@@ -68,7 +68,7 @@ Staff (role `member`) also see tasks of seats they hold; owners, admins and mana
 - **Settings › Seats** (new, owner / admin; moves into the My Company sidebar group in stage C): each department with its seats, each seat with its holder (person, agent, or *Vacant*), its open task count, and "gets generated tasks". Add, rename, change holder (with "move the open tasks too?"), remove.
 - **Tasks:** *My tasks* first; seat shown on each task; an agent-held task shows the agent's badge and its deliverables as links.
 - **Generate tasks dialog:** each department's assignee pre-filled from its seat (the dry run already returns each task's `seat`; the dialog shows it in stage C). Without a pick, the seat's holder gets the task.
-- Sidebar: a **My Company** group with Seats and Approvals, shown only when the company has it switched on (`tenants.my_company_enabled`, super-admin toggle, on for Travel2Egypt).
+- Menu: Approvals, Departments, Seats and AI agents are in **Settings › Team & My Company** only. The main sidebar's My Company group was removed on 2026-12-08 (it is set up once; the main menu stays short); the Settings link shows how many proposals are waiting. Seats still work only where the company has My Company switched on (`tenants.my_company_enabled`).
 
 ## Stages (each its own PR; each migration applied only on your OK)
 
