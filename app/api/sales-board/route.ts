@@ -4,7 +4,7 @@ import { roleAllows } from '@/lib/api-role-gate'
 import { loadFxContext, convertMoneyRows } from '@/lib/fx-report'
 import { isUuid } from '@/lib/agents/queries'
 import { salesContext, fail } from '@/lib/sales/server'
-import { readCases, recentSteps } from '@/lib/sales/read'
+import { contactsOf, readCases, recentSteps } from '@/lib/sales/read'
 import { toCard } from '@/lib/sales/board'
 import { quietSince } from '@/lib/sales/quiet'
 
@@ -31,7 +31,14 @@ export async function GET(request: NextRequest) {
     console.error('Sales board failed:', error?.message ?? (recent as Error).message)
     return fail('Could not load the sales board', 500)
   }
-  const cards = data.map(c => ({ ...toCard(c, card), quietSince: recent && quietSince(c, recent, card.now) }))
+  // Only the search and Block need these: without them the board still opens.
+  const contacts = await contactsOf(auth.supabase, auth.tenant_id, data.map(c => c.client_id)).catch((e: Error) => {
+    console.error('Sales board: contacts failed:', e.message)
+    return null
+  })
+  const cards = data.map(c => ({
+    ...toCard(c, card), quietSince: recent && quietSince(c, recent, card.now), ...contacts?.get(c.client_id),
+  }))
 
   // Column totals are for managers and admins (owner, 2026-12-07); everyone
   // sees the value on each card.

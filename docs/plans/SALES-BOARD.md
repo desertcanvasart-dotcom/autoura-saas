@@ -144,6 +144,14 @@ Each stage is its own PR and is useful alone.
 - ChatGPT should be its own source: 6 of the 40 website enquiries so far came from it.
 - Country is unknown for almost every client. Suggest it from the phone's country code, marked as a guess.
 
+### Stage E: keeping the board clean (owner, 2026-12-08)
+
+- From a card's menu, or for several ticked cards: assign, not an enquiry, lost, block (managers and admins; blocks the WhatsApp number and closes as spam).
+- "Not an enquiry" says what it was: supplier, job seeker, spam, other (migration 515, kept in `lost_reason`).
+- Undo within 10 minutes, for the person who closed it. It also removes the closing from the history.
+- Search by name, phone, email or trip.
+- No Delete (closing is the archive), no dragging, and closing never touches the conversation. Nothing closes by itself.
+
 ### Separate small job: review request after the trip
 From two to thirty days after a trip ends, the dashboard's Needs attention offers "ask for a review". It opens the booking with the message ready in English, Spanish or Japanese. A person reads it, changes it if they like and sends the email. Nothing goes by itself, and each customer is asked once (`bookings.review_requested_at`, migration 508).
 

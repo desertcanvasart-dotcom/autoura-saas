@@ -35,6 +35,10 @@ export interface SalesCard {
   depositMissing: boolean
   /** Nothing has happened for 21 days, since then (lib/sales/quiet.ts). Open cards on the board only. */
   quietSince?: string | null
+  /** Email and numbers, for the search; on the board only. */
+  contact?: string[]
+  /** The WhatsApp number Block would block; on the board only. */
+  blockable?: string | null
   closedAt: string | null
   lostReason: string | null
   lostNote: string | null
@@ -102,14 +106,27 @@ export function toCard(c: CaseFacts, ctx: CardContext): SalesCard {
   }
 }
 
-export interface CardFilters { source: string; assignee: string; month: string }
+export interface CardFilters { source: string; assignee: string; month: string; search?: string }
+
+const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+
+/** Every word is in the name, trip, email or number: capitals, accents and the way a number is typed do not matter. */
+export function matchesSearch(c: SalesCard, search: string): boolean {
+  const words = plain(search).split(/\s+/).filter(Boolean)
+  if (!words.length) return true
+  const digits = /^[\d\s+().-]+$/.test(search.trim()) ? search.replace(/\D/g, '').replace(/^0+/, '') : ''
+  if (digits.length >= 4 && c.contact?.some(v => !v.includes('@') && v.replace(/\D/g, '').includes(digits))) return true
+  const text = plain([c.name, c.trip ?? '', ...(c.contact ?? [])].join(' '))
+  return words.every(w => text.includes(w))
+}
 
 /** 'all' lets everything through; assignee 'none' is nobody's. */
 export function filterCards(cards: readonly SalesCard[], f: CardFilters): SalesCard[] {
   return cards.filter(c =>
     (f.source === 'all' || c.source === f.source)
     && (f.assignee === 'all' || (f.assignee === 'none' ? !c.assignedTo : c.assignedTo === f.assignee))
-    && (f.month === 'all' || c.month === f.month))
+    && (f.month === 'all' || c.month === f.month)
+    && matchesSearch(c, f.search ?? ''))
 }
 
 /** Waiting customers first, the longest wait on top; then the newest. */

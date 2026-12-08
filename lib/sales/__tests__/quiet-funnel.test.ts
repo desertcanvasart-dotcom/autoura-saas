@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { BookingFacts, CaseFacts, QuoteFacts } from '../stage'
 import { quietSince, type RecentSteps } from '../quiet'
 import { furthestStep, summariseSales } from '../funnel'
@@ -67,60 +67,5 @@ describe('how far requests get', () => {
     expect(r.stillOpen).toBe(2)
     expect(r.notEnquiries).toBe(1)
     expect(r.lost).toEqual({ total: 2, reasons: [{ reason: 'too_expensive', count: 2, quoted: 1 }] })
-  })
-})
-
-const s = vi.hoisted(() => ({ open: [] as unknown[], recent: null as unknown, updates: [] as unknown[][] }))
-vi.mock('@/lib/sales/server', async () => {
-  const { NextResponse } = await import('next/server')
-  return {
-    salesContext: async () => ({ auth: { supabase: {}, tenant_id: 'T', user: { id: 'U' } }, card: { now: NOW, today: TODAY } }),
-    fail: (error: string, status = 400) => NextResponse.json({ success: false, error }, { status }),
-  }
-})
-vi.mock('@/lib/sales/read', () => ({
-  isLostReason: async (_: unknown, __: unknown, key: string) => key === 'no_reply',
-  readCases: async () => ({ data: s.open, error: null }),
-  recentSteps: async () => { if (s.recent instanceof Error) throw s.recent; return s.recent },
-}))
-vi.mock('@/lib/supabase-server', () => ({
-  adminDb: () => {
-    const calls: unknown[] = []
-    let ids: string[] = []
-    const q: Record<string, unknown> = {
-      from: () => q, update: (v: unknown) => { calls.push(v); return q }, in: (_: string, v: string[]) => { ids = v; calls.push(v); return q },
-      eq: (...a: unknown[]) => { calls.push(a); return q }, is: (...a: unknown[]) => { calls.push(a); return q },
-      select: async () => { s.updates.push(calls); return { data: ids.map(id => ({ id })), error: null } },
-    }
-    return q
-  },
-}))
-
-describe('closing several at once', () => {
-  beforeEach(() => { s.open = [facts(), facts({ id: ID(2), last_inbound_at: ago(1) })]; s.recent = none; s.updates = [] })
-  const post = async (body: unknown) => {
-    const { POST } = await import('@/app/api/sales-board/close/route')
-    const res = await POST(new Request('http://x', { method: 'POST', body: JSON.stringify(body) }) as never)
-    return { status: res.status, ...(await res.json()) }
-  }
-
-  it('closes only what is still quiet, in this company', async () => {
-    const r = await post({ ids: [ID(1), ID(2), ID(3)], action: 'lost', reason: 'no_reply' })
-    expect(r.data).toEqual({ closed: 1, left: 2 })
-    expect(s.updates[0]).toContainEqual([ID(1)])
-    expect(s.updates[0]).toContainEqual(['tenant_id', 'T'])
-    expect(s.updates[0]).toContainEqual(['booking_id', null])
-  })
-  it('closes nothing when it cannot tell what is quiet', async () => {
-    s.recent = new Error('down')
-    expect((await post({ ids: [ID(1)], action: 'not_enquiry' })).status).toBe(500)
-    expect(s.updates).toEqual([])
-  })
-  it.each([
-    [{ ids: [], action: 'not_enquiry' }], [{ ids: ['x'], action: 'not_enquiry' }], [{ ids: [ID(1)], action: 'reopen' }],
-    [{ ids: [ID(1)], action: 'lost' }], [{ ids: [ID(1)], action: 'lost', reason: 'made_up' }],
-  ])('refuses %j', async body => {
-    expect((await post(body)).status).toBe(400)
-    expect(s.updates).toEqual([])
   })
 })

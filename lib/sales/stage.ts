@@ -23,6 +23,16 @@ export const STAGE_LABEL: Record<Stage, string> = {
   cancelled: 'Booking cancelled',
 }
 
+/** What "Not an enquiry" was (migration 515): a fixed list, unlike the lost reasons. */
+export const NOT_ENQUIRY = { supplier: 'Supplier or partner', job_seeker: 'Job seeker', spam: 'Spam', other: 'Something else' } as const
+export type NotEnquiry = keyof typeof NOT_ENQUIRY
+
+/** Why a request was closed, in words; null when nothing was said. */
+export function closedReason(closedAs: unknown, reason: unknown, lostLabel: (key: string) => string): string | null {
+  if (typeof reason !== 'string' || !reason) return null
+  return closedAs === 'not_enquiry' ? NOT_ENQUIRY[reason as NotEnquiry] ?? reason : lostLabel(reason)
+}
+
 export interface QuoteFacts {
   id: string
   number: string | null
