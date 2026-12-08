@@ -1,0 +1,125 @@
+'use client'
+
+// ============================================
+// The versions of one trip, with their prices, on the quote's page
+// ============================================
+// docs/plans/QUOTE-VERSIONS.md. Staff tick what is different; the Quote Builder
+// opens with those changes made, and nothing is saved until they save it there.
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { AlertTriangle, Layers } from 'lucide-react'
+import { askOf, variantAddress, type VariantAsk } from '@/app/pricing-grid/lib/make-variant'
+import { formatMoney } from '@/lib/currency-totals'
+import type { QuoteGroup, Variant } from '@/lib/quotes/quote-variants'
+import { MAX_VARIANTS, variantKey } from '@/lib/quotes/variant-choices'
+
+const NOTHING: VariantAsk = { hotels: false, guide: null, restaurants: false }
+const keyOf = (ask: VariantAsk) => variantKey({
+  ...(ask.hotels ? { hotels: 'without' as const } : {}),
+  ...(ask.guide ? { guide: { language: ask.guide, main: null, except: [] } } : {}),
+  ...(ask.restaurants ? { restaurants: { except: [] } } : {}),
+})
+
+/** "+120.00", in its currency, beside the main quote's price; nothing across currencies. */
+function difference(v: Variant, group: QuoteGroup): string | null {
+  const { main } = group
+  if (v.total == null || main.total == null || v.currency !== main.currency) return null
+  const by = Math.round((v.total - main.total) * 100) / 100
+  return by === 0 ? 'same price' : `${by > 0 ? '+' : '−'}${formatMoney(Math.abs(by), v.currency)}`
+}
+
+export default function QuoteVariantsCard({ quoteId, group, languages }: { quoteId: string; group: QuoteGroup; languages: string[] }) {
+  const [open, setOpen] = useState(false)
+  const [ask, setAsk] = useState<VariantAsk>(NOTHING)
+  const { main, variants } = group
+  if (variants.length === 0 && !group.canMake) return null
+
+  const button = 'inline-flex w-full items-center justify-center rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50'
+  const accepted = [main, ...variants].find(q => q.status === 'accepted')
+  const same = variants.find(v => variantKey(v.choices) === keyOf(ask))
+  const chosen = ask.hotels || !!ask.guide || ask.restaurants
+
+  return (
+    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Layers className="h-4 w-4 text-gray-500" />Versions of this trip</h3>
+      {variants.length === 0 ? (
+        <p className="mt-2 text-xs text-gray-600">Give the customer the same trip at other prices: without hotels, with a guide in another language, or without restaurants. They accept one.</p>
+      ) : (
+        <ul className="mt-2 space-y-2 text-sm">
+          {[main, ...variants].map(q => {
+            const variant = variants.find(v => v.id === q.id)
+            const by = variant ? difference(variant, group) : null
+            return (
+              <li key={q.id}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className={q.id === quoteId ? 'font-medium text-gray-900' : 'text-gray-700'}>{q.label}</span>
+                  <span className="shrink-0 tabular-nums text-gray-900">{formatMoney(q.total, q.currency)}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3 text-xs text-gray-500">
+                  <span>
+                    {q.id === quoteId ? `${q.number} (this quote)` : <Link href={`/quotes/b2c/${q.id}`} className="text-primary-600 hover:underline">{q.number}</Link>}
+                    {' · '}<span className="capitalize">{q.status}</span>{!variant && ' · Main quote'}
+                  </span>
+                  {by && <span className="shrink-0 tabular-nums">{by}</span>}
+                </div>
+                {variant?.choices.guide && variant.choices.guide.except.length > 0 && (
+                  <p className="text-xs text-gray-500">Not {variant.choices.guide.language} on day {variant.choices.guide.except.join(', ')}</p>
+                )}
+                {variant?.choices.restaurants && variant.choices.restaurants.except.length > 0 && (
+                  <p className="text-xs text-gray-500">Still has a restaurant on day {variant.choices.restaurants.except.join(', ')}</p>
+                )}
+                {variant?.outOfDate && (
+                  <p className="mt-0.5 flex items-start gap-1 text-xs text-amber-700">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>Out of date: {main.number} changed after it was made.</span>
+                  </p>
+                )}
+                {variant && group.canMake && (variant.outOfDate || ['rejected', 'expired'].includes(variant.status)) && (
+                  <Link href={variantAddress(main.id, askOf(variant.choices))} className="text-xs font-medium text-primary-600 hover:underline">Make it again</Link>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {accepted && variants.length > 0 && <p className="mt-2 text-xs text-gray-600">{accepted.number} was accepted, so the others are closed.</p>}
+      {group.canMake && variants.length > 0 && main.id !== quoteId && (
+        <p className="mt-2 text-xs text-gray-600">To send several prices together, send from <Link href={`/quotes/b2c/${main.id}`} className="text-primary-600 hover:underline">{main.number}</Link>.</p>
+      )}
+
+      {group.canMake && !group.hasRoom && <p className="mt-2 text-xs text-gray-600">A quote can have {MAX_VARIANTS} other versions.</p>}
+      {group.canMake && group.hasRoom && !open && (
+        <button type="button" onClick={() => setOpen(true)} className={`mt-3 ${button}`}>Make another version</button>
+      )}
+      {group.canMake && group.hasRoom && open && (
+        <fieldset className="mt-3 space-y-2 rounded-md border border-gray-200 p-3 text-sm text-gray-800">
+          <legend className="px-1 text-xs font-medium text-gray-600">What is different from {main.number}?</legend>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={ask.hotels} onChange={e => setAsk({ ...ask, hotels: e.target.checked })} />
+            Without hotels
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={ask.restaurants} onChange={e => setAsk({ ...ask, restaurants: e.target.checked })} />
+            Without restaurants
+          </label>
+          <label className="block">
+            <span className="mb-1 block">Guide language</span>
+            <select value={ask.guide ?? ''} onChange={e => setAsk({ ...ask, guide: e.target.value || null })} className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm">
+              <option value="">Same as the main quote</option>
+              {languages.map(l => <option key={l} value={l}>{l}</option>)}
+            </select>
+          </label>
+          {same && <p className="text-xs text-gray-600">{same.number} is already this version. It will be made again from the main quote.</p>}
+          <div className="flex gap-2 pt-1">
+            <button type="button" onClick={() => { setOpen(false); setAsk(NOTHING) }} className={button}>Cancel</button>
+            {chosen
+              ? <Link href={variantAddress(main.id, ask)} className="inline-flex w-full items-center justify-center rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-700">Continue</Link>
+              : <button type="button" disabled className="w-full rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white opacity-50">Continue</button>}
+          </div>
+          <p className="text-xs text-gray-500">The Quote Builder opens with the changes made. Nothing is saved or sent until you save it there.</p>
+        </fieldset>
+      )}
+    </div>
+  )
+}

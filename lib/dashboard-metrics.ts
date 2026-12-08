@@ -121,8 +121,8 @@ export function summariseOutstanding(
 
 export interface QuoteRow {
   id?: unknown
-  /** A version without hotels: the main quote it belongs to (514). */
-  without_hotels_of?: unknown
+  /** Another version of the same trip: the main quote it belongs to (517). */
+  variant_of?: unknown
   status?: unknown
   sent_at?: unknown
   valid_until?: unknown
@@ -149,10 +149,14 @@ export function summariseQuotes(
   now: number = Date.now()
 ): QuoteAttention {
   const out: QuoteAttention = { staleCount: 0, expiredCount: 0, awaitingCount: 0 }
-  // The same trip with and without hotels is one answer to wait for.
-  const ids = new Set((rows ?? []).map(r => r.id))
+  // The versions of one trip are one answer to wait for: the main quote's,
+  // or the first of its versions when only they are waiting.
+  const counted = new Set((rows ?? []).filter(r => !r.variant_of).map(r => r.id))
   for (const r of rows ?? []) {
-    if (r.without_hotels_of && ids.has(r.without_hotels_of)) continue
+    if (r.variant_of) {
+      if (counted.has(r.variant_of)) continue
+      counted.add(r.variant_of)
+    }
     out.awaitingCount += 1
 
     const sentDays = daysUntil(r.sent_at, now)

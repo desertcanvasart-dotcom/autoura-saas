@@ -45,8 +45,9 @@ export interface QuoteFacts {
   viewed_at: string | null
   declined_at: string | null
   decline_reason: string | null
-  /** The same trip without hotels: the main quote it belongs to (514). */
-  without_hotels_of?: string | null
+  /** Another version of the same trip: the main quote it belongs to, and what is different (517). */
+  variant_of?: string | null
+  variant_choices?: unknown
 }
 
 export interface BookingFacts {
@@ -127,18 +128,19 @@ export function wasSent(q: Pick<QuoteFacts, 'status' | 'sent_at'>): boolean {
 const answer = (q: QuoteFacts) => (q.status === 'accepted' ? 2 : q.declined_at || q.status === 'rejected' ? 0 : 1)
 
 /**
- * The quotes the customer was sent, newest first, with a trip priced with and
- * without hotels counted once: the one they accepted, else the one they have
- * not turned down, else the main quote.
+ * The quotes the customer was sent, newest first, with the versions of one
+ * trip counted once: the one they accepted, else one they have not turned
+ * down, else the main quote. Between equals, the main quote.
  */
 export function sentQuotes(quotes: readonly QuoteFacts[]): QuoteFacts[] {
   const sent = quotes.filter(wasSent)
-  return sent.filter(q => {
-    const main = q.without_hotels_of ? sent.find(o => o.id === q.without_hotels_of) : null
-    if (main) return answer(q) > answer(main)
-    const without = sent.find(o => o.without_hotels_of === q.id)
-    return !without || answer(q) >= answer(without)
-  })
+  const best = new Map<string, QuoteFacts>()
+  for (const q of sent) {
+    const group = q.variant_of ?? q.id
+    const now = best.get(group)
+    if (!now || answer(q) > answer(now) || (answer(q) === answer(now) && !q.variant_of)) best.set(group, q)
+  }
+  return sent.filter(q => best.get(q.variant_of ?? q.id) === q)
 }
 
 /** `today` is the company's date, YYYY-MM-DD. */

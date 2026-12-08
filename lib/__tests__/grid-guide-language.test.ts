@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { alignGuideLanguage, guideLanguages, majorityGuideLanguage } from '@/app/pricing-grid/lib/guide-language'
+import { alignGuideLanguage, daysNotInLanguage, guideLanguages, majorityGuideLanguage } from '@/app/pricing-grid/lib/guide-language'
 import { SLOT_DEFINITIONS, type GridDay, type RateOption } from '@/app/pricing-grid/types'
 
 const g = (id: string, city: string, language: string, category = 'Egyptologist', rate = 50): RateOption =>
@@ -46,5 +46,32 @@ describe('one guide language for the trip', () => {
   it('nothing to move: the same days back', () => {
     const days = [day(1, 'cai-en')]
     expect(alignGuideLanguage(days, guides, 'English').days).toBe(days)
+  })
+
+  describe('the guide is replaced where they work that day', () => {
+    const many = (id: string, language: string, cities: string[]) => ({ ...g(id, cities[0], language), cities })
+    const en = many('en', 'English', ['Cairo', 'Fayoum', 'Beni Suef'])
+    const ja = many('ja', 'Japanese', ['Cairo', 'Luxor'])
+    const on = (n: number, city: string, id: string) => ({ ...day(n, id), city })
+
+    it('a guide who covers the day’s city is enough, whatever else the first one covers', () => {
+      const r = alignGuideLanguage([on(1, 'Cairo', 'en'), on(2, 'Giza', 'en'), on(3, 'Fayoum', 'en')], [en, ja], 'Japanese')
+      expect(r.days.map(guideOn)).toEqual(['ja', 'ja', 'en'])
+      expect(r.unmatched).toEqual([3])
+      expect(daysNotInLanguage(r.days, [en, ja], 'Japanese')).toEqual([3])
+    })
+
+    it('a guide from the city the day leaves is replaced there', () => {
+      const asw = many('asw', 'English', ['Aswan'])
+      const days = [on(1, 'Aswan', 'asw'), on(2, 'Cairo', 'asw')]
+      const r = alignGuideLanguage(days, [asw, ja, many('es', 'Spanish', ['Cairo']), many('es-asw', 'Spanish', ['Aswan'])], 'Spanish')
+      expect(r.days.map(guideOn)).toEqual(['es-asw', 'es-asw'])
+    })
+
+    it('a price for any city stands in only when the city has none of its own', () => {
+      const any = { ...g('any', '', 'Japanese'), cities: [] }
+      expect(alignGuideLanguage([on(1, 'Cairo', 'en')], [en, any, ja], 'Japanese').days.map(guideOn)).toEqual(['ja'])
+      expect(alignGuideLanguage([on(1, 'Fayoum', 'en')], [en, any, ja], 'Japanese').days.map(guideOn)).toEqual(['any'])
+    })
   })
 })

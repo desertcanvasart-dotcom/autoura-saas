@@ -175,9 +175,9 @@ describe('actions', () => {
   })
 })
 
-describe('a trip priced with and without hotels counts once', () => {
+describe('the versions of one trip count once', () => {
   const main = (status: string, o: Partial<QuoteFacts> = {}) => quote({ id: 'm', status, sent_at: '2026-12-05T00:00:00Z', ...o })
-  const without = (status: string, o: Partial<QuoteFacts> = {}) => quote({ id: 'w', total: 600, without_hotels_of: 'm', status, sent_at: '2026-12-05T00:00:00Z', ...o })
+  const without = (status: string, o: Partial<QuoteFacts> = {}) => quote({ id: 'w', total: 600, variant_of: 'm', status, sent_at: '2026-12-05T00:00:00Z', ...o })
   it.each([
     ['both open: the main quote', main('sent'), without('sent'), 'm'],
     ['without accepted', main('expired'), without('accepted'), 'w'],
@@ -187,5 +187,14 @@ describe('a trip priced with and without hotels counts once', () => {
   ])('%s', (_name, m, w, id) => {
     expect(sentQuotes([w, m]).map(q => q.id)).toEqual([id])
     expect(valueOf(facts({ quotes: [w, m] }))?.amount).toBe(id === 'm' ? 1000 : 600)
+  })
+  it('with several versions, still one; another trip is its own', () => {
+    const third = (status: string) => ({ ...without(status), id: 'x' })
+    const of = (...quotes: QuoteFacts[]) => sentQuotes(quotes).map(q => q.id)
+    expect(of(third('sent'), without('sent'), main('sent'))).toEqual(['m'])
+    expect(of(third('accepted'), without('expired'), main('expired'))).toEqual(['x'])
+    expect(of(third('sent'), without('sent'))).toEqual(['x'])
+    expect(of(third('rejected'), without('rejected'), main('rejected'))).toEqual(['m'])
+    expect(of(without('sent'), main('sent'), quote({ id: 'n', status: 'sent', sent_at: '2026-12-01T00:00:00Z' }))).toEqual(['m', 'n'])
   })
 })

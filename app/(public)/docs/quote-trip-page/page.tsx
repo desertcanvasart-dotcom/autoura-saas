@@ -51,6 +51,21 @@ export default function QuoteTripPageDoc() {
       </section>
 
       <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Several Prices for One Trip</h2>
+        <p className="text-gray-600 mb-3">
+          A client quote can have up to three other versions, each with its own price: without hotels, without restaurants, with a guide in another language, or several of these together. On the quote, the <strong>Versions of this trip</strong> card has <strong>Make another version</strong>.
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-4">
+          <li>Tick what is different and click <strong>Continue</strong>. The Quote Builder opens with the changes made and lists what changed. Nothing is saved until you save it</li>
+          <li><strong>Without restaurants</strong> takes out lunches and dinners. Breakfast and the meals on board a ship stay</li>
+          <li>A day with no guide in the new language keeps its guide. You choose another or keep it, and the quote tells the customer which days</li>
+          <li>To send several prices together, send from the main quote and tick the others. Each has its own page</li>
+          <li>When the customer accepts one, the others close and their pages say why</li>
+          <li>If you change the main quote later, its versions say <strong>Out of date</strong>. Click <strong>Make it again</strong></li>
+        </ul>
+      </section>
+
+      <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">What the Customer Can Do</h2>
         <div className="max-w-[300px] mx-auto"><DocScreenshot src="/screens/quote-page-price.webp" alt="The price and the Accept button on a phone" /></div>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-4">

@@ -17,8 +17,9 @@ import ConvertToBookingButton from '@/components/quotes/ConvertToBookingButton'
 import { postQuoteSend } from '@/lib/quotes/send-quote-client'
 import { openItems, savedChecklist } from '@/lib/requests/checklist'
 import SendQuoteDialog from '@/components/quotes/SendQuoteDialog'
-import QuotePairCard from '@/components/quotes/QuotePairCard'
-import type { QuotePair } from '@/lib/quotes/quote-pair'
+import QuoteVariantsCard from '@/components/quotes/QuoteVariantsCard'
+import type { QuoteGroup } from '@/lib/quotes/quote-variants'
+import { isOpenQuote } from '@/lib/quotes/variant-choices'
 import QuotePageLinkCard from '@/components/quotes/QuotePageLinkCard'
 import TripWritingCard from '@/components/quotes/TripWritingCard'
 import { initialSendParts, SEND_PARTS_LABEL, type SendChannel, type SendParts } from '@/lib/quotes/send-parts'
@@ -105,8 +106,8 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
   const [sendChannel, setSendChannel] = useState<SendChannel | null>(null)
   const [pageUrl, setPageUrl] = useState<string | null>(null)
   const [linkRefresh, setLinkRefresh] = useState(0)
-  // The same trip with hotels and without (lib/quotes/quote-pair).
-  const [pair, setPair] = useState<QuotePair | null>(null)
+  // The versions of this trip, and the languages the company has guides in.
+  const [versions, setVersions] = useState<{ group: QuoteGroup; languages: string[] } | null>(null)
 
   useEffect(() => {
     fetchQuote()
@@ -144,8 +145,8 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
       if (error) throw error
       setQuote({ ...data, cost_breakdown: data.cost_breakdown as CostBreakdown | null })
       // Extra: the page works without it.
-      const read = await fetch(`/api/quotes/b2c/${params.id}/pair`).then(r => r.json()).catch(() => null)
-      setPair(read?.success ? read.pair : null)
+      const read = await fetch(`/api/quotes/b2c/${params.id}/variants`).then(r => r.json()).catch(() => null)
+      setVersions(read?.success ? { group: read.group, languages: read.languages ?? [] } : null)
     } catch (err: any) {
       setError(err.message)
     } finally {
@@ -208,19 +209,19 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
 
   const notInQuote = openItems(savedChecklist(quote?.itineraries?.request_checklist))
 
-  const doSend = async (method: SendChannel, parts: SendParts, bothPrices: boolean) => {
+  const doSend = async (method: SendChannel, parts: SendParts, withVersions: string[]) => {
     if (!quote) return
     try {
       setSending(true)
       // Unpriced services: ask, then send anyway only if confirmed.
       const url = method === 'email' ? `/api/quotes/b2c/${quote.id}/send` : `/api/quotes/b2c/${quote.id}/send-whatsapp`
-      const sent = await postQuoteSend(url, (message) => dialog.confirm({ message }), { parts, ...(bothPrices ? { both_prices: true } : {}) })
+      const sent = await postQuoteSend(url, (message) => dialog.confirm({ message }), { parts, ...(withVersions.length ? { with_versions: withVersions } : {}) })
       if (sent.cancelled) return
       const { response, data } = sent
       if (!response.ok) throw new Error(data.error || 'Failed to send quote')
 
       setSendChannel(null)
-      const what = `${SEND_PARTS_LABEL[parts]}${bothPrices ? ', with both prices' : ''}`
+      const what = `${SEND_PARTS_LABEL[parts]}${withVersions.length ? `, with ${withVersions.length + 1} prices` : ''}`
       showToast('success', method === 'email'
         ? `Quote sent by email to ${data.email} (${what}).`
         : `Quote sent by WhatsApp to ${data.phone} (${what}).${data.warning ? '\n\nNote: ' + data.warning : ''}`)
@@ -282,11 +283,10 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
 
   const costBreakdownEntries = Object.entries(quote.cost_breakdown || {}).filter(([_, value]) => value > 0)
 
-  // The Send dialog can add the price without hotels, from the main quote.
-  const other = pair?.main.id === quote.id ? pair.without : null
-  const secondPrice = other && ['draft', 'sent', 'viewed'].includes(other.status)
-    ? { number: other.number, price: formatMoney(other.total, other.currency), outOfDate: pair!.outOfDate }
-    : null
+  // The Send dialog can add the other versions' prices, from the main quote.
+  const otherPrices = versions?.group.main.id === quote.id && isOpenQuote(versions.group.main.status)
+    ? versions.group.variants.filter(v => isOpenQuote(v.status)).map(v => ({ id: v.id, number: v.number, label: v.label, price: formatMoney(v.total, v.currency), outOfDate: v.outOfDate }))
+    : []
 
   // With children: who travels and what each pays; otherwise null.
   const party = quotePartyText(quote)
@@ -304,7 +304,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           pagePreviewUrl={pageUrl}
           onPreviewPage={previewPage}
           busy={sending}
-          secondPrice={secondPrice}
+          otherPrices={otherPrices}
           onSend={(parts, both) => doSend(sendChannel, parts, both)}
           onClose={() => setSendChannel(null)}
         />
@@ -415,9 +415,9 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
 
       {/* Content */}
       <div className="max-w-6xl mx-auto px-4 py-6">
-        <div className="grid grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column - Main Info */}
-          <div className="col-span-2 space-y-6">
+          <div className="lg:col-span-2 min-w-0 space-y-6">
             {notInQuote.length > 0 && (
               <div role="status" className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900">
                 <p className="font-semibold">The customer asked for this, and it is not in the quote</p>
@@ -624,7 +624,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
 
           {/* Right Column - Quick Actions & Metadata */}
           <div className="space-y-6">
-            {pair && <QuotePairCard quoteId={quote.id} pair={pair} />}
+            {versions && <QuoteVariantsCard quoteId={quote.id} group={versions.group} languages={versions.languages} />}
             <QuotePageLinkCard quoteId={quote.id} refreshKey={linkRefresh} onLink={setPageUrl} />
             {quote.itineraries?.id && <TripWritingCard quoteId={quote.id} />}
             {/* Quick Actions */}
