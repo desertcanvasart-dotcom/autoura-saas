@@ -17,6 +17,8 @@ import { optionItems, cruiseForTier, hotelForTier } from './lib/option-item'
 import { linkParsedTransport, transportTypeWarnings } from './lib/parsed-transport'
 import { applyPackageToDays, describeRemoved } from './lib/package-apply'
 import { removeHotels, withOwnHotels } from './lib/own-hotels'
+import { fetchTrip } from './lib/fetch-trip'
+import { Loader2 } from 'lucide-react'
 import { withoutHotelsName } from '@/lib/quotes/own-hotels'
 import type { QuotePair } from '@/lib/quotes/quote-pair'
 import { formatMoney } from '@/lib/currency-totals'
@@ -170,7 +172,14 @@ function PricingGridContent() {
   const [blockNotes, setBlockNotes] = useState<Record<string, BlockNote>>({})
   const [loading, setLoading] = useState(true)
   const [isParsing, setIsParsing] = useState(false)
-  const [isSaving, setIsSaving] = useState(false)
+  const [isSaving, setIsSavingState] = useState(false)
+  // A saved trip is being read. Refs too: Save and Open wait on each other
+  // across dialogs and requests, where the state of an older render is stale.
+  const [isOpening, setIsOpeningState] = useState(false)
+  const savingRef = useRef(false)
+  const openingRef = useRef(false)
+  const setIsSaving = (on: boolean) => { savingRef.current = on; setIsSavingState(on) }
+  const setOpening = (on: boolean) => { openingRef.current = on; setIsOpeningState(on) }
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
   const [savedQuoteId, setSavedQuoteId] = useState<string | null>(null)
   // The selling total as last saved (or loaded), so the Update button can
@@ -1017,18 +1026,60 @@ function PricingGridContent() {
   // `pair`: the trip of a main quote, opened to make its version without
   // hotels. The hotels are taken out and the trip is let go of, so Save makes
   // the version's own trip (or saves over the one it has) and never the main one.
-  const handleLoadItinerary = async (itineraryId: string, pair?: QuotePair) => {
+  // Resolves to whether the trip was opened. Nothing on the page changes until
+  // all of it is read (lib/fetch-trip): its details and days go in together.
+  const handleLoadItinerary = async (itineraryId: string, pair?: QuotePair): Promise<boolean> => {
+    // A save still running would put its trip's number on the one opened here.
+    if (savingRef.current) {
+      showToast('warning', 'Wait for the save to finish, then open the trip.')
+      return false
+    }
+    setOpening(true)
     try {
-      // Fetch itinerary header
-      const headerRes = await fetch(`/api/itineraries/${itineraryId}`)
-      const headerData = await headerRes.json()
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the API's rows, as they were read before
+      const { trip: itn, days: savedDays } = await fetchTrip<any, any>(itineraryId)
 
-      if (!headerData.success || !headerData.data) {
-        showToast('error', 'Failed to load itinerary')
-        return
+      const loadedDays: GridDay[] = savedDays.map((dayData: any, idx: number) => {
+        // Reverse-map services to slots
+        const services = dayData.services || []
+        const slots = services.length > 0
+          ? mapServicesToSlots(services, savedTravellers(itn).pax)
+          : SLOT_DEFINITIONS.map(def => ({ slotId: def.slotId, selectedItems: [], customAmount: 0 }))
+
+        return {
+          id: crypto.randomUUID(),
+          dayNumber: dayData.day_number || idx + 1,
+          title: dayData.title || `Day ${idx + 1}`,
+          city: dayData.city || '',
+          description: dayData.description || '',
+          isExpanded: false,
+          slots,
+          // Consolidation Phase B: restore the day-type preset + component
+          // overrides so the rich gridCompleteness gate has its inputs.
+          // Columns may be undefined for pre-migration rows — that's fine,
+          // resolveComponents() falls back to DAY_TYPE_DEFAULTS[DEFAULT_DAY_TYPE].
+          dayType: dayData.day_type ?? undefined,
+          blockCode: dayData.block_code ?? null,
+          overnight: dayData.overnight ?? undefined,
+          hasSightseeing: dayData.has_sightseeing ?? undefined,
+          airportArrival: dayData.airport_arrival ?? undefined,
+          airportDeparture: dayData.airport_departure ?? undefined,
+          hotelCheckIn: dayData.hotel_check_in ?? undefined,
+          hotelCheckOut: dayData.hotel_check_out ?? undefined,
+          intercity: dayData.intercity ?? undefined,
+        }
+      })
+      // A saved line with no price (rate_eur defaults to 0) takes the rate
+      // list's; priced lines keep the price they were saved at.
+      const rateList = ratesRef.current
+      const ready = withOwnHotels(rateList ? hydrateDayRates(loadedDays, rateList, 'missing').days : loadedDays, itn.own_hotels)
+      const without = pair ? removeHotels(ready, nightProperties) : null
+      if (pair && without?.nights === 0) {
+        showToast('warning', `${pair.main.number} has no hotel nights in its price, so there is nothing to take out.`)
+        router.push(`/quotes/b2c/${pair.main.id}`)
+        return false
       }
 
-      const itn = headerData.data
       setParseNotes([])
       // The itinerary's tier comes with its own hotels: not a change to swap for.
       prevTierRef.current = itn.tier || 'standard'
@@ -1087,74 +1138,25 @@ function PricingGridContent() {
       setSavedSellingTotal(pair ? pair.without?.total ?? null : typeof itn.total_cost === 'number' ? itn.total_cost : Number(itn.total_cost) || null)
       setSavedQuoteId(null)
       setSavedQuoteNumber(null)
-
-      // Fetch days with services
-      const daysRes = await fetch(`/api/itineraries/${itineraryId}/days?language=en`)
-      const daysData = await daysRes.json()
-
-      if (daysData.success && daysData.data) {
-        const loadedDays: GridDay[] = daysData.data.map((dayData: any, idx: number) => {
-          // Reverse-map services to slots
-          const services = dayData.services || []
-          const slots = services.length > 0
-            ? mapServicesToSlots(services, savedTravellers(itn).pax)
-            : SLOT_DEFINITIONS.map(def => ({ slotId: def.slotId, selectedItems: [], customAmount: 0 }))
-
-          return {
-            id: crypto.randomUUID(),
-            dayNumber: dayData.day_number || idx + 1,
-            title: dayData.title || `Day ${idx + 1}`,
-            city: dayData.city || '',
-            description: dayData.description || '',
-            isExpanded: false,
-            slots,
-            // Consolidation Phase B: restore the day-type preset + component
-            // overrides so the rich gridCompleteness gate has its inputs.
-            // Columns may be undefined for pre-migration rows — that's fine,
-            // resolveComponents() falls back to DAY_TYPE_DEFAULTS[DEFAULT_DAY_TYPE].
-            dayType: dayData.day_type ?? undefined,
-            blockCode: dayData.block_code ?? null,
-            overnight: dayData.overnight ?? undefined,
-            hasSightseeing: dayData.has_sightseeing ?? undefined,
-            airportArrival: dayData.airport_arrival ?? undefined,
-            airportDeparture: dayData.airport_departure ?? undefined,
-            hotelCheckIn: dayData.hotel_check_in ?? undefined,
-            hotelCheckOut: dayData.hotel_check_out ?? undefined,
-            intercity: dayData.intercity ?? undefined,
-          }
-        })
-        // The guide as it was saved: a priced trip with no guide line was
-        // saved with No Guide, and the throughout guide leaves its tagged
-        // bed / meal / seat lines. Reopening reset both to the defaults.
-        const allServices = (daysData.data as Array<{ services?: Array<{ description?: string | null }> }>).flatMap(d => d.services || [])
-        if (allServices.length > 0) {
-          const hasGuide = loadedDays.some(d => d.slots.some(sl => sl.slotId === 'guide' && (sl.selectedItems.length > 0 || sl.customAmount > 0)))
-          const throughout = allServices.some(sv => String(sv.description ?? '').includes('[pricing-grid:throughout_guide]'))
-          setConfig(prev => ({ ...prev, withGuide: hasGuide || throughout, guideMode: throughout ? 'throughout' : 'spot' }))
-        }
-        // A saved line with no price (rate_eur defaults to 0) takes the rate
-        // list's; priced lines keep the price they were saved at.
-        const rateList = ratesRef.current
-        const ready = withOwnHotels(rateList ? hydrateDayRates(loadedDays, rateList, 'missing').days : loadedDays, itn.own_hotels)
-        if (pair) {
-          const without = removeHotels(ready, nightProperties)
-          if (without.nights === 0) {
-            handleClearAll()
-            showToast('warning', `${pair.main.number} has no hotel nights in its price, so there is nothing to take out.`)
-            router.push(`/quotes/b2c/${pair.main.id}`)
-            return
-          }
-          setDays(without.days)
-          setParseNotes(without.notes)
-          setSaveMessage(`${pair.main.number} without hotels: check it, then save`)
-          return
-        }
-        setDays(ready)
-        setSaveMessage(`Loaded ${itn.itinerary_code}`)
+      // The guide as it was saved: a priced trip with no guide line was
+      // saved with No Guide, and the throughout guide leaves its tagged
+      // bed / meal / seat lines. Reopening reset both to the defaults.
+      const allServices = (savedDays as Array<{ services?: Array<{ description?: string | null }> }>).flatMap(d => d.services || [])
+      if (allServices.length > 0) {
+        const hasGuide = loadedDays.some(d => d.slots.some(sl => sl.slotId === 'guide' && (sl.selectedItems.length > 0 || sl.customAmount > 0)))
+        const throughout = allServices.some(sv => String(sv.description ?? '').includes('[pricing-grid:throughout_guide]'))
+        setConfig(prev => ({ ...prev, withGuide: hasGuide || throughout, guideMode: throughout ? 'throughout' : 'spot' }))
       }
+      setDays(without?.days ?? ready)
+      if (without) setParseNotes(without.notes)
+      setSaveMessage(pair ? `${pair.main.number} without hotels: check it, then save` : `Loaded ${itn.itinerary_code}`)
+      return true
     } catch (err) {
       console.error('Load error:', err)
-      showToast('error', 'Failed to load itinerary')
+      showToast('error', 'The trip could not be opened, so nothing here was changed. Try again.')
+      return false
+    } finally {
+      setOpening(false)
     }
   }
 
@@ -1191,7 +1193,6 @@ function PricingGridContent() {
         if (!res.ok || !json?.success) throw new Error(json?.error || 'Could not read the quote')
         const pair = json.pair as QuotePair
         if (!pair.canMake || !pair.main.itineraryId) throw new Error(`${pair.main.number} is closed, so a version without hotels cannot be made from it.`)
-        clearStorage()
         await handleLoadItinerary(pair.main.itineraryId, pair)
       } catch (err) {
         showToast('error', (err as Error).message || 'Could not read the quote')
@@ -1236,7 +1237,7 @@ function PricingGridContent() {
       }
       if (decision === 'reload' && local.itineraryId) {
         hasLoadedItineraryParam.current = true
-        void handleLoadItinerary(local.itineraryId).then(() => showToast('info', 'Opened the latest saved version of this trip.'))
+        void handleLoadItinerary(local.itineraryId).then(opened => { if (opened) showToast('info', 'Opened the latest saved version of this trip.') })
       }
       claim()
     }
@@ -1290,6 +1291,9 @@ function PricingGridContent() {
       message: `${directionMismatches.map(directionLine).join(' ')} The client reads the text in the PDF. Save anyway?`,
       confirmText: 'Save anyway',
     }))) return
+
+    // Not while another trip is being opened: its days are about to replace these.
+    if (openingRef.current || savingRef.current) return
 
     try {
       setIsSaving(true)
@@ -1463,7 +1467,8 @@ function PricingGridContent() {
         onAddDay={addDay}
         blocks={rates ? blocks : []}
         onAddDayFromBlock={addDayFromBlock}
-        onLoadItinerary={handleLoadItinerary}
+        onLoadItinerary={id => handleLoadItinerary(id)}
+        isBusy={isOpening || isSaving}
         packageType={config.packageType ?? 'full-package'}
         onPackageTypeChange={changePackageType}
         onClearAll={handleClearAll}
@@ -1472,7 +1477,11 @@ function PricingGridContent() {
       />
 
       {/* Days Grid */}
-      {days.length === 0 ? (
+      {isOpening ? (
+        <div role="status" className="flex items-center justify-center gap-2 py-24 border border-gray-200 rounded-xl bg-white text-sm text-gray-600">
+          <Loader2 className="w-4 h-4 animate-spin" /> Opening the trip…
+        </div>
+      ) : days.length === 0 ? (
         isParsing ? (
           <div className="text-center py-24 border-2 border-dashed border-green-200 rounded-xl bg-white">
             <div className="inline-flex items-center justify-center w-16 h-16 mb-4 rounded-full bg-green-50">

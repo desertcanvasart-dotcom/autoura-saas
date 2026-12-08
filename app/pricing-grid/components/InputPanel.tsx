@@ -56,7 +56,9 @@ interface InputPanelProps {
   /** The agency's day blocks: add a day from one. */
   blocks?: GridBlock[]
   onAddDayFromBlock?: (block: GridBlock) => void
-  onLoadItinerary: (itineraryId: string) => Promise<void>
+  onLoadItinerary: (itineraryId: string) => Promise<unknown>
+  /** A trip is being opened or saved: nothing here may change the days. */
+  isBusy?: boolean
   onClearAll?: () => void
   isParsing: boolean
   hasDays?: boolean
@@ -73,7 +75,7 @@ interface InputPanelProps {
   namesList?: () => string
 }
 
-export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFromBlock, onLoadItinerary, onClearAll, isParsing, hasDays, packageType, onPackageTypeChange, formatTemplate, namesList }: InputPanelProps) {
+export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFromBlock, onLoadItinerary, onClearAll, isParsing, isBusy = false, hasDays, packageType, onPackageTypeChange, formatTemplate, namesList }: InputPanelProps) {
   const [text, setText] = useState('')
   const [showPaste, setShowPaste] = useState(false)
   const [itineraryId, setItineraryId] = useState('')
@@ -170,7 +172,7 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
     }
   }
 
-  const isWorking = isParsing || isExtracting
+  const isWorking = isParsing || isExtracting || isBusy
 
   // No overflow-hidden on the panel: the Day from block list opens below it
   // and was cut off at its edge (2026-12-06). The coloured strips round their
@@ -193,7 +195,8 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
               })
               if (ok) onClearAll()
             }}
-            className="flex items-center gap-1.5 px-3 py-1 text-sm font-semibold text-amber-700 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg transition-colors"
+            disabled={isWorking}
+            className="flex items-center gap-1.5 px-3 py-1 text-sm font-semibold text-amber-700 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg transition-colors disabled:opacity-40"
           >
             <Plus className="w-3.5 h-3.5" />
             New Quote
@@ -438,7 +441,7 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
                   setShowPaste(false)
                 }
               }}
-              disabled={isParsing || !text.trim()}
+              disabled={isWorking || !text.trim()}
               className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
             >
               {isParsing ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
