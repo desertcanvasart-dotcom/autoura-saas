@@ -50,7 +50,7 @@ export function deliverableLink(d: Deliverable): { label: string; href: string |
   const href = d.type === 'itinerary' ? `/itineraries/${d.id}`
     : d.type === 'booking' ? `/bookings/${d.id}`
       : d.type === 'quote' ? `/quotes/${d.quote_kind ?? 'b2c'}/${d.id}`
-        : d.type === 'intent' ? '/approvals'
+        : d.type === 'intent' ? '/settings/approvals'
           : d.type === 'draft' ? '/copilot'
             : null
   return { label: LABEL[d.type] ?? 'Link', href }

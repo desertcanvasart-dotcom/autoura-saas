@@ -1,7 +1,7 @@
 'use client'
 
 // ============================================
-// Approvals — what AI agents propose, for a person to decide
+// Settings → Approvals: what AI agents propose, for a person to decide
 // ============================================
 // docs/integrations/APPROVAL-QUEUE.md. An agent never sends to a customer or
 // supplier itself: it proposes, and someone who could do it themselves
@@ -12,7 +12,7 @@ import { CHANNEL_DEFAULT, isSendParts, SEND_PARTS_LABEL, type SendParts } from '
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
-  ShieldCheck, Bot, Mail, MessageCircle, Clock, Check, X, Send, ExternalLink, AlertTriangle, FileText, Truck, Sparkles, History,
+  Bot, Mail, MessageCircle, Clock, Check, X, Send, ExternalLink, AlertTriangle, FileText, Truck, Sparkles, History,
 } from 'lucide-react'
 import { formatMoney } from '@/lib/currency-totals'
 import { requestBadgeRefresh } from '@/lib/use-inbox-unread'
@@ -341,13 +341,9 @@ export default function ApprovalsPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto">
-      <div className="flex items-center gap-2">
-        <ShieldCheck className="h-6 w-6 text-primary-600" />
-        <h1 className="text-xl font-semibold text-gray-900">Approvals</h1>
-      </div>
-      <p className="mt-1 text-sm text-gray-500">
-        Your AI agents never send to a client or supplier themselves. They propose; you approve, change the channel, or reject.
+    // The title and first line come from the Settings layout.
+    <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-5xl">
+      <p className="text-sm text-gray-500">
         Approving sends exactly what you see, as you. A proposal nobody answers expires after 7 days.
       </p>
 

@@ -49,7 +49,7 @@ export default function TeamSettingsPage() {
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Team &amp; My Company</td>
-                <td className="px-4 py-2.5">Team &amp; roles (admins) &middot; Staff directory &middot; Departments &middot; Seats (admins) &middot; AI agents (admins)</td>
+                <td className="px-4 py-2.5">Approvals (all staff) &middot; Team &amp; roles (admins) &middot; Staff directory &middot; Departments &middot; Seats (admins) &middot; AI agents (admins)</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Pricing &amp; suppliers</td>
