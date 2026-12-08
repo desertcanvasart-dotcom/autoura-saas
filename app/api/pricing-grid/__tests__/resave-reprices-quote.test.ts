@@ -167,3 +167,42 @@ describe('Update Itinerary from the Pricing Grid', () => {
     expect(tables.b2c_quotes.filter(q => q.itinerary_id === body.itineraryId)).toHaveLength(1)
   })
 })
+
+describe('the version without hotels', () => {
+  const of = { quoteId: 'q1', number: 'Q-2', fingerprint: 'as-seen', total: 30, currency: 'EUR' }
+  const ownNight = () => water().map(d => ({ ...d, ownHotel: { rateId: null } }))
+  beforeEach(() => { for (const q of tables.b2c_quotes) Object.assign(q, { tenant_id: 't1', without_hotels_of: null }) })
+
+  it('is its own trip and quote, linked to the main one, which stays as it was', async () => {
+    const before = JSON.stringify([itinerary(), quote('q1')])
+    const body = await save({ withoutHotelsOf: of }, ownNight())
+    expect(body).toMatchObject({ success: true, quoteAction: 'created' })
+    expect(body.itineraryId).not.toBe('it1')
+    expect(quote(body.quoteId)).toMatchObject({ without_hotels_of: 'q1', main_fingerprint: 'as-seen', itinerary_id: body.itineraryId, selling_price: 30 })
+    expect(tables.itineraries.find(i => i.id === body.itineraryId)!.own_hotels).toMatchObject([{ day: 1, rate_id: null }])
+    expect(JSON.stringify([itinerary(), quote('q1')])).toBe(before)
+  })
+
+  it('made again goes over the same trip and quote', async () => {
+    const first = await save({ withoutHotelsOf: of }, ownNight())
+    const again = await save({ withoutHotelsOf: { ...of, fingerprint: 'newer' }, itineraryId: first.itineraryId }, ownNight())
+    expect(again).toMatchObject({ quoteAction: 'updated', quoteId: first.quoteId })
+    expect(quote(first.quoteId).main_fingerprint).toBe('newer')
+  })
+
+  it('refuses a second version, the main trip itself and a closed main quote, and writes nothing', async () => {
+    await save({ withoutHotelsOf: of }, ownNight())
+    const size = () => [tables.itineraries.length, tables.b2c_quotes.length]
+    const before = size()
+    expect((await save({ withoutHotelsOf: of }, ownNight())).status).toBe(409)
+    expect((await save({ withoutHotelsOf: of, itineraryId: 'it1' }, ownNight())).status).toBe(409)
+    quote('q1').status = 'accepted'
+    expect((await save({ withoutHotelsOf: of }, ownNight())).status).toBe(409)
+    expect(size()).toEqual(before)
+  })
+
+  it('any other trip records no nights of its own', async () => {
+    await save({ itineraryId: 'it1' })
+    expect(itinerary().own_hotels).toBeNull()
+  })
+})

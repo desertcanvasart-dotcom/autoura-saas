@@ -19,6 +19,8 @@ import { csvCell } from '@/lib/finance-export'
 interface B2CQuote {
   id: string
   quote_number: string
+  /** The main quote this is the version without hotels of (514). */
+  without_hotels_of?: string | null
   status: string
   num_travelers: number
   tier: string
@@ -873,6 +875,7 @@ export default function B2CQuotesPage() {
                           {quote.status.charAt(0).toUpperCase() + quote.status.slice(1)}
                         </span>
                         <TierBadge tier={quote.tier} />
+                        {quote.without_hotels_of && <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">Without hotels</span>}
                       </div>
 
                       <div className="grid grid-cols-3 gap-4 text-sm">

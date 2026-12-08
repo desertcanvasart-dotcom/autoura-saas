@@ -111,7 +111,7 @@ export async function GET() {
       fetchAllPages<{ id: string; status: string; sent_at: string | null; valid_until: string | null }, { message?: string }>((from, to) =>
         supabase
           .from('b2c_quotes')
-          .select('id, status, sent_at, valid_until')
+          .select('id, status, sent_at, valid_until, without_hotels_of')
           .in('status', AWAITING_CLIENT_QUOTE_STATUSES as unknown as string[])
           .order('id')
           .range(from, to)),

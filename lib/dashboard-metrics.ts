@@ -120,6 +120,9 @@ export function summariseOutstanding(
 }
 
 export interface QuoteRow {
+  id?: unknown
+  /** A version without hotels: the main quote it belongs to (514). */
+  without_hotels_of?: unknown
   status?: unknown
   sent_at?: unknown
   valid_until?: unknown
@@ -146,7 +149,10 @@ export function summariseQuotes(
   now: number = Date.now()
 ): QuoteAttention {
   const out: QuoteAttention = { staleCount: 0, expiredCount: 0, awaitingCount: 0 }
+  // The same trip with and without hotels is one answer to wait for.
+  const ids = new Set((rows ?? []).map(r => r.id))
   for (const r of rows ?? []) {
+    if (r.without_hotels_of && ids.has(r.without_hotels_of)) continue
     out.awaitingCount += 1
 
     const sentDays = daysUntil(r.sent_at, now)

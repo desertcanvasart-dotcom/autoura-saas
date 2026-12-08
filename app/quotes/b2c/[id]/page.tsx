@@ -2,6 +2,7 @@
 
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { use, useState, useEffect } from 'react'
+import { formatMoney } from '@/lib/currency-totals'
 import { createClient } from '@/app/supabase'
 import Link from 'next/link'
 import StatusManager from '@/components/quotes/StatusManager'
@@ -15,6 +16,8 @@ import { useConfirmDialog } from '@/components/ConfirmDialog'
 import ConvertToBookingButton from '@/components/quotes/ConvertToBookingButton'
 import { postQuoteSend } from '@/lib/quotes/send-quote-client'
 import SendQuoteDialog from '@/components/quotes/SendQuoteDialog'
+import QuotePairCard from '@/components/quotes/QuotePairCard'
+import type { QuotePair } from '@/lib/quotes/quote-pair'
 import QuotePageLinkCard from '@/components/quotes/QuotePageLinkCard'
 import TripWritingCard from '@/components/quotes/TripWritingCard'
 import { initialSendParts, SEND_PARTS_LABEL, type SendChannel, type SendParts } from '@/lib/quotes/send-parts'
@@ -99,6 +102,8 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
   const [sendChannel, setSendChannel] = useState<SendChannel | null>(null)
   const [pageUrl, setPageUrl] = useState<string | null>(null)
   const [linkRefresh, setLinkRefresh] = useState(0)
+  // The same trip with hotels and without (lib/quotes/quote-pair).
+  const [pair, setPair] = useState<QuotePair | null>(null)
 
   useEffect(() => {
     fetchQuote()
@@ -134,6 +139,9 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
 
       if (error) throw error
       setQuote({ ...data, cost_breakdown: data.cost_breakdown as CostBreakdown | null })
+      // Extra: the page works without it.
+      const read = await fetch(`/api/quotes/b2c/${params.id}/pair`).then(r => r.json()).catch(() => null)
+      setPair(read?.success ? read.pair : null)
     } catch (err: any) {
       setError(err.message)
     } finally {
@@ -189,19 +197,19 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
     setSendChannel(method)
   }
 
-  const doSend = async (method: SendChannel, parts: SendParts) => {
+  const doSend = async (method: SendChannel, parts: SendParts, bothPrices: boolean) => {
     if (!quote) return
     try {
       setSending(true)
       // Unpriced services: ask, then send anyway only if confirmed.
       const url = method === 'email' ? `/api/quotes/b2c/${quote.id}/send` : `/api/quotes/b2c/${quote.id}/send-whatsapp`
-      const sent = await postQuoteSend(url, (message) => dialog.confirm({ message }), { parts })
+      const sent = await postQuoteSend(url, (message) => dialog.confirm({ message }), { parts, ...(bothPrices ? { both_prices: true } : {}) })
       if (sent.cancelled) return
       const { response, data } = sent
       if (!response.ok) throw new Error(data.error || 'Failed to send quote')
 
       setSendChannel(null)
-      const what = SEND_PARTS_LABEL[parts]
+      const what = `${SEND_PARTS_LABEL[parts]}${bothPrices ? ', with both prices' : ''}`
       showToast('success', method === 'email'
         ? `Quote sent by email to ${data.email} (${what}).`
         : `Quote sent by WhatsApp to ${data.phone} (${what}).${data.warning ? '\n\nNote: ' + data.warning : ''}`)
@@ -263,6 +271,12 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
 
   const costBreakdownEntries = Object.entries(quote.cost_breakdown || {}).filter(([_, value]) => value > 0)
 
+  // The Send dialog can add the price without hotels, from the main quote.
+  const other = pair?.main.id === quote.id ? pair.without : null
+  const secondPrice = other && ['draft', 'sent', 'viewed'].includes(other.status)
+    ? { number: other.number, price: formatMoney(other.total, other.currency), outOfDate: pair!.outOfDate }
+    : null
+
   // With children: who travels and what each pays; otherwise null.
   const party = quotePartyText(quote)
   const priceRows = quotePriceRows(quote)
@@ -279,7 +293,8 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           pagePreviewUrl={pageUrl}
           onPreviewPage={previewPage}
           busy={sending}
-          onSend={parts => doSend(sendChannel, parts)}
+          secondPrice={secondPrice}
+          onSend={(parts, both) => doSend(sendChannel, parts, both)}
           onClose={() => setSendChannel(null)}
         />
       )}
@@ -587,6 +602,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
 
           {/* Right Column - Quick Actions & Metadata */}
           <div className="space-y-6">
+            {pair && <QuotePairCard quoteId={quote.id} pair={pair} />}
             <QuotePageLinkCard quoteId={quote.id} refreshKey={linkRefresh} onLink={setPageUrl} />
             {quote.itineraries?.id && <TripWritingCard quoteId={quote.id} />}
             {/* Quick Actions */}

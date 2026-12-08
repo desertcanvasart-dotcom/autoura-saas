@@ -10,6 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { notifyTeam } from '@/lib/notifications'
 import { quotePageState, VISIT_GAP_MS, type QuoteLinkRow } from './quote-link'
 import { loadQuoteRow } from './quote-page-data'
+import { otherVersionAccepted } from './quote-pair'
 
 type Result = { ok: true } | { ok: false; status: number; error: string }
 
@@ -88,11 +89,20 @@ export async function acceptQuote(admin: SupabaseClient, link: QuoteLinkRow, nam
   if (error) return { ok: false, status: 500, error: 'Something went wrong. Please try again.' }
   if (!marked?.length) return { ok: false, status: 409, error: 'This quote has already been answered.' }
 
-  await admin
+  // The database closes the same trip's other version, with or without hotels,
+  // and refuses this one if that was accepted first (migration 514).
+  const { error: statusError } = await admin
     .from('b2c_quotes')
     .update({ status: 'accepted' })
     .eq('id', link.quote_id)
     .eq('tenant_id', link.tenant_id)
+  if (statusError) {
+    console.error('Accepting a quote failed:', statusError.message)
+    await admin.from('quote_links').update({ accepted_at: null, accepted_name: null }).eq('id', link.id)
+    return await otherVersionAccepted(admin, link.tenant_id, link.quote_id)
+      ? { ok: false, status: 409, error: 'You have already accepted the other version of this trip. Contact us if you would like to change.' }
+      : { ok: false, status: 500, error: 'Something went wrong. Please try again.' }
+  }
 
   const { number } = quoteLabel(row)
   await bell(link.tenant_id, link.quote_id, 'accepted', `${name} accepted quote ${number}`,

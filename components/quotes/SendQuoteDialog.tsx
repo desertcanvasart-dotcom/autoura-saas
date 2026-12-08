@@ -30,7 +30,7 @@ function whatTheyGet(channel: SendChannel, parts: SendParts): string[] {
 }
 
 export default function SendQuoteDialog({
-  open, channel, recipientName, recipient, initialParts, pagePreviewUrl, busy, onSend, onClose, onPreviewPage,
+  open, channel, recipientName, recipient, initialParts, pagePreviewUrl, busy, onSend, onClose, onPreviewPage, secondPrice = null,
 }: {
   open: boolean
   channel: SendChannel
@@ -40,15 +40,21 @@ export default function SendQuoteDialog({
   /** The page as the customer will see it (opens in a new tab). */
   pagePreviewUrl?: string | null
   busy: boolean
-  onSend: (parts: SendParts) => void
+  onSend: (parts: SendParts, bothPrices: boolean) => void
   onClose: () => void
   /** Makes (or reuses) the link when there is none yet to preview. */
   onPreviewPage?: () => void
+  /** The version without hotels, which can go in the same message (lib/quotes/quote-pair). */
+  secondPrice?: { number: string; price: string; outOfDate: boolean } | null
 }) {
+  const [bothWanted, setBothWanted] = useState(false)
   const [parts, setParts] = useState<SendParts>(initialParts)
   useEffect(() => { if (open) setParts(initialParts) }, [open, initialParts])
   if (!open) return null
 
+  // Each price has its own page link, so the PDF alone cannot carry both.
+  const canSendBoth = !!secondPrice && !secondPrice.outOfDate && parts !== 'pdf'
+  const bothPrices = canSendBoth && bothWanted
   const ChannelIcon = channel === 'email' ? Mail : MessageCircle
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="send-quote-title"
@@ -81,10 +87,24 @@ export default function SendQuoteDialog({
           </div>
         </fieldset>
 
+        {secondPrice && (
+          <label className={`mx-5 mt-3 flex items-start gap-3 rounded-md border border-gray-200 px-3 py-2.5 ${canSendBoth ? 'cursor-pointer hover:bg-gray-50' : 'opacity-60'}`}>
+            <input type="checkbox" checked={bothPrices} disabled={!canSendBoth} onChange={e => setBothWanted(e.target.checked)} className="mt-1" />
+            <span>
+              <span className="block text-sm font-medium text-gray-900">Also give the price without hotels ({secondPrice.price})</span>
+              <span className="block text-xs text-gray-500">
+                {secondPrice.outOfDate ? `${secondPrice.number} is out of date. Make it again first.`
+                  : parts === 'pdf' ? 'Choose Web page or Both: each price has its own page.'
+                    : `${secondPrice.number}, with its own link. They can accept one of the two.`}
+              </span>
+            </span>
+          </label>
+        )}
+
         <div className="mx-5 mt-4 rounded-md bg-gray-50 px-3 py-2.5">
           <p className="text-xs font-medium text-gray-600">What {recipientName.split(' ')[0] || 'they'} will get</p>
           <ul className="mt-1 list-disc pl-4 text-xs text-gray-600">
-            {whatTheyGet(channel, parts).map(l => <li key={l}>{l}</li>)}
+            {[...whatTheyGet(channel, parts), ...(bothPrices ? ['The price without hotels, with a link to its own page.'] : [])].map(l => <li key={l}>{l}</li>)}
           </ul>
           {parts !== 'pdf' && (pagePreviewUrl
             ? <a href={pagePreviewUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:underline"><ExternalLink className="h-3 w-3" />Preview the page</a>
@@ -93,7 +113,7 @@ export default function SendQuoteDialog({
 
         <div className="flex justify-end gap-2 px-5 py-4">
           <button onClick={onClose} disabled={busy} className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">Cancel</button>
-          <button onClick={() => onSend(parts)} disabled={busy} className="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
+          <button onClick={() => onSend(parts, bothPrices)} disabled={busy} className="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
             {busy ? 'Sending…' : 'Send'}
           </button>
         </div>

@@ -35,6 +35,8 @@ export interface QuoteFacts {
   viewed_at: string | null
   declined_at: string | null
   decline_reason: string | null
+  /** The same trip without hotels: the main quote it belongs to (514). */
+  without_hotels_of?: string | null
 }
 
 export interface BookingFacts {
@@ -112,6 +114,23 @@ export function wasSent(q: Pick<QuoteFacts, 'status' | 'sent_at'>): boolean {
   return Boolean(q.sent_at) || ['sent', 'viewed', 'accepted', 'rejected'].includes(q.status)
 }
 
+const answer = (q: QuoteFacts) => (q.status === 'accepted' ? 2 : q.declined_at || q.status === 'rejected' ? 0 : 1)
+
+/**
+ * The quotes the customer was sent, newest first, with a trip priced with and
+ * without hotels counted once: the one they accepted, else the one they have
+ * not turned down, else the main quote.
+ */
+export function sentQuotes(quotes: readonly QuoteFacts[]): QuoteFacts[] {
+  const sent = quotes.filter(wasSent)
+  return sent.filter(q => {
+    const main = q.without_hotels_of ? sent.find(o => o.id === q.without_hotels_of) : null
+    if (main) return answer(q) > answer(main)
+    const without = sent.find(o => o.without_hotels_of === q.id)
+    return !without || answer(q) >= answer(without)
+  })
+}
+
 /** `today` is the company's date, YYYY-MM-DD. */
 export function stageOf(c: CaseFacts, today: string): Stage {
   if (c.closed_as === 'lost' || c.closed_as === 'not_enquiry') return c.closed_as
@@ -143,7 +162,7 @@ export function waitingSince(c: CaseFacts, stage: Stage): string | null {
 /** The booking's total, else the last price the customer was given. */
 export function valueOf(c: CaseFacts): { amount: number; currency: string } | null {
   if (c.booking) return money(c.booking.total, c.booking.currency)
-  const prices = c.quotes.filter(wasSent).map(q => ({ at: q.sent_at ?? q.created_at, value: money(q.total, q.currency) }))
+  const prices = sentQuotes(c.quotes).map(q => ({ at: q.sent_at ?? q.created_at, value: money(q.total, q.currency) }))
   if (c.manual_quoted_at) prices.push({ at: c.manual_quoted_at, value: money(c.manual_quote_amount, c.manual_quote_currency) })
   prices.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
   return prices.find(p => p.value)?.value ?? null

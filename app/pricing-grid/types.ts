@@ -74,6 +74,9 @@ export interface GridConfig {
   // client_id on save. Null for ad-hoc quotes not tied to a CRM client — the
   // save then matches one by email/phone or creates a Lead (grid-client-link).
   clientId: string | null
+  /** Set until the first save of a version without hotels: the main quote it
+   *  is made from, as it was when it was opened (lib/quotes/quote-pair). */
+  withoutHotelsOf?: { quoteId: string; number: string; fingerprint: string; total: number | null; currency: string } | null
   // Where the request came in (inbox hand-off); stamped on a new Lead.
   clientSource?: 'email' | 'whatsapp' | null
 }
@@ -238,6 +241,9 @@ export interface GridDay {
    *  null/undefined = not built from one. Saved with the itinerary, so a
    *  reload or another device still knows the day is from the catalog. */
   blockCode?: string | null
+  /** The customer books this night themselves: the hotel the main quote has
+   *  here. It still says where the night is, and prices a travelling guide's bed. */
+  ownHotel?: { rateId: string | null }
 }
 
 // --- Rate Options (fetched from DB, used in dropdowns) ---
