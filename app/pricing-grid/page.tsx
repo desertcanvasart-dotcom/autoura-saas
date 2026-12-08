@@ -55,7 +55,7 @@ import type { LibraryGap, WrittenSource } from './components/DayRow'
 import type { QuoteStart } from '@/lib/publish/quote-from-enquiry'
 import { fillCruiseDayCars } from './lib/cruise-day-car'
 import { resolveComponents, nightsWithoutStay, dayList } from './lib/grid-completeness'
-import { overnightCitiesFor } from '@/lib/itineraries/grid-overnight'
+import { gridTickets, overnightCitiesFor } from '@/lib/itineraries/grid-overnight'
 import { dayDrives } from '@/lib/maps/day-drives'
 import { useRoadTimes } from '@/components/maps/useRoadTimes'
 
@@ -687,20 +687,16 @@ function PricingGridContent() {
       hotelCity: new Map((rates?.accommodation ?? []).map(r => [r.id, r.city ?? null])),
       cruiseShip: new Map((rates?.cruise ?? []).map(r => [r.id, r.name ?? null])),
     })
-    const picked = (d: GridDay, slotId: string) => (d.slots?.find(s => s.slotId === slotId)?.selectedItems?.length ?? 0) > 0
     return dayDrives(days.map(d => ({
       day_number: d.dayNumber,
+      title: d.title,
       city: d.city,
-      // Until a hotel is picked, a new city reads as a move, not a day trip
-      // back to last night's city: an unpriced Cairo → Luxor day is a drive
-      // there, not 15 hours out and back.
-      overnight_city: resolveComponents(d).overnight && !picked(d, 'accommodation') && !picked(d, 'cruise')
-        ? d.city || null
-        : nights.get(d.dayNumber) ?? null,
+      // The same nights the save stores, hotel picked or not.
+      overnight_city: nights.get(d.dayNumber) ?? null,
       intercity: resolveComponents(d).intercity,
-      // A flight, train or sleeper ticket moves the party, not the road.
-      transport_type: picked(d, 'flights') ? 'flight' : null,
-      is_cruise_day: d.dayType === 'cruise' || picked(d, 'cruise'),
+      // A flight moves the party, not the road.
+      ticket: gridTickets(d).length > 0,
+      day_type: d.dayType,
     })), roadRows)
   }, [days, rates, roadRows])
   const fixNightNames = (dayNumbers?: number[]) => setDays(prev => fixNightText(prev, nightProperties, dayNumbers))

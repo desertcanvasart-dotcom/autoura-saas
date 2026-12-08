@@ -44,6 +44,7 @@ interface DayWithServices {
   intercity?: string | null
   transport_type?: string | null
   is_cruise_day?: boolean | null
+  day_type?: string | null
   services?: Service[]
 }
 
