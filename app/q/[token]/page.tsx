@@ -19,6 +19,8 @@ import { ownHotelsNote } from '@/lib/quotes/own-hotels'
 import QuoteActions from './QuoteActions'
 import QuoteChat from './QuoteChat'
 import ViewPing from './ViewPing'
+import VersionSwitch from './VersionSwitch'
+import { versionThreads } from '@/lib/quotes/version-switch'
 import VerifyGate from '@/app/portal/[token]/VerifyGate'
 import PortalContent from '@/app/portal/[token]/PortalContent'
 import { rowPrice } from '@/lib/quotes/quote-travellers'
@@ -233,7 +235,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
         bookingId: booked.booking.id, bookingNumber: booked.booking.booking_number,
       }).catch(() => [])
     : null
-  const messages = data.itineraryId && !noPrice ? await readTripThread(adminDb(), data.itineraryId).catch(() => []) : []
+  const messages = data.itineraryId && !noPrice ? await readTripThread(adminDb(), await versionThreads(adminDb(), link.tenant_id, link.quote_id, data.itineraryId)).catch(() => []) : []
 
   // The story, from the trip's facts.
   const storyDays: StoryDay[] = [...days].sort((a, b) => a.dayNumber - b.dayNumber)
@@ -247,6 +249,9 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
   const included = coverIncluded(storyDays, services, data.inclusions, data.ownHotels.map(n => n.day), data.guideNote, data.nightsNote)
   const includedList = included.length ? included : quote.included.map(heading => ({ heading, text: null }))
   const notIncluded = coverNotIncluded(data.exclusions, ownHotelsNote(data.ownHotels), data.leftOut)
+  // Booked: the trip is settled, and its other versions are history.
+  const versions = booked ? [] : data.versions.options
+  const thisVersion = versions.find(v => v.current) ?? null
   const dates = dateSpan(quote.startDate, quote.endDate)
   const totalDays = quote.totalDays ?? storyDays.length
   const party = quote.numTravelers ? `${quote.party ?? `${quote.numTravelers} ${quote.numTravelers === 1 ? 'guest' : 'guests'}`}${data.language ? ` · ${data.language}` : ''}` : null
@@ -338,6 +343,18 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
               const closes = tripPageClosesAt(booked.booking.start_date, booked.booking.end_date)
               return closes ? <p className={`${s.small} ${s.muted}`} style={{ marginTop: 18 }}>This page stays open until {day(closes.toISOString())}.</p> : null
             })()}
+          </div>
+        </section>
+      )}
+
+      {/* The same trip's other versions (docs/plans/QUOTE-VERSIONS.md, stage 3) */}
+      {versions.length > 0 && (
+        <section id="versions" className={`${t.sectionTight} ${t.versions}`}>
+          <div className={t.wrap}>
+            <p className={s.eyebrow}>{thisVersion ? 'Your choices' : 'Still open to you'}</p>
+            <h2 className={t.versionsTitle}>{thisVersion ? `One trip, ${versions.length} versions` : 'Other versions of this trip'}</h2>
+            <p className={t.versionsText}>{thisVersion ? 'Choose one to see its days, its price and what it includes. You can accept one.' : 'Choose one to see its days, its price and what it includes.'}</p>
+            <VersionSwitch options={versions} anchor="versions" />
           </div>
         </section>
       )}
@@ -496,6 +513,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
         <div className={t.priceInner}>
           <p className={s.eyebrow}>Your price</p>
           <h2 className={t.priceTitle}>Everything above, for one price</h2>
+          {thisVersion && <VersionSwitch options={versions} anchor="your-price" />}
           {showPrice && (
             <>
               <div className={t.priceFigure}>{formatMoney(quote.totalPrice, quote.currency)}</div>
@@ -523,7 +541,8 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
           <div className={t.priceBox}>
             {state === 'expired' && <p className={s.notice}>{data.otherChosen
               ? 'You accepted another version of this trip, so this one is closed. Contact us if you would like to change.'
-              : 'This quote has expired. Contact us and we will send you an updated price.'}</p>}
+              : 'This quote has expired. Contact us and we will send you an updated price.'}
+              {data.otherChosen && data.versions.acceptedToken && <>{' '}<a href={`/q/${data.versions.acceptedToken}`}>Open the version you accepted</a>.</>}</p>}
             {state === 'updated' && <p className={s.notice}>This quote has been updated since this link was sent. Contact us for the latest version.</p>}
             {state === 'declined' && <p className={s.notice}>You told us this quote is not for you. If you change your mind, just contact us.</p>}
             {state === 'accepted' && (
@@ -533,7 +552,9 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
             )}
             {state === 'closed' && <p className={s.notice}>This quote is closed. Contact us if you have any questions.</p>}
             <QuoteActions
+              key={token}
               token={token}
+              version={thisVersion ? `${thisVersion.label}: ${formatMoney(thisVersion.total, thisVersion.currency)}` : null}
               canAccept={canAccept && !staff}
               staff={staff}
               firstName={quote.firstName}
@@ -602,7 +623,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
           </p>
           <p className={t.closingNote}>Dietary needs, mobility, celebrations: they are best shared with us in advance.</p>
           {data.itineraryId && !noPrice && (
-            <QuoteChat token={token} companyName={look.companyName} initialMessages={messages} disabled={staff} />
+            <QuoteChat key={token} token={token} companyName={look.companyName} initialMessages={messages} disabled={staff} />
           )}
           <div className={t.closingName}>{look.companyName}</div>
         </div>

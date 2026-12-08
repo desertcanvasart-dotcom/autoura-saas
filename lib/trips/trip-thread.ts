@@ -17,11 +17,12 @@ const MAX_NAME = 120
 // problem report, but 60 traveller messages in an hour is not a chat.
 const MAX_MESSAGES_PER_HOUR = 60
 
-export async function readTripThread(supabase: SupabaseClient, itineraryId: string): Promise<ClientTripMessage[]> {
+/** Several trips when they are versions of one quote (lib/quotes/version-switch): one conversation to the customer. */
+export async function readTripThread(supabase: SupabaseClient, itineraryId: string | string[]): Promise<ClientTripMessage[]> {
   const { data: rows } = await supabase
     .from('trip_messages')
     .select('direction, content, sender_name, created_at')
-    .eq('itinerary_id', itineraryId)
+    .in('itinerary_id', [itineraryId].flat())
     .order('created_at', { ascending: false })
     .limit(50)
   return toClientTripMessages((rows ?? []) as Array<Record<string, unknown>>)

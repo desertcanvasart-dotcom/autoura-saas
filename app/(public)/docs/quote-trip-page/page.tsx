@@ -61,7 +61,9 @@ export default function QuoteTripPageDoc() {
           <li>The ship stays the same unless you tick <strong>Change the ship too</strong></li>
           <li><strong>Without restaurants</strong> takes out lunches and dinners. Breakfast and the meals on board a ship stay</li>
           <li>A day with no guide in the new language keeps its guide. You choose another or keep it, and the quote tells the customer which days</li>
-          <li>To send several prices together, send from the main quote and tick the others. Each has its own page</li>
+          <li>To send several prices together, send from the main quote and tick the others. The customer gets one link and switches between the versions on the page: each has its own days, price and Accept button</li>
+          <li>Only versions you have sent are on the page. The card says <strong>On their page</strong> beside each one. A draft never shows</li>
+          <li>The customer&rsquo;s messages follow them from one version to another</li>
           <li>When the customer accepts one, the others close and their pages say why</li>
           <li>If you change the main quote later, its versions say <strong>Out of date</strong>. Click <strong>Make it again</strong></li>
         </ul>

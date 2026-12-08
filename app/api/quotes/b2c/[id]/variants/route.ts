@@ -3,6 +3,7 @@ import { requireAuth } from '@/lib/supabase-server'
 import { languagesWithRates } from '@/lib/guides/guide-language'
 import { loadVocabulary } from '@/lib/vocabulary-server'
 import { loadQuoteGroup } from '@/lib/quotes/quote-variants'
+import { loadLinks, loadVersionRows, openVersions } from '@/lib/quotes/version-switch'
 
 /**
  * GET /api/quotes/b2c/[id]/variants — the main quote and its other versions,
@@ -32,7 +33,12 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const levels = tiers.map(t => ({ key: t.key, label: t.label, hotels: has(hotels, t.key), ships: has(ships, t.key) }))
     const languages = languagesWithRates(items.filter(i => i.is_active).map(i => ({ key: i.key, label: i.label })), rates ?? [])
       .filter(l => l.hasRate).map(l => l.label)
-    return NextResponse.json({ success: true, group, languages, levels })
+    // Which of them the customer can switch between on their page now. Extra too.
+    const onPage = group.variants.length === 0 ? [] : await (async () => {
+      const rows = await loadVersionRows(supabase as never, tenant_id, id)
+      return openVersions(rows, await loadLinks(supabase as never, tenant_id, rows), null, new Date()).map(o => String(o.row.id))
+    })().catch(e => { console.error('Quote versions, customer page:', (e as Error).message); return [] as string[] })
+    return NextResponse.json({ success: true, group, languages, levels, onPage })
   } catch (error) {
     console.error('Quote versions error:', error)
     return NextResponse.json({ success: false, error: 'Could not read the versions of this quote' }, { status: 500 })
