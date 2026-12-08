@@ -21,6 +21,7 @@ import { WATER_CUSTOM_ID } from '@/app/pricing-grid/lib/hydrate-rates'
 export interface RepricedLine {
   dayNumber: number
   slotId: string
+  rateId?: string
   name: string
   from: { eur: number; nonEur: number }
   to: { eur: number; nonEur: number }
@@ -29,6 +30,7 @@ export interface RepricedLine {
 export interface KeptLine {
   dayNumber: number
   slotId: string
+  rateId?: string
   name: string
 }
 
@@ -81,13 +83,14 @@ export function repriceGridDays(
         if (slot.slotId === 'water' && item.rateId === WATER_CUSTOM_ID) return item
         const priced = rateFor(slot.slotId, item, options)
         if (!priced) {
-          kept.push({ dayNumber: day.dayNumber, slotId: slot.slotId, name: item.name || slot.slotId })
+          kept.push({ dayNumber: day.dayNumber, slotId: slot.slotId, rateId: item.rateId, name: item.name || slot.slotId })
           return { ...item, rateEur: num(item.rateEur), rateNonEur: num(item.rateNonEur) }
         }
         if (priced.rateEur !== num(item.rateEur) || priced.rateNonEur !== num(item.rateNonEur)) {
           repriced.push({
             dayNumber: day.dayNumber,
             slotId: slot.slotId,
+            rateId: priced.rateId,
             name: item.name || slot.slotId,
             from: { eur: num(item.rateEur), nonEur: num(item.rateNonEur) },
             to: { eur: priced.rateEur, nonEur: priced.rateNonEur },

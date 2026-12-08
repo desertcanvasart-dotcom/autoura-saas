@@ -1,5 +1,5 @@
 import { appRedirectBase } from '@/lib/oauth-config'
-import { parseSendParts } from '@/lib/quotes/send-parts'
+import { otherVersionIds, parseSendParts } from '@/lib/quotes/send-parts'
 import { sendGuard } from '@/lib/send-guard'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
@@ -44,6 +44,10 @@ export async function POST(
     if (!parts) {
       return NextResponse.json({ success: false, error: 'parts must be page, pdf or both' }, { status: 400 })
     }
+    const withVersions = otherVersionIds(body)
+    if (!withVersions) {
+      return NextResponse.json({ success: false, error: 'This page has been updated. Reload it and send again.' }, { status: 409 })
+    }
     // The tenant requireAuth() resolved (one membership rule, and the
     // impersonated tenant for a super admin) — never a second lookup.
     const result = await sendQuoteWhatsApp(createAdminClient(), {
@@ -52,7 +56,7 @@ export async function POST(
       id,
       to: body.phone,
       parts,
-      bothPrices: body.both_prices === true,
+      withVersions,
       appBase: appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url),
       sentBy: user.id,
       allowIncomplete: allowsIncomplete(body.allow_incomplete),

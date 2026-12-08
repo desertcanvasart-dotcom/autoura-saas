@@ -244,9 +244,9 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
   const glance = atAGlance({ totalDays: quote.totalDays ?? (storyDays.length || null), travellers: quote.numTravelers, language: data.language, tier: quote.tier, nights })
   // The approved written story, only the parts still true to the trip today.
   const writing = tripWriting(data.writing, tripFacts(storyDays, services))
-  const included = coverIncluded(storyDays, services, data.inclusions, data.ownHotels.map(n => n.day))
+  const included = coverIncluded(storyDays, services, data.inclusions, data.ownHotels.map(n => n.day), data.guideNote)
   const includedList = included.length ? included : quote.included.map(heading => ({ heading, text: null }))
-  const notIncluded = coverNotIncluded(data.exclusions, ownHotelsNote(data.ownHotels))
+  const notIncluded = coverNotIncluded(data.exclusions, ownHotelsNote(data.ownHotels), data.leftOut)
   const dates = dateSpan(quote.startDate, quote.endDate)
   const totalDays = quote.totalDays ?? storyDays.length
   const party = quote.numTravelers ? `${quote.party ?? `${quote.numTravelers} ${quote.numTravelers === 1 ? 'guest' : 'guests'}`}${data.language ? ` · ${data.language}` : ''}` : null
@@ -522,7 +522,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
           )}
           <div className={t.priceBox}>
             {state === 'expired' && <p className={s.notice}>{data.otherChosen
-              ? 'You accepted the other version of this trip, so this one is closed. Contact us if you would like to change.'
+              ? 'You accepted another version of this trip, so this one is closed. Contact us if you would like to change.'
               : 'This quote has expired. Contact us and we will send you an updated price.'}</p>}
             {state === 'updated' && <p className={s.notice}>This quote has been updated since this link was sent. Contact us for the latest version.</p>}
             {state === 'declined' && <p className={s.notice}>You told us this quote is not for you. If you change your mind, just contact us.</p>}

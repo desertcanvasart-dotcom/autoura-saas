@@ -15,12 +15,19 @@ import {
 import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { csvCell } from '@/lib/finance-export'
+import { readVariantChoices, variantName, type VariantChoices } from '@/lib/quotes/variant-choices'
+
+const VersionBadge = ({ choices }: { choices: VariantChoices | null }) => {
+  if (!choices) return null
+  const name = variantName(choices)
+  return <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">{name.charAt(0).toUpperCase() + name.slice(1)}</span>
+}
 
 interface B2CQuote {
   id: string
   quote_number: string
-  /** The main quote this is the version without hotels of (514). */
-  without_hotels_of?: string | null
+  /** What is different, when it is another version of a quote (517). */
+  variant_choices?: unknown
   status: string
   num_travelers: number
   tier: string
@@ -875,7 +882,7 @@ export default function B2CQuotesPage() {
                           {quote.status.charAt(0).toUpperCase() + quote.status.slice(1)}
                         </span>
                         <TierBadge tier={quote.tier} />
-                        {quote.without_hotels_of && <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">Without hotels</span>}
+                        <VersionBadge choices={readVariantChoices(quote.variant_choices)} />
                       </div>
 
                       <div className="grid grid-cols-3 gap-4 text-sm">

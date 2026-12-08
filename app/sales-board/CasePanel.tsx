@@ -13,7 +13,14 @@ import { useVocabulary } from '@/hooks/useVocabulary'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { formatMoney } from '@/lib/currency-totals'
 import { closedReason, NOT_ENQUIRY, STAGE_LABEL, type BookingFacts, type BriefFacts, type EnquiryFacts, type ItineraryFacts, type QuoteFacts } from '@/lib/sales/stage'
+import { readVariantChoices, variantName } from '@/lib/quotes/variant-choices'
 import { SOURCE_LABEL, type SalesCard } from '@/lib/sales/board'
+
+/** " (Spanish guide)" after another version's number. */
+const versionOf = (q: QuoteFacts) => {
+  const choices = readVariantChoices(q.variant_choices)
+  return choices ? ` (${variantName(choices)})` : ''
+}
 
 interface Detail {
   card: SalesCard
@@ -208,7 +215,7 @@ export default function CasePanel({ id, currency, onClose, onChanged }: { id: st
                   <ul className="space-y-1.5 text-sm">
                     {detail.quotes.map(q => (
                       <li key={q.id} className="flex items-baseline justify-between gap-3">
-                        <Link href={`/quotes/b2c/${q.id}`} className="text-primary-700 hover:underline">{q.number || 'Quote'}{q.without_hotels_of && ' (without hotels)'}</Link>
+                        <Link href={`/quotes/b2c/${q.id}`} className="text-primary-700 hover:underline">{q.number || 'Quote'}{versionOf(q)}</Link>
                         <span className="text-gray-500 capitalize">{q.status}{q.viewed_at && ` · opened ${when(q.viewed_at)}`}</span>
                         <span className="tabular-nums text-gray-900">{formatMoney(q.total, q.currency)}</span>
                       </li>

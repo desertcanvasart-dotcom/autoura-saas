@@ -1,0 +1,33 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { requireAuth } from '@/lib/supabase-server'
+import { languagesWithRates } from '@/lib/guides/guide-language'
+import { loadVocabulary } from '@/lib/vocabulary-server'
+import { loadQuoteGroup } from '@/lib/quotes/quote-variants'
+
+/**
+ * GET /api/quotes/b2c/[id]/variants — the main quote and its other versions,
+ * from any one of them. Any member may read it; row security limits it to the
+ * company.
+ */
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const { supabase, tenant_id } = await requireAuth()
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+  try {
+    const group = await loadQuoteGroup(supabase as never, tenant_id, id)
+    if (!group) return NextResponse.json({ success: false, error: 'Quote not found' }, { status: 404 })
+    // The languages to offer: those with a guide price. Extra: without them the
+    // rest of the card still works.
+    const [items, { data: rates, error: ratesError }] = await Promise.all([
+      loadVocabulary(supabase, 'guide_language').catch(() => []),
+      supabase.from('guide_rates').select('id, guide_language, other_languages, city, other_cities, full_day_rate, base_rate_eur').eq('is_active', true),
+    ])
+    if (ratesError) console.error('Quote versions, guide languages:', ratesError.message)
+    const languages = languagesWithRates(items.filter(i => i.is_active).map(i => ({ key: i.key, label: i.label })), rates ?? [])
+      .filter(l => l.hasRate).map(l => l.label)
+    return NextResponse.json({ success: true, group, languages })
+  } catch (error) {
+    console.error('Quote versions error:', error)
+    return NextResponse.json({ success: false, error: 'Could not read the versions of this quote' }, { status: 500 })
+  }
+}

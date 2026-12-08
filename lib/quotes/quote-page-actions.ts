@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { notifyTeam } from '@/lib/notifications'
 import { quotePageState, VISIT_GAP_MS, type QuoteLinkRow } from './quote-link'
 import { loadQuoteRow } from './quote-page-data'
-import { otherVersionAccepted } from './quote-pair'
+import { otherVersionAccepted } from './quote-variants'
 
 type Result = { ok: true } | { ok: false; status: number; error: string }
 
@@ -100,7 +100,7 @@ export async function acceptQuote(admin: SupabaseClient, link: QuoteLinkRow, nam
     console.error('Accepting a quote failed:', statusError.message)
     await admin.from('quote_links').update({ accepted_at: null, accepted_name: null }).eq('id', link.id)
     return await otherVersionAccepted(admin, link.tenant_id, link.quote_id)
-      ? { ok: false, status: 409, error: 'You have already accepted the other version of this trip. Contact us if you would like to change.' }
+      ? { ok: false, status: 409, error: 'You have already accepted another version of this trip. Contact us if you would like to change.' }
       : { ok: false, status: 500, error: 'Something went wrong. Please try again.' }
   }
 
