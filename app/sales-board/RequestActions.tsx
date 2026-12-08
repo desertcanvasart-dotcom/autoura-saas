@@ -100,15 +100,17 @@ export default function RequestActions({ cards, members, canBlock, quiet = false
       </div>
     ),
     lost: () => (
-      <form className={`flex flex-wrap gap-2 ${menu ? '' : 'sm:flex-nowrap'}`} onSubmit={e => { e.preventDefault(); run(closable, { action: 'lost', reason, note }, w => `${w}: closed as lost.`) }}>
+      <form className="space-y-2" onSubmit={e => { e.preventDefault(); run(closable, { action: 'lost', reason, note }, w => `${w}: closed as lost.`) }}>
+        <div className={`flex flex-wrap gap-2 ${menu ? '' : 'sm:flex-nowrap'}`}>
         <select aria-label="Why was it lost?" autoFocus required disabled={saving} className={field} value={reason} onChange={e => setReason(e.target.value)}>
           <option value="">Why was it lost?</option>
           {reasons.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
         </select>
         <input aria-label="Note" maxLength={500} placeholder="Note (optional)" disabled={saving} className={field} value={note} onChange={e => setNote(e.target.value)} />
         <button type="submit" disabled={saving} className={`${primary} shrink-0`}>Close as lost</button>
+        </div>
         {reason === 'no_reply' && unanswered > 0 && (
-          <p className="w-full text-sm text-amber-800">{cards.length === 1 ? 'They are' : unanswered === 1 ? 'One of these is' : `${unanswered} of these are`} waiting for our answer, so “{reasons.find(r => r.key === reason)?.label}” is not the true reason.</p>
+          <p className="text-sm text-amber-800">{cards.length === 1 ? 'They are' : unanswered === 1 ? 'One of these is' : `${unanswered} of these are`} waiting for our answer, so “{reasons.find(r => r.key === reason)?.label}” is not the true reason.</p>
         )}
       </form>
     ),
@@ -133,7 +135,7 @@ export default function RequestActions({ cards, members, canBlock, quiet = false
         {pick('lost', 'Lost', XCircle, !closable.length)}
         {canBlock && numbered.length > 0 && pick('block', 'Block', Ban)}
       </div>
-      {booked > 0 && <p className="text-xs text-gray-500">{cards.length === 1 ? 'It has a booking' : `${booked} with a booking`}: to close it, cancel the booking.</p>}
+      {booked > 0 && <p className="text-xs text-gray-500">{cards.length === 1 ? 'It has a booking: to close it, cancel the booking.' : `${booked} with a booking can be assigned here, not closed. To close one, cancel its booking.`}</p>}
       {mode && form[mode]()}
     </div>
   )

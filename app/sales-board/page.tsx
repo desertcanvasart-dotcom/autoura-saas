@@ -76,7 +76,7 @@ function Card({ card, owner, reason, onOpen, handles }: { card: SalesCard; owner
           className="absolute right-1.5 top-1.5 z-[1] p-1.5 rounded text-gray-500 hover:bg-gray-100 hover:text-gray-900"><MoreHorizontal className="w-4 h-4" aria-hidden /></button>
       </>
     )}
-    <button type="button" onClick={onOpen} className={`w-full text-left bg-white border rounded-lg p-3 shadow-sm hover:shadow transition-shadow ${LATE[card.late]} ${handles?.chosen ? 'ring-2 ring-primary-500' : ''}`}>
+    <button type="button" onClick={onOpen} className={`w-full text-left bg-white border rounded-lg p-3 shadow-sm hover:shadow transition-shadow ${LATE[card.late]} ${handles?.chosen ? 'ring-2 ring-inset ring-primary-500' : ''}`}>
       <span className={`flex items-start justify-between gap-2 ${handles ? 'pl-7 pr-7' : ''}`}>
         <span className="font-medium text-sm text-gray-900 break-words min-w-0">{card.name}</span>
         <Icon className="w-4 h-4 text-gray-400 shrink-0 mt-0.5" role="img" aria-label={SOURCE_LABEL[card.source] ?? card.source} />
@@ -308,7 +308,7 @@ export default function SalesBoardPage() {
       ) : (
         <>
           {/* A phone shows one column at a time. */}
-          <select aria-label="Column" className={`${select} w-full md:hidden`} value={column} onChange={e => setColumn(e.target.value as Column)}>
+          <select aria-label="Column" className={`${select} w-full md:hidden`} value={column} onChange={e => { setColumn(e.target.value as Column); setChosen(new Set()) }}>
             {COLUMNS.map(s => <option key={s} value={s}>{STAGE_LABEL[s]}{s === 'completed' && !completed ? '' : ` (${inStage(s).length})`}</option>)}
           </select>
           <div className="md:flex md:gap-3 md:overflow-x-auto md:pb-3">
