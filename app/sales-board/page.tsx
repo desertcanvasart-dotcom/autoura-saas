@@ -4,26 +4,27 @@
 // Sales board: every enquiry, from first message to finished trip
 // ============================================
 // docs/plans/SALES-BOARD.md. Cards move by themselves (lib/sales/stage.ts):
-// there is no dragging. Opening one shows the request and the three things
-// staff can do to it.
+// there is no dragging. Staff close, assign or block from a card's menu, or
+// for several chosen cards at once; opening one shows the request.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, Clock, Globe, Mail, MessageCircle, ConciergeBell, Plus, RefreshCw, Settings2, User, UserCircle, Users } from 'lucide-react'
+import { CalendarDays, Clock, Globe, Mail, MessageCircle, ConciergeBell, MoreHorizontal, Plus, RefreshCw, Search, Settings2, Undo2, User, UserCircle, Users, X } from 'lucide-react'
 import LoadError from '@/components/LoadError'
 import { useRole } from '@/hooks/useRole'
 import { useVocabulary } from '@/hooks/useVocabulary'
 import { formatMoney } from '@/lib/currency-totals'
 import { formatWait } from '@/lib/reports/reply-times'
-import { COLUMNS, STAGE_LABEL, type Column } from '@/lib/sales/stage'
+import { closedReason, COLUMNS, STAGE_LABEL, type Column } from '@/lib/sales/stage'
 import { filterCards, orderCards, SALES_SOURCES, SOURCE_LABEL, totalOf, type SalesCard } from '@/lib/sales/board'
 import type { WorkingHours } from '@/lib/sales/working-hours'
+import CardMenu from './CardMenu'
 import CasePanel from './CasePanel'
 import QuietList from './QuietList'
 import NewRequestDialog from './NewRequestDialog'
+import RequestActions, { changeRequests, type Done, type Member } from './RequestActions'
 import WorkingHoursDialog from './WorkingHoursDialog'
 
 interface Board { cards: SalesCard[]; seesTotals: boolean; currency: string; workingHours: WorkingHours; timeZone: string }
-interface Member { id: string; name: string; is_active: boolean | null }
 type View = 'open' | 'quiet' | 'closed'
 type ClosedList = 'lost' | 'not_enquiry' | 'cancelled'
 
@@ -57,12 +58,26 @@ async function fetchBoard(scope: string, days: string): Promise<Board> {
   return json.data
 }
 
-function Card({ card, owner, reason, onOpen }: { card: SalesCard; owner: string | null; reason: string | null; onOpen: () => void }) {
+/** Its tick box and menu; null for a card that is finished or closed. */
+interface Handles { chosen: boolean; onChoose: (on: boolean) => void; menuOpen: boolean; onMenu: (button: HTMLElement) => void }
+
+function Card({ card, owner, reason, onOpen, handles }: { card: SalesCard; owner: string | null; reason: string | null; onOpen: () => void; handles: Handles | null }) {
   const Icon = SOURCE_ICON[card.source] ?? User
   const waited = card.waitingSince ? formatWait((Date.now() - new Date(card.waitingSince).getTime()) / 60000) : null
   return (
-    <button type="button" onClick={onOpen} className={`w-full text-left bg-white border rounded-lg p-3 shadow-sm hover:shadow transition-shadow ${LATE[card.late]}`}>
-      <span className="flex items-start justify-between gap-2">
+    // The tick box and the menu sit over the card: a button cannot hold them.
+    <div className="relative">
+    {handles && (
+      <>
+        <label className="absolute left-0 top-0 z-[1] p-3 cursor-pointer">
+          <input type="checkbox" aria-label={`Choose ${card.name}`} checked={handles.chosen} onChange={e => handles.onChoose(e.target.checked)} className="block !w-4 h-4 ml-1 mt-0.5" />
+        </label>
+        <button type="button" aria-label={`Actions for ${card.name}`} title="Close, assign or block" aria-haspopup="dialog" aria-expanded={handles.menuOpen} onClick={e => handles.onMenu(e.currentTarget)}
+          className="absolute right-1.5 top-1.5 z-[1] p-1.5 rounded text-gray-500 hover:bg-gray-100 hover:text-gray-900"><MoreHorizontal className="w-4 h-4" aria-hidden /></button>
+      </>
+    )}
+    <button type="button" onClick={onOpen} className={`w-full text-left bg-white border rounded-lg p-3 shadow-sm hover:shadow transition-shadow ${LATE[card.late]} ${handles?.chosen ? 'ring-2 ring-inset ring-primary-500' : ''}`}>
+      <span className={`flex items-start justify-between gap-2 ${handles ? 'pl-7 pr-7' : ''}`}>
         <span className="font-medium text-sm text-gray-900 break-words min-w-0">{card.name}</span>
         <Icon className="w-4 h-4 text-gray-400 shrink-0 mt-0.5" role="img" aria-label={SOURCE_LABEL[card.source] ?? card.source} />
       </span>
@@ -84,11 +99,12 @@ function Card({ card, owner, reason, onOpen }: { card: SalesCard; owner: string 
         </span>
       )}
     </button>
+    </div>
   )
 }
 
 export default function SalesBoardPage() {
-  const { isAdmin } = useRole()
+  const { isAdmin, isManager } = useRole()
   const { labelFor: reasonLabel } = useVocabulary('lost_reason')
   const [view, setView] = useState<View>('open')
   // Gone quiet is part of the open cards: nothing more to load.
@@ -103,6 +119,11 @@ export default function SalesBoardPage() {
   const [source, setSource] = useState('all')
   const [assignee, setAssignee] = useState('all')
   const [month, setMonth] = useState('all')
+  const [search, setSearch] = useState('')
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
+  const [menu, setMenu] = useState<{ card: SalesCard; anchor: HTMLElement } | null>(null)
+  const [done, setDone] = useState<Done | null>(null)
+  const [undoing, setUndoing] = useState(false)
   const [column, setColumn] = useState<Column>('new')
   const [openId, setOpenId] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'request' | 'hours' | null>(null)
@@ -151,9 +172,40 @@ export default function SalesBoardPage() {
   const nameOf = useMemo(() => new Map(members.map(m => [m.id, m.name])), [members])
   const all = useMemo(() => [...(board?.cards ?? []), ...(completed ?? [])], [board, completed])
   const months = useMemo(() => [...new Set([...all.flatMap(c => (c.month ? [c.month] : [])), ...(month === 'all' ? [] : [month])])].sort(), [all, month])
-  const shown = useMemo(() => orderCards(filterCards(all, { source, assignee, month })), [all, source, assignee, month])
+  const shown = useMemo(() => orderCards(filterCards(all, { source, assignee, month, search })), [all, source, assignee, month, search])
   const quiet = shown.filter(c => c.quietSince)
   const inStage = (s: SalesCard['stage']) => shown.filter(c => c.stage === s)
+
+  // Only what is on screen: a filter never changes something nobody can see.
+  const offered = view === 'closed' ? [] : view === 'quiet' ? quiet : shown.filter(c => c.stage !== 'completed')
+  const picked = offered.filter(c => chosen.has(c.id))
+
+  const choose = (cards: SalesCard[], on: boolean) => setChosen(old => {
+    const next = new Set(old)
+    for (const c of cards) { if (on) next.add(c.id); else next.delete(c.id) }
+    return next
+  })
+  const show = (v: View) => { setView(v); setChosen(new Set()); setMenu(null) }
+  const closeMenu = useCallback(() => setMenu(null), [])
+  const finished = async (d: Done | null) => {
+    setMenu(null)
+    if (d) { setDone(d); setChosen(new Set()) }
+    await load(true)
+  }
+  const undo = async () => {
+    if (!done?.undo) return
+    setUndoing(true)
+    const r = await changeRequests({ ids: done.undo.ids, action: 'undo', unblock: done.undo.unblock })
+    setDone(r ? { text: `Undone: ${r.changed.length === 1 ? 'the card is' : `${r.changed.length} cards are`} back.`, undo: null } : null)
+    await load(true)
+    setUndoing(false)
+  }
+
+  useEffect(() => {
+    if (!done) return
+    const timer = setTimeout(() => setDone(null), done.undo ? 60_000 : 8_000)
+    return () => clearTimeout(timer)
+  }, [done])
 
   if (error?.status === 403) {
     return <div className="p-8 text-center text-sm text-gray-600">{error.message}</div>
@@ -161,9 +213,17 @@ export default function SalesBoardPage() {
 
   const cardOf = (c: SalesCard) => (
     <Card card={c} owner={c.assignedTo ? nameOf.get(c.assignedTo) ?? null : null} onOpen={() => setOpenId(c.id)}
+      handles={view === 'closed' || c.stage === 'completed' ? null : {
+        chosen: chosen.has(c.id), onChoose: on => choose([c], on),
+        menuOpen: menu?.card.id === c.id, onMenu: anchor => setMenu(m => (m?.card.id === c.id ? null : { card: c, anchor })),
+      }}
       reason={view === 'quiet' && c.quietSince ? `Quiet since ${new Date(c.quietSince).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
-        : c.lostReason ? `${reasonLabel(c.lostReason)}${c.lostNote ? `: ${c.lostNote}` : ''}` : c.lostNote} />
+        : [closedReason(c.stage, c.lostReason, reasonLabel), c.lostNote].filter(Boolean).join(': ') || null} />
   )
+  const chooseAll = (cards: SalesCard[]) => {
+    const every = cards.every(c => chosen.has(c.id))
+    return <button type="button" onClick={() => choose(cards, !every)} className="text-xs text-primary-700 hover:underline">{every ? 'Clear' : 'Choose all'}</button>
+  }
   const renderCard = (c: SalesCard) => <li key={c.id}>{cardOf(c)}</li>
 
   return (
@@ -190,11 +250,16 @@ export default function SalesBoardPage() {
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Which requests" className="inline-flex rounded-lg border border-gray-300 overflow-hidden">
           {VIEWS.map(v => (
-            <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => setView(v.key)}
+            <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => show(v.key)}
               className={`px-3 py-1.5 text-sm ${view === v.key ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>
               {v.label}{v.key === 'quiet' && scope === 'open' && quiet.length > 0 && <span className="tabular-nums"> {quiet.length}</span>}
             </button>
           ))}
+        </div>
+        <div className="relative w-full md:w-60">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" aria-hidden />
+          <input type="search" aria-label="Search the board" placeholder="Name, phone, email or trip" value={search} onChange={e => setSearch(e.target.value)}
+            className="w-full !pl-8 pr-2.5 py-1.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white" />
         </div>
         <select aria-label="Source" className={filter} value={source} onChange={e => setSource(e.target.value)}>
           <option value="all">All sources</option>
@@ -214,10 +279,18 @@ export default function SalesBoardPage() {
         </select>
       </div>
 
+      {board && !error && search.trim() && (
+        <p className="text-sm text-gray-600" role="status">
+          {(n => (n === 1 ? '1 request found.' : `${n || 'No'} requests found.`))(view === 'quiet' ? quiet.length : shown.length)}{' '}
+          {view !== 'open' && <button type="button" onClick={() => show('open')} className="text-primary-700 hover:underline">Look on the board</button>}
+          {view !== 'closed' && <button type="button" onClick={() => show('closed')} className="text-primary-700 hover:underline">Look in Closed</button>}
+        </p>
+      )}
+
       {error ? <LoadError what="the sales board" onRetry={() => load()} /> : !board ? (
         <p className="py-16 text-center text-sm text-gray-500" role="status">Loading…</p>
       ) : view === 'quiet' ? (
-        <QuietList cards={quiet} renderCard={cardOf} onClosed={() => load(true)} />
+        <QuietList cards={quiet} renderCard={renderCard} chooseAll={chooseAll} />
       ) : view === 'closed' ? (
         <>
           <div className="flex flex-wrap gap-2">
@@ -235,7 +308,7 @@ export default function SalesBoardPage() {
       ) : (
         <>
           {/* A phone shows one column at a time. */}
-          <select aria-label="Column" className={`${select} w-full md:hidden`} value={column} onChange={e => setColumn(e.target.value as Column)}>
+          <select aria-label="Column" className={`${select} w-full md:hidden`} value={column} onChange={e => { setColumn(e.target.value as Column); setChosen(new Set()) }}>
             {COLUMNS.map(s => <option key={s} value={s}>{STAGE_LABEL[s]}{s === 'completed' && !completed ? '' : ` (${inStage(s).length})`}</option>)}
           </select>
           <div className="md:flex md:gap-3 md:overflow-x-auto md:pb-3">
@@ -250,7 +323,12 @@ export default function SalesBoardPage() {
                       {STAGE_LABEL[s]}
                       {!unloaded && <span className="text-xs font-medium text-gray-600 bg-white rounded-full px-2 py-0.5 tabular-nums">{cards.length}</span>}
                     </h2>
-                    {board.seesTotals && total > 0 && <p className="text-xs text-gray-600 tabular-nums mt-0.5">{formatMoney(total, board.currency)}</p>}
+                    {((board.seesTotals && total > 0) || (cards.length > 1 && s !== 'completed')) && (
+                      <div className="flex items-baseline justify-between gap-2 mt-0.5">
+                        <span className="text-xs text-gray-600 tabular-nums">{board.seesTotals && total > 0 && formatMoney(total, board.currency)}</span>
+                        {cards.length > 1 && s !== 'completed' && chooseAll(cards)}
+                      </div>
+                    )}
                     {board.seesTotals && unconverted.length > 0 && (
                       <p className="text-xs text-amber-700 mt-0.5">
                         Not in the total (no exchange rate): {unconverted.map(c => `${c.name} ${formatMoney(c.value!.amount, c.value!.currency)}`).join(', ')}
@@ -275,6 +353,31 @@ export default function SalesBoardPage() {
     </div>
 
       {/* Outside the spaced list: its top margin pushed these overlays down 16px. */}
+      {(picked.length > 0 || done) && (
+        <div className="sticky bottom-0 z-[60] px-4 pb-4 sm:px-6 space-y-2 pointer-events-none">
+          {done && (
+            <div className="pointer-events-auto mx-auto max-w-2xl flex items-center gap-3 px-4 py-2.5 bg-gray-900 text-white rounded-lg shadow-lg">
+              <p className="flex-1 min-w-0 text-sm" role="status">{done.text}</p>
+              {done.undo && <button type="button" disabled={undoing} onClick={undo} className="inline-flex items-center gap-1.5 text-sm font-semibold underline disabled:opacity-60"><Undo2 className="w-4 h-4" aria-hidden /> Undo</button>}
+              <button type="button" aria-label="Dismiss" onClick={() => setDone(null)} className="p-1 rounded hover:bg-white/10"><X className="w-4 h-4" aria-hidden /></button>
+            </div>
+          )}
+          {picked.length > 0 && (
+            <section aria-label="Chosen requests" className="pointer-events-auto mx-auto max-w-2xl p-3 bg-white border border-gray-300 rounded-lg shadow-lg">
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <p className="text-sm font-medium text-gray-900" role="status">{picked.length} chosen</p>
+                <button type="button" onClick={() => setChosen(new Set())} className="text-sm text-primary-700 hover:underline">Clear</button>
+              </div>
+              <RequestActions cards={picked} members={members} canBlock={isAdmin || isManager} quiet={view === 'quiet'} onDone={finished} />
+            </section>
+          )}
+        </div>
+      )}
+      {menu && (
+        <CardMenu key={menu.card.id} anchor={menu.anchor} name={menu.card.name} onClose={closeMenu}>
+          <RequestActions menu cards={[menu.card]} members={members} canBlock={isAdmin || isManager} quiet={view === 'quiet'} onDone={finished} />
+        </CardMenu>
+      )}
       {openId && <CasePanel key={openId} id={openId} currency={board?.currency ?? 'EUR'} onClose={() => setOpenId(null)} onChanged={() => load(true)} />}
       {dialog === 'request' && <NewRequestDialog onClose={() => setDialog(null)} onAdded={id => { setDialog(null); setView('open'); load(true); setOpenId(id) }} />}
       {dialog === 'hours' && board && (

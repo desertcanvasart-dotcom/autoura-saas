@@ -12,7 +12,7 @@ import { showToast } from '@/app/contexts/ToastContext'
 import { useVocabulary } from '@/hooks/useVocabulary'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { formatMoney } from '@/lib/currency-totals'
-import { STAGE_LABEL, type BookingFacts, type BriefFacts, type EnquiryFacts, type ItineraryFacts, type QuoteFacts } from '@/lib/sales/stage'
+import { closedReason, NOT_ENQUIRY, STAGE_LABEL, type BookingFacts, type BriefFacts, type EnquiryFacts, type ItineraryFacts, type QuoteFacts } from '@/lib/sales/stage'
 import { SOURCE_LABEL, type SalesCard } from '@/lib/sales/board'
 
 interface Detail {
@@ -44,7 +44,7 @@ export default function CasePanel({ id, currency, onClose, onChanged }: { id: st
   const { items: reasons, labelFor } = useVocabulary('lost_reason')
   const [detail, setDetail] = useState<Detail | null>(null)
   const [error, setError] = useState(false)
-  const [form, setForm] = useState<'quoted' | 'lost' | null>(null)
+  const [form, setForm] = useState<'quoted' | 'lost' | 'not_enquiry' | null>(null)
   const [saving, setSaving] = useState(false)
   const [amount, setAmount] = useState('')
   const [money, setMoney] = useState(currency)
@@ -93,11 +93,12 @@ export default function CasePanel({ id, currency, onClose, onChanged }: { id: st
   const ask = detail?.enquiry
   const told = (h: Detail['history'][number]): string => {
     const d = h.detail ?? {}
-    const why = typeof d.reason === 'string' ? `${labelFor(d.reason)}${d.note ? ` (${String(d.note)})` : ''}` : ''
+    const said = closedReason(h.event === 'reopened' ? d.was : h.event, d.reason, labelFor)
+    const why = said ? `${said}${d.note ? ` (${String(d.note)})` : ''}` : ''
     switch (h.event) {
       case 'lost': return `Closed as lost: ${why}`
-      case 'not_enquiry': return 'Marked as not an enquiry'
-      case 'reopened': return `Reopened${why ? `. It was lost: ${why}` : ''}`
+      case 'not_enquiry': return `Closed as not an enquiry${why ? `: ${why}` : ''}`
+      case 'reopened': return `Reopened${why ? `. It was ${d.was === 'not_enquiry' ? 'not an enquiry' : 'lost'}: ${why}` : ''}`
       case 'assigned': return d.to ? 'Person responsible changed' : 'Person responsible removed'
       case 'quoted_by_message': return `Quoted ${formatMoney(d.amount, d.currency)} by message`
       default: return h.event
@@ -139,7 +140,7 @@ export default function CasePanel({ id, currency, onClose, onChanged }: { id: st
               )}
               {closed && (
                 <div className="p-3 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-700 flex items-center justify-between gap-3">
-                  <span>{card.stage === 'lost' ? <>Lost: {labelFor(card.lostReason)}{card.lostNote && `. ${card.lostNote}`}</> : 'Not an enquiry'}</span>
+                  <span>{card.stage === 'lost' ? <>Lost: {labelFor(card.lostReason)}{card.lostNote && `. ${card.lostNote}`}</> : ['Not an enquiry', closedReason('not_enquiry', card.lostReason, labelFor)].filter(Boolean).join(': ')}</span>
                   <button type="button" disabled={saving} onClick={() => act({ action: 'reopen' }, 'Request reopened')} className={button}>Reopen</button>
                 </div>
               )}
@@ -158,8 +159,18 @@ export default function CasePanel({ id, currency, onClose, onChanged }: { id: st
                   <div className="flex flex-wrap gap-2">
                     <button type="button" aria-expanded={form === 'quoted'} onClick={() => setForm(f => (f === 'quoted' ? null : 'quoted'))} className={button}>Quoted by message</button>
                     <button type="button" aria-expanded={form === 'lost'} onClick={() => setForm(f => (f === 'lost' ? null : 'lost'))} className={button}>Lost</button>
-                    <button type="button" disabled={saving} onClick={() => act({ action: 'not_enquiry' }, 'Moved to Not an enquiry')} className={button}>Not an enquiry</button>
+                    <button type="button" aria-expanded={form === 'not_enquiry'} onClick={() => setForm(f => (f === 'not_enquiry' ? null : 'not_enquiry'))} className={button}>Not an enquiry</button>
                   </div>
+                  {form === 'not_enquiry' && (
+                    <div role="group" aria-label="What was it?" className="p-3 bg-gray-50 rounded-lg">
+                      <p className="text-sm text-gray-600 mb-2">What was it? It leaves the board and the figures.</p>
+                      <div className="flex flex-wrap gap-2">
+                        {Object.entries(NOT_ENQUIRY).map(([kind, label]) => (
+                          <button key={kind} type="button" disabled={saving} onClick={() => act({ action: 'not_enquiry', kind }, 'Moved to Not an enquiry')} className={`${button} bg-white`}>{label}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {form === 'quoted' && (
                     <form className="p-3 bg-gray-50 rounded-lg space-y-2" onSubmit={e => { e.preventDefault(); act({ action: 'quoted', amount, currency: money }, 'Moved to Quoted') }}>
                       <p className="text-sm text-gray-600">The total price you gave by WhatsApp, email or phone.</p>

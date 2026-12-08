@@ -6,11 +6,12 @@
 
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { isUuid } from '@/lib/agents/queries'
+import { NOT_ENQUIRY, type NotEnquiry } from './stage'
 
 export type CaseAction =
   | { action: 'quoted'; amount: number; currency: string }
   | { action: 'lost'; reason: string; note: string | null }
-  | { action: 'not_enquiry' }
+  | { action: 'not_enquiry'; kind: NotEnquiry }
   | { action: 'reopen' }
   | { action: 'assign'; assignedTo: string | null }
 
@@ -35,7 +36,9 @@ export function parseCaseAction(body: unknown): CaseAction | { error: string } {
       if (note.length > 500) return { error: 'Keep the note under 500 characters.' }
       return { action: 'lost', reason, note: note || null }
     }
-    case 'not_enquiry': return { action: 'not_enquiry' }
+    case 'not_enquiry':
+      return typeof b.kind === 'string' && Object.hasOwn(NOT_ENQUIRY, b.kind)
+        ? { action: 'not_enquiry', kind: b.kind as NotEnquiry } : { error: 'Say what it was.' }
     case 'reopen': return { action: 'reopen' }
     default: return { error: 'Unknown action.' }
   }
@@ -49,7 +52,7 @@ export function caseUpdate(a: CaseAction, by: string, now: Date) {
   switch (a.action) {
     case 'quoted': return { ...stamp, manual_quote_amount: a.amount, manual_quote_currency: a.currency, manual_quoted_at: at }
     case 'lost': return { ...stamp, closed_as: 'lost', closed_at: at, closed_by: by, lost_reason: a.reason, lost_note: a.note }
-    case 'not_enquiry': return { ...stamp, ...open, closed_as: 'not_enquiry', closed_at: at, closed_by: by }
+    case 'not_enquiry': return { ...stamp, ...open, closed_as: 'not_enquiry', closed_at: at, closed_by: by, lost_reason: a.kind }
     case 'reopen': return { ...stamp, ...open }
     case 'assign': return { ...stamp, assigned_to: a.assignedTo }
   }

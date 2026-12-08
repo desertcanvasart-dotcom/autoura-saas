@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
 import { isUuid } from '@/lib/agents/queries'
 import { salesContext, fail } from '@/lib/sales/server'
-import { isLostReason } from '@/lib/sales/read'
+import { isActiveMember, isLostReason } from '@/lib/sales/read'
 import { toCard } from '@/lib/sales/board'
 import { caseUpdate, parseCaseAction } from '@/lib/sales/actions'
 import type { CaseFacts } from '@/lib/sales/stage'
@@ -72,10 +72,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const action = parseCaseAction(await request.json().catch(() => null))
   if ('error' in action) return fail(action.error)
 
-  if (action.action === 'assign' && action.assignedTo) {
-    const { data: member } = await auth.supabase.from('team_members').select('id')
-      .eq('id', action.assignedTo).eq('tenant_id', auth.tenant_id).eq('is_active', true).maybeSingle()
-    if (!member) return fail('Choose an active person from your team.')
+  if (action.action === 'assign' && action.assignedTo && !(await isActiveMember(auth.supabase, auth.tenant_id, action.assignedTo))) {
+    return fail('Choose an active person from your team.')
   }
   if (action.action === 'lost' && !(await isLostReason(auth.supabase, auth.tenant_id, action.reason))) return fail('Choose a reason from your list.')
 
