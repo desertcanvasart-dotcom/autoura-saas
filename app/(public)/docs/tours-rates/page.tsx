@@ -52,14 +52,14 @@ export default function ToursRatesPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Rates</h2>
         <p className="text-gray-600 mb-4">
-          Your buying rates live under <strong>Suppliers &amp; rates</strong> in the sidebar (admins and managers):
+          Your buying rates are in <strong>Settings &rsaquo; Rates</strong> (admins and managers):
           fifteen rate sheets in four groups &mdash; Accommodation, Transport &amp; tickets, Guides &amp; services, Costs.
           Your supplier costs stay with admins and managers: members price quotes in the Quote Builder without
           being able to open or export the rate sheets, and viewers see no costs at all.
           There are three ways to reach a sheet:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-4">
-          <li><strong>The sidebar</strong> &mdash; each group is a foldable heading under <strong>Rates overview</strong> and <strong>Rates check</strong>; open it to see its sheets. A group you open stays open.</li>
+          <li><strong>The Settings menu</strong> &mdash; each group is a foldable heading under <strong>Rates overview</strong> and <strong>Rates check</strong>; open it to see its sheets. A group you open stays open.</li>
           <li><strong>Rates overview</strong> &mdash; every sheet by group, with its count of rates and when it last changed.</li>
           <li><strong>&#8984;K</strong> &mdash; type the sheet&apos;s name (&ldquo;hotels&rdquo;, &ldquo;tipping&rdquo;) and press Enter.</li>
         </ul>

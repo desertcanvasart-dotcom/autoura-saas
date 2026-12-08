@@ -20,7 +20,7 @@ export default function SuppliersPage() {
       <p className="text-gray-600 mb-8">
         The Suppliers page is your directory of every company and person you buy from &mdash; hotels,
         transport companies, guides, cruise lines, restaurants and more. Find it under{' '}
-        <strong>Suppliers &amp; rates &rarr; Suppliers</strong> in the sidebar (admins and managers).
+        <strong>Contacts &rarr; Suppliers</strong> in the sidebar (admins and managers).
       </p>
 
       {/* Tabs */}
@@ -34,7 +34,7 @@ export default function SuppliersPage() {
             Search by <strong>City</strong>, <strong>Language</strong> and <strong>Words</strong> (name or about), then{' '}
             <strong>Add to my suppliers</strong>; a supplier already added shows <strong>On your list</strong>. Once added, ask them
             like any supplier and agree each price with them &mdash; other agencies never see your rates or notes, and you never see theirs.
-            The <strong>Supplier network</strong> link in the sidebar opens this tab directly, and old links to Network Suppliers land here.
+            <strong>Settings &rsaquo; Pricing &amp; suppliers &rsaquo; Supplier network</strong> links to this tab too, and old links to Network Suppliers land here.
           </li>
         </ul>
         <p className="text-gray-600 mb-3">

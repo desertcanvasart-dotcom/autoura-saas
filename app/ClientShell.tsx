@@ -3,6 +3,7 @@ import { useState, useEffect, Suspense } from 'react'
 import { usePathname } from 'next/navigation'
 import { captureFirstTouch } from '@/lib/marketing-attribution'
 import Sidebar from "@/components/Sidebar"
+import { inSettingsArea } from '@/lib/nav/config'
 import TopBar from "@/components/nav/TopBar"
 import ImpersonationBanner from "@/components/ImpersonationBanner"
 import SupportChatWidget from "@/components/SupportChatWidget"
@@ -53,9 +54,9 @@ export default function ClientShell({
     pathname.startsWith('/onboarding') ||
     isTokenPage
   const isSuperAdminPage = pathname.startsWith('/super-admin')
-  // The Settings area has its own layout (app/settings/layout.tsx): its own
+  // The Settings area has its own frame (components/nav/SettingsFrame.tsx): its own
   // grouped sidebar and a way back, never the main sidebar.
-  const isSettingsPage = pathname === '/settings' || pathname.startsWith('/settings/')
+  const isSettingsPage = inSettingsArea(pathname)
 
   // First-touch UTM/referrer capture (sessionStorage, cookie-free) so the
   // contact form can attribute a submission to the campaign that actually

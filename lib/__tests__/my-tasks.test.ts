@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { isMine, mineFilter, deliverableLink, parseDeliverables } from '@/lib/tasks/my-tasks'
-import { mainNavFor, sectionItems, settingsNavFor } from '@/lib/nav/config'
+import { mainNavFor, settingsNavFor } from '@/lib/nav/config'
 import { jumpEntriesFor } from '@/components/nav/CommandPalette'
 
 // Seats and tasks, stage C (docs/integrations/SEATS-AND-TASKS.md).
@@ -44,7 +44,7 @@ describe('My Company is in Settings, not the main sidebar', () => {
     for (const role of ['admin', 'manager', 'member', 'viewer'] as const) {
       const main = mainNavFor(role, { sales_board: true })
       expect(main.map(s => s.key)).not.toContain('my-company')
-      for (const h of MINE) expect(main.flatMap(sectionItems).map(i => i.href)).not.toContain(h)
+      for (const h of MINE) expect(main.flatMap(s => s.items).map(i => i.href)).not.toContain(h)
     }
   })
 
