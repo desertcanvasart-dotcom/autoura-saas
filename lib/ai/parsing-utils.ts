@@ -8,9 +8,8 @@
  *  Egypt default (lib/vocabulary: PRESET_TIERS). */
 export type ServiceTier = string
 export type InputMode = 'creative' | 'structured'
-// The AI path's package vocabulary. 'full-package' and 'shore-excursions'
-// come from the grid vocabulary (lib/package-types.ts); 'cruise-package' is
-// this path's own. The DB CHECK (migration 322) accepts the union of both,
+// The AI path's package vocabulary. All but the
+// retired 'full-package' are the grid's too (lib/package-types.ts). The DB CHECK (migration 322) accepts the union of both,
 // and lib/__tests__/package-type-check.test.ts pins all three to it.
 export type PackageType =
   | 'day-trips'

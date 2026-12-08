@@ -59,7 +59,7 @@ export default function ItineraryCreationPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Starting the Days</h2>
         <p className="text-gray-600 mb-3">
-          First choose the <strong>Package Type</strong> &mdash; Day Trips, Tours Only, Land Package, Cruise + Land, or Shore Excursions &mdash; so the AI knows what the client is buying. Tick <strong>Airport pick-up</strong> or <strong>Airport drop-off</strong> if the trip starts or ends at the airport; both work with any package. Then:
+          First choose the <strong>Package Type</strong> &mdash; Day Trips, Tours Only, Land Package, Cruise Only, Cruise + Land, or Shore Excursions &mdash; so the AI knows what the client is buying. Tick <strong>Airport pick-up</strong> or <strong>Airport drop-off</strong> if the trip starts or ends at the airport; both work with any package. Then:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Paste Text</strong> &mdash; Paste the request and click <strong>Parse &amp; Generate Quote</strong>. A vague request gets an AI-suggested trip, marked so, for you to review.</li>
