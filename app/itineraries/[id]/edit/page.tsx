@@ -178,7 +178,6 @@ const PACKAGE_TYPES = [
   { id: 'tours-only', name: 'Tours Only', desc: 'Client has own hotel' },
   { id: 'land-package', name: 'Land Package', desc: 'Tours + Hotels' },
   { id: 'cruise-package', name: 'Cruise', desc: 'Cruise only' },
-  { id: 'full-package', name: 'Full Package', desc: 'All inclusive + Airport' },
   { id: 'cruise-land', name: 'Cruise + Land', desc: 'Cruise and land combo' },
   { id: 'shore-excursions', name: 'Shore Excursions', desc: 'Port pickup, time-limited' }
 ]

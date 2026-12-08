@@ -28,6 +28,12 @@ describe('readback', () => {
     expect(d2.lines).toEqual(['Nothing selected'])
   })
 
+  it('does not read back a guide that is switched off', () => {
+    const d = day(1, 'Cairo', [{ slotId: 'guide', selectedItems: [item('g', 'English Cairo')], customAmount: 0 }])
+    expect(readbackDays([d])[0].lines).toEqual(['Guide: English Cairo'])
+    expect(readbackDays([d], false)[0].lines).toEqual(['Nothing selected'])
+  })
+
   it('copies with the trip header', () => {
     const text = readbackText(days, { packageName: 'Full Package', tier: 'luxury', pax: 2 })
     expect(text.startsWith('Package: Full Package\nTier: luxury\nTravellers: 2\n\nDay 1 — Cairo\n')).toBe(true)

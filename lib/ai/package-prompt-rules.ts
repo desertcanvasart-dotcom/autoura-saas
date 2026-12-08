@@ -11,9 +11,9 @@
 // Pure on purpose: the route module builds a service-role client at import,
 // so anything testable lives outside it (the lib/org-identity lesson).
 
-import type { PackageTypeConfig } from '@/lib/package-types'
+import type { AirportChoice, PackageTypeConfig } from '@/lib/package-types'
 
-export function packageRules(pkg: PackageTypeConfig): string {
+export function packageRules(pkg: PackageTypeConfig, airport: AirportChoice = { pickup: pkg.includes.airportTransfers, dropoff: pkg.includes.airportTransfers }): string {
   // Stated as OVERRIDES because the day templates below describe the
   // full-package shape ("arrival day: airport transfer + hotel check-in") —
   // for a leaner product the AI must know those lines do not apply.
@@ -28,10 +28,19 @@ export function packageRules(pkg: PackageTypeConfig): string {
       `- NO hotel_services: leave "hotel_services" EMPTY on every day (no check-in/check-out porterage is sold).`
     )
   }
-  if (!pkg.includes.airportTransfers) {
+  if (!airport.pickup && !airport.dropoff) {
     rules.push(
-      `- NO airport transfers: leave "airport_services" EMPTY, and do NOT add airport-transfer routes. The client reaches the meeting point themselves.`
+      `- NO airport transfers: leave "airport_services" EMPTY, and do NOT add airport-transfer routes. The client reaches the meeting point themselves. (A flight BETWEEN two cities of the trip still takes its transfers.)`
     )
+  } else if (airport.pickup !== airport.dropoff) {
+    rules.push(airport.pickup
+      ? `- AIRPORT PICK-UP ONLY: the first day starts at the airport and takes an airport_transfer. The last day does NOT end at the airport: no airport transfer on it.`
+      : `- AIRPORT DROP-OFF ONLY: the last day ends at the airport and takes an airport_transfer. The first day does NOT start at the airport (unless it is also the last): no arrival transfer.`)
+  } else if (!pkg.includes.accommodation) {
+    rules.push(`- AIRPORT PICK-UP AND DROP-OFF: the first day starts at the airport and the last day ends there, each with an airport_transfer (two on a one-day trip).`)
+  }
+  if ((airport.pickup || airport.dropoff) && !pkg.includes.accommodation) {
+    rules.push(`- "airport_services" (meet and assist) only when the text asks for it.`)
   }
   if (!pkg.includes.internalTransfers) {
     rules.push(`- NO internal transfers: leave intercity routes out.`)
@@ -43,7 +52,7 @@ export function packageRules(pkg: PackageTypeConfig): string {
   }
   if (pkg.includes.startPoint === 'port') {
     rules.push(
-      `- SHORE EXCURSIONS: each day starts and ends at the cruise port or terminal (the day's city is the port city). Transport is from the port and back; no hotels, no airport transfers.`
+      `- SHORE EXCURSIONS: each day starts and ends at the cruise port or terminal (the day's city is the port city). Transport is from the port and back; no hotels.`
     )
   }
   if (pkg.includes.cruise) {
@@ -58,7 +67,7 @@ export function packageRules(pkg: PackageTypeConfig): string {
   } else {
     rules.push(`- Meals: breakfast comes with the hotel or ship — never add it as a meal; add only the lunches and dinners the text says are included.`)
   }
-  if (rules.length === 4) rules.push(`- Full package: the day templates below apply as written.`)
+  if (rules.length === 4) rules.push(`- The day templates below apply as written.`)
   return rules.join('\n')
 }
 

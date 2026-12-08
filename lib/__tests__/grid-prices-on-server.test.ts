@@ -94,7 +94,7 @@ describe('where the grid’s prices come from', () => {
 
   it('the page sends its picks only, and shows today’s rates after a save that moved them', () => {
     const page = src('app/pricing-grid/page.tsx')
-    expect(page).toContain('body: JSON.stringify({ config, days })')
+    expect(page).toContain('body: JSON.stringify({ config, days, requestChecklist: checkedRequest })')
     expect(page).toContain("if (data.repricedLines > 0) fetchRates(config.tier, config.startDate, 'all')")
     // Only a dropped office address clears the client's email — not every warning.
     expect(page).toContain('...(data.clientEmailDropped ? { clientEmail: \'\' } : {}),')

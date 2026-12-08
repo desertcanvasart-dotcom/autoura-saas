@@ -6,7 +6,8 @@
 // rates, so there is nothing to guess: each line is matched to the grid's
 // rate options by name, here in the browser — exact, instant, and free.
 //
-//   Package: Full Package
+//   Package: Land Package
+//   Airport: pick-up and drop-off
 //   Tier: luxury
 //   Travellers: 2
 //   Start: 2026-11-01
@@ -22,9 +23,10 @@
 
 import { SLOT_DEFINITIONS, type AllRates, type GridDay, type RateOption, type SelectedItem } from '../types'
 import { optionItems } from './option-item'
+import { airportWords } from './readback'
 import { inCity, vehicleForPax } from './option-filters'
 import { MAX_GUIDES, splitGuidePlace, withGuidePlace } from './two-guides'
-import { PACKAGE_TYPE_CONFIGS, type PackageType } from '@/lib/package-types'
+import { DEFAULT_PACKAGE, PACKAGE_TYPE_CONFIGS, packageConfig, type AirportChoice, type PackageType } from '@/lib/package-types'
 
 /** The words a line may start with, for each grid slot. */
 const SLOT_KEYS: Record<string, string> = {
@@ -44,7 +46,7 @@ const SLOT_KEYS: Record<string, string> = {
   'other (pp)': 'other_pp', 'other pp': 'other_pp',
 }
 
-const HEADER_KEYS = new Set(['package', 'tier', 'travellers', 'travelers', 'pax', 'start', 'start date'])
+const HEADER_KEYS = new Set(['package', 'airport', 'tier', 'travellers', 'travelers', 'pax', 'start', 'start date'])
 const NOTE_KEYS = new Set(['notes', 'note', 'description'])
 
 const DAY_LINE = /^\s*day\s+(\d+)\s*(?:[—–:\-]\s*(.*))?$/i
@@ -93,6 +95,8 @@ export function isStructuredItinerary(text: string): boolean {
 
 export interface StructuredHeader {
   packageType?: PackageType
+  airportPickup?: boolean
+  airportDropoff?: boolean
   tier?: string
   pax?: number
   startDate?: string
@@ -108,6 +112,11 @@ export function readStructuredHeader(text: string): StructuredHeader {
       const v = norm(value)
       const pkg = PACKAGE_TYPE_CONFIGS.find(p => norm(p.name) === v || norm(p.slug) === v)
       if (pkg) out.packageType = pkg.slug
+      // Text written before Full Package was retired: Land Package, with the airport at both ends.
+      else if (v === 'full package') Object.assign(out, { packageType: DEFAULT_PACKAGE, airportPickup: true, airportDropoff: true })
+    } else if (key === 'airport') {
+      out.airportPickup = /pick/i.test(value)
+      out.airportDropoff = /drop/i.test(value)
     } else if (key === 'tier') {
       if (value.trim()) out.tier = value.trim().toLowerCase()
     } else if (key === 'start' || key === 'start date') {
@@ -262,6 +271,7 @@ const firstNames = (options: RateOption[] | undefined, n: number) =>
 
 export interface TemplateContext {
   packageName?: string
+  airport?: AirportChoice
   tier?: string
   pax?: number
   startDate?: string
@@ -277,7 +287,8 @@ export function itineraryTemplate(rates: AllRates | null, ctx: TemplateContext =
   const city = rates?.accommodation?.[0]?.city || rates?.entrance_fees?.[0]?.city || 'Cairo'
   const line = (k: string, v: string | undefined) => (v ? `${k}: ${v}` : null)
   return [
-    `Package: ${ctx.packageName ?? 'Full Package'}`,
+    `Package: ${ctx.packageName ?? packageConfig(null).name}`,
+    `Airport: ${airportWords(ctx.airport ?? { pickup: true, dropoff: true })}`,
     `Tier: ${ctx.tier ?? 'standard'}`,
     `Travellers: ${ctx.pax ?? 2}`,
     `Start: ${ctx.startDate || 'YYYY-MM-DD'}`,

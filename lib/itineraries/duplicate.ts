@@ -27,7 +27,7 @@ export const ITINERARY_COPY_COLUMNS = [
   'client_id', 'client_name', 'client_email', 'client_phone', 'trip_name', 'travel_date',
   'start_date', 'end_date', 'total_days', 'num_adults', 'num_children', 'num_infants', 'num_travelers',
   'child_ages', 'child_rules', 'own_hotels',
-  'package_type', 'tier', 'total_cost', 'supplier_cost', 'profit', 'margin_percent', 'markup_rules', 'selling_price',
+  'package_type', 'airport_pickup', 'airport_dropoff', 'tier', 'total_cost', 'supplier_cost', 'profit', 'margin_percent', 'markup_rules', 'selling_price',
   'currency', 'cost_mode', 'notes', 'internal_notes', 'source', 'ai_model', 'generation_mode',
   'nationality', 'language', 'is_euro_passport', 'pickup_location', 'pickup_time', 'destinations',
   'partner_id', 'partner_commission_percent', 'partner_commission_amount', 'inclusions', 'exclusions',
