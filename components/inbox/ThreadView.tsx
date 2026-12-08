@@ -1,7 +1,7 @@
 'use client'
 
-import { customerSender } from '@/lib/email/customer-sender'
-import { useState } from 'react'
+import type { Person } from '@/lib/email/customer-sender'
+import { useMemo, useState } from 'react'
 import TranslatableEmail from './TranslatableEmail'
 import { emailHtmlToText } from '@/lib/email/polish-email'
 import { ChevronDown, ChevronsUpDown, Reply, ReplyAll, Forward, Printer, MailX } from 'lucide-react'
@@ -34,6 +34,7 @@ export default function ThreadView({
   userId,
   isOwn,
   renderBody,
+  customerOf,
   onCompose,
   onPrint,
   onUnsubscribe,
@@ -43,12 +44,15 @@ export default function ThreadView({
   isOwn: (email: Email) => boolean
   /** Sanitises and formats a message body for display. */
   renderBody: (html: string) => string
+  /** The customer a message is from or about; null when it names none. */
+  customerOf: (email: Email) => Person | null
   onCompose: (mode: ComposeMode, message: Email) => void
   /** Print one message. */
   onPrint?: (message: Email) => void
   /** Unsubscribe from the newsletter this message came from. */
   onUnsubscribe?: (message: Email, method: UnsubscribeMethod) => void
 }) {
+  const customers = useMemo(() => new Map(messages.map(m => [m.id, customerOf(m)])), [messages, customerOf])
   const lastId = messages[messages.length - 1]?.id
   const [open, setOpen] = useState<Set<string>>(
     () => new Set(messages.filter(m => m.id === lastId || m.isUnread).map(m => m.id))
@@ -144,8 +148,8 @@ export default function ThreadView({
                       userId={userId}
                       messageId={m.id}
                       threadId={m.threadId}
-                      fromEmail={customerSender(m.from, m.replyTo).email}
-                      fromName={customerSender(m.from, m.replyTo).name}
+                      fromEmail={customers.get(m.id)?.email}
+                      fromName={customers.get(m.id)?.name ?? undefined}
                       subject={m.subject}
                       snippet={m.snippet}
                       sentAt={m.date}
