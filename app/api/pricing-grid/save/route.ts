@@ -31,7 +31,11 @@ import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { resolveGridClient } from '@/lib/grid-client-link'
 import { findOpenGridQuote, quotePriceFields } from '@/lib/pricing/grid-quote-sync'
 import { ownHotelNights } from '@/app/pricing-grid/lib/own-hotels'
-import { isOpenQuote, loadQuotePair } from '@/lib/quotes/quote-pair'
+import { currentChoices } from '@/app/pricing-grid/lib/make-variant'
+import { dayList } from '@/app/pricing-grid/lib/grid-completeness'
+import { mainLinesFor, variantForSave } from '@/lib/pricing/variant-save'
+import { holdGuideExtras, holdMainPrices, mainLineKey, type MainLine } from '@/lib/pricing/main-prices'
+import { variantName } from '@/lib/quotes/variant-choices'
 import { soldItems, customAmountSold } from '@/app/pricing-grid/lib/guide-rule'
 import { fillTipRoles, type TipRoleReader } from '@/lib/pricing/tip-roles'
 import { BASIS_SLOTS, itemCost } from '@/app/pricing-grid/lib/item-basis'
@@ -101,31 +105,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Missing config or days' }, { status: 400 })
     }
 
-    // The first save of a quote's version without hotels (lib/quotes/quote-pair):
-    // checked before anything is written. Later saves are ordinary ones.
-    let versionOf: { mainId: string; mainNumber: string; fingerprint: string; version: { id: string; open: boolean } | null } | null = null
-    if (config.withoutHotelsOf) {
-      const refuse = (error: string) => NextResponse.json({ success: false, error }, { status: 409 })
-      if (config.clientType !== 'b2c') return refuse('A version without hotels is for customer quotes only.')
-      const pair = await loadQuotePair(supabase as never, tenant_id, String(config.withoutHotelsOf.quoteId))
-      if (!pair || pair.main.id !== config.withoutHotelsOf.quoteId || !pair.canMake) {
-        return refuse('The main quote is closed or no longer there, so a version without hotels cannot be made from it.')
-      }
-      // Made meanwhile by somebody else, or this tab would write over another trip.
-      if ((pair.without?.itineraryId ?? null) !== (config.itineraryId ?? null)) {
-        return refuse(pair.without
-          ? `${pair.main.number} already has a version without hotels: ${pair.without.number}. Open ${pair.main.number} and make it again from there.`
-          : `The version without hotels was deleted. Open ${pair.main.number} and make it again from there.`)
-      }
-      versionOf = {
-        mainId: pair.main.id,
-        mainNumber: pair.main.number,
-        // The main quote as staff saw it: one changed since is out of date at once.
-        fingerprint: String(config.withoutHotelsOf.fingerprint ?? ''),
-        version: pair.without ? { id: pair.without.id, open: isOpenQuote(pair.without.status) } : null,
-      }
-    }
-    const versionFields = versionOf ? { without_hotels_of: versionOf.mainId, main_fingerprint: versionOf.fingerprint } : {}
+    // Another version of a quote (lib/pricing/variant-save): checked before
+    // anything is written.
+    const found = await variantForSave(supabase as never, tenant_id, config)
+    if ('refuse' in found) return NextResponse.json({ success: false, error: found.refuse }, { status: 409 })
+    const { variant } = found
 
     const pax = Math.max(Math.floor(Number(config.pax)) || 1, 1)
     const passport: 'eu' | 'non_eu' = config.passport === 'eu' ? 'eu' : 'non_eu'
@@ -151,8 +135,32 @@ export async function POST(request: NextRequest) {
     // pax changed after the route was picked kept the old vehicle's price.
     const routeOptions = ((gridRates as Record<string, RateOption[]>).route) ?? []
     const sized = repickVehicles(body.days as GridDay[], routeOptions, pax)
-    const priced = repriceGridDays(sized, gridRates as Record<string, RateOption[]>)
+    const repriced = repriceGridDays(sized, gridRates as Record<string, RateOption[]>)
+    // Another version keeps the main quote's price on every line it shares
+    // with it, so the difference is only what was changed (main-prices).
+    const mainLines = variant ? await mainLinesFor(supabase as never, tenant_id, variant, startDate, pax) : null
+    const isHeld = (l: { dayNumber: number; slotId: string; rateId?: string }) => !!mainLines?.has(mainLineKey(l.dayNumber, l.slotId, l.rateId))
+    const priced = {
+      days: mainLines ? holdMainPrices(repriced.days, mainLines) : repriced.days,
+      repriced: repriced.repriced.filter(l => !isHeld(l)),
+      kept: repriced.kept.filter(l => !isHeld(l)),
+    }
     const days = priced.days
+
+    // What is different, as the days are now: a day whose guide does not speak
+    // the version's language is one staff agreed to, and the customer reads it.
+    const choices = variant ? currentChoices(variant.choices, days, (gridRates as Record<string, RateOption[]>).guide ?? [], withGuide) : null
+    const otherGuideDays = choices?.guide?.except ?? []
+    const agreed: unknown[] = Array.isArray(config.keptGuideDays) ? config.keptGuideDays : []
+    if (variant?.making && otherGuideDays.some(n => !agreed.includes(n))) {
+      return NextResponse.json({
+        success: false,
+        error: `${dayList(otherGuideDays)}: the guide does not speak ${choices!.guide!.language}. Choose another guide, or save again and agree to keep this one.`,
+      }, { status: 409 })
+    }
+    const variantFields = variant
+      ? { variant_choices: choices as unknown as Json, ...(variant.making ? { variant_of: variant.main.id, main_fingerprint: variant.fingerprint } : {}) }
+      : {}
 
     // `resolveMarginPercent`, not `|| 25`: 0 is an at-cost grid, and `0 || 25`
     // resold it at 25%. Clamped as the grid's engine clamps it.
@@ -185,7 +193,8 @@ export async function POST(request: NextRequest) {
 
     // The throughout guide's bed / meals / flight seats (B-item 3), from the
     // repriced picks and the rates' guide figures — the grid's own math.
-    const throughout = computeThroughoutGuideExtras(days, gridConfig, buildGuideRateIndex(gridRates as Record<string, RateOption[]>))
+    const guideExtras = computeThroughoutGuideExtras(days, gridConfig, buildGuideRateIndex(gridRates as Record<string, RateOption[]>))
+    const throughout = mainLines ? holdGuideExtras(guideExtras, days, mainLines) : guideExtras
     const throughoutExtras = throughout.extras
 
     // The totals: the grid's engine on the server's prices, so what the
@@ -210,6 +219,9 @@ export async function POST(request: NextRequest) {
     // (ITN-S-2026-8987 carried the admin's). Dropped — not saved on the trip,
     // not used to find or create the client — and said so.
     const warnings: string[] = repriceWarnings(priced.repriced, priced.kept, passport)
+    if (variant && !variant.making && otherGuideDays.length > 0) {
+      warnings.push(`${dayList(otherGuideDays)}: the guide does not speak ${choices!.guide!.language}. The quote tells the customer so.`)
+    }
     if (party) {
       const unknown = party.ages.filter(age => age === null).length
       if (unknown > 0) {
@@ -270,6 +282,8 @@ export async function POST(request: NextRequest) {
       // neither, and a re-save from it leaves what the trip has.
       ...('requestText' in config ? { source_conversation: typeof config.requestText === 'string' ? config.requestText.slice(0, 100_000) || null : null } : {}),
       ...(Array.isArray(body.requestChecklist) ? { request_checklist: (body.requestChecklist.length ? savedChecklist(body.requestChecklist) : null) as unknown as Json } : {}),
+      // The guides' language, which the customer's page names.
+      ...(choices?.guide ? { language: choices.guide.language } : {}),
       // The nights the customer books themselves (514); none on any other trip.
       own_hotels: ownHotelNights(days, n => overnightByDay.get(n)) as unknown as Json,
       total_cost: finalSellingTotal,
@@ -360,6 +374,8 @@ export async function POST(request: NextRequest) {
     // Lines priced from a rate row they are not pinned to (a transport
     // vehicle): the row their supplier currency is read from (rate-pin).
     const currencySources: CurrencySources = new Map()
+    // Lines at the main quote's price: their supplier amount is its own too.
+    const heldLines = new Map<Record<string, unknown>, MainLine>()
     for (const day of days) {
       const dayDate = new Date(new Date(startDate).getTime() + (day.dayNumber - 1) * 86400000)
         .toISOString().split('T')[0]
@@ -423,6 +439,8 @@ export async function POST(request: NextRequest) {
             ...lineMarkup(slot.slotId),
             ...pin,
           }
+          const held = mainLines?.get(mainLineKey(day.dayNumber, slot.slotId, item.rateId))
+          if (held) heldLines.set(line, held)
           if (!('rate_id' in pin)) {
             const src = currencySource(slot.slotId, item.rateId, routeOptions)
             if (src) currencySources.set(line, src)
@@ -480,6 +498,11 @@ export async function POST(request: NextRequest) {
       dayPayload.flatMap(d => d.services as Array<Record<string, unknown>>),
       currencySources,
     )
+    // Today's exchange rate is not the one a held price was worked out at.
+    for (const [line, held] of heldLines) {
+      for (const key of ['supplier_currency', 'supplier_cost_original', 'exchange_rate_used']) delete line[key]
+      if (held.supplier) Object.assign(line, held.supplier)
+    }
 
     const { data: saved, error: saveError } = await supabase
       .rpc('save_pricing_grid_days', { p_itinerary_id: itineraryId, p_days: dayPayload as unknown as Json })
@@ -544,7 +567,7 @@ export async function POST(request: NextRequest) {
             season: quoteSeason,
           }),
           ...(linkedClientId ? { client_id: linkedClientId } : {}),
-          ...versionFields,
+          ...variantFields,
           updated_at: new Date().toISOString(),
         })
         .eq('id', openQuote.id)
@@ -574,8 +597,8 @@ export async function POST(request: NextRequest) {
       try {
         const adminClient = createAdminClient()
         // A closed version keeps its own history; the new one takes its place.
-        if (versionOf?.version && !versionOf.version.open) {
-          const { error } = await supabase.from('b2c_quotes').update({ without_hotels_of: null }).eq('id', versionOf.version.id)
+        if (variant?.unlink.length) {
+          const { error } = await supabase.from('b2c_quotes').update({ variant_of: null }).in('id', variant.unlink)
           if (error) throw error
         }
         const { data: quoteNum } = await adminClient.rpc('generate_b2c_quote_number')
@@ -612,8 +635,8 @@ export async function POST(request: NextRequest) {
             season_name: newQuotePrice.season_name,
             season_percent: newQuotePrice.season_percent,
             season_premium: newQuotePrice.season_premium,
-            internal_notes: versionOf ? `${versionOf.mainNumber} without hotels` : 'Created via Pricing Grid',
-            ...versionFields,
+            internal_notes: variant ? `${variant.main.number}: ${variantName(variant.choices)}` : 'Created via Pricing Grid',
+            ...variantFields,
           })
           .select()
           .single()
@@ -632,8 +655,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (versionOf && !quoteId) {
-      warnings.push(`The trip was saved, but its quote was not saved and is not linked to ${versionOf.mainNumber}. Open ${versionOf.mainNumber} and make the version again.`)
+    if (variant?.making && !quoteId) {
+      warnings.push(`The trip was saved, but its quote was not saved and is not linked to ${variant.main.number}. Open ${variant.main.number} and make the version again.`)
     }
 
     return NextResponse.json({
@@ -641,7 +664,8 @@ export async function POST(request: NextRequest) {
       ...(warnings.length ? { warnings } : {}),
       clientEmailDropped,
       // Items whose price moved to today's rate: the grid re-reads its rates.
-      repricedLines: priced.repriced.length,
+      // Not for a version holding the main quote's prices: it would lose them.
+      repricedLines: mainLines ? 0 : priced.repriced.length,
       itineraryId,
       // A re-save keeps the itinerary's own code.
       itineraryCode: itinerary.itinerary_code ?? itineraryCode,

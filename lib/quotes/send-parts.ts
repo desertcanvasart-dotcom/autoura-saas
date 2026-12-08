@@ -20,6 +20,13 @@ export function parseSendParts(v: unknown): SendParts | null {
   return isSendParts(v) ? v : null
 }
 
+/** The other versions whose prices go in the same message, by quote id; null
+ *  when the request is from a page opened before there could be several. */
+export function otherVersionIds(body: { with_versions?: unknown; both_prices?: unknown }): string[] | null {
+  if (body.both_prices === true) return null
+  return Array.isArray(body.with_versions) ? body.with_versions.filter((v): v is string => typeof v === 'string').slice(0, 10) : []
+}
+
 export const includesPage = (p: SendParts) => p === 'page' || p === 'both'
 export const includesPdf = (p: SendParts) => p === 'pdf' || p === 'both'
 

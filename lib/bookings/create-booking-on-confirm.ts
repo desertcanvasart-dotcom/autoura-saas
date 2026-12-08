@@ -1,6 +1,6 @@
 import { createAdminClient } from '@/lib/supabase-server'
 import { bookingCapacityProblems, describeCapacityProblems } from '@/lib/capacity/booking-capacity'
-import { otherVersionBooking } from '@/lib/quotes/quote-pair'
+import { otherVersionBooking } from '@/lib/quotes/quote-variants'
 import { itineraryBookingFacts } from '@/lib/bookings/booking-on-confirm'
 import { resolveDepositRule } from '@/lib/bookings/deposit-rule'
 import { syncBookingSuppliers } from '@/lib/bookings/booking-suppliers'
@@ -45,10 +45,10 @@ export async function createBookingOnConfirm(
       }
     }
 
-    // The same trip with or without hotels is two trips, and still one sale.
+    // Each version of a quote is its own trip, and still one sale.
     const other = await otherVersionBooking(admin as never, tenantId, itineraryId)
     if (other) {
-      return { booking: null, note: `Booking not created: the other version of this trip is already booked as ${other.booking_number}.` }
+      return { booking: null, note: `Booking not created: another version of this trip is already booked as ${other.booking_number}.` }
     }
 
     const facts = itineraryBookingFacts(itinerary)

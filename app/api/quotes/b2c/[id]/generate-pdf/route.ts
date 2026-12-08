@@ -40,6 +40,7 @@ function toPdfQuote(quote: QuoteWithRelations): PdfQuote {
     selling_price: quote.selling_price,
     price_per_person: quote.price_per_person,
     child_prices: quote.child_prices,
+    variant_choices: quote.variant_choices,
     total_cost: quote.total_cost,
     margin_percent: quote.margin_percent,
     currency: quote.currency,

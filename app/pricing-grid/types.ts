@@ -78,9 +78,13 @@ export interface GridConfig {
   // client_id on save. Null for ad-hoc quotes not tied to a CRM client — the
   // save then matches one by email/phone or creates a Lead (grid-client-link).
   clientId: string | null
-  /** Set until the first save of a version without hotels: the main quote it
-   *  is made from, as it was when it was opened (lib/quotes/quote-pair). */
-  withoutHotelsOf?: { quoteId: string; number: string; fingerprint: string; total: number | null; currency: string } | null
+  /** Set until the first save of another version of a quote: the main quote
+   *  it is made from, as it was when it was opened, and what is different
+   *  (lib/quotes/quote-variants). */
+  variantOf?: {
+    quoteId: string; number: string; fingerprint: string; total: number | null; currency: string
+    choices: import('@/lib/quotes/variant-choices').VariantChoices
+  } | null
   // Where the request came in (inbox hand-off); stamped on a new Lead.
   clientSource?: 'email' | 'whatsapp' | null
 }

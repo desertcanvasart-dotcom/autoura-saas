@@ -1575,6 +1575,8 @@ export interface Database {
       b2c_quotes: {
         Row: {
           main_fingerprint: string | null
+          variant_choices: Json | null
+          variant_of: string | null
           without_hotels_of: string | null
           child_prices: Json | null
           id: string
@@ -1613,6 +1615,8 @@ export interface Database {
         }
         Insert: {
           main_fingerprint?: string | null
+          variant_choices?: Json | null
+          variant_of?: string | null
           without_hotels_of?: string | null
           child_prices?: Json | null
           id?: string
@@ -1651,6 +1655,8 @@ export interface Database {
         }
         Update: {
           main_fingerprint?: string | null
+          variant_choices?: Json | null
+          variant_of?: string | null
           without_hotels_of?: string | null
           child_prices?: Json | null
           id?: string

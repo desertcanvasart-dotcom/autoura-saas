@@ -7,6 +7,7 @@ import { formatMoney } from '@/lib/currency-totals'
 import { formatDateOnly } from '@/lib/date-utils'
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
+import { variantNotes } from '@/lib/quotes/variant-choices'
 import type { PdfStory } from '@/lib/trip-page/pdf-story'
 
 // Styles take the agency's brand colour (Settings → Organization); they were
@@ -189,6 +190,8 @@ interface B2CQuotePDFProps {
     price_per_person: number
     /** b2c_quotes.child_prices; price_per_person is then the adult's. */
     child_prices?: unknown
+    /** What is different in this version of the trip (517). */
+    variant_choices?: unknown
     total_cost: number
     margin_percent: number
     currency: string
@@ -339,6 +342,13 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
               <Text style={styles.value}>Not included: you book your own. {ownHotels}</Text>
             </View>
           )}
+
+          {variantNotes(quote.variant_choices).map(n => (
+            <View key={n.heading} style={styles.row}>
+              <Text style={styles.label}>{n.heading}:</Text>
+              <Text style={styles.value}>{n.text}</Text>
+            </View>
+          ))}
 
           {/* Total Price */}
           <View style={styles.totalRow}>

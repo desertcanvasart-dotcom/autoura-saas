@@ -308,56 +308,91 @@ describe('507: safety', () => {
   })
 })
 
-describe('514: a trip with hotels and without is one sale', () => {
-  const pairOf = async () => {
-    const p = await person()
-    const main = await quote(p, await trip(p))
-    const without = await quote(p, await trip(p))
-    await link(without, main)
-    return { p, main, without }
-  }
-  const link = (version: string, main: string) => db.query('update b2c_quotes set without_hotels_of=$2 where id=$1', [version, main])
+describe('517: every version of a trip is one sale', () => {
   const set = (id: string, status: string) => db.query('update b2c_quotes set status=$2 where id=$1', [id, status])
   const status = async (id: string) => (await one<{ status: string }>('select status from b2c_quotes where id=$1', [id])).status
+  const linkAs = (version: string, main: string | null, choices: object | null) =>
+    db.query('update b2c_quotes set variant_of=$2, variant_choices=coalesce($3::jsonb, variant_choices) where id=$1', [version, main, choices && JSON.stringify(choices)])
+  const link = (version: string, main: string) => linkAs(version, main, { restaurants: { except: [] } })
+  const groupOf = async () => {
+    const p = await person()
+    const main = await quote(p, await trip(p))
+    const versions = [await quote(p, await trip(p)), await quote(p, await trip(p)), await quote(p, await trip(p))]
+    for (const v of versions) await link(v, main)
+    return { p, main, versions, all: [main, ...versions] }
+  }
 
-  it.each(['main', 'without'] as const)('accepting the %s quote closes the other, and only one can be accepted', async chosen => {
-    const pair = await pairOf()
-    const other = chosen === 'main' ? pair.without : pair.main
-    await set(other, 'sent')
-    await set(pair[chosen], 'accepted')
-    expect(await status(other)).toBe('expired')
-    await expect(set(other, 'accepted')).rejects.toThrow(/already accepted/)
-    expect(await status(other)).toBe('expired')
+  it.each([0, 1, 2, 3])('accepting quote %i of the four closes the other three, and no other can be accepted', async chosen => {
+    const { all } = await groupOf()
+    for (const id of all.slice(1)) await set(id, 'sent')
+    await set(all[chosen], 'accepted')
+    for (const id of all) expect(await status(id)).toBe(id === all[chosen] ? 'accepted' : 'expired')
+    for (const id of all) if (id !== all[chosen]) await expect(set(id, 'accepted')).rejects.toThrow(/already accepted/)
   })
 
-  it('one the customer declined stays declined; a quote with no pair is accepted as before', async () => {
-    const { main, without } = await pairOf()
-    await set(without, 'rejected')
+  it('one the customer declined stays declined; a quote on its own is accepted as before', async () => {
+    const { main, versions } = await groupOf()
+    await set(versions[0], 'rejected')
     await set(main, 'accepted')
-    expect(await status(without)).toBe('rejected')
+    expect(await Promise.all(versions.map(status))).toEqual(['rejected', 'expired', 'expired'])
     const alone = await quote(await person())
     await set(alone, 'accepted')
     expect(await status(alone)).toBe('accepted')
   })
 
-  it('no second version, no version of a version, no other company', async () => {
-    const { p, main, without } = await pairOf()
+  it('three at most, no version of a version, no other company, and never without saying what is different', async () => {
+    const { p, main, versions } = await groupOf()
     const extra = await quote(p)
-    await expect(link(extra, main)).rejects.toThrow()
-    await expect(link(extra, without)).rejects.toThrow(/cannot be the main quote/)
+    await expect(link(extra, main)).rejects.toThrow(/three other versions at most/)
+    await expect(link(extra, versions[0])).rejects.toThrow(/cannot be the main quote/)
     await expect(link(main, extra)).rejects.toThrow(/cannot be the main quote/)
+    await expect(link(extra, extra)).rejects.toThrow(/cannot be the main quote/)
+    await expect(linkAs(extra, await quote(p), null)).rejects.toThrow(/what is different/)
     const t2 = (await one<{ id: string }>(`insert into tenants (company_name) values ('Other Co') returning id`)).id
-    await db.query('update b2c_quotes set tenant_id=$2, client_id=null, itinerary_id=null where id=$1', [extra, t2]).catch(() => undefined)
-    const moved = await one<{ tenant_id: string }>('select tenant_id from b2c_quotes where id=$1', [extra])
-    expect(moved.tenant_id).toBe(t2)
-    await expect(link(await quote(p), extra)).rejects.toThrow(/cannot be the main quote/)
+    const theirs = await quote(p)
+    await db.query('update b2c_quotes set tenant_id=$2, client_id=null, itinerary_id=null where id=$1', [theirs, t2])
+    await expect(link(extra, theirs)).rejects.toThrow(/cannot be the main quote/)
+    // One let go makes room, and keeps what was different about it.
+    await linkAs(versions[0], null, null)
+    await link(extra, main)
+    expect((await one<{ variant_choices: object }>('select variant_choices from b2c_quotes where id=$1', [versions[0]])).variant_choices).toEqual({ restaurants: { except: [] } })
   })
 
-  it('both quotes sit on one case, and the board can tell them apart', async () => {
-    const { p, main, without } = await pairOf()
+  it('a version can be saved again when the group is full', async () => {
+    const { main, versions } = await groupOf()
+    await linkAs(versions[2], main, { guide: { language: 'Spanish', main: 'English', except: [2] } })
+  })
+
+  it('deleting the main quote leaves the versions on their own', async () => {
+    const { main, versions } = await groupOf()
+    await db.query('delete from b2c_quotes where id=$1', [main])
+    expect((await rows<{ variant_of: string | null }>('select variant_of from b2c_quotes where id = any($1)', [versions])).map(r => r.variant_of)).toEqual([null, null, null])
+  })
+
+  it('the app as it was before 517 still links, replaces and reads its one version', async () => {
+    const p = await person()
+    const main = await quote(p, await trip(p))
+    const [a, b] = [await quote(p, await trip(p)), await quote(p, await trip(p))]
+    const old = (version: string, to: string | null) => db.query('update b2c_quotes set without_hotels_of=$2 where id=$1', [version, to])
+    const read = (id: string) => one<{ variant_of: string | null; without_hotels_of: string | null; variant_choices: object | null }>('select variant_of, without_hotels_of, variant_choices from b2c_quotes where id=$1', [id])
+    await old(a, main)
+    expect(await read(a)).toEqual({ variant_of: main, without_hotels_of: main, variant_choices: { hotels: 'without' } })
+    await old(a, null)
+    expect(await read(a)).toMatchObject({ variant_of: null, without_hotels_of: null })
+    await old(b, main)
+    // The new app lets it go: the old link goes too.
+    await linkAs(b, null, null)
+    expect(await read(b)).toMatchObject({ variant_of: null, without_hotels_of: null })
+    await link(b, main)
+    expect(await read(b)).toMatchObject({ variant_of: main, without_hotels_of: null })
+  })
+
+  it('all the quotes sit on one case, and the board can tell them apart', async () => {
+    const { p, main, versions } = await groupOf()
     const cases = await casesOf(p)
     expect(cases).toHaveLength(1)
     const card = await one<CaseFacts>(`select * from sales_board_cards($1, 'any', current_date, null, $2)`, [T, cases[0].id])
-    expect(card.quotes.map(q => [q.id, q.without_hotels_of]).sort()).toEqual([[main, null], [without, main]].sort())
+    expect(card.quotes.map(q => [q.id, q.variant_of]).sort()).toEqual([[main, null], ...versions.map(v => [v, main])].sort())
+    expect(card.quotes.find(q => q.id === versions[0])?.variant_choices).toEqual({ restaurants: { except: [] } })
   })
 })

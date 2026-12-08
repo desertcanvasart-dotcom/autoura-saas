@@ -65,7 +65,9 @@ function from(name: string) {
   return q
 }
 
-async function rpc() {
+const savedDays = vi.fn()
+async function rpc(_fn?: string, args?: Row) {
+  savedDays(args?.p_days)
   return { data: [{ days_inserted: 1, services_inserted: 1 }], error: null }
 }
 
@@ -73,8 +75,9 @@ vi.mock('@/lib/supabase-server', () => ({
   requireAuth: async () => ({ error: null, status: 200, tenant_id: 't1', user: { id: 'u1' }, role: 'member', supabase: { from, rpc } }),
   createAdminClient: () => ({ rpc: adminRpc, from }),
 }))
-// No rates on file: each pick keeps the price it carries.
-vi.mock('@/lib/pricing/grid-rates', () => ({ loadGridRates: async () => ({}) }))
+// No rates on file, unless a test gives some: each pick keeps the price it carries.
+let gridRates: Row = {}
+vi.mock('@/lib/pricing/grid-rates', () => ({ loadGridRates: async () => gridRates }))
 vi.mock('@/lib/grid-client-link', () => ({
   resolveGridClient: async () => ({ clientId: null, how: 'none' }),
 }))
@@ -104,6 +107,7 @@ async function save(config: Row, days = water()) {
 
 beforeEach(() => {
   seq = 100
+  gridRates = {}
   adminRpc.mockClear()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   tables = {
@@ -168,41 +172,105 @@ describe('Update Itinerary from the Pricing Grid', () => {
   })
 })
 
-describe('the version without hotels', () => {
-  const of = { quoteId: 'q1', number: 'Q-2', fingerprint: 'as-seen', total: 30, currency: 'EUR' }
+describe('another version of a quote', () => {
+  const of = { quoteId: 'q1', number: 'Q-2', fingerprint: 'as-seen', total: 30, currency: 'EUR', choices: { hotels: 'without' } as Row }
   const ownNight = () => water().map(d => ({ ...d, ownHotel: { rateId: null } }))
-  beforeEach(() => { for (const q of tables.b2c_quotes) Object.assign(q, { tenant_id: 't1', without_hotels_of: null }) })
+  beforeEach(() => { for (const q of tables.b2c_quotes) Object.assign(q, { tenant_id: 't1', variant_of: null }) })
 
   it('is its own trip and quote, linked to the main one, which stays as it was', async () => {
     const before = JSON.stringify([itinerary(), quote('q1')])
-    const body = await save({ withoutHotelsOf: of }, ownNight())
+    const body = await save({ variantOf: of }, ownNight())
     expect(body).toMatchObject({ success: true, quoteAction: 'created' })
     expect(body.itineraryId).not.toBe('it1')
-    expect(quote(body.quoteId)).toMatchObject({ without_hotels_of: 'q1', main_fingerprint: 'as-seen', itinerary_id: body.itineraryId, selling_price: 30 })
+    expect(quote(body.quoteId)).toMatchObject({ variant_of: 'q1', variant_choices: { hotels: 'without' }, main_fingerprint: 'as-seen', itinerary_id: body.itineraryId, selling_price: 30 })
     expect(tables.itineraries.find(i => i.id === body.itineraryId)!.own_hotels).toMatchObject([{ day: 1, rate_id: null }])
     expect(JSON.stringify([itinerary(), quote('q1')])).toBe(before)
   })
 
+  it('a tab opened before versions had choices still saves the one without hotels', async () => {
+    const { choices: _choices, ...old } = of
+    const body = await save({ withoutHotelsOf: old }, ownNight())
+    expect(quote(body.quoteId)).toMatchObject({ variant_of: 'q1', variant_choices: { hotels: 'without' } })
+  })
+
   it('made again goes over the same trip and quote', async () => {
-    const first = await save({ withoutHotelsOf: of }, ownNight())
-    const again = await save({ withoutHotelsOf: { ...of, fingerprint: 'newer' }, itineraryId: first.itineraryId }, ownNight())
+    const first = await save({ variantOf: of }, ownNight())
+    const again = await save({ variantOf: { ...of, fingerprint: 'newer' }, itineraryId: first.itineraryId }, ownNight())
     expect(again).toMatchObject({ quoteAction: 'updated', quoteId: first.quoteId })
     expect(quote(first.quoteId).main_fingerprint).toBe('newer')
   })
 
-  it('refuses a second version, the main trip itself and a closed main quote, and writes nothing', async () => {
-    await save({ withoutHotelsOf: of }, ownNight())
+  it('refuses the same version twice, the main trip itself and a closed main quote, and writes nothing', async () => {
+    await save({ variantOf: of }, ownNight())
     const size = () => [tables.itineraries.length, tables.b2c_quotes.length]
     const before = size()
-    expect((await save({ withoutHotelsOf: of }, ownNight())).status).toBe(409)
-    expect((await save({ withoutHotelsOf: of, itineraryId: 'it1' }, ownNight())).status).toBe(409)
+    expect((await save({ variantOf: of }, ownNight())).status).toBe(409)
+    expect((await save({ variantOf: of, itineraryId: 'it1' }, ownNight())).status).toBe(409)
+    expect((await save({ variantOf: { ...of, choices: {} } }, ownNight())).status).toBe(409)
     quote('q1').status = 'accepted'
-    expect((await save({ withoutHotelsOf: of }, ownNight())).status).toBe(409)
+    expect((await save({ variantOf: of }, ownNight())).status).toBe(409)
     expect(size()).toEqual(before)
+  })
+
+  it('three others at most; a closed one gives up its place', async () => {
+    const es = (language: string) => ({ ...of, choices: { guide: { language } } })
+    const made = [await save({ variantOf: of }), await save({ variantOf: es('Spanish') }), await save({ variantOf: es('French') })]
+    expect(made.every(m => m.success)).toBe(true)
+    expect(await save({ variantOf: es('German') })).toMatchObject({ status: 409, error: expect.stringContaining('already has 3') })
+    quote(made[1].quoteId).status = 'rejected'
+    expect((await save({ variantOf: es('German') })).success).toBe(true)
+    expect(quote(made[1].quoteId)).toMatchObject({ variant_of: null, variant_choices: { guide: { language: 'Spanish' } } })
+  })
+
+  describe('in another guide language', () => {
+    const es = { ...of, choices: { guide: { language: 'Spanish', main: 'English' } } }
+    const withGuides = (...guideIds: string[]) => guideIds.map((rateId, i) => ({
+      ...water()[0], id: `d${i + 1}`, dayNumber: i + 1,
+      slots: [...water()[0].slots, { slotId: 'guide', selectedItems: [{ rateId, name: rateId, rateEur: 50, rateNonEur: 50 }], customAmount: 0 }],
+    }))
+    beforeEach(() => {
+      gridRates = { guide: [{ id: 'en', name: 'English', language: 'English', rateEur: 50, rateNonEur: 50 }, { id: 'es', name: 'Spanish', language: 'Spanish', rateEur: 70, rateNonEur: 70 }] }
+    })
+
+    it('a day whose guide does not speak it is saved only when staff agreed, and recorded', async () => {
+      const refused = await save({ variantOf: es }, withGuides('es', 'en'))
+      expect(refused).toMatchObject({ status: 409, error: expect.stringContaining('Day 2') })
+      expect(tables.itineraries).toHaveLength(1)
+      const body = await save({ variantOf: es, keptGuideDays: [2] }, withGuides('es', 'en'))
+      expect(quote(body.quoteId).variant_choices).toEqual({ guide: { language: 'Spanish', main: 'English', except: [2] } })
+      expect(tables.itineraries.find(i => i.id === body.itineraryId)!.language).toBe('Spanish')
+      // Edited later: the record follows the days.
+      await save({ itineraryId: body.itineraryId }, withGuides('es', 'es'))
+      expect(quote(body.quoteId)).toMatchObject({ variant_of: 'q1', main_fingerprint: 'as-seen', variant_choices: { guide: { except: [] } } })
+    })
+
+    it('what it shares with the main quote keeps its price; only the change is at today’s rate', async () => {
+      const { loadQuoteGroup } = await import('@/lib/quotes/quote-variants')
+      itinerary().start_date = '2026-11-01'
+      tables.itinerary_days = [{ id: 'x1', itinerary_id: 'it1', day_number: 1 }]
+      tables.itinerary_services = [
+        { id: 's1', itinerary_day_id: 'x1', service_type: 'entrance', service_name: 'Pyramids', quantity: 2, unit_cost: 10, rate_id: 'e1', description: '[pricing-grid:entrance_fees] Pyramids', supplier_currency: 'EGP', supplier_cost_original: 500, exchange_rate_used: 0.02 },
+        { id: 's2', itinerary_day_id: 'x1', service_type: 'guide', service_name: 'en', quantity: 1, unit_cost: 50, rate_id: 'en', description: '[pricing-grid:guide] en' },
+      ]
+      // The exchange rate moved since: every rate is dearer today.
+      gridRates = { ...gridRates, entrance_fees: [{ id: 'e1', name: 'Pyramids', rateEur: 13, rateNonEur: 13 }] }
+      const { fingerprint } = (await loadQuoteGroup({ from } as never, 't1', 'q1'))!
+      // (10 + water 2) × 2 + guide 70 = 94, + 25%.
+      const body = await save({ variantOf: { ...es, fingerprint } }, withGuides('es'))
+      expect(body.sellingTotal).toBe(117.5)
+      expect(body.warnings?.join(' ') ?? '').not.toContain('Pyramids')
+      const line = (savedDays.mock.lastCall![0] as Array<{ services: Row[] }>)[0].services.find(l => l.service_name === 'Pyramids')
+      expect(line).toMatchObject({ unit_cost: 10, supplier_currency: 'EGP', supplier_cost_original: 500, exchange_rate_used: 0.02 })
+      // Saved again, it still does. Once the main quote changes, today's rates.
+      expect((await save({ itineraryId: body.itineraryId }, withGuides('es'))).sellingTotal).toBe(117.5)
+      quote('q1').selling_price = 31
+      expect((await save({ itineraryId: body.itineraryId }, withGuides('es'))).sellingTotal).toBe(125)
+    })
   })
 
   it('any other trip records no nights of its own', async () => {
     await save({ itineraryId: 'it1' })
     expect(itinerary().own_hotels).toBeNull()
+    expect(quote('q1').variant_choices).toBeUndefined()
   })
 })

@@ -38,7 +38,7 @@ describe('repriceGridDays', () => {
     expect(items(days[0], 'entrance_fees')[0]).toMatchObject({ rateEur: 12, rateNonEur: 24 })
     expect(items(days[0], 'airport_services')[0]).toMatchObject({ pricingBasis: 'per_unit', unitCapacity: 4 })
     expect(items(days[0], 'tipping')[0]).toMatchObject({ tipRole: 'guide' })
-    expect(repriced).toEqual([{ dayNumber: 1, slotId: 'entrance_fees', name: 'Pyramids', from: { eur: 10, nonEur: 20 }, to: { eur: 12, nonEur: 24 } }])
+    expect(repriced).toEqual([{ dayNumber: 1, slotId: 'entrance_fees', rateId: 'e1', name: 'Pyramids', from: { eur: 10, nonEur: 20 }, to: { eur: 12, nonEur: 24 } }])
     expect(kept).toEqual([])
   })
 
@@ -68,7 +68,7 @@ describe('repriceGridDays', () => {
     )
     expect(items(days[0], 'meals')[0].rateEur).toBe(15)
     expect(items(days[0], 'water')[0].rateEur).toBe(2)
-    expect(kept).toEqual([{ dayNumber: 1, slotId: 'meals', name: 'Old lunch' }])
+    expect(kept).toEqual([{ dayNumber: 1, slotId: 'meals', rateId: 'gone', name: 'Old lunch' }])
     expect(repriced).toEqual([])
   })
 
@@ -84,7 +84,7 @@ describe('where the grid’s prices come from', () => {
   it('the save prices from the rates and its own engine — never the browser’s totals', () => {
     const save = src('app/api/pricing-grid/save/route.ts')
     expect(save).toContain('const sized = repickVehicles(body.days as GridDay[], routeOptions, pax)')
-    expect(save).toContain('const priced = repriceGridDays(sized,')
+    expect(save).toContain('const repriced = repriceGridDays(sized,')
     expect(save).toContain('const totals = calculateGrandTotals(days, gridConfig, { throughoutGroupExtraEur: throughout.totalEur })')
     expect(save).not.toContain('totals?.sellingPriceTotal')
     expect(save).not.toContain('body.throughout_extras')
@@ -94,7 +94,7 @@ describe('where the grid’s prices come from', () => {
 
   it('the page sends its picks only, and shows today’s rates after a save that moved them', () => {
     const page = src('app/pricing-grid/page.tsx')
-    expect(page).toContain('body: JSON.stringify({ config, days, requestChecklist: checkedRequest })')
+    expect(page).toContain('body: JSON.stringify({ config: { ...config, keptGuideDays }, days, requestChecklist: checkedRequest })')
     expect(page).toContain("if (data.repricedLines > 0) fetchRates(config.tier, config.startDate, 'all')")
     // Only a dropped office address clears the client's email — not every warning.
     expect(page).toContain('...(data.clientEmailDropped ? { clientEmail: \'\' } : {}),')
