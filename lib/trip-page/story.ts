@@ -285,7 +285,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** What the price covers, from the trip's own priced lines, each with the
  *  fact that backs it. The same items the itinerary PDF lists (tripInclusions). */
-export function coverIncluded(days: StoryDay[], services: StoryService[], extra: string[] = [], ownHotelDays: readonly number[] = []): CoverItem[] {
+export function coverIncluded(days: StoryDay[], services: StoryService[], extra: string[] = [], ownHotelDays: readonly number[] = [], guideNote: string | null = null): CoverItem[] {
   const out: CoverItem[] = []
   const nights = nightsCount(days)
   // The customer books their own hotels: only a night with a hotel line of its
@@ -303,10 +303,12 @@ export function coverIncluded(days: StoryDay[], services: StoryService[], extra:
   if (services.some(isVehicle)) out.push({ heading: 'Transport', text: 'A vehicle and driver for the transfers and visits listed.' })
   const guides = services.filter(isGuide)
   if (guides.length) {
-    const g = guideFacts(guides.map(s => s.name))
+    // No language for the whole trip when the days have different ones: each day says its own.
+    const languages = uniq(guides.flatMap(s => guideFacts([s.name]).language ?? []))
+    const language = languages.length === 1 ? languages[0] : null
     // "Egyptologist" for the whole trip only when every guide line says so.
     const allEgyptologists = guides.every(s => /egyptolog/i.test(s.name))
-    out.push({ heading: allEgyptologists ? 'Egyptologist guide' : 'Guide', text: `${g.language ? `${g.language}-speaking, ` : ''}on the touring days.` })
+    out.push({ heading: allEgyptologists ? 'Egyptologist guide' : 'Guide', text: guideNote ? `On the touring days. ${guideNote}` : `${language ? `${language}-speaking, on` : 'On'} the touring days.` })
   }
   const sites = uniq(services.filter(isVisit).map(s => tidyName(s.name)))
   if (sites.length) out.push({ heading: 'Entrance fees', text: `For the ${plural(sites.length, 'site')} listed.` })
@@ -330,11 +332,12 @@ export const DEFAULT_NOT_INCLUDED: CoverItem[] = [
   { heading: 'Anything not listed as included', text: 'If you would like something added, just ask us.' },
 ]
 
-export function coverNotIncluded(exclusions: string[] = [], ownHotels: string | null = null): CoverItem[] {
+export function coverNotIncluded(exclusions: string[] = [], ownHotels: string | null = null, different: CoverItem[] = []): CoverItem[] {
   const own = exclusions.map(clean).filter(Boolean)
   const list = own.length ? own.map(heading => ({ heading, text: null })) : DEFAULT_NOT_INCLUDED
-  // First: it is what makes this version different (lib/quotes/own-hotels).
-  return ownHotels ? [{ heading: 'Hotels', text: `You book your own. ${ownHotels}` }, ...list] : list
+  // First: what makes this version different (lib/quotes/variant-choices).
+  const first = [...(ownHotels ? [{ heading: 'Hotels', text: `You book your own. ${ownHotels}` }] : []), ...different]
+  return first.length ? [...first, ...list] : list
 }
 
 export interface Glance { label: string; value: string; note: string | null }

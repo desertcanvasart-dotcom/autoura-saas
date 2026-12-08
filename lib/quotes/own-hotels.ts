@@ -30,9 +30,3 @@ export function ownHotelsNote(nights: readonly OwnHotelNight[]): string | null {
   const cities = [...new Set(nights.flatMap(n => (n.city ? [n.city] : [])))]
   return `Pick-up from your hotel${cities.length ? ` in ${listWords(cities)}` : ''}. The price may change if it is outside the usual area.`
 }
-
-const SUFFIX = ' (without hotels)'
-
-/** The version's trip name; the main trip's when it is taken off again. */
-export const withoutHotelsName = (name: string) => `${mainTripName(name)}${SUFFIX}`
-export const mainTripName = (name: string) => (name.endsWith(SUFFIX) ? name.slice(0, -SUFFIX.length) : name)

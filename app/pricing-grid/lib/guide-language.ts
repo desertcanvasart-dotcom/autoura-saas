@@ -13,7 +13,7 @@
 // Pure: page.tsx, grid-apply.ts and the tests share it.
 
 import type { GridDay, RateOption, SelectedItem } from '../types'
-import { splitGuidePlace, withGuidePlace } from './two-guides'
+import { guideCitiesOfDay, splitGuidePlace, withGuidePlace } from './two-guides'
 
 const norm = (s: string | null | undefined) => String(s ?? '').trim().toLowerCase()
 
@@ -27,6 +27,19 @@ const citiesOf = (g: RateOption): string[] => (g.cities?.length ? g.cities : [g.
 /** The languages the agency has guides in, A→Z. */
 export function guideLanguages(guides: RateOption[]): string[] {
   return [...new Set(guides.flatMap(languagesOf))].sort((a, b) => a.localeCompare(b))
+}
+
+/** The days with a guide who does not speak `language`. A line that is not in
+ *  the rates, or has no language, counts: nothing says it is in it. */
+export function daysNotInLanguage(days: GridDay[], guides: RateOption[], language: string): number[] {
+  const byId = new Map(guides.map(g => [g.id, g]))
+  return days.filter(d => {
+    const slot = d.slots.find(s => s.slotId === 'guide')
+    return (slot?.customAmount ?? 0) > 0 || guideItems(d).some(i => {
+      const g = byId.get(i.rateId)
+      return !g || !speaks(g, language)
+    })
+  }).map(d => d.dayNumber)
 }
 
 /** The day's guides: one, or two on a day in two cities (two-guides.ts). */
@@ -55,16 +68,28 @@ export function preferLanguage(pool: RateOption[], language: string | null | und
   return inLang.length ? inLang : pool
 }
 
-/** The guide in `language` that stands in for `current`: same city and kind,
- *  else same city. Null when the city has no guide in that language. */
-export function counterpart(current: RateOption, language: string, guides: RateOption[]): RateOption | null {
-  const here = citiesOf(current).map(norm)
-  const sameCity = (g: RateOption) => {
-    const there = citiesOf(g).map(norm)
-    return here.length === 0 ? there.length === 0 : here.every(c => there.includes(c))
-  }
-  const inLang = guides.filter(g => speaks(g, language) && sameCity(g))
-  return inLang.find(g => norm(g.category) === norm(current.category)) ?? inLang[0] ?? null
+/** Giza is Cairo's guide, as everywhere else (lib/guides/guide-language). */
+const cityKey = (c: string) => (norm(c) === 'giza' ? 'cairo' : norm(c))
+const covers = (g: RateOption, city: string) => citiesOf(g).some(c => cityKey(c) === cityKey(city))
+
+/** Where `current` works on the day: the place its line names (a day with two
+ *  guides), else the first of the day's cities it covers. */
+function workPlace(current: RateOption, item: SelectedItem, cities: string[]): string | null {
+  return splitGuidePlace(item.name).place ?? cities.find(c => covers(current, c)) ?? null
+}
+
+/** The guide in `language` that stands in for `current`: same kind if there is
+ *  one. `place` is where they work that day: covering it is enough. A guide
+ *  priced for Cairo and Fayoum was only ever replaced by one covering both,
+ *  so a Cairo day kept its guide although the city had one (2026-12-08).
+ *  With no place known, all of the current guide's cities. */
+export function counterpart(current: RateOption, language: string, guides: RateOption[], place: string | null = null): RateOption | null {
+  const here = citiesOf(current)
+  const inLang = guides.filter(g => speaks(g, language))
+  const there = inLang.filter(g => (place ? covers(g, place) : here.length > 0 && here.every(c => covers(g, c))))
+  // A price with no city is for any city.
+  const pool = there.length ? there : inLang.filter(g => citiesOf(g).length === 0)
+  return pool.find(g => norm(g.category) === norm(current.category)) ?? pool[0] ?? null
 }
 
 export interface LanguageAlignment {
@@ -90,7 +115,7 @@ export function alignGuideLanguage(days: GridDay[], guides: RateOption[], langua
       if (!current || languagesOf(current).length === 0 || speaks(current, language)) return
       // Never the day's other guide a second time.
       const others = new Set(items.filter((_, n) => n !== i).map(o => o.rateId))
-      const swap = counterpart(current, language, guides.filter(g => !others.has(g.id)))
+      const swap = counterpart(current, language, guides.filter(g => !others.has(g.id)), workPlace(current, item, guideCitiesOfDay(days, day.id)))
       if (!swap) {
         left = true
         return

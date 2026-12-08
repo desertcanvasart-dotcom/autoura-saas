@@ -20,8 +20,9 @@ import { quoteLinkOpens } from '@/lib/trip-page/one-link'
 import type { NarrativeBundle } from '@/lib/publish/narrative'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
 import type { CustomerLook } from '@/lib/customer-page/look'
-import { mainTripName, readOwnHotels, type OwnHotelNight } from './own-hotels'
-import { otherVersionAccepted } from './quote-pair'
+import { readOwnHotels, type OwnHotelNight } from './own-hotels'
+import { mainTripName, readVariantChoices, variantGuideNote, variantNotes } from './variant-choices'
+import { otherVersionAccepted } from './quote-variants'
 import {
   isValidQuoteToken, quotePageState, toClientQuote, QUOTE_LINK_COLUMNS,
   type ClientQuote, type QuoteLinkRow, type QuotePageState,
@@ -29,7 +30,7 @@ import {
 
 /** The quote columns the page reads — and the price fingerprint needs. */
 export const QUOTE_PAGE_COLUMNS =
-  'id, tenant_id, quote_number, num_travelers, tier, selling_price, price_per_person, child_prices, currency, valid_until, client_notes, cost_breakdown, status, itinerary_id, clients ( full_name ), itineraries ( trip_name, start_date, end_date, total_days )'
+  'id, tenant_id, quote_number, num_travelers, tier, selling_price, price_per_person, child_prices, currency, valid_until, client_notes, cost_breakdown, status, itinerary_id, variant_choices, clients ( full_name ), itineraries ( trip_name, start_date, end_date, total_days )'
 
 export interface QuotePageData {
   link: QuoteLinkRow
@@ -45,6 +46,10 @@ export interface QuotePageData {
   exclusions: string[]
   /** The nights the customer books themselves (514); [] for every other trip. */
   ownHotels: OwnHotelNight[]
+  /** What else this version leaves out. */
+  leftOut: Array<{ heading: string; text: string }>
+  /** The days its guide does not speak the version's language. */
+  guideNote: string | null
   /** Closed because they accepted the same trip's other version, with or without hotels. */
   otherChosen: boolean
   language: string | null
@@ -156,7 +161,7 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
       .from('tour_templates')
       .select('image_url, gallery_urls')
       .eq('tenant_id', link.tenant_id)
-      .ilike('template_name', mainTripName(quote.tripName).replace(/[%_\\]/g, ''))
+      .ilike('template_name', mainTripName(quote.tripName, readVariantChoices(row.variant_choices)).replace(/[%_\\]/g, ''))
       .limit(1)
       .maybeSingle(),
     itineraryId
@@ -190,12 +195,15 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
     .find((u): u is string => typeof u === 'string' && u.startsWith('https://')) ?? null
 
   const state = quotePageState(link, row, now)
+  const guideNote = variantGuideNote(row.variant_choices)
   return {
     link,
     look,
     quote,
     state,
     ownHotels: readOwnHotels(itin?.own_hotels),
+    leftOut: variantNotes(row.variant_choices).filter(n => n.text !== guideNote),
+    guideNote,
     otherChosen: row.status === 'expired' && state === 'expired' && await otherVersionAccepted(admin, link.tenant_id, link.quote_id),
     days,
     heroImageUrl: tourPhoto ?? look.heroImageUrl,

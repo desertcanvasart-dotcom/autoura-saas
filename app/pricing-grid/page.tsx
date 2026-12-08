@@ -16,11 +16,12 @@ import { repickVehicles } from './lib/option-filters'
 import { optionItems, cruiseForTier, hotelForTier } from './lib/option-item'
 import { linkParsedTransport, transportTypeWarnings } from './lib/parsed-transport'
 import { applyPackageToDays, describeRemoved } from './lib/package-apply'
-import { removeHotels, withOwnHotels } from './lib/own-hotels'
+import { withOwnHotels } from './lib/own-hotels'
+import { currentChoices, makeVariant, readVariantAsk, type VariantAsk } from './lib/make-variant'
 import { fetchTrip } from './lib/fetch-trip'
 import { Loader2 } from 'lucide-react'
-import { withoutHotelsName } from '@/lib/quotes/own-hotels'
-import type { QuotePair } from '@/lib/quotes/quote-pair'
+import { variantKey, variantName, variantTripName } from '@/lib/quotes/variant-choices'
+import type { QuoteGroup } from '@/lib/quotes/quote-variants'
 import { formatMoney } from '@/lib/currency-totals'
 import { airportChoice, packageConfig, packageSold, packageTypeOf, DEFAULT_PACKAGE, type AirportChoice, type PackageType } from '@/lib/package-types'
 import { airportGaps, airportLegs, fitAirportLegs, fitTripAirport, joinDayAndAirport, legsWanted } from './lib/airport-legs'
@@ -972,7 +973,7 @@ function PricingGridContent() {
       setBlockNotes({})
       setParseNotes([])
       setShowReadback(false)
-      setConfig(prev => ({ ...prev, itineraryId: null, itineraryCode: null, withoutHotelsOf: null, requestText: null, requestItems: [] }))
+      setConfig(prev => ({ ...prev, itineraryId: null, itineraryCode: null, variantOf: null, requestText: null, requestItems: [] }))
       // Written in the agency's format: read here, by name, without the AI
       // (structured-itinerary.ts) — exact, instant, and free.
       if (rates && isStructuredItinerary(text)) {
@@ -1097,12 +1098,12 @@ function PricingGridContent() {
   }
 
   // --- Load from Existing Itinerary (full restore) ---
-  // `pair`: the trip of a main quote, opened to make its version without
-  // hotels. The hotels are taken out and the trip is let go of, so Save makes
-  // the version's own trip (or saves over the one it has) and never the main one.
+  // `from`: the trip of a main quote, opened to make another version of it.
+  // The changes are made and the trip is let go of, so Save makes the version's
+  // own trip (or saves over the one it has) and never the main one.
   // Resolves to whether the trip was opened. Nothing on the page changes until
   // all of it is read (lib/fetch-trip): its details and days go in together.
-  const handleLoadItinerary = async (itineraryId: string, pair?: QuotePair): Promise<boolean> => {
+  const handleLoadItinerary = async (itineraryId: string, from?: { group: QuoteGroup; ask: VariantAsk }): Promise<boolean> => {
     // A save still running would put its trip's number on the one opened here.
     if (savingRef.current) {
       showToast('warning', 'Wait for the save to finish, then open the trip.')
@@ -1147,12 +1148,16 @@ function PricingGridContent() {
       // list's; priced lines keep the price they were saved at.
       const rateList = ratesRef.current
       const ready = withOwnHotels(rateList ? hydrateDayRates(loadedDays, rateList, 'missing').days : loadedDays, itn.own_hotels)
-      const without = pair ? removeHotels(ready, nightProperties) : null
-      if (pair && without?.nights === 0) {
-        showToast('warning', `${pair.main.number} has no hotel nights in its price, so there is nothing to take out.`)
-        router.push(`/quotes/b2c/${pair.main.id}`)
+      const main = from?.group.main
+      const made = from ? makeVariant(ready, from.ask, { guides: rateList?.guide ?? [], properties: nightProperties }) : null
+      if (main && made && !made.ok) {
+        showToast('warning', `${main.number}: ${made.error}`)
+        router.push(`/quotes/b2c/${main.id}`)
         return false
       }
+      const variant = made?.ok ? made : null
+      // The same differences as a version it has: that one is made again.
+      const again = variant ? from!.group.variants.find(v => variantKey(v.choices) === variantKey(variant.choices)) : undefined
 
       setParseNotes([])
       // The itinerary's tier comes with its own hotels: not a change to swap for.
@@ -1205,16 +1210,17 @@ function PricingGridContent() {
         // A saved trip's guides are its own; the language follows them
         // (guide-language.ts), not the last trip's choice.
         guideLanguage: '',
-        withoutHotelsOf: null,
-        ...(pair ? {
-          tourName: withoutHotelsName(itn.trip_name || 'Tour'),
-          itineraryId: pair.without?.itineraryId ?? null,
-          itineraryCode: pair.without?.itineraryCode ?? null,
+        variantOf: null,
+        ...(variant && main ? {
+          tourName: variantTripName(itn.trip_name || 'Tour', variant.choices),
+          itineraryId: again?.itineraryId ?? null,
+          itineraryCode: again?.itineraryCode ?? null,
           serverUpdatedAt: null,
-          withoutHotelsOf: { quoteId: pair.main.id, number: pair.main.number, fingerprint: pair.fingerprint, total: pair.main.total, currency: pair.main.currency },
+          guideLanguage: variant.choices.guide?.language ?? '',
+          variantOf: { quoteId: main.id, number: main.number, fingerprint: from!.group.fingerprint, total: main.total, currency: main.currency, choices: variant.choices },
         } : {}),
       }))
-      setSavedSellingTotal(pair ? pair.without?.total ?? null : typeof itn.total_cost === 'number' ? itn.total_cost : Number(itn.total_cost) || null)
+      setSavedSellingTotal(variant ? again?.total ?? null : typeof itn.total_cost === 'number' ? itn.total_cost : Number(itn.total_cost) || null)
       setSavedQuoteId(null)
       setSavedQuoteNumber(null)
       // The guide as it was saved: a priced trip with no guide line was
@@ -1226,9 +1232,9 @@ function PricingGridContent() {
         const throughout = allServices.some(sv => String(sv.description ?? '').includes('[pricing-grid:throughout_guide]'))
         setConfig(prev => ({ ...prev, withGuide: hasGuide || throughout, guideMode: throughout ? 'throughout' : 'spot' }))
       }
-      setDays(without?.days ?? ready)
-      if (without) setParseNotes(without.notes)
-      setSaveMessage(pair ? `${pair.main.number} without hotels: check it, then save` : `Loaded ${itn.itinerary_code}`)
+      setDays(variant?.days ?? ready)
+      if (variant) setParseNotes(variant.notes)
+      setSaveMessage(variant && main ? `${main.number}, ${variantName(variant.choices)}: check it, then save` : `Loaded ${itn.itinerary_code}`)
       return true
     } catch (err) {
       console.error('Load error:', err)
@@ -1257,22 +1263,23 @@ function PricingGridContent() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams])
 
-  // "Make a version without hotels" (?without_hotels=<main quote>, from the
+  // "Make another version" (?variant_of=<main quote>&guide=Spanish…, from the
   // quote's page). The address keeps it until the trip is open, as ?enquiry=
-  // does. Waits for the rates: they bring the hotels' names for the day text.
-  const openedVersion = useRef(false)
+  // does. Waits for the rates: they bring the guides and the hotels' names.
+  const openedVariant = useRef(false)
   useEffect(() => {
-    const quoteId = searchParams?.get('without_hotels')
-    if (!quoteId || !rates || openedVersion.current) return
-    openedVersion.current = true
+    const quoteId = searchParams?.get('variant_of')
+    if (!quoteId || !rates || openedVariant.current) return
+    openedVariant.current = true
+    const ask = readVariantAsk(searchParams!)
     void (async () => {
       try {
-        const res = await fetch(`/api/quotes/b2c/${quoteId}/pair`)
+        const res = await fetch(`/api/quotes/b2c/${quoteId}/variants`)
         const json = await res.json().catch(() => ({}))
         if (!res.ok || !json?.success) throw new Error(json?.error || 'Could not read the quote')
-        const pair = json.pair as QuotePair
-        if (!pair.canMake || !pair.main.itineraryId) throw new Error(`${pair.main.number} is closed, so a version without hotels cannot be made from it.`)
-        await handleLoadItinerary(pair.main.itineraryId, pair)
+        const group = json.group as QuoteGroup
+        if (!group.canMake || !group.main.itineraryId) throw new Error(`${group.main.number} is closed, so another version cannot be made from it.`)
+        await handleLoadItinerary(group.main.itineraryId, { group, ask })
       } catch (err) {
         showToast('error', (err as Error).message || 'Could not read the quote')
       } finally {
@@ -1298,7 +1305,7 @@ function PricingGridContent() {
     // A hand-off, a client's "New booking" or a trip opened by link sets its
     // own state; it is this user's from here.
     const opened = new URLSearchParams(openedWith.current)
-    const flows = ['handoff', 'conversation', 'clientId', 'type', 'enquiry', 'without_hotels'].some(k => opened.get(k))
+    const flows = ['handoff', 'conversation', 'clientId', 'type', 'enquiry', 'variant_of'].some(k => opened.get(k))
     if (flows || hasLoadedItineraryParam.current) { claim(); return }
 
     const local = { itineraryId: config.itineraryId, serverUpdatedAt: config.serverUpdatedAt, ownerId: config.ownerId }
@@ -1382,6 +1389,16 @@ function PricingGridContent() {
       confirmText: 'Save anyway',
     }))) return
 
+    // A version in another language, with a day whose guide does not speak it:
+    // kept only if staff say so. The save refuses it otherwise.
+    const guideNow = config.variantOf ? currentChoices(config.variantOf.choices, days, rates?.guide ?? [], config.withGuide).guide : undefined
+    const keptGuideDays = guideNow?.except ?? []
+    if (guideNow && keptGuideDays.length > 0 && !(await dialog.confirm({
+      title: `Not every guide speaks ${guideNow.language}`,
+      message: `${dayList(keptGuideDays)}: the guide does not speak ${guideNow.language}. Choose another guide, or keep ${keptGuideDays.length === 1 ? 'this one' : 'these'}? The quote will tell the customer.`,
+      confirmText: 'Keep and save',
+    }))) return
+
     // Not while another trip is being opened: its days are about to replace these.
     if (openingRef.current || savingRef.current) return
 
@@ -1394,7 +1411,7 @@ function PricingGridContent() {
         headers: { 'Content-Type': 'application/json' },
         // The picks only: the save prices them from the rates as they are now
         // and works out the totals and the throughout guide itself.
-        body: JSON.stringify({ config, days, requestChecklist: checkedRequest })
+        body: JSON.stringify({ config: { ...config, keptGuideDays }, days, requestChecklist: checkedRequest })
       })
 
       const data = await res.json()
@@ -1410,7 +1427,7 @@ function PricingGridContent() {
           itineraryCode: data.itineraryCode,
           clientId: data.clientId ?? prev.clientId,
           // Linked now: from here it is a trip like any other.
-          ...(data.quoteId ? { withoutHotelsOf: null } : {}),
+          ...(data.quoteId ? { variantOf: null } : {}),
           ...(data.clientEmailDropped ? { clientEmail: '' } : {}),
         }))
         // The trip was saved at today's rates: show them, so the grid's total
@@ -1660,12 +1677,16 @@ function PricingGridContent() {
               </span>
             </div>
           )}
-          {days.some(d => d.ownHotel) && (
+          {config.variantOf && (
+            <div role="status" className="mb-2 px-3 py-2 text-xs bg-[#556B2F]/5 border border-[#556B2F]/20 rounded-lg text-gray-800">
+              <span className="font-medium">Another version of <Link href={`/quotes/b2c/${config.variantOf.quoteId}`} className="underline">{config.variantOf.number}</Link>: {variantName(config.variantOf.choices)}.</span>{' '}
+              The main quote is {formatMoney(config.variantOf.total, config.variantOf.currency)}. Nothing is saved or sent yet.
+            </div>
+          )}
+          {!config.variantOf && days.some(d => d.ownHotel) && (
             <div role="status" className="mb-2 px-3 py-2 text-xs bg-[#556B2F]/5 border border-[#556B2F]/20 rounded-lg text-gray-800">
               <span className="font-medium">Without hotels: the customer books their own.</span>{' '}
-              {config.withoutHotelsOf
-                ? <>Made from <Link href={`/quotes/b2c/${config.withoutHotelsOf.quoteId}`} className="underline">{config.withoutHotelsOf.number}</Link> (with hotels: {formatMoney(config.withoutHotelsOf.total, config.withoutHotelsOf.currency)}). Nothing is saved or sent yet.</>
-                : 'To put a night back in the price, pick its hotel on that day.'}
+              To put a night back in the price, pick its hotel on that day.
             </div>
           )}
           {(checkedRequest.length > 0 || config.requestText) && (
