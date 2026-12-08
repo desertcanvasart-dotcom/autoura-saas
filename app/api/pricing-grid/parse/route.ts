@@ -22,7 +22,8 @@ import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
 import { resolveTransportSuppliers, type TransportSupplierRow } from '@/lib/pricing/transport-suppliers'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
-import { requireAuth } from '@/lib/supabase-server'
+import { createAdminClient, requireAuth } from '@/lib/supabase-server'
+import { clientMetadata, loadOwnAddresses, type OwnAddresses } from '@/lib/email/own-address'
 import { aiBudgetDenied, aiInputTooLong } from '@/lib/ai-guard'
 
 // Lazy-initialized clients
@@ -364,9 +365,11 @@ export async function POST(request: NextRequest) {
     const tooLong = aiInputTooLong(text)
     if (tooLong) return tooLong
 
+    const ownAddresses = () => loadOwnAddresses(authResult.supabase!, tenant_id, authResult.user, createAdminClient())
+
     // --- Structure-only mode: extract itinerary without rate matching ---
     if (mode === 'structure') {
-      return handleStructureParse(text, pax, await operatingCountryOf(tenant_id))
+      return handleStructureParse(text, pax, await operatingCountryOf(tenant_id), ownAddresses)
     }
 
     // 1. Fetch all rates for this tenant
@@ -708,7 +711,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
     return NextResponse.json({
       success: true,
       days,
-      metadata: aiResult.metadata || {},
+      metadata: await clientMetadata(aiResult.metadata, text, ownAddresses),
       generationMode,
       needsReview,
       needsHumanInputCount,
@@ -810,7 +813,7 @@ export function buildSlotsFromAI(
 // ============================================
 // Structure-only parse (no rate matching)
 // ============================================
-async function handleStructureParse(text: string, pax: number, country: string | null) {
+async function handleStructureParse(text: string, pax: number, country: string | null, ownAddresses: () => Promise<OwnAddresses>) {
   const systemPrompt = `You are a ${regionTravelPhrase(country)} itinerary parser. Extract a structured day-by-day itinerary from the input text WITHOUT matching any rates or prices.
 
 ${isEgypt(country) ? EGYPT_GLOSSARY : ''}
@@ -935,7 +938,7 @@ Common patterns (list ALL that apply):
   return NextResponse.json({
     success: true,
     days,
-    metadata: aiResult.metadata || {},
+    metadata: await clientMetadata(aiResult.metadata, text, ownAddresses),
     mode: 'structure',
   })
 }

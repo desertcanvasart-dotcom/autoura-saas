@@ -107,6 +107,9 @@ export function emailHtmlToText(html: string): string {
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<\/(p|div|h[1-6])>\s*/gi, '\n\n')
       .replace(/<li[^>]*>/gi, '\n• ')
+      // A form's "Email | a@b.c" row read "Emaila@b.c" with the cells run together.
+      .replace(/<\/t[dh]>\s*/gi, ' ')
+      .replace(/<\/tr>\s*/gi, '\n')
       .replace(/<[^>]+>/g, ''),
   )
     .replace(/[ \t]+\n/g, '\n')

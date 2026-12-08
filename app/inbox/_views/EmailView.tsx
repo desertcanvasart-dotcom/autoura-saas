@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useTenant } from '@/app/contexts/TenantContext'
@@ -61,64 +61,11 @@ import {
 import { createClient } from '@/app/supabase'
 import { isBusinessEmail } from '@/lib/inbox-business-filter'
 import { sanitizeEmailHtml } from '@/lib/sanitize-html'
-import { linkifyEmailHtml } from '@/lib/email/linkify'
-import { customerSender } from '@/lib/email/customer-sender'
+import { renderEmailBody, renderEmailHtml } from '@/lib/email/render-body'
+import { customerOf, customerOfThread } from '@/lib/email/customer-sender'
+import { isOwnAddress, type OwnAddresses } from '@/lib/email/own-address'
+import { emailHtmlToText } from '@/lib/email/polish-email'
 import { stashConversation, toUrlBase64 } from '@/lib/grid-handoff'
-
-// Email body formatter - converts ■ bullets to styled lists.
-// Sanitizes first: the body is attacker-controlled inbound email HTML and is
-// rendered via dangerouslySetInnerHTML, so scripts/handlers must be stripped.
-function formatEmailBody(html: string): string {
-  if (!html) return ''
-  // Plain addresses become links, as Gmail shows them (lib/email/linkify).
-  html = linkifyEmailHtml(sanitizeEmailHtml(html))
-
-  const lines = html.split(/<br\s*\/?>/gi)
-  let processedLines: string[] = []
-  let inList = false
-  let listItems: string[] = []
-
-  lines.forEach((line) => {
-    const trimmed = line.trim()
-    const bulletMatch = trimmed.match(/^[■●•◦▪▸►‣⁃\-–—\*]\s*(.+)/)
-
-    if (bulletMatch) {
-      if (!inList) {
-        inList = true
-        listItems = []
-      }
-      const content = bulletMatch[1].trim()
-      // Check for Key: Value pattern
-      const kvMatch = content.match(/^([^:]+):\s*(.+)$/)
-      if (kvMatch) {
-        listItems.push(`<strong>${kvMatch[1]}:</strong> ${kvMatch[2]}`)
-      } else {
-        listItems.push(content)
-      }
-    } else {
-      if (inList) {
-        processedLines.push(`<ul class="email-list">${listItems.map(i => `<li>${i}</li>`).join('')}</ul>`)
-        inList = false
-        listItems = []
-      }
-
-      if (trimmed) {
-        const headerMatch = trimmed.match(/^\[([^\]]+)\]$/)
-        if (headerMatch) {
-          processedLines.push(`<h3 class="email-section">${headerMatch[1]}</h3>`)
-        } else {
-          processedLines.push(`<p>${trimmed}</p>`)
-        }
-      }
-    }
-  })
-
-  if (inList && listItems.length > 0) {
-    processedLines.push(`<ul class="email-list">${listItems.map(i => `<li>${i}</li>`).join('')}</ul>`)
-  }
-
-  return processedLines.join('')
-}
 
 type FilterType = 'business' | 'all' | 'unread' | 'starred'
 // A built-in folder, Scheduled (emails waiting to be sent), or one of the
@@ -503,33 +450,54 @@ export default function InboxPage() {
     const match = fromString.match(/<(.+)>/)
     return match ? match[1] : fromString
   }
-  const handleParseEmail = () => {
+  // The company's own addresses (connected mailboxes, office addresses, team):
+  // never the customer's. Loaded with the page; Parse waits for them.
+  const ownAddresses = useRef<Promise<OwnAddresses> | null>(null)
+  const [own, setOwn] = useState<OwnAddresses | null>(null)
+  useEffect(() => {
+    ownAddresses.current = null
+    setOwn(null)
+    if (!user?.id || !tenant?.id) return
+    let alive = true
+    const load = fetch('/api/email/own-addresses')
+      .then(async r => {
+        const data = await r.json()
+        if (!r.ok || !data?.own) throw new Error(data?.error || 'Could not read the office addresses')
+        return data.own as OwnAddresses
+      })
+    ownAddresses.current = load
+    load.then(o => { if (alive) setOwn(o) }).catch(() => {})
+    return () => { alive = false }
+  }, [user?.id, tenant?.id])
+  // Until they arrive (or if they cannot be read): the mailbox on this page.
+  const userEmail = user?.email
+  const knownOwn = useCallback((loaded: OwnAddresses | null): OwnAddresses =>
+    loaded ?? { mailboxes: connectedEmail ? [connectedEmail] : [], configured: [], people: userEmail ? [userEmail] : [] },
+  [connectedEmail, userEmail])
+  const customerFor = useCallback((email: Email) => {
+    const office = knownOwn(own)
+    return customerOf(email, a => isOwnAddress(office, a))
+  }, [knownOwn, own])
+
+  const handleParseEmail = async () => {
     if (!selectedEmail) return
 
-    // The customer, not the website's concierge address that relayed the
-    // form: Reply-To when it differs from From (lib/email/customer-sender).
-    const customer = customerSender(selectedEmail.from, selectedEmail.replyTo)
-    const senderName = customer.name
-    const bodyText = selectedEmail.body
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<[^>]*>/g, '')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/\s+/g, ' ')
-      .trim()
+    // The customer — not the website's concierge address that relayed the
+    // form, nor the colleague who forwarded it (lib/email/customer-sender).
+    const office = knownOwn(own ?? await (ownAddresses.current ?? Promise.resolve(null)).catch(() => null))
+    const customer = customerOfThread(selectedEmail, thread, a => isOwnAddress(office, a))
+    const senderName = customer?.name || customer?.email || ''
+    const senderEmail = customer?.email ?? ''
+    const bodyText = emailHtmlToText(selectedEmail.body).replace(/[ \t]{2,}/g, ' ')
 
-    const conversationText = `From: ${senderName}
-Subject: ${selectedEmail.subject}
+    const conversationText = `${senderName ? `From: ${senderName}\n` : ''}Subject: ${selectedEmail.subject}
 Date: ${new Date(selectedEmail.date).toLocaleString()}
 
 ${bodyText}`
 
-    const senderEmail = customer.email
-    const matchedClient = clients.find(c => c.email?.toLowerCase() === senderEmail.toLowerCase())
+    const matchedClient = senderEmail
+      ? clients.find(c => c.email?.toLowerCase() === senderEmail.toLowerCase())
+      : undefined
 
     // The text goes by sessionStorage, not the URL (lib/grid-handoff.ts):
     // a long email made a URL too long to open.
@@ -540,7 +508,8 @@ ${bodyText}`
 
     // The pricing grid is the pricing engine: it decodes the conversation,
     // parses it into days and prices them, and saves onto the CRM client.
-    params.set('clientName', matchedClient?.name || senderName)
+    const clientName = matchedClient?.name || senderName
+    if (clientName) params.set('clientName', clientName)
     if (matchedClient) params.set('clientId', matchedClient.id)
     if (senderEmail) params.set('email', senderEmail)
 
@@ -1690,7 +1659,8 @@ ${bodyText}`
                 messages={thread.length ? thread : [selectedEmail]}
                 userId={user!.id}
                 isOwn={e => folder === 'sent' || Boolean(isFromMe(e))}
-                renderBody={formatEmailBody}
+                renderBody={renderEmailBody}
+                customerOf={customerFor}
                 onCompose={(mode, message) => openCompose(mode, message)}
                 onPrint={m => printThread([m])}
                 onUnsubscribe={unsubscribe}
@@ -1733,8 +1703,8 @@ ${bodyText}`
                   userId={user!.id}
                   messageId={selectedEmail.id}
                   threadId={selectedEmail.threadId}
-                  fromEmail={customerSender(selectedEmail.from, selectedEmail.replyTo).email}
-                  fromName={customerSender(selectedEmail.from, selectedEmail.replyTo).name}
+                  fromEmail={customerFor(selectedEmail)?.email}
+                  fromName={customerFor(selectedEmail)?.name ?? undefined}
                   subject={selectedEmail.subject}
                   snippet={selectedEmail.snippet}
                   sentAt={selectedEmail.date}
@@ -1781,7 +1751,8 @@ ${bodyText}`
             messages={thread.length ? thread : [selectedEmail]}
             userId={user!.id}
             isOwn={e => folder === 'sent' || Boolean(isFromMe(e))}
-            renderBody={html => linkifyEmailHtml(sanitizeEmailHtml(html))}
+            renderBody={renderEmailHtml}
+            customerOf={customerFor}
             onCompose={(mode, message) => { setShowExpandedEmail(false); openCompose(mode, message) }}
             onPrint={m => printThread([m])}
             onUnsubscribe={unsubscribe}

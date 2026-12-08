@@ -573,7 +573,8 @@ thead.bg-primary-600 th {
 /* Links */
 .email-body-content a {
   color: var(--primary);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
   font-weight: 500;
 }
 
