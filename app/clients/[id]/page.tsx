@@ -273,7 +273,7 @@ export default function ClientProfilePage() {
       // that can be 0 or stale.
       const { data: tripsData } = await supabase
         .from('itineraries')
-        .select('id, itinerary_code, trip_name, start_date, end_date, num_adults, num_children, total_cost, margin_percent, currency, status')
+        .select('id, itinerary_code, trip_name, start_date, end_date, num_adults, num_children, total_cost, margin_percent, sale, currency, status')
         .eq('client_id', clientId)
         .order('start_date', { ascending: false, nullsFirst: false })
       const trips = tripsData || []

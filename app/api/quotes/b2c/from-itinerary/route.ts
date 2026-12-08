@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server';
 import { priceB2cQuote } from '@/lib/quotes/b2c-quote-price';
+import { applySale } from '@/lib/promotions/server';
 import { recordsInTenant } from '@/lib/quotes/records-in-tenant';
 import { roleDenied } from '@/lib/api-role-gate'
 
@@ -144,6 +145,16 @@ export async function POST(request: NextRequest) {
     // Margin is margin; the premium is reported as its own line.
     const margin_amount = selling_price - season_premium - total_cost;
 
+    // Today's sale on the trip's tour, if any (never a partner's trip).
+    const { fields: onSale, refused: saleNote } = await applySale(
+      supabase as never, authResult.tenant_id!,
+      { tourId: itinerary.partner_id ? null : itinerary.tour_template_id, departure: itinerary.start_date },
+      {
+        selling_price, price_per_person, child_prices: null, num_travelers: Number(num_travelers), currency: currency || 'EUR',
+        total_cost, season_percent: season.season_percent, valid_until: valid_until || null,
+      },
+    );
+
     // 3. Generate quote number (requires admin client for RPC)
     const { data: quoteNumber, error: seqError } = await supabase
       .rpc('generate_b2c_quote_number');
@@ -170,14 +181,15 @@ export async function POST(request: NextRequest) {
         tier,
         total_cost,
         margin_percent,
-        selling_price,
-        price_per_person,
         season_name: season.season_name,
         season_percent: season.season_percent,
         season_premium,
         currency: currency || 'EUR',
         cost_breakdown: costBreakdown,
-        valid_until: valid_until || null,
+        selling_price: onSale.selling_price,
+        price_per_person: onSale.price_per_person,
+        valid_until: onSale.valid_until,
+        sale: onSale.sale as never,
         status: 'draft'
       })
       .select(`
@@ -210,6 +222,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       quote,
+      ...(saleNote ? { warnings: [saleNote] } : {}),
       calculation: {
         total_cost,
         margin_amount,

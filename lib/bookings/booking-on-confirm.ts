@@ -9,6 +9,8 @@
 // the itinerary cannot honestly be booked. A booking is a frozen financial
 // snapshot: no dates, no priced total — no booking, never a zero.
 
+import { totalAfterSale } from '@/lib/itinerary-client-total'
+
 type Facts<T> = { ok: true; value: T } | { ok: false; reason: string }
 
 export interface ItineraryForBooking {
@@ -21,6 +23,8 @@ export interface ItineraryForBooking {
   num_children?: number | null
   num_travelers?: number | null
   selling_price?: number | null
+  /** The sale on its quote (migration 518). */
+  sale?: unknown
   currency?: string | null
 }
 
@@ -47,7 +51,8 @@ export function itineraryBookingFacts(itinerary: ItineraryForBooking): Facts<Iti
     }
   }
 
-  const total = usableMoney(itinerary.selling_price)
+  const priced = usableMoney(itinerary.selling_price)
+  const total = priced === null ? null : totalAfterSale(priced, itinerary.sale)
   if (total === null) {
     return {
       ok: false,

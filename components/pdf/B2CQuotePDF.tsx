@@ -5,6 +5,7 @@ import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/render
 import { QUOTE_PDF_FONT } from '@/lib/pdf/quote-fonts'
 import { formatMoney } from '@/lib/currency-totals'
 import { formatDateOnly } from '@/lib/date-utils'
+import { saleLine } from '@/lib/promotions/sale'
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
 import { variantNotes } from '@/lib/quotes/variant-choices'
@@ -197,6 +198,7 @@ interface B2CQuotePDFProps {
     currency: string
     cost_breakdown: Record<string, number>
     valid_until: string | null
+    sale?: unknown
     created_at: string
     client_notes: string | null
     clients: {
@@ -225,6 +227,7 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
     .map(([key]) => key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()))
   const money = (n: unknown) => formatMoney(n, quote.currency)
   const priceRows = quotePriceRows(quote)
+  const sale = saleLine(quote, money)
   const ownHotels = ownHotelsNote(readOwnHotels(quote.itineraries?.own_hotels))
   // Calendar dates as dates: toLocaleDateString() with no locale printed
   // "11/8/2026" on the server, and a UTC parse moves a date-only value.
@@ -349,6 +352,13 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
               <Text style={styles.value}>{n.text}</Text>
             </View>
           ))}
+
+          {sale && (
+            <View style={styles.row}>
+              <Text style={styles.label}>Sale:</Text>
+              <Text style={styles.value}>{sale}</Text>
+            </View>
+          )}
 
           {/* Total Price */}
           <View style={styles.totalRow}>

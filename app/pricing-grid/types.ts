@@ -63,6 +63,9 @@ export interface GridConfig {
   clientPhone: string
   tourName: string
   nationality: string
+  /** The tour this trip is, when it was opened from a request for one: a
+   *  sale on that tour goes on the quote (lib/promotions/sale). */
+  tourTemplateId?: string | null
   // Linked itinerary (set after save or load)
   itineraryId: string | null
   itineraryCode: string | null

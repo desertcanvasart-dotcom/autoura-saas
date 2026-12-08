@@ -127,6 +127,7 @@ interface Itinerary {
   status: string
   total_cost: number
   margin_percent: number | null
+  sale: unknown
   notes: string
 }
 
@@ -338,6 +339,7 @@ export default function ItineraryEditorPage() {
         status: itin.status ?? 'draft',
         total_cost: itin.total_cost ?? 0,
         margin_percent: itin.margin_percent ?? null,
+        sale: itin.sale,
         notes: itin.notes ?? ''
       })
 

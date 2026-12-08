@@ -95,7 +95,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const { data: itinerary, error } = await supabase!
     .from('itineraries')
-    .select('id, status, total_cost, currency, tenant_id, margin_percent')
+    .select('id, status, total_cost, currency, tenant_id, margin_percent, sale')
     .eq('id', id)
     .eq('tenant_id', tenant_id!)
     .maybeSingle()
