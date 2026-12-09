@@ -12,7 +12,7 @@ import s from './customer-page.module.css'
 export { s as customerStyles }
 
 export default function CustomerFrame({
-  look, children, headerCta, staffPreview = false,
+  look, children, headerCta, staffPreview = false, words, lang,
 }: {
   look: CustomerLook
   children: ReactNode
@@ -20,6 +20,10 @@ export default function CustomerFrame({
   headerCta?: ReactNode
   /** A signed-in member of the company is looking: say so on the page. */
   staffPreview?: boolean
+  /** The footer's words in the page's language; English when not given. */
+  words?: { questionsTitle: string; questionsText: string }
+  /** The page's language, for the browser and screen readers. */
+  lang?: string
 }) {
   const fonts = lookFonts(look)
   const wa = waDigits(look.whatsapp ?? look.phone)
@@ -27,7 +31,7 @@ export default function CustomerFrame({
   const siteHost = site ? site.replace(/^https:\/\//, '').replace(/\/$/, '') : null
 
   return (
-    <div className={`${s.page} ${fonts.className}`} style={{ ...lookCssVars(look), ...fonts.style }}>
+    <div className={`${s.page} ${fonts.className}`} style={{ ...lookCssVars(look), ...fonts.style }} lang={lang}>
       {staffPreview && (
         <div className={s.staffBanner}>
           You are signed in to {look.companyName || 'this company'}: this is what your customer sees. Your visits are not counted.
@@ -58,9 +62,9 @@ export default function CustomerFrame({
           <div className={s.footerGrid}>
             <div>
               <p className={s.eyebrow}>{look.companyName}</p>
-              <h2 className={s.h2}>Questions about your trip?</h2>
+              <h2 className={s.h2}>{words?.questionsTitle ?? 'Questions about your trip?'}</h2>
               <p style={{ margin: 0, maxWidth: '44ch', opacity: 0.85 }}>
-                Write to us any time. The people who planned this trip will answer.
+                {words?.questionsText ?? 'Write to us any time. The people who planned this trip will answer.'}
               </p>
             </div>
             <div className={s.footerLinks}>
