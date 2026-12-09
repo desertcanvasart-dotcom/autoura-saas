@@ -60,7 +60,8 @@ export interface SendQuoteInput {
    *  out means the PDF alone, as every send did before the quote page. */
   parts?: SendParts
   /** Other versions of this trip whose prices go in the same message, each
-   *  with its own page link (lib/quotes/quote-variants). From the main quote. */
+   *  with its own page, which the customer switches between on the one they
+   *  open (lib/quotes/version-switch). From the main quote. */
   withVersions?: string[]
   /** The app's address, for the quote page link (/q/…). */
   appBase?: string
@@ -485,13 +486,13 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
       (notes.length ? `${notes.map(n => `ℹ️ ${n}`).join('\n')}\n\n` : '') +
       // What is included is in the quote itself — not a fixed list that
       // promised a guide, entrance fees and meals whatever was quoted.
-      (pageUrl ? `✨ *See your trip online${mainLabel ? ` (${mainLabel})` : ''}:*\n${pageUrl}\n\n` : '') +
+      (pageUrl && !others.length ? `✨ *See your trip online:*\n${pageUrl}\n\n` : '') +
       others.map(o =>
         `💰 *${o.label.toUpperCase()}: ${formatMoney(o.quote.selling_price, o.quote.currency)}*\n` +
         `${perPerson(o.quote)}\n` +
-        o.notes.map(n => `ℹ️ ${n}\n`).join('') +
-        `✨ *See this version:*\n${o.url}\n\n`).join('') +
-      (others.length ? `You can accept one of these ${others.length + 1} prices.\n\n` : '') +
+        `${o.notes.map(n => `ℹ️ ${n}\n`).join('')}\n`).join('') +
+      // One link: the page switches between the versions.
+      (pageUrl && others.length ? `✨ *See and compare the ${others.length + 1} versions on one page:*\n${pageUrl}\nYou can accept one of these ${others.length + 1} prices.\n\n` : '') +
       (mediaUrl
         ? `📄 *Your detailed quote with what is included is attached as a PDF.*\n\n`
         : `📄 *Your day-by-day itinerary and what is included are on your quote page.*\n\n`) +

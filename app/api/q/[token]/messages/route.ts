@@ -4,6 +4,7 @@ import { isValidQuoteToken } from '@/lib/quotes/quote-link'
 import { loadQuoteLink } from '@/lib/quotes/quote-page-data'
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit'
 import { readTripThread, postTripMessage } from '@/lib/trips/trip-thread'
+import { versionThreads } from '@/lib/quotes/version-switch'
 
 /**
  * The quote page's chat: the same trip thread as the itinerary share page
@@ -11,6 +12,7 @@ import { readTripThread, postTripMessage } from '@/lib/trips/trip-thread'
  * page the customer wrote from. Token-authenticated: the live quote_links
  * token in the path IS the credential (middleware self-auth list). The
  * thread belongs to the quote's itinerary; a quote without one has no chat.
+ * They read the threads of the trip's other versions too, and write to this one's.
  */
 
 async function resolve(token: string) {
@@ -28,7 +30,7 @@ async function resolve(token: string) {
     .maybeSingle()
   const itineraryId = (quote as { itinerary_id?: string | null } | null)?.itinerary_id
   if (!itineraryId) return null
-  return { admin, tenantId: link.tenant_id, itineraryId }
+  return { admin, tenantId: link.tenant_id, quoteId: link.quote_id, itineraryId }
 }
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -36,7 +38,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const { token } = await params
     const r = await resolve(token)
     if (!r) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
-    return NextResponse.json({ success: true, messages: await readTripThread(r.admin, r.itineraryId) })
+    const threads = await versionThreads(r.admin, r.tenantId, r.quoteId, r.itineraryId)
+    return NextResponse.json({ success: true, messages: await readTripThread(r.admin, threads) })
   } catch (err) {
     console.error('[quote messages GET]', err)
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })

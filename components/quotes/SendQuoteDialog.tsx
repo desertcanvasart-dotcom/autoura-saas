@@ -104,14 +104,14 @@ export default function SendQuoteDialog({
                 )
               })}
             </div>
-            <p className="mt-1.5 text-xs text-gray-500">{parts === 'pdf' ? 'Choose Web page or Both: each price has its own page.' : 'Each has its own link. They can accept one.'}</p>
+            <p className="mt-1.5 text-xs text-gray-500">{parts === 'pdf' ? 'Choose Web page or Both: the versions are on the web page.' : 'They switch between the versions on one page, and accept one.'}</p>
           </fieldset>
         )}
 
         <div className="mx-5 mt-4 rounded-md bg-gray-50 px-3 py-2.5">
           <p className="text-xs font-medium text-gray-600">What {recipientName.split(' ')[0] || 'they'} will get</p>
           <ul className="mt-1 list-disc pl-4 text-xs text-gray-600">
-            {[...whatTheyGet(channel, parts), ...withVersions.map(o => `The price “${o.label}”, with a link to its own page.`)].map(l => <li key={l}>{l}</li>)}
+            {[...whatTheyGet(channel, parts), ...withVersions.map(o => `The price “${o.label}”, which they can switch to on the page.`)].map(l => <li key={l}>{l}</li>)}
           </ul>
           {parts !== 'pdf' && (pagePreviewUrl
             ? <a href={pagePreviewUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:underline"><ExternalLink className="h-3 w-3" />Preview the page</a>

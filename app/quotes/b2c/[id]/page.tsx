@@ -111,7 +111,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
   const [pageUrl, setPageUrl] = useState<string | null>(null)
   const [linkRefresh, setLinkRefresh] = useState(0)
   // The versions of this trip, and the languages the company has guides in.
-  const [versions, setVersions] = useState<{ group: QuoteGroup; languages: string[]; levels: OfferedLevel[] } | null>(null)
+  const [versions, setVersions] = useState<{ group: QuoteGroup; languages: string[]; levels: OfferedLevel[]; onPage: string[] } | null>(null)
 
   useEffect(() => {
     fetchQuote()
@@ -150,7 +150,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
       setQuote({ ...data, cost_breakdown: data.cost_breakdown as CostBreakdown | null })
       // Extra: the page works without it.
       const read = await fetch(`/api/quotes/b2c/${params.id}/variants`).then(r => r.json()).catch(() => null)
-      setVersions(read?.success ? { group: read.group, languages: read.languages ?? [], levels: read.levels ?? [] } : null)
+      setVersions(read?.success ? { group: read.group, languages: read.languages ?? [], levels: read.levels ?? [], onPage: read.onPage ?? [] } : null)
     } catch (err: any) {
       setError(err.message)
     } finally {
@@ -641,7 +641,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
 
           {/* Right Column - Quick Actions & Metadata */}
           <div className="space-y-6">
-            {versions && <QuoteVariantsCard quoteId={quote.id} group={versions.group} languages={versions.languages} levels={versions.levels} />}
+            {versions && <QuoteVariantsCard quoteId={quote.id} group={versions.group} languages={versions.languages} levels={versions.levels} onPage={versions.onPage} />}
             <QuoteSaleCard quoteId={quote.id} refreshKey={quote.status} onChanged={() => { setLinkRefresh(n => n + 1); void fetchQuote() }} />
             <QuotePageLinkCard quoteId={quote.id} refreshKey={linkRefresh} onLink={setPageUrl} />
             {quote.itineraries?.id && <TripWritingCard quoteId={quote.id} />}
