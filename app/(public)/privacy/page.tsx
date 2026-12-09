@@ -143,7 +143,9 @@ export default function PrivacyPage() {
                 <li>Withdraw consent where applicable</li>
               </ul>
               <p className="text-gray-600 mt-4">
-                To exercise these rights, please contact us at hello@getautoura.net.
+                To exercise these rights, please contact us at hello@getautoura.net. How to have your data deleted, including
+                data from Facebook and WhatsApp, is on our{' '}
+                <Link href="/data-deletion" className="text-primary-600 hover:underline">Data Deletion</Link> page.
               </p>
             </section>
 
@@ -199,6 +201,9 @@ export default function PrivacyPage() {
               </Link>
               <Link href="/terms" className="text-gray-400 hover:text-white text-sm transition-colors">
                 Terms
+              </Link>
+              <Link href="/data-deletion" className="text-gray-400 hover:text-white text-sm transition-colors">
+                Data deletion
               </Link>
               <Link href="/supplier-login" className="text-gray-400 hover:text-white text-sm transition-colors">Supplier sign-in</Link>
             </div>
