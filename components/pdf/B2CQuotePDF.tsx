@@ -3,12 +3,12 @@ import type { CompanyIdentity } from '@/lib/company-identity'
 import { QuoteHeader, QuoteFooter, quotePalette, QUOTE_FOOTER_SPACE } from './QuoteLetterhead'
 import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/renderer'
 import { QUOTE_PDF_FONT } from '@/lib/pdf/quote-fonts'
-import { formatMoney } from '@/lib/currency-totals'
 import { formatDateOnly } from '@/lib/date-utils'
 import type { PdfStory } from '@/lib/trip-page/pdf-story'
 import { LANGUAGE_INFO, type CustomerLanguage } from '@/lib/customer-language/languages'
 import { PDF_WORDS, fill } from '@/lib/customer-language/words'
 import { pdfText } from '@/lib/customer-language/pdf-text'
+import { moneyIn } from '@/lib/customer-language/money'
 
 // Styles take the agency's brand colour (Settings → Organization); they were
 // a fixed blue (B2C) / purple (B2B) whatever the agency's colours.
@@ -228,7 +228,8 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
   const styles = makeStyles(quotePalette(company))
   const w = PDF_WORDS[language]
   const locale = LANGUAGE_INFO[language].locale
-  const money = (n: unknown) => formatMoney(n, quote.currency)
+  // Prices as the language writes them (in Spanish, the euro sign after "1.200,00").
+  const money = (n: unknown) => moneyIn(language)(n, quote.currency)
   // The PDF's own text (lib/customer-language/pdf-text): the same list the
   // sender approves in the customer's language.
   const text = pdfText(quote, story)

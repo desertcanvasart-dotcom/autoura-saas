@@ -12,13 +12,19 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ClientTripMessage } from '@/lib/itinerary-share'
 import t from '@/components/customer-page/trip-story.module.css'
 import s from '@/components/customer-page/customer-page.module.css'
+import { chatWords, PAGE_WORDS_EN, type ChatWords } from '@/lib/customer-language/page-words'
 
-export default function QuoteChat({ token, companyName, initialMessages, disabled = false }: {
+const ENGLISH = chatWords(PAGE_WORDS_EN)
+
+export default function QuoteChat({ token, companyName, initialMessages, disabled = false, w = ENGLISH, locale = 'en-GB' }: {
   token: string
   companyName: string
   initialMessages: ClientTripMessage[]
   /** Staff preview: shown, but sending is left to the customer. */
   disabled?: boolean
+  /** The page's language (lib/customer-language/page-words) and its dates. */
+  w?: ChatWords
+  locale?: string
 }) {
   const [messages, setMessages] = useState<ClientTripMessage[]>(initialMessages)
   const [draft, setDraft] = useState('')
@@ -58,29 +64,29 @@ export default function QuoteChat({ token, companyName, initialMessages, disable
       if (data.message) setMessages(prev => [...prev, data.message])
       setDraft('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send. Please try again.')
+      setError(e instanceof Error ? e.message : w.couldNotSend)
     } finally {
       setSending(false)
     }
   }
 
   const when = (iso: string) => {
-    try { return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) } catch { return '' }
+    try { return new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) } catch { return '' }
   }
 
   return (
     <div className={t.chat} id="messages">
       <div className={t.chatHead}>
-        <h3 className={t.chatTitle}>Write to us</h3>
-        <p className={t.chatHint}>A question, a change, a wish: the people at {companyName || 'our office'} who planned this trip will answer here.</p>
+        <h3 className={t.chatTitle}>{w.writeToUs}</h3>
+        <p className={t.chatHint}>{w.chatHint.replace('{company}', companyName || w.ourOffice)}</p>
       </div>
       <div className={t.chatList} ref={list}>
         {messages.length === 0
-          ? <p className={t.chatEmpty}>No messages yet.</p>
+          ? <p className={t.chatEmpty}>{w.noMessages}</p>
           : messages.map((m, i) => (
             <div key={`${m.createdAt}-${i}`} className={`${t.bubble} ${m.direction === 'inbound' ? t.bubbleMine : t.bubbleTheirs}`}>
               {m.content}
-              <span className={t.bubbleMeta}>{m.direction === 'inbound' ? 'You' : (m.senderName || companyName)} · {when(m.createdAt)}</span>
+              <span className={t.bubbleMeta}>{m.direction === 'inbound' ? w.youLabel : (m.senderName || companyName)} · {when(m.createdAt)}</span>
             </div>
           ))}
       </div>
@@ -91,12 +97,12 @@ export default function QuoteChat({ token, companyName, initialMessages, disable
           value={draft}
           maxLength={2000}
           onChange={e => setDraft(e.target.value)}
-          placeholder={disabled ? 'Your customer writes here.' : 'Write your message…'}
+          placeholder={disabled ? 'Your customer writes here.' : w.writeMessage}
           disabled={disabled}
-          aria-label="Your message"
+          aria-label={w.yourMessage}
         />
         <button type="submit" className={s.button} disabled={disabled || sending || !draft.trim()}>
-          {sending ? 'Sending…' : 'Send'}
+          {sending ? w.sending : w.send}
         </button>
         {error && <p className={t.chatError}>{error}</p>}
       </form>

@@ -3,9 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { aiBudgetDenied } from '@/lib/ai-guard'
-import { loadPdfStory } from '@/lib/trip-page/pdf-story'
 import { CUSTOMER_LANGUAGES, LANGUAGE_INFO, isCustomerLanguage, languageFromPreferred, type TranslatedLanguage } from '@/lib/customer-language/languages'
-import { pdfSources, pdfText, type PdfQuoteLike } from '@/lib/customer-language/pdf-text'
+import { quoteSources } from '@/lib/customer-language/quote-sources'
 import { allApproved, approveTranslations, draftMissing, translationItems } from '@/lib/customer-language/translations'
 import { claudeModelCall } from '@/lib/publish/engine/generate'
 
@@ -40,11 +39,8 @@ async function readQuote(id: string) {
   return { auth: { tenantId: auth.tenant_id, userId: auth.user.id }, quote: data as Record<string, unknown> }
 }
 
-/** Every sentence the customer reads on this quote's PDF. */
-async function sourcesOf(admin: SupabaseClient, tenantId: string, quote: Record<string, unknown>): Promise<string[]> {
-  const story = await loadPdfStory(admin, tenantId, quote)
-  return pdfSources(pdfText(quote as unknown as PdfQuoteLike, story))
-}
+/** Every sentence the customer reads on this quote: its PDF and its web page. */
+const sourcesOf = (admin: SupabaseClient, tenantId: string, quote: Record<string, unknown>) => quoteSources(admin, tenantId, quote)
 
 async function state(admin: SupabaseClient, tenantId: string, quote: Record<string, unknown>) {
   const language = isCustomerLanguage(quote.customer_language) ? quote.customer_language : 'en'
