@@ -14,6 +14,7 @@
 
 import type { GridDay, SlotValue } from '@/app/pricing-grid/types'
 import { soldItems } from '@/app/pricing-grid/lib/guide-rule'
+import { MEAL_CRUISE } from '@/lib/pricing/meal-cruise'
 
 export const REQUEST_KINDS = [
   'airport_pickup', 'airport_dropoff', 'pickup', 'dropoff', 'transport', 'stop', 'activity', 'guide', 'no_guide',
@@ -59,8 +60,11 @@ export function cleanRequestItems(raw: unknown): RequestItem[] {
     const label = clip(o.label, 200)
     if (!label) return []
     const day = Number(o.day)
+    const kind: RequestKind = (REQUEST_KINDS as readonly unknown[]).includes(o.kind) ? (o.kind as RequestKind) : 'other'
     return [{
-      kind: (REQUEST_KINDS as readonly unknown[]).includes(o.kind) ? (o.kind as RequestKind) : 'other',
+      // A dinner or sunset cruise is a meal: as a "cruise" it waited for a
+      // ship that was never coming (lib/pricing/meal-cruise).
+      kind: kind === 'cruise' && MEAL_CRUISE.test(`${label} ${clip(o.quote, 300)}`) ? 'meal' : kind,
       label,
       quote: clip(o.quote, 300) || null,
       day: Number.isInteger(day) && day > 0 ? day : null,

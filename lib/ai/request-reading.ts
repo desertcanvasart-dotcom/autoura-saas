@@ -45,6 +45,7 @@ kind is one of: ${REQUEST_KINDS.join(', ')}.
 - activity: something that is sold in itself (balloon, felucca, show, diving).
 - guide: they want a guide (say the language). no_guide: they say they do not.
 - hotel, cruise, meal, train: those they ask the operator to arrange.
+  A dinner, lunch or sunset cruise ("Nile dinner cruise") is a meal, not a cruise: cruise is only nights on a ship.
 - flight: a flight the operator is to book. A flight they already have is "other".
 - vehicle: what the car must fit or have (luggage, car type, child seat).
 - exclusion: what they do not want, other than a guide.
