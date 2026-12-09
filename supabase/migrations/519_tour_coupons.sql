@@ -115,7 +115,7 @@ DROP TRIGGER IF EXISTS trg_booking_uses_coupon ON public.bookings;
 CREATE TRIGGER trg_booking_uses_coupon AFTER INSERT OR UPDATE OF status ON public.bookings
   FOR EACH ROW EXECUTE FUNCTION public.booking_uses_coupon();
 
-INSERT INTO schema_migrations (name) VALUES ('519_tour_coupons.sql') ON CONFLICT (name) DO NOTHING;
+INSERT INTO schema_migrations (name) VALUES ('519_tour_coupons') ON CONFLICT (name) DO NOTHING;
 
 COMMIT;
 
