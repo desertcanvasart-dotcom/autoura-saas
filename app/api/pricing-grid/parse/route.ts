@@ -16,6 +16,7 @@ import { airportAsked, READING_PROMPT, readingForPrompt, toReading } from '@/lib
 import { packageRules } from '@/lib/ai/package-prompt-rules'
 import { gridHotelRate } from '@/lib/rates/grid-hotel-rate'
 import { hotelsMentioned, namedHotelFor } from '@/lib/pricing/hotel-mentions'
+import { hotelGapNotes } from '@/lib/pricing/hotel-gaps'
 import { cruisePicksAgainstTier } from '@/lib/pricing/night-text'
 import { gridCruiseRate } from '@/lib/rates/grid-cruise-rate'
 import { isLayoverRoute, plainTransferFor, LAYOVER_TEXT } from '@/lib/rates/layover-route'
@@ -430,7 +431,9 @@ Return valid JSON only (no markdown, no backticks):
     "startDate": "YYYY-MM-DD or null",
     "passport": "eu or non_eu or null",
     "tourName": "string or null",
-    "nationality": "string or null"
+    "nationality": "string or null",
+    "hotelsNamed": [{ "name": "a hotel the customer names for their nights, as written", "nights": [1, 2] }],
+    "ownHotels": "true when the customer says they book or already have their own hotels, else false"
   },
   "days": [
     {
@@ -734,6 +737,28 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
     }
 
     if (!reading) notes.push('The request could not be listed item by item this time. Compare the quote with the original text before you send it.')
+
+    // 4e. NIGHTS WITHOUT A BED — a hotel the customer names that is not in
+    // Rates › Hotels, a customer with their own hotels on a package that
+    // sells them, a night left empty: said, never silent (lib/pricing/hotel-gaps).
+    {
+      const meta = (aiResult.metadata ?? {}) as { hotelsNamed?: unknown; ownHotels?: unknown }
+      const named = Array.isArray(meta.hotelsNamed)
+        ? (meta.hotelsNamed as Array<{ name?: unknown; nights?: unknown }>).flatMap(h =>
+            typeof h?.name === 'string' && h.name.trim()
+              ? [{ name: h.name.slice(0, 120), nights: Array.isArray(h.nights) ? h.nights.map(Number).filter(n => Number.isInteger(n)) : [] }]
+              : [])
+        : []
+      const bed = (d: { slots: ScrubbableSlot[] }) => ['accommodation', 'cruise'].some(id => (d.slots.find(s => s.slotId === id)?.selectedItems?.length ?? 0) > 0)
+      notes.push(...hotelGapNotes({
+        named,
+        ownHotels: meta.ownHotels === true || meta.ownHotels === 'true',
+        sellsHotels: pkg.includes.accommodation,
+        packageName: pkg.name,
+        catalog: (rates.accommodation as Array<{ property_name?: string | null; hotel_name?: string | null }>).map(r => hotelNameOf(r)),
+        days: (days as Array<{ dayNumber: number; slots: ScrubbableSlot[] }>).map(d => ({ dayNumber: d.dayNumber, hasBed: bed(d) })),
+      }))
+    }
 
     // 5. Auto-fill water on days that don't have it
     for (const day of days) {
