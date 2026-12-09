@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { whatsAppProviderStatus } from '@/lib/whatsapp'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
-import { sharedWhatsAppNumber, toWhatsAppE164 } from '@/lib/whatsapp-tenant'
+import { providerForNumber, sharedWhatsAppNumber, toWhatsAppE164 } from '@/lib/whatsapp-tenant'
 
 export async function GET() {
   try {
@@ -9,7 +9,16 @@ export async function GET() {
     if (auth.error !== null) {
       return NextResponse.json({ configured: false, error: auth.error }, { status: auth.status })
     }
-    const { provider, configured } = whatsAppProviderStatus()
+    // The number THIS company's customers see (migration 408): its own when
+    // the Autoura team has set one, else the shared platform number. Its
+    // connection (Twilio or Meta) is the one shown.
+    let ownNumber: string | null = null
+    if (auth.tenant_id) {
+      const { data } = await createAdminClient()
+        .from('tenants').select('whatsapp_number').eq('id', auth.tenant_id).maybeSingle()
+      ownNumber = toWhatsAppE164((data as { whatsapp_number?: string | null } | null)?.whatsapp_number)
+    }
+    const { provider, configured } = whatsAppProviderStatus(providerForNumber(ownNumber ?? sharedWhatsAppNumber()))
 
     let hasCredentials: boolean
     let hasNumber: boolean
@@ -32,17 +41,7 @@ export async function GET() {
       phoneNumber = whatsappFrom?.replace('whatsapp:', '') || ''
     }
 
-    // The number THIS company's customers see (migration 408): its own when
-    // the Autoura team has set one, else the shared platform number.
-    // Both providers: on Meta the company's own number is looked up there by
-    // the same field (lib/whatsapp-meta-numbers.ts).
-    let ownNumber: string | null = null
-    if (auth.tenant_id) {
-      const { data } = await createAdminClient()
-        .from('tenants').select('whatsapp_number').eq('id', auth.tenant_id).maybeSingle()
-      ownNumber = toWhatsAppE164((data as { whatsapp_number?: string | null } | null)?.whatsapp_number)
-    }
-    const sendingFrom = ownNumber ?? (provider === 'twilio' ? sharedWhatsAppNumber() : null) ?? phoneNumber
+    const sendingFrom = ownNumber ?? sharedWhatsAppNumber() ?? phoneNumber
 
     return NextResponse.json({
       configured,

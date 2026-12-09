@@ -96,7 +96,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const sent = await sendWhatsAppTemplate({
     to: to.startsWith('+') ? to : `+${to}`,
-    contentSid: template.contentSid,
+    template: { contentSid: template.contentSid, meta: template.meta },
     variables,
     text,
     tenantId: tenant_id,
@@ -117,7 +117,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       status: 'sent',
       sent_at: new Date().toISOString(),
       sent_by: auth.user!.id,
-      metadata: { template: 'follow_up', language: body.language, content_sid: template.contentSid },
+      metadata: { template: 'follow_up', language: body.language, content_sid: template.contentSid ?? null, meta_template: template.meta?.name ?? null },
     })
     .select()
     .single()
