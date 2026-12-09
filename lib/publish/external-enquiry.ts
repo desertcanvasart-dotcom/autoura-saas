@@ -48,6 +48,8 @@ export interface ExternalEnquiry {
   styleAnswer: string | null
   departure: string | null
   estimate: string | null
+  /** The website sale the visitor saw on the tour, in words (e.g. "Winter sale: 15% off, book by 31 January 2027"). */
+  sale: string | null
 }
 
 export type Validation =
@@ -117,6 +119,7 @@ export function validateExternalEnquiry(body: unknown): Validation {
       styleAnswer: style,
       departure: str(b.departure, 100),
       estimate: str(b.estimate, 60),
+      sale: str(b.sale, 300),
     },
   }
 }
@@ -173,6 +176,7 @@ export function enquiryNote(e: ExternalEnquiry): string {
     ['Journey', e.journey],
     ['Style', e.styleAnswer],
     ['Estimate shown', e.estimate],
+    ['Sale shown', e.sale],
     ['WhatsApp', e.whatsapp],
     ['Page', e.pageUrl],
     ['Came from', e.referrerDomain],
