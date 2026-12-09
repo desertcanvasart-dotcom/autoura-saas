@@ -36,6 +36,11 @@ export const SELF_AUTH_API_PREFIXES = [
   // The signed-in supplier's inbox (450): the supplier session cookie, checked
   // by hash, and only agencies that confirmed the account (approved claims).
   '/api/supplier-account/',
+  // Traveller sign-in and opening a trip (520): a code to the traveller's own
+  // email or number, then the traveller session cookie checked by hash, for
+  // one company only. Travellers have no app login.
+  '/api/traveller-auth/',
+  '/api/traveller/',
   // Traveller report endpoint on the share page: same shape — the unrevoked
   // share token in the path IS the auth. The route 404s anything else.
   '/api/share/',
@@ -325,6 +330,9 @@ export async function middleware(request: NextRequest) {
     // confirmation-gate cookie before any booking data renders
     // (app/portal/[token]/page.tsx).
     '/portal',
+    // A traveller's trips with one company (520): signs in by code and checks
+    // the traveller session cookie itself (app/my-trips/MyTrips.tsx).
+    '/my-trips',
   ]
   // Exact match or a true sub-path ('/contact/foo'), never a shared prefix
   // (a protected route must NOT match public '/contact' just because it

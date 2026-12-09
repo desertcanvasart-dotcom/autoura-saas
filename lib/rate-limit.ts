@@ -157,6 +157,25 @@ export const RATE_LIMITS = {
     limit: 30,         // code requests or tries from one address
     windowMs: 900000,  // per 15 minutes
   },
+  // Traveller sign-in (lib/traveller-rate-limits): the same walls as the
+  // supplier sign-in, counted before the address or number is looked up.
+  travellerCodeIdentity: {
+    limit: 3,          // code requests for one email or number, per company
+    windowMs: 900000,  // per 15 minutes
+  },
+  travellerVerifyIdentity: {
+    limit: 10,         // code tries for one email or number (two codes' worth)
+    windowMs: 900000,  // per 15 minutes
+  },
+  travellerSignInIp: {
+    limit: 30,         // code requests or tries from one address
+    windowMs: 900000,  // per 15 minutes
+  },
+  // A signed-in traveller opening trips, per address.
+  travellerOpen: {
+    limit: 60,
+    windowMs: 900000,
+  },
   // A supplier's taps on a reply link or their own page, per address.
   supplierLink: {
     limit: 30,         // taps
