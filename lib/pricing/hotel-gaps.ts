@@ -24,6 +24,8 @@ export interface HotelGapInput {
   ownHotels: boolean
   /** The chosen package sells hotels. */
   sellsHotels: boolean
+  /** The chosen package sells a cruise (Cruise Only: every night on board). */
+  sellsCruise?: boolean
   /** The package's name, for the notes. */
   packageName: string
   /** Rates › Hotels: every saved hotel's name. */
@@ -82,7 +84,7 @@ const dayList = (n: number[]) => (n.length === 1 ? `night ${n[0]}` : `nights ${n
 
 /** What to tell the operator about the trip's nights. */
 export function hotelGapNotes(input: HotelGapInput): string[] {
-  if (!input.sellsHotels) return []
+  if (!input.sellsHotels) return offShipNights(input)
   const notes: string[] = []
   if (input.ownHotels) {
     notes.push(`The customer seems to book their own hotels, but ${input.packageName} sells hotels. If they do, choose Tours only, and the nights are left to them.`)
@@ -100,4 +102,20 @@ export function hotelGapNotes(input: HotelGapInput): string[] {
   const empty = ordered.slice(0, -1).filter(d => !d.hasBed && !aboard.has(d.dayNumber) && !said.has(d.dayNumber)).map(d => d.dayNumber)
   if (empty.length > 0) notes.push(`No hotel is picked for ${dayList(empty)}. Pick one on ${empty.length === 1 ? 'that day' : 'those days'}, or choose a package without hotels.`)
   return notes
+}
+
+/**
+ * A cruise package without hotels (Cruise Only) prices every night on board.
+ * A night the trip spends ashore — Abu Simbel before boarding in Aswan — had
+ * no bed and no word (ITN-S-2026-1757, 2026-12-09). Said, with the package
+ * that prices it.
+ */
+function offShipNights(input: HotelGapInput): string[] {
+  if (!input.sellsCruise) return []
+  const ordered = [...input.days].sort((a, b) => a.dayNumber - b.dayNumber)
+  const aboard = aboardDays(ordered)
+  const ashore = ordered.slice(0, -1).filter(d => !d.hasBed && !aboard.has(d.dayNumber))
+  if (ashore.length === 0) return []
+  const where = ashore.map(d => `${d.dayNumber}${d.city ? ` (${d.city})` : ''}`).join(', ')
+  return [`${input.packageName} prices no hotels, but ${ashore.length === 1 ? 'night' : 'nights'} ${where} ${ashore.length === 1 ? 'is' : 'are'} not on the ship. Choose Cruise + Land to price the hotel there.`]
 }

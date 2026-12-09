@@ -230,3 +230,27 @@ describe('an attraction with no fee', () => {
     expect(toPick).toContain('Entrance fee: Baron Palace')
   })
 })
+
+describe('an overnight trip out and back over two days (ITN-S-2026-1757)', () => {
+  // As the rates have it: from Aswan, back to Aswan, the place in the name.
+  const r = {
+    ...rates,
+    route: [
+      ...vehicles('asw-abs-same', 'intercity_day_trip', 'Aswan', 'Aswan').map(o => ({ ...o, name: 'Hotel → Abu Simbel → Hotel (Same Day)' })),
+      ...vehicles('asw-abs-ovn', 'intercity_overnight', 'Aswan', 'Aswan').map(o => ({ ...o, name: 'Hotel → Abu Simbel → Hotel (Next Day Return)' })),
+    ],
+  } as unknown as AllRates
+  it('the day out takes the overnight car, once', () => {
+    const out = block({ code: 'ASW-ABS-OVN-1', day_type: 'transfer', city: 'Aswan', to_city: 'Abu Simbel', night: 'move', transport: 'road Aswan-Abu Simbel' })
+    const { day, toPick } = applyBlockToGridDay(emptyDay(), out, r, 2)
+    expect(ids(day, 'route')).toEqual(['asw-abs-ovn__sedan'])
+    expect(toPick).toEqual(['Hotel in Abu Simbel'])
+  })
+  it('the day back has no car of its own', () => {
+    const back = block({ code: 'ASW-ABS-OVN-2', day_type: 'transfer', city: 'Abu Simbel', to_city: 'Aswan', night: 'move', transport: 'road Abu Simbel-Aswan' })
+    const { day, filled, toPick } = applyBlockToGridDay(emptyDay(), back, r, 2)
+    expect(ids(day, 'route')).toEqual([])
+    expect(toPick.some(t => /Road transfer/.test(t))).toBe(false)
+    expect(filled.join(' ')).toMatch(/way back is in the Aswan → Abu Simbel overnight trip/)
+  })
+})
