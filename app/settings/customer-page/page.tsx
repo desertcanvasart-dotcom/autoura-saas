@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2, Save, Globe } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useTenant } from '@/app/contexts/TenantContext'
-import { myTripsUrl } from '@/lib/traveller-accounts'
+import { myTripsUrl } from '@/lib/traveller-links'
 import {
   resolveCustomerLook, lookCssVars, CUSTOMER_FONT_KEYS, CUSTOMER_FONTS,
   type CustomerLook, type CustomerPalette, type StoredLook, type CustomerFontKey,
