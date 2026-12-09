@@ -1,6 +1,6 @@
 # Traveller account: one sign-in for all of a traveller's trips
 
-2026-12-09 · Status: **PLAN ONLY.** Nothing is built. Decisions in §5 wait for the owner.
+2026-12-09 · Status: **PLAN ONLY.** Nothing is built. **All 8 decisions in §5 settled by the owner on 2026-12-09, as recommended.**
 
 ## 1. Why
 
@@ -52,7 +52,7 @@ Rules:
 - **Shared numbers and family emails:** a family often uses one email. Anyone holding it sees the trips under it, as with today's links. A traveller listed only as a passenger (not the lead) sees the trip but not its payments (decision 6).
 - **Staff can see** which travellers have an account and their last sign-in on the client page, and can **sign a traveller out** everywhere.
 
-## 5. Decisions for the owner
+## 5. Decisions (settled 2026-12-09, all as recommended)
 
 | # | Decision | Recommendation |
 |---|---|---|
