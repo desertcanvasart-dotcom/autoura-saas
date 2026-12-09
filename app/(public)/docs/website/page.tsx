@@ -18,7 +18,7 @@ export default function WebsiteDocPage() {
 
       <h1 className="text-3xl font-bold text-gray-900 mb-4">Your Website</h1>
       <p className="text-gray-600 mb-3">
-        Show your tours on the website you already have, or use a complete website built from them. The days, inclusions and prices come from Autoura, so you do not type them twice. Open it with <strong>Website</strong> in the sidebar (Products).
+        Show your tours on the website you already have, or use a complete website built from them. The days, inclusions and prices come from Autoura, so you do not type them twice. Open it with <strong>Settings › Publish</strong> (in the Company &amp; brand group).
       </p>
       <DocScreenshot src="/docs/website/overview.webp" alt="The Website page: the site, its address and the tour pages in each language" />
 
