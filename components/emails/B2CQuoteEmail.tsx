@@ -103,7 +103,9 @@ export default function B2CQuoteEmail({
             </Text>
             {viewQuoteUrl && (
               <Text style={text}>
-                Your trip, day by day, with its price and what is included, is on your own quote page.
+                {otherPrices.length > 0
+                  ? `The ${otherPrices.length + 1} versions of your trip, day by day, with their prices and what is included, are on one page. You can switch between them and accept one.`
+                  : 'Your trip, day by day, with its price and what is included, is on your own quote page.'}
                 {pdfAttached ? ' The full quote is also attached as a PDF.' : ''}
               </Text>
             )}

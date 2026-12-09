@@ -10,9 +10,11 @@ import s from '@/components/customer-page/customer-page.module.css'
  * booking and no payment are made here.
  */
 export default function QuoteActions({
-  token, canAccept, staff, firstName, askHref, pdfHref,
+  token, version, canAccept, staff, firstName, askHref, pdfHref,
 }: {
   token: string
+  /** Which of the trip's versions this is, with its price; null when it is the only one. */
+  version: string | null
   canAccept: boolean
   staff: boolean
   firstName: string | null
@@ -71,8 +73,9 @@ export default function QuoteActions({
             {open === 'accept' ? (
               <form onSubmit={e => { e.preventDefault(); void post('accept', { name, agree }) }}>
                 <h2 className={s.h3}>Accept this quote</h2>
+                {version && <p style={{ marginTop: 10, fontWeight: 600 }}>{version}</p>}
                 <p className={s.small} style={{ marginTop: 10 }}>
-                  We will confirm availability and send you the next steps. Nothing is charged now.
+                  We will confirm availability and send you the next steps. Nothing is charged now.{version ? ' The other versions will close.' : ''}
                 </p>
                 <label className={s.label} htmlFor="accept-name">Your name</label>
                 <input id="accept-name" className={s.input} value={name} onChange={e => setName(e.target.value)} maxLength={120} required autoComplete="name" />
@@ -89,6 +92,7 @@ export default function QuoteActions({
             ) : (
               <form onSubmit={e => { e.preventDefault(); void post('decline', { reason }) }}>
                 <h2 className={s.h3}>Not quite right?</h2>
+                {version && <p className={s.small} style={{ marginTop: 10 }}>This is your answer for “{version}” only. The other versions stay open.</p>}
                 <p className={s.small} style={{ marginTop: 10 }}>
                   Tell us what you would change — dates, budget, the places you visit — and we will come back with a new plan.
                 </p>

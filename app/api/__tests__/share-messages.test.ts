@@ -68,8 +68,8 @@ vi.mock('@/lib/supabase-server', () => ({
               return { eq: () => ({ eq: () => ({ gte: async () => ({ count: recentInboundCount }) }) }) }
             }
             return {
+              in: () => ({ order: () => ({ limit: async () => ({ data: messageRows }) }) }),
               eq: () => ({
-                order: () => ({ limit: async () => ({ data: messageRows }) }),
                 not: () => ({
                   order: () => ({
                     limit: () => ({ maybeSingle: async () => ({ data: prevConversationId ? { unified_conversation_id: prevConversationId } : null }) }),

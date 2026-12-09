@@ -32,7 +32,11 @@ function difference(v: Variant, group: QuoteGroup): string | null {
   return by === 0 ? 'same price' : `${by > 0 ? '+' : '−'}${formatMoney(Math.abs(by), v.currency)}`
 }
 
-export default function QuoteVariantsCard({ quoteId, group, languages, levels }: { quoteId: string; group: QuoteGroup; languages: string[]; levels: OfferedLevel[] }) {
+export default function QuoteVariantsCard({ quoteId, group, languages, levels, onPage }: {
+  quoteId: string; group: QuoteGroup; languages: string[]; levels: OfferedLevel[]
+  /** The quotes the customer can switch between on their page now. */
+  onPage: string[]
+}) {
   const [open, setOpen] = useState(false)
   const [ask, setAsk] = useState<VariantAsk>(NOTHING)
   const { main, variants } = group
@@ -63,7 +67,7 @@ export default function QuoteVariantsCard({ quoteId, group, languages, levels }:
                 <div className="flex items-baseline justify-between gap-3 text-xs text-gray-500">
                   <span>
                     {q.id === quoteId ? `${q.number} (this quote)` : <Link href={`/quotes/b2c/${q.id}`} className="text-primary-600 hover:underline">{q.number}</Link>}
-                    {' · '}<span className="capitalize">{q.status}</span>{!variant && ' · Main quote'}
+                    {' · '}<span className="capitalize">{q.status}</span>{!variant && ' · Main quote'}{onPage.length > 1 && onPage.includes(q.id) && ' · On their page'}
                   </span>
                   {by && <span className="shrink-0 tabular-nums">{by}</span>}
                 </div>
@@ -89,6 +93,9 @@ export default function QuoteVariantsCard({ quoteId, group, languages, levels }:
             )
           })}
         </ul>
+      )}
+      {!accepted && variants.length > 0 && (
+        <p className="mt-2 text-xs text-gray-600">The customer switches between the versions you have sent on one page.</p>
       )}
       {accepted && variants.length > 0 && <p className="mt-2 text-xs text-gray-600">{accepted.number} was accepted, so the others are closed.</p>}
       {group.canMake && variants.length > 0 && main.id !== quoteId && (
