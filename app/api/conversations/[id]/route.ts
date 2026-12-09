@@ -3,6 +3,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { markTeamNotificationsRead } from '@/lib/notifications'
+import { clampedIntParam, MAX_LIST_LIMIT } from '@/lib/http/list-params'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
 
 export async function GET(
@@ -15,7 +16,9 @@ export async function GET(
     const { searchParams } = new URL(request.url)
 
     const includeMessages = searchParams.get('include_messages') !== 'false'
-    const messagesLimit = parseInt(searchParams.get('messages_limit') || '100')
+    // Each channel's NEWEST messages (they were its oldest, so a long chat
+    // showed its beginning and missed the latest), in time order.
+    const messagesLimit = clampedIntParam(searchParams.get('messages_limit'), { fallback: 100, max: MAX_LIST_LIMIT })
 
     // Get conversation details
     const { data: conversation, error: convError } = await supabase
@@ -47,7 +50,7 @@ export async function GET(
           .from('whatsapp_messages')
           .select('*')
           .eq('conversation_id', conversation.whatsapp_conversation_id)
-          .order('sent_at', { ascending: true })
+          .order('sent_at', { ascending: false }) // the newest, put in time order below
           .limit(messagesLimit)
 
         if (!waError && waMessages) {
@@ -65,7 +68,7 @@ export async function GET(
         .from('email_messages')
         .select('*')
         .eq('unified_conversation_id', id)
-        .order('sent_at', { ascending: true })
+        .order('sent_at', { ascending: false }) // the newest, put in time order below
         .limit(messagesLimit)
 
       if (!emailError && emailMessages) {
@@ -82,7 +85,7 @@ export async function GET(
         .from('trip_messages')
         .select('*')
         .eq('unified_conversation_id', id)
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: false }) // the newest, put in time order below
         .limit(messagesLimit)
 
       if (!tripError && tripMessages) {
