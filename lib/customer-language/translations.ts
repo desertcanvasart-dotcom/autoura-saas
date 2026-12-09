@@ -80,14 +80,14 @@ Translate faithfully, in a warm and natural style for a traveller. Each translat
 
 Names of hotels, ships, restaurants and companies stay exactly as written. Places and monuments: use the name travellers know in the target language where one is established, otherwise keep the name as written. Short labels stay short.`
 
-function schemaFor(count: number): Record<string, unknown> {
-  return {
-    type: 'object', additionalProperties: false, required: ['items'],
-    properties: { items: { type: 'array', items: {
-      type: 'object', additionalProperties: false, required: ['n', 'text'],
-      properties: { n: { type: 'integer', minimum: 1, maximum: count }, text: { type: 'string' } },
-    } } },
-  }
+// No minimum/maximum on "n": structured output refuses number limits (the
+// whole request fails). draftBatch checks each number's range itself.
+const TRANSLATION_SCHEMA: Record<string, unknown> = {
+  type: 'object', additionalProperties: false, required: ['items'],
+  properties: { items: { type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['n', 'text'],
+    properties: { n: { type: 'integer' }, text: { type: 'string' } },
+  } } },
 }
 
 function promptFor(language: TranslatedLanguage, sources: readonly string[], avoid: readonly string[]): string {
@@ -104,7 +104,7 @@ export async function draftBatch(language: TranslatedLanguage, sources: readonly
   const result = new Map<number, { text: string; problem: string | null }>()
   const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [{ role: 'user', content: promptFor(language, sources, avoid) }]
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const reply = await callModel({ system: CUSTOMER_TRANSLATION_PROMPT, messages, schema: schemaFor(sources.length) })
+    const reply = await callModel({ system: CUSTOMER_TRANSLATION_PROMPT, messages, schema: TRANSLATION_SCHEMA })
     if (!reply.text) break
     let json: unknown
     try { json = JSON.parse(reply.text) } catch { break }
