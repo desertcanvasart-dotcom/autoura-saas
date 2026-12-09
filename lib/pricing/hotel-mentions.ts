@@ -47,6 +47,9 @@ const TOWNS = new Set([
   'gouna', 'makadi', 'safaga', 'marsa', 'alam', 'nuweiba', 'taba', 'edfu', 'esna', 'egypt', 'el',
 ])
 
+/** A town's name: says where a hotel is, not which one. */
+export const isTownWord = (word: string): boolean => TOWNS.has(word)
+
 /** The words that identify this property, or '' when nothing distinctive is left. */
 export function distinctiveHotelName(name: string): string {
   const words = normaliseText(name).trim().split(' ').filter(Boolean)

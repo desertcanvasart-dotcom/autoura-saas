@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { distinctiveHotelName, hotelsMentioned, namedHotelFor } from '@/lib/pricing/hotel-mentions'
 import { SLOT_DEFINITIONS } from '@/app/pricing-grid/types'
+import { nightTextMismatches } from '@/lib/pricing/night-text'
 
 // ITN-S-2026-4295 (2026-12-09): "Mövenpick Aswan Resort" was matched by the
 // word "Aswan", so a Cairo–Aswan–Luxor request "named" it and every Cairo
@@ -46,5 +47,22 @@ describe('activities on a cruise day', () => {
 
   it('the row is called Activities', () => {
     expect(SLOT_DEFINITIONS.find(d => d.slotId === 'experiences')?.label).toBe('Activities')
+  })
+})
+
+describe('the day-text check: a chain + town hotel is not named by the town alone', () => {
+  const catalog = [
+    { id: 'm', name: 'Mövenpick Aswan Resort', kind: 'hotel' as const },
+    { id: 'b', name: 'Barcelo Cairo Pyramids', kind: 'hotel' as const },
+    { id: 's', name: 'MISS EGYPT', kind: 'ship' as const },
+  ]
+  const day2 = { dayNumber: 2, title: 'Giza', description: '', slots: [{ slotId: 'accommodation', selectedItems: [{ rateId: 'b' }] }] }
+  it('"met in Aswan" on the boarding day is not the Mövenpick', () => {
+    const day3 = { dayNumber: 3, title: 'Aswan sightseeing & cruise embarkation', description: "You're met in Aswan for the sightseeing. You board the ship for lunch.", slots: [{ slotId: 'cruise', selectedItems: [{ rateId: 's' }] }] }
+    expect(nightTextMismatches([day2, day3], catalog)).toEqual([])
+  })
+  it('"Mövenpick Resort Aswan" written out is still found', () => {
+    const day3 = { dayNumber: 3, title: 'Aswan', description: 'Check in at the Mövenpick Resort Aswan.', slots: [{ slotId: 'accommodation', selectedItems: [{ rateId: 'b' }] }] }
+    expect(nightTextMismatches([day3], catalog).map(m => m.named)).toEqual(['Mövenpick Aswan Resort'])
   })
 })
