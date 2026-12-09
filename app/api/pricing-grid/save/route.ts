@@ -17,6 +17,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { defaultCostMode } from '@/lib/itineraries/default-cost-mode'
 import { packageTypeOf } from '@/lib/package-types'
 import { savedChecklist } from '@/lib/requests/checklist'
+import { gridDaySights } from '@/lib/itineraries/grid-day-sights'
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
 import { applySale, ownTour, tripCoupon } from '@/lib/promotions/server'
 import { saleFields, withoutSale, type QuoteSale } from '@/lib/promotions/sale'
@@ -488,6 +489,13 @@ export async function POST(request: NextRequest) {
         overnight_city: gridOvernightCity(config.packageType, overnightByDay.get(day.dayNumber)),
         // Hotel, lunch and dinner as the day sold them (grid-day-flags.ts) —
         // never the columns' defaults ("Hotel included" on a day trip).
+        // Its sights: the sites it pays entry to, then the stops asked for
+        // that day (grid-day-sights.ts). Never stored before.
+        attractions: gridDaySights(
+          day.dayNumber,
+          (day.slots?.find((x: { slotId?: string }) => x.slotId === 'entrance_fees')?.selectedItems ?? []).map((i: { name?: unknown }) => String(i.name ?? '')),
+          Array.isArray(body.requestChecklist) ? savedChecklist(body.requestChecklist) : [],
+        ),
         ...gridDayFlags(slotId => {
           const slot = day.slots?.find((x: { slotId?: string }) => x.slotId === slotId)
           return slot ? slotSoldItems(slot, pax, withGuide).map(i => String(i.name ?? '')) : []

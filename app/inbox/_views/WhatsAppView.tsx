@@ -13,6 +13,7 @@ import {
 import CopilotSuggestPanel from '@/components/CopilotSuggestPanel'
 import { showToast } from '@/app/contexts/ToastContext'
 import MessageMedia, { hasMedia, mediaLabel } from '@/components/whatsapp/MessageMedia'
+import { isPhotoMessage, photoLine, photoRead } from '@/lib/whatsapp/photo-text'
 import VoiceRecorder from '@/components/whatsapp/VoiceRecorder'
 import { SENDABLE_ACCEPT, checkSendable } from '@/lib/whatsapp/attachments'
 import { messageWords } from '@/lib/whatsapp/transcript'
@@ -972,9 +973,32 @@ export default function WhatsAppInboxPage() {
   }
 
   // Parse conversation
-  const parseConversation = () => {
-    if (!selectedConversation || messages.length === 0) return
-    const conversationText = messages.map(m => `${m.direction === 'inbound' ? 'Client' : 'Agent'}: ${messageWords(m) || (hasMedia(m) ? `[${mediaLabel(m.media_type)}]` : '')}`).join('\n')
+  const [readingPhotos, setReadingPhotos] = useState(false)
+  const parseConversation = async () => {
+    if (!selectedConversation || messages.length === 0 || readingPhotos) return
+    // The customer's photos are read first (lib/whatsapp/read-photo.ts): a
+    // plan sent as screenshots used to reach the parse as "[Photo]".
+    let read: Record<string, string> = {}
+    if (messages.some(m => m.direction === 'inbound' && isPhotoMessage(m) && !photoRead(m.metadata))) {
+      setReadingPhotos(true)
+      try {
+        const res = await fetch(`/api/whatsapp/conversations/${selectedConversation.id}/read-photos`, { method: 'POST' })
+        const json = await res.json().catch(() => null)
+        if (json?.success) read = json.read ?? {}
+      } catch (err) {
+        console.error('Reading the photos failed:', err)
+      } finally {
+        setReadingPhotos(false)
+      }
+    }
+    const said = (m: Message) => {
+      const words = messageWords(m)
+      if (words) return words
+      if (!hasMedia(m)) return ''
+      if (m.id in read) return read[m.id] ? `[${mediaLabel(m.media_type)}: ${read[m.id].replace(/\s+/g, ' ').trim()}]` : `[${mediaLabel(m.media_type)}]`
+      return isPhotoMessage(m) ? photoLine(m.metadata, mediaLabel(m.media_type)) : `[${mediaLabel(m.media_type)}]`
+    }
+    const conversationText = messages.map(m => `${m.direction === 'inbound' ? 'Client' : 'Agent'}: ${said(m)}`).join('\n')
     // The pricing grid is the pricing engine: it parses the conversation into
     // days, prices them, and saves onto the CRM client. The text goes by
     // sessionStorage, not the URL (lib/grid-handoff.ts).
@@ -1195,8 +1219,8 @@ export default function WhatsAppInboxPage() {
                     </button>
                   )}
                   <button onClick={(e) => { e.stopPropagation(); setConversationToDelete(selectedConversation) }} className="p-2 text-red-500 hover:bg-red-50 rounded-lg" title="Delete"><Trash2 className="w-4 h-4" /></button>
-                  <button onClick={parseConversation} disabled={messages.length === 0} className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50">
-                    <Sparkles className="w-4 h-4" />Parse
+                  <button onClick={() => { void parseConversation() }} disabled={messages.length === 0 || readingPhotos} className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50">
+                    {readingPhotos ? <><Loader2 className="w-4 h-4 animate-spin" />Reading photos…</> : <><Sparkles className="w-4 h-4" />Parse</>}
                   </button>
                   {selectedConversation.client_id ? (
                     <Link href={`/clients/${selectedConversation.client_id}`} className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium border border-gray-200 rounded-lg hover:bg-gray-50"><User className="w-4 h-4" />Client</Link>
