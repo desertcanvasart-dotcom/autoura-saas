@@ -26,7 +26,7 @@ export default function B2CPricingPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">How the Price Is Built</h2>
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
           <li><strong>Group services</strong> &mdash; transport, guide, tipping, boat rides and other group costs &mdash; are shared among the travellers</li>
-          <li><strong>Per-person services</strong> &mdash; accommodation, entrance fees, flights, experiences, meals, water, cruise &mdash; are counted for each traveller</li>
+          <li><strong>Per-person services</strong> &mdash; accommodation, entrance fees, flights, activities, meals, water, cruise &mdash; are counted for each traveller</li>
           <li>Airport services, hotel services and activities follow their rate&apos;s own basis: per group, per person, or per unit (for example per car)</li>
           <li>Your <strong>Markup %</strong> is added to the cost per person: Sell/PP = Cost/PP &times; (1 + markup)</li>
         </ol>

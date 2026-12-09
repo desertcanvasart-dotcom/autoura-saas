@@ -179,7 +179,7 @@ export const SLOT_DEFINITIONS: SlotDefinition[] = [
   { slotId: 'accommodation',    label: 'Accommodation',    bucket: 'per_person', selectionMode: 'single', icon: '🛏️', rateTable: 'accommodation_rates' },
   { slotId: 'entrance_fees',    label: 'Entrance Fees',    bucket: 'per_person', selectionMode: 'multi',  icon: '🎫', rateTable: 'entrance_fees' },
   { slotId: 'flights',          label: 'Flights',          bucket: 'per_person', selectionMode: 'multi',  icon: '🛩️', rateTable: null },
-  { slotId: 'experiences',      label: 'Experiences',      bucket: 'per_person', selectionMode: 'multi',  icon: '🎈', rateTable: 'activity_rates' },
+  { slotId: 'experiences',      label: 'Activities',       bucket: 'per_person', selectionMode: 'multi',  icon: '🎈', rateTable: 'activity_rates' },
   { slotId: 'meals',            label: 'Meals',            bucket: 'per_person', selectionMode: 'multi',  icon: '🍽️', rateTable: 'meal_rates' },
   { slotId: 'water',            label: 'Water',            bucket: 'per_person', selectionMode: 'single', icon: '💧', rateTable: null },
   { slotId: 'cruise',           label: 'Cruise',           bucket: 'per_person', selectionMode: 'single', icon: '🚢', rateTable: 'cruise_rates' },

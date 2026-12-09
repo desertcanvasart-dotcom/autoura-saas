@@ -81,7 +81,7 @@ export default function ItineraryCreationPage() {
         <p className="text-gray-600 mb-3">Each day has fifteen services:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>For the group</strong> &mdash; Transport, Guide, Airport services, Hotel services, Tipping, Boat rides, Other (Group)</li>
-          <li><strong>Per person</strong> &mdash; Accommodation, Entrance fees, Flights, Experiences, Meals, Water, Nile cruise, Other (PP)</li>
+          <li><strong>Per person</strong> &mdash; Accommodation, Entrance fees, Flights, Activities, Meals, Water, Nile cruise, Other (PP)</li>
         </ul>
         <p className="text-gray-600 mt-3 mb-3">
           Empty services are hidden: <strong>Add service</strong> brings one in, <strong>Show all services</strong> shows them all. Pick a rate from the list (filtered to the day&apos;s city), or remove it; <strong>Other (Group)</strong> and <strong>Other (PP)</strong> take a typed amount. Picking a hotel adds its meals by its board basis. On a day in two cities, <strong>Add a second guide</strong> gives each city its own guide.

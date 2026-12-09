@@ -312,7 +312,7 @@ export function namesList(rates: AllRates | null): string {
   if (!rates) return ''
   const words: Array<[string, string]> = [
     ['Transport', 'route'], ['Hotel', 'accommodation'], ['Guide', 'guide'],
-    ['Entrances', 'entrance_fees'], ['Meals', 'meals'], ['Experiences', 'experiences'],
+    ['Entrances', 'entrance_fees'], ['Meals', 'meals'], ['Activities', 'experiences'],
     ['Boat Rides', 'boat_rides'], ['Airport Services', 'airport_services'],
     ['Hotel Services', 'hotel_services'], ['Tipping', 'tipping'], ['Flights', 'flights'], ['Cruise', 'cruise'],
   ]
