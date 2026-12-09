@@ -70,8 +70,8 @@ describe('the main sidebar', () => {
   })
 
   it('the rate sheets open inside the Settings area; Extras, a product, does not', () => {
-    for (const p of ['/settings', '/settings/team', '/rates', '/rates/check', '/rates/hotels/read-sheet']) expect(inSettingsArea(p), p).toBe(true)
-    for (const p of ['/rates/extras', '/suppliers', '/dashboard', '/ratesheet']) expect(inSettingsArea(p), p).toBe(false)
+    for (const p of ['/settings', '/settings/team', '/rates', '/rates/check', '/rates/hotels/read-sheet', '/publish', '/publish/look', '/publish/pages/x']) expect(inSettingsArea(p), p).toBe(true)
+    for (const p of ['/rates/extras', '/suppliers', '/dashboard', '/ratesheet', '/publishing']) expect(inSettingsArea(p), p).toBe(false)
     const items = SETTINGS_NAV.flatMap(settingsItems)
     expect(activeHref(items, '/rates/check')).toBe('/rates/check')
     expect(activeHref(items, '/rates/hotels/read-sheet')).toBe('/rates/hotels')
@@ -238,5 +238,17 @@ describe('the Rates menu', () => {
   it('its summary is for managers and admins, like the sheets', () => {
     const src = readFileSync(path.join(process.cwd(), 'app/api/rates/summary/route.ts'), 'utf8')
     expect(src).toContain("roleDenied(auth.role, 'manage')")
+  })
+})
+
+describe('Publish lives in Settings (operator, 2026-12-09)', () => {
+  it('is not in the main sidebar, and is in Settings › Company & brand for every role that had Website', async () => {
+    const { MAIN_NAV, SETTINGS_NAV } = await import('@/lib/nav/config')
+    const main = (MAIN_NAV as unknown as Array<{ items: Array<{ href: string; label: string }> }>).flatMap(s => s.items)
+    expect(main.some(i => i.href === '/publish' || i.label === 'Website')).toBe(false)
+    const company = SETTINGS_NAV.find(g => g.key === 'company')!
+    const item = company.items.find(i => i.href === '/publish')!
+    expect(item.label).toBe('Publish')
+    expect(item.roles).toEqual(expect.arrayContaining(['admin', 'manager', 'member']))
   })
 })
