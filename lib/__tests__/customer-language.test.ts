@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToBuffer } from '@react-pdf/renderer'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
+import { CUSTOMER_LANGUAGES, languageFromPreferred } from '@/lib/customer-language/languages'
+import { checkCustomerTranslation } from '@/lib/customer-language/check'
+import { PDF_WORDS, fill } from '@/lib/customer-language/words'
+import { pdfSources, pdfText } from '@/lib/customer-language/pdf-text'
+import { sourceHash } from '@/lib/customer-language/source-hash'
+import { draftBatch, translatorFrom, type TranslationItem } from '@/lib/customer-language/translations'
+import { b2cPdfLanguage } from '@/lib/customer-language/quote-pdf'
+import type { ModelCall } from '@/lib/publish/engine/engine'
+
+// docs/plans/CUSTOMER-LANGUAGE.md, stage A.
+
+describe('the client\'s saved language', () => {
+  it.each([['Spanish', 'es'], ['español', 'es'], ['ja', 'ja'], ['German', 'de'], ['Arabic', 'en'], ['', 'en'], [null, 'en']])('%s → %s', (v, code) => {
+    expect(languageFromPreferred(v as string | null)).toBe(code)
+  })
+})
+
+describe('the fixed wording', () => {
+  it('every language has every label, with the same blanks', () => {
+    const keys = Object.keys(PDF_WORDS.en).sort()
+    const blanks = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join()
+    for (const code of CUSTOMER_LANGUAGES) {
+      expect(Object.keys(PDF_WORDS[code]).sort()).toEqual(keys)
+      for (const k of keys) {
+        const key = k as keyof typeof PDF_WORDS.en
+        expect(PDF_WORDS[code][key].trim(), `${code}.${k}`).not.toBe('')
+        expect(blanks(PDF_WORDS[code][key]), `${code}.${k}`).toBe(blanks(PDF_WORDS.en[key]))
+      }
+    }
+  })
+  it('fills the blanks', () => {
+    expect(fill(PDF_WORDS.ja.days, { n: 8 })).toBe('8日間')
+    expect(fill(PDF_WORDS.de.page, { n: 1, total: 3 })).toBe('Seite 1 von 3')
+  })
+})
+
+describe('a translation keeps the facts', () => {
+  it('passes a faithful one in each language', () => {
+    expect(checkCustomerTranslation(`Book by 15 January 2027 for $1,250.`, `Reserve antes del 15 de enero de 2027 por 1.250 $.`, 'es')).toEqual([])
+    expect(checkCustomerTranslation(`Book by 15 January 2027 for $1,250.`, `Réservez avant le 15 janvier 2027 pour 1\u202f250 $.`, 'fr')).toEqual([])
+    expect(checkCustomerTranslation('From 9.30 to 1,250 m', 'De 9:30 à 1 250 m', 'fr')).toEqual([])
+    expect(checkCustomerTranslation('Day 2, 3 hours', 'Jour 2, 4 heures', 'fr').map(p => p.rule)).toEqual(['numbers'])
+    expect(checkCustomerTranslation('Valid until 15 January 2027', '有効期限：2027年1月15日', 'ja')).toEqual([])
+    expect(checkCustomerTranslation('Every Monday and Friday', 'Jeden Montag und Freitag', 'de')).toEqual([])
+    expect(checkCustomerTranslation('Every Monday and Friday', '毎週月曜日と金曜日', 'ja')).toEqual([])
+    // "may" and "Sun" are words, not dates.
+    expect(checkCustomerTranslation('The price may change. Sun on the deck.', 'El precio puede cambiar. Sol en la cubierta.', 'es')).toEqual([])
+    expect(checkCustomerTranslation('From 2 Jan', 'Desde el 2 de enero', 'es')).toEqual([])
+  })
+  it('refuses a changed number, price or date', () => {
+    expect(checkCustomerTranslation('3 nights in Luxor', '4 notti a Luxor', 'it').map(p => p.rule)).toEqual(['numbers'])
+    expect(checkCustomerTranslation('Total $900', 'Total £900', 'es').map(p => p.rule)).toEqual(['currency'])
+    expect(checkCustomerTranslation('Every Monday', 'Cada lunes y martes', 'es').map(p => p.rule)).toEqual(['dates'])
+    expect(checkCustomerTranslation('Sailing in March', '4月に出航', 'ja').map(p => p.rule)).toEqual(['dates'])
+    expect(checkCustomerTranslation('Sailing in March', '3月に出航', 'ja')).toEqual([])
+    expect(checkCustomerTranslation('Open on Monday', 'Ouvert le mardi', 'fr').map(p => p.rule)).toEqual(['dates'])
+  })
+})
+
+const quote = {
+  quote_number: 'Q-1', tier: 'standard', currency: 'EUR', num_travelers: 2, selling_price: 3000, price_per_person: 1500,
+  total_cost: 2400, margin_percent: 25, cost_breakdown: { accommodation: 900, guide: 0 }, created_at: '2026-10-09', valid_until: '2026-11-09',
+  client_notes: 'We hold the rooms for 7 days.',
+  clients: { full_name: 'Ana', email: null, phone: null, nationality: null },
+  itineraries: { itinerary_code: 'IT-1', trip_name: 'Classic Egypt', start_date: '2026-11-01', end_date: '2026-11-04', total_days: 4 },
+}
+const story = { opening: ['Welcome to Egypt.'], days: [{ dayNumber: 1, date: '2026-11-01', title: 'Arrival in Cairo', paragraphs: ['We meet you at the airport.'] }] }
+
+describe('what the PDF prints is what the sender approves', () => {
+  it('lists each sentence once, in reading order', () => {
+    expect(pdfSources(pdfText(quote as never, story as never))).toEqual([
+      'Classic Egypt', 'Standard', 'Welcome to Egypt.', 'Arrival in Cairo', 'We meet you at the airport.', 'Accommodation', 'We hold the rooms for 7 days.',
+    ])
+  })
+})
+
+const approved = (pairs: Array<[string, string]>): TranslationItem[] => pairs.map(([source, text]) => ({ source, text, status: 'approved', problem: null }))
+
+describe('the translator', () => {
+  it('shows only approved text, keyed by the sentence', () => {
+    const tx = translatorFrom([...approved([['Classic  Egypt ', 'Egipto clásico']]), { source: 'Standard', text: 'Estándar', status: 'draft', problem: null }])
+    expect(tx('Classic Egypt')).toBe('Egipto clásico')
+    expect(tx('Standard')).toBe('Standard')
+    expect(sourceHash('Classic  Egypt ')).toBe(sourceHash('Classic Egypt'))
+    expect(sourceHash('Classic Egypt!')).not.toBe(sourceHash('Classic Egypt'))
+  })
+
+  it('asks again for what fails the check, and keeps what passed', async () => {
+    const replies = [
+      { items: [{ n: 1, text: '4 noches en Luxor' }, { n: 2, text: 'Hola' }] },
+      { items: [{ n: 1, text: '3 noches en Luxor' }, { n: 2, text: '5 noches' }] },
+    ]
+    let calls = 0
+    const model: ModelCall = async () => ({ text: JSON.stringify(replies[calls++]), stopReason: 'end_turn', model: 'm' })
+    const out = await draftBatch('es', ['3 nights in Luxor', 'Hello'], model)
+    expect(calls).toBe(2)
+    expect(out).toEqual([
+      { source: '3 nights in Luxor', text: '3 noches en Luxor', problem: null },
+      { source: 'Hello', text: 'Hola', problem: null },
+    ])
+  })
+
+  it('a sentence that never passes is kept as failed, not dropped', async () => {
+    const model: ModelCall = async () => ({ text: JSON.stringify({ items: [{ n: 1, text: '4 noches' }] }), stopReason: 'end_turn', model: 'm' })
+    const [r] = await draftBatch('es', ['3 nights'], model)
+    expect(r.text).toBe('4 noches')
+    expect(r.problem).toMatch(/numbers/)
+  })
+})
+
+/** A db whose customer_translations read returns these rows. */
+function db(rows: Array<{ source: string; text: string; status: string }>) {
+  const data = rows.map(r => ({ source_hash: sourceHash(r.source), text: r.text, status: r.status, problem: null }))
+  const q: Record<string, unknown> = {}
+  for (const m of ['select', 'eq']) q[m] = () => q
+  q.in = async () => ({ data, error: null })
+  return { from: () => q } as never
+}
+
+describe('which language the PDF prints in', () => {
+  const es = { ...quote, customer_language: 'es' }
+  const all: Array<[string, string]> = [
+    ['Classic Egypt', 'Egipto clásico'], ['Standard', 'Estándar'], ['Welcome to Egypt.', 'Bienvenidos a Egipto.'],
+    ['Arrival in Cairo', 'Llegada a El Cairo'], ['We meet you at the airport.', 'Le recibimos en el aeropuerto.'],
+    ['Accommodation', 'Alojamiento'], ['We hold the rooms for 7 days.', 'Reservamos las habitaciones durante 7 días.'],
+  ]
+  it('English when the quote is in English', async () => {
+    expect((await b2cPdfLanguage(db([]), 't', quote, story as never)).language).toBe('en')
+  })
+  it('English while one sentence is not approved', async () => {
+    const rows = all.map(([source, text], i) => ({ source, text, status: i === 3 ? 'draft' : 'approved' }))
+    expect((await b2cPdfLanguage(db(rows), 't', es, story as never)).language).toBe('en')
+  })
+  it('the language once all are approved', async () => {
+    const r = await b2cPdfLanguage(db(all.map(([source, text]) => ({ source, text, status: 'approved' }))), 't', es, story as never)
+    expect(r.language).toBe('es')
+    expect(r.tx('Arrival in Cairo')).toBe('Llegada a El Cairo')
+  })
+
+  const text = async (props: Record<string, unknown>) => {
+    const pdf = await renderToBuffer(createElement(B2CQuotePDF, { quote, company: { name: 'Atlas' }, story, ...props } as never) as never)
+    const dir = mkdtempSync(join(tmpdir(), 'pdf-lang-'))
+    writeFileSync(join(dir, 'q.pdf'), pdf)
+    try { return execFileSync('pdftotext', [join(dir, 'q.pdf'), '-'], { encoding: 'utf8' }) } catch { return null }
+  }
+  it('prints the labels, dates and approved text in the language', async () => {
+    const tx = translatorFrom(approved(all))
+    const es1 = await text({ language: 'es', tx })
+    const ja = await text({ language: 'ja' })
+    if (es1 === null || ja === null) return // no pdftotext here: rendering did not throw
+    expect(es1).toContain('Emitido el 9 de octubre de 2026')
+    expect(es1).toContain('Egipto clásico')
+    expect(es1).toContain('Llegada a El Cairo')
+    expect(es1).toContain('noviembre de 2026')
+    expect(es1).toContain('Precio total')
+    expect(es1).not.toContain('Total Price')
+    expect(ja).toContain('2026年11月1日')
+  })
+})

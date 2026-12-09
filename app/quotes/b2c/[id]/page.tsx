@@ -17,6 +17,7 @@ import ConvertToBookingButton from '@/components/quotes/ConvertToBookingButton'
 import { postQuoteSend } from '@/lib/quotes/send-quote-client'
 import { openItems, savedChecklist } from '@/lib/requests/checklist'
 import SendQuoteDialog from '@/components/quotes/SendQuoteDialog'
+import QuoteLanguageCard from '@/components/quotes/QuoteLanguageCard'
 import QuoteVariantsCard, { type OfferedLevel } from '@/components/quotes/QuoteVariantsCard'
 import QuoteSaleCard from '@/components/quotes/QuoteSaleCard'
 import { readQuoteSale } from '@/lib/promotions/sale'
@@ -642,6 +643,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           {/* Right Column - Quick Actions & Metadata */}
           <div className="space-y-6">
             {versions && <QuoteVariantsCard quoteId={quote.id} group={versions.group} languages={versions.languages} levels={versions.levels} onPage={versions.onPage} />}
+            <QuoteLanguageCard quoteId={quote.id} />
             <QuoteSaleCard quoteId={quote.id} refreshKey={quote.status} onChanged={() => { setLinkRefresh(n => n + 1); void fetchQuote() }} />
             <QuotePageLinkCard quoteId={quote.id} refreshKey={linkRefresh} onLink={setPageUrl} />
             {quote.itineraries?.id && <TripWritingCard quoteId={quote.id} />}

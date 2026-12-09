@@ -83,7 +83,7 @@ export function QuoteTopBar({ company }: { company: CompanyIdentity }) {
 }
 
 /** On every page (`fixed`), with page numbers when there is more than one. */
-export function QuoteFooter({ company }: { company: CompanyIdentity }) {
+export function QuoteFooter({ company, pageLabel = 'Page {n} of {total}' }: { company: CompanyIdentity; pageLabel?: string }) {
   const color = quoteBrandColor(company)
   const lines = letterheadFooterLines(company)
   return (
@@ -94,7 +94,7 @@ export function QuoteFooter({ company }: { company: CompanyIdentity }) {
       {company.footerText ? <Text style={styles.footerNote}>{company.footerText}</Text> : null}
       <Text
         style={styles.pageNo}
-        render={({ pageNumber, totalPages }) => (totalPages > 1 ? `Page ${pageNumber} of ${totalPages}` : '')}
+        render={({ pageNumber, totalPages }) => (totalPages > 1 ? pageLabel.replace('{n}', String(pageNumber)).replace('{total}', String(totalPages)) : '')}
       />
     </View>
   )

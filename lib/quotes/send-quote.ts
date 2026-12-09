@@ -36,7 +36,8 @@ import { loadQuoteGroup } from '@/lib/quotes/quote-variants'
 import { isOpenQuote, readVariantChoices, variantLabels, variantNotes } from '@/lib/quotes/variant-choices'
 import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
-import { loadPdfStory } from '@/lib/trip-page/pdf-story'
+import { b2cPdfProps } from '@/lib/customer-language/quote-pdf'
+import { languageGate } from '@/lib/customer-language/send-gate'
 import B2BQuotePDF from '@/components/pdf/B2BQuotePDF'
 import B2CQuoteEmail from '@/components/emails/B2CQuoteEmail'
 import B2BQuoteEmail from '@/components/emails/B2BQuoteEmail'
@@ -276,6 +277,8 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
 
   const gate = priceGates(quote, type, input.allowIncomplete)
   if (gate) return gate
+  const unready = type === 'b2c' ? await languageGate(db, tenantId, quote as Record<string, unknown>) : null
+  if (unready) return answer(409, { success: false, error: unready })
   const chosen = partsFor(input)
   if ('json' in chosen) return chosen
   const { parts } = chosen
@@ -305,7 +308,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
   if (includesPdf(parts)) {
     const identity = await loadDocumentIdentity(tenantId)
     const pdfDoc = type === 'b2c'
-      ? createElement(B2CQuotePDF, { quote, company: identity, story: await loadPdfStory(db, tenantId, quote as Record<string, unknown>) })
+      ? createElement(B2CQuotePDF, { quote, company: identity, ...(await b2cPdfProps(db, tenantId, quote as Record<string, unknown>)) })
       : createElement(B2BQuotePDF, { quote, company: identity })
     pdfBuffer = await renderToBuffer(pdfDoc as any) as Buffer
   }
@@ -416,6 +419,8 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
 
   const gate = priceGates(quote, type, input.allowIncomplete)
   if (gate) return gate
+  const unready = type === 'b2c' ? await languageGate(db, tenantId, quote as Record<string, unknown>) : null
+  if (unready) return answer(409, { success: false, error: unready })
   const chosen = partsFor(input)
   if ('json' in chosen) return chosen
   const { parts } = chosen

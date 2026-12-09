@@ -1574,6 +1574,7 @@ export interface Database {
       }
       b2c_quotes: {
         Row: {
+          customer_language: string
           sale: Json | null
           main_fingerprint: string | null
           variant_choices: Json | null
@@ -1615,6 +1616,7 @@ export interface Database {
           sent_parts: string | null
         }
         Insert: {
+          customer_language?: string
           sale?: Json | null
           main_fingerprint?: string | null
           variant_choices?: Json | null
@@ -1656,6 +1658,7 @@ export interface Database {
           sent_parts?: string | null
         }
         Update: {
+          customer_language?: string
           sale?: Json | null
           main_fingerprint?: string | null
           variant_choices?: Json | null
@@ -4286,6 +4289,59 @@ export interface Database {
         Relationships: [
           {
             foreignKeyName: "copilot_settings_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_translations: {
+        Row: {
+          id: string
+          tenant_id: string
+          language: string
+          source_hash: string
+          source: string
+          text: string
+          status: string
+          problem: string | null
+          approved_by: string | null
+          approved_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          language: string
+          source_hash: string
+          source: string
+          text: string
+          status?: string
+          problem?: string | null
+          approved_by?: string | null
+          approved_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          language?: string
+          source_hash?: string
+          source?: string
+          text?: string
+          status?: string
+          problem?: string | null
+          approved_by?: string | null
+          approved_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_translations_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
