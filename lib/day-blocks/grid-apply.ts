@@ -306,10 +306,20 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     // A move by road and a night there: the agency's "Intercity Drop-off".
     // ('intercity_transfer' is the name the rates used to carry — no row
     // has it now, so every road transfer was left for the operator.)
-    add(
-      route(rates, pax, o => ROAD_MOVE.has(String(o.service_type)) && sameCity(o.origin_city ?? o.city, block.city) && sameCity(o.destination_city, block.to_city)),
-      `Road transfer ${block.city} → ${block.to_city}`,
-    )
+    // Out and back over two days (Aswan → Abu Simbel, a night, back): the
+    // agency prices it once, as an "Intercity Overnight" from the starting
+    // city naming the place, on the day out; the day back has no car of its
+    // own (ITN-S-2026-1757, 2026-12-09).
+    const overnight = (from: string | null, to: string | null) => (o: RouteOption) =>
+      o.service_type === 'intercity_overnight' && sameCity(o.origin_city ?? o.city, from)
+      && (sameCity(o.destination_city, to) || names(o.name, to))
+    const oneWay = route(rates, pax, o => ROAD_MOVE.has(String(o.service_type)) && sameCity(o.origin_city ?? o.city, block.city) && sameCity(o.destination_city, block.to_city))
+    const out = oneWay ? null : route(rates, pax, overnight(block.city, block.to_city))
+    if (!oneWay && !out && route(rates, pax, overnight(block.to_city, block.city))) {
+      filled.push(`transport (the way back is in the ${block.to_city} → ${block.city} overnight trip)`)
+    } else {
+      add(oneWay ?? out, `Road transfer ${block.city} → ${block.to_city}`)
+    }
   } else if (block.day_type === 'arrival' || block.day_type === 'departure') {
     if (block.day_type === 'departure' || comps.airportArrival) add(airport(city), `Airport transfer in ${city || 'this city'}`)
   } else if (comps.hasSightseeing && block.day_type !== 'cruise') {

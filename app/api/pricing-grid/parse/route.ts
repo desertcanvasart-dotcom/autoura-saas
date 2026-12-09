@@ -20,6 +20,7 @@ import { hotelGapNotes } from '@/lib/pricing/hotel-gaps'
 import { cruisePicksAgainstTier } from '@/lib/pricing/night-text'
 import { gridCruiseRate } from '@/lib/rates/grid-cruise-rate'
 import { isLayoverRoute, plainTransferFor, LAYOVER_TEXT } from '@/lib/rates/layover-route'
+import { airportBeforeRoad, type RoadRow } from '@/lib/rates/road-from-airport'
 import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyText } from '@/lib/ai/anthropic-client'
 import { CLAUDE_MODEL } from '@/lib/ai/models'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
@@ -489,6 +490,8 @@ Common patterns (select ALL that apply for each day):
   * airport_transfer in destination city (airport→hotel or airport→sites)
   * day_tour in destination city (if sightseeing)
 - Intercity by road, sleeping in the new city: intercity_dropoff (replaces flight + airport transfers)
+- Landing at an airport and going straight on by road to sleep in another city (land in Aswan, drive to Abu Simbel): the road rate only — intercity_overnight or intercity_dropoff from the airport's city. The car meets the party at the airport: no airport_transfer that day, and no hotel in the airport's city.
+- The day back of an intercity_overnight takes no road rate of its own: the return is in the price picked on the day out. Its hotel is the one where they sleep that night.
 - Day trip to another city and back to the same hotel: intercity_day_trip (hotel's city → sightseeing city)
 
 Pick vehicle size based on pax count (${pax} travelers): sedan(1-2), minivan(3-7), van(8-12), minibus(13-20), bus(21-45).
@@ -662,6 +665,22 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
       }
     }
 
+    // 4b''. LANDING AND DRIVING ON — an airport transfer in a city the day
+    // also leaves by road, to sleep elsewhere, is a car for a hotel the party
+    // never goes to: the road car meets them at the airport (lib/rates/road-from-airport).
+    {
+      const rById = new Map((rates.transportation as unknown as RoadRow[]).map(r => [String(r.id), { ...r, id: String(r.id) }]))
+      for (const day of days as Array<{ dayNumber: number; slots: Array<{ slotId: string; selectedItems?: unknown[] }> }>) {
+        const slot = day.slots.find(sl => sl.slotId === 'route')
+        if (!slot?.selectedItems?.length) continue
+        const picked = slot.selectedItems.map(it => rById.get(String((it as { rateId?: string }).rateId))).filter((r): r is RoadRow => !!r)
+        const extra = new Set(airportBeforeRoad(picked))
+        if (extra.size === 0) continue
+        slot.selectedItems = slot.selectedItems.filter(it => !extra.has(String((it as { rateId?: string }).rateId)))
+        notes.push(`Day ${day.dayNumber}: the airport transfer was left off — the car on to the next city meets the party at the airport.`)
+      }
+    }
+
     // 4c. THE NAMED HOTEL — the text named a hotel ("4-Day Stay at Marriott
     // Mena House"): every night the AI gave another hotel in that city is that
     // hotel. Decided here from the names, not left to the model; and a named
@@ -754,6 +773,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
         named,
         ownHotels: meta.ownHotels === true || meta.ownHotels === 'true',
         sellsHotels: pkg.includes.accommodation,
+        sellsCruise: sellsCruise(pkg),
         packageName: pkg.name,
         catalog: (rates.accommodation as Array<{ property_name?: string | null; hotel_name?: string | null }>).map(r => hotelNameOf(r)),
         days: (days as Array<{ dayNumber: number; slots: ScrubbableSlot[]; city?: string; title?: string }>).map(d => ({
