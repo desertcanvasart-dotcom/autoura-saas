@@ -1,0 +1,31 @@
+.wrap { max-width: 760px; margin: 0 auto; padding: 48px 20px 72px; }
+.title { font-family: var(--cp-display, inherit); font-size: 32px; line-height: 1.2; color: var(--cp-ink); margin: 0 0 8px; }
+.intro { color: var(--cp-ink); opacity: 0.75; margin: 0 0 32px; }
+.group { margin-top: 36px; }
+.groupTitle { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cp-accent); margin: 0 0 12px; }
+.card {
+  display: block; padding: 18px 20px; margin-bottom: 12px; border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: var(--cp-radius); background: #fff; color: var(--cp-ink); text-decoration: none;
+}
+.card:hover { border-color: var(--cp-primary); }
+.cardTop { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.tripName { font-weight: 600; font-size: 17px; }
+.dates { opacity: 0.75; font-size: 14px; }
+.meta { margin-top: 6px; font-size: 14px; opacity: 0.8; }
+.due { margin-top: 6px; font-size: 14px; color: var(--cp-primary); font-weight: 600; }
+.empty { padding: 24px; border: 1px dashed rgba(0, 0, 0, 0.15); border-radius: var(--cp-radius); text-align: center; opacity: 0.8; }
+.form { display: grid; gap: 16px; max-width: 420px; }
+.field {
+  width: 100%; padding: 12px 14px; font-size: 16px; border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: var(--cp-radius); background: #fff; color: var(--cp-ink);
+}
+.codeField { text-align: center; letter-spacing: 0.5em; font-size: 24px; }
+.primary {
+  padding: 12px 18px; font-size: 16px; font-weight: 600; color: var(--cp-on-dark); background: var(--cp-primary);
+  border: 0; border-radius: var(--cp-radius); cursor: pointer;
+}
+.primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.link { background: none; border: 0; padding: 4px 0; color: var(--cp-primary); cursor: pointer; font-size: 14px; text-align: left; }
+.ok { padding: 12px 14px; border-radius: var(--cp-radius); background: #f0f7ee; color: #23502a; font-size: 14px; }
+.bad { padding: 12px 14px; border-radius: var(--cp-radius); background: #fdecec; color: #8a1f1f; font-size: 14px; }
+.who { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 14px; opacity: 0.85; }
