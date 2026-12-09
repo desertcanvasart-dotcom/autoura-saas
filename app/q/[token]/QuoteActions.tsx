@@ -3,6 +3,9 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import s from '@/components/customer-page/customer-page.module.css'
+import { actionWords, PAGE_WORDS_EN, type ActionWords } from '@/lib/customer-language/page-words'
+
+const ENGLISH = actionWords(PAGE_WORDS_EN)
 
 /**
  * Accept, ask a question, download the PDF, or say "not for me". Accepting
@@ -10,7 +13,7 @@ import s from '@/components/customer-page/customer-page.module.css'
  * booking and no payment are made here.
  */
 export default function QuoteActions({
-  token, version, canAccept, staff, firstName, askHref, pdfHref,
+  token, version, canAccept, staff, firstName, askHref, pdfHref, w = ENGLISH,
 }: {
   token: string
   /** Which of the trip's versions this is, with its price; null when it is the only one. */
@@ -20,6 +23,8 @@ export default function QuoteActions({
   firstName: string | null
   askHref: string | null
   pdfHref: string | null
+  /** The page's language (lib/customer-language/page-words). */
+  w?: ActionWords
 }) {
   const router = useRouter()
   const [open, setOpen] = useState<null | 'accept' | 'decline'>(null)
@@ -37,7 +42,7 @@ export default function QuoteActions({
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.')
+      if (!res.ok) throw new Error(data.error || w.somethingWrong)
       setOpen(null)
       router.refresh()
     } catch (e) {
@@ -51,13 +56,13 @@ export default function QuoteActions({
     <>
       <div className={s.priceActions}>
         {canAccept && (
-          <button type="button" className={s.button} onClick={() => setOpen('accept')}>Accept this quote</button>
+          <button type="button" className={s.button} onClick={() => setOpen('accept')}>{w.acceptQuote}</button>
         )}
-        {askHref && <a className={s.buttonGhost} href={askHref}>Ask a question</a>}
-        {pdfHref && <a className={s.linkArrow} href={pdfHref}>Download PDF</a>}
+        {askHref && <a className={s.buttonGhost} href={askHref}>{w.askQuestion}</a>}
+        {pdfHref && <a className={s.linkArrow} href={pdfHref}>{w.downloadPdf}</a>}
         {canAccept && (
           <button type="button" className={s.linkArrow} style={{ marginLeft: 'auto', opacity: 0.7 }} onClick={() => setOpen('decline')}>
-            Not for me
+            {w.notForMe}
           </button>
         )}
       </div>
@@ -72,36 +77,36 @@ export default function QuoteActions({
           <div className={s.dialog}>
             {open === 'accept' ? (
               <form onSubmit={e => { e.preventDefault(); void post('accept', { name, agree }) }}>
-                <h2 className={s.h3}>Accept this quote</h2>
+                <h2 className={s.h3}>{w.acceptQuote}</h2>
                 {version && <p style={{ marginTop: 10, fontWeight: 600 }}>{version}</p>}
                 <p className={s.small} style={{ marginTop: 10 }}>
-                  We will confirm availability and send you the next steps. Nothing is charged now.{version ? ' The other versions will close.' : ''}
+                  {w.acceptIntro}{version ? ` ${w.otherVersionsClose}` : ''}
                 </p>
-                <label className={s.label} htmlFor="accept-name">Your name</label>
+                <label className={s.label} htmlFor="accept-name">{w.yourName}</label>
                 <input id="accept-name" className={s.input} value={name} onChange={e => setName(e.target.value)} maxLength={120} required autoComplete="name" />
                 <label className={s.check}>
                   <input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} required />
-                  <span>I have read the quote and want to go ahead with this trip.</span>
+                  <span>{w.agree}</span>
                 </label>
                 {error && <p className={s.error}>{error}</p>}
                 <div className={s.priceActions}>
-                  <button type="submit" className={s.button} disabled={busy || !agree || !name.trim()}>{busy ? 'Sending…' : 'Confirm'}</button>
-                  <button type="button" className={s.buttonGhost} onClick={() => setOpen(null)} disabled={busy}>Cancel</button>
+                  <button type="submit" className={s.button} disabled={busy || !agree || !name.trim()}>{busy ? w.sending : w.confirm}</button>
+                  <button type="button" className={s.buttonGhost} onClick={() => setOpen(null)} disabled={busy}>{w.cancel}</button>
                 </div>
               </form>
             ) : (
               <form onSubmit={e => { e.preventDefault(); void post('decline', { reason }) }}>
-                <h2 className={s.h3}>Not quite right?</h2>
-                {version && <p className={s.small} style={{ marginTop: 10 }}>This is your answer for “{version}” only. The other versions stay open.</p>}
+                <h2 className={s.h3}>{w.notQuiteRight}</h2>
+                {version && <p className={s.small} style={{ marginTop: 10 }}>{w.declineVersion.replace('{version}', version)}</p>}
                 <p className={s.small} style={{ marginTop: 10 }}>
-                  Tell us what you would change — dates, budget, the places you visit — and we will come back with a new plan.
+                  {w.declineIntro}
                 </p>
-                <label className={s.label} htmlFor="decline-reason">What should we change? (optional)</label>
+                <label className={s.label} htmlFor="decline-reason">{w.whatChange}</label>
                 <textarea id="decline-reason" className={s.input} rows={4} value={reason} onChange={e => setReason(e.target.value)} maxLength={1000} />
                 {error && <p className={s.error}>{error}</p>}
                 <div className={s.priceActions}>
-                  <button type="submit" className={s.button} disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>
-                  <button type="button" className={s.buttonGhost} onClick={() => setOpen(null)} disabled={busy}>Cancel</button>
+                  <button type="submit" className={s.button} disabled={busy}>{busy ? w.sending : w.send}</button>
+                  <button type="button" className={s.buttonGhost} onClick={() => setOpen(null)} disabled={busy}>{w.cancel}</button>
                 </div>
               </form>
             )}

@@ -31,7 +31,7 @@ import {
 
 /** The quote columns the page reads — and the price fingerprint needs. */
 export const QUOTE_PAGE_COLUMNS =
-  'id, tenant_id, quote_number, num_travelers, tier, selling_price, price_per_person, child_prices, sale, currency, valid_until, client_notes, cost_breakdown, status, itinerary_id, variant_choices, clients ( full_name ), itineraries ( trip_name, start_date, end_date, total_days )'
+  'id, tenant_id, quote_number, customer_language, num_travelers, tier, selling_price, price_per_person, child_prices, sale, currency, valid_until, client_notes, cost_breakdown, status, itinerary_id, variant_choices, clients ( full_name ), itineraries ( trip_name, start_date, end_date, total_days )'
 
 export interface QuotePageData {
   link: QuoteLinkRow
@@ -68,6 +68,8 @@ export interface QuotePageData {
   sitePhotos: Record<number, DaySitePhoto[]>
   /** The route map; null for a trip that stays in one place. */
   map: QuoteMap | null
+  /** The language the customer reads the quote in (migration 522); 'en' unless set. */
+  customerLanguage: string
 }
 
 /** Sites only: this page does not name the hotels (#907), so it does not pin them. */
@@ -152,7 +154,11 @@ export async function loadQuoteRow(admin: SupabaseClient, link: QuoteLinkRow): P
 
 export async function loadQuotePage(admin: SupabaseClient, token: string, now = new Date()): Promise<QuotePageData | null> {
   const link = await loadQuoteLink(admin, token, now)
-  if (!link) return null
+  return link ? loadQuotePageFor(admin, link, now) : null
+}
+
+/** The page's data for a link — or, for the office's own screens, a quote with no link sent yet. */
+export async function loadQuotePageFor(admin: SupabaseClient, link: QuoteLinkRow, now = new Date()): Promise<QuotePageData | null> {
   const row = await loadQuoteRow(admin, link)
   if (!row) return null
 
@@ -228,6 +234,7 @@ export async function loadQuotePage(admin: SupabaseClient, token: string, now = 
     writing: ((writingResult.data as { approved?: unknown } | null)?.approved ?? null) as NarrativeBundle | null,
     deposit: quoteDeposit(tenantResult.data as { deposit_percent?: unknown; day_tour_deposit_percent?: unknown } | null, quote.totalPrice, itin?.package_type === 'day-trips'),
     map: quoteMap(dayRows, serviceRows, (citiesResult.data ?? []) as MapCity[], pins),
+    customerLanguage: typeof row.customer_language === 'string' ? row.customer_language : 'en',
     sitePhotos: Object.fromEntries(daySitePhotos(
       services,
       n => { const d = dayRows.find(r => Number(r.day_number) === n); return typeof d?.city === 'string' ? d.city : null },
