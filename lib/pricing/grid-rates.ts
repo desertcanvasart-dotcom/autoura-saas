@@ -124,7 +124,7 @@ export async function loadGridRates(
     normalizeRateRows(supabase, 'fixed_daily_costs', rawFixedCosts as Record<string, unknown>[], runCurrency, tenantId),
   ])
 
-  // Land packages (migration 462): offered in Experiences, priced per person.
+  // Land packages (migration 462): offered in Activities, priced per person.
   const landPackages = (await normalizeRateRows(
     supabase, 'land_packages',
     (await fetchEveryRow('land_packages', () => supabase.from('land_packages').select(LAND_PACKAGE_COLS).eq('is_active', true))) as Record<string, unknown>[],
