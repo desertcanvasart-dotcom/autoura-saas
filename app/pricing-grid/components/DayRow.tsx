@@ -19,6 +19,8 @@ import { guideCitiesOfDay } from '../lib/two-guides'
 import { longDriveMessage, type DayDrive } from '@/lib/maps/day-drives'
 import { formatDriveTime } from '@/lib/maps/road-times'
 import { docksideCruiseStop } from '@/lib/pricing/cruise-stops'
+import { titleSaysAboard } from '@/lib/pricing/meal-cruise'
+import { isAboard } from '../lib/cruise-day-car'
 
 /** The transport a day aboard can take in its port city: the sightseeing kinds. */
 const ON_BOARD_TRANSPORT = new Set(['day_tour', 'half_day', 'long_day_tour', 'sound_light', 'outside_dinner', 'transfer_within_city'])
@@ -139,7 +141,9 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
   const getFilteredOptions = (slotId: string) => {
     const allOptions = getSlotOptions(slotId)
     const city = day.city?.toLowerCase().trim()
-    const isCruiseDay = /cruise|sailing|on board/i.test(day.title || day.city || '')
+    // On the ship: its day type or its ship says so, or its title does — but
+    // not a dinner or sunset cruise, which is a meal (lib/pricing/meal-cruise).
+    const isCruiseDay = isAboard(day) || titleSaysAboard(day.title || day.city || '')
     const isArrival = day.dayNumber === 1
     const overnightCity = ((day as any).overnight_city || day.city || '').toLowerCase().trim()
 
