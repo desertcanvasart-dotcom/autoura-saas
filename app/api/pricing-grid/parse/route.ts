@@ -196,7 +196,7 @@ function buildRateCatalog(rates: Record<string, any[]>, tier: string, startDate:
   }
 
   if (rates.meals.length > 0) {
-    catalog += '\n## MEALS (per person)\n'
+    catalog += '\n## MEALS (per person). A dinner or sunset cruise is one of these, not a Nile cruise.\n'
     for (const r of rates.meals) {
       catalog += `ID: ${r.id} | ${r.restaurant_name || ''} | ${r.meal_type || ''} | ${r.city || ''} | €${r.base_rate_eur || 0}\n`
     }
@@ -500,6 +500,7 @@ Match the origin_city and destination_city of each transport entry to the day's 
 - Custom slots (water, other_group, other_pp) use a number (EUR amount) or null
 - Set water to 1 EUR per person per day by default
 - For cruise days: set the cruise slot and leave route empty (the grid adds the car for the day's sightseeing in Luxor and Aswan itself)
+- A dinner, lunch or sunset cruise ("Sunset Nile dinner cruise" in Cairo) is a MEAL, not a cruise: put the restaurant from MEALS whose name says Dinner Cruise (in that city, the trip's tier first) in "meals", never in "cruise"; the party sleeps in its hotel that night
 - If a day mentions arrival only (no sightseeing), only add airport transfer
 - If a day mentions departure only, only add airport transfer
 - Extract client metadata from greetings, signatures, or context clues
