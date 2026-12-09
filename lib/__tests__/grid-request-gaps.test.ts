@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { hotelGapNotes, inCatalog } from '@/lib/pricing/hotel-gaps'
+import { aboardDays, hotelGapNotes, inCatalog } from '@/lib/pricing/hotel-gaps'
 import { gridDaySights, sightName } from '@/lib/itineraries/grid-day-sights'
 import { isPhotoMessage, photoLine, photoRead, withPhotoText } from '@/lib/whatsapp/photo-text'
 import type { CheckedItem } from '@/lib/requests/checklist'
@@ -103,5 +103,26 @@ describe('a customer photo reaches the parse', () => {
     expect(route.indexOf('requireAuth()')).toBeLessThan(route.indexOf("from('whatsapp_messages')"))
     expect(route).toMatch(/roleDenied\(auth\.role, 'staff'\)/)
     expect(route).toMatch(/aiBudgetDenied/)
+  })
+})
+
+describe('nights aboard are not empty nights (ITN-S-2026-4295)', () => {
+  it('the cruise nights after boarding need no hotel; a real gap is still said', () => {
+    const days = [
+      { dayNumber: 1, hasBed: true, city: 'Cairo' },
+      { dayNumber: 2, hasBed: true, city: 'Cairo' },
+      { dayNumber: 3, hasBed: true, hasCruise: true, city: 'Aswan' },
+      { dayNumber: 4, hasBed: false, city: 'Kom Ombo' },
+      { dayNumber: 5, hasBed: false, city: 'Edfu' },
+      { dayNumber: 6, hasBed: true, city: 'Luxor' },
+      { dayNumber: 7, hasBed: false, city: 'Cairo' },
+    ]
+    expect([...aboardDays(days)]).toEqual([4, 5])
+    expect(hotelGapNotes({ named: [], ownHotels: false, sellsHotels: true, packageName: 'Cruise + Land', catalog: [], days })).toEqual([])
+    const gap = days.map(d => d.dayNumber === 6 ? { ...d, hasBed: false, city: 'Cairo' } : d)
+    expect(hotelGapNotes({ named: [], ownHotels: false, sellsHotels: true, packageName: 'Cruise + Land', catalog: [], days: gap }).join(' ')).toMatch(/night 6/)
+  })
+  it('a day titled as a cruise day is aboard', () => {
+    expect([...aboardDays([{ dayNumber: 2, hasBed: false, title: 'Cruise day: Kom Ombo', city: '' }])]).toEqual([2])
   })
 })

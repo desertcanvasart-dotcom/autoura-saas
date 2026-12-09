@@ -8,6 +8,8 @@
 //
 // Pure: the parse supplies what the AI read and what the grid picked.
 
+import { titleSaysAboard } from '@/lib/pricing/meal-cruise'
+
 export interface NamedStay {
   /** The hotel as the customer wrote it. */
   name: string
@@ -27,7 +29,38 @@ export interface HotelGapInput {
   /** Rates › Hotels: every saved hotel's name. */
   catalog: string[]
   /** Each day of the trip, and whether a hotel or ship is picked for its night. */
-  days: Array<{ dayNumber: number; hasBed: boolean }>
+  days: GapDay[]
+}
+
+export interface GapDay {
+  dayNumber: number
+  hasBed: boolean
+  /** A cruise is picked on this day (the boarding day: the ship is priced once). */
+  hasCruise?: boolean
+  city?: string | null
+  title?: string | null
+}
+
+// The towns a Nile cruise sleeps at.
+const NILE_TOWNS = /\b(aswan|kom ombo|edfu|esna|luxor)\b/i
+
+/**
+ * The days whose night is aboard though no ship is picked on them: the ship
+ * is priced on its boarding day, and the days after it in Nile towns, until a
+ * hotel is picked again, sleep on board — or a day whose title says so.
+ * "No hotel for nights 4, 5" on a cruise's own nights was wrong
+ * (ITN-S-2026-4295, 2026-12-09).
+ */
+export function aboardDays(days: readonly GapDay[]): Set<number> {
+  const out = new Set<number>()
+  let sailing = false
+  for (const d of [...days].sort((a, b) => a.dayNumber - b.dayNumber)) {
+    if (d.hasCruise) { sailing = true; continue }
+    if (d.hasBed) { sailing = false; continue }
+    if (titleSaysAboard(d.title || '') || (sailing && NILE_TOWNS.test(d.city || ''))) out.add(d.dayNumber)
+    else sailing = false
+  }
+  return out
 }
 
 // Words that say nothing about which hotel it is.
@@ -63,7 +96,8 @@ export function hotelGapNotes(input: HotelGapInput): string[] {
   }
   // Every night but the last day's needs a bed.
   const ordered = [...input.days].sort((a, b) => a.dayNumber - b.dayNumber)
-  const empty = ordered.slice(0, -1).filter(d => !d.hasBed && !said.has(d.dayNumber)).map(d => d.dayNumber)
+  const aboard = aboardDays(ordered)
+  const empty = ordered.slice(0, -1).filter(d => !d.hasBed && !aboard.has(d.dayNumber) && !said.has(d.dayNumber)).map(d => d.dayNumber)
   if (empty.length > 0) notes.push(`No hotel is picked for ${dayList(empty)}. Pick one on ${empty.length === 1 ? 'that day' : 'those days'}, or choose a package without hotels.`)
   return notes
 }
