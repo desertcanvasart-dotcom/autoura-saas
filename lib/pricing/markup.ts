@@ -69,7 +69,7 @@ const SERVICE_TYPE: Record<string, MarkupType> = {
   transportation: 'transport', transport: 'transport', transfer: 'transport', train: 'transport', sleeping_train: 'transport',
   guide: 'guide',
   entrance: 'tickets', entrance_fee: 'tickets',
-  // A land package is picked in the Quote Builder's Experiences row.
+  // A land package is picked in the Quote Builder's Activities row.
   activity: 'activities', experience: 'activities', package: 'activities', land_package: 'activities',
   meal: 'meals',
   flight: 'flights',

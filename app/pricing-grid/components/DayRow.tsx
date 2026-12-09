@@ -191,8 +191,11 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
       return allOptions.filter(o => o.city?.toLowerCase().trim() === mealCity)
     }
 
+    // Activities and boat rides of the day's town — on a cruise day too: the
+    // ship docks there (a horse carriage to Edfu temple, a felucca in Aswan).
+    // They were hidden on every cruise day (ITN-S-2026-4295, 2026-12-09).
     if (['experiences', 'boat_rides'].includes(slotId)) {
-      if (!city || isCruiseDay) return []
+      if (!city) return []
       return allOptions.filter(o => o.city?.toLowerCase().trim() === city)
     }
 
