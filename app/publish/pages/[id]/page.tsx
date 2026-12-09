@@ -512,13 +512,13 @@ export default function PublishPageReview({ params }: { params: Promise<{ id: st
   }
 
   if (loading && !detail) return <div className="flex items-center justify-center min-h-[400px]"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500" /></div>
-  if (error && !detail) return <div className="p-6"><Link href="/publish" className="text-sm text-primary-500">← Website</Link><p className="mt-4 text-sm text-red-700">{error}</p></div>
+  if (error && !detail) return <div className="p-6"><Link href="/publish" className="text-sm text-primary-500">← Publish</Link><p className="mt-4 text-sm text-red-700">{error}</p></div>
   if (!detail) return null
 
   const f = detail.facts
   return (
     <div className="p-6 space-y-5 max-w-4xl">
-      <Link href="/publish" className="inline-flex items-center gap-1 text-sm text-primary-500"><ArrowLeft className="h-4 w-4" />Website</Link>
+      <Link href="/publish" className="inline-flex items-center gap-1 text-sm text-primary-500"><ArrowLeft className="h-4 w-4" />Publish</Link>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">{detail.page.tourName}</h1>

@@ -247,7 +247,6 @@ export const MAIN_NAV: NavSection[] = [
       { label: 'Tours', href: '/tours/manage', icon: Mountain, roles: AM, keywords: ['tour manager'] },
       { label: 'Inventory', href: '/tours', icon: Package, roles: AM, keywords: ['tour inventory'] },
       { label: 'Extras', href: '/rates/extras', icon: Plus, roles: AM, keywords: ['add-ons'] },
-      { label: 'Website', href: '/publish', icon: Globe, roles: ALL, keywords: ['publish', 'site'] },
     ],
   },
   {
@@ -360,6 +359,13 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         label: 'Customer pages', href: '/settings/customer-page', icon: Palette, roles: A, adminOnly: true,
         keywords: ['quote page', 'web page', 'website look', 'colours', 'fonts', 'branding', 'itinerary page'],
         description: 'Make your quote and itinerary pages look like your website.',
+      },
+      {
+        // Was "Website" in the main menu's Products (operator, 2026-12-09):
+        // set up once, so it lives in Settings; the pages keep /publish.
+        label: 'Publish', href: '/publish', icon: Globe, roles: ALL,
+        keywords: ['website', 'site', 'tours online', 'embed', 'domain'],
+        description: 'Your tours on your own website, or a complete website built from them.',
       },
       {
         label: 'Billing & plan', href: '/settings/billing', icon: CreditCard, roles: A, adminOnly: true,
@@ -613,12 +619,13 @@ export function settingsNavFor(role: PermissionRole): SettingsGroup[] {
 }
 
 /**
- * Shown inside the Settings area: its own pages, and the rate sheets, which
- * keep their /rates addresses. Extras (/rates/extras) is a product, in the
- * main sidebar.
+ * Shown inside the Settings area: its own pages, the rate sheets, which
+ * keep their /rates addresses, and Publish (/publish). Extras
+ * (/rates/extras) is a product, in the main sidebar.
  */
 export function inSettingsArea(pathname: string): boolean {
-  return covers('/settings', pathname) || (covers('/rates', pathname) && !covers('/rates/extras', pathname))
+  return covers('/settings', pathname) || covers('/publish', pathname)
+    || (covers('/rates', pathname) && !covers('/rates/extras', pathname))
 }
 
 function covers(prefix: string, pathname: string): boolean {
