@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import BlockedNumbersCard from '@/components/whatsapp/BlockedNumbersCard'
 import FollowUpTemplatesCard from '@/components/whatsapp/FollowUpTemplatesCard'
+import MetaTemplatesCard from '@/components/whatsapp/MetaTemplatesCard'
 import { MessageCircle, Send, Check, AlertCircle, Settings, Phone, Zap, Bot, Sparkles, Loader2, CheckCircle2, XCircle } from 'lucide-react'
 
 // /api/whatsapp/status — the page read /api/whatsapp/test, which only
@@ -511,6 +512,9 @@ export default function WhatsAppSettingsPage() {
 
         {/* Follow-up templates for after WhatsApp's 24-hour window (lib/whatsapp-templates.ts) */}
         <FollowUpTemplatesCard />
+
+        {/* Templates in the company's Meta WhatsApp account: list + create (lib/whatsapp-template-new.ts) */}
+        <MetaTemplatesCard />
 
         {/* Blocked numbers (migration 465) */}
         <BlockedNumbersCard />
