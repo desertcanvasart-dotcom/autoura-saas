@@ -100,6 +100,8 @@ export const storedLookSchema = z.object({
   footerNote: shortText(300).optional(),
   whatsapp: shortText(40).optional(),
   reviewUrl: httpsUrl.optional(),
+  /** My trips: travellers sign in and see their trips (520). Off unless true (docs/plans/TRAVELLER-ACCOUNT.md). */
+  travellerAccounts: z.boolean().optional(),
 })
 export type StoredLook = z.infer<typeof storedLookSchema>
 
