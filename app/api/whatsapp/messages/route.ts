@@ -36,8 +36,11 @@ export async function GET(request: NextRequest) {
       .order('sent_at', { ascending: false })
       .limit(limit)
 
+    // Older messages ("Show older messages"): up to and including `before`,
+    // so a message sharing the boundary time is not skipped; the screen drops
+    // the repeat (lib/whatsapp/message-pages.ts).
     if (before) {
-      query = query.lt('sent_at', before)
+      query = query.lte('sent_at', before)
     }
 
     const { data, error } = await query
