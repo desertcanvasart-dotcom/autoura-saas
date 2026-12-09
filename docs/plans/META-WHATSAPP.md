@@ -35,6 +35,8 @@ Written 2026-12-09. Nothing here has been done yet.
 4. Tests, and a check against a Meta test number.
 
 ### Step B: fix the Travel2Egypt name (owner, on Meta)
+Only if Travel2Egypt moves before self-service exists (Part 2). Otherwise Travel2Egypt becomes the first company to connect itself (step J), which very likely fixes the name properly: Meta checks a display name against the business that owns the number, and today that is GetAutoura.
+
 Resubmit the display name, matching the Facebook Page name exactly. Meta usually answers within 1–2 days. GetAutoura can move without waiting for this.
 
 ### Step C: settings on the live app (owner pastes, Claude checks)
@@ -64,10 +66,47 @@ Same as D, steps 1, 2 and 4. The app already sends from each company's own numbe
 - Keep or close the Twilio account depending on the SMS decision.
 - Never `delete` the Twilio links on old messages: they are the record of where the file came from.
 
-## 4. Decisions for the owner
+## 4. Part 2: companies connect their own number (Tech Provider)
+
+Today the Autoura team creates and connects every company's number by hand, under the GetAutoura business. With Meta's **Embedded Signup**, a company clicks **Connect WhatsApp** in Autoura, signs in with its own Facebook account, and chooses or creates its own business, WhatsApp account and number. Autoura then sends and receives for it. The company owns its number and pays Meta itself.
+
+### Where it stands (checked 2026-12-09)
+- Business verification: **done** (GetAutoura, verified).
+- App: **published** (live mode). This is not an approval.
+- WhatsApp permissions (`whatsapp_business_messaging`, `whatsapp_business_management`): **"Ready for testing" only**. They work for GetAutoura's own numbers, not for other businesses.
+- App Review: **not submitted**.
+- Tech Provider onboarding tab: did not load; status unknown.
+
+### Step G: app review (owner submits; Claude prepares)
+1. Check the app's icon, privacy policy link and data deletion link: Meta reviews the whole app.
+2. For each permission, write how Autoura uses it, and record a short screen video: a company connecting, sending a message, receiving one.
+3. Submit. Meta answers in days to a few weeks; a refusal says why and can be resubmitted.
+
+### Step H: Tech Provider steps (owner, on Meta)
+Finish the steps in **Use cases › Connect on WhatsApp › Tech Provider onboarding**: Meta's terms, Embedded Signup set up with Facebook Login for Business (already on the app), and any security check Meta asks for. While this is pending, a few businesses can already be connected for testing.
+
+### Step I: code (Claude)
+1. **Connect WhatsApp** in Settings › WhatsApp, for admins: opens Meta's sign-up window.
+2. Saves what it returns for the company: its WhatsApp account, its number and its access, kept secret on the server.
+3. Registers the number and subscribes Autoura to the company's messages. Incoming messages already find their company by its number.
+4. Sends with the company's own access. Today one platform token serves every number.
+5. Shows the number's state: name approved or rejected, quality, messaging limit. Offers **Disconnect**.
+6. Templates: the company's own templates, read from its own account.
+
+### Step J: Travel2Egypt connects itself (the first real company)
+Travel2Egypt gets its own business on Meta and connects through the button. Its number has to leave GetAutoura's WhatsApp account first: delete it there, then add it again in the new one. A few minutes without messages, as on move day.
+
+### What changes for companies
+- No help from the Autoura team to connect.
+- Each company pays Meta for its own template messages, with its own payment method.
+- The 2-number limit on GetAutoura's account (the Sillage problem) no longer matters.
+
+## 5. Decisions for the owner
 1. **SMS:** keep Twilio only for SMS, or remove the SMS option? *Recommended: remove it, unless the team uses it.*
 2. **When to move:** a date and time for GetAutoura. *Recommended: a weekday evening, Cairo time.*
 3. **How long to try** before going back if something fails. *Recommended: 1 hour.*
+4. **Part 2 order:** move GetAutoura first (Part 1) and do Part 2 in parallel, or wait? *Recommended: in parallel. The app review takes time anyway.*
+5. **Who pays** for a company's WhatsApp messages: the company, on its own Meta account, or Autoura, and included in the price? *Recommended: the company. Meta bills it directly.*
 
-## 5. Costs
+## 6. Costs
 Meta charges per conversation started with a template, with no Twilio fee on top. Typed replies inside 24 hours are free on Meta, while Twilio adds a fee for each message. Marketing templates cost more than utility ones. The follow-up templates were reclassified as marketing, and a utility wording may be worth resubmitting.
