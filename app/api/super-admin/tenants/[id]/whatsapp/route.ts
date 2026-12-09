@@ -11,7 +11,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireSuperAdmin } from '@/lib/super-admin'
 import { checkTenantWhatsAppNumber, checkWhatsAppSender } from '@/lib/whatsapp-tenant'
 import { listWhatsAppSenders } from '@/lib/twilio-whatsapp'
-import { getWhatsAppProvider } from '@/lib/whatsapp'
+import { providerForNumber } from '@/lib/whatsapp-tenant'
 import { checkMetaSender } from '@/lib/whatsapp-meta-numbers'
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -27,9 +27,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     let senderStatus: string | null = null
     if (checked.number) {
-      // Checked where the numbers live: Meta's WhatsApp account once the
-      // platform sends directly (WHATSAPP_PROVIDER=meta), else Twilio.
-      const sender = getWhatsAppProvider() === 'meta'
+      // Checked where the number lives: Meta's WhatsApp account when it has
+      // moved there (META_WHATSAPP_NUMBERS, or every number with
+      // WHATSAPP_PROVIDER=meta), else Twilio.
+      const sender = providerForNumber(checked.number) === 'meta'
         ? await checkMetaSender(checked.number)
         : await checkWhatsAppSender(checked.number, listWhatsAppSenders)
       if (sender.ok) senderStatus = sender.status

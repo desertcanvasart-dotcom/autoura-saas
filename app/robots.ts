@@ -29,7 +29,7 @@ export const AI_AND_SEARCH_CRAWLERS = [
 ]
 
 export const PUBLIC_PATHS = [
-  '/', '/pricing', '/about', '/demo', '/contact', '/integrations', '/docs', '/blog', '/privacy', '/terms',
+  '/', '/pricing', '/about', '/demo', '/contact', '/integrations', '/docs', '/blog', '/privacy', '/terms', '/data-deletion',
   '/llms.txt', '/llms-full.txt',
 ]
 

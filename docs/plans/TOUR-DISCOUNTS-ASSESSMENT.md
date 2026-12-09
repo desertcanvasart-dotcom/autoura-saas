@@ -1,6 +1,6 @@
 # Discounts, flash sales and coupon codes on selected tours: assessment and plan
 
-Status: **PARKED** — plan agreed in outline, no work started, no urgency (owner, 2026-12-03). All open questions answered 2026-12-05.
+Status: **Stage 1 built** (2026-12-09, migration 518); stages 2–4 not started. §0.4 says what was built and where it differs from the plan below; where they disagree, §0.4 is right.
 Scope: discounts or flash sales on particular tours, plus coupon codes, for the **website (B2C) only**.
 
 ## Owner decisions (2026-12-03)
@@ -33,6 +33,25 @@ The owner chose the fair rule, enforced by the system. When the site shows **"wa
 
 ### 0.3 Decided: no stacking on peak dates (2026-12-05)
 On a departure date inside a peak season the sale **does not apply**; the client pays the peak price. A travel-date window should therefore normally avoid peak seasons; the preview warns when it overlaps one. Between a sale and a coupon the same rule holds: **never both**; the client gets the better of the two. (Travel2Egypt has no seasonal premiums set today.)
+
+### 0.4 Stage 1 as built (2026-12-09)
+Settings → Sales and discounts, the quote's Sale card, and the sale on the customer's quote page, PDF, email and WhatsApp. Code: `lib/promotions/`. What differs from §3 and §5, and why:
+- **The discount goes on the customer's quote, not in the pricing engine.** The engine also feeds partner prices, and a sale must never reach them.
+- **`b2c_quotes.sale` (one jsonb column)** keeps the sale and the regular price, instead of five `promotion_*` columns: taking the sale off gives back exactly the price there was. `itineraries.sale` follows it by trigger, so invoices, contracts and bookings match the quote.
+- **A sale runs in whole days**, first and last included, not to the hour. The quote's `valid_until` is capped at the last day, which is what ends the sale price.
+- **No approval queue:** a manager or an admin starts the sale. It can be changed until its first day; after that only stopped. Quotes that already have the sale keep it until the promised day.
+- **Not narrowed by tier or language.** Two sales may cover the same tour: the customer gets the better one.
+- **Never below cost** is the one hard stop. It is checked on each quote against that trip's cost: the sale is left off and staff are told. The Settings page warns at the company's usual markup; there is no per-tour preview.
+- **Which tour a trip is** comes from "Quote this tour", or staff pick it on the Sale card (few website enquiries are linked to a tour).
+- **The 30-day "was" price check (§0.2) moves to stage 2**, where the website first shows a "was" price, with the 14-day gap between sales (§6). On a quote, the regular price is that quote's own price without the sale.
+
+### 0.5 Stage 4 as built: coupon codes (2026-12-09)
+Owner decisions (12-09, all as recommended): a coupon is for chosen tours **or all tours**; an **optional total limit** and **once per customer**, a use counting when a booking is confirmed (given back if cancelled); the customer types the code on the **website's form**, and staff can enter one on the quote's **Sale card**; **not on peak dates**, like a sale.
+- **Same table** (migration 519): `code` (upper case, unique in the company), `all_tours`, `max_uses`. A coupon is made from Settings → Sales and discounts → New coupon.
+- **The code is on the trip** (`itineraries.coupon_code`), beside its tour: every place that prices a customer quote (Quote Builder, quote from an itinerary, edit, Sale card) puts the better of the tour's sale and the trip's coupon on it, never both. `b2c_quotes.sale.code` says when it was the coupon. The customer sees "Name (code X)".
+- **Uses:** `tour_promotion_uses`, one row per confirmed booking whose quote had the coupon, written by a trigger on bookings. Once per customer is by the trip's client.
+- **Website:** the site's server asks `GET /api/publish/feed/v1/coupon?code=&tours=&date=` with its feed key (not a public endpoint, as planned in §5): it answers that code only, with a reason when it does not work; a code below cost at the lowest markup is "unknown". 30 checks per 10 minutes per site. The code reaches Autoura in the enquiry (`coupon`), as a note line; staff enter it on the quote.
+- Never shown as a "was" price: the sales feed leaves coupons out.
 
 ---
 
@@ -132,11 +151,11 @@ Two pieces are needed:
 
 ---
 
-## 5. Build plan (parked)
+## 5. Build plan
 
 Total: roughly **9–12 working days**, in four stages. Each stage ships on its own, through a normal PR; every live database write and every migration applied to production needs the owner's OK at the time.
 
-### Stage 1 — Promotions in Autoura (3–4 days)
+### Stage 1 — Promotions in Autoura (built; see §0.4)
 1. **Migration `tour_promotions`** (tenant-scoped, RLS like every pricing table — white-label rule):
    `id, tenant_id, name, kind ('percent'|'fixed'), value, currency (for fixed), starts_at, ends_at, travel_from, travel_to (nullable), tiers text[] (null = all), languages text[] (null = all), code text (null = a public sale; set = a coupon, Stage 4), status ('draft'|'scheduled'|'live'|'ended'|'cancelled'), created_by, approved_by, approved_at, created_at`, plus `tour_promotion_templates (promotion_id, template_id)`.
    Constraints: `ends_at > starts_at`; percent in (0, 100); fixed > 0; one **public** promotion per tour at a time (no overlapping windows on the same template).
@@ -175,5 +194,5 @@ Total: roughly **9–12 working days**, in four stages. Each stage ships on its 
 - **Minimum gap between two public sales on one tour:** 14 days (stops "ends tonight" every day).
 - **Rounding:** sale prices to the whole unit, as T2E prices are today.
 
-## 7. Before starting
-Nothing open. Stage 1 can start from this file when the owner chooses.
+## 7. Before starting stage 2
+Stage 2 starts with the history of each tour's public price (§0.2): without 30 days of it, no "was" price can be shown.

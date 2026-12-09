@@ -77,7 +77,7 @@ describe('the numbers', () => {
     const route = src('app/api/super-admin/tenants/[id]/whatsapp/route.ts')
     expect(route).toContain(': await checkWhatsAppSender(checked.number, listWhatsAppSenders)')
     // On Meta the same check runs against the WhatsApp account (lib/whatsapp-meta-numbers.ts).
-    expect(route).toContain("getWhatsAppProvider() === 'meta'\n        ? await checkMetaSender(checked.number)")
+    expect(route).toContain("providerForNumber(checked.number) === 'meta'\n        ? await checkMetaSender(checked.number)")
     expect(route).toContain("else if (body?.force !== true) {")
     expect(src('app/super-admin/tenants/[id]/page.tsx')).toContain('onClick={() => handleSaveWhatsapp(true)}')
   })

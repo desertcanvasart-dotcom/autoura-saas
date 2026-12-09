@@ -26,6 +26,7 @@ import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { resolveSender } from '@/lib/tenant-email-domain'
 import { quoteCompleteness, describeGaps } from '@/lib/pricing/quote-completeness'
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
+import { quoteSaleEnded, SALE_ENDED_ERROR, saleLine, utcToday } from '@/lib/promotions/sale'
 import { ensureQuoteLink, priceFingerprint, quotePageUrl } from '@/lib/quotes/quote-link'
 import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { quoteBooking } from '@/lib/trip-page/one-link'
@@ -147,6 +148,7 @@ function priceGates(quote: QuoteRow, type: QuoteType, allowIncomplete: boolean):
       gaps: completeness.gaps,
     })
   }
+  if (type === 'b2c' && quoteSaleEnded(quote, utcToday())) return answer(409, { success: false, error: SALE_ENDED_ERROR })
   // Output gate (harness Layer 2): never send a non-deliverable price.
   const priceCheck = checkQuoteRowDeliverable(quote, type)
   if (!priceCheck.ok) {
@@ -215,7 +217,8 @@ async function pageLink(db: SupabaseClient, input: SendQuoteInput, quote: QuoteR
 /** What a version leaves out or does differently, in the customer's words. */
 function customerNotes(quote: QuoteRow): string[] {
   const hotels = ownHotelsNote(readOwnHotels(quote.itineraries?.own_hotels))
-  return [...(hotels ? [`Hotels are not included: you book your own. ${hotels}`] : []), ...variantNotes(quote.variant_choices).map(n => n.text)]
+  const sale = saleLine(quote, formatMoney)
+  return [...(sale ? [sale] : []), ...(hotels ? [`Hotels are not included: you book your own. ${hotels}`] : []), ...variantNotes(quote.variant_choices).map(n => n.text)]
 }
 
 interface OtherPrice { quote: QuoteRow; label: string; url: string; notes: string[] }

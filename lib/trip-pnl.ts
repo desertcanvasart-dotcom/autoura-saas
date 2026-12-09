@@ -23,6 +23,7 @@
 // margin — the precise failure this module is meant to prevent — so an
 // incomplete trip says so.
 
+import { totalAfterSale } from '@/lib/itinerary-client-total'
 import {
   buildFxIndex,
   convertOnDate,
@@ -52,6 +53,8 @@ export interface PnlItinerary {
   status?: string | null
   currency?: string | null
   total_cost?: number | string | null
+  /** The sale on its quote (migration 518): the customer pays that much less. */
+  sale?: unknown
 }
 
 /**
@@ -446,7 +449,7 @@ export function computeTripPnL(input: ComputeTripPnLInput): TripPnL {
   //  - with nothing invoiced, the quote plus extras, so a trip in progress
   //    still shows a margin — except a CANCELLED trip, which earns only
   //    what was invoiced (a cancelled 20,000 quote is not 20,000 of revenue).
-  const quoted = num(itinerary.total_cost) + extrasRevenue
+  const quoted = totalAfterSale(num(itinerary.total_cost), itinerary.sale) + extrasRevenue
   const cancelled = (itinerary.status || '').toLowerCase() === 'cancelled'
   let revenueBasis: TripPnL['revenue_basis']
   let revenueForCalc: number
@@ -477,7 +480,7 @@ export function computeTripPnL(input: ComputeTripPnLInput): TripPnL {
 
     // Quoted plus what was sold afterwards — otherwise quoted and invoiced
     // diverge by the extras and the difference reads as an overcharge.
-    quoted_amount: roundMoney(num(itinerary.total_cost) + extrasRevenue),
+    quoted_amount: roundMoney(quoted),
     extras_revenue: roundMoney(extrasRevenue),
     extras_supplier_cost: roundMoney(extrasSupplierCost),
     total_revenue: roundMoney(totalRevenue),

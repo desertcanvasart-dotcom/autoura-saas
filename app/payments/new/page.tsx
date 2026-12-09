@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { todayLocal } from '@/lib/today'
+import { totalAfterSale } from '@/lib/itinerary-client-total'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Save, FileText, MapPin, DollarSign } from 'lucide-react'
@@ -127,7 +128,8 @@ export default function RecordPaymentPage() {
       const data = await response.json()
       
       if (data.success) {
-        setItineraries(data.data)
+        // What the customer pays: a sale on the trip's quote comes off.
+        setItineraries(data.data.map((t: Itinerary & { sale?: unknown }) => t.total_cost == null ? t : { ...t, total_cost: totalAfterSale(t.total_cost, t.sale) }))
       }
     } catch (error) {
       console.error('Error fetching itineraries:', error)

@@ -18,6 +18,8 @@ import { defaultCostMode } from '@/lib/itineraries/default-cost-mode'
 import { packageTypeOf } from '@/lib/package-types'
 import { savedChecklist } from '@/lib/requests/checklist'
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
+import { applySale, ownTour, tripCoupon } from '@/lib/promotions/server'
+import { saleFields, withoutSale, type QuoteSale } from '@/lib/promotions/sale'
 import { isOwnAddress, loadOwnAddresses } from '@/lib/email/own-address'
 import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
 import { cleanMarkupByType, markupFor, markupTypeOfSlot, overallMarkup } from '@/lib/pricing/markup'
@@ -288,6 +290,9 @@ export async function POST(request: NextRequest) {
       // neither, and a re-save from it leaves what the trip has.
       ...('requestText' in config ? { source_conversation: typeof config.requestText === 'string' ? config.requestText.slice(0, 100_000) || null : null } : {}),
       ...(Array.isArray(body.requestChecklist) ? { request_checklist: (body.requestChecklist.length ? savedChecklist(body.requestChecklist) : null) as unknown as Json } : {}),
+      // The tour it is (518), for a sale on that tour. Set when the trip is
+      // made; after that only the quote page's Sale card changes it.
+      ...(!config.itineraryId && config.tourTemplateId ? { tour_template_id: await ownTour(supabase as never, tenant_id, config.tourTemplateId) } : {}),
       // The guides' language, which the customer's page names.
       ...(choices?.guide ? { language: choices.guide.language } : {}),
       // The nights the customer books themselves (514); none on any other trip.
@@ -562,16 +567,37 @@ export async function POST(request: NextRequest) {
           return null
         })
       : null
+    const regularPrice = quotePriceFields({
+      pax, tier: config.tier || 'standard', currency: recordCurrency,
+      supplierTotal: finalSupplierTotal, sellingTotal: finalSellingTotal, marginPercent: recordMargin,
+      adultPrice: totals.sellingPricePerPerson, children: totals.children?.map(c => ({ age: c.age, price: c.price })),
+      season: quoteSeason,
+    })
+    // The quote without its sale: today's sale on the tour, if any, is put on
+    // the new price. The trip keeps the regular total, as with the season's.
+    const openRegular = openQuote ? withoutSale(openQuote) : null
+    let quoteSale: QuoteSale | null = null
+    let quotePrice: Record<string, unknown> & typeof regularPrice = regularPrice
+    if (config.clientType === 'b2c') {
+      const input = { ...regularPrice, child_prices: regularPrice.child_prices as never, valid_until: openRegular?.valid_until ?? null }
+      const onSale = await applySale(
+        supabase as never, tenant_id,
+        { tourId: itinerary.partner_id ? null : itinerary.tour_template_id, departure: config.startDate || null, coupon: tripCoupon(itinerary) }, input,
+      ).catch(err => {
+        // The trip is saved by now: the quote gets its regular price, and staff are told.
+        console.error('[pricing-grid/save] sales:', err instanceof Error ? err.message : err)
+        return { ...saleFields(input, []), refused: 'Your sales could not be read, so the quote has its regular price. Save again to try once more.' }
+      })
+      quotePrice = { ...regularPrice, ...onSale.fields, child_prices: onSale.fields.child_prices as unknown as Json }
+      quoteSale = onSale.fields.sale
+      if (onSale.refused) warnings.push(onSale.refused)
+      if (openQuote?.sale && !onSale.fields.sale) warnings.push('The quote is back at its regular price: no sale applies to it now.')
+    }
     if (openQuote) {
       const { data: updated, error: updateError } = await supabase
         .from('b2c_quotes')
         .update({
-          ...quotePriceFields({
-            pax, tier: config.tier || 'standard', currency: recordCurrency,
-            supplierTotal: finalSupplierTotal, sellingTotal: finalSellingTotal, marginPercent: recordMargin,
-            adultPrice: totals.sellingPricePerPerson, children: totals.children?.map(c => ({ age: c.age, price: c.price })),
-            season: quoteSeason,
-          }),
+          ...quotePrice,
           ...(linkedClientId ? { client_id: linkedClientId } : {}),
           ...variantFields,
           updated_at: new Date().toISOString(),
@@ -585,7 +611,7 @@ export async function POST(request: NextRequest) {
         quoteId = openQuote.id
         quoteNumber = openQuote.quote_number
         quoteAction = 'updated'
-        previousSellingTotal = openQuote.selling_price
+        previousSellingTotal = openRegular!.selling_price
         redirectUrl = `/quotes/b2c/${openQuote.id}`
         // The same version snapshot the quote editor records. The quote id
         // came from the caller's own (RLS) read and update just above.
@@ -608,13 +634,6 @@ export async function POST(request: NextRequest) {
           if (error) throw error
         }
         const { data: quoteNum } = await adminClient.rpc('generate_b2c_quote_number')
-        const newQuotePrice = quotePriceFields({
-          pax, tier: config.tier || 'standard', currency: recordCurrency,
-          supplierTotal: finalSupplierTotal, sellingTotal: finalSellingTotal, marginPercent: recordMargin,
-          adultPrice: totals.sellingPricePerPerson, children: totals.children?.map(c => ({ age: c.age, price: c.price })),
-          season: quoteSeason,
-        })
-
         const { data: quote, error: quoteError } = await supabase
           .from('b2c_quotes')
           .insert({
@@ -624,23 +643,9 @@ export async function POST(request: NextRequest) {
             // Attribution (mig 269): the staff member saving the quote.
             created_by: authResult.user!.id,
             quote_number: quoteNum || `B2C-${Date.now()}`,
-            num_travelers: pax,
-            tier: config.tier,
-            currency: recordCurrency,
             status: 'draft',
-            total_cost: finalSupplierTotal,
-            // The SAME resolved value the price was computed from above.
-      // `config.marginPercent || 25` stored 25 for an at-cost grid whose
-      // price had been calculated at 0 — the record then disagreed with
-      // its own total.
-      margin_percent: recordMargin,
             // Rounded as the quote editor rounds (grid-quote-sync.ts).
-            selling_price: newQuotePrice.selling_price,
-            price_per_person: newQuotePrice.price_per_person,
-            child_prices: newQuotePrice.child_prices,
-            season_name: newQuotePrice.season_name,
-            season_percent: newQuotePrice.season_percent,
-            season_premium: newQuotePrice.season_premium,
+            ...quotePrice,
             internal_notes: variant ? `${variant.main.number}: ${variantName(variant.choices)}` : 'Created via Pricing Grid',
             ...variantFields,
           })
@@ -682,6 +687,8 @@ export async function POST(request: NextRequest) {
       quoteAction,
       previousSellingTotal,
       sellingTotal: finalSellingTotal,
+      // The sale on the quote, when one applies; sellingTotal is before it.
+      sale: quoteId && quoteSale ? { name: quoteSale.name, discount: quoteSale.discount } : null,
       currency: recordCurrency,
       clientId: linkedClientId,
       clientLinkedBy: clientLink.how,

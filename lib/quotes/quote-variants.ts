@@ -8,11 +8,12 @@
 // "Variant" in the code: b2c_quote_versions is the history of one quote.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { withoutSale } from '@/lib/promotions/sale'
 import { priceFingerprint } from './quote-link'
 import { isOpenQuote, MAX_VARIANTS, readVariantChoices, variantLabels, type VariantChoices } from './variant-choices'
 
 const COLUMNS =
-  'id, quote_number, status, selling_price, price_per_person, child_prices, currency, num_travelers, tier, itinerary_id, created_at, variant_of, variant_choices, main_fingerprint, itineraries ( itinerary_code, start_date, end_date, partner_id )'
+  'id, quote_number, status, selling_price, price_per_person, child_prices, sale, currency, num_travelers, tier, itinerary_id, created_at, variant_of, variant_choices, main_fingerprint, itineraries ( itinerary_code, start_date, end_date, partner_id )'
 
 
 type Row = Record<string, unknown>
@@ -48,10 +49,10 @@ export interface QuoteGroup {
   hasRoom: boolean
 }
 
-/** The main quote's price, party and dates in one string. How long it is valid is not a change to the trip. */
+/** The main quote's price, party and dates in one string. How long it is valid, or a sale on it, is not a change to the trip. */
 export function mainFingerprint(main: Row): string {
   const trip = (main.itineraries ?? {}) as Row
-  return [priceFingerprint({ ...main, valid_until: null }), trip.start_date ?? '', trip.end_date ?? ''].join('|')
+  return [priceFingerprint({ ...withoutSale(main), valid_until: null }), trip.start_date ?? '', trip.end_date ?? ''].join('|')
 }
 
 const shape = (q: Row, label: string): GroupQuote => {

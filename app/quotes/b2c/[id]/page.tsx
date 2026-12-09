@@ -18,6 +18,8 @@ import { postQuoteSend } from '@/lib/quotes/send-quote-client'
 import { openItems, savedChecklist } from '@/lib/requests/checklist'
 import SendQuoteDialog from '@/components/quotes/SendQuoteDialog'
 import QuoteVariantsCard, { type OfferedLevel } from '@/components/quotes/QuoteVariantsCard'
+import QuoteSaleCard from '@/components/quotes/QuoteSaleCard'
+import { readQuoteSale } from '@/lib/promotions/sale'
 import type { QuoteGroup } from '@/lib/quotes/quote-variants'
 import { isOpenQuote } from '@/lib/quotes/variant-choices'
 import QuotePageLinkCard from '@/components/quotes/QuotePageLinkCard'
@@ -49,6 +51,8 @@ interface B2CQuote {
   selling_price: number
   price_per_person: number
   child_prices?: unknown
+  /** The sale inside selling_price (migration 518). */
+  sale?: unknown
   season_name?: string | null
   season_percent?: number | null
   season_premium?: number | null
@@ -289,6 +293,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
     : []
 
   // With children: who travels and what each pays; otherwise null.
+  const sale = readQuoteSale(quote.sale)
   const party = quotePartyText(quote)
   const priceRows = quotePriceRows(quote)
 
@@ -560,7 +565,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
                   Margin ({quote.margin_percent}%)
                 </span>
                 <span className="text-sm font-bold text-blue-700">
-                  {quote.currency} {(quote.selling_price - Number(quote.season_premium ?? 0) - quote.total_cost).toLocaleString()}
+                  {quote.currency} {(quote.selling_price + (sale?.discount ?? 0) - Number(quote.season_premium ?? 0) - quote.total_cost).toLocaleString()}
                 </span>
               </div>
 
@@ -572,6 +577,18 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
                   </span>
                   <span className="text-sm font-bold text-amber-800">
                     {quote.currency} {Number(quote.season_premium).toLocaleString()}
+                  </span>
+                </div>
+              )}
+
+              {/* The sale (Settings → Sales and discounts), its own line */}
+              {sale && (
+                <div className="flex items-center justify-between py-2 bg-green-50 rounded-lg px-3 mt-2">
+                  <span className="text-sm text-green-800">
+                    Sale: {sale.name}{sale.kind === 'percent' ? ` (${sale.value}%)` : ''}
+                  </span>
+                  <span className="text-sm font-bold text-green-800">
+                    −{quote.currency} {sale.discount.toLocaleString()}
                   </span>
                 </div>
               )}
@@ -625,6 +642,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           {/* Right Column - Quick Actions & Metadata */}
           <div className="space-y-6">
             {versions && <QuoteVariantsCard quoteId={quote.id} group={versions.group} languages={versions.languages} levels={versions.levels} onPage={versions.onPage} />}
+            <QuoteSaleCard quoteId={quote.id} refreshKey={quote.status} onChanged={() => { setLinkRefresh(n => n + 1); void fetchQuote() }} />
             <QuotePageLinkCard quoteId={quote.id} refreshKey={linkRefresh} onLink={setPageUrl} />
             {quote.itineraries?.id && <TripWritingCard quoteId={quote.id} />}
             {/* Quick Actions */}

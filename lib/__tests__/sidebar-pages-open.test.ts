@@ -25,6 +25,7 @@ describe('the pages under /settings', () => {
     expect(allowed('/settings/email-signatures')).toEqual(['admin', 'manager', 'member'])
     expect(allowed('/reports')).toEqual(['admin', 'manager', 'member', 'viewer'])
     expect(allowed('/settings/seasons')).toEqual(['admin', 'manager'])
+    expect(allowed('/settings/sales')).toEqual(['admin', 'manager'])
     // Personal: your own Gmail (the Inbox sends members here) and your own profile.
     expect(allowed('/settings/email')).toEqual(['admin', 'manager', 'member'])
     expect(allowed('/settings/profile')).toEqual(['admin', 'manager', 'member', 'viewer'])

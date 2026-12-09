@@ -104,6 +104,7 @@ const DEFAULT_CONFIG: GridConfig = {
   airportPickup: null,
   airportDropoff: null,
   requestText: null,
+  tourTemplateId: null,
   requestItems: [],
   withGuide: true,
   guideMode: 'spot',
@@ -411,6 +412,7 @@ function PricingGridContent() {
         ...(start.startDate ? { startDate: start.startDate } : {}),
         ...(start.packageType ? { packageType: start.packageType } : {}),
         tourName: start.tour?.name ?? start.tourTitle ?? '',
+        tourTemplateId: start.tour?.id ?? null,
       }))
       if (start.clientId) loadClient(start.clientId)
       if (start.days.length > 0) {
@@ -976,7 +978,7 @@ function PricingGridContent() {
       setBlockNotes({})
       setParseNotes([])
       setShowReadback(false)
-      setConfig(prev => ({ ...prev, itineraryId: null, itineraryCode: null, variantOf: null, requestText: null, requestItems: [] }))
+      setConfig(prev => ({ ...prev, itineraryId: null, itineraryCode: null, variantOf: null, requestText: null, requestItems: [], tourTemplateId: null }))
       // Written in the agency's format: read here, by name, without the AI
       // (structured-itinerary.ts) — exact, instant, and free.
       if (rates && isStructuredItinerary(text)) {
@@ -1069,6 +1071,7 @@ function PricingGridContent() {
           itineraryId: null,
           itineraryCode: null,
           requestText: text,
+          tourTemplateId: null,
           requestItems,
           airportPickup: pickup,
           airportDropoff: dropoff,
@@ -1209,6 +1212,7 @@ function PricingGridContent() {
         airportDropoff: itn.airport_dropoff ?? null,
         // The request it was made from, with what staff marked as dealt with.
         requestText: itn.source_conversation ?? null,
+        tourTemplateId: itn.tour_template_id ?? null,
         requestItems: cleanRequestItems(itn.request_checklist),
         partnerId: itn.partner_id || null,
         // The trip's own pricing settings, so a re-save prices it as it was
@@ -1532,14 +1536,15 @@ function PricingGridContent() {
           setSavedQuoteId(data.quoteId ?? null)
           setSavedQuoteNumber(data.quoteNumber ?? null)
           const money = (n: number) => `${getCurrencySymbol(config.currency)}${convertAmount(n, config.exchangeRate).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+          const sale = data.sale ? ` · “${data.sale.name}” takes ${money(data.sale.discount)} off` : ''
           if (data.quoteAction === 'updated') {
             const before = typeof data.previousSellingTotal === 'number' ? data.previousSellingTotal : null
             setSaveMessage(
               `Saved ${data.itineraryCode} · quote ${data.quoteNumber} repriced` +
-              (before !== null && Math.abs(before - data.sellingTotal) >= 0.01 ? `: ${money(before)} → ${money(data.sellingTotal)}` : ' (price unchanged)')
+              (before !== null && Math.abs(before - data.sellingTotal) >= 0.01 ? `: ${money(before)} → ${money(data.sellingTotal)}` : ' (price unchanged)') + sale
             )
           } else if (data.quoteAction === 'created') {
-            setSaveMessage(`Saved as ${data.itineraryCode} + quote ${data.quoteNumber}`)
+            setSaveMessage(`Saved as ${data.itineraryCode} + quote ${data.quoteNumber}${sale}`)
           } else {
             setSaveMessage(`Saved as ${data.itineraryCode}`)
           }

@@ -1574,6 +1574,7 @@ export interface Database {
       }
       b2c_quotes: {
         Row: {
+          sale: Json | null
           main_fingerprint: string | null
           variant_choices: Json | null
           variant_of: string | null
@@ -1614,6 +1615,7 @@ export interface Database {
           sent_parts: string | null
         }
         Insert: {
+          sale?: Json | null
           main_fingerprint?: string | null
           variant_choices?: Json | null
           variant_of?: string | null
@@ -1654,6 +1656,7 @@ export interface Database {
           sent_parts?: string | null
         }
         Update: {
+          sale?: Json | null
           main_fingerprint?: string | null
           variant_choices?: Json | null
           variant_of?: string | null
@@ -6801,6 +6804,9 @@ export interface Database {
       }
       itineraries: {
         Row: {
+          sale: Json | null
+          tour_template_id: string | null
+          coupon_code: string | null
           airport_dropoff: boolean | null
           airport_pickup: boolean | null
           request_checklist: Json | null
@@ -6881,6 +6887,9 @@ export interface Database {
           markup_rules: Json | null
         }
         Insert: {
+          sale?: Json | null
+          tour_template_id?: string | null
+          coupon_code?: string | null
           airport_dropoff?: boolean | null
           airport_pickup?: boolean | null
           request_checklist?: Json | null
@@ -6961,6 +6970,9 @@ export interface Database {
           markup_rules?: Json | null
         }
         Update: {
+          sale?: Json | null
+          tour_template_id?: string | null
+          coupon_code?: string | null
           airport_dropoff?: boolean | null
           airport_pickup?: boolean | null
           request_checklist?: Json | null
@@ -7041,6 +7053,13 @@ export interface Database {
           markup_rules?: Json | null
         }
         Relationships: [
+          {
+            foreignKeyName: "itineraries_tour_template_id_fkey"
+            columns: ["tour_template_id"]
+            isOneToOne: false
+            referencedRelation: "tour_templates"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "itineraries_tenant_id_fkey"
             columns: ["tenant_id"]
@@ -13205,6 +13224,155 @@ export interface Database {
           },
         ]
       }
+      tour_promotion_tours: {
+        Row: {
+          promotion_id: string
+          tour_template_id: string
+          tenant_id: string
+        }
+        Insert: {
+          promotion_id: string
+          tour_template_id: string
+          tenant_id: string
+        }
+        Update: {
+          promotion_id?: string
+          tour_template_id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tour_promotion_tours_promotion_id_fkey"
+            columns: ["promotion_id"]
+            isOneToOne: false
+            referencedRelation: "tour_promotions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tour_promotion_tours_tour_template_id_fkey"
+            columns: ["tour_template_id"]
+            isOneToOne: false
+            referencedRelation: "tour_templates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tour_promotion_tours_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tour_promotion_uses: {
+        Row: {
+          booking_id: string
+          promotion_id: string
+          tenant_id: string
+          itinerary_id: string | null
+          client_id: string | null
+          created_at: string
+        }
+        Insert: {
+          booking_id: string
+          promotion_id: string
+          tenant_id: string
+          itinerary_id?: string | null
+          client_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          booking_id?: string
+          promotion_id?: string
+          tenant_id?: string
+          itinerary_id?: string | null
+          client_id?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tour_promotion_uses_promotion_id_fkey"
+            columns: ["promotion_id"]
+            isOneToOne: false
+            referencedRelation: "tour_promotions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tour_promotions: {
+        Row: {
+          id: string
+          tenant_id: string
+          name: string
+          kind: string
+          value: number
+          currency: string | null
+          starts_on: string
+          ends_on: string
+          travel_from: string | null
+          travel_to: string | null
+          started_at: string | null
+          started_by: string | null
+          stopped_at: string | null
+          code: string | null
+          all_tours: boolean
+          max_uses: number | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          name: string
+          kind: string
+          value: number
+          currency?: string | null
+          starts_on: string
+          ends_on: string
+          travel_from?: string | null
+          travel_to?: string | null
+          started_at?: string | null
+          started_by?: string | null
+          stopped_at?: string | null
+          code?: string | null
+          all_tours?: boolean
+          max_uses?: number | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          name?: string
+          kind?: string
+          value?: number
+          currency?: string | null
+          starts_on?: string
+          ends_on?: string
+          travel_from?: string | null
+          travel_to?: string | null
+          started_at?: string | null
+          started_by?: string | null
+          stopped_at?: string | null
+          code?: string | null
+          all_tours?: boolean
+          max_uses?: number | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tour_promotions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tour_templates: {
         Row: {
           id: string
@@ -15505,6 +15673,16 @@ export interface Database {
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
+      }
+      save_tour_promotion: {
+        Args: {
+          p_id: string | null
+          p_sale: Json
+          p_tenant_id: string
+          p_tours: string[]
+          p_user: string
+        }
+        Returns: string
       }
       search_words: {
         Args: {

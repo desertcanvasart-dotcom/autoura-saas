@@ -885,7 +885,10 @@ export async function GET(request: NextRequest) {
   const aiEnabled = process.env.WHATSAPP_AI_ENABLED === 'true'
   const aiToolsEnabled = process.env.WHATSAPP_AI_TOOLS_ENABLED === 'true'
   const aiModel = whatsappModel()
-  const provider = process.env.WHATSAPP_PROVIDER === 'meta' ? 'meta' : 'twilio'
+  // 'per_number': some numbers moved to Meta (META_WHATSAPP_NUMBERS), the rest on Twilio.
+  // This endpoint answers both providers either way.
+  const provider = process.env.WHATSAPP_PROVIDER === 'meta' ? 'meta'
+    : process.env.META_WHATSAPP_NUMBERS?.trim() ? 'per_number' : 'twilio'
 
   return NextResponse.json({
     success: true,
@@ -925,7 +928,9 @@ export async function GET(request: NextRequest) {
 // ============================================
 //
 // Provider switch:
-//   WHATSAPP_PROVIDER          - 'meta' for the Cloud API; unset/'twilio' = Twilio
+//   META_WHATSAPP_NUMBERS      - numbers that send through Meta, comma-separated;
+//                                every other number stays on Twilio
+//   WHATSAPP_PROVIDER          - 'meta' puts every number on Meta; unset = per number
 //
 // Required for Twilio:
 //   TWILIO_ACCOUNT_SID       - Twilio Account SID

@@ -38,13 +38,15 @@ export interface OpenQuote {
   quote_number: string
   status: string
   selling_price: number | null
+  valid_until: string | null
+  sale: unknown
 }
 
 /** The itinerary's most recent quote that is still open, if any. */
 export async function findOpenGridQuote(db: SupabaseClient, itineraryId: string): Promise<OpenQuote | null> {
   const { data, error } = await db
     .from('b2c_quotes')
-    .select('id, quote_number, status, selling_price')
+    .select('id, quote_number, status, selling_price, price_per_person, child_prices, valid_until, sale')
     .eq('itinerary_id', itineraryId)
     .in('status', [...OPEN_QUOTE_STATUSES])
     .order('created_at', { ascending: false })

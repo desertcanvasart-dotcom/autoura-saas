@@ -440,6 +440,11 @@ export const SETTINGS_NAV: SettingsGroup[] = [
         description: 'Your own peak dates, and the premium you charge on them.',
       },
       {
+        label: 'Sales and discounts', href: '/settings/sales', icon: Tag, roles: AM,
+        keywords: ['sale', 'discount', 'promotion', 'flash sale', 'offer'],
+        description: 'Take money off chosen tours for a while, on customer quotes.',
+      },
+      {
         // Where the agency books suppliers from, and suppliers waiting to have
         // their sign-in confirmed (operator, 2026-10-31: it was hard to find).
         label: 'Supplier network', href: '/settings/supplier-network', icon: Network, roles: AM,
