@@ -26,6 +26,25 @@ export function toWhatsAppE164(raw: unknown): string | null {
   return E164.test(number) ? number : null
 }
 
+/**
+ * The numbers that send through Meta directly (docs/plans/META-WHATSAPP.md):
+ * META_WHATSAPP_NUMBERS, comma-separated, changed on each number's move day.
+ * Every other number keeps Twilio, so a company whose number has not moved
+ * (Travel2Egypt until it connects itself) goes on as before.
+ * WHATSAPP_PROVIDER=meta puts every number on Meta (once Twilio is closed).
+ */
+export function metaWhatsAppNumbers(): Set<string> {
+  return new Set(String(process.env.META_WHATSAPP_NUMBERS ?? '')
+    .split(/[,;\n]+/).map(toWhatsAppE164).filter((n): n is string => n !== null))
+}
+
+/** Which connection sends from this number. Meta lists every number as Connected while Twilio uses it, so only the list decides. */
+export function providerForNumber(number: unknown): 'twilio' | 'meta' {
+  if (process.env.WHATSAPP_PROVIDER === 'meta') return 'meta'
+  const e164 = toWhatsAppE164(number)
+  return e164 && metaWhatsAppNumbers().has(e164) ? 'meta' : 'twilio'
+}
+
 /** The platform's shared WhatsApp number, E.164, or null when none is set. */
 export function sharedWhatsAppNumber(): string | null {
   return toWhatsAppE164(process.env.TWILIO_WHATSAPP_FROM || process.env.TWILIO_WHATSAPP_NUMBER)

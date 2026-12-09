@@ -10,13 +10,15 @@
 // in tenants.settings.whatsapp_templates.follow_up (the white-label rule:
 // nothing a company sends may be another company's):
 //
-//   { "en": { "contentSid": "HX…", "body": "Hello from Travel2Egypt. …" },
+//   { "en": { "contentSid": "HX…", "meta": { "name": "t2e_follow_up_en", "language": "en" },
+//             "body": "Hello from Travel2Egypt. …" },
 //     "es": { … }, "ja": { … } }
 //
-// The template itself is created and approved in Twilio (Content Template
-// Builder, WhatsApp approval); the company stores its ID here. `body` is the
-// approved text, copied from Twilio when the ID is saved, so the inbox can
-// show what was sent.
+// The template is approved by WhatsApp once; each connection names it its own
+// way: Twilio by its HX id, Meta by its name and language. A language holds
+// one or both, and a send uses the one for the connection the company's
+// number is on (lib/whatsapp.ts). `body` is the approved text, copied when
+// the template is saved, so the inbox can show what was sent.
 //
 // Pure: the inbox and Settings screens import it. The Twilio lookup is in
 // lib/whatsapp-templates-twilio.ts (server only); importing Twilio here put
@@ -32,7 +34,10 @@ export const FOLLOW_UP_LANGUAGE_NAMES: Record<FollowUpLanguage, string> = {
 }
 
 export interface FollowUpTemplate {
-  contentSid: string
+  /** Twilio's id, "HX…". */
+  contentSid?: string
+  /** Meta's name and language code ("en", "en_US"). */
+  meta?: { name: string; language: string }
   body: string
 }
 
@@ -50,16 +55,28 @@ export function isContentSid(v: unknown): v is string {
   return typeof v === 'string' && /^HX[0-9a-f]{32}$/i.test(v.trim())
 }
 
+/** A Meta template name: lower-case letters, digits and underscores. */
+export function isMetaTemplateName(v: unknown): v is string {
+  return typeof v === 'string' && /^[a-z0-9_]{1,512}$/.test(v.trim())
+}
+
+/** A Meta language code: "en", "es", "en_US", "pt_BR". */
+export function isMetaLanguage(v: unknown): v is string {
+  return typeof v === 'string' && /^[a-z]{2,3}(_[A-Z]{2})?$/.test(v.trim())
+}
+
 /** The company's follow-up templates, from tenants.settings; anything malformed is left out. */
 export function readFollowUpTemplates(settings: unknown): FollowUpTemplates {
   const raw = (settings as { whatsapp_templates?: { follow_up?: unknown } } | null)?.whatsapp_templates?.follow_up
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   const out: FollowUpTemplates = {}
   for (const lang of FOLLOW_UP_LANGUAGES) {
-    const t = (raw as Record<string, unknown>)[lang] as { contentSid?: unknown; body?: unknown } | undefined
-    if (t && isContentSid(t.contentSid) && typeof t.body === 'string' && t.body.trim()) {
-      out[lang] = { contentSid: t.contentSid.trim(), body: t.body }
-    }
+    const t = (raw as Record<string, unknown>)[lang] as { contentSid?: unknown; meta?: { name?: unknown; language?: unknown }; body?: unknown } | undefined
+    if (!t || typeof t.body !== 'string' || !t.body.trim()) continue
+    const contentSid = isContentSid(t.contentSid) ? t.contentSid.trim() : undefined
+    const meta = isMetaTemplateName(t.meta?.name) && isMetaLanguage(t.meta?.language)
+      ? { name: t.meta.name.trim(), language: t.meta.language.trim() } : undefined
+    if (contentSid || meta) out[lang] = { ...(contentSid && { contentSid }), ...(meta && { meta }), body: t.body }
   }
   return out
 }

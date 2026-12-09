@@ -16,7 +16,22 @@ describe('supplier sign-in code by WhatsApp (audit D1)', () => {
     process.env.TWILIO_SUPPLIER_CODE_CONTENT_SID = 'supplier_sign_in_code'
     expect(whatsAppCodeTemplate()).toBeNull()
     process.env.TWILIO_SUPPLIER_CODE_CONTENT_SID = ` ${SID} `
-    expect(whatsAppCodeTemplate()).toBe(SID)
+    expect(whatsAppCodeTemplate()).toEqual({ contentSid: SID })
+  })
+
+  it('names the Meta authentication template too, with its language', () => {
+    const was = process.env.META_SUPPLIER_CODE_TEMPLATE
+    process.env.TWILIO_SUPPLIER_CODE_CONTENT_SID = ''
+    process.env.META_SUPPLIER_CODE_TEMPLATE = 'supplier_code'
+    expect(whatsAppCodeTemplate()).toEqual({ meta: { name: 'supplier_code', language: 'en' } })
+    process.env.META_SUPPLIER_CODE_TEMPLATE = 'supplier_code:en_US'
+    process.env.TWILIO_SUPPLIER_CODE_CONTENT_SID = SID
+    expect(whatsAppCodeTemplate()).toEqual({ contentSid: SID, meta: { name: 'supplier_code', language: 'en_US' } })
+    process.env.META_SUPPLIER_CODE_TEMPLATE = 'Bad Name'
+    process.env.TWILIO_SUPPLIER_CODE_CONTENT_SID = ''
+    expect(whatsAppCodeTemplate()).toBeNull()
+    if (was === undefined) delete process.env.META_SUPPLIER_CODE_TEMPLATE
+    else process.env.META_SUPPLIER_CODE_TEMPLATE = was
   })
 
   it('records the number it went to', () => {
