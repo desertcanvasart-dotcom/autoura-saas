@@ -131,12 +131,18 @@ export function isSessionLive(s: { expires_at: string; revoked_at: string | null
 }
 
 /**
- * The approved WhatsApp sign-in code template (Twilio Content id `HX…`, audit
- * D1), or null while it is not set — then codes go by email only.
+ * The approved WhatsApp sign-in code template (audit D1), as each connection
+ * names it: Twilio's Content id (TWILIO_SUPPLIER_CODE_CONTENT_SID, `HX…`) and
+ * Meta's authentication template (META_SUPPLIER_CODE_TEMPLATE, "name" or
+ * "name:language"). Null while neither is set: codes then go by email only.
+ * The code goes from the shared number, through whichever connection it is on.
  */
-export function whatsAppCodeTemplate(): string | null {
+export function whatsAppCodeTemplate(): { contentSid?: string; meta?: { name: string; language: string } } | null {
   const sid = process.env.TWILIO_SUPPLIER_CODE_CONTENT_SID?.trim()
-  return sid && /^HX[0-9a-f]{32}$/i.test(sid) ? sid : null
+  const contentSid = sid && /^HX[0-9a-f]{32}$/i.test(sid) ? sid : undefined
+  const [name, language = 'en'] = String(process.env.META_SUPPLIER_CODE_TEMPLATE ?? '').trim().split(':')
+  const meta = /^[a-z0-9_]{1,512}$/.test(name) && /^[a-z]{2,3}(_[A-Z]{2})?$/.test(language) ? { name, language } : undefined
+  return contentSid || meta ? { ...(contentSid && { contentSid }), ...(meta && { meta }) } : null
 }
 
 /** supplier_login_codes.sent_to for a WhatsApp code: the number itself. */

@@ -4,8 +4,8 @@
 // Direct integration with Meta's WhatsApp Business Cloud API
 // (graph.facebook.com) — no Twilio in the path.
 //
-// Selected via WHATSAPP_PROVIDER=meta (see lib/whatsapp.ts dispatcher).
-// While WHATSAPP_PROVIDER is unset or 'twilio', none of this code runs
+// Used for the numbers listed in META_WHATSAPP_NUMBERS, or every number with
+// WHATSAPP_PROVIDER=meta (lib/whatsapp-tenant providerForNumber). Otherwise none of this code runs
 // in production — the Twilio path in lib/twilio-whatsapp.ts stays live.
 //
 // Env vars:
@@ -23,6 +23,7 @@ import { kindOfLink } from '@/lib/whatsapp/attachments'
 import crypto from 'crypto'
 import type { WhatsAppMessage } from './twilio-whatsapp'
 import { metaBusinessAccountIds, metaPhoneNumberIdFor } from './whatsapp-meta-numbers'
+import { sharedWhatsAppNumber } from './whatsapp-tenant'
 
 const GRAPH_BASE = 'https://graph.facebook.com'
 
@@ -59,11 +60,15 @@ async function ownNumberOf(tenantId: string | null | undefined): Promise<string 
 
 /**
  * The phone number ID this company sends from: its own number's, looked up
- * in Meta (lib/whatsapp-meta-numbers.ts), else the shared one.
+ * in Meta (lib/whatsapp-meta-numbers.ts), else the shared number's. A company
+ * with its own number never falls back to the shared one: its customers
+ * would hear from another company's number (the white-label rule). Then the
+ * send fails with a reason instead.
  */
 export async function senderPhoneNumberId(tenantId: string | null | undefined): Promise<string | undefined> {
-  const own = await metaPhoneNumberIdFor(await ownNumberOf(tenantId))
-  return own ?? phoneNumberId()
+  const own = await ownNumberOf(tenantId)
+  if (own) return (await metaPhoneNumberIdFor(own)) ?? undefined
+  return phoneNumberId() || (await metaPhoneNumberIdFor(sharedWhatsAppNumber())) || undefined
 }
 
 // ============================================
@@ -175,6 +180,53 @@ export async function sendViaMeta({
   } catch (error: any) {
     console.error('❌ Failed to send WhatsApp message via Meta:', error)
     return { success: false, error: error.message }
+  }
+}
+
+/**
+ * Send an approved template by its name and language: the one message
+ * WhatsApp accepts after the customer's 24-hour window. `variables` fill
+ * {{1}}, {{2}} … in order. `codeButton` is for an authentication template
+ * (a sign-in code): Meta wants the code again for its "copy code" button.
+ */
+export async function sendTemplateViaMeta({ to, name, language, variables, tenantId, codeButton }: {
+  to: string
+  name: string
+  language: string
+  variables: Record<string, string>
+  tenantId: string | null
+  codeButton?: string
+}): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  try {
+    const token = accessToken()
+    const numberId = await senderPhoneNumberId(tenantId)
+    if (!token || !numberId) throw new Error('This number is not connected to Meta yet.')
+    const ordered = Object.keys(variables).sort((a, b) => Number(a) - Number(b)).map(k => ({ type: 'text', text: variables[k] }))
+    const components: Array<Record<string, unknown>> = []
+    if (ordered.length) components.push({ type: 'body', parameters: ordered })
+    if (codeButton) components.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: codeButton }] })
+    const response = await fetch(`${GRAPH_BASE}/${graphVersion()}/${numberId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: formatMetaNumber(to),
+        type: 'template',
+        template: { name, language: { code: language }, ...(components.length && { components }) },
+      }),
+      signal: AbortSignal.timeout(15_000),
+    })
+    const json = await response.json().catch(() => null)
+    if (!response.ok) {
+      console.error('❌ Meta template send failed:', json?.error || response.statusText)
+      return { success: false, error: json?.error?.message || `Meta refused the template (HTTP ${response.status})` }
+    }
+    const messageId = json?.messages?.[0]?.id
+    return messageId ? { success: true, messageId } : { success: false, error: 'Cloud API returned no message id' }
+  } catch (error) {
+    console.error('❌ Failed to send WhatsApp template via Meta:', error)
+    return { success: false, error: (error as Error).message }
   }
 }
 
