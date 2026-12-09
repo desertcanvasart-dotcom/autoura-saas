@@ -1,0 +1,69 @@
+// ============================================
+// Nights the parse could not give a bed — said, never silent
+// ============================================
+// ITN-S-2026-9303 (2026-12-09): the customer named the St Regis for two nights.
+// It is not in Rates › Hotels, so the parse left both nights empty without a
+// word, and the save then carried the last hotel's city forward. The customer
+// was booking their own hotels, so the package should have been Tours only.
+//
+// Pure: the parse supplies what the AI read and what the grid picked.
+
+export interface NamedStay {
+  /** The hotel as the customer wrote it. */
+  name: string
+  /** The trip's day numbers whose night is spent there. */
+  nights: number[]
+}
+
+export interface HotelGapInput {
+  /** Hotels the customer names for their nights. */
+  named: NamedStay[]
+  /** The customer says they book (or have) their own hotels. */
+  ownHotels: boolean
+  /** The chosen package sells hotels. */
+  sellsHotels: boolean
+  /** The package's name, for the notes. */
+  packageName: string
+  /** Rates › Hotels: every saved hotel's name. */
+  catalog: string[]
+  /** Each day of the trip, and whether a hotel or ship is picked for its night. */
+  days: Array<{ dayNumber: number; hasBed: boolean }>
+}
+
+// Words that say nothing about which hotel it is.
+const FILLER = new Set(['the', 'a', 'an', 'and', 'by', 'of', 'at', 'in', 'hotel', 'hotels', 'resort', 'resorts', 'spa', 'suites', 'cairo', 'giza', 'luxor', 'aswan', 'hurghada', 'alexandria', 'egypt'])
+const tokens = (s: string) => new Set(s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(w => w && !FILLER.has(w)))
+const within = (a: Set<string>, b: Set<string>) => a.size > 0 && [...a].every(w => b.has(w))
+
+/** Is this hotel name one of the saved hotels? Every telling word of one is in the other. */
+export function inCatalog(name: string, catalog: readonly string[]): boolean {
+  const mine = tokens(name)
+  if (mine.size === 0) return true // nothing to tell it by: no warning
+  return catalog.some(saved => {
+    const theirs = tokens(saved)
+    return within(mine, theirs) || within(theirs, mine)
+  })
+}
+
+const dayList = (n: number[]) => (n.length === 1 ? `night ${n[0]}` : `nights ${n.join(', ')}`)
+
+/** What to tell the operator about the trip's nights. */
+export function hotelGapNotes(input: HotelGapInput): string[] {
+  if (!input.sellsHotels) return []
+  const notes: string[] = []
+  if (input.ownHotels) {
+    notes.push(`The customer seems to book their own hotels, but ${input.packageName} sells hotels. If they do, choose Tours only, and the nights are left to them.`)
+  }
+  const missing = input.named.filter(h => h.name.trim() && !inCatalog(h.name, input.catalog))
+  const said = new Set<number>()
+  for (const h of missing) {
+    const nights = [...new Set(h.nights)].filter(n => Number.isInteger(n) && n > 0).sort((a, b) => a - b)
+    nights.forEach(n => said.add(n))
+    notes.push(`The customer names ${h.name.trim()}${nights.length ? ` for ${dayList(nights)}` : ''}, which is not in Rates › Hotels, so no hotel is priced there. Add it in Rates › Hotels, or pick another hotel${input.ownHotels ? '' : ' — or, if the customer books their own hotels, choose Tours only'}.`)
+  }
+  // Every night but the last day's needs a bed.
+  const ordered = [...input.days].sort((a, b) => a.dayNumber - b.dayNumber)
+  const empty = ordered.slice(0, -1).filter(d => !d.hasBed && !said.has(d.dayNumber)).map(d => d.dayNumber)
+  if (empty.length > 0) notes.push(`No hotel is picked for ${dayList(empty)}. Pick one on ${empty.length === 1 ? 'that day' : 'those days'}, or choose a package without hotels.`)
+  return notes
+}
