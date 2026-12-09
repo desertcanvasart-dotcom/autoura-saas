@@ -756,7 +756,13 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
         sellsHotels: pkg.includes.accommodation,
         packageName: pkg.name,
         catalog: (rates.accommodation as Array<{ property_name?: string | null; hotel_name?: string | null }>).map(r => hotelNameOf(r)),
-        days: (days as Array<{ dayNumber: number; slots: ScrubbableSlot[] }>).map(d => ({ dayNumber: d.dayNumber, hasBed: bed(d) })),
+        days: (days as Array<{ dayNumber: number; slots: ScrubbableSlot[]; city?: string; title?: string }>).map(d => ({
+          dayNumber: d.dayNumber,
+          hasBed: bed(d),
+          hasCruise: (d.slots.find(s => s.slotId === 'cruise')?.selectedItems?.length ?? 0) > 0,
+          city: d.city,
+          title: d.title,
+        })),
       }))
     }
 

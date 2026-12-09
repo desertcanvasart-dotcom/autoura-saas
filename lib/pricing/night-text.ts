@@ -22,7 +22,7 @@
 // chain and generic words free to sit in between or on either side.
 
 import { EGYPT_CITIES } from '@/lib/constants/egypt-cities'
-import { isFillerWord } from '@/lib/pricing/hotel-mentions'
+import { isFillerWord, isTownWord } from '@/lib/pricing/hotel-mentions'
 
 export type NightKind = 'hotel' | 'ship'
 
@@ -57,6 +57,9 @@ const SHIP_PREFIX = new Set(['ms', 'mv', 'ss'])
 const JOINING = new Set(['the', 'and', 'by', 'a', 'an', 'at', 'of'])
 
 const normWord = (w: string) => w.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+
+// Generic words (not chains): never part of a hotel's telling words.
+const GENERIC_WORDS = new Set(['hotel', 'hotels', 'resort', 'resorts', 'spa', 'the', 'and', 'by', 'a', 'an', 'at', 'of', 'suites', 'suite', 'inn', 'lodge', 'boutique', 'collection', 'luxury'])
 
 const isFiller = (word: string, kind: NightKind) => isFillerWord(word) || (kind === 'ship' && SHIP_FILLER.has(word))
 
@@ -100,7 +103,14 @@ function tokens(text: string): Token[] {
 
 /** The words that identify the property; [] when nothing distinctive is left. */
 export function nightNameWords(name: string, kind: NightKind): string[] {
-  const words = tokens(name).map(t => t.word).filter(w => !isFiller(w, kind))
+  let words = tokens(name).map(t => t.word).filter(w => !isFiller(w, kind))
+  // Only a town is left ("Mövenpick Aswan Resort" → "aswan"): every day in
+  // Aswan would "name" it. The chain and the town together, as written
+  // (ITN-S-2026-4295, 2026-12-09).
+  if (kind === 'hotel' && words.length > 0 && words.every(isTownWord)) {
+    const named = tokens(name).map(t => t.word).filter(w => !GENERIC_WORDS.has(w))
+    words = named.length >= 2 ? named : []
+  }
   // One short word ("Grand", "Tuya") would match half the itineraries.
   return words.join(' ').length >= 5 ? words : []
 }
