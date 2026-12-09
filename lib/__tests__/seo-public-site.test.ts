@@ -44,7 +44,7 @@ describe('page metadata', () => {
   })
 
   it('the public section layouts all use it, with a 110–160 character description', () => {
-    for (const section of ['about', 'contact', 'demo', 'integrations', 'pricing', 'privacy', 'terms']) {
+    for (const section of ['about', 'contact', 'demo', 'integrations', 'pricing', 'privacy', 'terms', 'data-deletion']) {
       const src = read(`app/(public)/${section}/layout.tsx`)
       expect(src, section).toContain('buildPageMetadata(')
       expect(src, section).toContain(`path: '/${section}'`)
