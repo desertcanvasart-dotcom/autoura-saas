@@ -3,7 +3,7 @@ import { loadDocumentIdentity } from '@/lib/document-identity'
 import { createAdminClient, createAuthenticatedClient, requireAuth } from '@/lib/supabase-server';
 import { renderToBuffer } from '@react-pdf/renderer';
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF';
-import { loadPdfStory } from '@/lib/trip-page/pdf-story';
+import { b2cPdfProps } from '@/lib/customer-language/quote-pdf';
 import React from 'react';
 import type { Json, Tables } from '@/types/database.types';
 import { gateRole } from '@/lib/api-role-gate'
@@ -135,7 +135,7 @@ export async function POST(
       React.createElement(B2CQuotePDF, {
         quote: toPdfQuote(quote),
         company: await loadDocumentIdentity(tenantId),
-        story: await loadPdfStory(createAdminClient() as never, tenantId, quote as Record<string, unknown>),
+        ...(await b2cPdfProps(createAdminClient() as never, tenantId, quote as Record<string, unknown>)),
       }) as any
     );
 
@@ -263,7 +263,7 @@ export async function GET(
       React.createElement(B2CQuotePDF, {
         quote: toPdfQuote(quote),
         company: await loadDocumentIdentity(tenantId),
-        story: await loadPdfStory(createAdminClient() as never, tenantId, quote as Record<string, unknown>),
+        ...(await b2cPdfProps(createAdminClient() as never, tenantId, quote as Record<string, unknown>)),
       }) as any
     );
 

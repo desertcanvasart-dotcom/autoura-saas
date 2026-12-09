@@ -3,7 +3,7 @@ import { loadDocumentIdentity } from '@/lib/document-identity'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { createElement } from 'react'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
-import { loadPdfStory } from '@/lib/trip-page/pdf-story'
+import { b2cPdfProps } from '@/lib/customer-language/quote-pdf'
 import B2BQuotePDF from '@/components/pdf/B2BQuotePDF'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { quoteCompleteness, allowsIncomplete, describeGaps } from '@/lib/pricing/quote-completeness'
@@ -128,7 +128,7 @@ export async function GET(
       const pdfDoc = createElement(B2CQuotePDF, {
         quote,
         company: await loadDocumentIdentity(authResult.tenant_id),
-        story: await loadPdfStory(supabaseAdmin, authResult.tenant_id!, quote as Record<string, unknown>),
+        ...(await b2cPdfProps(supabaseAdmin, authResult.tenant_id!, quote as Record<string, unknown>)),
       })
       pdfBuffer = await renderToBuffer(pdfDoc as any) as Buffer
     } else {

@@ -5,11 +5,10 @@ import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/render
 import { QUOTE_PDF_FONT } from '@/lib/pdf/quote-fonts'
 import { formatMoney } from '@/lib/currency-totals'
 import { formatDateOnly } from '@/lib/date-utils'
-import { saleLine } from '@/lib/promotions/sale'
-import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
-import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
-import { variantNotes } from '@/lib/quotes/variant-choices'
 import type { PdfStory } from '@/lib/trip-page/pdf-story'
+import { LANGUAGE_INFO, type CustomerLanguage } from '@/lib/customer-language/languages'
+import { PDF_WORDS, fill } from '@/lib/customer-language/words'
+import { pdfText } from '@/lib/customer-language/pdf-text'
 
 // Styles take the agency's brand colour (Settings → Organization); they were
 // a fixed blue (B2C) / purple (B2B) whatever the agency's colours.
@@ -183,6 +182,10 @@ interface B2CQuotePDFProps {
   company?: CompanyIdentity
   /** The trip page's approved story, still true to the trip (lib/trip-page/pdf-story). None: no section. */
   story?: PdfStory | null
+  /** The customer's language (lib/customer-language/quote-pdf): English unless every sentence is approved in it. */
+  language?: CustomerLanguage
+  /** The approved translation of each sentence the PDF prints; as written when none. */
+  tx?: (s: string | null | undefined) => string
   quote: {
     quote_number: string
     num_travelers: number
@@ -219,52 +222,57 @@ interface B2CQuotePDFProps {
   }
 }
 
-const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }, story = null }) => {
+const asIs = (s: string | null | undefined) => (s ?? '').trim()
+
+const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }, story = null, language = 'en', tx = asIs }) => {
   const styles = makeStyles(quotePalette(company))
-  // The categories the price covers, by name only.
-  const includedLabels = Object.entries(quote.cost_breakdown || {})
-    .filter(([, value]) => Number(value) > 0)
-    .map(([key]) => key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()))
+  const w = PDF_WORDS[language]
+  const locale = LANGUAGE_INFO[language].locale
   const money = (n: unknown) => formatMoney(n, quote.currency)
-  const priceRows = quotePriceRows(quote)
-  const sale = saleLine(quote, money)
-  const ownHotels = ownHotelsNote(readOwnHotels(quote.itineraries?.own_hotels))
+  // The PDF's own text (lib/customer-language/pdf-text): the same list the
+  // sender approves in the customer's language.
+  const text = pdfText(quote, story)
+  const includedLabels = text.included.map(tx)
+  const priceRows = text.priceRows
+  const sale = text.sale && tx(text.sale)
+  const ownHotels = text.ownHotels && tx(text.ownHotels)
   // Calendar dates as dates: toLocaleDateString() with no locale printed
   // "11/8/2026" on the server, and a UTC parse moves a date-only value.
-  const day = (d: string | null | undefined) => formatDateOnly(d, 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  const day = (d: string | null | undefined) => formatDateOnly(d, locale, { day: 'numeric', month: 'long', year: 'numeric' })
+  const label = (s: string) => (language === 'ja' ? `${s}：` : `${s}:`)
 
   return (
     <Document>
       <Page size="A4" style={styles.page}>
         {/* Footer on every page — declared first, so it repeats from page 1 */}
-        <QuoteFooter company={company} />
+        <QuoteFooter company={company} pageLabel={w.page} />
         {/* Header */}
         <QuoteHeader
           company={company}
-          title="Quotation"
+          title={w.quotation}
           number={quote.quote_number}
-          date={`Issued ${new Date(quote.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`}
+          date={fill(w.issued, { date: new Date(quote.created_at).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) })}
         />
 
         {/* Client Information */}
         {quote.clients && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Client Information</Text>
+            <Text style={styles.sectionTitle}>{w.clientInformation}</Text>
             <View style={styles.row}>
-              <Text style={styles.label}>Name:</Text>
+              <Text style={styles.label}>{label(w.name)}</Text>
               <Text style={styles.value}>{quote.clients.full_name}</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.label}>Email:</Text>
-              <Text style={styles.value}>{quote.clients.email || 'Not provided'}</Text>
+              <Text style={styles.label}>{label(w.email)}</Text>
+              <Text style={styles.value}>{quote.clients.email || w.notProvided}</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.label}>Phone:</Text>
-              <Text style={styles.value}>{quote.clients.phone || 'Not provided'}</Text>
+              <Text style={styles.label}>{label(w.phone)}</Text>
+              <Text style={styles.value}>{quote.clients.phone || w.notProvided}</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.label}>Nationality:</Text>
-              <Text style={styles.value}>{quote.clients.nationality || 'Not specified'}</Text>
+              <Text style={styles.label}>{label(w.nationality)}</Text>
+              <Text style={styles.value}>{quote.clients.nationality || w.notSpecified}</Text>
             </View>
           </View>
         )}
@@ -272,35 +280,35 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
         {/* Trip Information */}
         {quote.itineraries && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Trip Details</Text>
+            <Text style={styles.sectionTitle}>{w.tripDetails}</Text>
             <View style={styles.row}>
-              <Text style={styles.label}>Trip Name:</Text>
-              <Text style={styles.value}>{quote.itineraries.trip_name}</Text>
+              <Text style={styles.label}>{label(w.tripName)}</Text>
+              <Text style={styles.value}>{tx(quote.itineraries.trip_name)}</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.label}>Duration:</Text>
-              <Text style={styles.value}>{quote.itineraries.total_days} days</Text>
+              <Text style={styles.label}>{label(w.duration)}</Text>
+              <Text style={styles.value}>{quote.itineraries.total_days === 1 ? w.oneDay : fill(w.days, { n: quote.itineraries.total_days })}</Text>
             </View>
             {/* A trip with no dates yet: no row, never 1/1/1970. */}
             {quote.itineraries.start_date && (
               <View style={styles.row}>
-                <Text style={styles.label}>Start Date:</Text>
+                <Text style={styles.label}>{label(w.startDate)}</Text>
                 <Text style={styles.value}>{day(quote.itineraries.start_date)}</Text>
               </View>
             )}
             {quote.itineraries.end_date && (
               <View style={styles.row}>
-                <Text style={styles.label}>End Date:</Text>
+                <Text style={styles.label}>{label(w.endDate)}</Text>
                 <Text style={styles.value}>{day(quote.itineraries.end_date)}</Text>
               </View>
             )}
             <View style={styles.row}>
-              <Text style={styles.label}>Travelers:</Text>
-              <Text style={styles.value}>{quotePartyText(quote) ?? `${quote.num_travelers} person${quote.num_travelers > 1 ? 's' : ''}`}</Text>
+              <Text style={styles.label}>{label(w.travellers)}</Text>
+              <Text style={styles.value}>{text.party ? tx(text.party) : quote.num_travelers === 1 ? w.onePerson : fill(w.persons, { n: quote.num_travelers })}</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.label}>Service Level:</Text>
-              <Text style={styles.value}>{quote.tier.charAt(0).toUpperCase() + quote.tier.slice(1)}</Text>
+              <Text style={styles.label}>{label(w.serviceLevel)}</Text>
+              <Text style={styles.value}>{tx(text.tier)}</Text>
             </View>
           </View>
         )}
@@ -308,17 +316,17 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
         {/* Your journey: the approved story (stage E), as on the trip page. */}
         {story && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Your Journey</Text>
+            <Text style={styles.sectionTitle}>{w.yourJourney}</Text>
             {(story.opening ?? []).map((p, i) => (
-              <Text key={`o${i}`} style={styles.storyText}>{p}</Text>
+              <Text key={`o${i}`} style={styles.storyText}>{tx(p)}</Text>
             ))}
             {story.days.map(d => (
               <View key={d.dayNumber} style={styles.storyDay} wrap={d.paragraphs.join(' ').length > 900}>
                 <Text style={styles.storyDayTitle}>
-                  Day {d.dayNumber}{d.date ? ` · ${day(d.date)}` : ''} — {d.title}
+                  {fill(w.day, { n: d.dayNumber })}{d.date ? ` · ${day(d.date)}` : ''} — {tx(d.title)}
                 </Text>
                 {d.paragraphs.map((p, i) => (
-                  <Text key={i} style={styles.storyText}>{p}</Text>
+                  <Text key={i} style={styles.storyText}>{tx(p)}</Text>
                 ))}
               </View>
             ))}
@@ -330,39 +338,39 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
             supplier sums (cost_breakdown), which add up to total_cost, right
             above the selling price: the margin, worked out for the client. */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Price</Text>
+          <Text style={styles.sectionTitle}>{w.price}</Text>
 
           {includedLabels.length > 0 && (
             <View style={styles.row}>
-              <Text style={styles.label}>Includes:</Text>
+              <Text style={styles.label}>{label(w.includes)}</Text>
               <Text style={styles.value}>{includedLabels.join(', ')}</Text>
             </View>
           )}
 
           {ownHotels && (
             <View style={styles.row}>
-              <Text style={styles.label}>Hotels:</Text>
-              <Text style={styles.value}>Not included: you book your own. {ownHotels}</Text>
+              <Text style={styles.label}>{label(w.hotels)}</Text>
+              <Text style={styles.value}>{w.ownHotels} {ownHotels}</Text>
             </View>
           )}
 
-          {variantNotes(quote.variant_choices).map(n => (
+          {text.variants.map(n => (
             <View key={n.heading} style={styles.row}>
-              <Text style={styles.label}>{n.heading}:</Text>
-              <Text style={styles.value}>{n.text}</Text>
+              <Text style={styles.label}>{label(tx(n.heading))}</Text>
+              <Text style={styles.value}>{tx(n.text)}</Text>
             </View>
           ))}
 
           {sale && (
             <View style={styles.row}>
-              <Text style={styles.label}>Sale:</Text>
+              <Text style={styles.label}>{label(w.sale)}</Text>
               <Text style={styles.value}>{sale}</Text>
             </View>
           )}
 
           {/* Total Price */}
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Total Price</Text>
+            <Text style={styles.totalLabel}>{w.totalPrice}</Text>
             <Text style={styles.totalValue}>
               {money(quote.selling_price)}
             </Text>
@@ -371,12 +379,12 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
           {/* Per Person Price: with children, what each traveller pays */}
           {priceRows ? priceRows.map((row, i) => (
             <View key={i} style={styles.perPersonRow}>
-              <Text style={styles.perPersonLabel}>{row.label}</Text>
-              <Text style={styles.perPersonValue}>{rowPrice(row, money)}</Text>
+              <Text style={styles.perPersonLabel}>{tx(row.label)}</Text>
+              <Text style={styles.perPersonValue}>{row.price === 0 ? w.free : money(row.price)}</Text>
             </View>
           )) : <View style={styles.perPersonRow}>
             <Text style={styles.perPersonLabel}>
-              Price per person ({quote.num_travelers} traveler{quote.num_travelers > 1 ? 's' : ''})
+              {quote.num_travelers === 1 ? w.pricePerPersonOne : fill(w.pricePerPerson, { n: quote.num_travelers })}
             </Text>
             <Text style={styles.perPersonValue}>
               {money(quote.price_per_person)}
@@ -387,23 +395,23 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
         {/* Client Notes */}
         {quote.client_notes && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Additional Information</Text>
+            <Text style={styles.sectionTitle}>{w.additionalInformation}</Text>
             <View style={styles.notes}>
-              <Text style={styles.notesText}>{quote.client_notes}</Text>
+              <Text style={styles.notesText}>{tx(text.clientNotes)}</Text>
             </View>
           </View>
         )}
 
         {/* Quote Validity — kept on one page with its heading */}
         <View style={styles.section} wrap={false}>
-          <Text style={styles.sectionTitle}>Quote Validity</Text>
+          <Text style={styles.sectionTitle}>{w.quoteValidity}</Text>
           <View style={styles.row}>
-            <Text style={styles.label}>Quote Date:</Text>
+            <Text style={styles.label}>{label(w.quoteDate)}</Text>
             <Text style={styles.value}>{day(quote.created_at)}</Text>
           </View>
           {quote.valid_until && (
             <View style={styles.row}>
-              <Text style={styles.label}>Valid Until:</Text>
+              <Text style={styles.label}>{label(w.validUntil)}</Text>
               <Text style={styles.value}>{day(quote.valid_until)}</Text>
             </View>
           )}

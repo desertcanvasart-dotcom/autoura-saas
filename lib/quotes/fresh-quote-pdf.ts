@@ -12,7 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadDocumentIdentity } from '@/lib/document-identity'
 import { uploadShareablePdf } from '@/lib/storage/shareable-pdf'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
-import { loadPdfStory } from '@/lib/trip-page/pdf-story'
+import { b2cPdfProps } from '@/lib/customer-language/quote-pdf'
 import B2BQuotePDF from '@/components/pdf/B2BQuotePDF'
 
 export type FreshQuotePdf = { ok: true; url: string } | { ok: false; error: string }
@@ -25,7 +25,7 @@ export async function freshQuotePdf(
 ): Promise<FreshQuotePdf> {
   const company = await loadDocumentIdentity(opts.tenantId)
   const element = opts.type === 'b2c'
-    ? createElement(B2CQuotePDF, { quote: opts.quote, company, story: await loadPdfStory(admin, opts.tenantId, opts.quote) } as never)
+    ? createElement(B2CQuotePDF, { quote: opts.quote, company, ...(await b2cPdfProps(admin, opts.tenantId, opts.quote)) } as never)
     : createElement(B2BQuotePDF, { quote: opts.quote, company } as never)
   const bytes = (await renderToBuffer(element as never)) as Buffer
 

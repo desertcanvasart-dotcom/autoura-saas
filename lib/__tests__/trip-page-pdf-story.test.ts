@@ -98,7 +98,8 @@ describe('every client quote PDF passes the story', () => {
   it.each(sites)('%s', file => {
     const src = readFileSync(join(process.cwd(), file), 'utf8')
     const renders = src.match(/createElement\(B2CQuotePDF|<B2CQuotePDF|B2CQuotePDF,/g)?.length ?? 0
-    const stories = src.match(/story: await loadPdfStory\(/g)?.length ?? 0
+    // The story comes with the customer's language (lib/customer-language/quote-pdf).
+    const stories = src.match(/story: await loadPdfStory\(|\.\.\.\(await b2cPdfProps\(/g)?.length ?? 0
     expect(renders).toBeGreaterThan(0)
     expect(stories).toBeGreaterThan(0)
   })
