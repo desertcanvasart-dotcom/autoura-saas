@@ -1,7 +1,7 @@
 'use client'
 
-// The sale on a quote, on its staff page (lib/promotions/sale). Nothing is
-// shown while no tour is on sale and the quote has no sale of its own.
+// The sale on a quote, on its staff page (lib/promotions/sale), and the coupon
+// code the customer gave. Staff can always enter a code on an open quote.
 
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2, Tag } from 'lucide-react'
@@ -11,13 +11,15 @@ import { formatDateOnly } from '@/lib/date-utils'
 interface View {
   canChange: boolean
   tour: { id: string; name: string } | null
-  sale: { name: string; endsOn: string; ended: boolean } | null
+  sale: { name: string; code: string | null; endsOn: string; ended: boolean } | null
+  coupon: { code: string; problem: string | null; onQuote: boolean; allTours: boolean } | null
   tours: Array<{ id: string; name: string }>
 }
 
 export default function QuoteSaleCard({ quoteId, refreshKey, onChanged }: { quoteId: string; refreshKey: unknown; onChanged: () => void }) {
   const [view, setView] = useState<View | null>(null)
   const [busy, setBusy] = useState(false)
+  const [code, setCode] = useState('')
 
   const load = useCallback(async () => {
     const data = await fetch(`/api/quotes/b2c/${quoteId}/sale`).then(r => r.json()).catch(() => null)
@@ -25,16 +27,17 @@ export default function QuoteSaleCard({ quoteId, refreshKey, onChanged }: { quot
   }, [quoteId])
   useEffect(() => { void load() }, [load, refreshKey])
 
-  if (!view || (!view.sale && (!view.canChange || view.tours.length === 0))) return null
+  if (!view || (!view.sale && !view.coupon && !view.canChange)) return null
 
-  const choose = async (tourId: string | null) => {
+  const put = async (body: { tour_id?: string | null; coupon_code?: string | null }) => {
     setBusy(true)
     try {
       const res = await fetch(`/api/quotes/b2c/${quoteId}/sale`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tour_id: tourId }),
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       })
       const data = await res.json()
       if (!data.success) throw new Error(data.error)
+      if ('coupon_code' in body) setCode('')
       if (data.refused) showToast('warning', data.refused)
       else showToast('success', data.changed ? 'Price updated. If the customer already has this quote, send it again.' : 'Saved. No sale applies to this quote now.')
       await load()
@@ -46,7 +49,8 @@ export default function QuoteSaleCard({ quoteId, refreshKey, onChanged }: { quot
     }
   }
 
-  const { sale, tour, tours, canChange } = view
+  const choose = (tourId: string | null) => put({ tour_id: tourId })
+  const { sale, tour, tours, canChange, coupon } = view
   const options = tour && !tours.some(t => t.id === tour.id) ? [tour, ...tours] : tours
   // The trip's tour is on sale and the quote is not at that price yet.
   const offer = canChange && !sale && !!tour && tours.some(t => t.id === tour.id)
@@ -61,7 +65,32 @@ export default function QuoteSaleCard({ quoteId, refreshKey, onChanged }: { quot
             : `“${sale.name}” is on this quote until ${formatDateOnly(sale.endsOn)}.`}
         </p>
       )}
-      {canChange && (
+      {coupon && (
+        <div className="mb-3 flex items-start justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm">
+          <p className={coupon.onQuote ? 'text-gray-700' : 'text-amber-800'}>
+            Code <span className="font-mono font-medium">{coupon.code}</span>:{' '}
+            {coupon.onQuote ? 'on this quote.' : coupon.problem ?? 'not on this quote: the sale gives a better price.'}
+          </p>
+          {canChange && (
+            <button type="button" disabled={busy} onClick={() => put({ coupon_code: null })} className="shrink-0 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:opacity-50">
+              Remove
+            </button>
+          )}
+        </div>
+      )}
+      {canChange && !coupon && (
+        <form className="mb-3 flex gap-2" onSubmit={e => { e.preventDefault(); if (code.trim()) void put({ coupon_code: code }) }}>
+          <input
+            aria-label="Customer's code" value={code} maxLength={30} placeholder="Customer's code" disabled={busy}
+            onChange={e => setCode(e.target.value.toUpperCase().replace(/\s+/g, ''))}
+            className="min-w-0 flex-1 px-3 py-2 text-sm font-mono border border-gray-300 rounded-lg disabled:opacity-50"
+          />
+          <button type="submit" disabled={busy || !code.trim()} className="px-3 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50">
+            Apply
+          </button>
+        </form>
+      )}
+      {canChange && (tours.length > 0 || tour) && (
         <>
           <label className="block text-xs font-medium text-gray-600 mb-1" htmlFor="quote-sale-tour">Which tour is this trip?</label>
           <select
@@ -71,6 +100,7 @@ export default function QuoteSaleCard({ quoteId, refreshKey, onChanged }: { quot
             <option value="">None (regular price)</option>
             {options.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
+          <p className="text-xs text-gray-500 mt-1">Only tours on sale now{coupon && !coupon.allTours ? ' or in the code' : ''} are listed.</p>
           {(offer || sale?.ended) && (
             <button
               type="button" disabled={busy} onClick={() => choose(tour?.id ?? null)}

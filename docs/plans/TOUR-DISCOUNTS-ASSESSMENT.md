@@ -45,6 +45,14 @@ Settings → Sales and discounts, the quote's Sale card, and the sale on the cus
 - **Which tour a trip is** comes from "Quote this tour", or staff pick it on the Sale card (few website enquiries are linked to a tour).
 - **The 30-day "was" price check (§0.2) moves to stage 2**, where the website first shows a "was" price, with the 14-day gap between sales (§6). On a quote, the regular price is that quote's own price without the sale.
 
+### 0.5 Stage 4 as built: coupon codes (2026-12-09)
+Owner decisions (12-09, all as recommended): a coupon is for chosen tours **or all tours**; an **optional total limit** and **once per customer**, a use counting when a booking is confirmed (given back if cancelled); the customer types the code on the **website's form**, and staff can enter one on the quote's **Sale card**; **not on peak dates**, like a sale.
+- **Same table** (migration 519): `code` (upper case, unique in the company), `all_tours`, `max_uses`. A coupon is made from Settings → Sales and discounts → New coupon.
+- **The code is on the trip** (`itineraries.coupon_code`), beside its tour: every place that prices a customer quote (Quote Builder, quote from an itinerary, edit, Sale card) puts the better of the tour's sale and the trip's coupon on it, never both. `b2c_quotes.sale.code` says when it was the coupon. The customer sees "Name (code X)".
+- **Uses:** `tour_promotion_uses`, one row per confirmed booking whose quote had the coupon, written by a trigger on bookings. Once per customer is by the trip's client.
+- **Website:** the site's server asks `GET /api/publish/feed/v1/coupon?code=&tours=&date=` with its feed key (not a public endpoint, as planned in §5): it answers that code only, with a reason when it does not work; a code below cost at the lowest markup is "unknown". 30 checks per 10 minutes per site. The code reaches Autoura in the enquiry (`coupon`), as a note line; staff enter it on the quote.
+- Never shown as a "was" price: the sales feed leaves coupons out.
+
 ---
 
 ## 1. How a tour price is made and shown today

@@ -18,7 +18,7 @@ import { defaultCostMode } from '@/lib/itineraries/default-cost-mode'
 import { packageTypeOf } from '@/lib/package-types'
 import { savedChecklist } from '@/lib/requests/checklist'
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
-import { applySale, ownTour } from '@/lib/promotions/server'
+import { applySale, ownTour, tripCoupon } from '@/lib/promotions/server'
 import { saleFields, withoutSale, type QuoteSale } from '@/lib/promotions/sale'
 import { isOwnAddress, loadOwnAddresses } from '@/lib/email/own-address'
 import { resolveMarginPercent } from '@/lib/pricing/resolve-margin'
@@ -582,7 +582,7 @@ export async function POST(request: NextRequest) {
       const input = { ...regularPrice, child_prices: regularPrice.child_prices as never, valid_until: openRegular?.valid_until ?? null }
       const onSale = await applySale(
         supabase as never, tenant_id,
-        { tourId: itinerary.partner_id ? null : itinerary.tour_template_id, departure: config.startDate || null }, input,
+        { tourId: itinerary.partner_id ? null : itinerary.tour_template_id, departure: config.startDate || null, coupon: tripCoupon(itinerary) }, input,
       ).catch(err => {
         // The trip is saved by now: the quote gets its regular price, and staff are told.
         console.error('[pricing-grid/save] sales:', err instanceof Error ? err.message : err)

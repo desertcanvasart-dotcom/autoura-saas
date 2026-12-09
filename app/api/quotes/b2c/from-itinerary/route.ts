@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server';
 import { priceB2cQuote } from '@/lib/quotes/b2c-quote-price';
-import { applySale } from '@/lib/promotions/server';
+import { applySale, tripCoupon } from '@/lib/promotions/server';
 import { recordsInTenant } from '@/lib/quotes/records-in-tenant';
 import { roleDenied } from '@/lib/api-role-gate'
 
@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
     // Today's sale on the trip's tour, if any (never a partner's trip).
     const { fields: onSale, refused: saleNote } = await applySale(
       supabase as never, authResult.tenant_id!,
-      { tourId: itinerary.partner_id ? null : itinerary.tour_template_id, departure: itinerary.start_date },
+      { tourId: itinerary.partner_id ? null : itinerary.tour_template_id, departure: itinerary.start_date, coupon: tripCoupon(itinerary) },
       {
         selling_price, price_per_person, child_prices: null, num_travelers: Number(num_travelers), currency: currency || 'EUR',
         total_cost, season_percent: season.season_percent, valid_until: valid_until || null,
