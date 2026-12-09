@@ -76,11 +76,7 @@ export function travellerAccountsOn(customerPage: unknown): boolean {
   return !!customerPage && typeof customerPage === 'object' && (customerPage as Record<string, unknown>).travellerAccounts === true
 }
 
-/** Where a company's travellers sign in: its trip address, else the app's own with the company in the path. */
-export function myTripsUrl(base: string, tenantId: string, onTripAddress: boolean): string {
-  const b = base.replace(/\/+$/, '')
-  return onTripAddress ? `${b}/my-trips` : `${b}/my-trips/${tenantId}`
-}
+export { myTripsUrl } from '@/lib/traveller-links'
 
 /** The answer to every code request, known traveller or not: nobody can probe who travels with a company. */
 export const SAME_ANSWER = 'If we have your trips under this address, a code is on its way. It works for 10 minutes. No email? Check your spam folder.'
