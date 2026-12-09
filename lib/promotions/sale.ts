@@ -30,6 +30,12 @@ export interface Promotion {
   travel_to: string | null
   started_at: string | null
   stopped_at: string | null
+  /** Null for a sale; a coupon's code, upper case. */
+  code: string | null
+  /** A coupon for every tour. */
+  all_tours: boolean
+  /** A coupon's limit of confirmed bookings; null = none. */
+  max_uses: number | null
 }
 
 export type PromotionState = 'draft' | 'scheduled' | 'live' | 'ended' | 'stopped'
@@ -61,6 +67,8 @@ export interface QuoteSale {
   kind: 'percent' | 'fixed'
   value: number
   ends_on: string
+  /** The coupon's code, when it was a coupon. */
+  code: string | null
   /** What came off the total. */
   discount: number
   regular: QuotePrice & { valid_until: string | null }
@@ -80,7 +88,7 @@ export function readQuoteSale(raw: unknown): QuoteSale | null {
   if (typeof s.name !== 'string' || typeof s.ends_on !== 'string' || !discount || discount < 0 || selling === null || pp === null) return null
   return {
     promotion_id: String(s.promotion_id ?? ''), name: s.name, kind: s.kind === 'fixed' ? 'fixed' : 'percent',
-    value: num(s.value) ?? 0, ends_on: s.ends_on, discount,
+    value: num(s.value) ?? 0, ends_on: s.ends_on, code: typeof s.code === 'string' && s.code ? s.code : null, discount,
     regular: {
       selling_price: selling, price_per_person: pp,
       child_prices: Array.isArray(r.child_prices) ? r.child_prices as QuoteChildPrice[] : null,
@@ -162,7 +170,7 @@ export function saleFields(q: SaleInput & { valid_until: string | null }, sales:
     fields: {
       ...price,
       valid_until: until && until < p.ends_on ? until : p.ends_on,
-      sale: { promotion_id: p.id, name: p.name, kind: p.kind, value: p.value, ends_on: p.ends_on, discount, regular },
+      sale: { promotion_id: p.id, name: p.name, kind: p.kind, value: p.value, ends_on: p.ends_on, code: p.code ?? null, discount, regular },
     },
     refused: null,
   }
@@ -177,7 +185,13 @@ export const markupLeft = (markupPercent: number, percentOff: number) =>
 
 // ---- Settings → Sales and discounts ----------------------------------------
 
-export type PromotionInput = Pick<Promotion, 'name' | 'kind' | 'value' | 'currency' | 'starts_on' | 'ends_on' | 'travel_from' | 'travel_to'>
+export type PromotionInput = Pick<Promotion, 'name' | 'kind' | 'value' | 'currency' | 'starts_on' | 'ends_on' | 'travel_from' | 'travel_to' | 'code' | 'all_tours' | 'max_uses'>
+
+/** A code as typed, the way it is kept: upper case, no spaces. Null when it is not one. */
+export function normalizeCode(raw: unknown): string | null {
+  const code = String(raw ?? '').trim().toUpperCase().replace(/\s+/g, '')
+  return /^[A-Z0-9][A-Z0-9-]{2,29}$/.test(code) ? code : null
+}
 
 const isDay = (s: unknown): s is string => {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
@@ -201,7 +215,12 @@ export function readPromotionInput(body: Record<string, unknown>): { input: Prom
   const travel_from = body.travel_from || null, travel_to = body.travel_to || null
   if ((travel_from !== null && !isDay(travel_from)) || (travel_to !== null && !isDay(travel_to))) return { error: 'Check the travel dates.' }
   if (travel_from && travel_to && travel_to < travel_from) return { error: 'The last travel date is before the first.' }
-  return { input: { name, kind, value, currency, starts_on, ends_on, travel_from, travel_to } }
+  const coupon = body.coupon === true
+  const code = coupon ? normalizeCode(body.code) : null
+  if (coupon && !code) return { error: 'The code must be 3 to 30 letters, numbers or dashes, like WINTER10.' }
+  const limit = coupon && body.max_uses !== null && body.max_uses !== undefined && body.max_uses !== '' ? num(body.max_uses) : null
+  if (limit !== null && !(Number.isInteger(limit) && limit > 0 && limit <= 100_000)) return { error: 'The number of uses must be a whole number, or empty for no limit.' }
+  return { input: { name, kind, value, currency, starts_on, ends_on, travel_from, travel_to, code, all_tours: coupon && body.all_tours === true, max_uses: limit } }
 }
 
 // ---- What the customer is told ----------------------------------------------
@@ -216,7 +235,7 @@ export interface CustomerSale {
 /** The sale as the customer may see it; null when the quote has none. */
 export function customerSale(quote: { sale?: unknown }): CustomerSale | null {
   const sale = readQuoteSale(quote.sale)
-  return sale && { name: sale.name, regularTotal: sale.regular.selling_price, discount: sale.discount, endsOn: sale.ends_on }
+  return sale && { name: sale.code ? `${sale.name} (code ${sale.code})` : sale.name, regularTotal: sale.regular.selling_price, discount: sale.discount, endsOn: sale.ends_on }
 }
 
 const longDay = (d: string) =>
@@ -227,6 +246,36 @@ export function saleLine(quote: { sale?: unknown; currency?: unknown }, money: (
   const sale = customerSale(quote)
   const currency = String(quote.currency ?? 'EUR')
   return sale && `${sale.name}: ${money(sale.discount, currency)} off the regular price of ${money(sale.regularTotal, currency)}. Book by ${longDay(sale.endsOn)} for this price.`
+}
+
+// ---- Coupons ---------------------------------------------------------------
+
+export interface CouponCheck {
+  today: string
+  /** The trip's tour; null when it has none. */
+  tourId: string | null
+  departure: string | null
+  /** The coupon's tours (empty for "all tours"). */
+  tours: readonly string[]
+  /** Confirmed bookings with it, other than this trip's. */
+  uses: number
+  /** Of those, the same customer's. */
+  usesByClient: number
+}
+
+/** Why a coupon does not apply to this trip, in words; null when it does. Price rules (peak, below cost) come later, in priceWithSale. */
+export function couponProblem(p: Promotion, c: CouponCheck): string | null {
+  const code = p.code ?? ''
+  const state = promotionState(p, c.today)
+  if (state === 'draft' || state === 'scheduled') return `Code ${code} has not started yet.`
+  if (state !== 'live') return `Code ${code} has ended.`
+  if (!p.all_tours && (!c.tourId || !c.tours.includes(c.tourId))) {
+    return c.tourId ? `Code ${code} is not for this tour.` : `Code ${code} is for chosen tours: say which tour this trip is.`
+  }
+  if (!coversDeparture(p, c.departure)) return `Code ${code} is not for this travel date.`
+  if (c.usesByClient > 0) return `This customer has already used code ${code}.`
+  if (p.max_uses !== null && c.uses >= p.max_uses) return `Code ${code} has been used up.`
+  return null
 }
 
 export const utcToday = () => new Date().toISOString().slice(0, 10)

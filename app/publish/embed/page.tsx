@@ -166,6 +166,9 @@ export default function PublishEmbedPage() {
         {settings.rendererUrl && (
           <Snippet label="Sales on now" help="Settings › Sales and discounts: the sales on today and their tours, for your site to show on its prices. Already checked: never below cost, and no tour that was in another sale in the 30 days before" code={`curl -H "Authorization: Bearer <your key>" "${typeof window !== 'undefined' ? window.location.origin : ''}/api/publish/feed/v1/sales"`} />
         )}
+        {settings.rendererUrl && (
+          <Snippet label="Check a coupon code" help="Settings › Sales and discounts › New coupon: does the code a visitor typed work for this tour (its codes) and travel date? Answers that one code only, and never lists codes. Ask from your site's server, never the browser" code={`curl -H "Authorization: Bearer <your key>" "${typeof window !== 'undefined' ? window.location.origin : ''}/api/publish/feed/v1/coupon?code=WINTER10&tours=LXR-10&date=2027-02-10"`} />
+        )}
         {canManage && (
           <button type="button" onClick={makeFeedKey} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-md border border-gray-300">
             <RefreshCw className="h-4 w-4" />{feed?.exists ? 'Make a new key' : 'Make a key'}
