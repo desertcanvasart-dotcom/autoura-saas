@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -26,6 +26,7 @@ import MessageBox from '@/components/whatsapp/MessageBox'
 import PolishBar from '@/components/whatsapp/PolishBar'
 import FollowUpNotice from '@/components/whatsapp/FollowUpNotice'
 import { useStickToBottom } from '@/components/whatsapp/useStickToBottom'
+import { MESSAGE_PAGE, mayHaveOlder, mergeNewest, prependOlder } from '@/lib/whatsapp/message-pages'
 
 // Supported languages for translation
 const SUPPORTED_LANGUAGES = [
@@ -556,6 +557,12 @@ export default function WhatsAppInboxPage() {
     lastMessageId: messages.length ? messages[messages.length - 1].id : null,
     loading: messagesLoading,
   })
+  // Older messages, a page at a time (lib/whatsapp/message-pages.ts).
+  const [hasOlder, setHasOlder] = useState(false)
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const openConversationRef = useRef<string | null>(null)
+  // Where the reader was before older messages went in above, to keep them there.
+  const keepPlaceRef = useRef<{ height: number; top: number } | null>(null)
   const [sending, setSending] = useState(false)
   // WhatsApp's 24-hour window (components/whatsapp/FollowUpNotice): closed = a typed message would be refused.
   const [windowOpen, setWindowOpen] = useState(true)
@@ -645,20 +652,67 @@ export default function WhatsAppInboxPage() {
   }, [searchQuery, filterMode, currentAgentId])
 
   // Fetch messages
+  // showLoader = opening the chat: its newest page. Without it (the 15-second
+  // refetch), the newest page is merged in and older pages already loaded stay.
   const fetchMessages = useCallback(async (conversationId: string, showLoader = true) => {
-    if (showLoader) setMessagesLoading(true)
+    if (showLoader) {
+      setMessagesLoading(true)
+      openConversationRef.current = conversationId
+    }
     try {
-      const res = await fetch(`/api/whatsapp/messages?conversation_id=${conversationId}`)
+      const res = await fetch(`/api/whatsapp/messages?conversation_id=${conversationId}&limit=${MESSAGE_PAGE}`)
       if (res.ok) {
         const data = await res.json()
-        setMessages(data.messages || [])
+        const page: Message[] = data.messages || []
+        if (openConversationRef.current !== conversationId) return
+        if (showLoader) {
+          setMessages(page)
+          setHasOlder(mayHaveOlder(page.length))
+        } else {
+          setMessages(prev => mergeNewest(prev, page, conversationId))
+        }
       }
     } catch (error) {
       console.error('Error fetching messages:', error)
     } finally {
-      if (showLoader) setMessagesLoading(false)
+      // A chat opened since then keeps its own spinner.
+      if (showLoader && openConversationRef.current === conversationId) setMessagesLoading(false)
     }
   }, [])
+
+  // "Show older messages": the page before the oldest one shown.
+  const loadOlder = async () => {
+    const conversationId = openConversationRef.current
+    const oldest = messages[0]
+    if (!conversationId || !oldest || loadingOlder) return
+    setLoadingOlder(true)
+    try {
+      const res = await fetch(`/api/whatsapp/messages?conversation_id=${conversationId}&limit=${MESSAGE_PAGE}&before=${encodeURIComponent(oldest.sent_at)}`)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const page: Message[] = (await res.json()).messages || []
+      if (openConversationRef.current !== conversationId) return
+      const known = new Set(messages.map(m => m.id))
+      const added = page.filter(m => !known.has(m.id)).length
+      const el = chatScroll.containerRef.current
+      if (el && added > 0) keepPlaceRef.current = { height: el.scrollHeight, top: el.scrollTop }
+      setMessages(prev => prependOlder(prev, page))
+      setHasOlder(mayHaveOlder(page.length, added))
+    } catch (error) {
+      console.error('Error fetching older messages:', error)
+      showToast('error', 'Could not load older messages')
+    } finally {
+      setLoadingOlder(false)
+    }
+  }
+
+  // Older messages went in above: keep the reader on what they were reading.
+  useLayoutEffect(() => {
+    const keep = keepPlaceRef.current
+    const el = chatScroll.containerRef.current
+    if (!keep || !el) return
+    keepPlaceRef.current = null
+    el.scrollTop = keep.top + (el.scrollHeight - keep.height)
+  }, [messages, chatScroll.containerRef])
 
   // Fetch activity
   const fetchActivity = useCallback(async (conversationId: string) => {
@@ -1172,6 +1226,21 @@ export default function WhatsAppInboxPage() {
                 <div className="flex items-center justify-center h-full"><p className="text-gray-500 bg-white/80 px-4 py-2 rounded-lg">No messages yet</p></div>
               ) : (
                 <div ref={chatScroll.contentRef} className="space-y-2">
+                  {hasOlder ? (
+                    <div className="flex justify-center pb-1">
+                      <button
+                        type="button"
+                        onClick={loadOlder}
+                        disabled={loadingOlder}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-gray-700 bg-white/90 rounded-full shadow-sm hover:bg-white disabled:opacity-60"
+                      >
+                        {loadingOlder && <span className="inline-block h-3 w-3 animate-spin rounded-full border-b-2 border-[#25D366]" />}
+                        {loadingOlder ? 'Loading…' : 'Show older messages'}
+                      </button>
+                    </div>
+                  ) : messages.length >= MESSAGE_PAGE ? (
+                    <p className="text-center text-xs text-gray-600 pb-1"><span className="bg-white/80 px-2 py-0.5 rounded-full">Start of the conversation</span></p>
+                  ) : null}
                   {messages.map((msg) => {
                     const isInbound = msg.direction === 'inbound'
                     const hasTranslation = isInbound && incomingTranslations[msg.id]
