@@ -89,6 +89,11 @@ const SELF_AUTH_PROOF: Record<string, string[] | null> = {
   '/api/supplier-page/': ['isValidSupplierPageToken', 'revoked_at', 'supplier_id', 'resolvePortalLink'],
   '/api/supplier-auth/': ['normalizeLoginPhone', 'hashSessionToken'],
   '/api/supplier-account/': ['supplierFromToken'],
+  // Traveller sign-in (520): a code to the traveller's own email or number for
+  // one company (travellerCompany checks the switch and the address), then
+  // the session cookie checked by hash. Opening a trip needs that session.
+  '/api/traveller-auth/': ['travellerCompany', 'hashSessionToken'],
+  '/api/traveller/': ['travellerFromToken'],
   // Traveller report from the share page — the traveller has no session by
   // design; the secret share token in the path IS the credential. The handler
   // validates its shape and looks up an unrevoked itinerary_shares row by it.

@@ -12,6 +12,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2, Save, Globe } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
+import { useTenant } from '@/app/contexts/TenantContext'
+import { myTripsUrl } from '@/lib/traveller-accounts'
 import {
   resolveCustomerLook, lookCssVars, CUSTOMER_FONT_KEYS, CUSTOMER_FONTS,
   type CustomerLook, type CustomerPalette, type StoredLook, type CustomerFontKey,
@@ -40,6 +42,7 @@ type Form = {
   whatsapp: string
   reviewUrl: string
   nav: Array<{ label: string; url: string }>
+  travellerAccounts: boolean
 }
 
 const toForm = (st: StoredLook): Form => ({
@@ -53,6 +56,7 @@ const toForm = (st: StoredLook): Form => ({
   whatsapp: st.whatsapp ?? '',
   reviewUrl: st.reviewUrl ?? '',
   nav: st.nav ?? [],
+  travellerAccounts: st.travellerAccounts === true,
 })
 
 /** Only what was set: an empty field falls back (Settings → Company, then defaults). */
@@ -68,6 +72,7 @@ function toStored(f: Form): StoredLook {
   }
   const nav = f.nav.filter(l => l.label.trim() && l.url.trim()).map(l => ({ label: l.label.trim(), url: l.url.trim() }))
   if (nav.length) out.nav = nav
+  if (f.travellerAccounts) out.travellerAccounts = true
   return out
 }
 
@@ -82,6 +87,12 @@ export default function CustomerPageSettings() {
   const [savedHost, setSavedHost] = useState<string | null>(null)
   const [hostInput, setHostInput] = useState('')
   const [savingHost, setSavingHost] = useState(false)
+  const { tenant } = useTenant()
+  const myTrips = useMemo(() => {
+    const id = (tenant as { id?: string } | null)?.id
+    if (!id) return null
+    return savedHost ? myTripsUrl(`https://${savedHost}`, id, true) : myTripsUrl(typeof window === 'undefined' ? '' : window.location.origin, id, false)
+  }, [tenant, savedHost])
 
   useEffect(() => {
     fetch('/api/settings/customer-page').then(r => r.json()).then(d => {
@@ -257,6 +268,17 @@ export default function CustomerPageSettings() {
                 <input className={input} value={form[key]} placeholder={hint} onChange={e => set({ [key]: e.target.value } as Partial<Form>)} />
               </label>
             ))}
+          </section>
+
+          <section className="bg-white rounded-lg border border-gray-200 p-4 space-y-2">
+            <h2 className="text-sm font-semibold text-gray-900">My trips</h2>
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input type="checkbox" className="mt-0.5" checked={form.travellerAccounts} onChange={e => set({ travellerAccounts: e.target.checked })} />
+              <span>Let your travellers sign in to see all their trips with you: coming up, now, past, and open proposals. They get a 6-digit code by email, no password.</span>
+            </label>
+            {form.travellerAccounts && myTrips && (
+              <p className="text-xs text-gray-500">Their sign-in page, once saved: <span className="font-mono text-gray-700 break-all">{myTrips}</span>. Add it to your website.</p>
+            )}
           </section>
 
           <section className="bg-white rounded-lg border border-gray-200 p-4">

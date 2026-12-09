@@ -13959,6 +13959,102 @@ export interface Database {
           },
         ]
       }
+      traveller_accounts: {
+        Row: {
+          id: string
+          tenant_id: string
+          identity_kind: string
+          identity: string
+          created_at: string
+          last_login_at: string | null
+          disabled_at: string | null
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          identity_kind: string
+          identity: string
+          created_at?: string
+          last_login_at?: string | null
+          disabled_at?: string | null
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          identity_kind?: string
+          identity?: string
+          created_at?: string
+          last_login_at?: string | null
+          disabled_at?: string | null
+        }
+        Relationships: []
+      }
+      traveller_login_codes: {
+        Row: {
+          id: string
+          account_id: string
+          code_hash: string
+          channel: string
+          created_at: string
+          expires_at: string
+          attempts: number
+          used_at: string | null
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          code_hash: string
+          channel: string
+          created_at?: string
+          expires_at: string
+          attempts?: number
+          used_at?: string | null
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          code_hash?: string
+          channel?: string
+          created_at?: string
+          expires_at?: string
+          attempts?: number
+          used_at?: string | null
+        }
+        Relationships: []
+      }
+      traveller_sessions: {
+        Row: {
+          id: string
+          account_id: string
+          tenant_id: string
+          token_hash: string
+          created_at: string
+          expires_at: string
+          last_seen_at: string | null
+          revoked_at: string | null
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          tenant_id: string
+          token_hash: string
+          created_at?: string
+          expires_at: string
+          last_seen_at?: string | null
+          revoked_at?: string | null
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          tenant_id?: string
+          token_hash?: string
+          created_at?: string
+          expires_at?: string
+          last_seen_at?: string | null
+          revoked_at?: string | null
+        }
+        Relationships: []
+      }
       trip_events: {
         Row: {
           id: string
