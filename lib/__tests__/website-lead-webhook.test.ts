@@ -37,6 +37,16 @@ describe('validateExternalEnquiry', () => {
   })
 })
 
+describe('a website sale on the enquiry', () => {
+  it('is kept and shown in the note', () => {
+    const v = validateExternalEnquiry({ ...body, sale: 'Winter sale: 15% off, book by 31 January 2027' })
+    expect(v.ok && v.enquiry.sale).toBe('Winter sale: 15% off, book by 31 January 2027')
+    if (v.ok) expect(enquiryNote(v.enquiry)).toContain('Sale shown: Winter sale: 15% off')
+    const none = validateExternalEnquiry(body)
+    expect(none.ok && none.enquiry.sale).toBe(null)
+  })
+})
+
 describe('what the team reads', () => {
   it('a name from the email when the form asks for none', () => {
     expect(nameFromEmail('john.smith88@example.com')).toBe('John Smith')
