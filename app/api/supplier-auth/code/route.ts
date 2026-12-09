@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
 import { sendMail } from '@/lib/email-send'
-import { sendWhatsAppTemplate } from '@/lib/twilio-whatsapp'
+import { sendWhatsAppTemplate } from '@/lib/whatsapp'
 import {
   CODE_SEND_WINDOW_MINUTES, canSendCode, codeEmails, codeExpiry, generateLoginCode, hashLoginCode, normalizeLoginPhone,
   whatsAppCodeTemplate, whatsAppSentTo,
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     // WhatsApp to the number itself when the template is set (audit D1): the
     // number IS the identity, so this proves the person has that phone.
     // Email only as a fallback — while the template is not set, or when
-    // Twilio refuses the send.
+    // WhatsApp refuses the send.
     const template = whatsAppCodeTemplate()
     const firstChannel = template ? 'whatsapp' : 'email'
     const { data: row, error: insertError } = await db.from('supplier_login_codes').insert({
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
     if (insertError || !row) return NextResponse.json({ success: false, error: 'Could not send a code — please try again' }, { status: 500 })
 
     if (template) {
-      const sent = await sendWhatsAppTemplate({ to: parsed.phone, contentSid: template, variables: { 1: code }, tenantId: null })
+      const sent = await sendWhatsAppTemplate({ to: parsed.phone, template, variables: { 1: code }, code, text: 'Supplier sign-in code', tenantId: null, record: false })
       if (sent.success) return NextResponse.json(SAME_ANSWER)
       console.error('[supplier sign-in] WhatsApp code failed, trying email:', sent.error)
       // Say where the code really went, so the approving agency sees it.

@@ -5,9 +5,11 @@
 //   - Twilio               (lib/twilio-whatsapp.ts)   — the default
 //   - Meta Cloud API       (lib/whatsapp-cloud-api.ts) — direct, no BSP
 //
-// Switch with WHATSAPP_PROVIDER=meta. Anything else (including unset)
-// keeps the battle-tested Twilio path, so a bad Meta config can be
-// rolled back instantly by unsetting one env var.
+// Chosen per sending number (docs/plans/META-WHATSAPP.md): a number listed
+// in META_WHATSAPP_NUMBERS goes through Meta, every other number through
+// Twilio, so numbers move one at a time and a company that has not moved
+// is untouched. WHATSAPP_PROVIDER=meta puts every number on Meta. Taking a
+// number off the list sends it through Twilio again.
 // ============================================
 
 import {
@@ -16,7 +18,8 @@ import {
   formatWhatsAppNumber,
   type WhatsAppMessage
 } from './twilio-whatsapp'
-import { sendViaMeta, isMetaConfigured } from './whatsapp-cloud-api'
+import { sendViaMeta, sendTemplateViaMeta, isMetaConfigured } from './whatsapp-cloud-api'
+import { providerForNumber, whatsAppSenderFor } from './whatsapp-tenant'
 import { formatPhoneForWhatsApp } from './communication-utils'
 import { toConversationPhone } from './whatsapp-phone'
 import { splitWhatsAppText, META_TEXT_LIMIT, TWILIO_TEXT_LIMIT } from './whatsapp-split'
@@ -35,8 +38,28 @@ export type OutgoingWhatsApp = WhatsAppMessage & { chat: 'save' | 'caller' | 'no
 export type { WhatsAppMessage }
 export { formatWhatsAppNumber }
 
+/** Every number's connection when WHATSAPP_PROVIDER says so; per number, see providerForTenant. */
 export function getWhatsAppProvider(): WhatsAppProvider {
   return process.env.WHATSAPP_PROVIDER === 'meta' ? 'meta' : 'twilio'
+}
+
+/** The number a company sends from (its own, else the shared one), E.164, or null. */
+export async function sendingNumberFor(tenantId: string | null | undefined): Promise<string | null> {
+  let db: Parameters<typeof whatsAppSenderFor>[0] = null
+  if (tenantId) {
+    try {
+      const { createAdminClient } = await import('@/lib/supabase-server')
+      db = createAdminClient() as unknown as typeof db
+    } catch { /* the shared number */ }
+  }
+  const from = await whatsAppSenderFor(db, tenantId ?? null)
+  return from ? from.replace(/^whatsapp:/, '') : null
+}
+
+/** Which connection a company's sends go through: the one its number is on. */
+export async function providerForTenant(tenantId: string | null | undefined): Promise<WhatsAppProvider> {
+  if (getWhatsAppProvider() === 'meta' || !process.env.META_WHATSAPP_NUMBERS) return getWhatsAppProvider()
+  return providerForNumber(await sendingNumberFor(tenantId))
 }
 
 /**
@@ -53,7 +76,7 @@ export async function sendWhatsAppMessage(
     const { saveSendInChat } = await import('@/lib/whatsapp-chat-record')
     await saveSendInChat({ tenantId: message.tenantId, messageSid, to: ready.to, typedTo: message.to, body, mediaUrl: message.mediaUrl })
   }
-  const provider = getWhatsAppProvider()
+  const provider = await providerForTenant(message.tenantId)
 
   // Longer than one message may be (Twilio 1,600, Meta 4,096): sent as
   // several, in order, cut at paragraph or sentence breaks
@@ -98,27 +121,43 @@ async function sendOne(
   return result
 }
 
+/** An approved template, as each connection knows it: Twilio's HX id, or Meta's name and language. */
+export interface TemplateRef {
+  contentSid?: string
+  meta?: { name: string; language: string }
+}
+
 /**
- * Send an approved template (lib/whatsapp-templates.ts) — the one message
- * WhatsApp accepts after the customer's 24-hour window. Twilio only for now:
- * on the Meta Cloud API a template is sent by name, and no company has one
- * there yet. Recorded like any send, so a later delivery failure reaches the
- * sender. `text` is the filled template text, for the record.
+ * Send an approved template (lib/whatsapp-templates.ts): the one message
+ * WhatsApp accepts after the customer's 24-hour window. Goes through the
+ * connection the company's number is on, with that connection's id for the
+ * template. Recorded like any send (unless `record: false`), so a later
+ * delivery failure reaches the sender. `text` is the filled template text.
  */
 export async function sendWhatsAppTemplate(input: {
   to: string
-  contentSid: string
+  template: TemplateRef
   variables: Record<string, string>
   text: string
   tenantId: string | null
   statusCallback?: string
+  /** A sign-in code: Meta's copy-code button gets it too. */
+  code?: string
+  record?: boolean
 }): Promise<{ success: boolean; messageId?: string; error?: string }> {
-  if (getWhatsAppProvider() === 'meta') {
-    return { success: false, error: 'Follow-up templates are not set up for the Meta WhatsApp connection yet.' }
-  }
   const to = await internationalNumber(input.to, input.tenantId)
-  const result = await sendTemplateViaTwilio({ ...input, to })
-  if (result.success && result.messageId) {
+  const provider = await providerForTenant(input.tenantId)
+  let result: { success: boolean; messageId?: string; error?: string }
+  if (provider === 'meta') {
+    const meta = input.template.meta
+    if (!meta) return { success: false, error: 'This WhatsApp number is on Meta, and this template has no Meta name yet. Add it in Settings → WhatsApp.' }
+    result = await sendTemplateViaMeta({ to, name: meta.name, language: meta.language, variables: input.variables, tenantId: input.tenantId, codeButton: input.code })
+  } else {
+    const contentSid = input.template.contentSid
+    if (!contentSid) return { success: false, error: 'This template has no Twilio ID (HX…). Add it in Settings → WhatsApp.' }
+    result = await sendTemplateViaTwilio({ to, contentSid, variables: input.variables, tenantId: input.tenantId, statusCallback: input.statusCallback })
+  }
+  if (result.success && result.messageId && input.record !== false) {
     const { recordOutboundWhatsApp } = await import('@/lib/whatsapp-outbound')
     await recordOutboundWhatsApp({ tenantId: input.tenantId, messageSid: result.messageId, to, body: input.text })
   }
@@ -175,7 +214,7 @@ async function tenantCountry(tenantId: string): Promise<string | null> {
 export async function testWhatsAppConnection(
   testPhone: string
 ): Promise<{ success: boolean; message: string }> {
-  const provider = getWhatsAppProvider()
+  const provider = await providerForTenant(null)
   const result = await sendWhatsAppMessage({
     to: testPhone,
     body: `✅ Success! Your WhatsApp integration (${provider}) is working correctly. This is a test message from Autoura.`,
@@ -191,11 +230,10 @@ export async function testWhatsAppConnection(
 }
 
 /** Config probe used by status/settings endpoints. */
-export function whatsAppProviderStatus(): {
+export function whatsAppProviderStatus(provider: WhatsAppProvider = getWhatsAppProvider()): {
   provider: WhatsAppProvider
   configured: boolean
 } {
-  const provider = getWhatsAppProvider()
   if (provider === 'meta') {
     return { provider, configured: isMetaConfigured() }
   }
