@@ -29,6 +29,7 @@ Written 2026-12-09. Nothing here has been done yet.
 ## 3. Steps
 
 ### Step A: code (one PR, no change to the live app until the switch)
+0. **Each number chooses Twilio or Meta.** Today `WHATSAPP_PROVIDER` is one switch for every company: set to `meta`, Travel2Egypt's sends would also go to Meta, where its number is not connected, and fail. Instead, a number uses Meta only once it is connected there (Meta's own list of the account's numbers says so); every other number keeps Twilio. Receiving already works for both at the same time (one webhook, PR 169). **Travel2Egypt stays on Twilio, unchanged, until it moves itself (step J).**
 1. Meta template sending: template name, language and the code variable.
 2. Follow-up templates and the supplier code use it when the app is on Meta.
 3. Settings › WhatsApp lists the company's approved Meta templates instead of asking for a Twilio id.
@@ -52,16 +53,16 @@ Do not set `WHATSAPP_PROVIDER` yet, so the app keeps using Twilio.
 ### Step D: move day, GetAutoura first (about 30 minutes, quiet hours, Cairo evening)
 1. Twilio: turn off two-step verification for the number.
 2. Meta: register the number for the Cloud API, then set the webhook to `https://getautoura.net/api/whatsapp/webhook` with the verify word, and subscribe to `messages`.
-3. Railway: set `WHATSAPP_PROVIDER=meta`. The app restarts.
+3. Nothing to switch: once the number is connected on Meta, the app sends it through Meta (step A.0). Travel2Egypt keeps Twilio.
 4. Test with the owner's own phone: send and receive text, a photo, a voice note and a follow-up template. Check delivery ticks.
-5. **Going back:** remove `WHATSAPP_PROVIDER`, and Twilio sends again. A number can only be connected to one of them at a time, so going back also means reconnecting it in Twilio. Decide before step 1 how long to try before going back.
+5. **Going back:** reconnect the number in Twilio; the app follows. A number can only be connected to one of them at a time. Decide before step 1 how long to try before going back.
 
 During the move a number may miss messages for a few minutes. To be checked on the day whether WhatsApp delivers those later.
 
 ### Step E: Travel2Egypt (after its name is approved)
 Same as D, steps 1, 2 and 4. The app already sends from each company's own number on Meta (PR 813).
 
-### Step F: closing Twilio (after 1–2 weeks without problems)
+### Step F: closing Twilio (only once EVERY number is on Meta, Travel2Egypt included)
 - Remove the Twilio-only code: status callback, Twilio media fetching, Twilio template lookup.
 - Keep or close the Twilio account depending on the SMS decision.
 - Never `delete` the Twilio links on old messages: they are the record of where the file came from.
