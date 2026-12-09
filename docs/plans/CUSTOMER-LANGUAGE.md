@@ -1,6 +1,6 @@
 # Sending the quote and itinerary in the customer's language
 
-Status: **plan, 2026-12-09. No code yet.** Asked by the owner: "Is it possible to choose the language of the itinerary that will be sent to the customer after creating the quote?" Today the answer is no.
+Status: **plan, 2026-12-09. Decisions D1–D7 settled by the owner the same day, all as recommended. No code yet.** Asked by the owner: "Is it possible to choose the language of the itinerary that will be sent to the customer after creating the quote?" Today the answer is no.
 
 ## 1. What the customer reads today, and in which language
 
@@ -41,9 +41,9 @@ It changes:
 - **The quote page has a small language switch** (the chosen language and English), so the customer can check the English.
 - **The team's own screens stay English.** That is separate from the parked plan to translate the whole app (post-launch, French then Spanish).
 
-## 3. Decisions to settle
+## 3. Decisions (settled 2026-12-09, all as recommended)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | D1 | Which languages first? | **Spanish, French, Japanese, German, Italian.** Japanese is covered by the PDF font already. Arabic later, because it needs right-to-left layouts and another font. |
 | D2 | Who approves the translated trip text? | **The person who sends the quote**, in the same place they approve the story. One "Approve all" button, with each day editable. |
