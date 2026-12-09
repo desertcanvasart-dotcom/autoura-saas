@@ -279,6 +279,8 @@ export async function middleware(request: NextRequest) {
   const publicRoutes = [
     '/', '/login', '/signup', '/forgot-password', '/reset-password', '/invite/accept',
     '/about', '/contact', '/demo', '/docs', '/integrations', '/pricing', '/privacy', '/terms',
+    // Meta's data deletion instructions page (App settings › Basic).
+    '/data-deletion',
     // The product blog (/blog, /blog/<slug>): published posts only, read
     // server-side; writing is /super-admin/blog, behind login.
     '/blog',
