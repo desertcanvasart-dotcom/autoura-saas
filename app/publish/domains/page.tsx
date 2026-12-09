@@ -94,7 +94,7 @@ export default function PublishDomainsPage() {
 
   return (
     <div className="p-6 space-y-6 max-w-4xl">
-      <Link href="/publish" className="inline-flex items-center gap-1 text-sm text-primary-500"><ArrowLeft className="h-4 w-4" />Website</Link>
+      <Link href="/publish" className="inline-flex items-center gap-1 text-sm text-primary-500"><ArrowLeft className="h-4 w-4" />Publish</Link>
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 bg-primary-500/10 rounded-lg flex items-center justify-center"><Globe2 className="h-5 w-5 text-primary-500" /></div>
         <div>
