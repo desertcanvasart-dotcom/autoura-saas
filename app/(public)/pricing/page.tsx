@@ -56,6 +56,10 @@ const ALWAYS_INCLUDED = [
   'Online answers from suppliers, with no login needed',
   'WhatsApp and Gmail in one inbox — voice notes played, sent and transcribed automatically',
   'The full 15-category rate engine, with rate sheets for groups of 1 to 10',
+  'AI that reads a supplier’s rate sheet into your rates, for you to check',
+  'Child prices by age, and a markup for each type of service',
+  'Up to three versions of one quote, such as without hotels, for the client to choose',
+  'Sales and coupon codes on chosen tours, never below your cost or on peak dates',
 ]
 
 /** Switched on by Autoura for the company that asks, on any plan. */

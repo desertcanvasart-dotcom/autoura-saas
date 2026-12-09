@@ -85,7 +85,7 @@ export default function WebsiteDocPage() {
           Only published tours appear. <strong>New key</strong> stops the old code from working, so use it only when you need to.
         </p>
         <p className="text-gray-600 mb-3">
-          For your web developer there is also a <strong>data feed</strong> of your published tours. If you want to keep your own enquiry form, we can connect it to Autoura for you.
+          For your web developer there is also a <strong>data feed</strong> of your published tours, your peak dates, the tours <Link href="/docs/sales-coupons" className="text-primary-600 hover:underline">on sale</Link> now, and a check of a customer&apos;s coupon code. The developer examples are on the same page. If you want to keep your own enquiry form, we can connect it to Autoura for you.
         </p>
       </section>
 
@@ -134,7 +134,7 @@ export default function WebsiteDocPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Good to Know</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-4">
           <li>Visitors send an enquiry. They cannot book, pay or see live availability</li>
-          <li>There is no blog, and no discounts or coupons</li>
+          <li>There is no blog. A website built by Autoura does not show sale prices yet: <Link href="/docs/sales-coupons" className="text-primary-600 hover:underline">sales and coupons</Link> go on the customer&apos;s quote</li>
           <li><strong>Google reviews</strong> shows your rating and up to five reviews, chosen by Google and not edited</li>
           <li><strong>Download the whole website</strong> gives you a copy as a zip file</li>
         </ul>
