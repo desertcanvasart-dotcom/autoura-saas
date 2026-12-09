@@ -136,6 +136,48 @@ export function websiteSales(rows: readonly SaleRow[], o: { today: string; timeZ
   }
 }
 
+// ---- A coupon code typed on the website (stage 4) ----------------------------
+
+export type CouponRow = Promotion & { tourCodes: string[]; uses: number }
+
+export type FeedCoupon =
+  | {
+      valid: true
+      code: string
+      name: string
+      kind: 'percent' | 'fixed'
+      value: number
+      currency: string | null
+      endsOn: string
+      travelFrom: string | null
+      travelTo: string | null
+      /** Fixed amounts: the lowest per-person price it may come off. */
+      minPrice: number | null
+    }
+  /** Why not, without saying anything about other codes. */
+  | { valid: false; reason: 'unknown' | 'not_on' | 'tour' | 'date' | 'used_up' }
+
+/**
+ * Whether a code works for one of these tours (their codes) and, when given, a
+ * departure. A coupon that would go below cost at the lowest markup is
+ * "unknown" to the site, as one that does not exist: staff see why in Autoura.
+ */
+export function websiteCoupon(p: CouponRow | null, o: { today: string; markups: number[]; tourCodes: string[]; date: string | null }): FeedCoupon {
+  if (!p) return { valid: false, reason: 'unknown' }
+  const lowest = Math.min(...o.markups.filter(m => Number.isFinite(m) && m >= 0))
+  const share = Number.isFinite(lowest) ? lowest / (100 + lowest) : 0
+  if (p.kind === 'percent' ? !(p.value <= breakEvenPercent(lowest)) : !(share > 0)) return { valid: false, reason: 'unknown' }
+  if (promotionState(p, o.today) !== 'live') return { valid: false, reason: 'not_on' }
+  if (!p.all_tours && !o.tourCodes.some(c => p.tourCodes.includes(c))) return { valid: false, reason: 'tour' }
+  if (o.date && ((p.travel_from && o.date < p.travel_from) || (p.travel_to && o.date > p.travel_to))) return { valid: false, reason: 'date' }
+  if (p.max_uses !== null && p.uses >= p.max_uses) return { valid: false, reason: 'used_up' }
+  return {
+    valid: true, code: p.code!, name: p.name, kind: p.kind, value: p.value, currency: p.kind === 'fixed' ? p.currency : null,
+    endsOn: p.ends_on, travelFrom: p.travel_from, travelTo: p.travel_to,
+    minPrice: p.kind === 'fixed' ? Math.ceil((p.value / share) * 100) / 100 : null,
+  }
+}
+
 // ---- Read from the database --------------------------------------------------
 
 type Db = { from: (table: string) => any } // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -145,6 +187,8 @@ export async function loadWebsiteSales(db: Db, tenantId: string, today: string, 
   const { data, error } = await db.from('tour_promotions')
     .select('id, name, kind, value, currency, starts_on, ends_on, travel_from, travel_to, started_at, stopped_at, tour_promotion_tours ( tour_templates ( id, template_code, template_name ) )')
     .eq('tenant_id', tenantId)
+    // A coupon is never shown as a "was" price: only its code changes a price.
+    .is('code', null)
     .not('started_at', 'is', null)
   if (error) throw new Error(`reading the sales: ${error.message}`)
   const rows: SaleRow[] = ((data ?? []) as Array<Record<string, unknown>>).map(r => ({
@@ -155,4 +199,22 @@ export async function loadWebsiteSales(db: Db, tenantId: string, today: string, 
       .map(t => ({ id: t.id, code: t.template_code, name: t.template_name })),
   }))
   return websiteSales(rows, { today, timeZone, markups: [generalMarkup, ...Object.values(byType ?? {})] })
+}
+
+/** The started coupon with this code, its tours' codes and its confirmed uses; null when there is none. */
+export async function loadCoupon(db: Db, tenantId: string, code: string): Promise<CouponRow | null> {
+  const { data, error } = await db.from('tour_promotions')
+    .select('id, name, kind, value, currency, starts_on, ends_on, travel_from, travel_to, started_at, stopped_at, code, all_tours, max_uses, tour_promotion_tours ( tour_templates ( template_code ) )')
+    .eq('tenant_id', tenantId).eq('code', code).not('started_at', 'is', null).maybeSingle()
+  if (error) throw new Error(`reading the coupon: ${error.message}`)
+  if (!data) return null
+  const { count, error: usesError } = await db.from('tour_promotion_uses').select('booking_id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId).eq('promotion_id', data.id)
+  if (usesError) throw new Error(`reading the coupon's uses: ${usesError.message}`)
+  return {
+    ...(data as Promotion), value: Number(data.value), all_tours: data.all_tours === true,
+    max_uses: data.max_uses === null ? null : Number(data.max_uses), uses: count ?? 0,
+    tourCodes: ((data.tour_promotion_tours ?? []) as Array<{ tour_templates: { template_code: string | null } | null }>)
+      .map(t => t.tour_templates?.template_code).filter((c): c is string => !!c),
+  }
 }

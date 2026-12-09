@@ -4,7 +4,7 @@ import { quoteSeasonFor } from '@/lib/quotes/quote-season'
 import { FAMILY_TRAVELLERS_ERROR, quoteChildren } from '@/lib/quotes/quote-travellers';
 import { priceB2cQuote, repriceFamilyQuote, b2cPriceInputError, b2cPriceInputsChanged } from '@/lib/quotes/b2c-quote-price';
 import { createAuthenticatedClient, createAdminClient, requireAuth } from '@/lib/supabase-server';
-import { applySale } from '@/lib/promotions/server';
+import { applySale, tripCoupon, type TripCoupon } from '@/lib/promotions/server';
 import { readQuoteSale, withoutSale } from '@/lib/promotions/sale';
 import { isQuoteStatus, quoteStatusError } from '@/lib/quotes/quote-status'
 
@@ -184,15 +184,17 @@ export async function PUT(
         // an edit reprices it like the rest of the price.
         let departure: string | null = null;
         let tourId: string | null = null;
+        let coupon: TripCoupon | null = null;
         if (currentQuote.itinerary_id) {
           const { data: trip } = await supabase
             .from('itineraries')
-            .select('start_date, tour_template_id, partner_id')
+            .select('id, start_date, tour_template_id, partner_id, client_id, coupon_code')
             .eq('id', currentQuote.itinerary_id)
             .eq('tenant_id', authResult.tenant_id)
             .maybeSingle();
           departure = trip?.start_date ?? null;
           tourId = trip?.partner_id ? null : trip?.tour_template_id ?? null;
+          coupon = tripCoupon(trip);
         }
         const season = await quoteSeasonFor(authResult.tenant_id, departure);
         const priceInput = {
@@ -208,7 +210,7 @@ export async function PUT(
         if (!price) {
           return NextResponse.json({ success: false, error: 'This quote has no saved price to work from. Price the trip again in the Quote Builder.' }, { status: 400 });
         }
-        const onSale = await applySale(supabase as never, authResult.tenant_id!, { tourId, departure }, {
+        const onSale = await applySale(supabase as never, authResult.tenant_id!, { tourId, departure, coupon }, {
           selling_price: price.selling_price, price_per_person: price.price_per_person,
           child_prices: 'child_prices' in price ? price.child_prices as never : null,
           num_travelers: Number(priceInput.travelers), currency: priceInput.currency || 'EUR',

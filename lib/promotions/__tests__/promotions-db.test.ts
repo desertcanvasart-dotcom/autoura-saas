@@ -3,7 +3,8 @@ import { PGlite } from '@electric-sql/pglite'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
-// Migration 518 on the whole schema: the trip carries its quote's sale.
+// Migrations 518 and 519 on the whole schema: the trip carries its quote's
+// sale; a confirmed booking uses its quote's coupon.
 
 const DIR = path.join(process.cwd(), 'supabase/migrations')
 const STUBS = `
@@ -41,7 +42,7 @@ beforeAll(async () => {
   for (const file of readdirSync(DIR).filter(f => f.endsWith('.sql')).sort()) {
     // The few that need Supabase itself are listed in migration-replay.test.ts.
     try { await db.exec(readFileSync(path.join(DIR, file), 'utf8')) } catch (e) {
-      if (file.startsWith('518')) throw e
+      if (file.startsWith('518') || file.startsWith('519')) throw e
       await db.exec('ROLLBACK').catch(() => undefined)
     }
   }
@@ -139,5 +140,55 @@ describe('518: saving a sale', () => {
   it('only the server writes sales', async () => {
     const can = (role: string, what: string) => one<{ ok: boolean }>(`select has_table_privilege($1, 'tour_promotions', $2) ok`, [role, what]).then(r => r.ok)
     expect([await can('authenticated', 'insert'), await can('authenticated', 'update'), await can('anon', 'select')]).toEqual([false, false, false])
+  })
+})
+
+describe('519: coupons', () => {
+  const body = { name: 'News', kind: 'percent', value: 10, currency: null, starts_on: '2026-12-10', ends_on: '2099-12-12', travel_from: null, travel_to: null }
+  const save = async (o: Record<string, unknown>, tours: string[] = [], tenant = T) =>
+    (await one<{ id: string }>('select save_tour_promotion($1,null,null,$2,$3) id', [tenant, { ...body, ...o }, tours])).id
+  const tour = () => id(`insert into tour_templates (tenant_id, template_code, template_name, duration_days) values ($1,$2,'Tour',1)`, [T, `C${++n}`])
+  const usesOf = async (p: string) => (await db.query<{ booking_id: string }>('select booking_id from tour_promotion_uses where promotion_id=$1', [p])).rows.map(r => r.booking_id)
+  const status = (b: string, s: string) => db.query('update bookings set status=$2 where id=$1', [b, s])
+
+  it('a code is kept with its limit; "all tours" keeps no tour list', async () => {
+    const t = await tour()
+    const p = await save({ code: 'NEWS10', all_tours: true, max_uses: 20 }, [t])
+    expect(await one('select code, all_tours, max_uses from tour_promotions where id=$1', [p])).toEqual({ code: 'NEWS10', all_tours: true, max_uses: 20 })
+    expect((await db.query('select 1 from tour_promotion_tours where promotion_id=$1', [p])).rows).toHaveLength(0)
+  })
+  it('a code is unique in the company, not across companies', async () => {
+    await save({ code: 'ONCE' })
+    await expect(save({ code: 'ONCE' })).rejects.toThrow()
+    await expect(save({ code: 'ONCE' }, [], OTHER)).resolves.toBeTruthy()
+  })
+  it('refuses a bad code, and "all tours" or a limit on a sale', async () => {
+    for (const wrong of [{ code: 'lower' }, { code: 'A B' }, { code: 'AB' }, { all_tours: true }, { max_uses: 5 }, { code: 'ZERO', max_uses: 0 }]) {
+      await expect(save(wrong)).rejects.toThrow()
+    }
+  })
+  it('a confirmed booking uses its quote\'s coupon; cancelled, it gives it back', async () => {
+    const p = await save({ code: 'USEME' })
+    const i = await trip()
+    const q = await quote(i, { sale: { ...SALE, promotion_id: p, code: 'USEME' } })
+    const b = await book(i, q)
+    expect(await usesOf(p)).toEqual([])
+    await status(b, 'confirmed')
+    expect(await usesOf(p)).toEqual([b])
+    await status(b, 'paid_full')
+    expect(await usesOf(p)).toEqual([b])
+    await status(b, 'cancelled')
+    expect(await usesOf(p)).toEqual([])
+  })
+  it('a plain sale is never counted as a use', async () => {
+    const p = await save({})
+    const i = await trip()
+    const b = await book(i, await quote(i, { sale: { ...SALE, promotion_id: p } }))
+    await status(b, 'confirmed')
+    expect(await usesOf(p)).toEqual([])
+  })
+  it('only the server writes uses', async () => {
+    const r = await one<{ ok: boolean }>(`select has_table_privilege('authenticated', 'tour_promotion_uses', 'insert') ok`)
+    expect(r.ok).toBe(false)
   })
 })
