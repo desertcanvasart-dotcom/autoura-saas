@@ -12,6 +12,7 @@
 // validateExternalEnquiry is pure (the tests call it); recordExternalEnquiry
 // takes the service connection, so every lookup names the company itself.
 
+import { normalizeCode } from '@/lib/promotions/sale'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { findOrCreateLead } from '@/lib/clients/find-or-create-lead'
 import { ilikeExact, sameTourName } from './quote-from-enquiry'
@@ -50,6 +51,8 @@ export interface ExternalEnquiry {
   estimate: string | null
   /** The website sale the visitor saw on the tour, in words (e.g. "Winter sale: 15% off, book by 31 January 2027"). */
   sale: string | null
+  /** A coupon code the visitor typed (the site checked it with feed/v1/coupon). Staff enter it on the quote's Sale card. */
+  coupon: string | null
 }
 
 export type Validation =
@@ -120,6 +123,7 @@ export function validateExternalEnquiry(body: unknown): Validation {
       departure: str(b.departure, 100),
       estimate: str(b.estimate, 60),
       sale: str(b.sale, 300),
+      coupon: normalizeCode(b.coupon),
     },
   }
 }
@@ -177,6 +181,7 @@ export function enquiryNote(e: ExternalEnquiry): string {
     ['Style', e.styleAnswer],
     ['Estimate shown', e.estimate],
     ['Sale shown', e.sale],
+    ['Coupon code', e.coupon && `${e.coupon} (enter it on the quote's Sale card)`],
     ['WhatsApp', e.whatsapp],
     ['Page', e.pageUrl],
     ['Came from', e.referrerDomain],

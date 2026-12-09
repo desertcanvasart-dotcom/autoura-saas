@@ -6806,6 +6806,7 @@ export interface Database {
         Row: {
           sale: Json | null
           tour_template_id: string | null
+          coupon_code: string | null
           airport_dropoff: boolean | null
           airport_pickup: boolean | null
           request_checklist: Json | null
@@ -6888,6 +6889,7 @@ export interface Database {
         Insert: {
           sale?: Json | null
           tour_template_id?: string | null
+          coupon_code?: string | null
           airport_dropoff?: boolean | null
           airport_pickup?: boolean | null
           request_checklist?: Json | null
@@ -6970,6 +6972,7 @@ export interface Database {
         Update: {
           sale?: Json | null
           tour_template_id?: string | null
+          coupon_code?: string | null
           airport_dropoff?: boolean | null
           airport_pickup?: boolean | null
           request_checklist?: Json | null
@@ -13261,6 +13264,41 @@ export interface Database {
           },
         ]
       }
+      tour_promotion_uses: {
+        Row: {
+          booking_id: string
+          promotion_id: string
+          tenant_id: string
+          itinerary_id: string | null
+          client_id: string | null
+          created_at: string
+        }
+        Insert: {
+          booking_id: string
+          promotion_id: string
+          tenant_id: string
+          itinerary_id?: string | null
+          client_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          booking_id?: string
+          promotion_id?: string
+          tenant_id?: string
+          itinerary_id?: string | null
+          client_id?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tour_promotion_uses_promotion_id_fkey"
+            columns: ["promotion_id"]
+            isOneToOne: false
+            referencedRelation: "tour_promotions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tour_promotions: {
         Row: {
           id: string
@@ -13276,6 +13314,9 @@ export interface Database {
           started_at: string | null
           started_by: string | null
           stopped_at: string | null
+          code: string | null
+          all_tours: boolean
+          max_uses: number | null
           created_by: string | null
           created_at: string
           updated_at: string
@@ -13294,6 +13335,9 @@ export interface Database {
           started_at?: string | null
           started_by?: string | null
           stopped_at?: string | null
+          code?: string | null
+          all_tours?: boolean
+          max_uses?: number | null
           created_by?: string | null
           created_at?: string
           updated_at?: string
@@ -13312,6 +13356,9 @@ export interface Database {
           started_at?: string | null
           started_by?: string | null
           stopped_at?: string | null
+          code?: string | null
+          all_tours?: boolean
+          max_uses?: number | null
           created_by?: string | null
           created_at?: string
           updated_at?: string

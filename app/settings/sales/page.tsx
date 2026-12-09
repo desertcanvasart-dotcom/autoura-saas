@@ -3,19 +3,20 @@
 // ============================================
 // Settings → Sales and discounts
 // ============================================
-// docs/plans/TOUR-DISCOUNTS-ASSESSMENT.md, stage 1. The sale goes on customer
-// quotes for the chosen tours (lib/promotions/sale); partners' prices never
-// change. Reads and writes /api/tour-promotions.
+// docs/plans/TOUR-DISCOUNTS-ASSESSMENT.md, stages 1 and 4. The sale goes on
+// customer quotes for the chosen tours (lib/promotions/sale); a coupon only
+// when its code is given. Partners' prices never change. Reads and writes
+// /api/tour-promotions.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertCircle, Loader2, Plus } from 'lucide-react'
+import { AlertCircle, Loader2, Plus, Ticket } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { formatMoney } from '@/lib/currency-totals'
 import { formatDateOnly } from '@/lib/date-utils'
 import { breakEvenPercent, markupLeft, type Promotion, type PromotionState } from '@/lib/promotions/sale'
 
-type Sale = Promotion & { state: PromotionState; tours: string[] }
+type Sale = Promotion & { state: PromotionState; tours: string[]; uses: number }
 interface Tour { id: string; code: string | null; name: string; dayTour: boolean; draft: boolean }
 interface Data { today: string; currency: string; markup: number; sales: Sale[]; tours: Tour[] }
 
@@ -30,6 +31,11 @@ interface Form {
   travel_from: string
   travel_to: string
   tours: string[]
+  /** A coupon: only with its code. */
+  coupon: boolean
+  code: string
+  all_tours: boolean
+  max_uses: string
 }
 
 const STATE: Record<PromotionState, { label: string; tone: string }> = {
@@ -86,16 +92,19 @@ export default function SalesPage() {
 
   const start = async (s: Sale) => {
     const now = s.starts_on <= data!.today
+    const which = s.all_tours ? 'any tour' : s.tours.length === 1 ? 'this tour' : `these ${s.tours.length} tours`
     if (await dialog.confirm({
       title: `Start “${s.name}”?`,
-      message: `${now ? 'From now' : `From ${day(s.starts_on)}`} until ${day(s.ends_on)}, new customer quotes for ${s.tours.length === 1 ? 'this tour' : `these ${s.tours.length} tours`} get the sale price. ${now ? 'Once it is on, you can stop it but not change it.' : 'You can change it until its first day.'}`,
-      confirmText: 'Start the sale',
-    })) await post({ action: 'start', id: s.id }, now ? 'The sale is on.' : 'The sale is set to start.')
+      message: `${now ? 'From now' : `From ${day(s.starts_on)}`} until ${day(s.ends_on)}, ${s.code
+        ? `customers who give code ${s.code} get the discount on ${which}.`
+        : `new customer quotes for ${which} get the sale price.`} ${now ? 'Once it is on, you can stop it but not change it.' : 'You can change it until its first day.'}`,
+      confirmText: s.code ? 'Start the coupon' : 'Start the sale',
+    })) await post({ action: 'start', id: s.id }, now ? 'It is on.' : 'It is set to start.')
   }
   const stop = async (s: Sale) => {
     if (await dialog.confirm({
       title: `Stop “${s.name}”?`,
-      message: `New quotes go back to the regular price. Quotes that already have the sale keep it until ${day(s.ends_on)}, as the customer was told.`,
+      message: `${s.code ? `Code ${s.code} stops working. ` : ''}New quotes go back to the regular price. Quotes that already have the sale keep it until ${day(s.ends_on)}, as the customer was told.`,
       confirmText: 'Stop the sale',
     })) await post({ action: 'stop', id: s.id }, 'The sale is stopped.')
   }
@@ -104,9 +113,15 @@ export default function SalesPage() {
       await post({ action: 'delete', id: s.id }, 'Deleted.')
     }
   }
-  const edit = (s: Sale | null) => setForm(s
-    ? { ...s, value: String(s.value), currency: s.currency ?? data!.currency, travel_from: s.travel_from ?? '', travel_to: s.travel_to ?? '' }
-    : { id: null, name: '', kind: 'percent', value: '', currency: data!.currency, starts_on: data!.today, ends_on: '', travel_from: '', travel_to: '', tours: [] })
+  const edit = (s: Sale | null, coupon = false) => setForm(s
+    ? {
+        ...s, value: String(s.value), currency: s.currency ?? data!.currency, travel_from: s.travel_from ?? '', travel_to: s.travel_to ?? '',
+        coupon: !!s.code, code: s.code ?? '', max_uses: s.max_uses === null ? '' : String(s.max_uses),
+      }
+    : {
+        id: null, name: '', kind: 'percent', value: '', currency: data!.currency, starts_on: data!.today, ends_on: '', travel_from: '', travel_to: '', tours: [],
+        coupon, code: '', all_tours: false, max_uses: '',
+      })
 
   if (error) {
     return <div className="m-6 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}</div>
@@ -121,19 +136,23 @@ export default function SalesPage() {
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-5xl space-y-4">
       <p className="text-xs text-gray-500">
-        A sale goes on customer quotes for the tours you choose. It never changes a partner&rsquo;s price, never applies to a
-        departure in one of your peak seasons, and never goes below what a trip costs you. When a tour is in two sales, the
-        customer gets the better one.
+        A sale goes on customer quotes for the tours you choose. A coupon does the same, but only for a customer who gives
+        its code (on your website&rsquo;s form, or to you; enter it on the quote&rsquo;s Sale card). Neither changes a partner&rsquo;s
+        price, applies to a departure in one of your peak seasons, or goes below what a trip costs you. The customer gets the
+        better of two sales or a sale and a coupon, never both.
       </p>
 
       {form
         ? <SaleForm key={form.id ?? 'new'} data={data} form={form} setForm={setForm} busy={busy}
             onSave={async () => { if (await post({ action: 'save', ...form }, 'Saved.')) setForm(null) }} />
-        : <button type="button" className={primary} onClick={() => edit(null)}><Plus className="w-4 h-4" /> New sale</button>}
+        : <div className="flex flex-wrap gap-2">
+            <button type="button" className={primary} onClick={() => edit(null)}><Plus className="w-4 h-4" /> New sale</button>
+            <button type="button" className={plain + ' inline-flex items-center gap-1.5'} onClick={() => edit(null, true)}><Ticket className="w-4 h-4" /> New coupon</button>
+          </div>}
 
       {sales.length === 0 && !form && (
         <div className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-500">
-          No sales yet. Make one, choose its tours, and start it when you are ready.
+          No sales or coupons yet. Make one, choose its tours, and start it when you are ready.
         </div>
       )}
 
@@ -142,13 +161,19 @@ export default function SalesPage() {
           <div className="min-w-0 flex-1 basis-64">
             <p className="font-medium text-gray-900 flex flex-wrap items-center gap-2">
               {s.name}
+              {s.code && <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 font-mono text-xs text-amber-900">{s.code}</span>}
               <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATE[s.state].tone}`}>{STATE[s.state].label}</span>
             </p>
             <p className="text-sm text-gray-700 mt-1">
               {s.kind === 'percent' ? `${s.value}% off` : `${formatMoney(s.value, s.currency)} off per person`} · {day(s.starts_on)} to {day(s.ends_on)} · {travelText(s)}
             </p>
+            {s.code && (
+              <p className="text-xs text-gray-600 mt-1">
+                Used by {s.uses} confirmed booking{s.uses === 1 ? '' : 's'}{s.max_uses !== null ? ` of ${s.max_uses}` : ''} · once per customer
+              </p>
+            )}
             <p className="text-xs text-gray-500 mt-1">
-              {s.tours.length === 0 ? 'No tours chosen yet'
+              {s.all_tours ? 'All tours' : s.tours.length === 0 ? 'No tours chosen yet'
                 : `${s.tours.slice(0, 3).map(t => nameOf.get(t) ?? 'Tour').join(', ')}${s.tours.length > 3 ? ` and ${s.tours.length - 3} more` : ''}`}
             </p>
           </div>
@@ -190,8 +215,22 @@ function SaleForm({ data, form, setForm, busy, onSave }: {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className={label} htmlFor="sale-name">Name (customers see it)</label>
-          <input id="sale-name" className={input} value={form.name} maxLength={80} placeholder="Winter sale" onChange={e => set({ name: e.target.value })} />
+          <input id="sale-name" className={input} value={form.name} maxLength={80} placeholder={form.coupon ? 'Newsletter offer' : 'Winter sale'} onChange={e => set({ name: e.target.value })} />
         </div>
+        {form.coupon && <>
+          <div>
+            <label className={label} htmlFor="sale-code">Code (customers type it)</label>
+            <input id="sale-code" className={`${input} font-mono uppercase`} value={form.code} maxLength={30} placeholder="WINTER10"
+              onChange={e => set({ code: e.target.value.toUpperCase().replace(/\s+/g, '') })} />
+          </div>
+          <div>
+            <label className={label} htmlFor="sale-max">How many bookings can use it (optional)</label>
+            <input id="sale-max" className={input} type="number" min="1" step="1" value={form.max_uses} placeholder="No limit" onChange={e => set({ max_uses: e.target.value })} />
+          </div>
+          <p className="sm:col-span-2 text-xs text-gray-600 -mt-2">
+            Each customer can use a code once. A use counts when a booking is confirmed, and is given back if the booking is cancelled.
+          </p>
+        </>}
         <div>
           <label className={label} htmlFor="sale-kind">Take off</label>
           <select id="sale-kind" className={input} value={form.kind} onChange={e => set({ kind: e.target.value as Form['kind'] })}>
@@ -225,8 +264,15 @@ function SaleForm({ data, form, setForm, busy, onSave }: {
       </div>
       <p className="text-xs text-gray-600">The sale price ends with the sale: a customer has to accept their quote by the last day.</p>
 
-      <fieldset>
-        <legend className={label}>Tours in the sale ({form.tours.length} chosen)</legend>
+      {form.coupon && (
+        <label className="flex items-center gap-2 text-sm text-gray-800">
+          <input type="checkbox" checked={form.all_tours} onChange={e => set({ all_tours: e.target.checked })} />
+          For all tours (also a trip that is not one of your tours)
+        </label>
+      )}
+
+      {!form.all_tours && <fieldset>
+        <legend className={label}>Tours {form.coupon ? 'the code is for' : 'in the sale'} ({form.tours.length} chosen)</legend>
         <div className="flex flex-wrap gap-2 mb-2">
           <input aria-label="Search tours" className={`${input} sm:w-64`} value={search} placeholder="Search tours…" onChange={e => setSearch(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} />
@@ -250,7 +296,7 @@ function SaleForm({ data, form, setForm, busy, onSave }: {
           ))}
           {shown.length === 0 && <p className="p-3 text-sm text-gray-500">No tours match.</p>}
         </div>
-      </fieldset>
+      </fieldset>}
 
       <div className="flex justify-end gap-2">
         <button type="button" className={plain} disabled={busy} onClick={() => setForm(null)}>Cancel</button>
