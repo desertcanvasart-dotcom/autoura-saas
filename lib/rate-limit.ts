@@ -42,6 +42,12 @@ export const RATE_LIMITS = {
     limit: 5,          // attempts
     windowMs: 300000,  // per 5 minutes
   },
+  // Coupon codes a company's website checks (feed/v1/coupon), for all its
+  // visitors together: enough for real customers, too few to guess codes.
+  couponCheck: {
+    limit: 30,         // codes
+    windowMs: 600000,  // per 10 minutes
+  },
   // Public marketing contact form (no session, keyed by IP)
   contact: {
     limit: 5,          // submissions

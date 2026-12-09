@@ -115,6 +115,9 @@ export default function B2CPricingPage() {
         <p className="text-gray-600 mt-3">
           A quote has <strong>Quote PDF</strong>, <strong>Send Email</strong>, <strong>WhatsApp</strong>, its status, and <strong>Convert to Booking</strong> once accepted. <strong>Edit</strong> changes the base cost and margin; the selling price and price per person are worked out for you. The quote also has a web page the customer can accept: see <Link href="/docs/quote-trip-page" className="text-primary-600 hover:underline">Quote &amp; Trip Page</Link>.
         </p>
+        <p className="text-gray-600 mt-3">
+          The <strong>Sale</strong> card on a quote puts a sale or a customer&apos;s coupon code on it, never below your cost: see <Link href="/docs/sales-coupons" className="text-primary-600 hover:underline">Sales and Coupons</Link>.
+        </p>
         <DocScreenshot src="/docs/b2c-pricing/b2c-quotes.webp" alt="The B2C quotes tab of Quotes, with its stats, search, filters and the New Quote button" />
       </section>
 

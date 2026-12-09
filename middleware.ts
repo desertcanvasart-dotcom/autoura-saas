@@ -98,6 +98,7 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   // rule above caught them first. The longest matching route wins (below).
   '/settings/email-signatures': ['admin', 'manager', 'member'],
   '/settings/seasons': ['admin', 'manager'],
+  '/settings/sales': ['admin', 'manager'],
   // Your own profile, password and notifications, and your own Gmail
   // (connected per person): everyone with a login. The Inbox sends members
   // here to connect Gmail; they were turned away. Office addresses and
@@ -278,6 +279,8 @@ export async function middleware(request: NextRequest) {
   const publicRoutes = [
     '/', '/login', '/signup', '/forgot-password', '/reset-password', '/invite/accept',
     '/about', '/contact', '/demo', '/docs', '/integrations', '/pricing', '/privacy', '/terms',
+    // Meta's data deletion instructions page (App settings › Basic).
+    '/data-deletion',
     // The product blog (/blog, /blog/<slug>): published posts only, read
     // server-side; writing is /super-admin/blog, behind login.
     '/blog',

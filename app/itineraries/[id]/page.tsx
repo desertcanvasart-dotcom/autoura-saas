@@ -81,6 +81,8 @@ interface Itinerary {
   tier?: string
   /** Nullable in the DB. 0 is legitimate (an at-cost trip) — do not `|| 25`. */
   margin_percent?: number | null
+  /** The sale on its quote (migration 518). */
+  sale?: unknown
 }
 
 interface ItineraryDay {
@@ -159,7 +161,7 @@ export default function ViewItineraryPage() {
   // server-side (lib/itinerary-client-total.ts).
   const effectiveTotalCost = useMemo(
     () => effectiveItineraryTotal(
-      { total_cost: itinerary?.total_cost ?? null, margin_percent: itinerary?.margin_percent },
+      { total_cost: itinerary?.total_cost ?? null, margin_percent: itinerary?.margin_percent, sale: itinerary?.sale },
       days.flatMap(day => (day.services || []) as PricedService[])
     ),
     [days, itinerary]

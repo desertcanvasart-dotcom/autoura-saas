@@ -39,7 +39,7 @@ export async function tripPnl(tx: PoolClient, ctx: AgentContext, url: URL): Prom
   if (end) { params.push(end); where.push(`start_date <= $${params.length}::date`) }
   params.push(MAX_TRIPS + 1)
   const { rows } = await tx.query<PnlItinerary & { tenant_id: string }>(
-    `select id, tenant_id, itinerary_code, trip_name, client_name, start_date::text, end_date::text, status, currency, total_cost
+    `select id, tenant_id, itinerary_code, trip_name, client_name, start_date::text, end_date::text, status, currency, total_cost, sale
        from public.itineraries where ${where.join(' and ')}
       order by start_date desc nulls last, id limit $${params.length}`,
     params,

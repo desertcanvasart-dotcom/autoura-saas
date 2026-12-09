@@ -117,6 +117,7 @@ const steps: Step[] = [
       'A missing rate is flagged, never guessed',
       'Warnings for a night with no hotel, a wrong hotel name or a very long drive',
       'Your cost, markup and selling price on one screen',
+      'Child prices by age, and a markup for each type of service',
     ],
     screen: { src: '/screens/quote-builder.webp', alt: 'The Autoura Quote Builder pricing a day in Cairo, with transport, guide, hotel and entrance fees', w: 1600, h: 1290 },
   },
@@ -127,6 +128,7 @@ const steps: Step[] = [
     points: [
       'They can accept, ask a question or say it is not for them',
       'You see when they open it',
+      'Up to three other versions to choose from: other hotels, without hotels, or a guide in another language',
       'A PDF is there too, for those who prefer it',
     ],
     screen: { src: '/screens/quote-page.webp', alt: 'A customer\u2019s quote page in the agency\u2019s own colours, titled Cairo, Aswan and the Nile', w: 1600, h: 1075 },
@@ -172,7 +174,7 @@ const featureGroups = [
   },
   {
     icon: DollarSign, title: 'Rates and pricing',
-    bullets: ['15 rate categories, from hotels to tipping', 'Seasonal rates chosen by travel date', 'EU and non-EU rates for hotels and Nile cruises', 'The vehicle sized to the group', 'Import and export in spreadsheets'],
+    bullets: ['15 rate categories, from hotels to tipping', 'AI reads a supplier\u2019s rate sheet, and you check it before saving', 'Seasonal rates chosen by travel date', 'EU and non-EU rates for hotels and Nile cruises', 'Sales and coupon codes on chosen tours, never below your cost', 'Import and export in spreadsheets'],
   },
   {
     icon: Map, title: 'Tours and itineraries',

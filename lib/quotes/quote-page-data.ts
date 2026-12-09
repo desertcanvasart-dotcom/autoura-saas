@@ -31,7 +31,7 @@ import {
 
 /** The quote columns the page reads — and the price fingerprint needs. */
 export const QUOTE_PAGE_COLUMNS =
-  'id, tenant_id, quote_number, num_travelers, tier, selling_price, price_per_person, child_prices, currency, valid_until, client_notes, cost_breakdown, status, itinerary_id, variant_choices, clients ( full_name ), itineraries ( trip_name, start_date, end_date, total_days )'
+  'id, tenant_id, quote_number, num_travelers, tier, selling_price, price_per_person, child_prices, sale, currency, valid_until, client_notes, cost_breakdown, status, itinerary_id, variant_choices, clients ( full_name ), itineraries ( trip_name, start_date, end_date, total_days )'
 
 export interface QuotePageData {
   link: QuoteLinkRow

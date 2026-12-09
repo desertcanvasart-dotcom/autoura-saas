@@ -12,6 +12,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ChildAge } from '@/lib/pricing/child-price'
+import { customerSale, type CustomerSale } from '@/lib/promotions/sale'
 import { quoteChildren, quotePartyText, quotePriceRows, type PriceRow } from '@/lib/quotes/quote-travellers'
 import { generateShareToken, isValidShareToken } from '@/lib/itinerary-share'
 
@@ -155,6 +156,8 @@ export interface ClientQuote {
   party: string | null
   childAges: ChildAge[]
   priceRows: PriceRow[] | null
+  /** The sale inside the price, with the regular price it came off. */
+  sale: CustomerSale | null
   validUntil: string | null
   clientNotes: string | null
   /** What the price covers, by NAME only (the PDF's list): never an amount. */
@@ -199,6 +202,7 @@ export function toClientQuote(quote: Record<string, unknown>): ClientQuote {
     party: quotePartyText(quote),
     childAges: quoteChildren(quote).map(c => c.age),
     priceRows: quotePriceRows(quote),
+    sale: customerSale(quote),
     validUntil: s(quote.valid_until),
     clientNotes: s(quote.client_notes),
     included: includedLabels(quote.cost_breakdown),
