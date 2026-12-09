@@ -1,0 +1,34 @@
+// ============================================
+// The languages a customer can read their quote in
+// ============================================
+// docs/plans/CUSTOMER-LANGUAGE.md (D1): English, and Spanish, French, German,
+// Italian and Japanese. The quote PDF's font (Noto Sans JP) draws all six.
+// Arabic needs right-to-left pages and another font: later.
+
+export const CUSTOMER_LANGUAGES = ['en', 'es', 'fr', 'de', 'it', 'ja'] as const
+export type CustomerLanguage = (typeof CUSTOMER_LANGUAGES)[number]
+export type TranslatedLanguage = Exclude<CustomerLanguage, 'en'>
+
+/** Each language's name in English (the team's screens) and in itself (the customer's switch). */
+export const LANGUAGE_INFO: Record<CustomerLanguage, { name: string; own: string; locale: string }> = {
+  en: { name: 'English', own: 'English', locale: 'en-GB' },
+  es: { name: 'Spanish', own: 'Español', locale: 'es-ES' },
+  fr: { name: 'French', own: 'Français', locale: 'fr-FR' },
+  de: { name: 'German', own: 'Deutsch', locale: 'de-DE' },
+  it: { name: 'Italian', own: 'Italiano', locale: 'it-IT' },
+  ja: { name: 'Japanese', own: '日本語', locale: 'ja-JP' },
+}
+
+export const isCustomerLanguage = (v: unknown): v is CustomerLanguage =>
+  typeof v === 'string' && (CUSTOMER_LANGUAGES as readonly string[]).includes(v)
+
+/** The language a client's saved "preferred language" names ("Spanish", "es", "Español"); English when none fits (D3). */
+export function languageFromPreferred(preferred: string | null | undefined): CustomerLanguage {
+  const v = String(preferred ?? '').trim().toLowerCase()
+  if (!v) return 'en'
+  for (const code of CUSTOMER_LANGUAGES) {
+    const info = LANGUAGE_INFO[code]
+    if (v === code || v === info.name.toLowerCase() || v === info.own.toLowerCase()) return code
+  }
+  return 'en'
+}
