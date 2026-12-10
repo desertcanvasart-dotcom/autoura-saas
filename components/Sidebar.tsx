@@ -39,7 +39,8 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
   // Unread emails in the user's Gmail inbox, badged on Email (a new arrival
   // also pops a toast — except on the Inbox, which shows it itself); the
   // team's unread WhatsApp messages on WhatsApp; leads awaiting review on Leads;
-  // AI agents' proposals waiting for a person on Settings, where Approvals is.
+  // AI agents' proposals waiting for a person on Settings, where Approvals is;
+  // upcoming departures on Departures (a new one pops a toast, except there).
   const works = canAccess(['admin', 'manager', 'member'])
   const inboxUnread = useInboxUnreadCount(works ? user?.id : null, { notify: !pathname.startsWith('/inbox') })
   const team = useTeamBadges(works, {
@@ -47,6 +48,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
       whatsapp: !pathname.startsWith('/inbox'),
       concierge: !pathname.startsWith('/concierge-briefs'),
       approvals: true,
+      departures: !pathname.startsWith('/departures'),
     },
   })
   const badges: Record<NavBadge, number | null> = {
@@ -54,6 +56,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
     whatsapp: team.whatsapp || null,
     leads: team.concierge || null,
     approvals: team.approvals || null,
+    departures: team.departures || null,
   }
 
   const allItems = useMemo(() => sections.flatMap(s => s.items), [sections])
@@ -102,7 +105,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
       >
         <Icon {...ICON_PROPS} className={`shrink-0 ${isActive ? 'text-primary-700' : 'text-gray-500'}`} aria-hidden />
         <span className="truncate">{item.label}</span>
-        {badge !== null && <NavCount n={badge} label="new" />}
+        {badge !== null && <NavCount n={badge} label={item.badge === 'departures' ? 'upcoming' : 'new'} />}
       </Link>
     )
   }
@@ -126,7 +129,8 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
           {sections.map(section => {
             const isOpen = section.key === currentSection || !collapsed.includes(section.key)
             const folded = !isOpen
-            const hasNews = folded && section.items.some(i => i.badge && badges[i.badge])
+            // Departures is a standing count, not news: it alone never lights the dot.
+            const hasNews = folded && section.items.some(i => i.badge && i.badge !== 'departures' && badges[i.badge])
             return (
               <div key={section.key}>
                 {section.title && (
