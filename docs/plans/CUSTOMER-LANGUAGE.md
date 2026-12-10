@@ -68,7 +68,7 @@ It changes:
 
 **C. Afterwards (about 1–2 days)**
 - More languages. Chosen 2026-12-10: Portuguese (Brazil), Dutch and Russian first (the PDF font draws them), then Chinese (simplified) and Korean, with their own PDF fonts (Noto Sans SC and KR).
-- Copilot replies default to the customer's language.
+- Copilot replies default to the customer's language: the latest quote's language, else the client card's (`lib/customer-language/reply-language.ts`). Done 2026-12-10.
 - ~~Arabic with right-to-left layouts~~: not wanted (owner, 2026-12-10). The companies have no Arabic-speaking customers.
 
 ## 5. Risks
