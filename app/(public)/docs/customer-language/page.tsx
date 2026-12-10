@@ -33,7 +33,7 @@ export default function CustomerLanguageDocPage() {
           the story, the notes and the price lines, is translated for each quote.
         </p>
         <p className="text-gray-600 mb-3">
-          Dates and prices are written the way the language writes them: &ldquo;15 de enero&rdquo; and &ldquo;1.250,00 €&rdquo;
+          Dates and prices are written the way the language writes them: &ldquo;15 de enero&rdquo; and &ldquo;1.250,00 US$&rdquo;
           in Spanish, &ldquo;2027年1月15日&rdquo; in Chinese.
         </p>
       </section>
