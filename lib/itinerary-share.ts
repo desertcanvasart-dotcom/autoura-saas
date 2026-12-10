@@ -278,12 +278,15 @@ const CLIENT_EVENT_KINDS: ClientTripEventKind[] = [
  */
 export function toClientTripEvents(
   events: Array<Record<string, unknown>>,
-  resources: Array<Record<string, unknown>>
+  resources: Array<Record<string, unknown>>,
+  /** The name the traveller knows a person by, per assignment: a vehicle's
+   *  driver ("Hany Saleh"), not the vehicle ("Minivan"), as the team cards say. */
+  shownNames?: ReadonlyMap<string, string>,
 ): ClientTripEvent[] {
   const nameByResourceId = new Map<string, string>()
   for (const r of resources ?? []) {
     if (typeof r.id === 'string' && typeof r.resource_name === 'string') {
-      nameByResourceId.set(r.id, r.resource_name)
+      nameByResourceId.set(r.id, shownNames?.get(r.id) ?? r.resource_name)
     }
   }
 

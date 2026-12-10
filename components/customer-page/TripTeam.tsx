@@ -60,7 +60,7 @@ export default function TripTeam({ team, events, operatingCountry, timeZone, w =
                   {m.photoUrl
                     // eslint-disable-next-line @next/next/no-img-element -- the company's own staff photo
                     ? <img src={m.photoUrl} alt="" className={t.teamPhoto} />
-                    : <span className={t.teamInitial} aria-hidden>{m.name.charAt(0)}</span>}
+                    : <span className={t.teamInitial} aria-hidden>{(m.type === 'vehicle' && m.driverName ? m.driverName : m.name).charAt(0)}</span>}
                   <div className={t.teamBody}>
                     <p className={t.teamRole}>{w[TEAM_WORD[m.type]]}</p>
                     <p className={t.teamName}>{m.type === 'vehicle' && m.driverName ? m.driverName : m.name}</p>
