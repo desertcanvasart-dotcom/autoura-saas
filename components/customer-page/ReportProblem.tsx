@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { TRIP_WORDS_EN, type TripWords } from '@/lib/customer-language/trip-words'
 
 // "Report a problem" — the traveller's escape hatch when something on the
 // ground goes wrong. Collapsed by default so it never competes with the
@@ -9,7 +10,7 @@ import { useState } from 'react'
 // ("your operator has been notified") is literal. Used by the share page
 // (/api/share/<token>/report) and the trip page (/api/q/<token>/report).
 
-export default function ReportProblem({ endpoint, brandHex }: { endpoint: string; brandHex: string }) {
+export default function ReportProblem({ endpoint, brandHex, w = TRIP_WORDS_EN }: { endpoint: string; brandHex: string; w?: TripWords }) {
   const [open, setOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [name, setName] = useState('')
@@ -28,10 +29,10 @@ export default function ReportProblem({ endpoint, brandHex }: { endpoint: string
         body: JSON.stringify({ message: message.trim(), name: name.trim() || null }),
       })
       const data = await res.json()
-      if (!res.ok || !data.success) throw new Error(data.error || 'Could not send your report')
+      if (!res.ok || !data.success) throw new Error(data.error || w.reportFailed)
       setSent(true)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send your report — try again')
+      setError(e instanceof Error ? e.message : w.reportFailed)
     } finally {
       setBusy(false)
     }
@@ -41,8 +42,8 @@ export default function ReportProblem({ endpoint, brandHex }: { endpoint: string
     return (
       <div className="mt-8 bg-white rounded-xl border border-gray-200 shadow-sm p-5 text-center">
         <p className="text-2xl mb-1">✅</p>
-        <p className="font-semibold text-gray-900">Report sent</p>
-        <p className="text-sm text-gray-600 mt-1">Your operator has been notified and will get back to you.</p>
+        <p className="font-semibold text-gray-900">{w.reportSent}</p>
+        <p className="text-sm text-gray-600 mt-1">{w.reportSentText}</p>
       </div>
     )
   }
@@ -52,26 +53,26 @@ export default function ReportProblem({ endpoint, brandHex }: { endpoint: string
       {!open ? (
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="font-semibold text-gray-900">Something wrong?</p>
-            <p className="text-sm text-gray-600">Tell your operator and they&rsquo;ll jump on it.</p>
+            <p className="font-semibold text-gray-900">{w.somethingWrongTitle}</p>
+            <p className="text-sm text-gray-600">{w.reportHint}</p>
           </div>
           <button
             onClick={() => setOpen(true)}
             className="shrink-0 text-sm px-4 py-2 rounded-full text-white font-medium"
             style={{ background: brandHex }}
           >
-            Report a problem
+            {w.reportProblem}
           </button>
         </div>
       ) : (
         <div>
-          <p className="font-semibold text-gray-900 mb-3">Report a problem</p>
+          <p className="font-semibold text-gray-900 mb-3">{w.reportProblem}</p>
           <textarea
             value={message}
             onChange={e => setMessage(e.target.value)}
             maxLength={2000}
             rows={4}
-            placeholder="What happened? Where are you?"
+            placeholder={w.whatHappened}
             className="w-full text-sm border border-gray-300 rounded-lg p-3 text-gray-900 focus:outline-none focus:ring-2"
             style={{ ['--tw-ring-color' as string]: brandHex }}
           />
@@ -79,7 +80,7 @@ export default function ReportProblem({ endpoint, brandHex }: { endpoint: string
             value={name}
             onChange={e => setName(e.target.value)}
             maxLength={120}
-            placeholder="Your name (optional)"
+            placeholder={w.yourNameOptional}
             className="mt-2 w-full text-sm border border-gray-300 rounded-lg p-3 text-gray-900 focus:outline-none focus:ring-2"
             style={{ ['--tw-ring-color' as string]: brandHex }}
           />
@@ -90,7 +91,7 @@ export default function ReportProblem({ endpoint, brandHex }: { endpoint: string
               disabled={busy}
               className="text-sm px-4 py-2 rounded-full border border-gray-300 text-gray-700 font-medium disabled:opacity-40"
             >
-              Cancel
+              {w.cancel}
             </button>
             <button
               onClick={submit}
@@ -98,7 +99,7 @@ export default function ReportProblem({ endpoint, brandHex }: { endpoint: string
               className="text-sm px-4 py-2 rounded-full text-white font-medium disabled:opacity-40"
               style={{ background: brandHex }}
             >
-              {busy ? 'Sending…' : 'Send report'}
+              {busy ? w.sending : w.sendReport}
             </button>
           </div>
         </div>

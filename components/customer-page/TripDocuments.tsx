@@ -1,16 +1,17 @@
 import type { TripDocument } from '@/lib/trip-page/documents'
 import t from './trip-story.module.css'
+import { TRIP_WORDS_EN, type TripWords } from '@/lib/customer-language/trip-words'
 
 // "Your documents" on the trip page, behind the door check: the trip's
 // invoices and a receipt for each payment received (lib/trip-page/documents).
 // Each downloads the PDF staff would send.
 
-export default function TripDocuments({ token, docs }: { token: string; docs: TripDocument[] }) {
+export default function TripDocuments({ token, docs, w = TRIP_WORDS_EN }: { token: string; docs: TripDocument[]; w?: TripWords }) {
   return (
     <div className={t.team}>
-      <h3 className={t.teamTitle}>Your documents</h3>
+      <h3 className={t.teamTitle}>{w.yourDocuments}</h3>
       {docs.length === 0 ? (
-        <p className={t.docsEmpty}>Your invoices and payment receipts will appear here as soon as we issue them.</p>
+        <p className={t.docsEmpty}>{w.docsEmpty}</p>
       ) : (
         <ul className={t.docs}>
           {docs.map(d => (
@@ -19,7 +20,7 @@ export default function TripDocuments({ token, docs }: { token: string; docs: Tr
                 <strong className={t.docTitle}>{d.title}</strong>
                 <span className={t.docDetail}>{d.detail}</span>
               </span>
-              <a className={t.teamLink} href={`/api/q/${token}/documents/${d.kind}/${d.id}`} download>Download PDF</a>
+              <a className={t.teamLink} href={`/api/q/${token}/documents/${d.kind}/${d.id}`} download>{w.downloadPdf}</a>
             </li>
           ))}
         </ul>

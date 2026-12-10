@@ -19,6 +19,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { formatDateOnly } from '@/lib/date-utils'
+import { TRIP_WORDS_EN, type TripWords } from '@/lib/customer-language/trip-words'
 
 export const SHOWN_INVOICE_STATUSES = ['sent', 'viewed', 'partially_paid', 'paid', 'overdue'] as const
 export const RECEIVED_BOOKING_PAYMENT = ['received', 'cleared'] as const
@@ -43,9 +44,9 @@ export interface TripScope {
 type Row = Record<string, unknown>
 const str = (v: unknown) => (typeof v === 'string' ? v : null)
 const num = (v: unknown) => { const n = typeof v === 'number' ? v : Number(v); return Number.isFinite(n) ? n : 0 }
-const when = (d: unknown) => (str(d) ? formatDateOnly(str(d)!, 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
-const money = (amount: unknown, currency: unknown) => {
-  try { return new Intl.NumberFormat('en-GB', { style: 'currency', currency: str(currency) || 'EUR' }).format(num(amount)) }
+const when = (d: unknown, locale = 'en-GB') => (str(d) ? formatDateOnly(str(d)!, locale, { day: 'numeric', month: 'long', year: 'numeric' }) : '')
+const money = (amount: unknown, currency: unknown, locale = 'en-GB') => {
+  try { return new Intl.NumberFormat(locale, { style: 'currency', currency: str(currency) || 'EUR' }).format(num(amount)) }
   catch { return `${num(amount).toFixed(2)} ${str(currency) ?? ''}`.trim() }
 }
 
@@ -89,7 +90,12 @@ export const invoiceReceiptNumber = (p: Row) =>
   str(p.transaction_reference) || `RCP-${String(p.id).slice(0, 8).toUpperCase()}`
 
 /** The list the page shows: invoices first, then receipts by date. */
-export async function listTripDocuments(admin: SupabaseClient, scope: TripScope): Promise<TripDocument[]> {
+export async function listTripDocuments(
+  admin: SupabaseClient, scope: TripScope,
+  /** The page's language (lib/customer-language/trip-words); English by default. */
+  lang: { w: TripWords; locale: string } = { w: TRIP_WORDS_EN, locale: 'en-GB' },
+): Promise<TripDocument[]> {
+  const { w, locale } = lang
   const invoices = await tripInvoices(admin, scope, 'id, invoice_number, invoice_type, issue_date, total_amount, currency, status')
   const [bp, ip] = await Promise.all([
     bookingPayments(admin, scope),
@@ -100,20 +106,20 @@ export async function listTripDocuments(admin: SupabaseClient, scope: TripScope)
     ...invoices.map(i => ({
       kind: 'invoice' as const,
       id: String(i.id),
-      title: `${i.invoice_type === 'deposit' ? 'Deposit invoice' : i.invoice_type === 'final' ? 'Final invoice' : 'Invoice'} ${str(i.invoice_number) ?? ''}`.trim(),
-      detail: [when(i.issue_date), money(i.total_amount, i.currency), i.status === 'paid' ? 'Paid' : null].filter(Boolean).join(' · '),
+      title: `${i.invoice_type === 'deposit' ? w.depositInvoice : i.invoice_type === 'final' ? w.finalInvoice : w.invoice} ${str(i.invoice_number) ?? ''}`.trim(),
+      detail: [when(i.issue_date, locale), money(i.total_amount, i.currency, locale), i.status === 'paid' ? w.paid : null].filter(Boolean).join(' · '),
     })),
     ...bp.map(p => ({
       kind: 'booking-receipt' as const,
       id: String(p.id),
-      title: `Receipt ${bookingReceiptNumber(p)}`,
-      detail: [when(p.payment_date), money(p.amount, p.currency)].filter(Boolean).join(' · '),
+      title: `${w.receipt} ${bookingReceiptNumber(p)}`,
+      detail: [when(p.payment_date, locale), money(p.amount, p.currency, locale)].filter(Boolean).join(' · '),
     })),
     ...ip.map(p => ({
       kind: 'invoice-receipt' as const,
       id: String(p.id),
-      title: `Receipt ${invoiceReceiptNumber(p)}`,
-      detail: [when(p.payment_date), money(p.amount, p.currency), invNumber.get(String(p.invoice_id)) ? `for ${invNumber.get(String(p.invoice_id))}` : null].filter(Boolean).join(' · '),
+      title: `${w.receipt} ${invoiceReceiptNumber(p)}`,
+      detail: [when(p.payment_date, locale), money(p.amount, p.currency, locale), invNumber.get(String(p.invoice_id)) ? w.forInvoice.replace('{n}', invNumber.get(String(p.invoice_id))!) : null].filter(Boolean).join(' · '),
     })),
   ]
 }

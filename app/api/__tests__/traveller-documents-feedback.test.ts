@@ -81,7 +81,9 @@ describe('the pages', () => {
 
   it('the portal checks the size before uploading, and says when Remove fails', () => {
     expect(portal).toContain('if (file.size > MAX_DOCUMENT_BYTES) {')
-    expect(portal).toContain("Could not remove the document — please try again.")
+    expect(portal).toContain('w.removeFailed')
+    expect(readFileSync(join(process.cwd(), 'lib/customer-language/trip-words.ts'), 'utf8'))
+      .toContain("removeFailed: 'Could not remove the document — please try again.'")
   })
 
   it('the office list shows load errors and renews its links while open', () => {

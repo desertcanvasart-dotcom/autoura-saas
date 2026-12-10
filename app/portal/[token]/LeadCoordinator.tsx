@@ -7,8 +7,10 @@
 
 import { useState } from 'react'
 import type { PortalTraveller } from './TravellerForm'
+import { useTripWords } from '@/components/customer-page/TripWords'
 
 export default function LeadCoordinator({ token, travellers }: { token: string; travellers: PortalTraveller[] }) {
+  const w = useTripWords()
   const [busyId, setBusyId] = useState<string | null>(null)
   const [results, setResults] = useState<Record<string, { url: string; sent: boolean }>>({})
   const [error, setError] = useState<string | null>(null)
@@ -30,10 +32,10 @@ export default function LeadCoordinator({ token, travellers }: { token: string; 
           try { await navigator.clipboard.writeText(data.url) } catch { /* url still shown */ }
         }
       } else {
-        setError(data.error || 'Could not create the link.')
+        setError(data.error || w.linkFailed)
       }
     } catch {
-      setError('Could not create the link.')
+      setError(w.linkFailed)
     } finally {
       setBusyId(null)
     }
@@ -44,15 +46,14 @@ export default function LeadCoordinator({ token, travellers }: { token: string; 
 
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-4">
-      <h2 className="text-sm font-semibold text-gray-900">Invite your co-travellers</h2>
+      <h2 className="text-sm font-semibold text-gray-900">{w.inviteTitle}</h2>
       <p className="mt-1 text-xs text-gray-500">
-        Each traveller can get a private link to fill in their own details. It asks for their
-        family name and date of birth, so only they can open it.
+        {w.inviteText}
       </p>
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
       <ul className="mt-3 divide-y divide-gray-100">
         {others.map(t => {
-          const name = [t.first_name, t.last_name].filter(Boolean).join(' ') || 'Traveller'
+          const name = [t.first_name, t.last_name].filter(Boolean).join(' ') || w.traveller
           const r = results[t.id]
           return (
             <li key={t.id} className="py-2 flex items-center justify-between gap-3">
@@ -60,7 +61,7 @@ export default function LeadCoordinator({ token, travellers }: { token: string; 
                 <p className="text-sm text-gray-800 truncate">{name}</p>
                 {r && (
                   <p className="text-[11px] text-gray-400 truncate">
-                    {r.sent ? 'Link emailed' : 'Link copied'} · {r.url}
+                    {r.sent ? w.linkEmailed : w.linkCopied} · {r.url}
                   </p>
                 )}
               </div>
@@ -71,7 +72,7 @@ export default function LeadCoordinator({ token, travellers }: { token: string; 
                     disabled={busyId !== null}
                     className="px-2.5 py-1 text-xs font-medium text-white bg-[#647C47] rounded-md hover:bg-[#4f6238] disabled:opacity-50"
                   >
-                    {busyId === t.id ? '…' : 'Email link'}
+                    {busyId === t.id ? '…' : w.emailLink}
                   </button>
                 )}
                 <button
@@ -79,7 +80,7 @@ export default function LeadCoordinator({ token, travellers }: { token: string; 
                   disabled={busyId !== null}
                   className="px-2.5 py-1 text-xs font-medium text-[#647C47] border border-[#647C47]/40 rounded-md hover:bg-[#647C47]/5 disabled:opacity-50"
                 >
-                  Copy link
+                  {w.copyLink}
                 </button>
               </div>
             </li>
