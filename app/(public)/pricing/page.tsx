@@ -52,6 +52,7 @@ const ALWAYS_INCLUDED = [
   'Invoices, payments, receipts, AR aging and per-trip profit & loss',
   'AI-drafted replies, Polish and translation, so you answer in the client’s language',
   'A quote page in your own look, where the client can accept, ask a question or decline',
+  'Quotes, trip pages and messages in the client’s language: 11 languages, every translation checked and approved before it goes out',
   'One link for the whole trip: programme, payments, guide and driver, updates and chat',
   'Online answers from suppliers, with no login needed',
   'WhatsApp and Gmail in one inbox — voice notes played, sent and transcribed automatically',

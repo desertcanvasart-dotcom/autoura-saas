@@ -61,6 +61,7 @@ import {
   Users,
   Wallet,
   Wand2,
+  Languages,
 } from 'lucide-react'
 
 export interface DocItem {
@@ -112,6 +113,7 @@ export const CATEGORIES: DocCategory[] = [
       { href: '/docs/b2b-quotes', icon: FileCheck, title: 'B2B Quotes', description: 'Partner rate sheets: save, send by email or WhatsApp, export as PDF, and convert to bookings.' },
       { href: '/docs/b2b-import', icon: FileInput, title: 'Converting Itineraries to B2B', description: 'Turn standard itineraries into B2B quotes, templates, and partner rate sheets.' },
       { href: '/docs/quote-trip-page', icon: MonitorSmartphone, title: 'Quote & Trip Page', description: 'The web page your customer opens: read the quote, accept it or ask a question. After booking, the same link shows payments, guide and driver, documents and chat.' },
+      { href: '/docs/customer-language', icon: Languages, title: 'Customer Language', description: 'Send a customer quote in their language: the PDF, quote page, trip page and message, in 11 languages. Every sentence is checked against the English and approved by you first.' },
       { href: '/docs/bookings', icon: CalendarCheck, title: 'Bookings', description: 'Bookings from accepted quotes or confirmed itineraries: travellers, payments, suppliers, extras and the traveller portal.' },
       { href: '/docs/extras', icon: Sparkles, title: 'Extras & Upgrades', description: 'Add-ons and upgrades on top of a trip — at a set price or cost plus margin, on B2B quotes and bookings, and requested from the traveller portal.' },
     ],
