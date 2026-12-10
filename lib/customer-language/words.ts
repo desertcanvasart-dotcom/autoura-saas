@@ -8,7 +8,7 @@
 //
 // Each entry is a word or a short label; `{n}` and `{date}` are filled in.
 // TO CHECK: es, fr, de, it, ja (drafted 2026-12-09) and pt, nl, ru (drafted
-// 2026-12-10) await a speaker's read.
+// 2026-12-10), zh, ko (drafted 2026-12-10) await a speaker's read.
 
 import type { CustomerLanguage } from './languages'
 
@@ -150,6 +150,28 @@ export const PDF_WORDS: Record<CustomerLanguage, PdfWords> = {
     pricePerPerson: 'Цена на человека (путешественников: {n})', pricePerPersonOne: 'Цена на человека (1 путешественник)',
     additionalInformation: 'Дополнительная информация', quoteValidity: 'Срок действия предложения', quoteDate: 'Дата предложения',
     validUntil: 'Действительно до', page: 'Страница {n} из {total}', free: 'Бесплатно',
+  },
+  zh: {
+    quotation: '报价单', issued: '出具日期：{date}', clientInformation: '客户信息', name: '姓名', email: '电子邮箱',
+    phone: '电话', nationality: '国籍', notProvided: '未提供', notSpecified: '未注明',
+    tripDetails: '行程概况', tripName: '行程名称', duration: '天数', days: '{n}天', oneDay: '1天',
+    startDate: '出发日期', endDate: '结束日期', travellers: '出行人数', persons: '{n}人', onePerson: '1人',
+    serviceLevel: '服务等级', yourJourney: '您的行程', day: '第{n}天', price: '价格', includes: '费用包含',
+    hotels: '酒店', ownHotels: '不含：由您自行预订。', sale: '特惠', totalPrice: '总价',
+    pricePerPerson: '每人价格（{n}位旅客）', pricePerPersonOne: '每人价格（1位旅客）',
+    additionalInformation: '补充信息', quoteValidity: '报价有效期', quoteDate: '报价日期',
+    validUntil: '有效期至', page: '第{n}页，共{total}页', free: '免费',
+  },
+  ko: {
+    quotation: '견적서', issued: '발행일: {date}', clientInformation: '고객 정보', name: '성명', email: '이메일',
+    phone: '전화번호', nationality: '국적', notProvided: '미기재', notSpecified: '미정',
+    tripDetails: '여행 개요', tripName: '여행명', duration: '기간', days: '{n}일', oneDay: '1일',
+    startDate: '시작일', endDate: '종료일', travellers: '여행자', persons: '{n}명', onePerson: '1명',
+    serviceLevel: '서비스 등급', yourJourney: '여행 일정', day: '{n}일차', price: '요금', includes: '포함 사항',
+    hotels: '호텔', ownHotels: '불포함: 고객님께서 직접 예약하십니다.', sale: '할인', totalPrice: '총 요금',
+    pricePerPerson: '1인당 요금 (여행자 {n}명)', pricePerPersonOne: '1인당 요금 (여행자 1명)',
+    additionalInformation: '추가 정보', quoteValidity: '견적 유효 기간', quoteDate: '견적일',
+    validUntil: '유효 기한', page: '{n} / {total} 페이지', free: '무료',
   },
 }
 

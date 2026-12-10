@@ -52,9 +52,11 @@ const styles = StyleSheet.create({
 })
 
 export function QuoteHeader({
-  company, title, number, date,
-}: { company: CompanyIdentity; title: string; number: string; date?: string }) {
+  company, title, number, date, font,
+}: { company: CompanyIdentity; title: string; number: string; date?: string; font?: string | string[] }) {
   const color = quoteBrandColor(company)
+  // The quote's language may need its own face (lib/pdf/quote-fonts quotePdfFont).
+  const face = font ? { fontFamily: font } : {}
   return (
     <>
       <View style={[styles.bar, { backgroundColor: color }]} fixed />
@@ -63,13 +65,13 @@ export function QuoteHeader({
           {/* eslint-disable-next-line jsx-a11y/alt-text -- @react-pdf Image has no alt */}
           {company.logoDataUrl && <Image src={company.logoDataUrl} style={styles.logo} />}
           <View>
-            {company.name ? <Text style={[styles.name, { color }]}>{company.name}</Text> : null}
+            {company.name ? <Text style={[styles.name, face, { color }]}>{company.name}</Text> : null}
             {company.tagline ? <Text style={styles.tagline}>{company.tagline}</Text> : null}
           </View>
         </View>
         <View style={styles.right}>
-          <Text style={[styles.title, { color }]}>{title.toUpperCase()}</Text>
-          <Text style={styles.number}>{number}</Text>
+          <Text style={[styles.title, face, { color }]}>{title.toUpperCase()}</Text>
+          <Text style={[styles.number, face]}>{number}</Text>
           {date ? <Text style={styles.date}>{date}</Text> : null}
         </View>
       </View>
@@ -83,13 +85,14 @@ export function QuoteTopBar({ company }: { company: CompanyIdentity }) {
 }
 
 /** On every page (`fixed`), with page numbers when there is more than one. */
-export function QuoteFooter({ company, pageLabel = 'Page {n} of {total}' }: { company: CompanyIdentity; pageLabel?: string }) {
+export function QuoteFooter({ company, pageLabel = 'Page {n} of {total}', font }: { company: CompanyIdentity; pageLabel?: string; font?: string | string[] }) {
   const color = quoteBrandColor(company)
+  const face = font ? { fontFamily: font } : {}
   const lines = letterheadFooterLines(company)
   return (
     <View style={styles.footer} fixed>
       <View style={[styles.footerRule, { borderTopColor: color }]} />
-      {company.name ? <Text style={styles.footerName}>{company.name}</Text> : null}
+      {company.name ? <Text style={[styles.footerName, face]}>{company.name}</Text> : null}
       {lines.map(l => <Text key={l} style={styles.footerLine}>{l}</Text>)}
       {company.footerText ? <Text style={styles.footerNote}>{company.footerText}</Text> : null}
       <Text
