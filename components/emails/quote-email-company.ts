@@ -23,8 +23,8 @@ export function contactLine(c: QuoteEmailCompany | undefined): string {
 }
 
 /** A date for the email, or null when there is none (never 1 January 1970 or "Invalid Date"). */
-export function emailDate(value: string | null | undefined, opts: Intl.DateTimeFormatOptions): string | null {
+export function emailDate(value: string | null | undefined, opts: Intl.DateTimeFormatOptions, locale = 'en-US'): string | null {
   if (!value) return null
   const d = new Date(value)
-  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-US', opts)
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString(locale, opts)
 }

@@ -38,6 +38,8 @@ import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
 import { b2cPdfProps } from '@/lib/customer-language/quote-pdf'
 import { languageGate } from '@/lib/customer-language/send-gate'
+import { ENGLISH_MESSAGE, quoteMessageLanguage, type MessageLanguage } from '@/lib/customer-language/quote-message'
+import { fill } from '@/lib/customer-language/words'
 import B2BQuotePDF from '@/components/pdf/B2BQuotePDF'
 import B2CQuoteEmail from '@/components/emails/B2CQuoteEmail'
 import B2BQuoteEmail from '@/components/emails/B2BQuoteEmail'
@@ -215,14 +217,36 @@ async function pageLink(db: SupabaseClient, input: SendQuoteInput, quote: QuoteR
   return { url: quotePageUrl(base, made.link.token) }
 }
 
-/** What a version leaves out or does differently, in the customer's words. */
-function customerNotes(quote: QuoteRow): string[] {
-  const hotels = ownHotelsNote(readOwnHotels(quote.itineraries?.own_hotels))
-  const sale = saleLine(quote, formatMoney)
-  return [...(sale ? [sale] : []), ...(hotels ? [`Hotels are not included: you book your own. ${hotels}`] : []), ...variantNotes(quote.variant_choices).map(n => n.text)]
+/** The pieces of a version's notes that are the trip's own text (translated, lib/customer-language). */
+function noteParts(quote: QuoteRow) {
+  return {
+    sale: saleLine(quote, formatMoney),
+    hotels: ownHotelsNote(readOwnHotels(quote.itineraries?.own_hotels)),
+    variants: variantNotes(quote.variant_choices).map(n => n.text),
+  }
 }
 
-interface OtherPrice { quote: QuoteRow; label: string; url: string; notes: string[] }
+/** What a version leaves out or does differently, in the customer's words (and language). */
+function customerNotes(quote: QuoteRow, L: MessageLanguage = ENGLISH_MESSAGE): string[] {
+  const { sale, hotels, variants } = noteParts(quote)
+  return [...(sale ? [L.tx(sale)] : []), ...(hotels ? [`${L.w.hotelsNotIncluded} ${L.tx(hotels)}`] : []), ...variants.map(L.tx)]
+}
+
+const tierLabel = (tier: string | null | undefined) => (tier ? tier.charAt(0).toUpperCase() + tier.slice(1) : '')
+
+/** The language the customer's message goes out in: every piece of the trip's own text it shows must be approved. */
+async function messageLanguage(db: SupabaseClient, tenantId: string, quote: QuoteRow, prices: Prices): Promise<MessageLanguage> {
+  const own = (q: QuoteRow) => {
+    const n = noteParts(q)
+    return [n.sale, n.hotels, ...n.variants, quotePartyText(q), ...(quotePriceRows(q) ?? []).map(r => r.label)]
+  }
+  return quoteMessageLanguage(db, tenantId, quote as unknown as Record<string, unknown>, [
+    quote.itineraries?.trip_name || quote.trip_name, tierLabel(quote.tier), quote.client_notes, ...own(quote),
+    prices.mainLabel, ...prices.others.flatMap(o => [o.label, ...own(o.quote)]),
+  ])
+}
+
+interface OtherPrice { quote: QuoteRow; label: string; url: string }
 interface Prices { mainLabel: string | null; others: OtherPrice[] }
 
 /** The other versions to send, checked like the quote itself, before anything goes. */
@@ -260,10 +284,14 @@ async function otherPrices(db: SupabaseClient, input: SendQuoteInput, quotes: Qu
   for (const [i, quote] of quotes.entries()) {
     const link = await pageLink(db, { ...input, id: quote.id }, quote)
     if ('json' in link) return link
-    others.push({ quote, label: labels[i], url: link.url, notes: customerNotes(quote) })
+    others.push({ quote, label: labels[i], url: link.url })
   }
   return { mainLabel, others }
 }
+
+/** Price rows with their labels in the message's language. */
+const translatedRows = <R extends { label: string }>(rows: R[] | null, L: MessageLanguage): R[] | null =>
+  rows ? rows.map(r => ({ ...r, label: L.tx(r.label) })) : rows
 
 /** Email the quote — its page, its PDF or both — from the company's sender. */
 export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
@@ -326,38 +354,43 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
   const prices = await otherPrices(db, input, checked.others)
   if ('json' in prices) return prices
   const { mainLabel, others } = prices
+  const L = type === 'b2c' ? await messageLanguage(db, tenantId, quote, prices) : ENGLISH_MESSAGE
+  const ownTrip = quote.itineraries?.trip_name || quote.trip_name
   const emailHtml = type === 'b2c'
     ? await render(createElement(B2CQuoteEmail, {
         clientName: recipientName,
         quoteNumber: quote.quote_number,
-        tripName,
+        tripName: ownTrip ? L.tx(ownTrip) : L.w.yourTour,
         // No dates yet: the row is left out, not filled with today.
         startDate: quote.itineraries?.start_date ?? null,
         duration: quote.itineraries?.total_days || 0,
         numTravelers: quote.num_travelers,
         pricePerPerson: quote.price_per_person,
-        party: quotePartyText(quote),
-        priceRows: quotePriceRows(quote),
+        party: quotePartyText(quote) ? L.tx(quotePartyText(quote)) : null,
+        priceRows: translatedRows(quotePriceRows(quote), L),
         totalPrice: quote.selling_price,
         currency: quote.currency,
         validUntil: quote.valid_until,
-        clientNotes: quote.client_notes,
+        clientNotes: quote.client_notes ? L.tx(quote.client_notes) : quote.client_notes,
         viewQuoteUrl,
-        notes: customerNotes(quote),
-        priceLabel: mainLabel,
+        notes: customerNotes(quote, L),
+        priceLabel: mainLabel ? L.tx(mainLabel) : mainLabel,
         otherPrices: others.map(o => ({
-          label: o.label,
+          label: L.tx(o.label),
           quoteNumber: o.quote.quote_number,
           totalPrice: o.quote.selling_price,
           pricePerPerson: o.quote.price_per_person,
-          priceRows: quotePriceRows(o.quote),
+          priceRows: translatedRows(quotePriceRows(o.quote), L),
           currency: o.quote.currency,
-          notes: o.notes,
+          notes: customerNotes(o.quote, L),
           url: o.url,
         })),
         pdfAttached: !!pdfBuffer,
         accentColor,
         company,
+        w: L.w,
+        money: L.money,
+        locale: L.locale,
       }))
     : await render(createElement(B2BQuoteEmail, {
         partnerName: quote.b2b_partners?.company_name || 'Partner',
@@ -378,7 +411,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
       }))
 
   const emailSubject = type === 'b2c'
-    ? `Your Travel Quote - ${quote.quote_number}`
+    ? fill(L.w.subject, { number: quote.quote_number })
     : `B2B Rate Sheet - ${quote.quote_number} - ${tripName}`
 
   // An address that bounced or complained before is not mailed again
@@ -449,6 +482,9 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
   const prices = await otherPrices(db, input, checked.others)
   if ('json' in prices) return prices
   const { mainLabel, others } = prices
+  const L = type === 'b2c' ? await messageLanguage(db, tenantId, quote, prices) : ENGLISH_MESSAGE
+  const { w, tx } = L
+  const ownTrip = quote.itineraries?.trip_name || quote.trip_name
 
   // The tenant's own name and email (Settings → Organization) — the email
   // was the platform's (BUSINESS_EMAIL, else hello@getautoura.net).
@@ -460,7 +496,7 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
   // in its currency's decimals and separators, never "EUR 1,250.5".
   const day = (d: string | null | undefined) => {
     const t = d ? new Date(d) : null
-    return t && !Number.isNaN(t.getTime()) ? t.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null
+    return t && !Number.isNaN(t.getTime()) ? t.toLocaleDateString(L.locale ?? 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null
   }
   const contactLines = businessEmail ? `📧 ${businessEmail}\n` : ''
 
@@ -469,45 +505,45 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
     // No dates yet: no Dates line, never today's date.
     const startDate = day(quote.itineraries?.start_date)
     const endDate = day(quote.itineraries?.end_date)
+    const money = L.money
     const perPerson = (q: QuoteRow) => {
       const rows = quotePriceRows(q)
       return rows
-        ? rows.map(row => `💵 *${row.label}: ${rowPrice(row, v => formatMoney(v, q.currency))}*`).join('\n')
-        : `💵 *Per Person: ${formatMoney(q.price_per_person, q.currency)}*`
+        ? rows.map(row => `💵 *${tx(row.label)}: ${rowPrice(row, v => money(v, q.currency))}*`).join('\n')
+        : `💵 *${w.waPerPerson}: ${money(q.price_per_person, q.currency)}*`
     }
-    const notes = customerNotes(quote)
+    const notes = customerNotes(quote, L)
+    const party = quotePartyText(quote)
     message = (businessName ? `🌟 *${businessName}* 🌟\n\n` : '') +
-      `Dear ${recipientName},\n\n` +
-      `Thank you for your interest in travelling with us!\n\n` +
-      `📋 *Your Travel Quote - ${quote.quote_number}*\n` +
+      `${fill(w.dear, { name: recipientName })}\n\n` +
+      `${w.waThanks}\n\n` +
+      `📋 *${fill(w.waQuote, { number: quote.quote_number })}*\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
-      `🎯 *Tour:* ${tripName}\n` +
-      (startDate ? `📅 *Dates:* ${startDate}${endDate ? ` - ${endDate}` : ''}\n` : '') +
-      (quote.itineraries?.total_days ? `⏱️ *Duration:* ${quote.itineraries.total_days} days\n` : '') +
-      `👥 *Travelers:* ${quotePartyText(quote) ?? `${quote.num_travelers} ${quote.num_travelers === 1 ? 'person' : 'people'}`}\n` +
-      `🏆 *Service Level:* ${quote.tier.charAt(0).toUpperCase() + quote.tier.slice(1)}\n\n` +
-      `💰 *${mainLabel ? mainLabel.toUpperCase() : 'TOTAL PRICE'}: ${formatMoney(quote.selling_price, quote.currency)}*\n` +
+      `🎯 *${w.waTour}:* ${ownTrip ? tx(ownTrip) : w.yourTour}\n` +
+      (startDate ? `📅 *${w.waDates}:* ${startDate}${endDate ? ` - ${endDate}` : ''}\n` : '') +
+      (quote.itineraries?.total_days ? `⏱️ *${w.duration}:* ${fill(w.nDays, { n: quote.itineraries.total_days })}\n` : '') +
+      `👥 *${w.travelers}:* ${party ? tx(party) : quote.num_travelers === 1 ? w.onePerson : fill(w.nPeople, { n: quote.num_travelers })}\n` +
+      `🏆 *${w.waServiceLevel}:* ${tx(tierLabel(quote.tier))}\n\n` +
+      `💰 *${mainLabel ? tx(mainLabel).toUpperCase() : w.waTotal}: ${money(quote.selling_price, quote.currency)}*\n` +
       `${perPerson(quote)}\n\n` +
       (notes.length ? `${notes.map(n => `ℹ️ ${n}`).join('\n')}\n\n` : '') +
       // What is included is in the quote itself — not a fixed list that
       // promised a guide, entrance fees and meals whatever was quoted.
-      (pageUrl && !others.length ? `✨ *See your trip online:*\n${pageUrl}\n\n` : '') +
+      (pageUrl && !others.length ? `✨ *${w.waSeeOnline}*\n${pageUrl}\n\n` : '') +
       others.map(o =>
-        `💰 *${o.label.toUpperCase()}: ${formatMoney(o.quote.selling_price, o.quote.currency)}*\n` +
+        `💰 *${tx(o.label).toUpperCase()}: ${money(o.quote.selling_price, o.quote.currency)}*\n` +
         `${perPerson(o.quote)}\n` +
-        `${o.notes.map(n => `ℹ️ ${n}\n`).join('')}\n`).join('') +
+        `${customerNotes(o.quote, L).map(n => `ℹ️ ${n}\n`).join('')}\n`).join('') +
       // One link: the page switches between the versions.
-      (pageUrl && others.length ? `✨ *See and compare the ${others.length + 1} versions on one page:*\n${pageUrl}\nYou can accept one of these ${others.length + 1} prices.\n\n` : '') +
-      (mediaUrl
-        ? `📄 *Your detailed quote with what is included is attached as a PDF.*\n\n`
-        : `📄 *Your day-by-day itinerary and what is included are on your quote page.*\n\n`) +
-      (quote.valid_until ? `⏰ *This quote is valid until:* ${day(quote.valid_until)}\n\n` : '') +
-      (quote.client_notes ? `📝 *Special Notes:* ${quote.client_notes}\n\n` : '') +
-      `💳 *Ready to Book?*\n` +
-      `Reply to this message${businessEmail ? ' or contact us:' : '.'}\n` +
+      (pageUrl && others.length ? `✨ *${fill(w.waCompare, { n: others.length + 1 })}*\n${pageUrl}\n${fill(w.acceptOne, { n: others.length + 1 })}\n\n` : '') +
+      (mediaUrl ? `📄 *${w.waPdf}*\n\n` : `📄 *${w.waOnPage}*\n\n`) +
+      (quote.valid_until ? `⏰ *${w.waValid}* ${day(quote.valid_until)}\n\n` : '') +
+      (quote.client_notes ? `📝 *${w.specialNotes}* ${tx(quote.client_notes)}\n\n` : '') +
+      `💳 *${w.waReady}*\n` +
+      `${businessEmail ? w.waReplyContact : w.waReply}\n` +
       contactLines +
-      `We look forward to creating unforgettable memories with you! ✨\n\n` +
-      (businessName ? `Best regards,\n${businessName} Team` : 'Best regards,')
+      `${w.waLookForward} ✨\n\n` +
+      (businessName ? `${w.regards}\n${fill(w.team, { company: businessName })}` : w.regards)
   } else {
     const paxCounts = Object.keys(quote.pricing_table).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b)
     const minPax = paxCounts[0]
