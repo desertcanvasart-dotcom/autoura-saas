@@ -15,6 +15,8 @@ import {
   Button,
 } from '@react-email/components'
 import { contactLine, emailDate, type QuoteEmailCompany } from './quote-email-company'
+import { MESSAGE_WORDS_EN, type MessageWords } from '@/lib/customer-language/message-words'
+import { fill } from '@/lib/customer-language/words'
 
 interface B2CQuoteEmailProps {
   clientName: string
@@ -56,6 +58,11 @@ interface B2CQuoteEmailProps {
   accentColor?: string
   /** The tenant sending it (Settings → Organization). */
   company?: QuoteEmailCompany
+  /** The customer's language (lib/customer-language/quote-message); English by default. */
+  w?: MessageWords
+  money?: (amount: unknown, currency: unknown) => string
+  /** Dates in the language; null keeps the English formats. */
+  locale?: string | null
 }
 
 export default function B2CQuoteEmail({
@@ -79,9 +86,12 @@ export default function B2CQuoteEmail({
   pdfAttached = true,
   accentColor,
   company,
+  w = MESSAGE_WORDS_EN,
+  money = formatMoney,
+  locale = null,
 }: B2CQuoteEmailProps) {
   const ctaStyle = accentColor && /^#[0-9a-fA-F]{6}$/.test(accentColor) ? { ...button, backgroundColor: accentColor } : button
-  const start = emailDate(startDate, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+  const start = emailDate(startDate, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }, locale ?? undefined)
   const contact = contactLine(company)
   return (
     <Html>
@@ -96,17 +106,15 @@ export default function B2CQuoteEmail({
 
           {/* Greeting */}
           <Section style={content}>
-            <Heading style={h1}>Your Travel Quote is Ready!</Heading>
-            <Text style={text}>Dear {clientName},</Text>
-            <Text style={text}>
-              Thank you for your interest in travelling with us. We&apos;re excited to present your personalized travel quote.
-            </Text>
+            <Heading style={h1}>{w.ready}</Heading>
+            <Text style={text}>{fill(w.dear, { name: clientName })}</Text>
+            <Text style={text}>{w.thanks}</Text>
             {viewQuoteUrl && (
               <Text style={text}>
                 {otherPrices.length > 0
-                  ? `The ${otherPrices.length + 1} versions of your trip, day by day, with their prices and what is included, are on one page. You can switch between them and accept one.`
-                  : 'Your trip, day by day, with its price and what is included, is on your own quote page.'}
-                {pdfAttached ? ' The full quote is also attached as a PDF.' : ''}
+                  ? fill(w.pageMany, { n: otherPrices.length + 1 })
+                  : w.pageOne}
+                {pdfAttached ? ` ${w.pdfAlso}` : ''}
               </Text>
             )}
           </Section>
@@ -115,7 +123,7 @@ export default function B2CQuoteEmail({
           {viewQuoteUrl && (
             <Section style={buttonSection}>
               <Button style={ctaStyle} href={viewQuoteUrl}>
-                View your quote
+                {w.viewQuote}
               </Button>
             </Section>
           )}
@@ -124,7 +132,7 @@ export default function B2CQuoteEmail({
           <Section style={quoteBox}>
             <Row>
               <Column>
-                <Text style={label}>Quote Number</Text>
+                <Text style={label}>{w.quoteNumber}</Text>
                 <Text style={value}>{quoteNumber}</Text>
               </Column>
             </Row>
@@ -132,7 +140,7 @@ export default function B2CQuoteEmail({
 
             <Row>
               <Column>
-                <Text style={label}>Trip</Text>
+                <Text style={label}>{w.trip}</Text>
                 <Text style={value}>{tripName}</Text>
               </Column>
             </Row>
@@ -140,42 +148,42 @@ export default function B2CQuoteEmail({
             <Row>
               {start && (
                 <Column>
-                  <Text style={label}>Start Date</Text>
+                  <Text style={label}>{w.startDate}</Text>
                   <Text style={value}>{start}</Text>
                 </Column>
               )}
               {/* No duration known (a calculator quote has no trip): no row, never "0 days". */}
               {duration > 0 && (
                 <Column>
-                  <Text style={label}>Duration</Text>
-                  <Text style={value}>{duration} days</Text>
+                  <Text style={label}>{w.duration}</Text>
+                  <Text style={value}>{fill(w.nDays, { n: duration })}</Text>
                 </Column>
               )}
             </Row>
 
             <Row>
               <Column>
-                <Text style={label}>Travelers</Text>
-                <Text style={value}>{party ?? `${numTravelers} ${numTravelers === 1 ? 'person' : 'people'}`}</Text>
+                <Text style={label}>{w.travelers}</Text>
+                <Text style={value}>{party ?? (numTravelers === 1 ? w.onePerson : fill(w.nPeople, { n: numTravelers }))}</Text>
               </Column>
             </Row>
 
             <Hr style={divider} />
 
             {/* Pricing */}
-            {(priceRows ?? [{ label: 'Price Per Person', count: 1, price: pricePerPerson }]).map((row, i) => (
+            {(priceRows ?? [{ label: w.pricePerPerson, count: 1, price: pricePerPerson }]).map((row, i) => (
               <Row key={i}>
                 <Column>
                   <Text style={label}>{row.label}</Text>
-                  <Text style={priceText}>{priceRows ? rowPrice(row, v => formatMoney(v, currency)) : formatMoney(row.price, currency)}</Text>
+                  <Text style={priceText}>{priceRows ? rowPrice(row, v => money(v, currency)) : money(row.price, currency)}</Text>
                 </Column>
               </Row>
             ))}
 
             <Row>
               <Column>
-                <Text style={label}>{priceLabel ? `Total Price: ${priceLabel}` : 'Total Price'}</Text>
-                <Text style={totalPriceText}>{formatMoney(totalPrice, currency)}</Text>
+                <Text style={label}>{priceLabel ? fill(w.totalPriceOf, { label: priceLabel }) : w.totalPrice}</Text>
+                <Text style={totalPriceText}>{money(totalPrice, currency)}</Text>
               </Column>
             </Row>
 
@@ -185,11 +193,11 @@ export default function B2CQuoteEmail({
               <>
                 <Hr style={divider} />
                 <Text style={validityText}>
-                  This quote is valid until {new Date(validUntil).toLocaleDateString('en-US', {
+                  {fill(w.validUntil, { date: new Date(validUntil).toLocaleDateString(locale ?? 'en-US', {
                     year: 'numeric',
                     month: 'long',
                     day: 'numeric'
-                  })}
+                  }) })}
                 </Text>
               </>
             )}
@@ -198,28 +206,28 @@ export default function B2CQuoteEmail({
           {/* The other versions of the same trip, each with its own page. */}
           {otherPrices.map(o => (
             <Section key={o.quoteNumber} style={quoteBox}>
-              <Text style={label}>Or</Text>
+              <Text style={label}>{w.or}</Text>
               <Text style={value}>{o.label}</Text>
               {o.notes.map(n => <Text key={n} style={{ ...text, margin: '0 0 10px 0' }}>{n}</Text>)}
-              {(o.priceRows ?? [{ label: 'Price Per Person', count: 1, price: o.pricePerPerson }]).map((row, i) => (
+              {(o.priceRows ?? [{ label: w.pricePerPerson, count: 1, price: o.pricePerPerson }]).map((row, i) => (
                 <React.Fragment key={i}>
                   <Text style={label}>{row.label}</Text>
-                  <Text style={priceText}>{o.priceRows ? rowPrice(row, v => formatMoney(v, o.currency)) : formatMoney(row.price, o.currency)}</Text>
+                  <Text style={priceText}>{o.priceRows ? rowPrice(row, v => money(v, o.currency)) : money(row.price, o.currency)}</Text>
                 </React.Fragment>
               ))}
-              <Text style={label}>{`Total Price: ${o.label}`}</Text>
-              <Text style={totalPriceText}>{formatMoney(o.totalPrice, o.currency)}</Text>
+              <Text style={label}>{fill(w.totalPriceOf, { label: o.label })}</Text>
+              <Text style={totalPriceText}>{money(o.totalPrice, o.currency)}</Text>
               <Text style={{ ...text, margin: '15px 0 0 0' }}>
-                <a href={o.url}>View this version</a> (quote {o.quoteNumber})
+                <a href={o.url}>{w.viewVersion}</a> {fill(w.quoteRef, { number: o.quoteNumber })}
               </Text>
             </Section>
           ))}
-          {otherPrices.length > 0 && <Text style={text}>You can accept one of these {otherPrices.length + 1} prices.</Text>}
+          {otherPrices.length > 0 && <Text style={text}>{fill(w.acceptOne, { n: otherPrices.length + 1 })}</Text>}
 
           {/* Client Notes */}
           {clientNotes && (
             <Section style={notesSection}>
-              <Text style={notesLabel}>Special Notes:</Text>
+              <Text style={notesLabel}>{w.specialNotes}</Text>
               <Text style={notesText}>{clientNotes}</Text>
             </Section>
           )}
@@ -229,35 +237,29 @@ export default function B2CQuoteEmail({
           {viewQuoteUrl && (
             <Section style={buttonSection}>
               <Button style={ctaStyle} href={viewQuoteUrl}>
-                Open your quote page
+                {w.openPage}
               </Button>
             </Section>
           )}
           {!viewQuoteUrl && pdfAttached && (
             <Section style={content}>
-              <Text style={text}>Your detailed quote is attached as a PDF.</Text>
+              <Text style={text}>{w.pdfAttached}</Text>
             </Section>
           )}
 
           {/* Next Steps */}
           <Section style={content}>
-            <Heading style={h2}>What's Next?</Heading>
-            <Text style={text}>
-              • Review your detailed itinerary and what is included
-            </Text>
-            <Text style={text}>
-              • Ask us any questions - we're here to help!
-            </Text>
-            <Text style={text}>
-              • Ready to book? Let us know and we'll get started
-            </Text>
+            <Heading style={h2}>{w.whatsNext}</Heading>
+            <Text style={text}>{w.next1}</Text>
+            <Text style={text}>{w.next2}</Text>
+            <Text style={text}>{w.next3}</Text>
           </Section>
 
           {/* Footer */}
           <Section style={footer}>
             <Hr style={divider} />
             <Text style={footerText}>
-              {contact ? 'Need assistance? Reply to this email or contact us at:' : 'Need assistance? Reply to this email.'}
+              {contact ? w.helpContact : w.help}
             </Text>
             {contact && <Text style={footerText}>{contact}</Text>}
             {company?.name && (
