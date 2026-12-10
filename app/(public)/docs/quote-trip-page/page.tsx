@@ -25,6 +25,10 @@ export default function QuoteTripPageDoc() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Sending the Quote</h2>
         <p className="text-gray-600 mb-3">
+          To send it in the customer&apos;s own language (the PDF, this page, the trip page and the message), see{' '}
+          <Link href="/docs/customer-language" className="text-primary-600 hover:underline">Customer Language</Link>.
+        </p>
+        <p className="text-gray-600 mb-3">
           Open the quote under <strong>Quotes</strong> and click <strong>Send Email</strong> or <strong>WhatsApp</strong>. The client needs an email address or a phone number. Then choose <strong>What to send</strong>:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-4">
@@ -109,6 +113,10 @@ export default function QuoteTripPageDoc() {
         </ul>
         <p className="text-gray-600 mb-3">
           After the trip the page thanks them and, if you have set a review link, asks for a review. It closes 30 days after the last day.
+        </p>
+        <h3 className="text-lg font-medium text-gray-900 mb-3 mt-5">My Trips</h3>
+        <p className="text-gray-600 mb-3">
+          With <strong>Settings &rsaquo; Customer pages &rsaquo; My trips</strong> switched on (it is off until you do), your travellers can sign in to see all their trips with you in one place. They type their email and get a 6-digit code; there is no password. The settings page shows the sign-in address, on your trip address (<strong>/my-trips</strong>). The list shows the trip they are on now, the ones coming up (the lead traveller also sees what is still to pay), quotes you sent that are not booked yet, and past trips. A traveller on someone else&apos;s booking sees their own details, not the payments.
         </p>
         <h3 className="text-lg font-medium text-gray-900 mb-3 mt-5">What Your Team Does</h3>
         <p className="text-gray-600 mb-3">How the office, the field team and the traveller share the trip while it runs: <Link href="/docs/on-the-ground" className="text-primary-600 hover:underline">On the Ground</Link>.</p>
