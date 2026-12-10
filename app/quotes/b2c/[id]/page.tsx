@@ -1,7 +1,7 @@
 'use client'
 
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
-import { use, useState, useEffect } from 'react'
+import { use, useState, useEffect, useCallback } from 'react'
 import { formatMoney } from '@/lib/currency-totals'
 import { createClient } from '@/app/supabase'
 import Link from 'next/link'
@@ -16,7 +16,8 @@ import { useConfirmDialog } from '@/components/ConfirmDialog'
 import ConvertToBookingButton from '@/components/quotes/ConvertToBookingButton'
 import { postQuoteSend } from '@/lib/quotes/send-quote-client'
 import { openItems, savedChecklist } from '@/lib/requests/checklist'
-import SendQuoteDialog from '@/components/quotes/SendQuoteDialog'
+import SendQuoteDialog, { type WordingPreview } from '@/components/quotes/SendQuoteDialog'
+import type { SendWording } from '@/lib/quotes/send-wording'
 import QuoteLanguageCard from '@/components/quotes/QuoteLanguageCard'
 import QuoteVariantsCard, { type OfferedLevel } from '@/components/quotes/QuoteVariantsCard'
 import QuoteSaleCard from '@/components/quotes/QuoteSaleCard'
@@ -214,13 +215,24 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
 
   const notInQuote = openItems(savedChecklist(quote?.itineraries?.request_checklist))
 
-  const doSend = async (method: SendChannel, parts: SendParts, withVersions: string[]) => {
+  // The standard wording, in the customer's language, for the Send dialog to edit.
+  const loadWording = useCallback(async (parts: SendParts, withVersions: string[]): Promise<WordingPreview> => {
+    const res = await fetch(`/api/quotes/b2c/${params.id}/message-preview`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: sendChannel, parts, ...(withVersions.length ? { with_versions: withVersions } : {}) }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || !data.success) throw new Error(data.error || 'The message could not be prepared')
+    return data as WordingPreview
+  }, [params.id, sendChannel])
+
+  const doSend = async (method: SendChannel, parts: SendParts, withVersions: string[], wording: SendWording = {}) => {
     if (!quote) return
     try {
       setSending(true)
       // Unpriced services: ask, then send anyway only if confirmed.
       const url = method === 'email' ? `/api/quotes/b2c/${quote.id}/send` : `/api/quotes/b2c/${quote.id}/send-whatsapp`
-      const sent = await postQuoteSend(url, (message) => dialog.confirm({ message }), { parts, ...(withVersions.length ? { with_versions: withVersions } : {}) })
+      const sent = await postQuoteSend(url, (message) => dialog.confirm({ message }), { parts, ...(withVersions.length ? { with_versions: withVersions } : {}), ...wording })
       if (sent.cancelled) return
       const { response, data } = sent
       if (!response.ok) throw new Error(data.error || 'Failed to send quote')
@@ -311,7 +323,8 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           onPreviewPage={previewPage}
           busy={sending}
           otherPrices={otherPrices}
-          onSend={(parts, both) => doSend(sendChannel, parts, both)}
+          onSend={(parts, both, wording) => doSend(sendChannel, parts, both, wording)}
+          loadWording={loadWording}
           onClose={() => setSendChannel(null)}
         />
       )}

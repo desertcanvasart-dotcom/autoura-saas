@@ -6,6 +6,7 @@ import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { allowsIncomplete } from '@/lib/pricing/quote-completeness'
 import { gateRole } from '@/lib/api-role-gate'
 import { sendQuoteEmail } from '@/lib/quotes/send-quote'
+import { parseWording } from '@/lib/quotes/send-wording'
 
 /**
  * POST /api/quotes/[type]/[id]/send
@@ -48,6 +49,9 @@ export async function POST(
     if (!withVersions) {
       return NextResponse.json({ success: false, error: 'This page has been updated. Reload it and send again.' }, { status: 409 })
     }
+    // The sender's own wording (client quotes; lib/quotes/send-wording).
+    const worded = parseWording(body)
+    if ('error' in worded) return NextResponse.json({ success: false, error: worded.error }, { status: 400 })
     // The tenant requireAuth() resolved (one membership rule, and the
     // impersonated tenant for a super admin) — never a second lookup.
     const result = await sendQuoteEmail(createAdminClient(), {
@@ -60,6 +64,7 @@ export async function POST(
       appBase: appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url),
       sentBy: user.id,
       allowIncomplete: allowsIncomplete(body.allow_incomplete),
+      ...(type === 'b2c' ? { wording: worded.wording } : {}),
     })
     return NextResponse.json(result.json, { status: result.status })
   } catch (error: unknown) {
