@@ -59,6 +59,12 @@ vi.mock('@/lib/document-identity', () => ({ loadDocumentIdentity: async () => ({
 vi.mock('@/lib/sender-tenant', () => ({ loadSenderTenant: async () => h.tenant }))
 vi.mock('@react-pdf/renderer', async (orig) => ({ ...(await orig<object>()), renderToBuffer: async () => Buffer.from('%PDF-') }))
 vi.mock('resend', () => ({ Resend: class { emails = { send: async (m: Row) => { h.emails.push(m); return { data: { id: 'e1' }, error: null } } } } }))
+// A quote set to Spanish with everything approved (lib/customer-language); English quotes never ask.
+vi.mock('@/lib/customer-language/send-gate', () => ({ languageGate: async () => null }))
+vi.mock('@/lib/customer-language/translations', async (orig) => ({
+  ...(await orig<object>()),
+  approvedTranslator: async () => ({ ready: true, tx: (s: string | null | undefined) => `ES:${(s ?? '').trim()}` }),
+}))
 vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: async (m: Row) => { h.whatsapp.push(m); return { success: true, messageId: 'wa' } } }))
 vi.mock('@/lib/storage/shareable-pdf', () => ({
   uploadShareablePdf: async (_db: unknown, o: { fileName: string }) => { h.uploads.push(o.fileName); return { ok: true, url: `https://signed/${o.fileName}`, path: o.fileName } },
@@ -163,6 +169,27 @@ describe('POST /api/quotes/[type]/[id]/send-whatsapp', () => {
     expect(body).not.toMatch(PLATFORM)
     expect(body).not.toContain('All entrance fees')
     expect(body).not.toMatch(/Dates:/) // no dates yet: no line, never today's
+  })
+
+  it('goes out in the customer\'s language once its translation is approved', async () => {
+    h.quote = b2cQuote({ customer_language: 'es', valid_until: '2027-01-31', itineraries: { itinerary_code: 'IT-1', trip_name: 'Cairo', start_date: '2027-03-02', end_date: '2027-03-03', total_days: 2 } })
+    await sendWhatsApp(post(), ctx('b2c'))
+    const body = h.whatsapp[0].body as string
+    expect(body).toContain('Estimado/a Jamie:')
+    expect(body).toContain('*Viaje:* ES:Cairo')
+    expect(body).toContain('2 de marzo de 2027')
+    expect(body).toContain('PRECIO TOTAL')
+    expect(body).toContain('31 de enero de 2027')
+    expect(body).toContain('El equipo de Atlas Trails')
+    expect(body).not.toMatch(/Dear|TOTAL PRICE|Best regards/)
+  })
+
+  it('the email too, subject included', async () => {
+    h.quote = b2cQuote({ customer_language: 'es', itineraries: { itinerary_code: 'IT-1', trip_name: 'Cairo', start_date: null, end_date: null, total_days: 2 } })
+    await sendEmail(post(), ctx('b2c'))
+    expect(h.emails[0].subject).toBe('Su presupuesto de viaje - Q-1')
+    expect(h.emails[0].html).toContain('ES:Cairo')
+    expect(h.emails[0].html).toContain('Precio total')
   })
 
   it('refuses unpriced services unless confirmed', async () => {
