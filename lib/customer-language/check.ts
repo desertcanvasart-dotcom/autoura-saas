@@ -5,8 +5,8 @@
 // language a customer can read: the same numbers and the same currencies,
 // exactly; the same months and weekdays. The month and weekday
 // names come from the language's own calendar (Intl), so no word list is kept
-// by hand. Japanese writes a month with its number ("1月"): that number is
-// the month, not a fact added.
+// by hand. Japanese, Chinese and Korean write a month with its number ("1月",
+// "1월"): that number is the month, not a fact added.
 
 import { LANGUAGE_INFO, type CustomerLanguage } from './languages'
 
@@ -14,13 +14,21 @@ import { LANGUAGE_INFO, type CustomerLanguage } from './languages'
 // one number, compared by its digits.
 const DIGIT = /\p{Nd}+(?:(?:[.,:'’\/-]|[ \u00a0\u202f](?=\p{Nd}{3}(?!\p{Nd})))\p{Nd}+)*/gu
 const CURRENCY = /\p{Sc}|(?<![\p{L}])(?:EUR|USD|GBP|EGP|CHF|JPY|CAD|AUD|SAR|AED|LE)(?![\p{L}])/gu
-// Japanese months and days of the month: "1月", "15日".
-const JA_MONTH = /\p{Nd}{1,2}\s*月(?!曜)/gu
-const JA_DAY = /(\p{Nd}{1,2})\s*日/gu
+// Months and days of the month written as numbers: Japanese "1月 15日",
+// Chinese "1月15日" or "15号", Korean "1월 15일". Not 月曜 (Monday in Japanese)
+// or 월요일 (Monday in Korean).
+const NUMBERED_DATES: Partial<Record<CustomerLanguage, { month: RegExp; day: RegExp }>> = {
+  ja: { month: /\p{Nd}{1,2}\s*月(?!曜)/gu, day: /(\p{Nd}{1,2})\s*日/gu },
+  zh: { month: /\p{Nd}{1,2}\s*月/gu, day: /(\p{Nd}{1,2})\s*[日号]/gu },
+  ko: { month: /\p{Nd}{1,2}\s*월(?!요일)/gu, day: /(\p{Nd}{1,2})\s*일/gu },
+}
+// Languages whose words are not set apart by spaces (or, in Korean, take
+// their particles joined on: "수요일에"): no word edges there.
+const NO_WORD_EDGES = new Set<CustomerLanguage>(['ja', 'zh', 'ko'])
 
 interface Calendar { months: Map<string, number>; weekdays: Map<string, number> }
 
-/** Forms a sentence uses that Intl does not give: Russian "в январе", "в среду", "до пятницы". */
+/** Forms a sentence uses that Intl does not give: Russian "в январе", "в среду", "до пятницы"; Chinese "周三". */
 const EXTRA_FORMS: Partial<Record<CustomerLanguage, { months: Array<[string, number]>; weekdays: Array<[string, number]> }>> = {
   ru: {
     months: ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре']
@@ -28,6 +36,11 @@ const EXTRA_FORMS: Partial<Record<CustomerLanguage, { months: Array<[string, num
     // Sunday is 0, as calendarNames' weeks start on a Sunday.
     weekdays: [['воскресенья', 0], ['понедельника', 1], ['вторника', 2], ['среду', 3], ['среды', 3], ['четверга', 4],
       ['пятницу', 5], ['пятницы', 5], ['субботу', 6], ['субботы', 6]],
+  },
+  // Chinese also writes a weekday as 周三 and Sunday as 星期天.
+  zh: {
+    months: [],
+    weekdays: [['周日', 0], ['周一', 1], ['周二', 2], ['周三', 3], ['周四', 4], ['周五', 5], ['周六', 6], ['星期天', 0]],
   },
 }
 const cache = new Map<CustomerLanguage, Calendar>()
@@ -48,12 +61,13 @@ export function calendarNames(language: CustomerLanguage): Calendar {
   const week = Array.from({ length: 7 }, (_, d) => new Date(Date.UTC(2026, 0, 4 + d)))
   const out: Calendar = { months: new Map(), weekdays: new Map() }
   // Full names only: short ones are words too ("Sun", "Sat", Spanish "mar" =
-  // sea). English also reads "Jan", "Feb"…, which are not. Japanese month
-  // names are numbers ("1月"): read by JA_MONTH instead.
-  if (language !== 'ja') named({ month: 'long' }, months, out.months, 3)
+  // sea). English also reads "Jan", "Feb"…, which are not. Japanese, Chinese
+  // and Korean month names are numbers ("1月"): read by NUMBERED_DATES instead.
+  const numbered = Boolean(NUMBERED_DATES[language])
+  if (!numbered) named({ month: 'long' }, months, out.months, 3)
   if (language === 'en') named({ month: 'short' }, months, out.months, 3)
   // A month as a date writes it: Russian "15 января", not "январь".
-  if (language !== 'ja') {
+  if (!numbered) {
     const f = new Intl.DateTimeFormat(LANGUAGE_INFO[language].locale, { day: 'numeric', month: 'long', timeZone: 'UTC' })
     months.forEach((d, i) => {
       const word = (f.format(d).toLowerCase().match(/\p{L}+/gu) ?? []).sort((a, b) => b.length - a.length)[0]
@@ -75,8 +89,7 @@ function namesIn(text: string, names: Map<string, number>, language: CustomerLan
   // English writes them with a capital: "may" is not May, "march" not March.
   const keys = [...names.keys()].map(k => (language === 'en' ? k.charAt(0).toUpperCase() + k.slice(1) : k))
   const alts = keys.sort((a, b) => b.length - a.length).map(escape).join('|')
-  // Japanese has no spaces between words: no word edges there.
-  const re = language === 'ja'
+  const re = NO_WORD_EDGES.has(language)
     ? new RegExp(`(?:${alts})`, 'gu')
     : new RegExp(`(?<![\\p{L}\\p{M}])(?:${alts})(?![\\p{L}\\p{M}])`, language === 'en' ? 'gu' : 'giu')
   return [...text.matchAll(re)].map(m => names.get(m[0].toLowerCase()) ?? -1)
@@ -93,9 +106,10 @@ export function checkCustomerTranslation(source: string, text: string, language:
   const en = calendarNames('en'), to = calendarNames(language)
   let target = text
   const targetMonths: number[] = []
-  if (language === 'ja') {
-    for (const m of target.matchAll(JA_MONTH)) targetMonths.push(Number(m[0].replace(/\D/g, '')) - 1)
-    target = target.replace(JA_MONTH, ' ').replace(JA_DAY, '$1 ')
+  const dated = NUMBERED_DATES[language]
+  if (dated) {
+    for (const m of target.matchAll(dated.month)) targetMonths.push(Number(m[0].replace(/\D/g, '')) - 1)
+    target = target.replace(dated.month, ' ').replace(dated.day, '$1 ')
   }
   if (!same(sorted(DIGIT, source), sorted(DIGIT, target))) problems.push({ rule: 'numbers', text: 'its numbers differ' })
   if (!same(sorted(CURRENCY, source), sorted(CURRENCY, target))) problems.push({ rule: 'currency', text: 'its currency or price differs' })

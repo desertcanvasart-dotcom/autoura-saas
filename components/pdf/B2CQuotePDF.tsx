@@ -2,7 +2,7 @@ import React from 'react'
 import type { CompanyIdentity } from '@/lib/company-identity'
 import { QuoteHeader, QuoteFooter, quotePalette, QUOTE_FOOTER_SPACE } from './QuoteLetterhead'
 import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/renderer'
-import { QUOTE_PDF_FONT } from '@/lib/pdf/quote-fonts'
+import { quotePdfFont } from '@/lib/pdf/quote-fonts'
 import { formatDateOnly } from '@/lib/date-utils'
 import type { PdfStory } from '@/lib/trip-page/pdf-story'
 import { LANGUAGE_INFO, type CustomerLanguage } from '@/lib/customer-language/languages'
@@ -12,13 +12,13 @@ import { moneyIn } from '@/lib/customer-language/money'
 
 // Styles take the agency's brand colour (Settings → Organization); they were
 // a fixed blue (B2C) / purple (B2B) whatever the agency's colours.
-const makeStyles = ({ main, light }: { main: string; light: string }) => StyleSheet.create({
+const makeStyles = ({ main, light }: { main: string; light: string }, font: string | string[]) => StyleSheet.create({
   page: {
     padding: 40,
     // Room for the letterhead footer on every page (QuoteLetterhead).
     paddingBottom: QUOTE_FOOTER_SPACE,
     fontSize: 10,
-    fontFamily: QUOTE_PDF_FONT,
+    fontFamily: font,
     backgroundColor: '#ffffff',
   },
   header: {
@@ -225,7 +225,9 @@ interface B2CQuotePDFProps {
 const asIs = (s: string | null | undefined) => (s ?? '').trim()
 
 const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }, story = null, language = 'en', tx = asIs }) => {
-  const styles = makeStyles(quotePalette(company))
+  // Korean and Chinese need their own face (lib/pdf/quote-fonts).
+  const font = quotePdfFont(language)
+  const styles = makeStyles(quotePalette(company), font)
   const w = PDF_WORDS[language]
   const locale = LANGUAGE_INFO[language].locale
   // Prices as the language writes them (in Spanish, the euro sign after "1.200,00").
@@ -240,16 +242,17 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
   // Calendar dates as dates: toLocaleDateString() with no locale printed
   // "11/8/2026" on the server, and a UTC parse moves a date-only value.
   const day = (d: string | null | undefined) => formatDateOnly(d, locale, { day: 'numeric', month: 'long', year: 'numeric' })
-  const label = (s: string) => (language === 'ja' ? `${s}：` : `${s}:`)
+  const label = (s: string) => (language === 'ja' || language === 'zh' ? `${s}：` : `${s}:`)
 
   return (
     <Document>
       <Page size="A4" style={styles.page}>
         {/* Footer on every page — declared first, so it repeats from page 1 */}
-        <QuoteFooter company={company} pageLabel={w.page} />
+        <QuoteFooter company={company} pageLabel={w.page} font={font} />
         {/* Header */}
         <QuoteHeader
           company={company}
+          font={font}
           title={w.quotation}
           number={quote.quote_number}
           date={fill(w.issued, { date: new Date(quote.created_at).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) })}
