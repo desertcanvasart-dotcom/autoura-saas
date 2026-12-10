@@ -177,3 +177,27 @@ describe('the format the AI is asked for', () => {
     expect(JSON.stringify(schema)).not.toMatch(/"(minimum|maximum|exclusiveMinimum|exclusiveMaximum|multipleOf|minLength|maxLength)"/)
   })
 })
+
+describe('stage C: Portuguese, Dutch, Russian', () => {
+  it('a client’s saved language finds them', () => {
+    expect(['Portuguese', 'português', 'Dutch', 'nl', 'Russian', 'Русский'].map(languageFromPreferred)).toEqual(['pt', 'pt', 'nl', 'nl', 'ru', 'ru'])
+  })
+
+  it('the fact check reads Russian dates in a sentence, and still catches a changed day', async () => {
+    const { checkCustomerTranslation } = await import('@/lib/customer-language/check')
+    expect(checkCustomerTranslation('Pickup on Wednesday 15 January at 09:00', 'Встреча в среду, 15 января, в 09:00', 'ru')).toEqual([])
+    expect(checkCustomerTranslation('We sail in May, back by Friday', 'Отплываем в мае, вернёмся до пятницы', 'ru')).toEqual([])
+    expect(checkCustomerTranslation('Pickup on Wednesday', 'Встреча в четверг', 'ru')).toHaveLength(1)
+    expect(checkCustomerTranslation('Starts 3 March', 'Início em 3 de março', 'pt')).toEqual([])
+    expect(checkCustomerTranslation('Friday 2 October', 'Donderdag 2 oktober', 'nl')).toHaveLength(1)
+  })
+
+  it('prices in each one’s own style', async () => {
+    const { moneyIn } = await import('@/lib/customer-language/money')
+    const norm = (s: string) => s.replace(/[  ]/g, ' ')
+    // The sign first in Portuguese and Dutch, after the number in Russian.
+    expect(norm(moneyIn('pt')(1250, 'EUR'))).toMatch(/^\p{Sc} 1\.250,00$/u)
+    expect(norm(moneyIn('nl')(1250, 'EUR'))).toMatch(/^\p{Sc} 1\.250,00$/u)
+    expect(norm(moneyIn('ru')(1250, 'EUR'))).toMatch(/^1 250,00 \p{Sc}$/u)
+  })
+})

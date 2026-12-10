@@ -2,10 +2,11 @@
 // The languages a customer can read their quote in
 // ============================================
 // docs/plans/CUSTOMER-LANGUAGE.md (D1): English, and Spanish, French, German,
-// Italian and Japanese. The quote PDF's font (Noto Sans JP) draws all six.
-// Arabic needs right-to-left pages and another font: later.
+// Italian and Japanese; stage C (owner 2026-12-10) adds Portuguese (Brazil),
+// Dutch and Russian. The quote PDF's font (Noto Sans JP) draws them all.
+// No Arabic: the owner's companies have no Arabic-speaking customers.
 
-export const CUSTOMER_LANGUAGES = ['en', 'es', 'fr', 'de', 'it', 'ja'] as const
+export const CUSTOMER_LANGUAGES = ['en', 'es', 'fr', 'de', 'it', 'ja', 'pt', 'nl', 'ru'] as const
 export type CustomerLanguage = (typeof CUSTOMER_LANGUAGES)[number]
 export type TranslatedLanguage = Exclude<CustomerLanguage, 'en'>
 
@@ -17,6 +18,9 @@ export const LANGUAGE_INFO: Record<CustomerLanguage, { name: string; own: string
   de: { name: 'German', own: 'Deutsch', locale: 'de-DE' },
   it: { name: 'Italian', own: 'Italiano', locale: 'it-IT' },
   ja: { name: 'Japanese', own: '日本語', locale: 'ja-JP' },
+  pt: { name: 'Portuguese', own: 'Português', locale: 'pt-BR' },
+  nl: { name: 'Dutch', own: 'Nederlands', locale: 'nl-NL' },
+  ru: { name: 'Russian', own: 'Русский', locale: 'ru-RU' },
 }
 
 export const isCustomerLanguage = (v: unknown): v is CustomerLanguage =>

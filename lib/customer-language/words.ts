@@ -7,8 +7,8 @@
 // the sender (./translations.ts).
 //
 // Each entry is a word or a short label; `{n}` and `{date}` are filled in.
-// TO CHECK: es, fr, de, it, ja were drafted 2026-12-09 and await a speaker's
-// read before the language is offered to customers of a new company.
+// TO CHECK: es, fr, de, it, ja (drafted 2026-12-09) and pt, nl, ru (drafted
+// 2026-12-10) await a speaker's read.
 
 import type { CustomerLanguage } from './languages'
 
@@ -117,6 +117,39 @@ export const PDF_WORDS: Record<CustomerLanguage, PdfWords> = {
     pricePerPerson: 'お一人様料金（{n}名様）', pricePerPersonOne: 'お一人様料金（1名様）',
     additionalInformation: '補足事項', quoteValidity: 'お見積りの有効期限', quoteDate: 'お見積日',
     validUntil: '有効期限', page: '{n} / {total} ページ', free: '無料',
+  },
+  pt: {
+    quotation: 'Orçamento', issued: 'Emitido em {date}', clientInformation: 'Dados do cliente', name: 'Nome', email: 'E-mail',
+    phone: 'Telefone', nationality: 'Nacionalidade', notProvided: 'Não informado', notSpecified: 'Não especificado',
+    tripDetails: 'Dados da viagem', tripName: 'Viagem', duration: 'Duração', days: '{n} dias', oneDay: '1 dia',
+    startDate: 'Data de início', endDate: 'Data de término', travellers: 'Viajantes', persons: '{n} pessoas', onePerson: '1 pessoa',
+    serviceLevel: 'Categoria', yourJourney: 'Sua viagem', day: 'Dia {n}', price: 'Preço', includes: 'Inclui',
+    hotels: 'Hotéis', ownHotels: 'Não incluídos: você faz a sua própria reserva.', sale: 'Promoção', totalPrice: 'Preço total',
+    pricePerPerson: 'Preço por pessoa ({n} viajantes)', pricePerPersonOne: 'Preço por pessoa (1 viajante)',
+    additionalInformation: 'Informações adicionais', quoteValidity: 'Validade do orçamento', quoteDate: 'Data do orçamento',
+    validUntil: 'Válido até', page: 'Página {n} de {total}', free: 'Grátis',
+  },
+  nl: {
+    quotation: 'Offerte', issued: 'Opgesteld op {date}', clientInformation: 'Klantgegevens', name: 'Naam', email: 'E-mail',
+    phone: 'Telefoon', nationality: 'Nationaliteit', notProvided: 'Niet opgegeven', notSpecified: 'Niet vermeld',
+    tripDetails: 'Reisgegevens', tripName: 'Reis', duration: 'Duur', days: '{n} dagen', oneDay: '1 dag',
+    startDate: 'Begindatum', endDate: 'Einddatum', travellers: 'Reizigers', persons: '{n} personen', onePerson: '1 persoon',
+    serviceLevel: 'Categorie', yourJourney: 'Uw reis', day: 'Dag {n}', price: 'Prijs', includes: 'Inbegrepen',
+    hotels: 'Hotels', ownHotels: 'Niet inbegrepen: u boekt zelf.', sale: 'Aanbieding', totalPrice: 'Totaalprijs',
+    pricePerPerson: 'Prijs per persoon ({n} reizigers)', pricePerPersonOne: 'Prijs per persoon (1 reiziger)',
+    additionalInformation: 'Aanvullende informatie', quoteValidity: 'Geldigheid van de offerte', quoteDate: 'Offertedatum',
+    validUntil: 'Geldig tot', page: 'Pagina {n} van {total}', free: 'Gratis',
+  },
+  ru: {
+    quotation: 'Коммерческое предложение', issued: 'Дата выдачи: {date}', clientInformation: 'Данные клиента', name: 'Имя', email: 'Эл. почта',
+    phone: 'Телефон', nationality: 'Гражданство', notProvided: 'Не указано', notSpecified: 'Не указано',
+    tripDetails: 'Детали поездки', tripName: 'Название поездки', duration: 'Продолжительность', days: 'Дней: {n}', oneDay: '1 день',
+    startDate: 'Дата начала', endDate: 'Дата окончания', travellers: 'Путешественники', persons: 'Человек: {n}', onePerson: '1 человек',
+    serviceLevel: 'Категория обслуживания', yourJourney: 'Ваше путешествие', day: 'День {n}', price: 'Цена', includes: 'Включено',
+    hotels: 'Отели', ownHotels: 'Не включено: Вы бронируете отели самостоятельно.', sale: 'Скидка', totalPrice: 'Общая стоимость',
+    pricePerPerson: 'Цена на человека (путешественников: {n})', pricePerPersonOne: 'Цена на человека (1 путешественник)',
+    additionalInformation: 'Дополнительная информация', quoteValidity: 'Срок действия предложения', quoteDate: 'Дата предложения',
+    validUntil: 'Действительно до', page: 'Страница {n} из {total}', free: 'Бесплатно',
   },
 }
 
