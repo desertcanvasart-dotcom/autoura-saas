@@ -80,6 +80,13 @@ function addSlotCost(slot: SlotValue, config: GridConfig, into: { group: number;
   }
 }
 
+/** One slot's cost, the calculator's way: what the group pays once and what each person pays. */
+export function slotCostParts(slot: SlotValue, config: GridConfig): { group: number; perPerson: number } {
+  const into = { group: 0, perPerson: 0 }
+  addSlotCost(slot, config, into)
+  return into
+}
+
 /** One per person service of a slot, and what it costs an adult and each child. */
 export interface ChildLine {
   /** Its place in selectedItems; null = the slot's typed amount. */
@@ -116,7 +123,7 @@ export function childLines(slot: SlotValue, config: GridConfig, party: ChildPart
 }
 
 /** What each child does NOT pay of the adult's cost in one slot. */
-function childReductions(slot: SlotValue, config: GridConfig, party: ChildParty): number[] {
+export function childReductions(slot: SlotValue, config: GridConfig, party: ChildParty): number[] {
   const out = party.ages.map(() => 0)
   for (const l of childLines(slot, config, party)) l.children.forEach((c, i) => { out[i] += l.adult - c.cost })
   return out
