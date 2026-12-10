@@ -111,6 +111,7 @@ export default function QuoteTripPageDoc() {
           After the trip the page thanks them and, if you have set a review link, asks for a review. It closes 30 days after the last day.
         </p>
         <h3 className="text-lg font-medium text-gray-900 mb-3 mt-5">What Your Team Does</h3>
+        <p className="text-gray-600 mb-3">How the office, the field team and the traveller share the trip while it runs: <Link href="/docs/on-the-ground" className="text-primary-600 hover:underline">On the Ground</Link>.</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-4">
           <li><strong>Guide and driver</strong> &mdash; assign them on the itinerary, under <strong>Operations</strong>. They appear as soon as the assignment is confirmed</li>
           <li><strong>Live updates</strong> &mdash; the <strong>Live log</strong>, also under <strong>Operations</strong>. Notes you add there stay inside your team</li>
