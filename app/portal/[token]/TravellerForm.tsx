@@ -5,6 +5,8 @@
 
 import { useState } from 'react'
 import TravellerDocuments from './TravellerDocuments'
+import { useTripWords } from '@/components/customer-page/TripWords'
+import type { TripWords } from '@/lib/customer-language/trip-words'
 
 export interface PortalTraveller {
   id: string
@@ -29,22 +31,22 @@ export interface PortalTraveller {
   is_lead_passenger: boolean | null
 }
 
-const FIELDS: Array<{ key: keyof PortalTraveller; label: string; type?: string; span?: boolean }> = [
-  { key: 'first_name', label: 'First name' },
-  { key: 'last_name', label: 'Family name' },
-  { key: 'date_of_birth', label: 'Date of birth', type: 'date' },
-  { key: 'nationality', label: 'Nationality' },
-  { key: 'email', label: 'Email', type: 'email' },
-  { key: 'phone', label: 'Phone', type: 'tel' },
-  { key: 'passport_number', label: 'Passport number' },
-  { key: 'passport_expiry', label: 'Passport expiry', type: 'date' },
-  { key: 'passport_issuing_country', label: 'Passport issuing country' },
-  { key: 'emergency_contact_name', label: 'Emergency contact name' },
-  { key: 'emergency_contact_phone', label: 'Emergency contact phone', type: 'tel' },
-  { key: 'meal_preference', label: 'Meal preference' },
-  { key: 'mobility_requirements', label: 'Mobility requirements', span: true },
-  { key: 'medical_conditions', label: 'Medical conditions (shared only as needed)', span: true },
-  { key: 'special_requests', label: 'Special requests', span: true },
+const FIELDS: Array<{ key: keyof PortalTraveller; label: keyof TripWords; type?: string; span?: boolean }> = [
+  { key: 'first_name', label: 'firstName' },
+  { key: 'last_name', label: 'familyName' },
+  { key: 'date_of_birth', label: 'dateOfBirth', type: 'date' },
+  { key: 'nationality', label: 'nationality' },
+  { key: 'email', label: 'email', type: 'email' },
+  { key: 'phone', label: 'phone', type: 'tel' },
+  { key: 'passport_number', label: 'passportNumber' },
+  { key: 'passport_expiry', label: 'passportExpiry', type: 'date' },
+  { key: 'passport_issuing_country', label: 'passportCountry' },
+  { key: 'emergency_contact_name', label: 'emergencyName' },
+  { key: 'emergency_contact_phone', label: 'emergencyPhone', type: 'tel' },
+  { key: 'meal_preference', label: 'mealPreference' },
+  { key: 'mobility_requirements', label: 'mobility', span: true },
+  { key: 'medical_conditions', label: 'medical', span: true },
+  { key: 'special_requests', label: 'specialRequests', span: true },
 ]
 
 export default function TravellerForm({
@@ -58,6 +60,7 @@ export default function TravellerForm({
   locked: boolean
   onSaved: () => void
 }) {
+  const w = useTripWords()
   const [values, setValues] = useState<Record<string, string>>(() => {
     const v: Record<string, string> = {}
     for (const f of FIELDS) v[f.key] = (traveller[f.key] as string | null) ?? ''
@@ -68,7 +71,7 @@ export default function TravellerForm({
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
 
   const displayName =
-    [traveller.first_name, traveller.last_name].filter(Boolean).join(' ') || 'Traveller'
+    [traveller.first_name, traveller.last_name].filter(Boolean).join(' ') || w.traveller
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -83,13 +86,13 @@ export default function TravellerForm({
       })
       const data = await res.json().catch(() => ({}))
       if (res.ok && data.success) {
-        setNotice({ ok: true, text: 'Saved — thank you!' })
+        setNotice({ ok: true, text: w.saved })
         onSaved()
       } else {
-        setNotice({ ok: false, text: data.error || 'Could not save. Please try again.' })
+        setNotice({ ok: false, text: data.error || w.saveFailed })
       }
     } catch {
-      setNotice({ ok: false, text: 'Could not save. Please try again.' })
+      setNotice({ ok: false, text: w.saveFailed })
     } finally {
       setBusy(false)
     }
@@ -105,11 +108,11 @@ export default function TravellerForm({
         <span className="text-sm font-medium text-gray-900">
           {displayName}
           {traveller.is_lead_passenger && (
-            <span className="ml-2 text-[10px] uppercase tracking-wide text-[#4a5c35] bg-[#647C47]/10 border border-[#647C47]/30 rounded px-1.5 py-0.5">lead</span>
+            <span className="ml-2 text-[10px] uppercase tracking-wide text-[#4a5c35] bg-[#647C47]/10 border border-[#647C47]/30 rounded px-1.5 py-0.5">{w.lead}</span>
           )}
         </span>
         <span className="text-xs text-gray-400">
-          {traveller.passport_number ? 'Details on file' : 'Details needed'} {open ? '▴' : '▾'}
+          {traveller.passport_number ? w.detailsOnFile : w.detailsNeeded} {open ? '▴' : '▾'}
         </span>
       </button>
 
@@ -117,7 +120,7 @@ export default function TravellerForm({
         <form onSubmit={save} className="px-4 pb-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
           {FIELDS.map(f => (
             <div key={f.key} className={f.span ? 'sm:col-span-2' : undefined}>
-              <label className="block text-xs font-medium text-gray-600 mb-1">{f.label}</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{w[f.label]}</label>
               <input
                 type={f.type ?? 'text'}
                 value={values[f.key]}
@@ -137,7 +140,7 @@ export default function TravellerForm({
                 disabled={busy}
                 className="w-full sm:w-auto px-4 py-2 text-sm font-medium text-white bg-[#647C47] rounded-lg hover:bg-[#4f6238] disabled:opacity-50"
               >
-                {busy ? 'Saving…' : 'Save details'}
+                {busy ? w.saving : w.saveDetails}
               </button>
             </div>
           )}

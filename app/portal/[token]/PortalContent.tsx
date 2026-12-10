@@ -12,8 +12,10 @@ import TravellerForm, { type PortalTraveller } from './TravellerForm'
 import LeadCoordinator from './LeadCoordinator'
 import ChangeRequestForm from './ChangeRequestForm'
 import ExtrasSection from './ExtrasSection'
+import { useTripWords } from '@/components/customer-page/TripWords'
 
 export default function PortalContent({ token, scope }: { token: string; scope: 'traveller' | 'booking' }) {
+  const w = useTripWords()
   const [travellers, setTravellers] = useState<PortalTraveller[]>([])
   const [formLocked, setFormLocked] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -27,25 +29,25 @@ export default function PortalContent({ token, scope }: { token: string; scope: 
         setTravellers(data.travellers)
         setFormLocked(!!data.form_locked)
       } else {
-        setError('Could not load traveller details.')
+        setError(w.loadFailed)
       }
     } catch {
-      setError('Could not load traveller details.')
+      setError(w.loadFailed)
     } finally {
       setLoading(false)
     }
-  }, [token])
+  }, [token, w])
 
   useEffect(() => { load() }, [load])
 
-  if (loading) return <p className="text-sm text-gray-500 py-6 text-center">Loading…</p>
+  if (loading) return <p className="text-sm text-gray-500 py-6 text-center">{w.loading}</p>
   if (error) return <p className="text-sm text-red-600 py-6 text-center">{error}</p>
 
   return (
     <div className="space-y-4">
       {formLocked && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
-          Traveller details are confirmed and locked. Contact your agency for any changes.
+          {w.locked}
         </div>
       )}
 

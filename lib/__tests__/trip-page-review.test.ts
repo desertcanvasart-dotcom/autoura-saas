@@ -28,7 +28,9 @@ describe('the trip page after the trip', () => {
   const page = read('app/q/[token]/page.tsx')
   it('thanks the traveller once the trip is over, booked trips only', () => {
     expect(page).toContain("{phase === 'after' && booked && (")
-    expect(page).toContain('Thank you for travelling with us')
+    // The words live in lib/customer-language/trip-words (one per language).
+    expect(page).toContain('tw.thankYou')
+    expect(read('lib/customer-language/trip-words.ts')).toContain("thankYou: 'Thank you for travelling with us'")
   })
   it('offers the review page only when the company has one, in a new tab', () => {
     expect(page).toContain('{look.reviewUrl && (')

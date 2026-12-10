@@ -30,6 +30,7 @@ import ItineraryMap from '@/components/ItineraryMap'
 import TripDocuments from '@/components/customer-page/TripDocuments'
 import { listTripDocuments } from '@/lib/trip-page/documents'
 import ReportProblem from '@/components/customer-page/ReportProblem'
+import { TripWordsProvider } from '@/components/customer-page/TripWords'
 import { isPortalVerified, portalVerifyCookieName } from '@/lib/booking-portal'
 import { confirmationLines } from '@/lib/bookings/confirmation-message'
 
@@ -211,10 +212,11 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   const verified = !!booked?.portalToken &&
     isPortalVerified(booked.portalToken, cookieStore.get(portalVerifyCookieName(booked.portalToken))?.value)
   // The customer's language (docs/plans/CUSTOMER-LANGUAGE.md): only once every
-  // sentence is approved, never for a booked trip (stage B), and English when
-  // they chose it here.
+  // sentence is approved, and English when they chose it here. A booked trip's
+  // page too (stage B).
+
   const L = await quotePageLanguage(adminDb(), data, { booked: !!booked, noPrice, english: lang === 'en' })
-  const { w, tx, money, locale, text } = L
+  const { w, tw, tx, money, locale, text } = L
   const showPrice = state === 'open' || state === 'accepted' || state === 'closed'
   const canAccept = state === 'open' && !noPrice
   const wa = waDigits(look.whatsapp ?? look.phone)
@@ -241,7 +243,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
     ? await listTripDocuments(adminDb(), {
         tenantId: link.tenant_id, itineraryId: data.itineraryId,
         bookingId: booked.booking.id, bookingNumber: booked.booking.booking_number,
-      }).catch(() => [])
+      }, { w: L.tw, locale: L.locale }).catch(() => [])
     : null
   const messages = data.itineraryId && !noPrice ? await readTripThread(adminDb(), await versionThreads(adminDb(), link.tenant_id, link.quote_id, data.itineraryId)).catch(() => []) : []
 
@@ -270,9 +272,9 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
       words={w}
       lang={L.language}
       headerCta={phase === 'after' && look.reviewUrl
-        ? <a className={`${s.button} ${s.buttonSmall}`} href={look.reviewUrl} target="_blank" rel="noopener noreferrer">Leave a review</a>
+        ? <a className={`${s.button} ${s.buttonSmall}`} href={look.reviewUrl} target="_blank" rel="noopener noreferrer">{tw.leaveReview}</a>
         : booked
-        ? <a className={`${s.button} ${s.buttonSmall}`} href="#your-trip">Your trip</a>
+        ? <a className={`${s.button} ${s.buttonSmall}`} href="#your-trip">{tw.yourTrip}</a>
         : canAccept
         ? <a className={`${s.button} ${s.buttonSmall}`} href="#your-price">{w.acceptQuote}</a>
         : askHref ? <a className={`${s.button} ${s.buttonSmall}`} href={askHref}>{w.contactUs}</a> : null}
@@ -297,18 +299,18 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
           </div>
           <div className={t.heroCenter}>
             <p className={t.ruledEyebrow}>
-              {phase === 'after' ? 'Thank you for travelling with us'
-                : phase === 'during' ? 'Your trip is under way'
-                : booked ? 'Your trip'
+              {phase === 'after' ? tw.thankYou
+                : phase === 'during' ? tw.underWay
+                : booked ? tw.yourTrip
                 : quote.firstName ? fill(w.preparedForName, { name: quote.firstName }) : w.yourProposal}
             </p>
             <h1 className={t.heroTitle}>{tx(quote.tripName)}</h1>
             {cities.length > 1 && <p className={t.heroCities}>{cities.slice(0, 7).map(tx).join(' · ')}</p>}
             <p className={t.heroLede}>
               {phase === 'after'
-                ? 'Every day of your trip, as you travelled it, stays here for a few more weeks.'
+                ? tw.ledeAfter
                 : booked
-                ? 'Every day of your trip below, always up to date, then your payments and your travellers\' details.'
+                ? tw.ledeBooked
                 : noPrice
                 ? (totalDays > 1 ? fill(w.ledeDaysNoPrice, { n: totalDays }) : w.ledeDayNoPrice)
                 : totalDays > 1
@@ -330,23 +332,21 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
       {phase === 'after' && booked && (
         <section id="thank-you" className={`${t.section} ${t.price}`}>
           <div className={t.priceInner}>
-            <p className={s.eyebrow}>After your trip</p>
-            <h2 className={t.priceTitle}>Thank you for travelling with us</h2>
+            <p className={s.eyebrow}>{tw.afterYourTrip}</p>
+            <h2 className={t.priceTitle}>{tw.thankYou}</h2>
             <p className={s.notice} style={{ marginTop: 34 }}>
-              {quote.firstName ? `${quote.firstName}, we` : 'We'} hope {quote.tripName ? `${quote.tripName} gave` : 'your trip gave'} you memories to keep.
-              {look.reviewUrl
-                ? ' If you have a moment, a few words about your trip help other travellers find us, and tell our team what they did well.'
-                : ' We would love to hear how it went: just write to us.'}
+              {fill(quote.firstName ? tw.hopeName : tw.hope, { name: quote.firstName ?? '', trip: tx(quote.tripName) })}
+              {' '}{look.reviewUrl ? tw.askReview : tw.askWrite}
             </p>
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 24 }}>
               {look.reviewUrl && (
-                <a className={s.button} href={look.reviewUrl} target="_blank" rel="noopener noreferrer">Leave a review</a>
+                <a className={s.button} href={look.reviewUrl} target="_blank" rel="noopener noreferrer">{tw.leaveReview}</a>
               )}
-              {askHref && <a className={look.reviewUrl ? s.buttonGhost : s.button} href={askHref}>Write to us</a>}
+              {askHref && <a className={look.reviewUrl ? s.buttonGhost : s.button} href={askHref}>{tw.writeToUs}</a>}
             </div>
             {(() => {
               const closes = tripPageClosesAt(booked.booking.start_date, booked.booking.end_date)
-              return closes ? <p className={`${s.small} ${s.muted}`} style={{ marginTop: 18 }}>This page stays open until {day(closes.toISOString())}.</p> : null
+              return closes ? <p className={`${s.small} ${s.muted}`} style={{ marginTop: 18 }}>{fill(tw.openUntil, { date: day(closes.toISOString(), undefined, locale) ?? '' })}</p> : null
             })()}
           </div>
         </section>
@@ -470,40 +470,46 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
       {booked && (
         <section id="your-trip" className={`${t.section} ${t.price}`}>
           <div className={t.priceInner}>
-            <p className={s.eyebrow}>Your trip</p>
-            <h2 className={t.priceTitle}>
-              Your booking, payments and travellers
-            </h2>
+            <p className={s.eyebrow}>{tw.yourTrip}</p>
+            <h2 className={t.priceTitle}>{tw.bookingTitle}</h2>
             {!booked.portalToken ? (
               <p className={s.notice} style={{ marginTop: 34 }}>
-                Your booking details are no longer shown here. Contact us for anything you need.
+                {tw.noLongerShown}
               </p>
             ) : verified ? (
               <>
                 <div className={t.tripLines}>
-                  {confirmationLines(asConfirmation(booked.booking, quote)).map(l => (
+                  {confirmationLines(asConfirmation(booked.booking, quote), { labels: tw, locale, money: (c, v) => money(v, c) }).map(l => (
                     <div key={l.label} className={t.tripLine}>
                       <span className={t.tripLineLabel}>{l.label}</span>
-                      <span className={t.tripLineValue}>{l.value}</span>
+                      <span className={t.tripLineValue}>
+                        {l.label === tw.trip ? tx(l.value)
+                          // "2 adults" is English text: in another language, the count in its words.
+                          : l.label === tw.travellers && L.language !== 'en' && booked.booking.num_travelers
+                          ? (Number(booked.booking.num_travelers) === 1 ? w.oneTraveller : fill(w.travellers, { n: Number(booked.booking.num_travelers) }))
+                          : l.value}
+                      </span>
                     </div>
                   ))}
                 </div>
-                {tripTeam && <TripTeam {...tripTeam} />}
-                {documents && <TripDocuments token={token} docs={documents} />}
+                {tripTeam && <TripTeam {...tripTeam} w={tw} locale={locale} />}
+                {documents && <TripDocuments token={token} docs={documents} w={tw} />}
                 <div className={t.tripPanel}>
-                  <PortalContent token={booked.portalToken} scope="booking" />
+                  <TripWordsProvider words={tw}>
+                    <PortalContent token={booked.portalToken} scope="booking" />
+                  </TripWordsProvider>
                 </div>
                 <div className={t.report}>
-                  <ReportProblem endpoint={`/api/q/${token}/report`} brandHex={look.palette.primary} />
+                  <ReportProblem endpoint={`/api/q/${token}/report`} brandHex={look.palette.primary} w={tw} />
                 </div>
               </>
             ) : (
               <div className={t.tripGate}>
-                <h3 className={t.tripGateTitle}>Confirm it&rsquo;s you</h3>
-                <p className={t.tripGateText}>
-                  Your payments and your travellers&rsquo; details, passports included, open once you enter the booking number or the lead traveller&rsquo;s family name.
-                </p>
-                <VerifyGate token={booked.portalToken} />
+                <h3 className={t.tripGateTitle}>{tw.confirmItsYou}</h3>
+                <p className={t.tripGateText}>{tw.gateText}</p>
+                <TripWordsProvider words={tw}>
+                  <VerifyGate token={booked.portalToken} />
+                </TripWordsProvider>
               </div>
             )}
           </div>
