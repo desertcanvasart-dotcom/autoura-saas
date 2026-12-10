@@ -27,6 +27,8 @@ const NOT_IN_THE_SHEET: Record<string, string> = {
   primary_destination_id: 'local id, as above',
   created_at: 'bookkeeping',
   updated_at: 'bookkeeping',
+  external_source: 'link to the system the tour is mirrored from (Sawa); copied onto another install or tour it would attach the wrong departures',
+  external_id: 'the product id in that system, as above',
   itinerary: 'the day-by-day travels in its own sheet — a flat row cannot hold a nested record',
   cached_starting_price: 'derived from rates, recomputed on the importing install',
   cached_starting_tier: 'derived, as above',

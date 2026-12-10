@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { validateDepartureSync, mapSyncStatus, durationDays } from '@/lib/departure-mirror'
+import { validateDepartureSync, mapSyncStatus, durationDays, findLinkedTemplate, upsertMirroredDeparture } from '@/lib/departure-mirror'
 
 const VALID = {
   brand: 'sawa-tours',
@@ -55,5 +55,80 @@ describe('durationDays', () => {
     expect(durationDays('2026-10-07', null)).toBe(1)
     expect(durationDays('2026-10-07', '2026-10-11')).toBe(5)
     expect(durationDays('2026-10-07', '2026-10-01')).toBe(1)
+  })
+})
+
+// A stand-in for the Supabase client: records what was written, and answers
+// the tour lookup and the existing-departure lookup from the given values.
+type Client = Parameters<typeof upsertMirroredDeparture>[0]
+type Row = Record<string, unknown>
+
+function fakeSupabase(opts: { template?: string | null; templateError?: boolean; existing?: string | null }) {
+  const writes: Array<{ op: string; row: Row }> = []
+  const from = (table: string) => {
+    const q = {
+      select: () => q,
+      eq: () => q,
+      maybeSingle: async () => {
+        if (table === 'tour_templates') {
+          if (opts.templateError) return { data: null, error: { message: 'column external_source does not exist' } }
+          return { data: opts.template ? { id: opts.template } : null, error: null }
+        }
+        return { data: opts.existing ? { id: opts.existing } : null, error: null }
+      },
+      update: (row: Row) => { writes.push({ op: 'update', row }); return { eq: async () => ({ error: null }) } },
+      insert: (row: Row) => {
+        writes.push({ op: 'insert', row })
+        return { select: () => ({ single: async () => ({ data: { id: 'new-dep' }, error: null }) }) }
+      },
+    }
+    return q
+  }
+  return { client: { from } as unknown as Client, writes }
+}
+
+describe('tour link (tourProductId)', () => {
+  const withProduct = () => {
+    const p = JSON.parse(JSON.stringify(VALID))
+    p.departure.tourProductId = 'tour_memphis_saqqara_dahshur_birth_of_mq41k505'
+    return p
+  }
+
+  it('accepts a product id and rejects an empty or non-string one', () => {
+    expect(validateDepartureSync(withProduct()).ok).toBe(true)
+    for (const bad of ['', '  ', 42]) {
+      const p = withProduct()
+      p.departure.tourProductId = bad
+      expect(validateDepartureSync(p).ok).toBe(false)
+    }
+    const p = withProduct()
+    p.departure.tourProductId = null
+    expect(validateDepartureSync(p).ok).toBe(true)
+  })
+
+  it('sets template_id when a tour carries the product id', async () => {
+    const { client, writes } = fakeSupabase({ template: 'tpl-1' })
+    await upsertMirroredDeparture(client, 'tenant-1', withProduct())
+    expect(writes[0].op).toBe('insert')
+    expect(writes[0].row.template_id).toBe('tpl-1')
+  })
+
+  it('leaves template_id alone when no tour matches, so a hand-set tour survives', async () => {
+    const { client, writes } = fakeSupabase({ template: null, existing: 'dep-1' })
+    await upsertMirroredDeparture(client, 'tenant-1', withProduct())
+    expect(writes[0].op).toBe('update')
+    expect('template_id' in writes[0].row).toBe(false)
+  })
+
+  it('still stores the departure when the lookup fails', async () => {
+    const { client, writes } = fakeSupabase({ templateError: true })
+    const res = await upsertMirroredDeparture(client, 'tenant-1', withProduct())
+    expect(res.outcome).toBe('created')
+    expect('template_id' in writes[0].row).toBe(false)
+  })
+
+  it('does not look anything up without a product id', async () => {
+    const { client } = fakeSupabase({ template: 'tpl-1' })
+    expect(await findLinkedTemplate(client, 'tenant-1', undefined)).toBeNull()
   })
 })

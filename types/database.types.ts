@@ -13473,6 +13473,8 @@ export interface Database {
           cancellation_policy_id: string | null
           meeting_point: string | null
           guide_languages: string[]
+          external_source: string | null
+          external_id: string | null
         }
         Insert: {
           id?: string
@@ -13517,6 +13519,8 @@ export interface Database {
           cancellation_policy_id?: string | null
           meeting_point?: string | null
           guide_languages?: string[]
+          external_source?: string | null
+          external_id?: string | null
         }
         Update: {
           id?: string
@@ -13561,6 +13565,8 @@ export interface Database {
           cancellation_policy_id?: string | null
           meeting_point?: string | null
           guide_languages?: string[]
+          external_source?: string | null
+          external_id?: string | null
         }
         Relationships: [
           {

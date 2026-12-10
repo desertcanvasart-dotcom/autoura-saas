@@ -13,6 +13,11 @@
 //   cancelled          -> cancelled
 //   pending_review     -> NOT mirrored (Sawa-internal; skip)
 //
+// Tour link: Sawa sends its product id as `tourProductId`. The Autoura tour
+// tagged with the same id (tour_templates.external_source='sawa',
+// external_id, migration 524) becomes the departure's template_id. No tag,
+// no link: the departure still lands, with whatever tour it had before.
+//
 // Pure functions are exported for unit tests; the upsert takes an
 // injected Supabase client (service role — webhooks have no session).
 // ============================================
@@ -26,6 +31,7 @@ export interface DepartureSyncPayload {
   event?: string
   departure?: {
     externalId?: string | number
+    tourProductId?: string | null
     route?: string
     type?: string
     date?: string
@@ -72,6 +78,9 @@ export function validateDepartureSync(body: unknown):
   if (typeof d.date !== 'string' || !DATE_RE.test(d.date)) {
     errors.push({ field: 'departure.date', message: 'date (YYYY-MM-DD) is required.' })
   }
+  if (d.tourProductId != null && (typeof d.tourProductId !== 'string' || !d.tourProductId.trim())) {
+    errors.push({ field: 'departure.tourProductId', message: 'tourProductId must be a non-empty string when present.' })
+  }
   if (d.endDate != null && (typeof d.endDate !== 'string' || !DATE_RE.test(d.endDate))) {
     errors.push({ field: 'departure.endDate', message: 'endDate must be YYYY-MM-DD when present.' })
   }
@@ -101,6 +110,34 @@ export function durationDays(date: string, endDate?: string | null): number {
   return Number.isFinite(days) && days >= 1 ? days : 1
 }
 
+// The Autoura tour tagged with this Sawa product id, or null. Never throws:
+// a failed lookup (for example before migration 524 is applied) must not
+// stop the departure itself from being stored.
+export async function findLinkedTemplate(
+  supabase: Parameters<typeof upsertMirroredDeparture>[0],
+  tenantId: string,
+  tourProductId: string | null | undefined
+): Promise<string | null> {
+  if (!tourProductId) return null
+  try {
+    const { data, error } = await supabase
+      .from('tour_templates')
+      .select('id')
+      .eq('tenant_id', tenantId)
+      .eq('external_source', MIRROR_SOURCE)
+      .eq('external_id', tourProductId)
+      .maybeSingle()
+    if (error) {
+      console.warn('[departure-mirror] tour lookup failed', { tourProductId, error: error.message })
+      return null
+    }
+    return (data?.id as string) ?? null
+  } catch (e) {
+    console.warn('[departure-mirror] tour lookup failed', { tourProductId, error: e instanceof Error ? e.message : String(e) })
+    return null
+  }
+}
+
 export type MirrorOutcome = 'created' | 'updated' | 'skipped_pending'
 
 export async function upsertMirroredDeparture(
@@ -113,7 +150,8 @@ export async function upsertMirroredDeparture(
   if (!mapped) return { outcome: 'skipped_pending', departureId: null }
 
   const externalId = String(d.externalId)
-  const row = {
+  const templateId = await findLinkedTemplate(supabase, tenantId, d.tourProductId)
+  const row: Record<string, unknown> = {
     tenant_id: tenantId,
     external_source: MIRROR_SOURCE,
     external_id: externalId,
@@ -131,6 +169,9 @@ export async function upsertMirroredDeparture(
     currency: typeof d.currency === 'string' && d.currency.length === 3 ? d.currency : 'USD',
     public_notes: d.city ? `Mirrored from Sawa · departs ${d.city}${d.time ? ` at ${d.time}` : ''}` : 'Mirrored from Sawa',
   }
+  // Only ever set, never cleared: an unknown product leaves a tour someone
+  // attached by hand where it is.
+  if (templateId) row.template_id = templateId
 
   const { data: existing } = await supabase
     .from('tour_departures')
