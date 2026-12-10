@@ -4,7 +4,7 @@ import type { GridConfig, GridDay, SelectedItem, SlotValue } from '@/app/pricing
 import { calculateGrandTotals } from '@/app/pricing-grid/lib/calculator'
 import { buildCostSheet, costSheetFileName, type CostSheet } from '@/app/pricing-grid/lib/cost-sheet'
 import { costSheetTables } from '@/app/pricing-grid/lib/cost-sheet-xlsx'
-import { columnName, safeSheetName, writeXlsx } from '@/lib/xlsx/write-xlsx'
+import { columnName, safeSheetName, storedZip, writeXlsx } from '@/lib/xlsx/write-xlsx'
 
 // docs/plans/COST-EXPORT.md: with the percentages unchanged, the sheet adds up
 // to what the Quote Builder shows.
@@ -155,6 +155,14 @@ describe('helpers', () => {
     expect(costSheetFileName('Cairo & Aswan — Nile', new Date('2026-12-10T12:00:00Z'))).toBe('Cairo-Aswan-Nile-costs-2026-12-10.xlsx')
     expect(costSheetFileName('Égypte été', new Date('2026-12-10T12:00:00Z'))).toBe('Egypte-ete-costs-2026-12-10.xlsx')
     expect(costSheetFileName('***', new Date('2026-12-10T12:00:00Z'))).toBe('trip-costs-2026-12-10.xlsx')
+  })
+  it('the zip carries the right checksums and names', async () => {
+    const zip = await JSZip.loadAsync(storedZip([['a.txt', new TextEncoder().encode('123456789')], ['é/b.txt', new Uint8Array(0)]]))
+    expect(await zip.file('a.txt')!.async('string')).toBe('123456789')
+    expect(zip.file('é/b.txt')).not.toBeNull()
+    // The standard CRC-32 check value for "123456789".
+    const bytes = storedZip([['a', new TextEncoder().encode('123456789')]])
+    expect(new DataView(bytes.buffer).getUint32(14, true)).toBe(0xcbf43926)
   })
   it('rejects two sheets of the same name', async () => {
     await expect(writeXlsx([{ name: 'A', rows: [] }, { name: 'a', rows: [] }], 'uint8array')).rejects.toThrow()
