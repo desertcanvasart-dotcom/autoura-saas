@@ -5,11 +5,13 @@ import { sendWhatsAppTemplate } from '@/lib/whatsapp'
 import {
   FOLLOW_UP_LANGUAGES,
   fillTemplate,
+  followUpOrder,
   isFollowUpLanguage,
   readFollowUpTemplates,
   templateVariables,
   windowState,
 } from '@/lib/whatsapp-templates'
+import { languageFromPreferred } from '@/lib/customer-language/languages'
 
 // ============================================
 // Follow up a conversation whose 24-hour window has closed
@@ -42,19 +44,27 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
   const { id } = await params
 
-  const { data: conv } = await supabase.from('whatsapp_conversations').select('id').eq('id', id).maybeSingle()
+  const { data: conv } = await supabase.from('whatsapp_conversations').select('id, client_id').eq('id', id).maybeSingle()
   if (!conv) return NextResponse.json({ success: false, error: 'Conversation not found' }, { status: 404 })
+  const clientId = (conv as { client_id?: string | null }).client_id ?? null
 
-  const [last, tenant] = await Promise.all([
+  const [last, tenant, client] = await Promise.all([
     lastInboundAt(supabase, id),
     supabase.from('tenants').select('settings').eq('id', tenant_id).maybeSingle(),
+    clientId
+      ? supabase.from('clients').select('preferred_language').eq('id', clientId).eq('tenant_id', tenant_id).maybeSingle()
+      : Promise.resolve({ data: null }),
   ])
   const saved = readFollowUpTemplates(tenant.data?.settings)
+  // The client's own language first, when they have one (Clients → preferred language).
+  const preferred = languageFromPreferred((client.data as { preferred_language?: string | null } | null)?.preferred_language)
+  const customerLanguage = preferred === 'en' ? null : preferred
   return NextResponse.json({
     success: true,
     data: {
       window: windowState(last),
-      templates: FOLLOW_UP_LANGUAGES.filter(l => saved[l]).map(l => ({ language: l, body: saved[l]!.body })),
+      templates: followUpOrder(customerLanguage).filter(l => saved[l]).map(l => ({ language: l, body: saved[l]!.body })),
+      customerLanguage,
     },
   })
 }

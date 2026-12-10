@@ -25,7 +25,7 @@ export default function FollowUpNotice({
   onSent: (saved: unknown) => void
   onWindowChange: (open: boolean) => void
 }) {
-  const [state, setState] = useState<{ window: WindowState; templates: Array<{ language: FollowUpLanguage; body: string }> } | null>(null)
+  const [state, setState] = useState<{ window: WindowState; templates: Array<{ language: FollowUpLanguage; body: string }>; customerLanguage?: string | null } | null>(null)
   const [busy, setBusy] = useState<FollowUpLanguage | null>(null)
   const [preview, setPreview] = useState<FollowUpLanguage | null>(null)
 
@@ -89,7 +89,7 @@ export default function FollowUpNotice({
                     className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366] px-3 py-1 text-xs font-medium text-white hover:bg-[#20bd5a] disabled:opacity-50"
                   >
                     {busy === t.language ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                    Send follow-up ({FOLLOW_UP_LANGUAGE_NAMES[t.language]})
+                    Send follow-up ({FOLLOW_UP_LANGUAGE_NAMES[t.language]}{t.language === state.customerLanguage ? ', their language' : ''})
                   </button>
                   <button
                     type="button"

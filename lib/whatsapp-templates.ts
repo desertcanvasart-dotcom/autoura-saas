@@ -46,6 +46,11 @@ export type FollowUpTemplates = Partial<Record<FollowUpLanguage, FollowUpTemplat
 /** WhatsApp's customer-service window. */
 export const WINDOW_HOURS = 24
 
+/** The follow-ups in the order to offer them: the customer's own language first (docs/plans/CUSTOMER-LANGUAGE.md, stage B). */
+export function followUpOrder(customer: string | null | undefined): FollowUpLanguage[] {
+  return isFollowUpLanguage(customer) ? [customer, ...FOLLOW_UP_LANGUAGES.filter(l => l !== customer)] : [...FOLLOW_UP_LANGUAGES]
+}
+
 export function isFollowUpLanguage(v: unknown): v is FollowUpLanguage {
   return typeof v === 'string' && (FOLLOW_UP_LANGUAGES as readonly string[]).includes(v)
 }
