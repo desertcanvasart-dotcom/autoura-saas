@@ -14,6 +14,8 @@ import { retrieveKnowledge, formatRetrievalContext, type RetrievedItem } from '.
 import { messageWords } from '@/lib/whatsapp/transcript'
 import { matchEnquiry } from './copilot-match'
 import { buildRatesBlock } from './copilot-rates'
+import { customerReplyLanguage, replyLanguageLine } from '@/lib/customer-language/reply-language'
+import type { CustomerLanguage } from '@/lib/customer-language/languages'
 
 const MODEL = whatsappModel()
 
@@ -202,6 +204,9 @@ export async function generateDraftReplies(args: SuggestArgs): Promise<SuggestRe
     }
   }
 
+  // The customer's language, when known (their quotes' or their client card's).
+  const customerLanguage = await customerReplyLanguage(supabase, tenantId, ctx.clientId)
+
   // One send-ready reply under a company prompt; options under the built-in one.
   const draftCount = tenantSystemPrompt ? 1 : count
 
@@ -209,7 +214,7 @@ export async function generateDraftReplies(args: SuggestArgs): Promise<SuggestRe
   const { systemPrompt, userPromptParts } = buildPrompt({
     businessName,
     channel, tone, ctx, retrievalContext, count: draftCount, parentDraftId, instruction,
-    tenantSystemPrompt, ratesBlock,
+    tenantSystemPrompt, ratesBlock, customerLanguage,
     // A person clicked Suggest Reply: they decided this email gets a reply, so
     // NO_DRAFT (meant for automatic pre-writing) is not an answer here.
     draftRequested: reviewerUserId !== null,
@@ -354,7 +359,7 @@ export async function generateDraftReplies(args: SuggestArgs): Promise<SuggestRe
 // Channel-specific context loaders
 // ============================================
 export type LoadedContext =
-  | { ok: true; threadId: string; inboxId: string; messages: { direction: 'inbound' | 'outbound'; text: string }[]; transcript: string; latestInboundText: string; latestInboundSubject?: string | null; threadSubject?: string | null }
+  | { ok: true; threadId: string; inboxId: string; clientId?: string | null; messages: { direction: 'inbound' | 'outbound'; text: string }[]; transcript: string; latestInboundText: string; latestInboundSubject?: string | null; threadSubject?: string | null }
   | { ok: false; error: string }
 
 /** Exported for the agent API (POST /api/v1/conversations/[id]/drafts), which runs it through pgClient. */
@@ -454,6 +459,7 @@ export async function loadWhatsAppContext(
     ok: true,
     threadId,
     inboxId,
+    clientId: waConv.client_id ?? null,
     messages: messages.map((m) => ({ direction: m.direction, text: m.text })),
     transcript,
     latestInboundText: latestInbound.text,
@@ -574,6 +580,7 @@ export async function loadEmailContext(
     ok: true,
     threadId,
     inboxId,
+    clientId: conv.client_id ?? null,
     messages: messages.map((m) => ({ direction: m.direction, text: m.text })),
     transcript,
     latestInboundText: latestInbound.text,
@@ -611,6 +618,8 @@ export function buildPrompt(args: {
   ratesBlock?: string
   /** A team member asked for this draft (not pre-generation): always write one. */
   draftRequested?: boolean
+  /** lib/customer-language/reply-language — the customer's language when known and not English. */
+  customerLanguage?: Exclude<CustomerLanguage, 'en'> | null
 }): { systemPrompt: string; userPromptParts: string[] } {
   const { businessName, channel, tone, ctx, retrievalContext, count, parentDraftId, instruction } = args
 
@@ -645,6 +654,8 @@ Generate exactly ${count} distinct draft reply option${count === 1 ? '' : 's'}. 
       `\nLatest message to reply to:\n"${ctx.latestInboundText}"`,
     ]
     if (retrievalContext) userPromptParts.push(`\n---\n${retrievalContext}\n---\nUse the knowledge above where it directly answers the customer. Do NOT copy past replies verbatim — use them as style and factual reference.`)
+    // In the request, not the system prompt, so a company's own prompt gets it too.
+    if (args.customerLanguage) userPromptParts.push(`\n${replyLanguageLine(args.customerLanguage)}`)
     if (instruction) userPromptParts.push(`\nAgent guidance for this round: ${instruction}`)
     if (parentDraftId) userPromptParts.push(`\nThe previous drafts were dismissed. Offer different angles this time.`)
 
@@ -693,6 +704,7 @@ Generate exactly ${count} distinct draft option${count === 1 ? '' : 's'}. Each d
     `\nLatest email to reply to:\nSubject: ${ctx.latestInboundSubject || '(none)'}\n${ctx.latestInboundText}`,
   ]
   if (retrievalContext) userPromptParts.push(`\n---\n${retrievalContext}\n---\nUse the knowledge above where it directly answers the customer. Do NOT copy past replies verbatim — use them as style and factual reference.`)
+  if (args.customerLanguage) userPromptParts.push(`\n${replyLanguageLine(args.customerLanguage)}`)
   if (instruction) userPromptParts.push(`\nAgent guidance for this round: ${instruction}`)
   if (parentDraftId) userPromptParts.push(`\nThe previous drafts were dismissed. Offer different angles this time.`)
   if (args.draftRequested) userPromptParts.push(`\n${DRAFT_REQUESTED}`)
