@@ -17,6 +17,7 @@ import {
 import { contactLine, emailDate, type QuoteEmailCompany } from './quote-email-company'
 import { MESSAGE_WORDS_EN, type MessageWords } from '@/lib/customer-language/message-words'
 import { fill } from '@/lib/customer-language/words'
+import { openingParagraphs } from '@/lib/quotes/send-wording'
 
 interface B2CQuoteEmailProps {
   clientName: string
@@ -58,6 +59,9 @@ interface B2CQuoteEmailProps {
   accentColor?: string
   /** The tenant sending it (Settings → Organization). */
   company?: QuoteEmailCompany
+  /** The sender's own greeting and first paragraph, in place of the standard
+   *  ones (lib/quotes/send-wording); paragraphs split by a blank line. */
+  opening?: string | null
   /** The customer's language (lib/customer-language/quote-message); English by default. */
   w?: MessageWords
   money?: (amount: unknown, currency: unknown) => string
@@ -86,6 +90,7 @@ export default function B2CQuoteEmail({
   pdfAttached = true,
   accentColor,
   company,
+  opening = null,
   w = MESSAGE_WORDS_EN,
   money = formatMoney,
   locale = null,
@@ -107,8 +112,12 @@ export default function B2CQuoteEmail({
           {/* Greeting */}
           <Section style={content}>
             <Heading style={h1}>{w.ready}</Heading>
-            <Text style={text}>{fill(w.dear, { name: clientName })}</Text>
-            <Text style={text}>{w.thanks}</Text>
+            {opening
+              ? openingParagraphs(opening).map((p, i) => <Text key={i} style={{ ...text, whiteSpace: 'pre-line' }}>{p}</Text>)
+              : <>
+                  <Text style={text}>{fill(w.dear, { name: clientName })}</Text>
+                  <Text style={text}>{w.thanks}</Text>
+                </>}
             {viewQuoteUrl && (
               <Text style={text}>
                 {otherPrices.length > 0

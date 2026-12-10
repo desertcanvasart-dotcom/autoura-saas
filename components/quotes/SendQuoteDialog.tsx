@@ -9,8 +9,19 @@
 // channel's default (lib/quotes/send-parts). docs/plans/QUOTE-WEB-PAGE-ASSESSMENT.md §5.
 
 import { useEffect, useState } from 'react'
-import { Globe, FileText, Layers, X, Mail, MessageCircle, ExternalLink } from 'lucide-react'
+import { Globe, FileText, Layers, X, Mail, MessageCircle, ExternalLink, Languages, RotateCcw } from 'lucide-react'
 import type { SendChannel, SendParts } from '@/lib/quotes/send-parts'
+import { LINK_MARK, WORDING_LIMITS, type SendWording } from '@/lib/quotes/send-wording'
+
+/** The standard wording for this send (POST …/message-preview). */
+export interface WordingPreview {
+  languageName: string
+  language: string
+  blocked: string | null
+  subject?: string
+  opening?: string
+  text?: string
+}
 
 const OPTIONS: Array<{ value: SendParts; label: string; hint: string; Icon: typeof Globe }> = [
   { value: 'page', label: 'Web page', hint: 'The branded page in your website’s look. They can download the PDF from it.', Icon: Globe },
@@ -30,7 +41,7 @@ function whatTheyGet(channel: SendChannel, parts: SendParts): string[] {
 }
 
 export default function SendQuoteDialog({
-  open, channel, recipientName, recipient, initialParts, pagePreviewUrl, busy, onSend, onClose, onPreviewPage, otherPrices = [],
+  open, channel, recipientName, recipient, initialParts, pagePreviewUrl, busy, onSend, onClose, onPreviewPage, otherPrices = [], loadWording,
 }: {
   open: boolean
   channel: SendChannel
@@ -40,7 +51,10 @@ export default function SendQuoteDialog({
   /** The page as the customer will see it (opens in a new tab). */
   pagePreviewUrl?: string | null
   busy: boolean
-  onSend: (parts: SendParts, withVersions: string[]) => void
+  /** The sender's wording goes with the send only when they changed it. */
+  onSend: (parts: SendParts, withVersions: string[], wording: SendWording) => void
+  /** Fetches the standard wording to edit; without it the message is not shown. */
+  loadWording?: (parts: SendParts, withVersions: string[]) => Promise<WordingPreview>
   onClose: () => void
   /** Makes (or reuses) the link when there is none yet to preview. */
   onPreviewPage?: () => void
@@ -50,10 +64,37 @@ export default function SendQuoteDialog({
   const [wanted, setWanted] = useState<string[]>([])
   const [parts, setParts] = useState<SendParts>(initialParts)
   useEffect(() => { if (open) setParts(initialParts) }, [open, initialParts])
-  if (!open) return null
 
   // Each price has its own page link, so the PDF alone cannot carry several.
   const withVersions = parts === 'pdf' ? [] : otherPrices.filter(o => !o.outOfDate && wanted.includes(o.id))
+  const versionKey = withVersions.map(o => o.id).join(',')
+
+  // The message, in the customer's language, for the sender to change.
+  const [standard, setStandard] = useState<WordingPreview | null>(null)
+  const [draft, setDraft] = useState<SendWording>({})
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const changed = (k: keyof SendWording) => draft[k] !== undefined && draft[k] !== standard?.[k]
+  const anyChanged = changed('subject') || changed('opening') || changed('text')
+  useEffect(() => {
+    if (!open || !loadWording) return
+    let live = true
+    setLoading(true)
+    setLoadError(null)
+    loadWording(parts, versionKey ? versionKey.split(',') : [])
+      .then(p => { if (live) setStandard(p) })
+      .catch(e => { if (live) setLoadError(e instanceof Error ? e.message : 'The message could not be prepared') })
+      .finally(() => { if (live) setLoading(false) })
+    return () => { live = false }
+  }, [open, loadWording, parts, versionKey])
+  if (!open) return null
+
+  const value = (k: keyof SendWording) => draft[k] ?? standard?.[k] ?? ''
+  const set = (k: keyof SendWording) => (v: string) => setDraft(d => ({ ...d, [k]: v }))
+  const tooLong = (['subject', 'opening', 'text'] as const).some(k => value(k).length > WORDING_LIMITS[k])
+  const linkGone = channel === 'whatsapp' && parts !== 'pdf' && changed('text') && !value('text').includes(LINK_MARK)
+  const wording: SendWording = Object.fromEntries((['subject', 'opening', 'text'] as const).filter(changed).map(k => [k, value(k)]))
+  const blank = (['subject', 'opening', 'text'] as const).some(k => changed(k) && !value(k).trim())
   const ChannelIcon = channel === 'email' ? Mail : MessageCircle
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="send-quote-title"
@@ -108,6 +149,56 @@ export default function SendQuoteDialog({
           </fieldset>
         )}
 
+        {loadWording && (
+          <fieldset className="mx-5 mt-4">
+            <legend className="mb-2 flex w-full items-center justify-between text-xs font-medium uppercase tracking-wide text-gray-500">
+              <span>The message</span>
+              {standard && (
+                <span className="inline-flex items-center gap-1 normal-case tracking-normal text-gray-500">
+                  <Languages className="h-3.5 w-3.5" />In {standard.languageName}
+                </span>
+              )}
+            </legend>
+            {loading && !standard && <p className="text-xs text-gray-500">Preparing the message…</p>}
+            {loadError && <p className="text-xs text-red-600">{loadError}. It will go with the standard wording.</p>}
+            {standard?.blocked && <p className="mb-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">{standard.blocked}</p>}
+            {standard && channel === 'email' && (
+              <div className="space-y-2">
+                <label className="block">
+                  <span className="text-xs text-gray-600">Subject</span>
+                  <input value={value('subject')} onChange={e => set('subject')(e.target.value)} disabled={busy}
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm" />
+                </label>
+                <label className="block">
+                  <span className="text-xs text-gray-600">Opening</span>
+                  <textarea value={value('opening')} onChange={e => set('opening')(e.target.value)} disabled={busy} rows={5}
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm" />
+                </label>
+                <p className="text-xs text-gray-500">The price summary, the button and the closing follow as the quote says.</p>
+              </div>
+            )}
+            {standard && channel === 'whatsapp' && (
+              <div>
+                <textarea value={value('text')} onChange={e => set('text')(e.target.value)} disabled={busy} rows={12}
+                  className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm" aria-label="WhatsApp message" />
+                <p className="text-xs text-gray-500">
+                  {parts !== 'pdf' && <><code className="rounded bg-gray-100 px-1">{LINK_MARK}</code> becomes the quote page link. </>}
+                  {value('text').length} / {WORDING_LIMITS.text}
+                </p>
+                {linkGone && <p className="text-xs text-amber-700">The link is not in your text: it will be added at the end.</p>}
+              </div>
+            )}
+            {anyChanged && (
+              <button type="button" onClick={() => setDraft({})} disabled={busy}
+                className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:underline">
+                <RotateCcw className="h-3 w-3" />Back to the standard wording
+              </button>
+            )}
+            {tooLong && <p className="text-xs text-red-600">Too long: shorten it before sending.</p>}
+            {blank && <p className="text-xs text-red-600">Empty: write something, or go back to the standard wording.</p>}
+          </fieldset>
+        )}
+
         <div className="mx-5 mt-4 rounded-md bg-gray-50 px-3 py-2.5">
           <p className="text-xs font-medium text-gray-600">What {recipientName.split(' ')[0] || 'they'} will get</p>
           <ul className="mt-1 list-disc pl-4 text-xs text-gray-600">
@@ -120,7 +211,7 @@ export default function SendQuoteDialog({
 
         <div className="flex justify-end gap-2 px-5 py-4">
           <button onClick={onClose} disabled={busy} className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">Cancel</button>
-          <button onClick={() => onSend(parts, withVersions.map(o => o.id))} disabled={busy} className="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
+          <button onClick={() => onSend(parts, withVersions.map(o => o.id), wording)} disabled={busy || tooLong || blank || !!standard?.blocked} className="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
             {busy ? 'Sending…' : 'Send'}
           </button>
         </div>
