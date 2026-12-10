@@ -163,9 +163,9 @@ const steps: Step[] = [
 
 // Live trip operations: the office, the field and the traveller on one live picture (docs/on-the-ground).
 const groundPoints = [
-  { title: 'In the office', text: 'See every trip running today, live, from your desk or your phone. A tap from the field reaches your phone at once, and the traveller\u2019s messages wait in one place.' },
-  { title: 'In the field', text: 'Guides, drivers, airport and hotel staff get a private link, with no app and no login. One tap says \u201cpicked up\u201d, \u201carrived\u201d or \u201crunning late\u201d.' },
-  { title: 'With the traveller', text: 'Their trip page shows who is with them today and the latest updates, with a chat to your office and a button to report a problem.' },
+  { title: 'In the office', screen: { src: '/screens/ground-office.webp', alt: 'The ops view on a phone: three trips running today, each with its latest update and unread messages', ...PHONE }, text: 'See every trip running today, live, from your desk or your phone. A tap from the field reaches your phone at once, and the traveller\u2019s messages wait in one place.' },
+  { title: 'In the field', screen: { src: '/screens/ground-field.webp', alt: 'A guide\u2019s staff link on a phone, with buttons for Departed, Arrived, Picked up, Running late and more', ...PHONE }, text: 'Guides, drivers, airport and hotel staff get a private link, with no app and no login. One tap says \u201cpicked up\u201d, \u201carrived\u201d or \u201crunning late\u201d.' },
+  { title: 'With the traveller', screen: { src: '/screens/ground-traveller.webp', alt: 'The traveller\u2019s trip page on a phone: their guide and driver, with you today, and the live updates', ...PHONE }, text: 'Their trip page shows who is with them today and the latest updates, with a chat to your office and a button to report a problem.' },
 ]
 
 const agentPoints = [
@@ -481,9 +481,12 @@ export default function AutouraHomepage() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 sm:gap-10 mb-10">
             {groundPoints.map(p => (
-              <div key={p.title} className="border-t border-[#CFCABF] pt-5">
+              <div key={p.title}>
+                <ScreenImage screen={p.screen} className="w-[62%] max-w-[230px] mx-auto mb-8 rounded-[20px] shadow-[0_16px_40px_rgba(17,23,16,0.12)]" />
+                <div className="border-t border-[#CFCABF] pt-5">
                 <h3 className="text-lg font-semibold text-[#111710] mb-2">{p.title}</h3>
                 <p className="text-[15px] leading-relaxed text-[#4F4F48]">{p.text}</p>
+                </div>
               </div>
             ))}
           </div>
