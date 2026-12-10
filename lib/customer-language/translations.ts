@@ -90,9 +90,16 @@ const TRANSLATION_SCHEMA: Record<string, unknown> = {
   } } },
 }
 
+/** The variety the fixed wording is written in, so the trip's text matches it. */
+const TRANSLATE_INTO: Partial<Record<TranslatedLanguage, string>> = {
+  pt: 'Brazilian Portuguese, addressing the traveller as "você"',
+  nl: 'Dutch, addressing the traveller as "u"',
+  ru: 'Russian, addressing the traveller formally as "Вы"',
+}
+
 function promptFor(language: TranslatedLanguage, sources: readonly string[], avoid: readonly string[]): string {
   return [
-    `Translate into ${LANGUAGE_INFO[language].name}.`,
+    `Translate into ${TRANSLATE_INTO[language] ?? LANGUAGE_INFO[language].name}.`,
     avoid.length ? `Words and phrases this agency avoids: ${avoid.join('; ')}.` : '',
     `Give one item for each numbered text, with its number "n":`,
     sources.map((s, i) => `${i + 1}. ${s}`).join('\n'),

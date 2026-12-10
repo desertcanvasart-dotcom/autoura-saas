@@ -67,9 +67,9 @@ It changes:
 - The language switch on the pages.
 
 **C. Afterwards (about 1–2 days)**
-- More languages.
+- More languages. Chosen 2026-12-10: Portuguese (Brazil), Dutch and Russian first (the PDF font draws them), then Chinese (simplified) and Korean (they need their own PDF fonts).
 - Copilot replies default to the customer's language.
-- Arabic with right-to-left layouts, if wanted.
+- ~~Arabic with right-to-left layouts~~: not wanted (owner, 2026-12-10). The companies have no Arabic-speaking customers.
 
 ## 5. Risks
 
