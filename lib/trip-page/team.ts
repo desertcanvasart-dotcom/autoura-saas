@@ -57,8 +57,15 @@ export async function loadTripTeam(db: Db, tenantId: string, itineraryId: string
     ...guideRows,
     ...guideSupplierRows.map(s => ({ id: s.id, name: s.name, phone: s.phone ?? s.contact_phone, whatsapp: s.whatsapp })),
   ]
+  // A vehicle's updates come from its driver: name them as the team card does.
+  const driverOf = new Map(vehicleRows.map(v => [v.id as string, v.default_driver_name]))
+  const shownNames = new Map<string, string>()
+  for (const r of res) {
+    const driver = r.resource_type === 'vehicle' ? driverOf.get(r.resource_id as string) : null
+    if (typeof r.id === 'string' && typeof driver === 'string' && driver.trim()) shownNames.set(r.id, driver.trim())
+  }
   return {
     team: toClientTeam(res, { guides, airportStaff: airportRows, hotelStaff: hotelStaffRows, vehicles: vehicleRows }),
-    events: toClientTripEvents((eventRows ?? []) as Rows, res),
+    events: toClientTripEvents((eventRows ?? []) as Rows, res, shownNames),
   }
 }

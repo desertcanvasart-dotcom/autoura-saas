@@ -228,7 +228,7 @@
 .teamRole { margin: 0; font-family: var(--cp-font-ui); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: color-mix(in srgb, var(--cp-ink) 60%, transparent); }
 .teamName { margin: 4px 0 2px; font-weight: 600; font-size: 17px; color: var(--cp-ink); }
 .teamMeta { margin: 0; font-size: 13px; color: color-mix(in srgb, var(--cp-ink) 65%, transparent); }
-.teamToday { margin-left: 8px; padding: 2px 8px; font-family: var(--cp-font-ui); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; background: var(--cp-primary); color: var(--cp-on-dark); }
+.teamToday { display: inline-block; white-space: nowrap; margin-left: 8px; padding: 2px 8px; font-family: var(--cp-font-ui); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; background: var(--cp-primary); color: var(--cp-on-dark); }
 .teamLinks { margin: 12px 0 0; display: flex; gap: 8px; }
 .teamLink { font-family: var(--cp-font-ui); font-size: 12px; padding: 6px 14px; border: 1px solid color-mix(in srgb, var(--cp-ink) 25%, transparent); color: var(--cp-ink); text-decoration: none; }
 .teamLink:hover { border-color: var(--cp-ink); }

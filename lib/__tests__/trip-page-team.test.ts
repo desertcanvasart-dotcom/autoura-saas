@@ -65,3 +65,13 @@ describe('loadTripTeam', () => {
     expect(got.team[0]).toMatchObject({ type: 'guide', phone: '01001234567' })
   })
 })
+
+describe('live updates name the driver, as the team card does', () => {
+  it('a vehicle\'s update says its driver; others keep their name', async () => {
+    const { toClientTripEvents } = await import('@/lib/itinerary-share')
+    const res = [{ id: 'r1', resource_name: 'Minivan' }, { id: 'r2', resource_name: 'Samir' }]
+    const ev = [{ event_kind: 'picked_up', occurred_at: '2026-12-10T08:15:00Z', itinerary_resource_id: 'r1' }, { event_kind: 'arrived', occurred_at: '2026-12-10T09:40:00Z', itinerary_resource_id: 'r2' }]
+    expect(toClientTripEvents(ev, res).map(e => e.teamMemberName)).toEqual(['Samir', 'Minivan'])
+    expect(toClientTripEvents(ev, res, new Map([['r1', 'Hany Saleh']])).map(e => e.teamMemberName)).toEqual(['Samir', 'Hany Saleh'])
+  })
+})
