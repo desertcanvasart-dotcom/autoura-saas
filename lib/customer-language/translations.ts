@@ -95,6 +95,8 @@ const TRANSLATE_INTO: Partial<Record<TranslatedLanguage, string>> = {
   pt: 'Brazilian Portuguese, addressing the traveller as "você"',
   nl: 'Dutch, addressing the traveller as "u"',
   ru: 'Russian, addressing the traveller formally as "Вы"',
+  zh: 'Simplified Chinese (mainland China), addressing the traveller politely as "您"',
+  ko: 'Korean in the polite formal style (합니다체), addressing the traveller as "고객님"',
 }
 
 function promptFor(language: TranslatedLanguage, sources: readonly string[], avoid: readonly string[]): string {

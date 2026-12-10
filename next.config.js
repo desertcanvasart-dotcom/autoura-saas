@@ -39,6 +39,7 @@ const nextConfig = {
   // at run time, so the routes that use it include the folder explicitly.
   outputFileTracingIncludes: {
     '/api/quotes/**': ['./assets/fonts/**/*'],
+    '/api/q/**': ['./assets/fonts/**/*'],
     '/api/b2b/**': ['./assets/fonts/**/*'],
     '/api/fonts/**': ['./assets/fonts/**/*'],
     '/api/whatsapp/**': ['./assets/fonts/**/*'],
