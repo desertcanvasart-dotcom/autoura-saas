@@ -19,6 +19,17 @@ const JA_MONTH = /\p{Nd}{1,2}\s*月(?!曜)/gu
 const JA_DAY = /(\p{Nd}{1,2})\s*日/gu
 
 interface Calendar { months: Map<string, number>; weekdays: Map<string, number> }
+
+/** Forms a sentence uses that Intl does not give: Russian "в январе", "в среду", "до пятницы". */
+const EXTRA_FORMS: Partial<Record<CustomerLanguage, { months: Array<[string, number]>; weekdays: Array<[string, number]> }>> = {
+  ru: {
+    months: ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре']
+      .map((w, i): [string, number] => [w, i]),
+    // Sunday is 0, as calendarNames' weeks start on a Sunday.
+    weekdays: [['воскресенья', 0], ['понедельника', 1], ['вторника', 2], ['среду', 3], ['среды', 3], ['четверга', 4],
+      ['пятницу', 5], ['пятницы', 5], ['субботу', 6], ['субботы', 6]],
+  },
+}
 const cache = new Map<CustomerLanguage, Calendar>()
 
 /** The language's month and weekday names (long and short, lower case), each to its number. */
@@ -41,7 +52,17 @@ export function calendarNames(language: CustomerLanguage): Calendar {
   // names are numbers ("1月"): read by JA_MONTH instead.
   if (language !== 'ja') named({ month: 'long' }, months, out.months, 3)
   if (language === 'en') named({ month: 'short' }, months, out.months, 3)
+  // A month as a date writes it: Russian "15 января", not "январь".
+  if (language !== 'ja') {
+    const f = new Intl.DateTimeFormat(LANGUAGE_INFO[language].locale, { day: 'numeric', month: 'long', timeZone: 'UTC' })
+    months.forEach((d, i) => {
+      const word = (f.format(d).toLowerCase().match(/\p{L}+/gu) ?? []).sort((a, b) => b.length - a.length)[0]
+      if (word && word.length >= 3 && !out.months.has(word)) out.months.set(word, i)
+    })
+  }
   named({ weekday: 'long' }, week, out.weekdays, 2)
+  for (const [word, n] of EXTRA_FORMS[language]?.months ?? []) if (!out.months.has(word)) out.months.set(word, n)
+  for (const [word, n] of EXTRA_FORMS[language]?.weekdays ?? []) if (!out.weekdays.has(word)) out.weekdays.set(word, n)
   cache.set(language, out)
   return out
 }
