@@ -6,6 +6,17 @@ import { docMetadata } from '../seo'
 
 export const metadata = docMetadata('/docs/on-the-ground')
 
+/** A phone screen at phone size: a full-width picture would be taller than the page. */
+function PhoneShot({ src, alt }: { src: string; alt: string }) {
+  return (
+    <figure className="my-6">
+      {/* eslint-disable-next-line @next/next/no-img-element -- static screenshot, like DocScreenshot */}
+      <img src={src} alt={alt} width={640} height={1313} loading="lazy" className="mx-auto w-[260px] max-w-full h-auto border border-gray-200 rounded-2xl shadow-sm" />
+      <figcaption className="text-xs text-gray-400 mt-2 text-center">{alt}</figcaption>
+    </figure>
+  )
+}
+
 export default function OnTheGroundDocPage() {
   return (
     <div>
@@ -81,6 +92,7 @@ export default function OnTheGroundDocPage() {
         <p className="text-gray-600">
           When the phone allows it, the tap also carries its location, and the traveller sees a <strong>Map</strong> link beside the update.
         </p>
+        <PhoneShot src="/screens/ground-field.webp" alt="A guide’s staff link: one button for each step, and what they have logged so far" />
       </section>
 
       <section className="mb-10">
@@ -91,6 +103,7 @@ export default function OnTheGroundDocPage() {
           <li><strong>Alerts</strong> &mdash; turn on phone alerts in the ops view, and each tap from the field reaches you, such as &ldquo;Ahmed &mdash; Running late&rdquo;</li>
           <li><strong>Live log</strong> &mdash; on the itinerary under <strong>Operations</strong>. Notes your team adds there stay inside your team</li>
         </ul>
+        <PhoneShot src="/screens/ground-office.webp" alt="The ops view on a phone: every trip running today, its latest update and its unread messages" />
       </section>
 
       <section className="mb-10">
@@ -102,6 +115,7 @@ export default function OnTheGroundDocPage() {
           <li><strong>Trip chat</strong> &mdash; a message to your office. You answer in the Inbox under <strong>Trip chat</strong>, on the itinerary under <strong>Messages</strong>, or in the ops view</li>
           <li><strong>Report a problem</strong> &mdash; creates an urgent task for your team</li>
         </ul>
+        <PhoneShot src="/screens/ground-traveller.webp" alt="The traveller’s trip page: their guide and driver, with you today, and the live updates" />
         <Tip>
           The trip chat is between the traveller and your office. Your field team is not in it: reach them by WhatsApp or phone, and they report through their staff link.
         </Tip>
