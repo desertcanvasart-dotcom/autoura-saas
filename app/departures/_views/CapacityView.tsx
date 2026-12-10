@@ -170,6 +170,10 @@ export default function CapacityPage() {
   const [itineraries, setItineraries] = useState<Itinerary[]>([])
   const [selectedTourId, setSelectedTourId] = useState<string>('') // Format: "template:id" or "itinerary:id"
   const [tourDepartures, setTourDepartures] = useState<TourDeparture[]>([])
+  // Every departure in the month, whatever its tour (Sawa's mirrored ones
+  // included). Shown on the capacity view, and on the departures view until a
+  // tour or itinerary is chosen.
+  const [monthDepartures, setMonthDepartures] = useState<TourDeparture[]>([])
   const [selectedItinerary, setSelectedItinerary] = useState<Itinerary | null>(null)
   const [loadingDepartures, setLoadingDepartures] = useState(false)
   const [viewMode, setViewMode] = useState<'capacity' | 'tours'>('capacity')
@@ -180,6 +184,7 @@ export default function CapacityPage() {
 
   useEffect(() => {
     loadCapacityData()
+    loadMonthDepartures()
   }, [currentMonth])
 
   // Load tour templates and itineraries on mount
@@ -262,6 +267,21 @@ export default function CapacityPage() {
       }
     } catch (err) {
       console.error('Failed to load itineraries:', err)
+    }
+  }
+
+  const loadMonthDepartures = async () => {
+    try {
+      const startDate = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1)
+      const endDate = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0)
+      const params = new URLSearchParams({ start_date: formatDate(startDate), end_date: formatDate(endDate) })
+      const response = await fetch(`/api/departures?${params}`)
+      if (response.ok) {
+        const result = await response.json()
+        if (result.success) setMonthDepartures(result.data || [])
+      }
+    } catch (err) {
+      console.error('Failed to load the month\'s departures:', err)
     }
   }
 
@@ -452,16 +472,19 @@ export default function CapacityPage() {
     return pendingChanges.has(date)
   }
 
+  // A chosen tour shows its own departures; nothing chosen shows them all.
+  const shownDepartures = selectedTourId ? tourDepartures : monthDepartures
+
   // Get departures that include this date (start or during the trip)
   const getDeparturesForDate = (date: string): TourDeparture[] => {
-    return tourDepartures.filter(dep => {
+    return shownDepartures.filter(dep => {
       return date >= dep.start_date && date <= dep.end_date
     })
   }
 
   // Get departure starting on this date
   const getDepartureStartingOn = (date: string): TourDeparture | undefined => {
-    return tourDepartures.find(dep => dep.start_date === date)
+    return shownDepartures.find(dep => dep.start_date === date)
   }
 
   // Check if date is within selected itinerary
@@ -563,7 +586,7 @@ export default function CapacityPage() {
                 aria-label="Select tour or itinerary to view"
                 className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 min-w-[250px]"
               >
-                <option value="">Select a tour or itinerary...</option>
+                <option value="">All departures</option>
                 {itineraries.length > 0 && (
                   <optgroup label="Itineraries">
                     {itineraries.map(itinerary => (
@@ -791,6 +814,22 @@ export default function CapacityPage() {
                             </span>
                           </div>
                         )}
+
+                        {(() => {
+                          const starting = monthDepartures.filter(d => d.start_date === dateStr && d.status !== 'cancelled')
+                          if (starting.length === 0) return null
+                          const booked = starting.reduce((n, d) => n + (d.booked_pax || 0), 0)
+                          const seats = starting.reduce((n, d) => n + (d.max_pax || 0), 0)
+                          return (
+                            <div
+                              className="mt-1 flex items-center gap-1 text-xs text-blue-700"
+                              title={starting.map(d => `${d.tour_name}: ${d.booked_pax}/${d.max_pax}`).join('\n')}
+                            >
+                              <Users className="w-2.5 h-2.5" />
+                              {starting.length === 1 ? '1 departure' : `${starting.length} departures`} · {booked}/{seats}
+                            </div>
+                          )
+                        })()}
 
                         {pending && (
                           <div className="absolute bottom-1 right-1">
@@ -1022,6 +1061,32 @@ export default function CapacityPage() {
               ) : (
                 <p className="text-sm text-gray-500">Select a date to set status</p>
               )}
+
+              {selectedDate && (() => {
+                const starting = monthDepartures.filter(d => d.start_date === selectedDate)
+                if (starting.length === 0) return null
+                return (
+                  <div className="mt-4 pt-3 border-t border-gray-100">
+                    <h4 className="text-xs font-semibold text-gray-700 mb-2">Departures starting this day</h4>
+                    <ul className="space-y-1.5">
+                      {starting.map(d => (
+                        <li key={d.id}>
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/departures?id=${d.id}`)}
+                            className="w-full flex items-center justify-between gap-2 text-left text-xs hover:text-primary-700"
+                          >
+                            <span className="truncate">{d.tour_name}</span>
+                            <span className={`shrink-0 px-1.5 py-0.5 rounded ${DEPARTURE_STATUS_CONFIG[d.status].color}`}>
+                              {d.status === 'cancelled' ? DEPARTURE_STATUS_CONFIG[d.status].label : `${d.booked_pax}/${d.max_pax}`}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              })()}
             </div>
           )}
 
