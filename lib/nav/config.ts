@@ -148,7 +148,7 @@ export const RATE_GROUPS: RateGroup[] = [
   },
 ]
 
-export type NavBadge = 'email' | 'whatsapp' | 'leads' | 'approvals'
+export type NavBadge = 'email' | 'whatsapp' | 'leads' | 'approvals' | 'departures'
 
 export interface NavItem {
   label: string
@@ -234,7 +234,7 @@ export const MAIN_NAV: NavSection[] = [
     items: [
       { label: 'Tasks', href: '/tasks', icon: Check, roles: ALL, keywords: ['follow-ups', 'to do'] },
       {
-        label: 'Departures', href: '/departures', icon: CalendarDays, roles: AM,
+        label: 'Departures', href: '/departures', icon: CalendarDays, roles: AM, badge: 'departures',
         keywords: ['tour departures', 'capacity calendar'],
       },
       { label: 'Documents', href: '/documents', icon: Folder, roles: AM, keywords: ['contracts', 'vouchers'] },

@@ -101,7 +101,7 @@ describe('useInboxUnreadCount', () => {
 })
 
 let team: Array<{ whatsapp: number | null; concierge: number | null }> = []
-function TeamProbe({ notify }: { notify: { whatsapp?: boolean; concierge?: boolean } }) {
+function TeamProbe({ notify }: { notify: { whatsapp?: boolean; concierge?: boolean; departures?: boolean } }) {
   team.push(useTeamBadges(true, { notify }))
   return null
 }
@@ -113,7 +113,7 @@ describe('useTeamBadges', () => {
     const f = respond({ status: 200, whatsappUnread: 4, conciergeNew: 8, approvalsWaiting: 3 })
     await act(async () => { root.render(createElement(TeamProbe, { notify: {} })) })
     await flush()
-    expect(team.at(-1)).toEqual({ whatsapp: 4, concierge: 8, approvals: 3 })
+    expect(team.at(-1)).toEqual({ whatsapp: 4, concierge: 8, approvals: 3, departures: null })
     expect(f).toHaveBeenCalledWith('/api/badges')
     expect(f).toHaveBeenCalledTimes(1)
   })
@@ -135,6 +135,21 @@ describe('useTeamBadges', () => {
     respond({ status: 200, whatsappUnread: null, conciergeNew: 2 })
     await act(async () => { root.render(createElement(TeamProbe, { notify: {} })) })
     await flush()
-    expect(team.at(-1)).toEqual({ whatsapp: null, concierge: 2, approvals: null })
+    expect(team.at(-1)).toEqual({ whatsapp: null, concierge: 2, approvals: null, departures: null })
+  })
+
+  it('counts upcoming departures and toasts when a new one arrives', async () => {
+    respond(
+      { status: 200, whatsappUnread: 0, conciergeNew: 0, departuresUpcoming: 7 },
+      { status: 200, whatsappUnread: 0, conciergeNew: 0, departuresUpcoming: 8 },
+    )
+    await act(async () => { root.render(createElement(TeamProbe, { notify: { departures: true } })) })
+    await flush()
+    expect(team.at(-1)).toMatchObject({ departures: 7 })
+    expect(toast).not.toHaveBeenCalled()
+    await act(async () => { requestInboxUnreadRefresh() })
+    await flush()
+    expect(team.at(-1)).toMatchObject({ departures: 8 })
+    expect(toast).toHaveBeenCalledWith('info', 'New departure added')
   })
 })
