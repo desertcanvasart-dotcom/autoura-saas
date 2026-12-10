@@ -129,6 +129,7 @@ const steps: Step[] = [
       'They can accept, ask a question or say it is not for them',
       'You see when they open it',
       'Up to three other versions to choose from: other hotels, without hotels, or a guide in another language',
+      'In their own language: 11 languages, every sentence checked against your English and approved by you',
       'A PDF is there too, for those who prefer it',
     ],
     screen: { src: '/screens/quote-page.webp', alt: 'A customer\u2019s quote page in the agency\u2019s own colours, titled Cairo, Aswan and the Nile', w: 1600, h: 1075 },

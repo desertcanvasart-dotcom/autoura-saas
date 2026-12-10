@@ -96,7 +96,7 @@ export default function B2BPricingPage() {
           <li><strong>Per-person costs</strong> (hotels, entrances, meals) are multiplied by the travellers</li>
           <li><strong>Group costs</strong> (the guide) are shared among them</li>
           <li><strong>Transport</strong> steps up through your vehicle sizes as the group grows &mdash; by default sedan, minivan, van, minibus and bus, or your own sizes from Your Vocabulary</li>
-          <li><strong>Activities</strong> with group-size tiers (Suppliers &amp; Rates &rarr; Guides &amp; Services &rarr; Activities) use the tier for the group</li>
+          <li><strong>Activities</strong> with group-size tiers (Settings &rsaquo; Rates &rsaquo; Guides &amp; services &rsaquo; Activities) use the tier for the group</li>
           <li><strong>A tour leader</strong>&apos;s costs are shared among the paying guests</li>
         </ul>
       </section>

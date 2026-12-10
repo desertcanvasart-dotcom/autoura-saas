@@ -85,6 +85,7 @@ export default function CommunicationPage() {
           <li><strong>AI Copilot</strong> &mdash; A draft already prepared for the latest message shows in the composer panel; otherwise click <strong>Suggest Reply</strong>. <strong>Use</strong> puts it in the composer to edit and send, or dismiss it.</li>
           <li><strong>Client</strong> / <strong>Create</strong> &mdash; <strong>Client</strong> opens the linked client&apos;s profile; <strong>Create</strong> starts a new client with the phone number filled in</li>
           <li><strong>Parse</strong> &mdash; Sends the whole chat to the Quote Builder (see below)</li>
+          <li><strong>Older messages</strong> &mdash; A chat opens on its latest 50 messages. <strong>Show older messages</strong> at the top loads 50 more each time, until it says <strong>Start of the conversation</strong></li>
           <li><strong>Activity History</strong> &mdash; The history icon shows what has happened on the conversation</li>
           <li><strong>New conversation</strong> &mdash; The green <strong>+</strong> opens <strong>New Conversation</strong>: enter the phone number and click <strong>Start Chat</strong></li>
           <li><strong>Delete</strong> &mdash; Hides the conversation from the inbox. If the client writes again, it comes back.</li>
@@ -116,6 +117,9 @@ export default function CommunicationPage() {
         </ul>
         <p className="text-gray-600 mt-3">
           The same page has <strong>Test Connection</strong>, which sends a test message from your number, and <strong>AI Auto-Reply</strong>: when it is on, the AI answers incoming WhatsApp messages by itself.
+        </p>
+        <p className="text-gray-600 mt-3">
+          <strong>WhatsApp templates</strong>, on the same page, lists the message templates of your WhatsApp account with WhatsApp&apos;s verdict on each: approved, waiting, or rejected with the reason. Owners and admins can click <strong>New template</strong>: give it a name, a language and a kind (utility or marketing), write the message with blanks such as {'{{1}}'} and {'{{2}}'}, give an example for each blank, and click <strong>Send to WhatsApp for approval</strong>. The form checks WhatsApp&apos;s rules before sending. This needs your own number connected through Meta; the card tells you if yours is not.
         </p>
         <Tip>
           Invoices, quotes, receipts and reminders are sent over WhatsApp from their own pages (for an invoice, its detail page) &mdash; not from the inbox.

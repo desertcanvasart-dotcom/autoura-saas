@@ -43,6 +43,10 @@ export default function CopilotPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Reviewing a Draft</h2>
         <p className="text-gray-600 mb-3">
+          Drafts are in the customer&apos;s language: the one their latest quote or their client card is in (see{' '}
+          <Link href="/docs/customer-language" className="text-primary-600 hover:underline">Customer Language</Link>), otherwise the language they wrote in.
+        </p>
+        <p className="text-gray-600 mb-3">
           Click a conversation to open it on the right:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">

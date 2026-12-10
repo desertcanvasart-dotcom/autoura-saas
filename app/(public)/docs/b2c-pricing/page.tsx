@@ -39,7 +39,7 @@ export default function B2CPricingPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Where the Rates Come From</h2>
         <p className="text-gray-600 mb-3">
-          From your rates in <strong>Suppliers &amp; Rates</strong> (managers and admins), filtered to each day&apos;s city:
+          From your rates in <strong>Settings &rsaquo; Rates</strong> (managers and admins), filtered to each day&apos;s city:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Hotels</strong> &mdash; At the trip&apos;s tier, priced from the rate period that covers the start date</li>
