@@ -82,6 +82,7 @@ import B2BQuoteEmail from '@/components/emails/B2BQuoteEmail'
 import { POST as sendEmail } from '@/app/api/quotes/[type]/[id]/send/route'
 import { POST as sendWhatsApp } from '@/app/api/quotes/[type]/[id]/send-whatsapp/route'
 import { POST as sendItineraryQuote } from '@/app/api/whatsapp/send-quote/route'
+import { POST as messagePreview } from '@/app/api/quotes/[type]/[id]/message-preview/route'
 import { partnerInTenant } from '@/lib/quotes/partner-in-tenant'
 
 process.env.RESEND_API_KEY = 'test'
@@ -196,6 +197,56 @@ describe('POST /api/quotes/[type]/[id]/send-whatsapp', () => {
     h.quote = b2cQuote({ services_snapshot: [{ service_name: 'Felucca', day_number: 2, unpriced: true }] })
     expect((await sendWhatsApp(post(), ctx('b2c'))).status).toBe(422)
     expect(h.whatsapp).toHaveLength(0)
+  })
+})
+
+describe('the sender edits the message (docs/plans/CUSTOMER-LANGUAGE.md §2)', () => {
+  it('the preview is the standard text, in the language, with {link} where the link goes', async () => {
+    h.quote = b2cQuote({ customer_language: 'es', itineraries: { itinerary_code: 'IT-1', trip_name: 'Cairo', start_date: null, end_date: null, total_days: 2 } })
+    const res = await messagePreview(post({ channel: 'whatsapp', parts: 'page' }), ctx('b2c'))
+    const p = await res.json()
+    expect(p.languageName).toBe('Spanish')
+    expect(p.text).toContain('Estimado/a Jamie:')
+    expect(p.text).toContain('{link}')
+    expect(h.links).toHaveLength(0) // no link made for a preview
+    await sendWhatsApp(post({ parts: 'page' }), ctx('b2c'))
+    const sent = h.whatsapp[0].body as string
+    const url = sent.match(/https?:\/\/\S+\/q\/tok/)?.[0]
+    expect(url).toBeTruthy()
+    expect(p.text.split('{link}').join(url)).toBe(sent) // unedited = exactly what goes
+  })
+
+  it('the email preview: subject and opening', async () => {
+    const p = await (await messagePreview(post({ channel: 'email', parts: 'both' }), ctx('b2c'))).json()
+    expect(p.subject).toBe('Your Travel Quote - Q-1')
+    expect(p.opening).toMatch(/^Dear Jamie,\n\nThank you for your interest/)
+  })
+
+  it('an edited WhatsApp text goes as written, the link where the sender put it', async () => {
+    await sendWhatsApp(post({ parts: 'page', text: 'Hola Jamie, here it is: {link}\nSee you soon' }), ctx('b2c'))
+    expect(h.whatsapp[0].body).toMatch(/^Hola Jamie, here it is: \S+\/q\/tok\nSee you soon$/)
+  })
+
+  it('a link the sender deleted is added at the end, never lost', async () => {
+    await sendWhatsApp(post({ parts: 'page', text: 'Hola Jamie' }), ctx('b2c'))
+    expect(h.whatsapp[0].body).toMatch(/^Hola Jamie\n\n\S+\/q\/tok$/)
+  })
+
+  it('an edited email subject and opening replace the standard ones; the prices stay', async () => {
+    await sendEmail(post({ parts: 'pdf', subject: 'Your Cairo trip', opening: 'Hi Jamie!\n\nAs promised on the phone.' }), ctx('b2c'))
+    const mail = h.emails[0]
+    expect(mail.subject).toBe('Your Cairo trip')
+    expect(mail.html).toContain('Hi Jamie!')
+    expect(mail.html).toContain('As promised on the phone.')
+    expect(mail.html).not.toContain('Thank you for your interest')
+    expect(mail.html).toMatch(/3[,.]?000/)
+  })
+
+  it('refuses wording that is too long, or a subject on two lines, and sends nothing', async () => {
+    expect((await sendWhatsApp(post({ text: 'x'.repeat(4001) }), ctx('b2c'))).status).toBe(400)
+    expect((await sendEmail(post({ subject: 'a\nb' }), ctx('b2c'))).status).toBe(400)
+    expect(h.whatsapp).toHaveLength(0)
+    expect(h.emails).toHaveLength(0)
   })
 })
 
