@@ -61,7 +61,7 @@ export default function DashboardPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Panels</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Expiring contracts</strong> (managers and admins) &mdash; supplier contracts expiring in the next 60 days or expired in the last 30.</li>
-          <li><strong>Today on the ground</strong> &mdash; every trip running today with its latest check-in from the staff on it; <strong>ops view</strong> opens the full view.</li>
+          <li><strong>Today on the ground</strong> &mdash; every trip running today with its latest check-in from the staff on it; <strong>ops view</strong> opens the full view. See <Link href="/docs/on-the-ground" className="text-primary-600 hover:underline">On the Ground</Link>.</li>
           <li><strong>Departing soon</strong> &mdash; the next five departures, with any balance due.</li>
           <li><strong>Clients reading their proposal</strong> &mdash; the five itineraries most recently opened from a shared link, with how many times and when. Trips already confirmed, completed or cancelled are left out. A good moment to call.</li>
           <li><strong>Largest balances owed</strong> &mdash; the five largest open invoice balances, each in its own currency, red when overdue.</li>

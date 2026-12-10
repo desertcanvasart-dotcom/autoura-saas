@@ -161,6 +161,13 @@ const steps: Step[] = [
   },
 ]
 
+// Live trip operations: the office, the field and the traveller on one live picture (docs/on-the-ground).
+const groundPoints = [
+  { title: 'In the office', text: 'See every trip running today, live, from your desk or your phone. A tap from the field reaches your phone at once, and the traveller\u2019s messages wait in one place.' },
+  { title: 'In the field', text: 'Guides, drivers, airport and hotel staff get a private link, with no app and no login. One tap says \u201cpicked up\u201d, \u201carrived\u201d or \u201crunning late\u201d.' },
+  { title: 'With the traveller', text: 'Their trip page shows who is with them today and the latest updates, with a chat to your office and a button to report a problem.' },
+]
+
 const agentPoints = [
   { title: 'They prepare', text: 'An agent works through its own tasks: a draft quote, a reply, a booking that needs a next step.' },
   { title: 'You approve', text: 'What it wants to send waits for a person. Approve it, and the app sends exactly that.' },
@@ -461,6 +468,28 @@ export default function AutouraHomepage() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      {/* On the ground: live trip operations */}
+      <section id="on-the-ground" className="scroll-mt-16 py-16 sm:py-24 px-5 sm:px-6 bg-white border-y border-[#E8E5DF]">
+        <div className="max-w-[1120px] mx-auto">
+          <div className="max-w-[680px] mb-10 sm:mb-14">
+            <p className="text-sm font-semibold text-primary-600 mb-3">On the ground</p>
+            <h2 className="text-[28px] sm:text-[40px] font-bold text-[#111710] leading-[1.15] tracking-[-0.02em] mb-4 [text-wrap:balance]">One live picture of every trip, shared by your office, your field team and the traveller</h2>
+            <p className="text-[17px] leading-relaxed text-[#4F4F48]">Once a trip starts, everyone works from the same page. No app to install, and no group chats to chase.</p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 sm:gap-10 mb-10">
+            {groundPoints.map(p => (
+              <div key={p.title} className="border-t border-[#CFCABF] pt-5">
+                <h3 className="text-lg font-semibold text-[#111710] mb-2">{p.title}</h3>
+                <p className="text-[15px] leading-relaxed text-[#4F4F48]">{p.text}</p>
+              </div>
+            ))}
+          </div>
+          <Link href="/docs/on-the-ground" className="inline-flex items-center gap-2 text-[15px] font-semibold text-primary-700 underline underline-offset-4 hover:no-underline">
+            How it works on the ground <ArrowRight className="w-4 h-4" aria-hidden />
+          </Link>
         </div>
       </section>
 
