@@ -76,9 +76,8 @@ describe('which language the page shows', () => {
   const opts = { booked: false, noPrice: false, english: false }
   const every = pageSources(quotePageText(data('es'), opts))
 
-  it('English for a quote in English, and for a booked trip', async () => {
+  it('English for a quote in English', async () => {
     expect((await quotePageLanguage(db([]), data('en'), opts)).language).toBe('en')
-    expect((await quotePageLanguage(db(every), data('es'), { ...opts, booked: true })).language).toBe('en')
   })
   it('English until every sentence is approved; then the language, with a switch back', async () => {
     expect(every).toContain('Classic Egypt')
@@ -93,5 +92,40 @@ describe('which language the page shows', () => {
     expect(en.language).toBe('en')
     expect(en.tx('Classic Egypt')).toBe('Classic Egypt')
     expect(en.other).toMatchObject({ language: 'es', href: '?', label: 'Leer en Español' })
+  })
+})
+
+describe('the booked trip page (stage B)', () => {
+  it('every language has every trip label, with the same blanks', async () => {
+    const { TRIP_WORDS } = await import('@/lib/customer-language/trip-words')
+    const keys = Object.keys(TRIP_WORDS.en).sort()
+    const blanks = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join()
+    for (const code of CUSTOMER_LANGUAGES) {
+      expect(Object.keys(TRIP_WORDS[code]).sort(), code).toEqual(keys)
+      for (const k of keys as Array<keyof typeof TRIP_WORDS.en>) {
+        expect(TRIP_WORDS[code][k].trim(), `${code}.${k}`).not.toBe('')
+        expect(blanks(TRIP_WORDS[code][k]), `${code}.${k}`).toBe(blanks(TRIP_WORDS.en[k]))
+      }
+    }
+  })
+
+  it('the booking lines take the page\'s labels and dates; messages keep English', async () => {
+    const { confirmationLines } = await import('@/lib/bookings/confirmation-message')
+    const { TRIP_WORDS } = await import('@/lib/customer-language/trip-words')
+    const b = { booking_number: 'BKG-1', trip_name: 'Cairo', start_date: '2027-03-02', end_date: '2027-03-03', num_travelers: 2,
+      currency: 'USD', total_amount: 1200, total_paid: 0, balance_due: 1200, deposit_amount: 120, payment_deadline: null } as never
+    expect(confirmationLines(b)[0].label).toBe('Booking number')
+    const es = confirmationLines(b, { labels: TRIP_WORDS.es, locale: 'es-ES', money: (c, v) => `${v} ${c}` })
+    expect(es.map(l => l.label)).toEqual(['Número de reserva', 'Viaje', 'Fechas', 'Viajeros', 'Total', 'Pagado', 'Saldo pendiente', 'Depósito a pagar ahora'])
+    expect(es.find(l => l.label === 'Fechas')?.value).toBe('2 de marzo de 2027 – 3 de marzo de 2027')
+  })
+
+  it('a booked trip reads in the language once its sentences are approved', async () => {
+    const opts = { booked: true, noPrice: false, english: false }
+    const every = pageSources(quotePageText(data('es'), opts))
+    expect((await quotePageLanguage(db(every.slice(1)), data('es'), opts)).language).toBe('en')
+    const es = await quotePageLanguage(db(every), data('es'), opts)
+    expect(es.language).toBe('es')
+    expect(es.tw.bookingTitle).toBe('Su reserva, pagos y viajeros')
   })
 })

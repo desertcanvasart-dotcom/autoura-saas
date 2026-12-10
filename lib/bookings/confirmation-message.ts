@@ -50,31 +50,44 @@ export function confirmationRecipient(b: ConfirmationBooking): ConfirmationRecip
 
 // The currency's own decimals and separators ("JPY 450000.00" before).
 const money = (currency: string, v: unknown) => formatMoney(Number(v) || 0, currency)
-const day = (iso: string | null | undefined) =>
-  iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null
+const day = (iso: string | null | undefined, locale = 'en-GB') =>
+  iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null
 
-/** The facts, as lines — shared by the WhatsApp text and the email. */
-export function confirmationLines(b: ConfirmationBooking): { label: string; value: string }[] {
+/** The labels, in English; the trip page passes its language's (lib/customer-language/trip-words). */
+const LINE_LABELS = {
+  bookingNumber: 'Booking number', trip: 'Trip', dates: 'Dates', travellers: 'Travellers', total: 'Total',
+  paid: 'Paid', balanceDue: 'Balance due', depositDueNow: 'Deposit due now', paymentDueBy: 'Payment due by',
+}
+export type ConfirmationLabels = typeof LINE_LABELS
+
+/** The facts, as lines — shared by the WhatsApp text, the email and the trip page. */
+export function confirmationLines(
+  b: ConfirmationBooking,
+  lang: { labels: ConfirmationLabels; locale: string; money: (currency: string, v: unknown) => string } =
+    { labels: LINE_LABELS, locale: 'en-GB', money },
+): { label: string; value: string }[] {
+  const { labels: L, locale } = lang
+  const money = lang.money
   const cur = b.currency || ''
   const paid = Number(b.total_paid) || 0
   const balance = Number(b.balance_due) || 0
   const deposit = Number(b.deposit_amount) || 0
-  const from = day(b.start_date)
-  const to = day(b.end_date)
+  const from = day(b.start_date, locale)
+  const to = day(b.end_date, locale)
   const lines: { label: string; value: string }[] = [
-    { label: 'Booking number', value: b.booking_number },
+    { label: L.bookingNumber, value: b.booking_number },
   ]
-  if (b.trip_name) lines.push({ label: 'Trip', value: b.trip_name })
-  if (from) lines.push({ label: 'Dates', value: to && to !== from ? `${from} – ${to}` : from })
-  if (b.num_travelers) lines.push({ label: 'Travellers', value: bookingPartyText(b.num_travelers, b.itineraries) ?? String(b.num_travelers) })
-  lines.push({ label: 'Total', value: money(cur, b.total_amount) })
-  lines.push({ label: 'Paid', value: money(cur, paid) })
+  if (b.trip_name) lines.push({ label: L.trip, value: b.trip_name })
+  if (from) lines.push({ label: L.dates, value: to && to !== from ? `${from} – ${to}` : from })
+  if (b.num_travelers) lines.push({ label: L.travellers, value: bookingPartyText(b.num_travelers, b.itineraries) ?? String(b.num_travelers) })
+  lines.push({ label: L.total, value: money(cur, b.total_amount) })
+  lines.push({ label: L.paid, value: money(cur, paid) })
   if (balance > 0) {
-    lines.push({ label: 'Balance due', value: money(cur, balance) })
+    lines.push({ label: L.balanceDue, value: money(cur, balance) })
     // Before the deposit is in, what they owe NOW is the deposit.
-    if (paid < deposit) lines.push({ label: 'Deposit due now', value: money(cur, deposit - paid) })
-    const due = day(b.payment_deadline)
-    if (due) lines.push({ label: 'Payment due by', value: due })
+    if (paid < deposit) lines.push({ label: L.depositDueNow, value: money(cur, deposit - paid) })
+    const due = day(b.payment_deadline, locale)
+    if (due) lines.push({ label: L.paymentDueBy, value: due })
   }
   return lines
 }

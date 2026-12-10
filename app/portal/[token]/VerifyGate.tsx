@@ -5,8 +5,10 @@
 // cookie and renders the booking.
 
 import { useState } from 'react'
+import { useTripWords } from '@/components/customer-page/TripWords'
 
 export default function VerifyGate({ token, requireDob = false }: { token: string; requireDob?: boolean }) {
+  const w = useTripWords()
   const [answer, setAnswer] = useState('')
   const [dob, setDob] = useState('')
   const [busy, setBusy] = useState(false)
@@ -28,9 +30,9 @@ export default function VerifyGate({ token, requireDob = false }: { token: strin
         window.location.reload()
         return
       }
-      setError(data.error || 'The details entered do not match this booking.')
+      setError(data.error || w.noMatch)
     } catch {
-      setError('Connection problem — please try again in a moment.')
+      setError(w.connection)
     } finally {
       setBusy(false)
     }
@@ -40,13 +42,13 @@ export default function VerifyGate({ token, requireDob = false }: { token: strin
     <form onSubmit={submit} className="space-y-3">
       <div>
         <label htmlFor="gate-answer" className="block text-xs font-medium text-gray-600 mb-1">
-          {requireDob ? 'Your family name' : 'Booking number or family name'}
+          {requireDob ? w.yourFamilyName : w.bookingOrFamily}
         </label>
         <input
           id="gate-answer"
           value={answer}
           onChange={e => setAnswer(e.target.value)}
-          placeholder={requireDob ? 'e.g. Haddad' : 'e.g. BKG-2026-0001 or Haddad'}
+          placeholder={requireDob ? w.egFamily : w.egBookingOrFamily}
           autoComplete="off"
           autoFocus
           className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#647C47] focus:border-transparent"
@@ -55,7 +57,7 @@ export default function VerifyGate({ token, requireDob = false }: { token: strin
       {requireDob && (
         <div>
           <label htmlFor="gate-dob" className="block text-xs font-medium text-gray-600 mb-1">
-            Date of birth
+            {w.dateOfBirth}
           </label>
           <input
             id="gate-dob"
@@ -73,7 +75,7 @@ export default function VerifyGate({ token, requireDob = false }: { token: strin
         disabled={busy || !answer.trim() || (requireDob && !dob)}
         className="w-full py-2 text-sm font-medium text-white bg-[#647C47] rounded-lg hover:bg-[#4f6238] disabled:opacity-50"
       >
-        {busy ? 'Checking…' : 'Continue'}
+        {busy ? w.checking : w.continue}
       </button>
     </form>
   )

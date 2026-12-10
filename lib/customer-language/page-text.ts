@@ -117,5 +117,7 @@ export function pageSources(text: PageText): string[] {
 export function allPageSources(data: QuotePageData): string[] {
   const out = pageSources(quotePageText(data, { booked: false, noPrice: false }))
   for (const s of pageSources(quotePageText(data, { booked: false, noPrice: true }))) if (!out.includes(s)) out.push(s)
+  // Once booked, the same link is the trip's page (stage B): its welcome differs.
+  for (const s of pageSources(quotePageText(data, { booked: true, noPrice: false }))) if (!out.includes(s)) out.push(s)
   return out
 }
