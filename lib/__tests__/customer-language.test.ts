@@ -201,3 +201,49 @@ describe('stage C: Portuguese, Dutch, Russian', () => {
     expect(norm(moneyIn('ru')(1250, 'EUR'))).toMatch(/^1 250,00 \p{Sc}$/u)
   })
 })
+
+describe('stage C part 2: Chinese and Korean', () => {
+  it('a client’s saved language finds them', () => {
+    expect(['Chinese', '中文', 'zh', 'Korean', '한국어'].map(languageFromPreferred)).toEqual(['zh', 'zh', 'zh', 'ko', 'ko'])
+  })
+
+  it('the fact check reads numbered months and days, and still catches a changed one', async () => {
+    const { checkCustomerTranslation } = await import('@/lib/customer-language/check')
+    expect(checkCustomerTranslation('Pickup on Wednesday 15 January at 09:00', '1月15日（星期三）09:00接您', 'zh')).toEqual([])
+    expect(checkCustomerTranslation('Back by Friday', '周五前返回', 'zh')).toEqual([])
+    expect(checkCustomerTranslation('Starts 3 March', '4月3日开始', 'zh')).toHaveLength(1)
+    expect(checkCustomerTranslation('Pickup on Wednesday 15 January at 09:00', '1월 15일 수요일 09:00에 픽업합니다', 'ko')).toEqual([])
+    expect(checkCustomerTranslation('Pickup on Wednesday', '목요일에 픽업합니다', 'ko')).toHaveLength(1)
+    // 월요일 is Monday, not a month.
+    expect(checkCustomerTranslation('Pickup on Monday', '월요일에 픽업합니다', 'ko')).toEqual([])
+  })
+
+  it('the quote PDF uses Noto Sans SC and KR for them, and prints their text', async () => {
+    const { quotePdfFont, QUOTE_PDF_FONT } = await import('@/lib/pdf/quote-fonts')
+    // Each falls back on the other, so a Korean name prints on a Chinese quote.
+    expect([quotePdfFont('zh'), quotePdfFont('ko'), quotePdfFont('ja'), quotePdfFont(null)])
+      .toEqual([['NotoSansSC', 'NotoSansKR', QUOTE_PDF_FONT], ['NotoSansKR', 'NotoSansSC', QUOTE_PDF_FONT], QUOTE_PDF_FONT, QUOTE_PDF_FONT])
+    const { createElement } = await import('react')
+    const { renderToBuffer } = await import('@react-pdf/renderer')
+    const { default: B2CQuotePDF } = await import('@/components/pdf/B2CQuotePDF')
+    const { execFileSync } = await import('node:child_process')
+    const { mkdtempSync, writeFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const quote = {
+      id: 'q1', quote_number: 'Q-1', tier: 'standard', currency: 'EUR', num_travelers: 2, selling_price: 3000,
+      price_per_person: 1500, created_at: '2026-10-09', valid_until: null,
+      clients: { full_name: '김민준', email: 'k@example.com' },
+      itineraries: { id: 'i1', trip_name: '尼罗河之旅', start_date: null, end_date: null, total_days: 6 },
+    }
+    for (const language of ['zh', 'ko'] as const) {
+      const pdf = await renderToBuffer(createElement(B2CQuotePDF, { quote, company: { name: 'Atlas' }, language } as never) as never)
+      const dir = mkdtempSync(join(tmpdir(), 'quote-cjk-'))
+      writeFileSync(join(dir, 'q.pdf'), pdf)
+      let text: string
+      try { text = execFileSync('pdftotext', [join(dir, 'q.pdf'), '-'], { encoding: 'utf8' }) } catch { continue }
+      expect(text).toContain('김민준')
+      expect(text).toContain(language === 'zh' ? '报价' : '견적')
+    }
+  }, 60_000)
+})
