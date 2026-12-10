@@ -165,3 +165,15 @@ describe('which language the PDF prints in', () => {
     expect(ja).toContain('2026年11月1日')
   })
 })
+
+describe('the format the AI is asked for', () => {
+  it('uses nothing structured output refuses (number, length or count limits)', async () => {
+    const { draftBatch } = await import('@/lib/customer-language/translations')
+    let schema: unknown = null
+    await draftBatch('es', ['Day 1', 'Cairo'], async req => {
+      schema = req.schema
+      return { text: JSON.stringify({ items: [{ n: 1, text: 'Día 1' }, { n: 2, text: 'El Cairo' }, { n: 9, text: 'x' }] }), stopReason: 'end_turn', model: 'm' }
+    })
+    expect(JSON.stringify(schema)).not.toMatch(/"(minimum|maximum|exclusiveMinimum|exclusiveMaximum|multipleOf|minLength|maxLength)"/)
+  })
+})
