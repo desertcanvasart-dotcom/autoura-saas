@@ -40,6 +40,9 @@ import { b2cPdfProps } from '@/lib/customer-language/quote-pdf'
 import { languageGate } from '@/lib/customer-language/send-gate'
 import { ENGLISH_MESSAGE, quoteMessageLanguage, type MessageLanguage } from '@/lib/customer-language/quote-message'
 import { fill } from '@/lib/customer-language/words'
+import { LANGUAGE_INFO, type CustomerLanguage } from '@/lib/customer-language/languages'
+import { LINK_MARK, withLink, type SendWording } from '@/lib/quotes/send-wording'
+import type { SendChannel } from '@/lib/quotes/send-parts'
 import B2BQuotePDF from '@/components/pdf/B2BQuotePDF'
 import B2CQuoteEmail from '@/components/emails/B2CQuoteEmail'
 import B2BQuoteEmail from '@/components/emails/B2BQuoteEmail'
@@ -70,6 +73,9 @@ export interface SendQuoteInput {
   appBase?: string
   /** Who is sending (recorded on the link). */
   sentBy?: string | null
+  /** The sender's own subject and opening (email) or text (WhatsApp), from
+   *  the Send dialog (lib/quotes/send-wording). Client quotes only. */
+  wording?: SendWording
 }
 
 export interface SendQuoteResult {
@@ -276,10 +282,17 @@ async function checkOtherPrices(db: SupabaseClient, input: SendQuoteInput, parts
   return { others }
 }
 
+/** What to call each price beside the others in this message. */
+function priceLabels(quotes: QuoteRow[]): { mainLabel: string | null; labels: string[] } {
+  if (quotes.length === 0) return { mainLabel: null, labels: [] }
+  const [mainLabel, ...labels] = variantLabels([null, ...quotes.map(q => readVariantChoices(q.variant_choices))])
+  return { mainLabel, labels }
+}
+
 /** Their links, and what to call each price beside the others in this message. */
 async function otherPrices(db: SupabaseClient, input: SendQuoteInput, quotes: QuoteRow[]): Promise<Prices | SendQuoteResult> {
   if (quotes.length === 0) return { mainLabel: null, others: [] }
-  const [mainLabel, ...labels] = variantLabels([null, ...quotes.map(q => readVariantChoices(q.variant_choices))])
+  const { mainLabel, labels } = priceLabels(quotes)
   const others: OtherPrice[] = []
   for (const [i, quote] of quotes.entries()) {
     const link = await pageLink(db, { ...input, id: quote.id }, quote)
@@ -292,6 +305,66 @@ async function otherPrices(db: SupabaseClient, input: SendQuoteInput, quotes: Qu
 /** Price rows with their labels in the message's language. */
 const translatedRows = <R extends { label: string }>(rows: R[] | null, L: MessageLanguage): R[] | null =>
   rows ? rows.map(r => ({ ...r, label: L.tx(r.label) })) : rows
+
+/** The client's WhatsApp text, in the message's language. */
+function b2cWhatsAppText(a: {
+  quote: QuoteRow; L: MessageLanguage; recipientName: string; businessName: string; businessEmail: string
+  pageUrl: string | null; pdf: boolean; mainLabel: string | null; others: Array<{ quote: QuoteRow; label: string }>
+}): string {
+  const { quote, L, recipientName, businessName, businessEmail, pageUrl, mainLabel, others } = a
+  const { w, tx } = L
+  const ownTrip = quote.itineraries?.trip_name || quote.trip_name
+  const day = (d: string | null | undefined) => waDay(d, L)
+  const contactLines = businessEmail ? `📧 ${businessEmail}\n` : ''
+  // No dates yet: no Dates line, never today's date.
+  const startDate = day(quote.itineraries?.start_date)
+  const endDate = day(quote.itineraries?.end_date)
+  const money = L.money
+  const perPerson = (q: QuoteRow) => {
+    const rows = quotePriceRows(q)
+    return rows
+      ? rows.map(row => `💵 *${tx(row.label)}: ${rowPrice(row, v => money(v, q.currency))}*`).join('\n')
+      : `💵 *${w.waPerPerson}: ${money(q.price_per_person, q.currency)}*`
+  }
+  const notes = customerNotes(quote, L)
+  const party = quotePartyText(quote)
+  return (businessName ? `🌟 *${businessName}* 🌟\n\n` : '') +
+    `${fill(w.dear, { name: recipientName })}\n\n` +
+    `${w.waThanks}\n\n` +
+    `📋 *${fill(w.waQuote, { number: quote.quote_number })}*\n` +
+    `━━━━━━━━━━━━━━━━━━━━\n` +
+    `🎯 *${w.waTour}:* ${ownTrip ? tx(ownTrip) : w.yourTour}\n` +
+    (startDate ? `📅 *${w.waDates}:* ${startDate}${endDate ? ` - ${endDate}` : ''}\n` : '') +
+    (quote.itineraries?.total_days ? `⏱️ *${w.duration}:* ${fill(w.nDays, { n: quote.itineraries.total_days })}\n` : '') +
+    `👥 *${w.travelers}:* ${party ? tx(party) : quote.num_travelers === 1 ? w.onePerson : fill(w.nPeople, { n: quote.num_travelers })}\n` +
+    `🏆 *${w.waServiceLevel}:* ${tx(tierLabel(quote.tier))}\n\n` +
+    `💰 *${mainLabel ? tx(mainLabel).toUpperCase() : w.waTotal}: ${money(quote.selling_price, quote.currency)}*\n` +
+    `${perPerson(quote)}\n\n` +
+    (notes.length ? `${notes.map(n => `ℹ️ ${n}`).join('\n')}\n\n` : '') +
+    // What is included is in the quote itself — not a fixed list that
+    // promised a guide, entrance fees and meals whatever was quoted.
+    (pageUrl && !others.length ? `✨ *${w.waSeeOnline}*\n${pageUrl}\n\n` : '') +
+    others.map(o =>
+      `💰 *${tx(o.label).toUpperCase()}: ${money(o.quote.selling_price, o.quote.currency)}*\n` +
+      `${perPerson(o.quote)}\n` +
+      `${customerNotes(o.quote, L).map(n => `ℹ️ ${n}\n`).join('')}\n`).join('') +
+    // One link: the page switches between the versions.
+    (pageUrl && others.length ? `✨ *${fill(w.waCompare, { n: others.length + 1 })}*\n${pageUrl}\n${fill(w.acceptOne, { n: others.length + 1 })}\n\n` : '') +
+    (a.pdf ? `📄 *${w.waPdf}*\n\n` : `📄 *${w.waOnPage}*\n\n`) +
+    (quote.valid_until ? `⏰ *${w.waValid}* ${day(quote.valid_until)}\n\n` : '') +
+    (quote.client_notes ? `📝 *${w.specialNotes}* ${tx(quote.client_notes)}\n\n` : '') +
+    `💳 *${w.waReady}*\n` +
+    `${businessEmail ? w.waReplyContact : w.waReply}\n` +
+    contactLines +
+    `${w.waLookForward} ✨\n\n` +
+    (businessName ? `${w.regards}\n${fill(w.team, { company: businessName })}` : w.regards)
+}
+
+/** "8 November 2026", never toLocaleDateString()'s bare "11/8/2026". */
+function waDay(d: string | null | undefined, L: MessageLanguage): string | null {
+  const t = d ? new Date(d) : null
+  return t && !Number.isNaN(t.getTime()) ? t.toLocaleDateString(L.locale ?? 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null
+}
 
 /** Email the quote — its page, its PDF or both — from the company's sender. */
 export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
@@ -388,6 +461,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
         pdfAttached: !!pdfBuffer,
         accentColor,
         company,
+        opening: input.wording?.opening ?? null,
         w: L.w,
         money: L.money,
         locale: L.locale,
@@ -411,7 +485,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
       }))
 
   const emailSubject = type === 'b2c'
-    ? fill(L.w.subject, { number: quote.quote_number })
+    ? input.wording?.subject ?? fill(L.w.subject, { number: quote.quote_number })
     : `B2B Rate Sheet - ${quote.quote_number} - ${tripName}`
 
   // An address that bounced or complained before is not mailed again
@@ -483,8 +557,6 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
   if ('json' in prices) return prices
   const { mainLabel, others } = prices
   const L = type === 'b2c' ? await messageLanguage(db, tenantId, quote, prices) : ENGLISH_MESSAGE
-  const { w, tx } = L
-  const ownTrip = quote.itineraries?.trip_name || quote.trip_name
 
   // The tenant's own name and email (Settings → Organization) — the email
   // was the platform's (BUSINESS_EMAIL, else hello@getautoura.net).
@@ -492,58 +564,15 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
   const businessName = senderTenant?.company_name || ''
   const businessEmail = senderTenant?.contact_email || ''
   const tripName = quote.itineraries?.trip_name || quote.trip_name || 'Your tour'
-  // "8 November 2026", never toLocaleDateString()'s bare "11/8/2026"; money
-  // in its currency's decimals and separators, never "EUR 1,250.5".
-  const day = (d: string | null | undefined) => {
-    const t = d ? new Date(d) : null
-    return t && !Number.isNaN(t.getTime()) ? t.toLocaleDateString(L.locale ?? 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null
-  }
+  const day = (d: string | null | undefined) => waDay(d, L)
   const contactLines = businessEmail ? `📧 ${businessEmail}\n` : ''
 
   let message: string
   if (type === 'b2c') {
-    // No dates yet: no Dates line, never today's date.
-    const startDate = day(quote.itineraries?.start_date)
-    const endDate = day(quote.itineraries?.end_date)
-    const money = L.money
-    const perPerson = (q: QuoteRow) => {
-      const rows = quotePriceRows(q)
-      return rows
-        ? rows.map(row => `💵 *${tx(row.label)}: ${rowPrice(row, v => money(v, q.currency))}*`).join('\n')
-        : `💵 *${w.waPerPerson}: ${money(q.price_per_person, q.currency)}*`
-    }
-    const notes = customerNotes(quote, L)
-    const party = quotePartyText(quote)
-    message = (businessName ? `🌟 *${businessName}* 🌟\n\n` : '') +
-      `${fill(w.dear, { name: recipientName })}\n\n` +
-      `${w.waThanks}\n\n` +
-      `📋 *${fill(w.waQuote, { number: quote.quote_number })}*\n` +
-      `━━━━━━━━━━━━━━━━━━━━\n` +
-      `🎯 *${w.waTour}:* ${ownTrip ? tx(ownTrip) : w.yourTour}\n` +
-      (startDate ? `📅 *${w.waDates}:* ${startDate}${endDate ? ` - ${endDate}` : ''}\n` : '') +
-      (quote.itineraries?.total_days ? `⏱️ *${w.duration}:* ${fill(w.nDays, { n: quote.itineraries.total_days })}\n` : '') +
-      `👥 *${w.travelers}:* ${party ? tx(party) : quote.num_travelers === 1 ? w.onePerson : fill(w.nPeople, { n: quote.num_travelers })}\n` +
-      `🏆 *${w.waServiceLevel}:* ${tx(tierLabel(quote.tier))}\n\n` +
-      `💰 *${mainLabel ? tx(mainLabel).toUpperCase() : w.waTotal}: ${money(quote.selling_price, quote.currency)}*\n` +
-      `${perPerson(quote)}\n\n` +
-      (notes.length ? `${notes.map(n => `ℹ️ ${n}`).join('\n')}\n\n` : '') +
-      // What is included is in the quote itself — not a fixed list that
-      // promised a guide, entrance fees and meals whatever was quoted.
-      (pageUrl && !others.length ? `✨ *${w.waSeeOnline}*\n${pageUrl}\n\n` : '') +
-      others.map(o =>
-        `💰 *${tx(o.label).toUpperCase()}: ${money(o.quote.selling_price, o.quote.currency)}*\n` +
-        `${perPerson(o.quote)}\n` +
-        `${customerNotes(o.quote, L).map(n => `ℹ️ ${n}\n`).join('')}\n`).join('') +
-      // One link: the page switches between the versions.
-      (pageUrl && others.length ? `✨ *${fill(w.waCompare, { n: others.length + 1 })}*\n${pageUrl}\n${fill(w.acceptOne, { n: others.length + 1 })}\n\n` : '') +
-      (mediaUrl ? `📄 *${w.waPdf}*\n\n` : `📄 *${w.waOnPage}*\n\n`) +
-      (quote.valid_until ? `⏰ *${w.waValid}* ${day(quote.valid_until)}\n\n` : '') +
-      (quote.client_notes ? `📝 *${w.specialNotes}* ${tx(quote.client_notes)}\n\n` : '') +
-      `💳 *${w.waReady}*\n` +
-      `${businessEmail ? w.waReplyContact : w.waReply}\n` +
-      contactLines +
-      `${w.waLookForward} ✨\n\n` +
-      (businessName ? `${w.regards}\n${fill(w.team, { company: businessName })}` : w.regards)
+    // The sender's own text when they edited it, the page link where they put it.
+    message = input.wording?.text
+      ? withLink(input.wording.text, pageUrl)
+      : b2cWhatsAppText({ quote, L, recipientName, businessName, businessEmail, pageUrl, pdf: !!mediaUrl, mainLabel, others })
   } else {
     const paxCounts = Object.keys(quote.pricing_table).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b)
     const minPax = paxCounts[0]
@@ -590,5 +619,52 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
     parts,
     pageUrl,
   })
+}
+export interface MessagePreview {
+  /** The language the message goes out in (English when a piece is not approved in the quote's language). */
+  language: CustomerLanguage
+  languageName: string
+  /** Why it cannot be sent yet, in the customer's language (the send gate); null when it can. */
+  blocked: string | null
+  /** Email. */
+  subject?: string
+  opening?: string
+  /** WhatsApp, with LINK_MARK where the page link goes. */
+  text?: string
+}
+
+/**
+ * The standard wording a send would use, for the Send dialog to show and let
+ * the sender edit (lib/quotes/send-wording). No side effects: no link is made
+ * (LINK_MARK stands for it), no PDF rendered, nothing marked sent. Client
+ * quotes only.
+ */
+export async function previewQuoteMessage(
+  db: SupabaseClient,
+  input: Pick<SendQuoteInput, 'tenantId' | 'id' | 'parts' | 'withVersions' | 'toName'> & { channel: SendChannel },
+): Promise<{ preview: MessagePreview } | SendQuoteResult> {
+  const { tenantId, id, channel } = input
+  const loaded = await loadQuote(db, tenantId, 'b2c', id, input.toName)
+  if ('json' in loaded) return loaded
+  const { quote, recipientName } = loaded
+  const parts = input.parts ?? 'pdf'
+  const blocked = await languageGate(db, tenantId, quote as Record<string, unknown>)
+  // The versions as the send would take them; a closed or stale one is the send's to refuse.
+  const checked = await checkOtherPrices(db, { ...input, type: 'b2c', allowIncomplete: true }, parts)
+  const otherQuotes = 'json' in checked ? [] : checked.others
+  const { mainLabel, labels } = priceLabels(otherQuotes)
+  const others = otherQuotes.map((q, i) => ({ quote: q, label: labels[i], url: LINK_MARK }))
+  const L = await messageLanguage(db, tenantId, quote, { mainLabel, others })
+  const base = { language: L.language, languageName: LANGUAGE_INFO[L.language].name, blocked }
+  if (channel === 'email') {
+    return { preview: { ...base, subject: fill(L.w.subject, { number: quote.quote_number }), opening: `${fill(L.w.dear, { name: recipientName })}\n\n${L.w.thanks}` } }
+  }
+  const sender = await loadSenderTenant(tenantId)
+  const text = b2cWhatsAppText({
+    quote, L, recipientName,
+    businessName: sender?.company_name || '', businessEmail: sender?.contact_email || '',
+    pageUrl: includesPage(parts) ? LINK_MARK : null, pdf: includesPdf(parts), mainLabel, others,
+  })
+  return { preview: { ...base, text } }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
