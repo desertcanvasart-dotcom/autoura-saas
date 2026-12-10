@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { currencySymbol } from '@/lib/currency-totals'
+import { useTripWords } from '@/components/customer-page/TripWords'
 
 type Extra = {
   id: string
@@ -28,14 +29,12 @@ const money = (amount: number | null, currency: string | null) => {
   return `${currencySymbol(code)}${amount.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
 }
 
-const STATUS_TEXT: Record<Extra['status'], string> = {
-  requested: 'Your agency is checking the price',
-  offered: 'Waiting for your answer',
-  accepted: 'Being arranged',
-  confirmed: 'Arranged',
-}
+const STATUS_TEXT = {
+  requested: 'stRequested', offered: 'stOffered', accepted: 'stAccepted', confirmed: 'stConfirmed',
+} as const satisfies Record<Extra['status'], string>
 
 export default function ExtrasSection({ token }: { token: string }) {
+  const w = useTripWords()
   const [extras, setExtras] = useState<Extra[]>([])
   const [canRequest, setCanRequest] = useState(false)
   const [loaded, setLoaded] = useState(false)
@@ -62,9 +61,9 @@ export default function ExtrasSection({ token }: { token: string }) {
       const res = await fetch(`/api/portal/${token}/extras/${extra.id}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }),
       })
-      if (!res.ok) { setError((await res.json().catch(() => ({})))?.error || 'Could not send your answer.'); return }
+      if (!res.ok) { setError((await res.json().catch(() => ({})))?.error || w.answerFailed); return }
       await load()
-    } catch { setError('Something went wrong. Please try again.') } finally { setBusy(null) }
+    } catch { setError(w.somethingWrong) } finally { setBusy(null) }
   }
 
   // Nothing offered and nothing askable: the section would be an empty heading.
@@ -72,7 +71,7 @@ export default function ExtrasSection({ token }: { token: string }) {
 
   return (
     <section className="bg-white rounded-lg border border-gray-200 p-4">
-      <h2 className="text-base font-semibold text-gray-900 mb-2">Options and upgrades</h2>
+      <h2 className="text-base font-semibold text-gray-900 mb-2">{w.optionsTitle}</h2>
 
       {extras.length > 0 && (
         <ul className="divide-y">
@@ -83,24 +82,24 @@ export default function ExtrasSection({ token }: { token: string }) {
                   {e.title}{e.quantity > 1 && <span className="text-gray-500"> × {e.quantity}</span>}
                 </p>
                 {e.description && <p className="text-xs text-gray-600">{e.description}</p>}
-                <p className="text-xs text-gray-500">{STATUS_TEXT[e.status]}</p>
+                <p className="text-xs text-gray-500">{w[STATUS_TEXT[e.status]]}</p>
               </div>
               <div className="text-right flex-shrink-0">
                 {money(e.amount, e.currency) && (
                   <p className="text-sm font-semibold text-gray-900">
                     {money(e.amount, e.currency)}
-                    {e.kind === 'upgrade' && <span className="block text-[11px] font-normal text-gray-500">difference</span>}
+                    {e.kind === 'upgrade' && <span className="block text-[11px] font-normal text-gray-500">{w.difference}</span>}
                   </p>
                 )}
                 {e.status === 'offered' && (
                   <div className="flex gap-1 mt-1 justify-end">
                     <button type="button" disabled={busy === e.id} onClick={() => answer(e, 'accept')}
                       className="px-2.5 py-1 text-xs font-medium text-white bg-[#647C47] rounded-lg hover:bg-[#4f6238] disabled:opacity-40">
-                      {busy === e.id ? 'Sending…' : 'Yes, add it'}
+                      {busy === e.id ? w.sending : w.yesAdd}
                     </button>
                     <button type="button" disabled={busy === e.id} onClick={() => answer(e, 'decline')}
                       className="px-2.5 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-40">
-                      No thanks
+                      {w.noThanks}
                     </button>
                   </div>
                 )}
@@ -114,10 +113,10 @@ export default function ExtrasSection({ token }: { token: string }) {
 
       {canRequest && (
         sent ? (
-          <p className="text-sm text-[#4a5c35] bg-[#e8ede3] rounded-lg px-3 py-2 mt-3">Thank you — your agency will come back to you with a price.</p>
+          <p className="text-sm text-[#4a5c35] bg-[#e8ede3] rounded-lg px-3 py-2 mt-3">{w.thanksPrice}</p>
         ) : !open ? (
           <button type="button" onClick={() => setOpen(true)} className="mt-3 text-sm text-[#647C47] underline">
-            Would you like something else on this trip?
+            {w.somethingElse}
           </button>
         ) : (
           <RequestForm token={token} onSent={async () => { setSent(true); await load() }} onError={setError} />
@@ -128,6 +127,7 @@ export default function ExtrasSection({ token }: { token: string }) {
 }
 
 function RequestForm({ token, onSent, onError }: { token: string; onSent: () => void; onError: (m: string | null) => void }) {
+  const w = useTripWords()
   const [title, setTitle] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -140,23 +140,23 @@ function RequestForm({ token, onSent, onError }: { token: string; onSent: () => 
       const res = await fetch(`/api/portal/${token}/extras`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, note }),
       })
-      if (!res.ok) { onError((await res.json().catch(() => ({})))?.error || 'Could not send your request.'); return }
+      if (!res.ok) { onError((await res.json().catch(() => ({})))?.error || w.requestFailed); return }
       onSent()
-    } catch { onError('Something went wrong. Please try again.') } finally { setBusy(false) }
+    } catch { onError(w.somethingWrong) } finally { setBusy(false) }
   }
 
   return (
     <form onSubmit={submit} className="mt-3 space-y-2">
-      <p className="text-xs text-gray-600">Tell us what you would like. Your agency will confirm the price before anything is added.</p>
-      <label className="block text-xs text-gray-600" htmlFor="ex-title">What would you like?</label>
-      <input id="ex-title" value={title} maxLength={200} required placeholder="e.g. Hot-air balloon at Luxor"
+      <p className="text-xs text-gray-600">{w.requestIntro}</p>
+      <label className="block text-xs text-gray-600" htmlFor="ex-title">{w.whatLike}</label>
+      <input id="ex-title" value={title} maxLength={200} required placeholder={w.whatLikePlaceholder}
         onChange={e => setTitle(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
-      <label className="block text-xs text-gray-600" htmlFor="ex-note">Anything we should know? (optional)</label>
+      <label className="block text-xs text-gray-600" htmlFor="ex-note">{w.anythingKnow}</label>
       <textarea id="ex-note" value={note} maxLength={1000} rows={2} onChange={e => setNote(e.target.value)}
         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
       <button type="submit" disabled={busy || !title.trim()}
         className="px-3 py-1.5 text-sm font-medium text-white bg-[#647C47] rounded-lg hover:bg-[#4f6238] disabled:opacity-40">
-        {busy ? 'Sending…' : 'Send request'}
+        {busy ? w.sending : w.sendRequest}
       </button>
     </form>
   )

@@ -5,8 +5,10 @@
 // the same per-person rate the booking already carries is extended.
 
 import { useState } from 'react'
+import { useTripWords } from '@/components/customer-page/TripWords'
 
 export default function ChangeRequestForm({ token }: { token: string }) {
+  const w = useTripWords()
   const [open, setOpen] = useState(false)
   const [count, setCount] = useState(1)
   const [note, setNote] = useState('')
@@ -26,13 +28,13 @@ export default function ChangeRequestForm({ token }: { token: string }) {
       })
       const data = await res.json().catch(() => ({}))
       if (res.ok && data.success) {
-        setNotice({ ok: true, text: 'Request sent — your agency will confirm the updated price.' })
+        setNotice({ ok: true, text: w.requestSent })
         setOpen(false)
       } else {
-        setNotice({ ok: false, text: data.error || 'Could not submit — please try again.' })
+        setNotice({ ok: false, text: data.error || w.submitFailed })
       }
     } catch {
-      setNotice({ ok: false, text: 'Could not submit — please try again.' })
+      setNotice({ ok: false, text: w.submitFailed })
     } finally {
       setBusy(false)
     }
@@ -42,9 +44,9 @@ export default function ChangeRequestForm({ token }: { token: string }) {
     <div className="bg-white border border-gray-200 rounded-xl p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-gray-900">Need to bring more people?</h2>
+          <h2 className="text-sm font-semibold text-gray-900">{w.moreTitle}</h2>
           <p className="mt-0.5 text-xs text-gray-500">
-            Ask to add travellers — the same per-person rate as your booking, confirmed by your agency.
+            {w.moreText}
           </p>
         </div>
         {!open && (
@@ -52,7 +54,7 @@ export default function ChangeRequestForm({ token }: { token: string }) {
             onClick={() => setOpen(true)}
             className="shrink-0 px-2.5 py-1 text-xs font-medium text-[#647C47] border border-[#647C47]/40 rounded-md hover:bg-[#647C47]/5"
           >
-            Request
+            {w.request}
           </button>
         )}
       </div>
@@ -60,7 +62,7 @@ export default function ChangeRequestForm({ token }: { token: string }) {
       {open && (
         <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-3">
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">How many more?</label>
+            <label className="block text-xs font-medium text-gray-600 mb-1">{w.howMany}</label>
             <input
               type="number"
               min={1}
@@ -71,12 +73,12 @@ export default function ChangeRequestForm({ token }: { token: string }) {
             />
           </div>
           <div className="flex-1 min-w-[160px]">
-            <label className="block text-xs font-medium text-gray-600 mb-1">Note (optional)</label>
+            <label className="block text-xs font-medium text-gray-600 mb-1">{w.noteOptional}</label>
             <input
               value={note}
               onChange={e => setNote(e.target.value)}
               maxLength={500}
-              placeholder="e.g. two friends joining from Amman"
+              placeholder={w.notePlaceholder}
               className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
             />
           </div>
@@ -85,10 +87,10 @@ export default function ChangeRequestForm({ token }: { token: string }) {
             disabled={busy}
             className="px-3 py-2 text-sm font-medium text-white bg-[#647C47] rounded-lg hover:bg-[#4f6238] disabled:opacity-50"
           >
-            {busy ? 'Sending…' : 'Send request'}
+            {busy ? w.sending : w.sendRequest}
           </button>
           <button type="button" onClick={() => setOpen(false)} className="px-2 py-2 text-sm text-gray-500">
-            Cancel
+            {w.cancel}
           </button>
         </form>
       )}
