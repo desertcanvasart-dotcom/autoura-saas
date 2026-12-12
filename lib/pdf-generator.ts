@@ -8,7 +8,8 @@ import { formatMoney, roundLinesToTotal } from '@/lib/currency-totals'
 import { applyDocumentFont, type JsPdfFont } from '@/lib/pdf/jspdf-font'
 import { jsPDF } from 'jspdf'
 import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
-import { overnightProperty, overnightLabel } from '@/lib/itineraries/overnight-property'
+import { overnightProperty, overnightLabel, propertyFromService } from '@/lib/itineraries/overnight-property'
+import { customerOvernight, hideNamesInText, type PropertyNameRule } from '@/lib/customer-page/property-names'
 import { formatDateOnly } from '@/lib/date-utils'
 import { identityFooterLine, brandColorRgb, tint, type CompanyIdentity } from './company-identity'
 import { effectiveItineraryTotal, serviceClientPrice, type PricedService } from '@/lib/itinerary-client-total'
@@ -86,6 +87,37 @@ interface PDFOptions {
    *  by road from Luxor" line (lib/maps/day-drives); the shared figures apply
    *  without them. */
   roadTimes?: RoadTimeRow[]
+  /** Hotel and ship names, or only their category until the deposit
+   *  (lib/customer-page/property-names). Omitted = names, as for the team. */
+  nameRule?: PropertyNameRule | null
+}
+
+/**
+ * The trip with each hotel and ship written as its category, before anything
+ * is drawn: the overview's Overnight column, the day text and the price
+ * breakdown all read from these, so none can print a name.
+ */
+export function hideNamesForPdf(itinerary: Itinerary, days: DayWithServices[], rule: PropertyNameRule | null | undefined): { itinerary: Itinerary; days: DayWithServices[] } {
+  if (!rule?.hide) return { itinerary, days }
+  return {
+    itinerary: { ...itinerary, trip_name: hideNamesInText(itinerary.trip_name, rule) },
+    days: days.map(d => ({
+      ...d,
+      title: hideNamesInText(d.title ?? null, rule) ?? d.title,
+      description: hideNamesInText(d.description ?? null, rule) ?? d.description,
+      overnight_city: hideNamesInText(d.overnight_city ?? null, rule) ?? d.overnight_city,
+      services: (d.services ?? []).map(sv => {
+        const s = sv as typeof sv & { service_name?: string | null; supplier_name?: string | null; description?: string | null; rate_table?: string | null; rate_id?: string | null }
+        if (propertyFromService(s)) {
+          // The night's line: its category as both names, so the overview
+          // (supplier name first) and the breakdown (service name) agree.
+          const category = customerOvernight([s], rule)?.name ?? 'Hotel'
+          return { ...sv, service_name: category, supplier_name: category }
+        }
+        return { ...sv, service_name: hideNamesInText(s.service_name ?? null, rule) ?? s.service_name, supplier_name: hideNamesInText(s.supplier_name ?? null, rule) ?? s.supplier_name }
+      }) as typeof d.services,
+    })),
+  }
 }
 
 const DEFAULT_OPTIONS: PDFOptions = {
@@ -277,6 +309,7 @@ export function generateItineraryPDF(
 
 
   const opts = { ...DEFAULT_OPTIONS, ...options }
+  ;({ itinerary, days } = hideNamesForPdf(itinerary, days ?? [], opts.nameRule))
 
   // Tenant brand when set; the existing olive otherwise, with the light panel
   // tints derived from whatever the brand is so panels always match.
