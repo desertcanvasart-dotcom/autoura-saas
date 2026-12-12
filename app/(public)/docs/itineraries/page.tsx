@@ -31,7 +31,7 @@ export default function ItinerariesPage() {
           <li><strong>Status cards</strong> &mdash; Total, Draft, Sent, Confirmed, Completed and Cancelled; click one to filter</li>
           <li><strong>N need attention</strong> &mdash; Shows only the trips with something to do</li>
           <li><strong>Search</strong> by client name, trip name or code</li>
-          <li>Each row has a <strong>status menu</strong> and View, Edit and Delete. Setting a trip to <strong>Confirmed</strong> creates its booking. A trip with bookings, invoices, payments, commissions or sent quotes cannot be deleted.</li>
+          <li>Each row has a <strong>status menu</strong> and View, Edit and Delete. Setting a trip to <strong>Confirmed</strong> creates its booking. A trip with bookings, invoices, payments, commissions or costs cannot be deleted. Nor can one whose quote is still live (sent, viewed or accepted): if that quote was wrong, set it to <strong>Expired</strong> or <strong>Rejected</strong> under Quotes, and the trip can then be deleted with it. Its link to the customer stops working.</li>
         </ul>
         <DocScreenshot src="/docs/itineraries/itinerary-list.webp" alt="Itineraries list with status cards, search, and itinerary rows" />
       </section>

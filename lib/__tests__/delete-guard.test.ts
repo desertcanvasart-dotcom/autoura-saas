@@ -81,3 +81,13 @@ describe('evaluateDeleteGuard', () => {
     expect(evaluateDeleteGuard('itinerary', []).ok).toBe(true)
   })
 })
+
+describe('DELETABLE_QUOTE_STATUSES (owner, 12 Dec 2026)', () => {
+  it('lets draft, expired and rejected quotes go with their itinerary, never a live one', async () => {
+    const { DELETABLE_QUOTE_STATUSES } = await import('../delete-guard')
+    const { B2C_QUOTE_STATUSES } = await import('../quotes/quote-status')
+    expect([...DELETABLE_QUOTE_STATUSES].sort()).toEqual(['draft', 'expired', 'rejected'])
+    for (const s of ['sent', 'viewed', 'accepted']) expect(DELETABLE_QUOTE_STATUSES as readonly string[]).not.toContain(s)
+    for (const s of DELETABLE_QUOTE_STATUSES) expect(B2C_QUOTE_STATUSES as readonly string[]).toContain(s)
+  })
+})
