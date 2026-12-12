@@ -9,6 +9,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { aiBudgetDenied, aiInputTooLong } from '@/lib/ai-guard'
+import { loadReplyRulesBlock } from '@/lib/ai/reply-rules'
 import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyText } from '@/lib/ai/anthropic-client'
 import { whatsappModel } from '@/lib/ai/models'
 import { messageWords } from '@/lib/whatsapp/transcript'
@@ -59,6 +60,9 @@ export async function POST(request: NextRequest) {
     const businessName = (tenant as { company_name?: string } | null)?.company_name || 'the travel agency'
 
     const prompt = buildPolishPrompt({ businessName, style: style.key, notes, messages, customerName: conv.client_name })
+    // The company's Writing Rules for WhatsApp (lib/ai/reply-rules).
+    const rules = await loadReplyRulesBlock(supabase, tenant_id, 'whatsapp')
+    const userPrompt = rules ? `${prompt.user}\n\n${rules}` : prompt.user
 
     let result: ReturnType<typeof parsePolishReply> = null
     try {
@@ -67,7 +71,7 @@ export async function POST(request: NextRequest) {
         // Room for adaptive thinking plus the message.
         max_tokens: 8000,
         system: prompt.system,
-        messages: [{ role: 'user', content: prompt.user }],
+        messages: [{ role: 'user', content: userPrompt }],
       })
       result = parsePolishReply(replyText(resp))
     } catch (err) {
