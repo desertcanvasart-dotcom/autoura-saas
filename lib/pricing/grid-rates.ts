@@ -192,14 +192,16 @@ export async function loadGridRates(
       // Build a readable name from service_type + category + destination
       const typeLabel = (r.service_type || 'service').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
       const catLabel = r.hotel_category && r.hotel_category !== 'all' ? ` (${r.hotel_category})` : ''
-      const destLabel = r.destination ? ` — ${r.destination}` : ''
+      const where = r.city || r.destination
+      const destLabel = where ? ` — ${where}` : ''
       return {
         id: r.id,
         name: `${typeLabel}${catLabel}${destLabel}`,
         rateEur: toNum(r.rate_eur),
         rateNonEur: toNum(r.rate_eur),
         category: r.hotel_category,
-        city: r.destination,  // Use destination as city for filtering
+        // The rate's city (migration 473); `destination` is the older field.
+        city: r.city || r.destination,
         details: `${pricingBasisLabel(toPricingBasis(r.pricing_type), r.max_capacity)} | ${r.description || `${typeLabel} | ${r.hotel_category || 'all'}`}`,
         ...basisOf(r),
       }

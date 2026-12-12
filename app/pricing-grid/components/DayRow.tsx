@@ -21,6 +21,7 @@ import { formatDriveTime } from '@/lib/maps/road-times'
 import { docksideCruiseStop } from '@/lib/pricing/cruise-stops'
 import { titleSaysAboard } from '@/lib/pricing/meal-cruise'
 import { isAboard } from '../lib/cruise-day-car'
+import { samePlace, stayChangeFor } from '../lib/stay-changes'
 
 /** The transport a day aboard can take in its port city: the sightseeing kinds. */
 const ON_BOARD_TRANSPORT = new Set(['day_tour', 'half_day', 'long_day_tour', 'sound_light', 'outside_dinner', 'transfer_within_city'])
@@ -270,18 +271,24 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
     }
 
     if (slotId === 'hotel_services') {
-      if (isCruiseDay) return []
+      // Where the stay changes, from the nights (lib/stay-changes): the day
+      // the party leaves a hotel and boards a ship offers both cities. Only a
+      // day in the middle of a cruise has nothing to check into or out of.
+      const change = stayChangeFor(allDays, day, rates)
+      if (isCruiseDay && !change.checkIn && !change.checkOut) return []
+      const places = [city, overnightCity, change.checkOutCity, change.checkInCity].filter((c): c is string => !!c)
+      const selectedIds = new Set(getSlotItems('hotel_services').map(i => i.rateId))
       // A room supplement belongs to one hotel: offered only on a night that
       // hotel is the one picked.
       const nightHotel = getSlotItems('accommodation')[0]?.rateId
       return allOptions.filter(o => {
+        if (selectedIds.has(o.id)) return true
         const hotelId = (o as { hotel_id?: string }).hotel_id
         if (hotelId) return hotelId === nightHotel
         const tierOk = (o as any).category === config.tier || (o as any).category === 'all'
         if (!tierOk) return false
-        const dest = o.city?.toLowerCase().trim()
-        if (!dest || !city) return tierOk
-        return dest === city || dest === overnightCity
+        if (!o.city || places.length === 0) return true
+        return places.some(p => samePlace(p, o.city))
       })
     }
 

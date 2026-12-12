@@ -30,6 +30,7 @@ import { airportGaps, airportLegs, fitAirportLegs, fitTripAirport, joinDayAndAir
 import { checkRequest, cleanRequestItems, openItems, type RequestItem } from '@/lib/requests/checklist'
 import RequestChecklist from './components/RequestChecklist'
 import { applyBlockToGridDay, type GridBlock } from '@/lib/day-blocks/grid-apply'
+import { fillStayServices } from './lib/stay-changes'
 import type { DayMatch } from '@/lib/day-blocks/match'
 import SaveAsBlockDialog from '@/components/day-blocks/SaveAsBlockDialog'
 import { preParseRawItinerary } from '@/lib/ai/parsing-utils'
@@ -865,7 +866,9 @@ function PricingGridContent() {
       }
       // Only the days still there: the operator may have edited meanwhile.
       if (applied.size > 0) {
-        setDays(prev => settle(prev.map(d => applied.get(d.id) ?? d)).days)
+        // A block rebuilds its day: the stay's hotel services again (stay-changes.ts).
+        const sellsHotels = packageConfig(config.packageType).includes.accommodation
+        setDays(prev => fillStayServices(settle(prev.map(d => applied.get(d.id) ?? d)).days, rates, { tier: config.tier, sellsHotels }).days)
         const said = settle(parsed.map(d => applied.get(d.id) ?? d)).notes
         if (said.length) setParseNotes(prev => [...new Set([...prev, ...said])])
       }
@@ -1038,6 +1041,10 @@ function PricingGridContent() {
         const settled = settle(hydrated)
         hydrated = settled.days
         const sellsHotels = packageConfig(config.packageType).includes.accommodation
+        // Check-out and check-in assistance wherever the stay changes, read
+        // from the nights (stay-changes.ts), not left to the AI's reading.
+        const stays = fillStayServices(hydrated, rates, { tier: config.tier, sellsHotels })
+        hydrated = stays.days
         const fitNote = oneDay && sellsHotels && !hydrated[0].slots.some(s => (s.slotId === 'accommodation' || s.slotId === 'cruise') && s.selectedItems.length > 0)
           ? [`This is one day with no hotel, but the package is ${packageConfig(config.packageType).name}. Day Trips fits it better: choose it above.`] : []
         setDays(hydrated)
@@ -1048,6 +1055,7 @@ function PricingGridContent() {
           ...(Array.isArray(data.notes) ? data.notes.map(String) : []),
           ...carNotes,
           ...settled.notes,
+          ...(stays.added.length ? [`Hotel services added where the stay changes: ${stays.added.join('; ')}.`] : []),
           ...fitNote,
           ...(rates ? transportTypeWarnings(hydrated, rates.route) : []),
         ])
