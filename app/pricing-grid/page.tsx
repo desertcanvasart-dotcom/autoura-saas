@@ -4,9 +4,9 @@ import Link from 'next/link'
 import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react'
 import { todayLocal } from '@/lib/today'
 import { useSearchParams, useRouter } from 'next/navigation'
-import type { GridConfig, GridDay, AllRates, SlotValue, GridTotals } from './types'
+import type { GridConfig, GridDay, AllRates, SlotValue, GridTotals, RateOption } from './types'
 import { SLOT_DEFINITIONS } from './types'
-import { calculateGrandTotals, calculateDay, convertAmount } from './lib/calculator'
+import { calculateGrandTotals, calculateDay, convertAmount, buildTransportTierIndex } from './lib/calculator'
 import { getCurrencySymbol } from '@/lib/currency'
 import { buildGuideRateIndex, computeThroughoutGuideExtras } from './lib/throughout-guide'
 import { mapServicesToSlots } from './lib/slot-mapping'
@@ -44,6 +44,7 @@ import { childNotes, gridPartyText, keepChildAmounts, pastedChildrenNote } from 
 import { showToast } from '@/app/contexts/ToastContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useAuth } from '@/app/contexts/AuthContext'
+import { useRole } from '@/hooks/useRole'
 import { draftDecision, gridPath, type ServerTrip } from './lib/device-draft'
 import type { ExchangeRate } from '@/lib/currency'
 import { displayRate } from './lib/display-rate'
@@ -1313,6 +1314,9 @@ function PricingGridContent() {
   // (lib/device-draft): another person's draft is cleared, a newer save made
   // on another computer is opened, an unsaved quote is kept.
   const { user } = useAuth()
+  // Viewers see no costs (docs: Tours & rates), so they get no cost sheet.
+  const { isViewer } = useRole()
+  const canSeeCosts = !isViewer
   const draftChecked = useRef(false)
   // The address as the page was opened: the hand-off effect clears it.
   // From the router, not window.location: arriving from another page, the
@@ -1571,6 +1575,36 @@ function PricingGridContent() {
   const totals: GridTotals = days.length > 0
     ? calculateGrandTotals(days, config, { throughoutGroupExtraEur: throughoutGuide.totalEur })
     : { costPerPerson: 0, totalCost: 0, marginAmount: 0, sellingPricePerPerson: 0, sellingPriceTotal: 0 }
+
+  // The trip's net costs as an Excel file (docs/plans/COST-EXPORT.md): made
+  // in the browser from what is on screen; the code loads only on click.
+  const downloadCosts = async () => {
+    try {
+      const [{ buildCostSheet, costSheetFileName }, { costSheetWorkbook }, { gridSheetCosts }] = await Promise.all([
+        import('./lib/cost-sheet'), import('./lib/cost-sheet-xlsx'), import('./lib/b2b-rate-sheet'),
+      ])
+      const sizes = config.clientType === 'b2b'
+        ? gridSheetCosts(
+            days, config, buildTransportTierIndex((rates?.route ?? []) as RateOption[]),
+            { groupExtraEur: throughoutGuide.totalEur },
+            config.markupByType ? { general: config.marginPercent, byType: config.markupByType } : null,
+          )
+        : null
+      const sheet = buildCostSheet({ days, config, totals, throughoutGroupExtraEur: throughoutGuide.totalEur, quoteNumber: savedQuoteNumber, sizes })
+      const blob = await costSheetWorkbook(sheet)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = costSheetFileName(sheet.tripName)
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (err) {
+      console.error('Cost sheet download failed', err)
+      showToast('error', 'The cost sheet could not be made. Please try again.')
+    }
+  }
 
   // --- Render ---
   if (loading && !rates) {
@@ -1890,6 +1924,7 @@ function PricingGridContent() {
             unpricedGuideBedDays={config.guideMode === 'throughout' ? throughoutGuide.unpricedBedDays : []}
             childNotes={childNotes(config, days)}
             onSave={handleSave}
+            onDownloadCosts={canSeeCosts && days.length > 0 ? downloadCosts : undefined}
             isSaving={isSaving}
             savedItineraryId={config.itineraryId}
             savedItineraryCode={config.itineraryCode}

@@ -97,6 +97,9 @@ export default function B2CPricingPage() {
         <p className="text-gray-600 mt-3">
           The <strong>Currency</strong> setting shows the prices in any of 12 currencies. The itinerary and its quote are saved in the currency your rates are in.
         </p>
+        <p className="text-gray-600 mt-3">
+          <strong>Download costs (Excel)</strong>, beside the save button, gives you the trip as a spreadsheet for your own use: one row for each service with its day, city, type of service, how it is charged, unit cost, quantity and net cost, and the markup it sells at. The selling price, the profit and the totals are formulas, so changing one row&apos;s markup in Excel updates the whole trip. A second sheet adds the trip up by type of service, and a B2B quote gets a third with each group size. The figures are in the currency the Quote Builder is showing. Changes made in the file do not come back into Autoura, and viewers do not get the button.
+        </p>
         <DocScreenshot src="/docs/b2c-pricing/pricing-grid.webp" alt="The Quote Builder: the live price at the top, the days as tabs, and one day open with its services and costs" />
       </section>
 

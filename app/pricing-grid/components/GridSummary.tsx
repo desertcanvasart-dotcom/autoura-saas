@@ -1,6 +1,7 @@
 'use client'
 
-import { Save, ExternalLink, Loader2, AlertTriangle } from 'lucide-react'
+import { Save, ExternalLink, Loader2, AlertTriangle, FileSpreadsheet } from 'lucide-react'
+import { useState } from 'react'
 import type { GridTotals, GridConfig } from '../types'
 import { convertAmount, shownMarkup } from '../lib/calculator'
 import { getCurrencySymbol } from '@/lib/currency'
@@ -16,6 +17,8 @@ interface GridSummaryProps {
   /** What to check about the children (lib/children). */
   childNotes?: string[]
   onSave?: () => void
+  /** Download the trip's net costs as Excel; unset = not offered (viewers). */
+  onDownloadCosts?: () => Promise<void>
   isSaving?: boolean
   savedItineraryId?: string | null
   savedItineraryCode?: string | null
@@ -26,7 +29,7 @@ interface GridSummaryProps {
   savedSellingTotal?: number | null
 }
 
-export default function GridSummary({ totals, config, dayCount, unpricedGuideBedDays = [], childNotes = [], onSave, isSaving, savedItineraryId, savedItineraryCode, savedQuoteId, savedQuoteNumber, saveMessage, savedSellingTotal = null }: GridSummaryProps) {
+export default function GridSummary({ totals, config, dayCount, unpricedGuideBedDays = [], childNotes = [], onSave, onDownloadCosts, isSaving, savedItineraryId, savedItineraryCode, savedQuoteId, savedQuoteNumber, saveMessage, savedSellingTotal = null }: GridSummaryProps) {
   const { currency } = config
   // With child prices: the adult's, each child's, the total.
   const priceRows = gridPriceRows(totals, config)
@@ -35,6 +38,7 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
   const cv = (n: number) => convertAmount(n, config.exchangeRate)
 
   const isB2B = config.clientType === 'b2b'
+  const [downloading, setDownloading] = useState(false)
 
   // Determine the primary view link based on B2B/B2C
   const viewLink = isB2B && savedQuoteId
@@ -124,6 +128,18 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
                 View quote{savedQuoteNumber ? ` ${savedQuoteNumber}` : ''}
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
+            )}
+            {onDownloadCosts && (
+              <button
+                type="button"
+                onClick={async () => { setDownloading(true); try { await onDownloadCosts() } finally { setDownloading(false) } }}
+                disabled={downloading}
+                className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-700 border border-gray-200 hover:bg-gray-50 rounded-lg disabled:opacity-50 transition-colors"
+                title="Every line's net cost and markup, with formulas, for your own use"
+              >
+                {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileSpreadsheet className="w-3.5 h-3.5" />}
+                Download costs (Excel)
+              </button>
             )}
             <button
               onClick={onSave}
