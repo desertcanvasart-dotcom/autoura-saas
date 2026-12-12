@@ -1,6 +1,6 @@
 # Hotel and cruise categories until the deposit is paid
 
-Status: PLAN — waiting for the owner's answers (§5). Nothing built yet.
+Status: APPROVED 2026-12-12 — owner's answers in §6. Building in 3 PRs (§4).
 
 ## 1. The ask
 
@@ -102,3 +102,21 @@ with the same tick box in its download options.
    as is (the team reads before sending), or tell it to use categories too?
 8. **Already-sent quotes.** When this goes live, open quote links without a
    deposit switch to categories at once. OK, or only for quotes sent from now on?
+
+## 6. The owner's answers (2026-12-12)
+
+"Stars from the tier; names on deposit; yes to the rest."
+
+1. Wording: stars from the tier — budget = "3-star", standard = "4-star",
+   deluxe = "5-star", luxury = "5-star luxury". "4-star hotel in Cairo",
+   "5-star Nile cruise".
+2. "Or similar": not built for now — categories only. Can be added later as a
+   second style.
+3. Names appear when the first payment on the booking is recorded (deposit).
+4. ON for the owner's four companies, OFF by default for any other company.
+5. Yes: names in day text are swapped for the category as shown.
+6. Yes: partner quotes and the no-price partner link hide names too.
+7. Yes: Copilot drafts use categories.
+8. Yes: open links without a deposit switch to categories at once.
+
+The migration is applied live only on a separate, fresh OK.
