@@ -67,3 +67,11 @@ export function evaluateDeleteGuard(
 
   return { ok: true }
 }
+
+/**
+ * B2C quote statuses that do not stop their itinerary being deleted: they
+ * cascade with it (and their customer link with them). A live quote (sent,
+ * viewed, accepted) still blocks; the team marks it Expired or Rejected first.
+ * Owner, 12 Dec 2026.
+ */
+export const DELETABLE_QUOTE_STATUSES = ['draft', 'expired', 'rejected'] as const

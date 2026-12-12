@@ -1,7 +1,7 @@
 import { ratesForTenant } from '@/lib/currency'
 import { NextResponse } from 'next/server'
 import { roleAllows } from '@/lib/api-role-gate'
-import { evaluateDeleteGuard } from '@/lib/delete-guard'
+import { evaluateDeleteGuard, DELETABLE_QUOTE_STATUSES } from '@/lib/delete-guard'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { validateAssignee, notifyTripAssignment } from '@/lib/trip-assignee'
 import { buildFrozenFx } from '@/lib/itinerary-fx'
@@ -338,10 +338,13 @@ export async function DELETE(
       supabase.from('invoices').select('id', { count: 'exact', head: true }).eq('itinerary_id', id),
       supabase.from('payments').select('id', { count: 'exact', head: true }).eq('itinerary_id', id),
       supabase.from('commissions').select('id', { count: 'exact', head: true }).eq('itinerary_id', id),
-      // Draft quotes cascade harmlessly; a quote the client has SEEN must not
-      // vanish silently.
+      // Draft quotes cascade harmlessly; a LIVE quote the client has seen
+      // (sent, viewed, accepted) must not vanish silently. A quote the team
+      // has closed as Expired or Rejected may go with its itinerary (owner,
+      // 12 Dec 2026: a wrong quote was sent, a corrected one replaced it, and
+      // the wrong one could never be removed). Its customer link goes too.
       supabase.from('b2c_quotes').select('id', { count: 'exact', head: true })
-        .eq('itinerary_id', id).neq('status', 'draft'),
+        .eq('itinerary_id', id).not('status', 'in', `(${DELETABLE_QUOTE_STATUSES.join(',')})`),
       // Costs too: they were set to null and dropped out of the trip's P&L.
       supabase.from('expenses').select('id', { count: 'exact', head: true }).eq('itinerary_id', id),
       supabase.from('supplier_invoices').select('id', { count: 'exact', head: true }).eq('itinerary_id', id),
@@ -352,7 +355,7 @@ export async function DELETE(
       { label: `${invoices.count} invoice(s)`, count: invoices.count, error: invoices.error },
       { label: `${payments.count} payment(s)`, count: payments.count, error: payments.error },
       { label: `${commissions.count} commission(s)`, count: commissions.count, error: commissions.error },
-      { label: `${quotes.count} sent quote(s)`, count: quotes.count, error: quotes.error },
+      { label: `${quotes.count} live quote(s) — mark the quote Expired or Rejected first`, count: quotes.count, error: quotes.error },
       { label: `${expenses.count} expense(s)`, count: expenses.count, error: expenses.error },
       { label: `${supplierInvoices.count} supplier invoice(s)`, count: supplierInvoices.count, error: supplierInvoices.error },
     ])
