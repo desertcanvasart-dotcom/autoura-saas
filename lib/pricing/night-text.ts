@@ -31,6 +31,8 @@ export interface NightProperty {
   id: string
   name: string
   kind: NightKind
+  /** The rate's tier (budget / standard / deluxe / luxury), when read. */
+  tier?: string | null
 }
 
 export interface NightTextMismatch {
@@ -211,6 +213,30 @@ function mentionsIn(day: DayLike, known: Known[]): Found[] {
     found.push(...kept)
   }
   return found
+}
+
+/** One place a text names a property of the rates. `ids`: every rate row of that name. */
+export interface PropertyMention { start: number; end: number; name: string; kind: NightKind; ids: string[] }
+
+/**
+ * Every hotel or ship of the agency's rates that a text names, in text order;
+ * the longest name wins where two overlap. Used to show a customer the
+ * category in place of the name (lib/customer-page/property-names).
+ */
+export function propertyMentions(text: string, catalog: readonly NightProperty[]): PropertyMention[] {
+  if (!String(text ?? '').trim()) return []
+  const known = knownProperties(catalog)
+  const ids = new Map<string, string[]>()
+  for (const p of catalog) {
+    const words = nightNameWords(p.name, p.kind)
+    if (words.length === 0) continue
+    const key = `${p.kind}:${words.join(' ')}`
+    ids.set(key, [...(ids.get(key) ?? []), p.id])
+  }
+  const found = mentionsIn({ dayNumber: 0, title: null, description: text }, known)
+  return found
+    .map(f => ({ start: f.start, end: f.end, name: f.known.name, kind: f.known.kind, ids: ids.get(f.known.key) ?? [] }))
+    .sort((a, b) => a.start - b.start)
 }
 
 interface Swap extends Found { dayNumber: number; priced: Known }
@@ -423,19 +449,19 @@ interface NameReader {
 /** Every hotel and ship in the tenant's rates: every tier, switched off or on. */
 export async function loadNightProperties(db: NameReader, tenantId: string): Promise<NightProperty[]> {
   const [hotels, ships] = await Promise.all([
-    db.from('accommodation_rates').select('id, property_name, hotel_name').eq('tenant_id', tenantId),
-    db.from('nile_cruises').select('id, ship_name').eq('tenant_id', tenantId),
+    db.from('accommodation_rates').select('id, property_name, hotel_name, tier').eq('tenant_id', tenantId),
+    db.from('nile_cruises').select('id, ship_name, tier').eq('tenant_id', tenantId),
   ])
   if (hotels.error) throw new Error(hotels.error.message)
   if (ships.error) throw new Error(ships.error.message)
   const out: NightProperty[] = []
-  for (const r of (hotels.data ?? []) as Array<{ id: string; property_name?: string | null; hotel_name?: string | null }>) {
+  for (const r of (hotels.data ?? []) as Array<{ id: string; property_name?: string | null; hotel_name?: string | null; tier?: string | null }>) {
     const name = String(r.property_name || r.hotel_name || '').trim()
-    if (name) out.push({ id: String(r.id), name, kind: 'hotel' })
+    if (name) out.push({ id: String(r.id), name, kind: 'hotel', tier: r.tier ?? null })
   }
-  for (const r of (ships.data ?? []) as Array<{ id: string; ship_name?: string | null }>) {
+  for (const r of (ships.data ?? []) as Array<{ id: string; ship_name?: string | null; tier?: string | null }>) {
     const name = String(r.ship_name || '').trim()
-    if (name) out.push({ id: String(r.id), name, kind: 'ship' })
+    if (name) out.push({ id: String(r.id), name, kind: 'ship', tier: r.tier ?? null })
   }
   return out
 }
