@@ -98,6 +98,9 @@ export default function CopilotPage() {
           <li><strong>Bulk import</strong> &mdash; Paste a document (at least 20 characters). <strong>AI-structured</strong> splits it into typed entries (up to 40); <strong>As a single entry</strong> keeps it whole, with the type and title you choose. Long text is split into chunks automatically. The result reads &ldquo;Imported X of Y entries&rdquo;.</li>
           <li><strong>Your copilot tone</strong> &mdash; The same tone choice as on the Copilot page</li>
         </ul>
+        <p className="text-gray-600 mt-3">
+          Knowledge is <em>what</em> Copilot says; your <strong>Writing rules</strong> (<strong>Settings &rsaquo; AI &amp; content</strong>) are <em>how</em> it says it. Rules for <strong>Emails</strong>, <strong>WhatsApp</strong> or <strong>All</strong> are followed in every draft and in <strong>Polish</strong> (<Link href="/docs/content-library" className="text-primary-600 hover:underline">Writing rules</Link>).
+        </p>
         <DocScreenshot src="/docs/copilot/knowledge.webp" alt="Copilot knowledge page with your tone, the FAQ, Policy, Tour and Other filters, and the entries" />
       </section>
 

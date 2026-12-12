@@ -72,7 +72,7 @@ export default function ContentLibraryPage() {
           <strong>Writing Rules</strong> are your house style. <strong>Add Rule</strong> asks for:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Rule Name</strong> and <strong>Description</strong> &mdash; what the AI reads (rules for <strong>All</strong> or <strong>Itineraries</strong> are used by <strong>Write descriptions</strong>; Email and WhatsApp rules are not read yet)</li>
+          <li><strong>Rule Name</strong> and <strong>Description</strong> &mdash; what the AI reads (rules for <strong>Itineraries</strong> are used by <strong>Write descriptions</strong>; rules for <strong>Emails</strong> and <strong>WhatsApp</strong> by the AI that writes your replies; rules for <strong>All</strong> by both)</li>
           <li><strong>Category</strong> &mdash; Tone, Vocabulary, Structure, Formatting, or Brand (also the filter pills at the top)</li>
           <li><strong>Rule Type</strong> &mdash; Must Follow, Preferred, or Avoid</li>
           <li><strong>Priority</strong> from 1 (low) to 10 (high), and <strong>Applies To</strong>: All, Itineraries, Emails, WhatsApp</li>
@@ -82,7 +82,7 @@ export default function ContentLibraryPage() {
           Rules are listed by type and priority. A rule you no longer want is deleted; there is no on/off switch.
         </p>
         <Tip>
-          The AI follows your rules when it writes an itinerary &mdash; your highest-priority ones: up to 5 Must Follow, 3 Preferred and 5 Avoid. It reads each rule&apos;s name and description; the examples and <strong>Applies To</strong> are for your team and are not used by the AI yet.
+          The AI follows your rules when it writes, strongest first: up to 12 Must Follow, 12 Preferred and 12 Avoid. It reads each rule&apos;s name, description and up to two good and two bad examples. <strong>Write descriptions</strong> in the Quote Builder uses the Itineraries and All rules. <strong>Suggest Reply</strong>, the replies written ahead in your Inbox, and <strong>Polish</strong> use the Emails or WhatsApp rules and the All rules; the rules shape the wording only, so a reply still never invents a price, date or availability. Your Copilot company prompt, if you have one, still applies.
         </Tip>
         <ScreenshotPlaceholder caption="Writing Rules with the category pills, rules grouped by Must Follow / Preferred / Avoid, and one rule expanded with its Avoid / Better examples" />
       </section>
