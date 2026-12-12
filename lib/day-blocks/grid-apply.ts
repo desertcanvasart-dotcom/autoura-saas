@@ -162,8 +162,9 @@ function components(b: DayBlock): Partial<GridDay> {
     intercity,
     airportArrival: both || mentions(a, /airport arrival/i) || (a.length === 0 && preset.airportArrival),
     airportDeparture: both || mentions(a, /airport departure/i) || (a.length === 0 && preset.airportDeparture),
-    hotelCheckIn: mentions(a, /check-?in/i) || (a.length === 0 && preset.hotelCheckIn),
-    hotelCheckOut: mentions(a, /check-?out/i) || (a.length === 0 && preset.hotelCheckOut),
+    // Boarding a ship is its check-in, leaving it its check-out.
+    hotelCheckIn: mentions(a, /check-?in|boarding|embark/i) || (a.length === 0 && preset.hotelCheckIn),
+    hotelCheckOut: mentions(a, /check-?out|leaving assist|disembark/i) || (a.length === 0 && preset.hotelCheckOut),
   }
 }
 
@@ -284,6 +285,14 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   }
   const airport = (where: string | null) => airportTransfer(rates, pax, where)
   const comps = components(block)
+  // The day flies in before the block's part of it (Cairo → Aswan, then the
+  // Aswan sights and the ship: ITN-S-2026-7466 day 3), and the block has no
+  // flight of its own: the flight, its airport transfers and the day's own
+  // title stay. The block used to take the day over, and the flight went out
+  // of the title and of the day's marks.
+  const daysFlight = (day.slots.find(s => s.slotId === 'flights')?.selectedItems.length ?? 0) > 0
+  const keepsFlight = daysFlight && !isFlight(block) && comps.intercity !== 'flight'
+  if (keepsFlight) comps.intercity = 'flight'
   if (cover?.transport) {
     // The package's car, out and back: no transfer or day tour of our own.
     set('route', [])
@@ -377,6 +386,11 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     if (car) transport.unshift(...carItems(car.option))
     else if (city && !docksideCruiseStop({ city, accommodation_type: 'cruise' })) toPick.push(leavesShip ? `Sightseeing car in ${city}` : `Car aboard in ${city}`)
   }
+  if (keepsFlight && transport.length) {
+    for (const t of day.slots.find(s => s.slotId === 'route')?.selectedItems ?? []) {
+      if (t.serviceType === 'airport_transfer' && !transport.some(x => x.rateId === t.rateId)) transport.push(t)
+    }
+  }
   if (transport.length) {
     set('route', transport)
     filled.push('transport')
@@ -404,7 +418,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   return {
     day: {
       ...day,
-      title: block.name,
+      title: keepsFlight && day.title ? day.title : block.name,
       city: city ?? '',
       description: block.description ?? day.description,
       ...comps,
