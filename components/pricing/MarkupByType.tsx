@@ -4,14 +4,14 @@
 // Markup by type of service, on screen
 // ============================================
 // MarkupTypeInputs: one box per type; an empty box sells at the general markup
-// (Settings › Pricing defaults).
+// (Settings › Pricing defaults), or for cruises at the hotels' percentage.
 // MarkupControl: a quote's markup. One percentage is typed straight in the box.
 // With types set, the box shows the overall markup and opens the list.
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
-import { MARKUP_MAX, MARKUP_TYPES, MARKUP_TYPE_LABELS, withMarkupType, type MarkupByType } from '@/lib/pricing/markup'
+import { MARKUP_MAX, MARKUP_TYPES, MARKUP_TYPE_LABELS, inheritedMarkup, withMarkupType, type MarkupByType } from '@/lib/pricing/markup'
 
 const clampTo = (max: number, text: string) => Math.min(max, Math.max(0, parseFloat(text) || 0))
 
@@ -38,7 +38,7 @@ export function MarkupTypeInputs({ value, general, onChange, disabled = false }:
               max={MARKUP_MAX}
               disabled={disabled}
               value={value?.[type] ?? ''}
-              placeholder={general === null ? '' : String(general)}
+              placeholder={general === null ? '' : String(inheritedMarkup(type, general, value))}
               onChange={e => onChange(withMarkupType(value, type, e.target.value === '' ? null : clampTo(MARKUP_MAX, e.target.value)))}
               className="w-24 h-9 pl-2 pr-7 text-right text-sm font-medium tabular-nums text-gray-900 placeholder:font-normal placeholder:text-gray-400 border border-gray-300 rounded-lg bg-white disabled:bg-gray-50"
             />

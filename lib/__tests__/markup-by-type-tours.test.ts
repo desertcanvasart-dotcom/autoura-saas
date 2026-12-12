@@ -56,7 +56,7 @@ describe('which markup counts', () => {
 describe('the type of a line', () => {
   it('by its service, and by its Quote Builder row first', () => {
     expect(['hotel', 'cruise', 'transportation', 'entrance', 'activity', 'package', 'flight', 'tips', 'water', null].map(markupTypeOfService))
-      .toEqual(['stay', 'stay', 'transport', 'tickets', 'activities', 'activities', 'flights', 'other', 'other', 'other'])
+      .toEqual(['stay', 'cruise', 'transport', 'tickets', 'activities', 'activities', 'flights', 'other', 'other', 'other'])
     expect(markupTypeOfLine({ service_type: 'other', description: '[pricing-grid:boat_rides] Felucca' })).toBe('activities')
     expect(markupTypeOfLine({ service_type: 'accommodation', description: '[pricing-grid:throughout_guide] bed' })).toBe('guide')
     expect(markupTypeOfLine({ service_type: 'meal', description: 'Lunch' })).toBe('meals')
