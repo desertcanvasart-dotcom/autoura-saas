@@ -230,3 +230,26 @@ export function customerOvernight(lines: readonly PinnedServiceLike[] | null | u
   }
   return null
 }
+
+/** The share page's trip with each hotel and ship written as its category (the night's own line is resolved by customerOvernight). */
+export function hideNamesInClientItinerary<T extends {
+  tripName: string
+  days: Array<{ title: string | null; description: string | null; city: string | null; overnightCity: string | null; hotelName: string | null; attractions: string[] }>
+}>(it: T, rule: PropertyNameRule): T {
+  if (!rule.hide) return it
+  const h = (s: string | null) => hideNamesInText(s, rule)
+  return {
+    ...it,
+    tripName: hideNamesInText(it.tripName, rule),
+    days: it.days.map(d => ({
+      ...d,
+      title: h(d.title),
+      description: h(d.description),
+      city: h(d.city),
+      overnightCity: h(d.overnightCity),
+      // The old column nothing fills: never a name while names are hidden.
+      hotelName: null,
+      attractions: d.attractions.map(a => hideNamesInText(a, rule)),
+    })),
+  }
+}
