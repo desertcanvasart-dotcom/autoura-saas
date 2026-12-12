@@ -1,6 +1,6 @@
 // GET /api/itineraries/[id]/hotel-names — does the customer see this trip's
 // hotel and ship names, or only their category (docs/plans/HOTEL-CATEGORIES.md)?
-//   → { settingOn, showNames, depositPaid, hidden, unknown: [{ dayNumber, names }], rule? }
+//   → { settingOn, showNames, depositPaid, hidden, unknown: [{ dayNumber, names }], pdfMask? }
 // `unknown`: names in the day text the rates do not know, which cannot be
 // swapped for a category; the sender checks them before sending.
 //
@@ -9,7 +9,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
-import { loadPropertyNameStatus, unknownPropertyNames } from '@/lib/customer-page/property-names'
+import { loadPropertyNameStatus, pdfNameMask, unknownPropertyNames } from '@/lib/customer-page/property-names'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,7 +28,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (own.error) return own.error
   const admin = createAdminClient()
   const status = await loadPropertyNameStatus(admin as never, own.auth.tenant_id!, id)
-  const { data: days } = await admin.from('itinerary_days').select('day_number, title, description').eq('itinerary_id', id)
+  const { data: days } = await admin.from('itinerary_days').select('id, day_number, title, description, overnight_city').eq('itinerary_id', id)
+  // ?pdf=1: the words the itinerary PDF prints in place of names (null = names).
+  let pdfMask: ReturnType<typeof pdfNameMask> | undefined
+  if (request.nextUrl.searchParams.get('pdf') === '1') {
+    const dayIds = (days ?? []).map(d => d.id as string)
+    const [{ data: trip }, { data: services }] = await Promise.all([
+      admin.from('itineraries').select('trip_name').eq('id', id).maybeSingle(),
+      dayIds.length
+        ? admin.from('itinerary_services').select('id, service_type, service_name, supplier_name, description, rate_table, rate_id').in('itinerary_day_id', dayIds)
+        : Promise.resolve({ data: [] }),
+    ])
+    pdfMask = pdfNameMask((trip as { trip_name?: string | null } | null)?.trip_name ?? null, (days ?? []) as never, (services ?? []) as never, status.rule)
+  }
   return NextResponse.json({
     success: true,
     data: {
@@ -37,11 +49,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       depositPaid: status.depositPaid,
       hidden: status.rule.hide,
       unknown: unknownPropertyNames(days ?? [], status.rule),
-      // ?rule=1: the rule itself, for the itinerary PDF drawn in the browser.
-      // The team's own catalogue of hotels and tiers; nothing a member cannot see.
-      ...(request.nextUrl.searchParams.get('rule') === '1'
-        ? { rule: { ...status.rule, pricedIds: [...status.rule.pricedIds] } }
-        : {}),
+      ...(pdfMask !== undefined ? { pdfMask } : {}),
     },
   }, { headers: { 'Cache-Control': 'no-store' } })
 }

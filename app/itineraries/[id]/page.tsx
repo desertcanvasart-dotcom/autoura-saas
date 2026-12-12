@@ -36,7 +36,7 @@ import TripCommissions from '@/components/itineraries/TripCommissions'
 import PickupDetailsDialog from '@/components/itineraries/PickupDetailsDialog'
 import { overnightProperty, overnightLabel } from '@/lib/itineraries/overnight-property'
 import HotelNamesToggle from '@/components/quotes/HotelNamesToggle'
-import type { PropertyNameRule } from '@/lib/customer-page/property-names'
+import type { PdfNameMask } from '@/lib/customer-page/property-names'
 import { effectiveItineraryTotal, itineraryClientTotal, resolveItineraryMargin, type PricedService } from '@/lib/itinerary-client-total'
 import { roundToCurrency } from '@/lib/currency-totals'
 import { normalizeItineraryForView, normalizeDaysForView } from '@/lib/itineraries/view-normalize'
@@ -176,17 +176,13 @@ export default function ViewItineraryPage() {
   const [pdfPreviewBlob, setPdfPreviewBlob] = useState<Blob | null>(null)
   const [pdfShowBreakdown, setPdfShowBreakdown] = useState(true)
   // Hotel names or only their category on the PDF the customer gets
-  // (docs/plans/HOTEL-CATEGORIES.md). Read fresh before each PDF.
-  const pdfNameRule = useCallback(async (): Promise<PropertyNameRule> => {
-    try {
-      const r = await fetch(`/api/itineraries/${params.id}/hotel-names?rule=1`)
-      const d = await r.json()
-      if (!d.success || !d.data?.rule) throw new Error(d.error || 'no rule')
-      return { ...d.data.rule, pricedIds: new Set<string>(d.data.rule.pricedIds ?? []) }
-    } catch {
-      // Cannot tell: the night lines still print as categories (a name must not leak).
-      return { hide: true, catalog: [], pricedIds: new Set<string>(), tripTier: null }
-    }
+  // (docs/plans/HOTEL-CATEGORIES.md), worked out on the server. Read fresh
+  // before each PDF; when it cannot be read, no PDF (a name must not leak).
+  const pdfNameMask = useCallback(async (): Promise<PdfNameMask | null> => {
+    const r = await fetch(`/api/itineraries/${params.id}/hotel-names?pdf=1`)
+    const d = await r.json().catch(() => null)
+    if (!d?.success || !('pdfMask' in (d.data ?? {}))) throw new Error('Could not check the hotel names for the PDF. Try again.')
+    return d.data.pdfMask
   }, [params.id])
   const [expenseRefreshTrigger, setExpenseRefreshTrigger] = useState(0)
   // The trip's real money so far (invoices, payments, expenses, commissions,
@@ -681,7 +677,7 @@ export default function ViewItineraryPage() {
       // Open a preview first; the modal exposes Download / Print / Email and a
       // breakdown toggle. The current breakdown choice is preserved.
       const { generateItineraryPDF } = await import('@/lib/pdf-generator')
-      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameRule: await pdfNameRule() }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
+      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameMask: await pdfNameMask() }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
       setPdfPreviewBlob(pdf.output('blob'))
       setShowPdfPreview(true)
     } catch (error) {
@@ -698,7 +694,7 @@ export default function ViewItineraryPage() {
     if (!itinerary || days.length === 0) return
     try {
       const { generateItineraryPDF } = await import('@/lib/pdf-generator')
-      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: show, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameRule: await pdfNameRule() }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
+      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: show, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameMask: await pdfNameMask() }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
       setPdfPreviewBlob(pdf.output('blob'))
     } catch (error) {
       console.error('Error regenerating PDF preview:', error)
@@ -763,7 +759,7 @@ export default function ViewItineraryPage() {
       const { generateItineraryPDF } = await import('@/lib/pdf-generator')
       // The breakdown choice the operator made for Download and Preview —
       // this always sent the breakdown, whatever they had chosen.
-      const pdf = generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameRule: await pdfNameRule() }, {
+      const pdf = generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameMask: await pdfNameMask() }, {
         ...identityFromTenant(tenant),
         logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url),
       })

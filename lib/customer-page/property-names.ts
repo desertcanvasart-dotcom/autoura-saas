@@ -338,3 +338,41 @@ export async function loadPropertyNameStatus(admin: Db, tenantId: string, itiner
   const rule = await loadPropertyNameRule(admin, tenantId, { itineraryId })
   return { settingOn: on, showNames: trip.showNames, depositPaid: paid, rule }
 }
+
+// ── The itinerary PDF ───────────────────────────────────────────────────────
+// Drawn in the browser, so the categories are worked out here (on the
+// server) and only the words travel: the name finder stays out of the
+// browser's bundle.
+
+export interface PdfNameMask {
+  tripName: string | null
+  /** By itinerary_days.id. */
+  days: Record<string, { title: string | null; description: string | null; overnight_city: string | null }>
+  /** By itinerary_services.id: a night's line as its category in both names. */
+  services: Record<string, { service_name: string | null; supplier_name: string | null }>
+}
+
+type PdfServiceRow = PinnedServiceLike & { id: string }
+
+/** What the itinerary PDF prints in place of names; null when names are shown. */
+export function pdfNameMask(
+  tripName: string | null,
+  days: ReadonlyArray<{ id: string; title: string | null; description: string | null; overnight_city: string | null }>,
+  services: readonly PdfServiceRow[],
+  rule: PropertyNameRule,
+): PdfNameMask | null {
+  if (!rule.hide) return null
+  const h = (s: string | null) => hideNamesInText(s, rule)
+  const mask: PdfNameMask = { tripName: h(tripName), days: {}, services: {} }
+  for (const d of days) mask.days[d.id] = { title: h(d.title), description: h(d.description), overnight_city: h(d.overnight_city) }
+  for (const s of services) {
+    if (propertyFromService(s)) {
+      // Both names: the overview reads the supplier name first, the breakdown the service name.
+      const category = customerOvernight([s], rule)?.name ?? 'Hotel'
+      mask.services[s.id] = { service_name: category, supplier_name: category }
+    } else {
+      mask.services[s.id] = { service_name: h(s.service_name ?? null), supplier_name: h(s.supplier_name ?? null) }
+    }
+  }
+  return mask
+}

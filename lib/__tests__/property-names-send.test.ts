@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { possiblePropertyNames, unknownPropertyNames, copilotCategoriesLine, COPILOT_CATEGORIES_LINE, SHOW_NAMES, type PropertyNameRule } from '@/lib/customer-page/property-names'
-import { hideNamesForPdf } from '@/lib/pdf-generator'
+import { possiblePropertyNames, unknownPropertyNames, copilotCategoriesLine, pdfNameMask, COPILOT_CATEGORIES_LINE, SHOW_NAMES, type PropertyNameRule } from '@/lib/customer-page/property-names'
+import { applyPdfNameMask } from '@/lib/pdf-generator'
 import type { NightProperty } from '@/lib/pricing/night-text'
 
 // docs/plans/HOTEL-CATEGORIES.md, part C. Made-up names (demo data only).
@@ -32,23 +32,28 @@ describe('names the rates do not know', () => {
 
 describe('itinerary PDF', () => {
   const itinerary = { trip_name: 'Three nights at Garden Lotus Palace' } as never
-  const days = [{
-    id: 'd1', day_number: 1, date: '2027-01-10', city: 'Cairo', overnight_city: 'Cairo',
-    title: 'Garden Lotus Palace', description: 'Check in at the Garden Lotus Palace Hotel.',
-    services: [
-      { service_type: 'accommodation', service_name: 'Garden Lotus Palace Hotel Cairo (standard | BB)', description: '[pricing-grid:accommodation] x', rate_table: 'accommodation_rates', rate_id: 'h-1', quantity: 1 },
-      { service_type: 'hotel', supplier_name: 'Garden Lotus Palace Hotel', service_name: 'Garden Lotus Palace Hotel (2 persons)', quantity: 1 },
-      { service_type: 'entrance', service_name: 'Karnak Temple', quantity: 2 },
-    ],
-  }] as never
+  const services = [
+    { id: 'sv1', service_type: 'accommodation', service_name: 'Garden Lotus Palace Hotel Cairo (standard | BB)', description: '[pricing-grid:accommodation] x', rate_table: 'accommodation_rates', rate_id: 'h-1', quantity: 1 },
+    { id: 'sv2', service_type: 'hotel', supplier_name: 'Garden Lotus Palace Hotel', service_name: 'Garden Lotus Palace Hotel (2 persons)', quantity: 1 },
+    { id: 'sv3', service_type: 'entrance', service_name: 'Karnak Temple', quantity: 2 },
+  ]
+  const day = { id: 'd1', day_number: 1, date: '2027-01-10', city: 'Cairo', overnight_city: 'Cairo', title: 'Garden Lotus Palace', description: 'Check in at the Garden Lotus Palace Hotel.' }
+  const days = [{ ...day, services }] as never
+  const mask = pdfNameMask('Three nights at Garden Lotus Palace', [day], services as never, HIDE)
+
   it('nothing it draws from names a property', () => {
-    const out = hideNamesForPdf(itinerary, days, HIDE)
+    const out = applyPdfNameMask(itinerary, days, mask)
     expect(JSON.stringify(out)).not.toMatch(LEAK)
     expect(JSON.stringify(out)).toMatch(/Karnak Temple/)
+    expect(JSON.stringify(out)).toMatch(/4-star hotel/)
   })
-  it('unchanged when names are shown', () => {
-    expect(hideNamesForPdf(itinerary, days, SHOW_NAMES).days).toBe(days)
-    expect(hideNamesForPdf(itinerary, days, null).days).toBe(days)
+  it('a night line added since the mask was read prints as "Hotel"', () => {
+    const added = [{ ...day, services: [...services, { id: 'sv9', service_type: 'hotel', supplier_name: 'Garden Lotus Palace Hotel', service_name: 'x (2 persons)', quantity: 1 }] }] as never
+    expect(JSON.stringify(applyPdfNameMask(itinerary, added, mask))).not.toMatch(LEAK)
+  })
+  it('no mask when names are shown, and the PDF is unchanged', () => {
+    expect(pdfNameMask('x', [day], services as never, SHOW_NAMES)).toBeNull()
+    expect(applyPdfNameMask(itinerary, days, null).days).toBe(days)
   })
 })
 
