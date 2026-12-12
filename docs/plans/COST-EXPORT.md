@@ -19,7 +19,7 @@ A **Download costs (Excel)** button in the Quote Builder, beside the price summa
 | Day | 2 |
 | Date | 15 Mar 2027 |
 | City | Cairo |
-| Type of service | Hotels and cruises / Cars and trains / Guides / Entrance tickets / Activities and boat rides / Meals / Flights / Everything else (the same eight types as the markup settings) |
+| Type of service | Hotels / Nile cruises / Cars and trains / Guides / Entrance tickets / Activities and boat rides / Meals / Flights / Everything else (the same types as the markup settings; cruises split from hotels 2026-12-12) |
 | Item | Marriott Mena House, deluxe double |
 | Charged | per person / per group / per unit (4 seats) |
 | Unit cost | 120.00 |

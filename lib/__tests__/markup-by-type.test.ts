@@ -66,7 +66,7 @@ describe('the rules', () => {
     expect(Object.fromEntries(SLOT_DEFINITIONS.map(d => [d.slotId, markupTypeOfSlot(d.slotId)]))).toEqual({
       route: 'transport', guide: 'guide', airport_services: 'other', hotel_services: 'other', tipping: 'other',
       boat_rides: 'activities', other_group: 'other', accommodation: 'stay', entrance_fees: 'tickets',
-      flights: 'flights', experiences: 'activities', meals: 'meals', water: 'other', cruise: 'stay', other_pp: 'other',
+      flights: 'flights', experiences: 'activities', meals: 'meals', water: 'other', cruise: 'cruise', other_pp: 'other',
     })
     expect(markupTypeOfSlot('constructor')).toBe('other')
   })

@@ -11,14 +11,19 @@
 // changes an old trip. itineraries.margin_percent stays the overall markup on
 // cost, for reports and the minimum-margin warning.
 //
+// Cruises were part of 'stay' until 2026-12-12. A company or a saved trip with
+// a hotel percentage and none for cruises still sells cruises at the hotel
+// percentage, so splitting them moved no price.
+//
 // Pure: the Quote Builder, its save and the tests share it.
 
-export const MARKUP_TYPES = ['stay', 'transport', 'guide', 'tickets', 'activities', 'meals', 'flights', 'other'] as const
+export const MARKUP_TYPES = ['stay', 'cruise', 'transport', 'guide', 'tickets', 'activities', 'meals', 'flights', 'other'] as const
 export type MarkupType = (typeof MARKUP_TYPES)[number]
 
 /** The types in the operator's words (Settings, the Quote Builder, the tour calculator). */
 export const MARKUP_TYPE_LABELS: Record<MarkupType, string> = {
-  stay: 'Hotels and cruises',
+  stay: 'Hotels',
+  cruise: 'Nile cruises',
   transport: 'Cars and trains',
   guide: 'Guides',
   tickets: 'Entrance tickets',
@@ -43,7 +48,7 @@ export const MARKUP_MAX = 200
 /** The type of each Quote Builder slot; anything not named is 'other'. */
 const SLOT_TYPE: Record<string, MarkupType> = {
   accommodation: 'stay',
-  cruise: 'stay',
+  cruise: 'cruise',
   route: 'transport',
   sleeping_trains: 'transport',
   guide: 'guide',
@@ -65,7 +70,7 @@ export function markupTypeOfSlot(slotId: string): MarkupType {
  * saved trips use. A guide's own bed or seat is the caller's to name 'guide'.
  */
 const SERVICE_TYPE: Record<string, MarkupType> = {
-  accommodation: 'stay', hotel: 'stay', cruise: 'stay',
+  accommodation: 'stay', hotel: 'stay', cruise: 'cruise',
   transportation: 'transport', transport: 'transport', transfer: 'transport', train: 'transport', sleeping_train: 'transport',
   guide: 'guide',
   entrance: 'tickets', entrance_fee: 'tickets',
@@ -138,9 +143,18 @@ export function readMarkupRules(raw: unknown): MarkupRules | null {
   return general !== null && byType ? { general, byType } : null
 }
 
+/**
+ * What a type with no percentage of its own sells at: cruises at the hotels'
+ * percentage when there is one (they were one type until 2026-12-12), every
+ * other type at the general markup.
+ */
+export function inheritedMarkup(type: MarkupType, general: number, byType: MarkupByType | null | undefined): number {
+  return type === 'cruise' ? byType?.stay ?? general : general
+}
+
 /** The markup one type sells at. */
 export function markupFor(type: MarkupType, general: number, byType: MarkupByType | null | undefined): number {
-  return byType?.[type] ?? general
+  return byType?.[type] ?? inheritedMarkup(type, general, byType)
 }
 
 /**
@@ -156,8 +170,8 @@ export function markupAdjustment(
   if (!byType) return 0
   let adjustment = 0
   for (const type of MARKUP_TYPES) {
-    const own = byType[type]
-    if (own === undefined) continue
+    const own = markupFor(type, general, byType)
+    if (own === general) continue
     adjustment += ((costByType[type] ?? 0) * (own - general)) / 100
   }
   return adjustment
