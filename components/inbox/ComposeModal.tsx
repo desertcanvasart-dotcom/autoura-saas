@@ -4,10 +4,11 @@ import { useState, useEffect, useRef } from 'react'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
 import dynamic from 'next/dynamic'
 import { replacePlaceholders, getPlaceholders, templateBodyHtml, unfilledPlaceholders } from '@/lib/template-placeholders'
+import { templateMatches } from '@/lib/template-search'
 import {
   X, AlertCircle, File, Minus, Image, FileText, FileImage, FileArchive, Signature,
   Users, Building2, Loader2, Paperclip, Send, Clock, ChevronDown, User, Hotel, ClipboardList,
-  Maximize2, Minimize2, CornerUpLeft, Forward as ForwardIcon,
+  Maximize2, Minimize2, CornerUpLeft, Forward as ForwardIcon, Search,
 } from 'lucide-react'
 import { sanitizeEmailHtml } from '@/lib/sanitize-html'
 import {
@@ -169,6 +170,7 @@ export default function ComposeModal({
   const [templates, setTemplates] = useState<EmailTemplate[]>([])
   const [showSignatureDropdown, setShowSignatureDropdown] = useState(false)
   const [showTemplateDropdown, setShowTemplateDropdown] = useState(false)
+  const [templateSearch, setTemplateSearch] = useState('')
   const signatureDropdownRef = useRef<HTMLDivElement>(null)
   const templateDropdownRef = useRef<HTMLDivElement>(null)
   // The old layer was z-0 — UNDER most of the modal — so it half-worked at
@@ -838,21 +840,47 @@ export default function ComposeModal({
 {templates.length > 0 && (
   <div className="relative" ref={templateDropdownRef}>
     <button 
-      onClick={() => setShowTemplateDropdown(!showTemplateDropdown)} 
+      onClick={() => { setTemplateSearch(''); setShowTemplateDropdown(!showTemplateDropdown) }} 
       className="flex items-center gap-1 px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 rounded transition-colors"
     >
       <FileText className="w-3.5 h-3.5" />
       Templates
     </button>
     {showTemplateDropdown && (
-      <div className="absolute right-0 top-full mt-1 w-72 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-10 max-h-96 overflow-y-auto">
+      <div className="absolute right-0 top-full mt-1 w-80 bg-white rounded-lg shadow-lg border border-gray-200 pb-1 z-10 max-h-96 overflow-y-auto">
+        {/* Search by name, subject or wording (many companies have dozens, in several languages). */}
+        <div className="sticky top-0 z-20 bg-white p-2 border-b border-gray-100">
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+            <input
+              type="search"
+              autoFocus
+              value={templateSearch}
+              onChange={e => setTemplateSearch(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Escape') { e.preventDefault(); setShowTemplateDropdown(false) }
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  const hits = templates.filter(t => t.channel !== 'whatsapp' && ['customer', 'partner', 'internal'].includes(t.category) && templateMatches(t, templateSearch))
+                  if (hits.length === 1) applyTemplate(hits[0])
+                }
+              }}
+              placeholder="Search templates…"
+              aria-label="Search templates"
+              className="w-full h-8 pl-7 pr-2 text-xs border border-gray-200 rounded-md focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none"
+            />
+          </div>
+        </div>
+        {templateSearch.trim() && !templates.some(t => ['customer', 'partner', 'internal'].includes(t.category) && templateMatches(t, templateSearch)) && (
+          <p className="px-3 py-3 text-xs text-gray-500">No template matches &ldquo;{templateSearch.trim()}&rdquo;.</p>
+        )}
         {['customer', 'partner', 'internal'].map(category => {
-          const categoryTemplates = templates.filter(t => t.category === category)
+          const categoryTemplates = templates.filter(t => t.category === category && templateMatches(t, templateSearch))
           if (categoryTemplates.length === 0) return null
 
           return (
             <div key={category}>
-              <div className="px-3 py-1.5 bg-gray-50 border-b border-gray-100 sticky top-0">
+              <div className="px-3 py-1.5 bg-gray-50 border-b border-gray-100">
                 <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider inline-flex items-center gap-1.5">
                   {category === 'customer' && <><User className="w-3.5 h-3.5" />Customer Templates</>}
                   {category === 'partner' && <><Hotel className="w-3.5 h-3.5" />Partner Templates</>}

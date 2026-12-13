@@ -160,7 +160,7 @@ export default function MessageTemplatesPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Templates in the Inbox</h2>
         <p className="text-gray-600">
-          When you compose or reply on the Inbox&apos;s <strong>Email</strong> tab, the <strong>Templates</strong> menu lists your Customer, B2B Partner and Internal templates. Pick one, fill its placeholders from the client, partner or itinerary, and click <strong>Apply Template</strong>. WhatsApp-only templates are greyed out there.
+          When you compose or reply on the Inbox&apos;s <strong>Email</strong> tab, the <strong>Templates</strong> menu lists your Customer, B2B Partner and Internal templates. Type in its search box to find one by name, subject or wording (in any language), pick it, fill its placeholders from the client, partner or itinerary, and click <strong>Apply Template</strong>. WhatsApp-only templates are greyed out there. Put <code>{'{{payment_link}}'}</code> where a payment link goes: the dialog asks for it, and a web address you paste becomes a link the client can click.
         </p>
       </section>
 
