@@ -30,7 +30,8 @@ import {
   Receipt,
   ArrowRight,
   Link as LinkIcon,
-  MessageCircle
+  MessageCircle,
+  Tag
 } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
@@ -900,7 +901,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                       <td colSpan={3} className="px-5 py-3 text-sm text-gray-500 text-right">
                         Discount
                         {!isViewer && canDiscount(invoice) && (
-                          <button type="button" onClick={openDiscount} className="ml-2 text-xs text-primary-600 hover:underline">Change</button>
+                          <button type="button" onClick={openDiscount} className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium text-primary-700 bg-white border border-primary-300 rounded-md hover:bg-primary-50">Change</button>
                         )}
                       </td>
                       <td className="px-5 py-3 text-sm text-green-600 text-right">
@@ -911,7 +912,14 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                   {Number(invoice.discount_amount) <= 0 && !discountOpen && !isViewer && canDiscount(invoice) && (
                     <tr>
                       <td colSpan={4} className="px-5 py-2 text-right">
-                        <button type="button" onClick={openDiscount} className="text-sm text-primary-600 hover:underline">+ Add discount</button>
+                        <button
+                          type="button"
+                          onClick={openDiscount}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-700 bg-white border border-primary-300 rounded-lg shadow-sm hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        >
+                          <Tag className="w-4 h-4" />
+                          Add discount
+                        </button>
                       </td>
                     </tr>
                   )}
