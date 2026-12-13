@@ -9694,6 +9694,93 @@ export interface Database {
         }
         Relationships: []
       }
+      rate_requests: {
+        Row: {
+          id: string
+          tenant_id: string
+          task_id: string | null
+          itinerary_id: string | null
+          row_key: string
+          kind: string
+          rate_table: string | null
+          rate_id: string | null
+          is_alternative: boolean
+          supplier_id: string | null
+          supplier_name: string
+          recipient_email: string
+          reference: string
+          details: Json
+          subject: string
+          body: string
+          status: string
+          sent_at: string
+          reply_due_at: string
+          reminded_at: string | null
+          no_reply_notified_at: string | null
+          answered_at: string | null
+          replies: Json
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          task_id?: string | null
+          itinerary_id?: string | null
+          row_key: string
+          kind: string
+          rate_table?: string | null
+          rate_id?: string | null
+          is_alternative?: boolean
+          supplier_id?: string | null
+          supplier_name: string
+          recipient_email: string
+          reference: string
+          details?: Json
+          subject: string
+          body: string
+          status?: string
+          sent_at?: string
+          reply_due_at: string
+          reminded_at?: string | null
+          no_reply_notified_at?: string | null
+          answered_at?: string | null
+          replies?: Json
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          task_id?: string | null
+          itinerary_id?: string | null
+          row_key?: string
+          kind?: string
+          rate_table?: string | null
+          rate_id?: string | null
+          is_alternative?: boolean
+          supplier_id?: string | null
+          supplier_name?: string
+          recipient_email?: string
+          reference?: string
+          details?: Json
+          subject?: string
+          body?: string
+          status?: string
+          sent_at?: string
+          reply_due_at?: string
+          reminded_at?: string | null
+          no_reply_notified_at?: string | null
+          answered_at?: string | null
+          replies?: Json
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       restaurant_contacts: {
         Row: {
           id: string
