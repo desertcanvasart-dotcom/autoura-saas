@@ -1,6 +1,6 @@
 # Rate requests from an itinerary, by a person or the AI agent
 
-Status (2026-12-13): **plan only, nothing built.** All 10 decisions in §4 settled by the owner on 2026-12-13, as recommended.
+Status (2026-12-13): all 10 decisions in §4 settled by the owner on 2026-12-13, as recommended. **Stage A built in #1050** (migration 526, not applied live yet); stages B and C not started.
 
 ## 1. In short
 
