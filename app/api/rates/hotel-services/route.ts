@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
 
     const { data, error } = await supabase
       .from('hotel_staff_rates')
-      .insert([{ ...body, ...basis.fields, tenant_id }])
+      .insert([{ ...body, supplier_id: body.supplier_id || null, ...basis.fields, tenant_id }])
       .select()
       .single()
 
