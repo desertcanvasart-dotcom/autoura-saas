@@ -1,6 +1,6 @@
 # Rate requests from an itinerary, by a person or the AI agent
 
-Status (2026-12-13): **plan only, nothing built.** Decisions in §4 wait for the owner.
+Status (2026-12-13): **plan only, nothing built.** All 10 decisions in §4 settled by the owner on 2026-12-13, as recommended.
 
 ## 1. In short
 
@@ -78,9 +78,9 @@ Gmail is connected, so replies can be read.
 - Changing a quote's price.
 - Answering a counter-offer, a question or a negotiation.
 
-## 4. Decisions for you
+## 4. Decisions (settled 2026-12-13, all as recommended)
 
-| # | Question | Recommendation |
+| # | Question | Decided |
 |---|---|---|
 | 1 | Who can send rate requests? | **Both a person (Ask for rates button) and the agent (through Approvals).** The button is useful on its own and is the safest way to try the emails first |
 | 2 | Which suppliers in the first stage? | **Hotels and Nile cruises.** Transport, guides and others later, since their prices change less often |
