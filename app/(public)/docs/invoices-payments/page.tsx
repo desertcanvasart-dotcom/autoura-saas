@@ -95,7 +95,7 @@ export default function InvoicesPaymentsPage() {
           </li>
           <li>
             <strong>On the Invoices page</strong> (All tab) &mdash; <strong>New Invoice</strong>: pick the client, link a trip if you like,
-            add the lines, tax and discount. The currency starts as your agency&rsquo;s. A total of 0 or less is refused.
+            add the lines, tax and discount (an amount, or a percentage of the subtotal that follows the lines as you edit them). The currency starts as your agency&rsquo;s. A total of 0 or less is refused.
           </li>
         </ul>
         <p className="text-gray-600 mt-3">A new invoice is a <strong>Draft</strong> until it is sent.</p>
