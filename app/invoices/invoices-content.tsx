@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { shiftDateISO, todayLocal } from '@/lib/today'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { resolveDepositRule } from '@/lib/bookings/deposit-rule'
@@ -8,6 +8,7 @@ import { fetchItineraryClientTotal } from '@/lib/invoices/fetch-itinerary-client
 import { sumByCurrency, formatTotals, currencySymbol, formatMoney } from '@/lib/currency-totals'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { invoiceMoney } from '@/lib/invoices/invoice-money'
+import { discountAmount } from '@/lib/invoices/discount'
 import { 
   Plus, 
   Eye,
@@ -128,16 +129,22 @@ const initialFormData: FormData = {
  * them (lib/invoices/invoice-money). Picking a trip, switching the type or
  * changing the deposit percentage reset the line but kept the old tax.
  */
-function amountsFor(prev: FormData, invoiceType: string, amount: number) {
+function amountsFor(prev: FormData, invoiceType: string, amount: number, discountPercent: number | null = null) {
+  const discount = percentDiscount(amount, discountPercent, prev.currency) ?? prev.discount_amount
   const m = invoiceMoney({
     invoiceType,
     total: amount,
     lineItems: [{ amount }],
     taxRate: prev.tax_rate,
-    discountAmount: prev.discount_amount,
+    discountAmount: discount,
     currency: prev.currency,
   })
-  return { subtotal: m.subtotal, tax_amount: m.tax_amount, total_amount: m.total_amount }
+  return { subtotal: m.subtotal, tax_amount: m.tax_amount, discount_amount: discount, total_amount: m.total_amount }
+}
+
+/** A discount typed as a percentage, as the amount it is of this subtotal (before tax); null when it was typed as an amount. */
+function percentDiscount(subtotal: number, discountPercent: number | null, currency: string): number | null {
+  return discountPercent === null ? null : discountAmount(discountPercent, 'percent', { subtotal, currency })
 }
 
 /**
@@ -145,16 +152,19 @@ function amountsFor(prev: FormData, invoiceType: string, amount: number) {
  * again, so a deposit or final invoice shows no tax or discount (the server
  * drops them: it showed "Total 342" for a 300 deposit).
  */
-function totalsOf(f: FormData) {
+function totalsOf(f: FormData, discountPercent: number | null = null) {
+  const linesSum = f.line_items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+  // A percentage follows the lines: the amount is worked out again on every edit.
+  const discount = percentDiscount(linesSum, discountPercent, f.currency) ?? f.discount_amount
   const m = invoiceMoney({
     invoiceType: f.invoice_type,
-    total: f.line_items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+    total: linesSum,
     lineItems: f.line_items,
     taxRate: f.tax_rate,
-    discountAmount: f.discount_amount,
+    discountAmount: discount,
     currency: f.currency,
   })
-  return { ...f, subtotal: m.subtotal, tax_amount: m.tax_amount, total_amount: m.total_amount }
+  return { ...f, discount_amount: discount, subtotal: m.subtotal, tax_amount: m.tax_amount, total_amount: m.total_amount }
 }
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
@@ -190,6 +200,14 @@ export default function InvoicesContent() {
   const [typeFilter, setTypeFilter] = useState('')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [formData, setFormData] = useState<FormData>(initialFormData)
+  // The discount as typed: an amount (null) or a percentage of the subtotal.
+  // Only the amount is sent; the percentage keeps it in step with the lines.
+  const [discountPercent, setDiscountPercent] = useState<number | null>(null)
+  const discountPercentRef = useRef<number | null>(null)
+  const setPercent = (p: number | null) => {
+    discountPercentRef.current = p
+    setDiscountPercent(p)
+  }
   const [saving, setSaving] = useState(false)
 
   const fetchInvoices = useCallback(async () => {
@@ -335,7 +353,7 @@ export default function InvoicesContent() {
           unit_price: calculatedAmount,
           amount: calculatedAmount
         }],
-        ...amountsFor({ ...prev, currency: itinerary.currency || prev.currency }, invoiceType, calculatedAmount),
+        ...amountsFor({ ...prev, currency: itinerary.currency || prev.currency }, invoiceType, calculatedAmount, discountPercentRef.current),
       }))
     } else {
       setFormData(prev => ({
@@ -383,7 +401,7 @@ export default function InvoicesContent() {
         unit_price: calculatedAmount,
         amount: calculatedAmount
       }],
-      ...amountsFor(prev, type, calculatedAmount),
+      ...amountsFor(prev, type, calculatedAmount, discountPercentRef.current),
     }))
   }
 
@@ -417,7 +435,7 @@ export default function InvoicesContent() {
         unit_price: calculatedAmount,
         amount: calculatedAmount
       }],
-      ...amountsFor(prev, invoiceType, calculatedAmount),
+      ...amountsFor(prev, invoiceType, calculatedAmount, discountPercentRef.current),
     }))
   }
 
@@ -430,7 +448,7 @@ export default function InvoicesContent() {
         newItems[index].amount = newItems[index].quantity * newItems[index].unit_price
       }
       
-      return totalsOf({ ...prev, line_items: newItems })
+      return totalsOf({ ...prev, line_items: newItems }, discountPercentRef.current)
     })
   }
 
@@ -445,21 +463,34 @@ export default function InvoicesContent() {
     if (formData.line_items.length <= 1) return
     setFormData(prev => {
       const newItems = prev.line_items.filter((_, i) => i !== index)
-      return totalsOf({ ...prev, line_items: newItems })
+      return totalsOf({ ...prev, line_items: newItems }, discountPercentRef.current)
     })
   }
 
   const updateTaxRate = (rate: number) => {
-    setFormData(prev => totalsOf({ ...prev, tax_rate: rate }))
+    setFormData(prev => totalsOf({ ...prev, tax_rate: rate }, discountPercentRef.current))
   }
 
-  const updateDiscount = (discount: number) => {
-    setFormData(prev => totalsOf({ ...prev, discount_amount: discount }))
+  const updateDiscount = (value: number) => {
+    const v = Number.isFinite(value) ? Math.max(0, value) : 0
+    if (discountPercentRef.current !== null) {
+      setPercent(v)
+      setFormData(prev => totalsOf(prev, v))
+    } else {
+      setFormData(prev => totalsOf({ ...prev, discount_amount: v }))
+    }
+  }
+
+  const switchDiscountUnit = (unit: 'amount' | 'percent') => {
+    // A switch starts the box again: 10 as an amount is not 10%.
+    setPercent(unit === 'percent' ? 0 : null)
+    setFormData(prev => totalsOf({ ...prev, discount_amount: 0 }, unit === 'percent' ? 0 : null))
   }
 
   const openAddModal = () => {
     // The agency's currency to start with (it was EUR for every agency).
     setFormData({ ...initialFormData, deposit_percent: tenantDepositPercent, currency: tenant?.default_currency || 'EUR' })
+    setPercent(null)
     setIsModalOpen(true)
   }
 
@@ -1079,17 +1110,36 @@ export default function InvoicesContent() {
                     <span className="text-gray-600">Tax Amount</span>
                     <span className="text-gray-900">{formatMoney(formData.tax_amount, formData.currency)}</span>
                   </div>
-                  <div className="flex items-center justify-between text-sm">
+                  <div className="flex items-center justify-between gap-2 text-sm">
                     <span className="text-gray-600">Discount</span>
-                    <input
-                      type="number"
-                      value={formData.discount_amount}
-                      onChange={(e) => updateDiscount(parseFloat(e.target.value) || 0)}
-                      step="0.01"
-                      min="0"
-                      className="w-24 px-3 py-2 text-sm text-right border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
-                    />
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        aria-label="Discount"
+                        value={discountPercent ?? formData.discount_amount}
+                        onChange={(e) => updateDiscount(parseFloat(e.target.value) || 0)}
+                        step={discountPercent !== null ? '0.1' : '0.01'}
+                        min="0"
+                        max={discountPercent !== null ? 100 : undefined}
+                        className="w-20 px-2 py-2 text-sm text-right border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
+                      />
+                      <select
+                        aria-label="Discount as"
+                        value={discountPercent !== null ? 'percent' : 'amount'}
+                        onChange={(e) => switchDiscountUnit(e.target.value as 'amount' | 'percent')}
+                        className="px-1 py-2 text-sm border border-gray-300 rounded-lg bg-white"
+                      >
+                        <option value="amount">{currencySymbol(formData.currency) || formData.currency}</option>
+                        <option value="percent">%</option>
+                      </select>
+                    </div>
                   </div>
+                  {discountPercent !== null && formData.discount_amount > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">Discount amount</span>
+                      <span className="text-green-600">−{formatMoney(formData.discount_amount, formData.currency)}</span>
+                    </div>
+                  )}
                   </>)}
                   <div className="flex justify-between pt-3 border-t border-gray-200">
                     <span className="font-semibold text-gray-900">Total</span>
