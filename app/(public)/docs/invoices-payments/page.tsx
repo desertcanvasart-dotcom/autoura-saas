@@ -146,7 +146,7 @@ export default function InvoicesPaymentsPage() {
           <strong>Reminder History</strong> (see <Link href="/docs/followups-reminders" className="text-primary-600 underline hover:text-primary-700">Follow-ups &amp; Reminders</Link>).
         </p>
         <p className="text-gray-600 mb-3">
-          <strong>Discount</strong> &mdash; on a standard invoice, under the subtotal, <strong>+ Add discount</strong> (or{' '}
+          <strong>Discount</strong> &mdash; on a standard invoice, under the subtotal, <strong>Add discount</strong> button (or{' '}
           <strong>Change</strong> beside one already there) takes an amount, or a percentage of the subtotal, and shows the new
           total before you click <strong>Save</strong>. This works on an invoice made from a trip too. The total can&apos;t go to
           zero or below what has already been paid. Deposit and final invoices are a share of the trip and have no discount of
