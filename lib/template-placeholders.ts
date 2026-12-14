@@ -62,8 +62,24 @@ export function replacePlaceholders(
   return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, key) => {
     const value = data[key]
     if (value === undefined) return match
-    return options.escape ? escapeHtml(value) : value
+    if (!options.escape) return value
+    // In an HTML body a web address is a link the client can click (a
+    // payment link, a trip page). Only http(s): anything else stays text.
+    const url = safeUrl(value)
+    return url ? `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>` : escapeHtml(value)
   })
+}
+
+/** The value as a web address when it is exactly one http(s) address, else null. */
+export function safeUrl(value: string): string | null {
+  const v = value.trim()
+  if (!/^https?:\/\/[^\s"'<>`]+$/i.test(v)) return null
+  try {
+    const u = new URL(v)
+    return u.protocol === 'http:' || u.protocol === 'https:' ? v : null
+  } catch {
+    return null
+  }
 }
 
 /** Today plus the agency's deposit days (the bookings' default when unset). */
@@ -237,6 +253,7 @@ export const PLACEHOLDER_REFERENCE = [
   { key: 'deposit', label: 'Deposit Amount', example: '€1,050' },
   { key: 'balance', label: 'Balance Due', example: '€2,450' },
   { key: 'deposit_due_date', label: 'Deposit Due Date', example: 'December 1, 2024' },
+  { key: 'payment_link', label: 'Payment Link', example: 'https://pay.example.com/abc123' },
   { key: 'final_payment_due', label: 'Balance Due Date', example: 'January 1, 2025' },
   { key: 'company_name', label: 'Company Name', example: 'Your Company' },
   { key: 'agent_name', label: 'Agent Name', example: 'Islam' },

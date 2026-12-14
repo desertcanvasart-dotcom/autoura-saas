@@ -45,6 +45,7 @@ import { childNotes, gridPartyText, keepChildAmounts, pastedChildrenNote } from 
 import { showToast } from '@/app/contexts/ToastContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useAuth } from '@/app/contexts/AuthContext'
+import { draftKeys, settleLegacyDraft, belongsViaApi, type DraftKeys } from './lib/draft-storage'
 import { useRole } from '@/hooks/useRole'
 import { draftDecision, gridPath, type ServerTrip } from './lib/device-draft'
 import type { ExchangeRate } from '@/lib/currency'
@@ -71,9 +72,8 @@ import { useRoadTimes } from '@/components/maps/useRoadTimes'
 // LOCAL STORAGE PERSISTENCE
 // ============================================
 
-const STORAGE_KEY_CONFIG = 'pricing-grid-config'
-const STORAGE_KEY_DAYS = 'pricing-grid-days'
-
+// Per company and per person (lib/draft-storage): one company's unsaved trip
+// never opens in another.
 function saveToStorage(key: string, data: any) {
   try { localStorage.setItem(key, JSON.stringify(data)) } catch (e) { /* ignore */ }
 }
@@ -86,10 +86,10 @@ function loadFromStorage<T>(key: string, fallback: T): T {
   return fallback
 }
 
-function clearStorage() {
+function clearStorage(keys: DraftKeys) {
   try {
-    localStorage.removeItem(STORAGE_KEY_CONFIG)
-    localStorage.removeItem(STORAGE_KEY_DAYS)
+    localStorage.removeItem(keys.config)
+    localStorage.removeItem(keys.days)
   } catch (e) { /* ignore */ }
 }
 
@@ -152,21 +152,44 @@ function createEmptyDay(dayNumber: number): GridDay {
 // ============================================
 
 export default function PricingGridPage() {
+  const loadingView = <div className="max-w-7xl mx-auto p-6 text-center text-gray-500">Loading...</div>
   return (
-    <Suspense fallback={<div className="max-w-7xl mx-auto p-6 text-center text-gray-500">Loading...</div>}>
-      <PricingGridContent />
+    <Suspense fallback={loadingView}>
+      <PricingGridForCompany loadingView={loadingView} />
     </Suspense>
   )
 }
 
-function PricingGridContent() {
+// The grid opens only once the company and the person are known, with their
+// own draft keys; a change of company opens a new grid (key) on that
+// company's draft. An old shared draft is first moved here or dropped.
+function PricingGridForCompany({ loadingView }: { loadingView: React.ReactElement }) {
+  const { tenant } = useTenant()
+  const { user } = useAuth()
+  const tenantId = tenant?.id ?? null
+  const userId = user?.id ?? null
+  const keys = useMemo(() => (tenantId && userId ? draftKeys(tenantId, userId) : null), [tenantId, userId])
+  const [settledFor, setSettledFor] = useState<string | null>(null)
+  useEffect(() => {
+    if (!keys || !userId) return
+    let live = true
+    settleLegacyDraft(localStorage, keys, userId, belongsViaApi)
+      .catch(() => 'none')
+      .finally(() => { if (live) setSettledFor(keys.config) })
+    return () => { live = false }
+  }, [keys, userId])
+  if (!keys || settledFor !== keys.config) return loadingView
+  return <PricingGridContent key={keys.config} draftKeys={keys} />
+}
+
+function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   const router = useRouter()
   const [config, setConfig] = useState<GridConfig>(() => {
-    const draft = loadFromStorage(STORAGE_KEY_CONFIG, DEFAULT_CONFIG)
+    const draft = loadFromStorage(keys.config, DEFAULT_CONFIG)
     return { ...draft, packageType: packageTypeOf(draft.packageType) }
   })
   const [days, setDays] = useState<GridDay[]>(() =>
-    loadFromStorage(STORAGE_KEY_DAYS, [])
+    loadFromStorage(keys.days, [])
   )
   const [rates, setRates] = useState<AllRates | null>(null)
   // The latest rates, for a trip that finishes loading after they arrived.
@@ -206,12 +229,12 @@ function PricingGridContent() {
   // Persist to localStorage
   useEffect(() => {
     if (isInitialLoad.current) return
-    saveToStorage(STORAGE_KEY_CONFIG, config)
+    saveToStorage(keys.config, config)
   }, [config])
 
   useEffect(() => {
     if (isInitialLoad.current) return
-    saveToStorage(STORAGE_KEY_DAYS, days)
+    saveToStorage(keys.days, days)
   }, [days])
 
   useEffect(() => {
@@ -400,7 +423,7 @@ function PricingGridContent() {
     setSaveMessage(null)
     setSavedQuoteId(null)
     setSavedQuoteNumber(null)
-    clearStorage()
+    clearStorage(keys)
     try {
       const res = await fetch(`/api/enquiries/${enquiryId}/quote-start`)
       const json = await res.json().catch(() => ({}))
@@ -457,7 +480,7 @@ function PricingGridContent() {
       setSaveMessage(null)
       setSavedQuoteId(null)
       setSavedQuoteNumber(null)
-      clearStorage()
+      clearStorage(keys)
       startFresh(prev => ({
         currency: prev.currency,
         exchangeRate: prev.exchangeRate,
@@ -517,7 +540,7 @@ function PricingGridContent() {
     }))
 
     // Clear localStorage so reload doesn't bring back old data
-    clearStorage()
+    clearStorage(keys)
 
     // Clean URL (remove params without page reload)
     window.history.replaceState({}, '', '/pricing-grid')
@@ -824,7 +847,7 @@ function PricingGridContent() {
     setDays([])
     setBlockNotes({})
     startFresh()
-    clearStorage()
+    clearStorage(keys)
     setSaveMessage(null)
   }
 
@@ -1344,7 +1367,7 @@ function PricingGridContent() {
     const decide = (server: ServerTrip | undefined) => {
       const decision = draftDecision(local, user.id, server)
       if (decision === 'clear') {
-        clearStorage()
+        clearStorage(keys)
         setDays([])
         setSaveMessage(null)
         setSavedQuoteId(null)
