@@ -1,6 +1,6 @@
 # Trip plan first, price later
 
-Status: **decisions settled 2026-12-14**: the owner accepted every recommendation in section 6. Nothing built; stage A next.
+Status: **decisions settled 2026-12-14**: the owner accepted every recommendation in section 6 (decisions 1–10). Decision 11, saved plans, was added later the same day and is open. Nothing built; stage A next.
 
 ## 1. In short
 
@@ -45,6 +45,17 @@ So the new work is mostly the **screens**, not the data. A plan needs little or 
 
 A plan can have **up to 3 options**, such as "Nile cruise" and "Hotels and train". The customer picks one, and only that one is priced.
 
+## 3a. Saved plans, for next time
+
+Any plan can be saved for later with **Save for reuse**, such as "Cairo, Aswan and Luxor, 5 days, no hotels". The saved copy has:
+- no customer, no dates and no price;
+- the days, the cities, what is seen each day, the meals, the hotel level and the travel between cities.
+
+- **Starting from one:** **Start from a saved plan** in the plan editor. Choose one, give the arrival date, and every day gets its date. Then change it as usual. The saved plan itself is not changed.
+- **The list:** a **Saved plans** list with search by name, city or number of days, and how often each one was used.
+- **Plan first** from Parse can suggest saved plans that fit, by the same cities and about the same length.
+- A saved plan is for staff and never shown to customers. If it sells well, **Make it a tour** copies it into Tours as a draft. Publishing that tour, with its price, stays as today.
+
 ## 4. What the customer sees
 
 - The company's look, the trip name, and the dates or the number of days.
@@ -75,6 +86,7 @@ A plan can have **up to 3 options**, such as "Nile cruise" and "Hotels and train
 | 8 | After the customer agrees | Staff press Price this plan / Priced by itself | **Staff press it**; nothing is priced by itself |
 | 9 | Sales board | New column "Plan sent" / Keep columns | **New column "Plan sent"**, between Replied and Quote sent |
 | 10 | Rate requests | Allowed from a plan / Only after it is agreed | **Only after it is agreed** |
+| 11 | Saved plans (added 2026-12-14, open) | A Saved plans list / Saved as draft tours | **Their own Saved plans list**, staff only; **Make it a tour** when wanted; in stage A |
 
 ## 7. Stages
 
@@ -82,7 +94,7 @@ Each stage is its own PR and is useful alone.
 
 | Stage | What | Size | Database change |
 |---|---|---|---|
-| A | Plan editor (days, cities, meals, hotel level, day blocks). Plan first / Price now on Parse. **Price this plan** into the grid. Staff only | Medium to large: 2 PRs | Small: a status, and the link from quote to plan |
+| A | Plan editor (days, cities, meals, hotel level, day blocks). Plan first / Price now on Parse. **Price this plan** into the grid. **Save for reuse** and **Start from a saved plan**. Staff only | Medium to large: 2 PRs | Small: a status, a saved-plan flag, and the link from quote to plan |
 | B | Sending: WhatsApp text and the customer's plan page with This works / I'd like changes. Each sending kept | Medium: 1 or 2 PRs | Small: the customer's answer |
 | C | Up to 3 options, the "Plan sent" column, and the AI-written first draft improved from what customers changed | Medium: 1 or 2 PRs | Perhaps |
 
