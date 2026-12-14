@@ -49,12 +49,14 @@ export default function NewTripPlanFromConversation() {
       let days: ReturnType<typeof daysFromParsed> = []
       let startDate: string | null = null
       let adults: number | null = null
+      let learned = 0
       if (text.trim().length >= 10) {
         try {
           const res = await fetch('/api/pricing-grid/parse', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text, mode: 'structure' }),
+            // learn: the AI also reads what earlier customers asked to change.
+            body: JSON.stringify({ text, mode: 'structure', learn: true }),
           })
           const j = await res.json().catch(() => null)
           if (j?.success && Array.isArray(j.days)) {
@@ -63,6 +65,7 @@ export default function NewTripPlanFromConversation() {
             if (typeof sd === 'string' && ISO_DATE.test(sd)) startDate = sd
             const pax = Number(j.metadata?.pax)
             if (Number.isInteger(pax) && pax > 0) adults = pax
+            if (Number(j.lessonsUsed) > 0) learned = Number(j.lessonsUsed)
           } else {
             showToast('warning', `${j?.error || 'The AI could not read the days'}. The plan opens empty, with the request beside it.`)
           }
@@ -91,6 +94,7 @@ export default function NewTripPlanFromConversation() {
         router.replace('/trip-plans')
         return
       }
+      if (learned) showToast('info', `The draft took account of ${learned} change${learned === 1 ? '' : 's'} earlier customers asked for. Check the days.`)
       router.replace(`/trip-plans/${j.data.id}`)
     }
     run()
