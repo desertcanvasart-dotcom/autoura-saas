@@ -74,6 +74,19 @@ export default function TasksDeparturesPage() {
           <li><strong>Sync tasks</strong> after the trip changes: new lines are added, ticks and confirmation numbers are kept, and a line that left the trip is marked <em>&ldquo;No longer on the itinerary &mdash; cancel this booking&rdquo;</em> until you mark it <strong>Cancelled</strong></li>
           <li>Kinds with no department set up are skipped, and said so</li>
         </ul>
+
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Asking Hotels and Cruises for Rates</h3>
+        <p className="text-gray-600 mb-3">
+          Open a trip&apos;s <strong>Accommodation</strong> task and click <strong>Ask for rates</strong> to email its hotels and Nile cruises for their rate and availability:
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
+          <li>Each hotel stay and cruise is listed with its supplier and the email on file. A supplier with no email is greyed out, with <strong>Add an email</strong>.</li>
+          <li><strong>Details</strong> shows the dates, guests, rooms or cabins and meal plan, filled from the trip; change them before sending. The client&apos;s name is never in the email.</li>
+          <li><strong>Also ask</strong> adds up to three other hotels of the same city and tier (or ships of the same tier and length) from your rates</li>
+          <li><strong>See the email</strong> shows it as it will go out. It uses your <strong>Rate Request</strong> or <strong>Cruise Rate Request</strong> template from Settings &rsaquo; Message templates, or Autoura&apos;s wording if you have none. A reference such as RQ-4F2KM is added to the subject.</li>
+          <li>Emails go from your company&apos;s sender, and replies go to your connected mailbox. When it syncs, a reply carrying the reference (or, without it, from the only supplier waiting at that address) shows under the request, the request becomes <strong>Answered</strong>, and your bell rings.</li>
+          <li>A request with no answer after 24 hours, or 4 hours when the trip starts within a week, becomes <strong>No reply</strong> and rings your bell. <strong>Remind</strong> emails a short follow-up on the same subject. <strong>They answered</strong>, <strong>Declined</strong> and <strong>Cancel</strong> mark it by hand.</li>
+        </ul>
       </section>
 
       {/* Departures */}

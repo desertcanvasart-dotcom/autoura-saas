@@ -271,6 +271,7 @@ export const PLACEHOLDER_REFERENCE = [
   { key: 'check_out', label: 'Check-out / Disembarkation', example: 'January 18, 2025' },
   { key: 'room_details', label: 'Rooms / Cabins', example: '1 double, sea view' },
   { key: 'meal_plan', label: 'Meal Plan', example: 'Half board' },
+  { key: 'nights', label: 'Nights', example: '4' },
   { key: 'service_date', label: 'Service Date', example: 'January 16, 2025' },
   { key: 'pickup_time', label: 'Pickup Time', example: '08:00' },
   { key: 'pickup_location', label: 'Pickup Location', example: 'Hotel lobby' },
