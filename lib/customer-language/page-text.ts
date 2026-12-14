@@ -15,6 +15,7 @@ import {
   type Chapter, type CoverItem, type DayStory, type Glance, type StoryDay,
 } from '@/lib/trip-page/story'
 import { ownHotelsNote } from '@/lib/quotes/own-hotels'
+import { hideNamesInText, type PropertyNameRule } from '@/lib/customer-page/property-names'
 
 export interface PageDay extends DayStory {
   /** The approved written story's paragraphs for the day, else the day's own description. */
@@ -51,7 +52,7 @@ export function quotePageText(data: QuotePageData, opts: { booked: boolean; noPr
   // The approved written story, only the parts still true to the trip today.
   const writing = tripWriting(data.writing, tripFacts(storyDays, services))
   const included = coverIncluded(storyDays, services, data.inclusions, data.ownHotels.map(n => n.day), data.guideNote, data.nightsNote)
-  return {
+  return hideNamesInPage(data.nameRule, {
     tripName: quote.tripName,
     cities,
     welcome: writing.opening || welcome
@@ -76,6 +77,36 @@ export function quotePageText(data: QuotePageData, opts: { booked: boolean; noPr
     clientNotes: quote.clientNotes?.trim() || null,
     versionLabels: data.versions.options.map(v => v.label),
     totalDays,
+  })
+}
+
+/**
+ * The page's text with every hotel and ship of the rates written as its
+ * category, until the deposit (docs/plans/HOTEL-CATEGORIES.md). Done on the
+ * finished text, not the trip's facts: the written story is still checked
+ * against the facts as they are, and the sender approves what is shown.
+ */
+export function hideNamesInPage(rule: PropertyNameRule | undefined, text: PageText): PageText {
+  if (!rule?.hide) return text
+  const h = (s: string) => hideNamesInText(s, rule)
+  const hn = (s: string | null) => hideNamesInText(s, rule)
+  return {
+    ...text,
+    tripName: h(text.tripName),
+    welcome: text.welcome ? { heading: hn(text.welcome.heading), paragraphs: text.welcome.paragraphs.map(h) } : null,
+    chapters: text.chapters.map(c => ({ ...c, title: h(c.title), summary: h(c.summary) })),
+    days: text.days.map(d => ({
+      ...d,
+      title: h(d.title),
+      subtitle: hn(d.subtitle),
+      facts: d.facts.map(h),
+      description: hn(d.description),
+      paragraphs: d.paragraphs.map(h),
+      timeline: d.timeline.map(t => ({ ...t, heading: h(t.heading), text: hn(t.text) })),
+    })),
+    included: text.included.map(c => ({ heading: h(c.heading), text: hn(c.text) })),
+    notIncluded: text.notIncluded.map(c => ({ heading: h(c.heading), text: hn(c.text) })),
+    clientNotes: hn(text.clientNotes),
   }
 }
 

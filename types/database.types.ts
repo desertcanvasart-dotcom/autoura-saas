@@ -6861,6 +6861,7 @@ export interface Database {
       itineraries: {
         Row: {
           sale: Json | null
+          show_property_names: boolean
           tour_template_id: string | null
           coupon_code: string | null
           airport_dropoff: boolean | null
@@ -6944,6 +6945,7 @@ export interface Database {
         }
         Insert: {
           sale?: Json | null
+          show_property_names?: boolean
           tour_template_id?: string | null
           coupon_code?: string | null
           airport_dropoff?: boolean | null
@@ -7027,6 +7029,7 @@ export interface Database {
         }
         Update: {
           sale?: Json | null
+          show_property_names?: boolean
           tour_template_id?: string | null
           coupon_code?: string | null
           airport_dropoff?: boolean | null
