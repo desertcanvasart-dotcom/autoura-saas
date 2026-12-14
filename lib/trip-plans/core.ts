@@ -35,7 +35,7 @@ export interface PlanDay {
 }
 
 export type PlanKind = 'plan' | 'saved'
-export type PlanStatus = 'draft' | 'priced' | 'archived'
+export type PlanStatus = 'draft' | 'sent' | 'changes' | 'agreed' | 'priced' | 'archived'
 
 export interface PlanRow {
   id: string

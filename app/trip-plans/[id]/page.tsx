@@ -14,19 +14,21 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowDown, ArrowLeft, ArrowUp, BookmarkPlus, Calculator, Check, ChevronDown, ChevronUp, Copy, Layers, Loader2,
-  Plus, Save, Search, Trash2, Archive, Undo2, X,
+  Plus, Save, Search, Send, Trash2, Archive, Undo2, X,
 } from 'lucide-react'
 import LoadError from '@/components/LoadError'
 import { useRole } from '@/hooks/useRole'
 import { useVocabulary } from '@/hooks/useVocabulary'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
+import SendPlanDialog from '@/components/trip-plans/SendPlanDialog'
+import PlanSendings from '@/components/trip-plans/PlanSendings'
 import {
   cleanDays, dayDates, dayFromBlock, emptyDay, planCities, planText, shortDate, suggestedName,
   type BlockLike, type PlanDay, type PlanRow,
 } from '@/lib/trip-plans/core'
 
-type Loaded = PlanRow & { priced: { id: string; itinerary_code: string | null } | null }
+type Loaded = PlanRow & { priced: { id: string; itinerary_code: string | null } | null; contact: { email: string | null; phone: string | null } | null }
 interface Form {
   name: string
   client_id: string | null
@@ -88,6 +90,8 @@ export default function TripPlanEditor() {
   const [showRequest, setShowRequest] = useState(false)
   const [showText, setShowText] = useState(false)
   const [suggestions, setSuggestions] = useState<PlanRow[]>([])
+  const [sending, setSending] = useState(false)
+  const [sentCount, setSentCount] = useState(0)
 
   useEffect(() => {
     let live = true
@@ -169,6 +173,18 @@ export default function TripPlanEditor() {
     }))) return
     if (dirty && !(await save(true))) return
     router.push(`/pricing-grid?plan=${id}`)
+  }
+
+  const openSend = async () => {
+    if (!form?.days.length) { showToast('warning', 'Add the days first.'); return }
+    if (dirty && !(await save(true))) return
+    setSending(true)
+  }
+  const afterSend = () => {
+    setSending(false)
+    setSentCount(n => n + 1)
+    // The plan shows Sent now.
+    fetch(`/api/trip-plans/${id}`).then(r => r.json()).then(j => { if (j?.success) setPlan(p => (p ? { ...p, status: j.data.status } : p)) }).catch(() => {})
   }
 
   const keepForReuse = async () => {
@@ -297,7 +313,11 @@ export default function TripPlanEditor() {
               ? 'A saved plan: no customer, no dates. Start a plan from it for a customer.'
               : plan.status === 'priced' && plan.priced
                 ? <>Priced as <Link href={`/itineraries/${plan.priced.id}`} className="font-medium text-primary-700 underline">{plan.priced.itinerary_code ?? 'a trip'}</Link>. You can still change the plan and price it again.</>
-                : plan.status === 'archived' ? 'Archived.' : 'No price yet. Agree the days with the customer, then price it.'}
+                : plan.status === 'archived' ? 'Archived.'
+                  : plan.status === 'agreed' ? 'The customer agreed to this plan. Price it when ready.'
+                    : plan.status === 'changes' ? 'The customer would like changes: see their note under Sent to the customer.'
+                      : plan.status === 'sent' ? 'Sent to the customer, waiting for their answer. No price yet.'
+                        : 'No price yet. Agree the days with the customer, then price it.'}
           </p>
         </div>
         {!readOnly && (
@@ -315,10 +335,15 @@ export default function TripPlanEditor() {
                 {busy === 'start' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Start a plan from it
               </button>
             ) : (
+              <>
+              <button onClick={openSend} disabled={busy !== null || !form.days.length} className={btn}>
+                <Send className="w-4 h-4" /> Send plan
+              </button>
               <button onClick={priceIt} disabled={busy !== null || !form.days.length}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50">
                 <Calculator className="w-4 h-4" /> Price this plan
               </button>
+              </>
             )}
           </div>
         )}
@@ -484,6 +509,15 @@ export default function TripPlanEditor() {
           )}
         </div>
       )}
+
+      {!saved && (
+        <section className="mt-8">
+          <h2 className="text-sm font-semibold text-gray-700 mb-2">Sent to the customer</h2>
+          <PlanSendings planId={id} refresh={sentCount} />
+        </section>
+      )}
+
+      {sending && <SendPlanDialog planId={id} contact={plan.contact} onClose={() => setSending(false)} onSent={afterSend} />}
 
       {!readOnly && (
         <div className="mt-8 pt-4 border-t border-gray-200 flex flex-wrap gap-2">

@@ -47,6 +47,9 @@ export const SELF_AUTH_API_PREFIXES = [
   // Quote web page endpoints (498): view, accept, decline, PDF — the live
   // quote_links token in the path IS the auth. The routes 404 anything else.
   '/api/q/',
+  // Trip plan page endpoints (528): view, answer, PDF — the live
+  // trip_plan_sends token in the path IS the auth. The routes 404 anything else.
+  '/api/p/',
   // Trip address check: answers with the host it was reached on, nothing
   // else. Settings opens it on a company's trip address before saving it.
   '/api/q/host-check',
@@ -310,6 +313,10 @@ export async function middleware(request: NextRequest) {
     // lookup, page 404s any token that does not resolve to a live quote_link
     // (app/q/[token]/page.tsx).
     '/q',
+    // The trip plan page (528) — same model: token-gated, service-role
+    // lookup, page 404s any token that does not resolve to a live sending
+    // (app/p/[token]/page.tsx).
+    '/p',
     // Staff tap-link pages — same model: token-gated, service-role lookup,
     // page 404s any token that does not resolve to an active staff_link
     // (app/staff/[token]/page.tsx).

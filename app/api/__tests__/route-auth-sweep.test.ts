@@ -106,6 +106,10 @@ const SELF_AUTH_PROOF: Record<string, string[] | null> = {
   // token in the path IS the credential. Every handler checks its shape, then
   // loadQuoteLink resolves an unrevoked, unexpired quote_links row.
   '/api/q/': ['isValidQuoteToken', 'loadQuoteLink'],
+  // The trip plan page (528) — the customer has no session by design; the
+  // token in the path IS the credential. Every handler resolves it with
+  // loadLiveSend (token shape, unrevoked, unexpired trip_plan_sends row).
+  '/api/p/': ['loadLiveSend'],
   // Customer portal — the portal token in the path IS the credential. Every
   // handler validates its shape and resolves an unrevoked, unexpired
   // booking_portal_links row (portalLinkState) before touching anything.

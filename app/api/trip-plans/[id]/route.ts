@@ -1,7 +1,8 @@
 // ============================================
 // /api/trip-plans/[id] — one plan or saved plan
 // ============================================
-// GET    — the plan, and the trip priced from it (code) when there is one.
+// GET    — the plan, the trip priced from it (code) when there is one, and
+//          the client's email and phone to send it to.
 // PATCH  — change its fields; { status: 'archived' | 'draft' } puts it away
 //          or back; { used_saved_id } records a saved plan whose days it took.
 //          A saved plan never takes a client or a date.
@@ -28,7 +29,13 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
     const { data: itn } = await g.supabase.from('itineraries').select('id, itinerary_code').eq('tenant_id', g.tenantId).eq('id', plan.priced_itinerary_id).maybeSingle()
     priced = (itn as typeof priced) ?? null
   }
-  return NextResponse.json({ success: true, data: { ...plan, priced } })
+  // The client's own address and number, to send the plan to.
+  let contact: { email: string | null; phone: string | null } | null = null
+  if (plan.client_id) {
+    const { data: c } = await g.supabase.from('clients').select('email, phone').eq('tenant_id', g.tenantId).eq('id', plan.client_id).maybeSingle()
+    contact = (c as typeof contact) ?? null
+  }
+  return NextResponse.json({ success: true, data: { ...plan, priced, contact } })
 }
 
 export async function PATCH(request: NextRequest, { params }: Ctx) {

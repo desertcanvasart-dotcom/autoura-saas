@@ -50,10 +50,13 @@ export default function ItineraryCreationPage() {
           <li><strong>The plan as text</strong> gives the days ready to paste into WhatsApp</li>
           <li><strong>Price this plan</strong> saves it and opens the Quote Builder with every day filled in and matched to your day blocks, for the plan&apos;s client, date and travellers. When you save the trip, the plan shows <strong>Priced</strong> and links to it. You can still change the plan and price it again</li>
           <li><strong>Save for reuse</strong> keeps a copy with no customer and no dates under <strong>Trip plans &rsaquo; Saved plans</strong>. <strong>Start a plan from it</strong> copies it for a new customer, and the list shows how often each was used. A new plan offers the saved plans with the same cities and about the same length</li>
+          <li><strong>Send plan</strong> sends it by WhatsApp or email as a <strong>web page</strong>, a <strong>PDF</strong> or both, in your company&apos;s look and with no price anywhere. <strong>Copy link</strong> only makes the page link. You can add a note above the message, and <strong>See the PDF</strong> shows it first</li>
+          <li>On the web page the customer answers <strong>This works for us</strong> or <strong>I&apos;d like changes</strong>, with what to change. Your team gets a bell, and the plan shows <strong>Agreed</strong> or <strong>Changes asked</strong></li>
+          <li><strong>Sent to the customer</strong>, on the plan, lists every sending: how, to whom, whether it was opened, and the answer. Each keeps the plan as it was sent; sending again closes the earlier link</li>
           <li><strong>Archive</strong> puts away a plan the customer did not take</li>
         </ul>
         <Tip>
-          Sending a plan to the customer as a web page or a PDF is coming next. Until then, copy the plan as text into WhatsApp or an email.
+          Change the plan and send it again as often as you need: nothing is priced until you click Price this plan.
         </Tip>
       </section>
 
