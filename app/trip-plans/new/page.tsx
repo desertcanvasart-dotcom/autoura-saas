@@ -3,7 +3,8 @@
 // ============================================
 // "Plan first" — a conversation becomes a trip plan
 // ============================================
-// The inbox's Parse › Plan first lands here with the conversation (in this
+// The inbox's Parse › Plan first, and Plan first on the Quote Builder's
+// pasted text or uploaded file, land here with the text (in this
 // tab's sessionStorage, ?handoff=, lib/grid-handoff.ts) and the client it is
 // with. The AI reads the days without rates or prices (the Pricing Grid's
 // structure-only reading), the plan is saved, and its editor opens. Nothing

@@ -4,7 +4,7 @@ import { useState, useRef } from 'react'
 import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { PACKAGE_TYPE_CONFIGS, type AirportChoice, type PackageType } from '@/lib/package-types'
-import { Plus, FileText, Upload, Loader2, Trash2, X, File, Image, FileSpreadsheet } from 'lucide-react'
+import { Plus, FileText, Upload, Loader2, Trash2, X, File, Image, FileSpreadsheet, Map } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 
 // ============================================
@@ -52,6 +52,9 @@ function formatFileSize(bytes: number) {
 
 interface InputPanelProps {
   onParseDays: (text: string) => Promise<void>
+  /** "Plan first": the text becomes a trip plan, the days with no price
+   *  (docs/plans/TRIP-PLAN-FIRST.md), instead of being priced here. */
+  onPlanFirst?: (text: string) => void
   onAddDay: () => void
   /** The agency's day blocks: add a day from one. */
   blocks?: GridBlock[]
@@ -78,7 +81,7 @@ interface InputPanelProps {
   namesList?: () => string
 }
 
-export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFromBlock, onLoadItinerary, onClearAll, isParsing, isBusy = false, hasDays, packageType, onPackageTypeChange, airport, onAirportChange, formatTemplate, namesList }: InputPanelProps) {
+export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks, onAddDayFromBlock, onLoadItinerary, onClearAll, isParsing, isBusy = false, hasDays, packageType, onPackageTypeChange, airport, onAirportChange, formatTemplate, namesList }: InputPanelProps) {
   const [text, setText] = useState('')
   const [showPaste, setShowPaste] = useState(false)
   const [itineraryId, setItineraryId] = useState('')
@@ -122,7 +125,7 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
   const handleDragLeave = () => setIsDragging(false)
 
   // --- Extract from file then parse ---
-  const handleFileUpload = async () => {
+  const handleFileUpload = async (mode: 'price' | 'plan' = 'price') => {
     if (!uploadedFile) return
     setIsExtracting(true)
     setUploadError(null)
@@ -164,6 +167,9 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
 
       setUploadedFile(null)
       setIsExtracting(false)
+
+      // Plan first: the file's text goes to a new trip plan, not to pricing.
+      if (mode === 'plan' && onPlanFirst) { onPlanFirst(rawText); return }
 
       // This triggers the "Building your itinerary..." loading state
       await onParseDays(rawText)
@@ -387,9 +393,20 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
             >
               Cancel
             </button>
+            {onPlanFirst && (
+              <button
+                type="button"
+                onClick={() => handleFileUpload('plan')}
+                disabled={isExtracting}
+                title="The days without a price. Agree them with the customer, then price."
+                className="flex items-center gap-2 px-4 py-1.5 text-sm font-semibold border border-primary-300 text-primary-700 bg-white rounded-lg hover:bg-primary-50 disabled:opacity-50 transition-colors"
+              >
+                <Map className="w-4 h-4" /> Plan first
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleFileUpload}
+              onClick={() => handleFileUpload('price')}
               disabled={isExtracting}
               className="flex items-center gap-2 px-4 py-1.5 text-sm font-semibold bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
             >
@@ -465,6 +482,17 @@ export default function InputPanel({ onParseDays, onAddDay, blocks, onAddDayFrom
               {isParsing ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
               {isParsing ? 'Parsing...' : 'Parse & Generate Quote'}
             </button>
+            {onPlanFirst && (
+              <button
+                type="button"
+                onClick={() => { if (text.trim()) { onPlanFirst(text); setText(''); setShowPaste(false) } }}
+                disabled={isWorking || !text.trim()}
+                title="The days without a price. Agree them with the customer, then price."
+                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold border border-primary-300 text-primary-700 bg-white rounded-lg hover:bg-primary-50 disabled:opacity-50 transition-colors"
+              >
+                <Map className="w-4 h-4" /> Plan first
+              </button>
+            )}
             <button
               type="button"
               onClick={() => { setShowPaste(false); setText('') }}
