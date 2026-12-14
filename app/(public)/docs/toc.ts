@@ -106,7 +106,7 @@ export const CATEGORIES: DocCategory[] = [
     label: 'Sell',
     items: [
       { href: '/docs/sales-board', icon: Kanban, title: 'Sales Board', description: 'Every trip request on one board, from the first message to the finished trip: who is waiting, which quotes are out, and why requests are lost.' },
-      { href: '/docs/itinerary-creation', icon: Wand2, title: 'Itinerary Creation', description: 'Build and price trips in the Quote Builder: paste a request, upload a file, or load an itinerary, and the AI lays out the days.' },
+      { href: '/docs/itinerary-creation', icon: Wand2, title: 'Itinerary Creation', description: 'Plan the days first with no price, or build and price trips in the Quote Builder: paste a request, upload a file, or load an itinerary.' },
       { href: '/docs/itineraries', icon: Map, title: 'Itineraries', description: 'Build day-by-day trip plans with drag-and-drop reordering, shareable client links, and PDF export.' },
       { href: '/docs/b2c-pricing', icon: Calculator, title: 'B2C Pricing', description: 'How the Quote Builder prices a trip from your rates and markup, and the B2C quotes it makes.' },
       { href: '/docs/b2b-pricing', icon: Briefcase, title: 'B2B Pricing', description: 'The B2B Calculator: price a tour programme for partners, with a rate sheet for 1–10 travellers, tour leader and single supplement.' },

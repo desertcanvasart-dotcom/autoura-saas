@@ -219,6 +219,7 @@ export const MAIN_NAV: NavSection[] = [
     title: 'Sell',
     items: [
       { label: 'Sales board', href: '/sales-board', icon: Kanban, roles: ALL, feature: 'sales_board', keywords: ['pipeline', 'enquiries', 'leads', 'lost'] },
+      { label: 'Trip plans', href: '/trip-plans', icon: Route, roles: ALL, keywords: ['plan first', 'proposal', 'programme', 'saved plans', 'no price'] },
       { label: 'Quote Builder', href: '/pricing-grid', icon: LayoutGrid, roles: ALL, keywords: ['pricing grid', 'new quote'] },
       { label: 'Quotes', href: '/quotes', icon: File, roles: ALL, keywords: ['b2c', 'b2b'] },
       { label: 'Itineraries', href: '/itineraries', icon: Map, roles: AM },
