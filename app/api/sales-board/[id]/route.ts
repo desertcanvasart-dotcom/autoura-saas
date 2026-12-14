@@ -55,6 +55,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
       quotes: facts.quotes,
       booking: facts.booking,
       itinerary: facts.itinerary,
+      plan: facts.plan ?? null,
       messages: (messages ?? []).map(m => ({ ...m, content: m.content?.slice(0, 600) ?? null })),
       history: (history ?? []).map(h => ({ id: h.id, event: h.event, detail: h.detail, at: h.created_at, by: h.actor ? nameOf.get(h.actor) ?? 'A colleague' : null })),
     },

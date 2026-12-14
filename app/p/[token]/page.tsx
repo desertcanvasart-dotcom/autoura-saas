@@ -8,8 +8,8 @@ import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import CustomerFrame, { customerStyles as s } from '@/components/customer-page/CustomerFrame'
 import t from '@/components/customer-page/trip-story.module.css'
 import { loadLiveSend } from '@/lib/trip-plans/send-server'
-import { readSnapshot, snapshotFacts } from '@/lib/trip-plans/send'
-import { dayDates, planCities, shortDate } from '@/lib/trip-plans/core'
+import { readSnapshot, snapshotFacts, snapshotOptions } from '@/lib/trip-plans/send'
+import { dayDates, optionLetter, optionName, planCities, shortDate, type PlanDay } from '@/lib/trip-plans/core'
 import PlanAnswer from './PlanAnswer'
 import ViewPing from './ViewPing'
 
@@ -75,8 +75,10 @@ export default async function TripPlanPage({ params }: { params: Promise<{ token
   if (!(await pageAllowedHere(adminDb(), send.tenant_id))) notFound()
   const staff = await isCompanyMember(send.tenant_id)
   const facts = snapshotFacts(snapshot)
-  const dates = dayDates(snapshot.startDate, snapshot.days.length)
-  const cities = planCities(snapshot.days)
+  const all = snapshotOptions(snapshot)
+  const many = all.length > 1
+  const cities = planCities(all.flatMap(o => o.days))
+  const chosen = send.answer === 'agreed' && send.answer_option !== null ? all[send.answer_option] : null
   const ask = contactHref(look, snapshot.name)
 
   return (
@@ -94,7 +96,9 @@ export default async function TripPlanPage({ params }: { params: Promise<{ token
             <h1 className={t.heroTitle}>{snapshot.name}</h1>
             {cities.length > 1 && <p className={t.heroCities}>{cities.slice(0, 7).join(' · ')}</p>}
             <p className={t.heroLede}>
-              {snapshot.firstName ? `${snapshot.firstName}, here` : 'Here'} is the plan for your trip, day by day. Tell us if it works for you, or what you would like to change.
+              {many
+                ? `${snapshot.firstName ? `${snapshot.firstName}, here` : 'Here'} are ${all.length} ways of doing your trip, day by day. Tell us which one you prefer, or what you would like to change.`
+                : `${snapshot.firstName ? `${snapshot.firstName}, here` : 'Here'} is the plan for your trip, day by day. Tell us if it works for you, or what you would like to change.`}
             </p>
             {look.companyName && <p className={t.heroSign}>Planned for you by {look.companyName}</p>}
           </div>
@@ -106,52 +110,52 @@ export default async function TripPlanPage({ params }: { params: Promise<{ token
         </div>
       </section>
 
-      <section className={t.sectionTight}>
-        <div className={t.wrap}>
-          <div className={t.head}>
-            <p className={s.eyebrow}>Day by day</p>
-            <h2 className={t.headTitle}>Your journey</h2>
+      {many && (
+        <section className={t.sectionTight}>
+          <div className={t.wrap}>
+            <div className={t.head}>
+              <p className={s.eyebrow}>Your options</p>
+              <h2 className={t.headTitle}>{all.length} ways to do it</h2>
+            </div>
+            <div className={t.glance} style={{ gridTemplateColumns: `repeat(${all.length}, 1fr)` }}>
+              {all.map((o, k) => (
+                <a key={k} href={`#option-${optionLetter(k).toLowerCase()}`} className={t.glanceCell} style={{ display: 'block', color: 'inherit', textDecoration: 'none' }}>
+                  <span className={t.glanceLabel} style={{ display: 'block' }}>Option {optionLetter(k)}</span>
+                  <span className={t.glanceValue} style={{ display: 'block' }}>{o.label || `${o.days.length} days`}</span>
+                  <span className={t.glanceLabel} style={{ display: 'block' }}>{o.days.length} days · {planCities(o.days).join(', ')}</span>
+                </a>
+              ))}
+            </div>
           </div>
-          {snapshot.days.map((d, i) => {
-            const meals = (['breakfast', 'lunch', 'dinner'] as const).filter(m => d.meals[m])
-            const night = d.overnight || (i < snapshot.days.length - 1 ? d.city : '')
-            const dayFacts = [
-              d.city,
-              d.travel,
-              meals.length ? `Meals: ${meals.join(', ')}` : '',
-              night ? `Night in ${night}` : '',
-            ].filter(Boolean)
-            return (
-              <article key={i} className={t.day}>
-                <header className={t.dayHead}>
-                  <div className={t.dayNumber}>{pad(i + 1)}</div>
-                  <div>
-                    {dates[i] && <div className={t.dayDate}>{shortDate(dates[i])}</div>}
-                    <h3 className={t.dayTitle}>{d.title || d.city || 'Free day'}</h3>
-                    {dayFacts.length > 0 && <div className={t.dayFacts}>{dayFacts.join(' · ')}</div>}
-                  </div>
-                </header>
-                {d.description && <p className={t.dayText}>{d.description}</p>}
-                {d.sights.length > 0 && <p className={t.dayText}><strong>Visits:</strong> {d.sights.join(', ')}</p>}
-              </article>
-            )
-          })}
-        </div>
-      </section>
+        </section>
+      )}
+
+      {all.map((o, k) => (
+        <section key={k} id={many ? `option-${optionLetter(k).toLowerCase()}` : undefined} className={t.sectionTight}>
+          <div className={t.wrap}>
+            <div className={t.head}>
+              <p className={s.eyebrow}>{many ? `Option ${optionLetter(k)} · day by day` : 'Day by day'}</p>
+              <h2 className={t.headTitle}>{many ? o.label || optionName(o, k) : 'Your journey'}</h2>
+            </div>
+            <PlanDays days={o.days} startDate={snapshot.startDate} />
+          </div>
+        </section>
+      ))}
 
       <section className={`${t.section} ${t.price}`}>
         <div className={t.priceInner}>
           <p className={s.eyebrow}>Next step</p>
-          <h2 className={t.priceTitle}>Does this plan suit you?</h2>
+          <h2 className={t.priceTitle}>{many ? 'Which plan suits you?' : 'Does this plan suit you?'}</h2>
           <p className={s.notice} style={{ marginTop: 24 }}>
             {send.answer === 'agreed'
-              ? `Thank you${send.answer_name ? `, ${send.answer_name}` : ''}: you told us this plan works for you. We are preparing the price.`
+              ? `Thank you${send.answer_name ? `, ${send.answer_name}` : ''}: you told us ${chosen ? optionName(chosen, send.answer_option ?? 0) : 'this plan'} works for you. We are preparing the price.`
               : send.answer === 'changes'
                 ? 'Thank you: we have your changes and will send you a new plan.'
                 : "There is no price yet: we'll send it as soon as the plan suits you."}
           </p>
           <div style={{ marginTop: 24 }}>
-            <PlanAnswer token={token} staff={staff} firstName={snapshot.firstName} askHref={ask} answered={send.answer} />
+            <PlanAnswer token={token} staff={staff} firstName={snapshot.firstName} askHref={ask} answered={send.answer}
+              options={many ? all.map((o, k) => optionName(o, k)) : []} answeredOption={send.answer_option} />
           </div>
         </div>
       </section>
@@ -165,5 +169,32 @@ export default async function TripPlanPage({ params }: { params: Promise<{ token
         </div>
       </section>
     </CustomerFrame>
+  )
+}
+
+function PlanDays({ days, startDate }: { days: PlanDay[]; startDate: string | null }) {
+  const dates = dayDates(startDate, days.length)
+  return (
+    <>
+      {days.map((d, i) => {
+        const meals = (['breakfast', 'lunch', 'dinner'] as const).filter(m => d.meals[m])
+        const night = d.overnight || (i < days.length - 1 ? d.city : '')
+        const dayFacts = [d.city, d.travel, meals.length ? `Meals: ${meals.join(', ')}` : '', night ? `Night in ${night}` : ''].filter(Boolean)
+        return (
+          <article key={i} className={t.day}>
+            <header className={t.dayHead}>
+              <div className={t.dayNumber}>{pad(i + 1)}</div>
+              <div>
+                {dates[i] && <div className={t.dayDate}>{shortDate(dates[i])}</div>}
+                <h3 className={t.dayTitle}>{d.title || d.city || 'Free day'}</h3>
+                {dayFacts.length > 0 && <div className={t.dayFacts}>{dayFacts.join(' · ')}</div>}
+              </div>
+            </header>
+            {d.description && <p className={t.dayText}>{d.description}</p>}
+            {d.sights.length > 0 && <p className={t.dayText}><strong>Visits:</strong> {d.sights.join(', ')}</p>}
+          </article>
+        )
+      })}
+    </>
   )
 }

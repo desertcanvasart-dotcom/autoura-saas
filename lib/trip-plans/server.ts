@@ -9,7 +9,7 @@ import { NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 
-export const PLAN_COLS = 'id, kind, name, status, client_id, client_name, source, start_date, adults, child_ages, hotel_level, days, notes, request_text, from_saved_id, times_used, priced_itinerary_id, priced_at, created_at, updated_at'
+export const PLAN_COLS = 'id, kind, name, status, client_id, client_name, source, start_date, adults, child_ages, hotel_level, days, option_label, options, chosen_option, notes, request_text, from_saved_id, times_used, priced_itinerary_id, priced_at, created_at, updated_at'
 
 export type Gate =
   | { ok: true; supabase: SupabaseClient; db: SupabaseClient; tenantId: string; userId: string | null }

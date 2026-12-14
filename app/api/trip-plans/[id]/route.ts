@@ -10,7 +10,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { PLAN_COLS, gate, bad, ownClient } from '@/lib/trip-plans/server'
-import { readPatch, type PlanRow } from '@/lib/trip-plans/core'
+import { cleanOptions, readPatch, type PlanRow } from '@/lib/trip-plans/core'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,13 +47,21 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
   const { patch, error } = readPatch(body)
   if (error) return bad(error)
 
-  const { data: cur } = await g.db.from('trip_plans').select('id, kind, status').eq('tenant_id', g.tenantId).eq('id', id).maybeSingle()
+  const { data: cur } = await g.db.from('trip_plans').select('id, kind, status, options, chosen_option').eq('tenant_id', g.tenantId).eq('id', id).maybeSingle()
   if (!cur) return bad('This plan is not there any more.', 404)
   const update: Record<string, unknown> = { ...patch, updated_at: new Date().toISOString() }
   if (cur.kind === 'saved') {
     delete update.client_id
     delete update.client_name
     delete update.start_date
+    delete update.chosen_option
+  }
+  // The chosen option must still be there: an option removed forgets the choice.
+  const optionCount = 1 + (patch.options ?? cleanOptions(cur.options)).length
+  const chosen = 'chosen_option' in update ? patch.chosen_option ?? null : cur.chosen_option
+  if (chosen !== null && chosen >= optionCount) {
+    if ('chosen_option' in update) return bad('That option is not in the plan.')
+    update.chosen_option = null
   }
   if (typeof body.status === 'string') {
     if (!['archived', 'draft'].includes(body.status) || cur.kind === 'saved') return bad('That status cannot be set here.')

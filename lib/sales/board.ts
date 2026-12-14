@@ -31,6 +31,9 @@ export interface SalesCard {
   late: Lateness
   quoteMark: 'accepted' | 'declined' | 'opened' | null
   declineReason: string | null
+  /** The customer's answer to the trip plan, while no quote has gone (529). */
+  planMark: 'agreed' | 'changes' | null
+  planId: string | null
   /** The trip has started or ended and the deposit was never recorded. */
   depositMissing: boolean
   /** Nothing has happened for 21 days, since then (lib/sales/quiet.ts). Open cards on the board only. */
@@ -81,7 +84,7 @@ export function toCard(c: CaseFacts, ctx: CardContext): SalesCard {
     source: c.source,
     stage,
     openedAt: c.opened_at,
-    trip: booking?.trip_name || itinerary?.trip_name || enquiry?.tour || pageName(enquiry?.page ?? null) || destinations.join(', ') || null,
+    trip: booking?.trip_name || itinerary?.trip_name || c.plan?.name || enquiry?.tour || pageName(enquiry?.page ?? null) || destinations.join(', ') || null,
     dates,
     month,
     travellers: booking?.travellers ?? itinerary?.travellers ?? enquiry?.travellers
@@ -96,6 +99,8 @@ export function toCard(c: CaseFacts, ctx: CardContext): SalesCard {
         : lastSent.declined_at || lastSent.status === 'rejected' ? 'declined'
           : lastSent.viewed_at ? 'opened' : null,
     declineReason: lastSent?.declined_at && !booking ? lastSent.decline_reason : null,
+    planMark: stage === 'plan_sent' ? c.plan?.answer ?? null : null,
+    planId: c.plan?.id ?? null,
     depositMissing: booking?.status === 'pending_deposit' && (stage === 'travelling' || stage === 'completed'),
     closedAt: c.closed_at,
     lostReason: c.lost_reason,

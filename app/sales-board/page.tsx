@@ -46,6 +46,12 @@ const MARK = {
   opened: { label: 'Opened the quote', cls: 'bg-blue-100 text-blue-800' },
 }
 
+/** The customer's answer on the trip plan page (no price yet). */
+const PLAN_MARK = {
+  agreed: { label: 'Agreed to the plan', cls: 'bg-green-100 text-green-800' },
+  changes: { label: 'Wants changes to the plan', cls: 'bg-amber-100 text-amber-800' },
+}
+
 const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 // globals.css makes every select full width.
 const select = 'px-2.5 py-1.5 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white max-w-full'
@@ -90,6 +96,7 @@ function Card({ card, owner, reason, onOpen, handles }: { card: SalesCard; owner
       )}
       {card.value && <span className="block text-sm font-semibold text-gray-900 tabular-nums mt-1.5">{formatMoney(card.value.amount, card.value.currency)}</span>}
       {card.quoteMark && <span className={`inline-block mt-1.5 px-1.5 py-0.5 rounded text-xs ${MARK[card.quoteMark].cls}`}>{MARK[card.quoteMark].label}</span>}
+      {card.planMark && <span className={`inline-block mt-1.5 px-1.5 py-0.5 rounded text-xs ${PLAN_MARK[card.planMark].cls}`}>{PLAN_MARK[card.planMark].label}</span>}
       {card.depositMissing && <span className="inline-block mt-1.5 px-1.5 py-0.5 rounded text-xs bg-amber-100 text-amber-800">No deposit recorded</span>}
       {reason && <span className="block text-xs text-gray-700 mt-1.5">{reason}</span>}
       {(waited || owner) && (

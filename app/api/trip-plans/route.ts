@@ -8,7 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { PLAN_COLS, gate, bad, ownClient } from '@/lib/trip-plans/server'
-import { cleanDays, readPatch, savedPlanScore, suggestedName, type PlanRow } from '@/lib/trip-plans/core'
+import { cleanDays, cleanOptions, readPatch, savedPlanScore, suggestedName, type PlanRow } from '@/lib/trip-plans/core'
 
 export const dynamic = 'force-dynamic'
 
@@ -76,6 +76,8 @@ export async function POST(request: NextRequest) {
     saved = (data as PlanRow | null) ?? null
     if (!saved) return bad('That saved plan is not there any more.', 404)
     row.days = cleanDays(saved.days)
+    row.option_label = saved.option_label
+    row.options = cleanOptions(saved.options)
     row.hotel_level = patch.hotel_level ?? saved.hotel_level
     row.name = patch.name || saved.name
     row.notes = patch.notes ?? saved.notes

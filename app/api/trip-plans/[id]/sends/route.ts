@@ -7,7 +7,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { gate, bad } from '@/lib/trip-plans/server'
 import { SEND_COLS, type PlanSendRow } from '@/lib/trip-plans/send-server'
-import { readSnapshot, planPageUrl } from '@/lib/trip-plans/send'
+import { readSnapshot, planPageUrl, snapshotOptions } from '@/lib/trip-plans/send'
+import { optionName } from '@/lib/trip-plans/core'
 import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 
 export const dynamic = 'force-dynamic'
@@ -38,6 +39,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       answer_name: r.answer_name,
       answered_at: r.answered_at,
       days: snap?.days.length ?? 0,
+      options: snap && snapshotOptions(snap).length > 1 ? snapshotOptions(snap).map((o, k) => optionName(o, k)) : [],
+      answer_option: r.answer_option,
       name: snap?.name ?? '',
     }
   })

@@ -56,6 +56,12 @@ export interface PlanRow {
   times_used: number
   priced_itinerary_id: string | null
   priced_at: string | null
+  /** The first option's name (its days are in days); null = unnamed (529). */
+  option_label: string | null
+  /** The other options, [{label, days}], up to 2 (529). */
+  options: unknown
+  /** The option the customer chose (0 = the first), when they did. */
+  chosen_option: number | null
   created_at: string
   updated_at: string
 }
@@ -90,6 +96,44 @@ export function cleanDays(raw: unknown): PlanDay[] {
   return Array.isArray(raw) ? raw.slice(0, MAX_PLAN_DAYS).map(cleanDay) : []
 }
 
+// ---- Options (529): up to 3 ways of doing the trip; the customer picks one ----
+
+export const MAX_OPTIONS = 3
+const LABEL_MAX = 80
+
+export interface PlanOption { label: string; days: PlanDay[] }
+
+/** The other options as stored (after the first), up to 2. */
+export function cleanOptions(raw: unknown): PlanOption[] {
+  if (!Array.isArray(raw)) return []
+  return raw.slice(0, MAX_OPTIONS - 1).map(o => {
+    const r = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>
+    return { label: str(r.label, LABEL_MAX), days: cleanDays(r.days) }
+  })
+}
+
+/** Every option of a plan, the first one from days. */
+export function planOptions(p: { option_label?: string | null; days: unknown; options?: unknown }): PlanOption[] {
+  return [{ label: str(p.option_label, LABEL_MAX), days: cleanDays(p.days) }, ...cleanOptions(p.options)]
+}
+
+/** The fields that store a list of options. */
+export function storeOptions(list: PlanOption[]): { option_label: string | null; days: PlanDay[]; options: PlanOption[] } {
+  const [first, ...rest] = list.length ? list : [{ label: '', days: [] }]
+  return {
+    option_label: str(first.label, LABEL_MAX) || null,
+    days: cleanDays(first.days),
+    options: rest.slice(0, MAX_OPTIONS - 1).map(o => ({ label: str(o.label, LABEL_MAX), days: cleanDays(o.days) })),
+  }
+}
+
+export const optionLetter = (i: number) => String.fromCharCode(65 + i)
+
+/** "Option B: Hotels and train", or "Option B". */
+export function optionName(o: { label: string }, i: number): string {
+  return o.label ? `Option ${optionLetter(i)}: ${o.label}` : `Option ${optionLetter(i)}`
+}
+
 /** What a plan's fields would be, from a request body; undefined = not sent. */
 export interface PlanPatch {
   name?: string
@@ -100,6 +144,9 @@ export interface PlanPatch {
   child_ages?: ChildAge[]
   hotel_level?: string | null
   days?: PlanDay[]
+  option_label?: string | null
+  options?: PlanOption[]
+  chosen_option?: number | null
   notes?: string | null
   request_text?: string | null
 }
@@ -137,6 +184,20 @@ export function readPatch(body: unknown): { patch: PlanPatch; error: string | nu
     if (!Array.isArray(b.days)) return { patch, error: 'The days are missing.' }
     if (b.days.length > MAX_PLAN_DAYS) return { patch, error: `A plan can have up to ${MAX_PLAN_DAYS} days.` }
     patch.days = cleanDays(b.days)
+  }
+  if ('option_label' in b) patch.option_label = str(b.option_label, LABEL_MAX) || null
+  if ('options' in b) {
+    if (!Array.isArray(b.options)) return { patch, error: 'The options are missing.' }
+    if (b.options.length > MAX_OPTIONS - 1) return { patch, error: `A plan can have up to ${MAX_OPTIONS} options.` }
+    if (b.options.some(o => Array.isArray((o as { days?: unknown })?.days) && (o as { days: unknown[] }).days.length > MAX_PLAN_DAYS)) {
+      return { patch, error: `An option can have up to ${MAX_PLAN_DAYS} days.` }
+    }
+    patch.options = cleanOptions(b.options)
+  }
+  if ('chosen_option' in b) {
+    const c = b.chosen_option === null || b.chosen_option === '' ? null : Number(b.chosen_option)
+    if (c !== null && (!Number.isInteger(c) || c < 0 || c >= MAX_OPTIONS)) return { patch, error: 'That option is not in the plan.' }
+    patch.chosen_option = c
   }
   if ('notes' in b) patch.notes = str(b.notes, TEXT_MAX) || null
   if ('request_text' in b) patch.request_text = typeof b.request_text === 'string' ? b.request_text.slice(0, 50_000) || null : null
@@ -209,8 +270,13 @@ export function planGridDays(days: PlanDay[]): QuoteStartDay[] {
  * What the Pricing Grid opens with for "Price this plan" — the same shape as
  * "Quote this tour", so the grid builds and prices it the same way.
  */
-export function planQuoteStart(p: Pick<PlanRow, 'id' | 'name' | 'client_id' | 'start_date' | 'adults' | 'child_ages' | 'days'>): QuoteStart & { planId: string } {
-  const days = cleanDays(p.days)
+export function planQuoteStart(
+  p: Pick<PlanRow, 'id' | 'name' | 'client_id' | 'start_date' | 'adults' | 'child_ages' | 'days'> & Partial<Pick<PlanRow, 'option_label' | 'options'>>,
+  option = 0,
+): QuoteStart & { planId: string } {
+  const all = planOptions(p)
+  const chosen = all[option] ?? all[0]
+  const days = chosen.days
   const pax = planPax(p.adults, p.child_ages)
   return {
     enquiryId: '',
@@ -220,7 +286,7 @@ export function planQuoteStart(p: Pick<PlanRow, 'id' | 'name' | 'client_id' | 's
     startDate: p.start_date && ISO_DATE.test(p.start_date) ? p.start_date : null,
     pax,
     childAges: cleanChildAges((Array.isArray(p.child_ages) ? p.child_ages : []) as ChildAge[], pax ?? 0),
-    tourTitle: p.name || suggestedName(days),
+    tourTitle: (p.name || suggestedName(days)) + (all.length > 1 && chosen.label ? ` (${chosen.label})` : ''),
     tour: null,
     packageType: null,
     days: planGridDays(days),
@@ -228,11 +294,11 @@ export function planQuoteStart(p: Pick<PlanRow, 'id' | 'name' | 'client_id' | 's
 }
 
 /** The copy kept by "Save for reuse": no customer, no dates. */
-export function savedCopy(p: Pick<PlanRow, 'name' | 'hotel_level' | 'days' | 'notes'>): {
-  kind: 'saved'; name: string; hotel_level: string | null; days: PlanDay[]; notes: string | null; source: 'saved'
+export function savedCopy(p: Pick<PlanRow, 'name' | 'hotel_level' | 'days' | 'notes'> & Partial<Pick<PlanRow, 'option_label' | 'options'>>): {
+  kind: 'saved'; name: string; hotel_level: string | null; days: PlanDay[]; option_label: string | null; options: PlanOption[]; notes: string | null; source: 'saved'
 } {
-  const days = cleanDays(p.days)
-  return { kind: 'saved', name: p.name.trim() || suggestedName(days), hotel_level: p.hotel_level, days, notes: p.notes, source: 'saved' }
+  const stored = storeOptions(planOptions(p))
+  return { kind: 'saved', name: p.name.trim() || suggestedName(stored.days), hotel_level: p.hotel_level, ...stored, notes: p.notes, source: 'saved' }
 }
 
 /** A day block as a plan day. */
@@ -328,11 +394,22 @@ export function planMatches(p: { name: string; days: unknown }, query: string): 
 }
 
 /** The plan as short WhatsApp-ready text (used by stage B; shown as a preview now). */
-export function planText(p: { name: string; start_date: string | null; hotel_level_label?: string | null; days: PlanDay[] }): string {
-  const dates = dayDates(p.start_date, p.days.length)
-  const lines = [`*${p.name || suggestedName(p.days)}*`]
+export function planText(p: { name: string; start_date: string | null; hotel_level_label?: string | null; days: PlanDay[]; options?: PlanOption[] }): string {
+  const all = p.options?.length ? p.options : [{ label: '', days: p.days }]
+  const lines = [`*${p.name || suggestedName(all[0].days)}*`]
   if (p.hotel_level_label) lines.push(`Hotels: ${p.hotel_level_label}`)
-  p.days.forEach((d, i) => {
+  if (all.length > 1) lines.push(`${all.length} options: tell us which one you prefer.`)
+  all.forEach((o, k) => {
+    if (all.length > 1) lines.push('', `*${optionName(o, k).toUpperCase()}* (${o.days.length} day${o.days.length === 1 ? '' : 's'})`)
+    lines.push(...dayLines(o.days, p.start_date))
+  })
+  return lines.join('\n')
+}
+
+function dayLines(days: PlanDay[], startDate: string | null): string[] {
+  const dates = dayDates(startDate, days.length)
+  const lines: string[] = []
+  days.forEach((d, i) => {
     const when = dates[i] ? ` (${shortDate(dates[i])})` : ''
     lines.push('', `*Day ${i + 1}${when}: ${d.title || d.city || 'Free day'}*`)
     if (d.description) lines.push(d.description)
@@ -340,8 +417,8 @@ export function planText(p: { name: string; start_date: string | null; hotel_lev
     if (d.travel) lines.push(d.travel)
     const meals = (['breakfast', 'lunch', 'dinner'] as const).filter(m => d.meals[m])
     if (meals.length) lines.push(`Meals: ${meals.join(', ')}`)
-    const night = d.overnight || (i < p.days.length - 1 ? d.city : '')
+    const night = d.overnight || (i < days.length - 1 ? d.city : '')
     if (night) lines.push(`Night in ${night}`)
   })
-  return lines.join('\n')
+  return lines
 }

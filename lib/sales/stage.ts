@@ -5,7 +5,7 @@
 // messages (docs/plans/SALES-BOARD.md §3), so the board cannot disagree with
 // them and nobody can drag a card to "Confirmed" without a deposit.
 
-export const COLUMNS = ['new', 'in_conversation', 'quoted', 'waiting_deposit', 'confirmed', 'travelling', 'completed'] as const
+export const COLUMNS = ['new', 'in_conversation', 'plan_sent', 'quoted', 'waiting_deposit', 'confirmed', 'travelling', 'completed'] as const
 export type Column = (typeof COLUMNS)[number]
 /** The closed list: lost and not_enquiry by staff, cancelled with its booking. */
 export type Stage = Column | 'lost' | 'not_enquiry' | 'cancelled'
@@ -13,6 +13,7 @@ export type Stage = Column | 'lost' | 'not_enquiry' | 'cancelled'
 export const STAGE_LABEL: Record<Stage, string> = {
   new: 'New',
   in_conversation: 'In conversation',
+  plan_sent: 'Plan sent',
   quoted: 'Quoted',
   waiting_deposit: 'Waiting for deposit',
   confirmed: 'Confirmed',
@@ -94,6 +95,17 @@ export interface BriefFacts {
   at: string
 }
 
+/** The request's newest trip plan (migration 529); no price. */
+export interface PlanFacts {
+  id: string
+  name: string
+  status: string
+  chosen_option: number | null
+  options: number
+  sent_at: string | null
+  answer: 'agreed' | 'changes' | null
+}
+
 /** One row of sales_board_cards() (migration 507). */
 export interface CaseFacts {
   id: string
@@ -118,6 +130,8 @@ export interface CaseFacts {
   quotes: QuoteFacts[]
   enquiry: EnquiryFacts | null
   brief: BriefFacts | null
+  /** Absent before migration 529. */
+  plan?: PlanFacts | null
 }
 
 /** It reached the customer. "Not for me" (rejected) was still a quote; a draft that expired was not. */
@@ -143,6 +157,11 @@ export function sentQuotes(quotes: readonly QuoteFacts[]): QuoteFacts[] {
   return sent.filter(q => best.get(q.variant_of ?? q.id) === q)
 }
 
+/** A trip plan (no price) reached the customer: "Plan sent" until a quote goes. */
+export function planWasSent(p: PlanFacts | null | undefined): boolean {
+  return !!p && (Boolean(p.sent_at) || ['sent', 'changes', 'agreed'].includes(p.status))
+}
+
 /** `today` is the company's date, YYYY-MM-DD. */
 export function stageOf(c: CaseFacts, today: string): Stage {
   if (c.closed_as === 'lost' || c.closed_as === 'not_enquiry') return c.closed_as
@@ -157,6 +176,7 @@ export function stageOf(c: CaseFacts, today: string): Stage {
 
   // An itinerary sent on its own (no quote record) carried its price too.
   if (c.manual_quoted_at || c.quotes.some(wasSent) || ['sent', 'confirmed'].includes(c.itinerary?.status ?? '')) return 'quoted'
+  if (planWasSent(c.plan)) return 'plan_sent'
   if (c.first_reply_at) return 'in_conversation'
   // Staff added this person themselves (a call, a referral) and nobody has
   // written: they are already being talked to, not waiting for a first reply.

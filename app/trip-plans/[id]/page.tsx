@@ -24,8 +24,8 @@ import { showToast } from '@/app/contexts/ToastContext'
 import SendPlanDialog from '@/components/trip-plans/SendPlanDialog'
 import PlanSendings from '@/components/trip-plans/PlanSendings'
 import {
-  cleanDays, dayDates, dayFromBlock, emptyDay, planCities, planText, shortDate, suggestedName,
-  type BlockLike, type PlanDay, type PlanRow,
+  cleanDays, dayDates, dayFromBlock, emptyDay, MAX_OPTIONS, optionLetter, optionName, planCities, planOptions, planText, shortDate,
+  storeOptions, suggestedName, type BlockLike, type PlanDay, type PlanOption, type PlanRow,
 } from '@/lib/trip-plans/core'
 
 type Loaded = PlanRow & { priced: { id: string; itinerary_code: string | null } | null; contact: { email: string | null; phone: string | null } | null }
@@ -37,7 +37,10 @@ interface Form {
   adults: string
   child_ages: (number | null)[]
   hotel_level: string
+  /** The option on screen's days. */
   days: PlanDay[]
+  /** Every option (529); the one on screen keeps its days in days until saved or left. */
+  options: PlanOption[]
   notes: string
 }
 interface ClientHit { id: string; full_name: string | null; email: string | null }
@@ -55,13 +58,17 @@ const toForm = (p: PlanRow): Form => ({
   child_ages: Array.isArray(p.child_ages) ? (p.child_ages as (number | null)[]) : [],
   hotel_level: p.hotel_level ?? '',
   days: cleanDays(p.days),
+  options: planOptions(p),
   notes: p.notes ?? '',
 })
 
-const toBody = (f: Form, saved: boolean) => ({
+/** Every option, the one on screen with its current days. */
+const allOptions = (f: Form, active: number): PlanOption[] => f.options.map((o, i) => (i === active ? { ...o, days: f.days } : o))
+
+const toBody = (f: Form, saved: boolean, active: number) => ({
   name: f.name,
   hotel_level: f.hotel_level || null,
-  days: f.days,
+  ...storeOptions(allOptions(f, active)),
   notes: f.notes || null,
   ...(saved ? {} : {
     client_id: f.client_id,
@@ -92,6 +99,7 @@ export default function TripPlanEditor() {
   const [suggestions, setSuggestions] = useState<PlanRow[]>([])
   const [sending, setSending] = useState(false)
   const [sentCount, setSentCount] = useState(0)
+  const [active, setActive] = useState(0)
 
   useEffect(() => {
     let live = true
@@ -103,6 +111,7 @@ export default function TripPlanEditor() {
         if (!j?.success) { setError(j?.error || 'Could not load the plan'); return }
         setPlan(j.data)
         setForm(toForm(j.data))
+        setActive(0)
         setDirty(false)
         const n = cleanDays(j.data.days).length
         // A short plan opens with its days unfolded; a long one folded.
@@ -148,7 +157,7 @@ export default function TripPlanEditor() {
     if (!form || !plan) return false
     setBusy('save')
     try {
-      const res = await fetch(`/api/trip-plans/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(toBody(form, saved)) })
+      const res = await fetch(`/api/trip-plans/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(toBody(form, saved, active)) })
       const j = await res.json().catch(() => null)
       if (!res.ok || !j?.success) throw new Error(j?.error || 'Could not save the plan')
       setPlan(p => (p ? { ...p, ...j.data } : p))
@@ -166,13 +175,23 @@ export default function TripPlanEditor() {
   const priceIt = async () => {
     if (!form) return
     if (!form.days.length) { showToast('warning', 'Add the days first.'); return }
+    // With options, the one on screen is priced; say so when the customer chose another.
+    const many = form.options.length > 1
+    const chosen = plan?.chosen_option ?? null
+    if (many && !(await dialog.confirm({
+      title: `Price ${optionName(form.options[active], active)}?`,
+      message: chosen !== null && chosen !== active
+        ? `The customer chose ${optionName(form.options[chosen] ?? { label: '' }, chosen)}. Open that option to price it instead.`
+        : 'Only this option is priced. The others stay in the plan.',
+      confirmText: 'Price this option',
+    }))) return
     if (plan?.priced && !(await dialog.confirm({
       title: 'Already priced',
       message: `This plan was priced as ${plan.priced.itinerary_code ?? 'a trip'}. Price it again as a new trip?`,
       confirmText: 'Price again',
     }))) return
     if (dirty && !(await save(true))) return
-    router.push(`/pricing-grid?plan=${id}`)
+    router.push(`/pricing-grid?plan=${id}${many ? `&option=${active}` : ''}`)
   }
 
   const openSend = async () => {
@@ -262,6 +281,33 @@ export default function TripPlanEditor() {
     router.push(saved ? '/trip-plans?tab=saved' : '/trip-plans')
   }
 
+  // Options (529): switching keeps the days of the one left; a new option starts as a copy.
+  const foldFor = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, n <= 4]))
+  const showOption = (k: number) => {
+    if (!form || k === active) return
+    const all = allOptions(form, active)
+    setForm({ ...form, options: all, days: all[k].days })
+    setActive(k)
+    setOpen(foldFor(all[k].days.length))
+  }
+  const addOption = () => {
+    if (!form || form.options.length >= MAX_OPTIONS) return
+    const all = allOptions(form, active)
+    const copy = { label: '', days: form.days.map(d => ({ ...d, sights: [...d.sights], meals: { ...d.meals } })) }
+    change(f => ({ ...f, options: [...all, copy], days: copy.days }))
+    setActive(all.length)
+    showToast('success', `${optionName(copy, all.length)} starts as a copy of this one. Change its days.`)
+  }
+  const removeOption = async (k: number) => {
+    if (!form || form.options.length < 2) return
+    if (!(await dialog.confirm({ title: `Remove ${optionName(form.options[k], k)}?`, message: 'Its days go with it. Save afterwards to keep the change.', confirmText: 'Remove', variant: 'danger' }))) return
+    const all = allOptions(form, active).filter((_, i) => i !== k)
+    change(f => ({ ...f, options: all, days: all[0].days }))
+    setActive(0)
+    setOpen(foldFor(all[0].days.length))
+  }
+  const renameOption = (k: number, label: string) => change(f => ({ ...f, options: f.options.map((o, i) => (i === k ? { ...o, label } : o)) }))
+
   const moveDay = (i: number, by: -1 | 1) => change(f => {
     const days = [...f.days]
     const j = i + by
@@ -295,7 +341,8 @@ export default function TripPlanEditor() {
 
   const dates = dayDates(saved ? null : form.start_date || null, form.days.length)
   const levelLabel = form.hotel_level === NO_HOTELS ? 'No hotels' : form.hotel_level ? tier.labelFor(form.hotel_level) : null
-  const text = planText({ name: form.name, start_date: saved ? null : form.start_date || null, hotel_level_label: levelLabel, days: form.days })
+  const text = planText({ name: form.name, start_date: saved ? null : form.start_date || null, hotel_level_label: levelLabel, days: form.days, options: allOptions(form, active) })
+  const many = form.options.length > 1
 
   return (
     <div className="p-6 max-w-5xl mx-auto pb-24">
@@ -433,8 +480,34 @@ export default function TripPlanEditor() {
         )}
       </section>
 
+      <div className="mb-3 flex flex-wrap items-end gap-2">
+        {form.options.map((o, k) => (
+          <div key={k} className={`rounded-lg border px-3 py-1.5 ${k === active ? 'border-primary-400 bg-primary-50' : 'border-gray-200 bg-white'}`}>
+            <button onClick={() => showOption(k)} className="text-left">
+              <span className="block text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                Option {optionLetter(k)}{plan.chosen_option === k ? ' · customer’s choice' : ''}
+              </span>
+              {k !== active && <span className="block text-sm font-medium text-gray-900">{o.label || `${(k === active ? form.days : o.days).length} days`}</span>}
+            </button>
+            {k === active && (
+              <div className="flex items-center gap-1">
+                <input value={o.label} disabled={readOnly} onChange={e => renameOption(k, e.target.value)} maxLength={80}
+                  placeholder={many ? 'Name it: Nile cruise' : 'Name (optional)'} aria-label={`Option ${optionLetter(k)} name`}
+                  className="w-44 text-sm font-medium bg-transparent outline-none border-b border-transparent focus:border-primary-500" />
+                {many && !readOnly && <button onClick={() => removeOption(k)} aria-label="Remove this option" className="p-0.5 text-gray-400 hover:text-red-600"><X className="w-3.5 h-3.5" /></button>}
+              </div>
+            )}
+          </div>
+        ))}
+        {!readOnly && form.options.length < MAX_OPTIONS && form.days.length > 0 && (
+          <button onClick={addOption} className="text-sm text-primary-700 font-medium hover:underline px-1 py-2" title="Another way of doing the trip; the customer picks one">
+            + Add an option
+          </button>
+        )}
+      </div>
+
       <div className="flex items-center justify-between mb-2">
-        <h2 className="text-sm font-semibold text-gray-700">{form.days.length} day{form.days.length === 1 ? '' : 's'}{cities.length ? ` · ${cities.join(', ')}` : ''}</h2>
+        <h2 className="text-sm font-semibold text-gray-700">{many ? `${optionName(form.options[active], active)}: ` : ''}{form.days.length} day{form.days.length === 1 ? '' : 's'}{cities.length ? ` · ${cities.join(', ')}` : ''}</h2>
         <div className="flex items-center gap-3 text-xs">
           <button onClick={() => setOpen(Object.fromEntries(form.days.map((_, i) => [i, true])))} className="text-gray-500 hover:text-gray-800">Open all</button>
           <button onClick={() => setOpen({})} className="text-gray-500 hover:text-gray-800">Fold all</button>

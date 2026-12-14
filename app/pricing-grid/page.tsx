@@ -251,8 +251,11 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   // The trip plan being priced ("Price this plan"), until its trip is saved.
   // Any other fresh start or opened trip is not that plan's.
   const pricingPlanId = useRef<string | null>(null)
+  /** Which of the plan's options is being priced (529). */
+  const pricingPlanOption = useRef<number | null>(null)
   const startFresh = (known: (prev: GridConfig) => Partial<GridConfig> = () => ({})) => {
     pricingPlanId.current = null
+    pricingPlanOption.current = null
     const company = companyDefaultsRef.current
     takesLateDefaults.current = company === null
     setConfig(prev => freshConfig(DEFAULT_CONFIG, company, known(prev)))
@@ -425,7 +428,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   // "Price this plan" (?plan=<id>, docs/plans/TRIP-PLAN-FIRST.md): the plan's
   // client, date, travellers and days, built from the day blocks like "Quote
   // this tour". The trip saved from it is linked back to the plan.
-  const openFromPlan = async (planId: string) => {
+  const openFromPlan = async (planId: string, option: string | null = null) => {
     setDays([])
     setBlockNotes({})
     setSaveMessage(null)
@@ -433,11 +436,12 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     setSavedQuoteNumber(null)
     clearStorage(keys)
     pricingPlanId.current = null
+    pricingPlanOption.current = null
     try {
-      const res = await fetch(`/api/trip-plans/${planId}/quote-start`)
+      const res = await fetch(`/api/trip-plans/${planId}/quote-start${option !== null ? `?option=${encodeURIComponent(option)}` : ''}`)
       const json = await res.json().catch(() => ({}))
       if (!res.ok || !json?.success) throw new Error(json?.error || 'Could not read the plan')
-      const start = json.data as QuoteStart & { planId: string; hotelLevel: string | null }
+      const start = json.data as QuoteStart & { planId: string; hotelLevel: string | null; option?: number }
       startFresh(prev => ({
         currency: prev.currency,
         exchangeRate: prev.exchangeRate,
@@ -449,6 +453,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         tourName: start.tourTitle ?? '',
       }))
       pricingPlanId.current = start.planId
+      pricingPlanOption.current = typeof start.option === 'number' ? start.option : null
       if (start.clientId) loadClient(start.clientId)
       setPendingTour(start)
     } catch (err) {
@@ -511,7 +516,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       const planParam = searchParams?.get('plan')
       if (planParam) {
         hasProcessedParams.current = true
-        openFromPlan(planParam)
+        openFromPlan(planParam, searchParams?.get('option') ?? null)
         return
       }
       if (enquiryParam) {
@@ -1189,6 +1194,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   // all of it is read (lib/fetch-trip): its details and days go in together.
   const handleLoadItinerary = async (itineraryId: string, from?: { group: QuoteGroup; ask: VariantAsk; levels: Level[] }): Promise<boolean> => {
     pricingPlanId.current = null
+    pricingPlanOption.current = null
     // A save still running would put its trip's number on the one opened here.
     if (savingRef.current) {
       showToast('warning', 'Wait for the save to finish, then open the trip.')
@@ -1529,9 +1535,11 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         if (Array.isArray(data.warnings)) for (const w of data.warnings as string[]) showToast('error', w)
         // Priced from a trip plan: the plan now shows "Priced" and links here.
         const fromPlan = pricingPlanId.current
+        const fromOption = pricingPlanOption.current
         if (fromPlan && data.itineraryId) {
           pricingPlanId.current = null
-          fetch(`/api/trip-plans/${fromPlan}/priced`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itinerary_id: data.itineraryId }) })
+          pricingPlanOption.current = null
+          fetch(`/api/trip-plans/${fromPlan}/priced`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itinerary_id: data.itineraryId, option: fromOption }) })
             .then(r => (r.ok ? null : showToast('warning', 'Saved, but the trip plan could not be marked as priced.')))
             .catch(() => {})
         }

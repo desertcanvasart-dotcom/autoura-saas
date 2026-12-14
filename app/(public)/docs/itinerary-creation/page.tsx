@@ -53,6 +53,8 @@ export default function ItineraryCreationPage() {
           <li><strong>Send plan</strong> sends it by WhatsApp or email as a <strong>web page</strong>, a <strong>PDF</strong> or both, in your company&apos;s look and with no price anywhere. <strong>Copy link</strong> only makes the page link. You can add a note above the message, and <strong>See the PDF</strong> shows it first</li>
           <li>On the web page the customer answers <strong>This works for us</strong> or <strong>I&apos;d like changes</strong>, with what to change. Your team gets a bell, and the plan shows <strong>Agreed</strong> or <strong>Changes asked</strong></li>
           <li><strong>Sent to the customer</strong>, on the plan, lists every sending: how, to whom, whether it was opened, and the answer. Each keeps the plan as it was sent; sending again closes the earlier link</li>
+          <li><strong>Add an option</strong> gives the plan up to 3 ways of doing the trip, such as &ldquo;Nile cruise&rdquo; and &ldquo;Hotels and train&rdquo;. Each starts as a copy of the one on screen; name it and change its days. The customer sees every option and picks one, and only that one is priced: <strong>Price this plan</strong> prices the option on screen</li>
+          <li>On the <strong>Sales board</strong>, a request whose plan was sent sits in <strong>Plan sent</strong> until a quote goes</li>
           <li><strong>Archive</strong> puts away a plan the customer did not take</li>
         </ul>
         <Tip>
