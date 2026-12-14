@@ -14415,6 +14415,110 @@ export interface Database {
           },
         ]
       }
+      trip_plans: {
+        Row: {
+          id: string
+          tenant_id: string
+          kind: string
+          name: string
+          status: string
+          client_id: string | null
+          client_name: string | null
+          source: string | null
+          start_date: string | null
+          adults: number | null
+          child_ages: Json
+          hotel_level: string | null
+          days: Json
+          notes: string | null
+          request_text: string | null
+          from_saved_id: string | null
+          times_used: number
+          priced_itinerary_id: string | null
+          priced_at: string | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          kind?: string
+          name?: string
+          status?: string
+          client_id?: string | null
+          client_name?: string | null
+          source?: string | null
+          start_date?: string | null
+          adults?: number | null
+          child_ages?: Json
+          hotel_level?: string | null
+          days?: Json
+          notes?: string | null
+          request_text?: string | null
+          from_saved_id?: string | null
+          times_used?: number
+          priced_itinerary_id?: string | null
+          priced_at?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          kind?: string
+          name?: string
+          status?: string
+          client_id?: string | null
+          client_name?: string | null
+          source?: string | null
+          start_date?: string | null
+          adults?: number | null
+          child_ages?: Json
+          hotel_level?: string | null
+          days?: Json
+          notes?: string | null
+          request_text?: string | null
+          from_saved_id?: string | null
+          times_used?: number
+          priced_itinerary_id?: string | null
+          priced_at?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_plans_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_plans_from_saved_id_fkey"
+            columns: ["from_saved_id"]
+            isOneToOne: false
+            referencedRelation: "trip_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_plans_priced_itinerary_id_fkey"
+            columns: ["priced_itinerary_id"]
+            isOneToOne: false
+            referencedRelation: "itineraries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_plans_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       unified_conversations: {
         Row: {
           id: string

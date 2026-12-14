@@ -25,7 +25,8 @@ export default function ItineraryCreationPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Ways In</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Parse</strong> on a WhatsApp conversation, or the purple sparkles icon on an email on the Inbox&apos;s Email tab &mdash; the Quote Builder opens and reads the conversation</li>
+          <li><strong>Parse</strong> on a WhatsApp conversation, or the purple sparkles icon on an email on the Inbox&apos;s Email tab, then <strong>Price now</strong> &mdash; the Quote Builder opens and reads the conversation. <strong>Plan first</strong> makes a trip plan instead (below)</li>
+          <li><strong>Price this plan</strong> on a trip plan &mdash; opens it with the plan&apos;s days</li>
           <li><strong>New Quote</strong> on the B2C quotes or B2B quotes tab of Quotes &mdash; opens it in that mode</li>
           <li>From a client&apos;s page &mdash; opens it for that client</li>
           <li><strong>Price in Grid</strong> in the itinerary editor &mdash; opens that itinerary</li>
@@ -33,6 +34,26 @@ export default function ItineraryCreationPage() {
         </ul>
         <Tip>
           Your work in the Quote Builder is kept in this browser until you save, so a closed tab does not lose it.
+        </Tip>
+      </section>
+
+      {/* Trip plans */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Trip Plans: the Days First, the Price Later</h2>
+        <p className="text-gray-600 mb-3">
+          Many travellers change the first programme, or don&apos;t yet know what they want. A <strong>trip plan</strong> is the programme alone: the days, the cities, where they sleep, what they see, the meals, how they travel and the hotel level. It has no suppliers and no price, so it is quick to write and to change. Price it once the customer agrees.
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700">
+          <li><strong>Parse &rsaquo; Plan first</strong> on a WhatsApp conversation or an email: the AI reads the days, and the plan opens with the client, the arrival date, the travellers and the request beside it. No rates are looked up</li>
+          <li><strong>Sell &rsaquo; Trip plans &rsaquo; New plan</strong> starts an empty one</li>
+          <li>In the plan, change any day, move days up or down, <strong>Add a day</strong>, or <strong>Add from day blocks</strong>. The hotel level is one of your tiers, or <strong>No hotels</strong></li>
+          <li><strong>The plan as text</strong> gives the days ready to paste into WhatsApp</li>
+          <li><strong>Price this plan</strong> saves it and opens the Quote Builder with every day filled in and matched to your day blocks, for the plan&apos;s client, date and travellers. When you save the trip, the plan shows <strong>Priced</strong> and links to it. You can still change the plan and price it again</li>
+          <li><strong>Save for reuse</strong> keeps a copy with no customer and no dates under <strong>Trip plans &rsaquo; Saved plans</strong>. <strong>Start a plan from it</strong> copies it for a new customer, and the list shows how often each was used. A new plan offers the saved plans with the same cities and about the same length</li>
+          <li><strong>Archive</strong> puts away a plan the customer did not take</li>
+        </ul>
+        <Tip>
+          Sending a plan to the customer as a web page or a PDF is coming next. Until then, copy the plan as text into WhatsApp or an email.
         </Tip>
       </section>
 
