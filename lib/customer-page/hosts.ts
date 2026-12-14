@@ -39,7 +39,7 @@ export function tripHostSite(host: string | null | undefined): string | null {
 }
 
 /** Paths a trip address serves: customer pages, their APIs, and what they load. */
-const CUSTOMER_PREFIXES = ['/q/', '/api/q/', '/share/', '/api/share/', '/portal/', '/api/portal/', '/my-trips/', '/api/traveller-auth/', '/api/traveller/', '/_next/']
+const CUSTOMER_PREFIXES = ['/q/', '/api/q/', '/p/', '/api/p/', '/share/', '/api/share/', '/portal/', '/api/portal/', '/my-trips/', '/api/traveller-auth/', '/api/traveller/', '/_next/']
 const CUSTOMER_FILES = ['/my-trips', '/robots.txt', '/favicon.ico', '/favicon.png', '/icon.png', '/apple-icon.png']
 
 export function isCustomerPath(pathname: string): boolean {

@@ -14415,6 +14415,90 @@ export interface Database {
           },
         ]
       }
+      trip_plan_sends: {
+        Row: {
+          id: string
+          tenant_id: string
+          plan_id: string
+          token: string
+          snapshot: Json
+          channel: string
+          parts: string
+          recipient: string | null
+          message: string | null
+          sent_by: string | null
+          created_at: string
+          expires_at: string
+          revoked_at: string | null
+          view_count: number
+          first_viewed_at: string | null
+          last_viewed_at: string | null
+          answer: string | null
+          answer_note: string | null
+          answer_name: string | null
+          answered_at: string | null
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          plan_id: string
+          token: string
+          snapshot: Json
+          channel: string
+          parts: string
+          recipient?: string | null
+          message?: string | null
+          sent_by?: string | null
+          created_at?: string
+          expires_at: string
+          revoked_at?: string | null
+          view_count?: number
+          first_viewed_at?: string | null
+          last_viewed_at?: string | null
+          answer?: string | null
+          answer_note?: string | null
+          answer_name?: string | null
+          answered_at?: string | null
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          plan_id?: string
+          token?: string
+          snapshot?: Json
+          channel?: string
+          parts?: string
+          recipient?: string | null
+          message?: string | null
+          sent_by?: string | null
+          created_at?: string
+          expires_at?: string
+          revoked_at?: string | null
+          view_count?: number
+          first_viewed_at?: string | null
+          last_viewed_at?: string | null
+          answer?: string | null
+          answer_note?: string | null
+          answer_name?: string | null
+          answered_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_plan_sends_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "trip_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_plan_sends_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_plans: {
         Row: {
           id: string

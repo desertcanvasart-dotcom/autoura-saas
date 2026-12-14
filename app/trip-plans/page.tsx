@@ -19,7 +19,10 @@ import { cleanDays, planCities, planMatches, planPax, shortDate, type PlanRow } 
 
 type Tab = 'plan' | 'saved'
 const STATUS: Record<string, { label: string; cls: string }> = {
-  draft: { label: 'Not priced', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  draft: { label: 'Not sent', cls: 'bg-gray-50 text-gray-700 border-gray-200' },
+  sent: { label: 'Sent', cls: 'bg-blue-50 text-blue-800 border-blue-200' },
+  changes: { label: 'Changes asked', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  agreed: { label: 'Agreed', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
   priced: { label: 'Priced', cls: 'bg-green-50 text-green-800 border-green-200' },
   archived: { label: 'Archived', cls: 'bg-gray-100 text-gray-600 border-gray-200' },
 }
