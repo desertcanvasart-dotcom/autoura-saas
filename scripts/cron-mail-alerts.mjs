@@ -11,7 +11,11 @@
  * a reminder; past the deadline the line goes back to the office with the next
  * supplier named. Same 5-minute beat, so it shares this service rather than
  * needing a new Railway cron (docs/CRON-JOBS.md: one config per service is
- * the mistake to make once, not twice). Both are called even if one fails.
+ * the mistake to make once, not twice).
+ *
+ * And GET /api/cron/rate-requests (docs/plans/AGENT-RATE-REQUESTS.md): a rate
+ * request to a hotel or cruise unanswered at its reply time becomes No reply
+ * and rings its sender's bell. All three are called even if one fails.
  *
  * Exits 1 when any mailbox or any request failed, so Railway records a bad
  * run as bad (same rule as cron-gmail-sync.mjs).
@@ -65,4 +69,11 @@ const deadlines = await call('service-booking-deadlines', '/api/cron/service-boo
   return failures.length === 0
 })
 
-process.exit(mail && deadlines ? 0 : 1)
+const rates = await call('rate-requests', '/api/cron/rate-requests', (body) => {
+  const { waiting = 0, expired = 0, failures = [] } = body
+  console.log(`[rate-requests] ${waiting} past reply time, ${expired} marked No reply`)
+  for (const f of failures) console.error(`[rate-requests]   ${f}`)
+  return failures.length === 0
+})
+
+process.exit(mail && deadlines && rates ? 0 : 1)

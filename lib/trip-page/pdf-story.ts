@@ -19,6 +19,7 @@ import type { NarrativeBundle } from '@/lib/publish/narrative'
 import { loadTripRows } from './load'
 import { dayStory, type StoryDay, type StoryService } from './story'
 import { tripFacts, tripWriting } from './writing'
+import { hideNamesInText, loadPropertyNameRule, type PropertyNameRule } from '@/lib/customer-page/property-names'
 
 export interface PdfStoryDay {
   dayNumber: number
@@ -68,8 +69,19 @@ export async function loadPdfStory(admin: SupabaseClient, tenantId: string, quot
     const bundle = ((writing as { approved?: unknown } | null)?.approved ?? null) as NarrativeBundle | null
     if (!bundle) return null
     const days = toClientItinerary({}, rows.dayRows).days as StoryDay[]
-    return pdfStory(days, rows.services, bundle)
+    const rule = await loadPropertyNameRule(admin, tenantId, { itineraryId, quoteId: typeof quote.id === 'string' ? quote.id : null })
+    return hideNamesInStory(pdfStory(days, rows.services, bundle), rule)
   } catch {
     return null
+  }
+}
+
+/** The story with each hotel and ship written as its category, until the deposit (lib/customer-page/property-names). */
+export function hideNamesInStory(story: PdfStory | null, rule: PropertyNameRule): PdfStory | null {
+  if (!story || !rule.hide) return story
+  const h = (t: string) => hideNamesInText(t, rule)
+  return {
+    opening: story.opening ? story.opening.map(h) : null,
+    days: story.days.map(d => ({ ...d, title: h(d.title), paragraphs: d.paragraphs.map(h) })),
   }
 }
