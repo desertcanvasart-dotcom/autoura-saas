@@ -1,6 +1,6 @@
 # Trip plan first, price later
 
-Status: **plan only, decisions open** (2026-12-14). Nothing built.
+Status: **decisions settled 2026-12-14**: the owner accepted every recommendation in section 6. Nothing built; stage A next.
 
 ## 1. In short
 
@@ -61,7 +61,7 @@ A plan can have **up to 3 options**, such as "Nile cruise" and "Hotels and train
 - **Fewer wrong quotes.** No priced quote for a trip the customer never wanted.
 - **A record of what the customer asked to change**, for the AI to learn from later.
 
-## 6. Decisions for the owner
+## 6. Decisions (settled 2026-12-14, all as recommended)
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
