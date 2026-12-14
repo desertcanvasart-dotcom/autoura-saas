@@ -40,6 +40,7 @@ import {
 } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { TaskChecklist, ChecklistSummary } from '@/components/tasks/TaskChecklist'
+import RateRequestsPanel from '@/components/tasks/RateRequestsPanel'
 import type { ChecklistItem, GenerationSnapshot } from '@/lib/tasks/itinerary-tasks'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useRole } from '@/hooks/useRole'
@@ -1536,6 +1537,12 @@ export default function TasksPage() {
                       setTasks(prev => prev.map(t => (t.id === updated.id ? { ...t, ...updated } : t)))
                     }}
                   />
+                  {/* Hotels and cruises: ask them for rates (docs/plans/AGENT-RATE-REQUESTS.md). */}
+                  {editingTask.service_type === 'accommodation' && editingTask.linked_type === 'itinerary' && editingTask.linked_id && (
+                    <div className="mt-4 pt-4 border-t border-gray-100">
+                      <RateRequestsPanel taskId={editingTask.id} />
+                    </div>
+                  )}
                 </div>
               ) : (
               <div>

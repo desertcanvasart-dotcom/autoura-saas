@@ -1,0 +1,255 @@
+// ============================================
+// Hotel and cruise names, or only their category, for the customer
+// ============================================
+// docs/plans/HOTEL-CATEGORIES.md. At quoting time the agency may not get the
+// exact hotel or ship it priced, so until the deposit is paid a customer sees
+// the category ("4-star hotel", "5-star Nile cruise"), never the name. From
+// the first payment on the booking, the names.
+//
+// ONE rule for every place a customer sees the trip (share page, quote page,
+// quote PDF, itinerary PDF, map, Copilot drafts): each asks loadPropertyNameRule
+// and passes the result here. None decides on its own.
+//
+// The team always sees the names: nothing here touches stored text; the
+// category is written in as the text is shown.
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { propertyMentions, type NightProperty } from '@/lib/pricing/night-text'
+import { propertyFromService, type ServiceLike } from '@/lib/itineraries/overnight-property'
+
+// ── The wording ─────────────────────────────────────────────────────────────
+
+/** The rates hold a tier, not stars: the owner's mapping (2026-12-12). */
+const TIER_STARS: Record<string, string> = {
+  budget: '3-star',
+  standard: '4-star',
+  deluxe: '5-star',
+  luxury: '5-star luxury',
+}
+
+/** "4-star", or null for a tier the mapping does not know. */
+export function tierStars(tier: string | null | undefined): string | null {
+  return TIER_STARS[String(tier ?? '').trim().toLowerCase()] ?? null
+}
+
+export type PropertyKind = 'hotel' | 'cruise' | 'ship'
+
+/** "4-star hotel", "5-star luxury Nile cruise"; "hotel" / "Nile cruise" with no known tier. */
+export function propertyCategory(kind: PropertyKind, tier: string | null | undefined): string {
+  const stars = tierStars(tier)
+  const noun = kind === 'hotel' ? 'hotel' : 'Nile cruise'
+  return stars ? `${stars} ${noun}` : noun
+}
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+// ── The rule ────────────────────────────────────────────────────────────────
+
+export interface PropertyNameRule {
+  /** true: the customer sees categories only. */
+  hide: boolean
+  /** Every hotel and ship in the company's rates, with its tier: finds names in text. */
+  catalog: NightProperty[]
+  /** The rate rows this trip is priced at: their tier wins for a name they share. */
+  pricedIds: ReadonlySet<string>
+  /** The trip's own tier, for a night whose rate is unknown. */
+  tripTier: string | null
+}
+
+/** Names shown: the rule for a company that has not switched this on. */
+export const SHOW_NAMES: PropertyNameRule = { hide: false, catalog: [], pricedIds: new Set(), tripTier: null }
+
+/**
+ * Does the customer see the names? Only the company's setting can hide them;
+ * the deposit, or the sender's "show hotel names on this quote", shows them.
+ */
+export function namesShown(input: { settingOn: boolean; showOnThisTrip: boolean; depositPaid: boolean }): boolean {
+  return !input.settingOn || input.showOnThisTrip || input.depositPaid
+}
+
+/** Booking statuses that mean the deposit is in (migration 388 sets them from the money). */
+const PAID_STATUSES = new Set(['confirmed', 'paid_full', 'completed'])
+
+/** A booking row says the deposit is paid: money recorded, or a paid status. */
+export function bookingDepositPaid(b: { status?: string | null; total_paid?: number | string | null }): boolean {
+  if (String(b.status ?? '') === 'cancelled') return false
+  return Number(b.total_paid ?? 0) > 0 || PAID_STATUSES.has(String(b.status ?? ''))
+}
+
+/** The company's setting, from tenants.customer_page (Settings → Customer pages). */
+export function settingOn(customerPage: unknown): boolean {
+  return !!customerPage && typeof customerPage === 'object' &&
+    (customerPage as { hotelNamesAfterDeposit?: unknown }).hotelNamesAfterDeposit === true
+}
+
+type Db = SupabaseClient
+
+/**
+ * The rule for one trip. Never throws. When a read fails the names are
+ * hidden for a company that has the setting on (a name must not leak because
+ * a read failed); a company without the setting always sees names.
+ */
+export async function loadPropertyNameRule(
+  admin: Db,
+  tenantId: string,
+  trip: { itineraryId: string | null; quoteId?: string | null },
+): Promise<PropertyNameRule> {
+  let on: boolean
+  try {
+    const { data, error } = await admin.from('tenants').select('customer_page').eq('id', tenantId).maybeSingle()
+    if (error) throw error
+    on = settingOn((data as { customer_page?: unknown } | null)?.customer_page)
+  } catch {
+    // Cannot tell: hide. The category is true either way.
+    on = true
+  }
+  if (!on) return SHOW_NAMES
+
+  const [paid, trip_, catalog, priced] = await Promise.all([
+    depositPaid(admin, tenantId, trip.itineraryId, trip.quoteId ?? null),
+    tripSettings(admin, tenantId, trip.itineraryId),
+    loadCatalog(admin, tenantId),
+    pricedRateIds(admin, trip.itineraryId),
+  ])
+  if (namesShown({ settingOn: true, showOnThisTrip: trip_.showNames, depositPaid: paid })) return SHOW_NAMES
+  return { hide: true, catalog, pricedIds: priced, tripTier: trip_.tier }
+}
+
+async function depositPaid(admin: Db, tenantId: string, itineraryId: string | null, quoteId: string | null): Promise<boolean> {
+  const or = [itineraryId ? `itinerary_id.eq.${itineraryId}` : null, quoteId ? `quote_id.eq.${quoteId}` : null].filter(Boolean).join(',')
+  if (!or) return false
+  try {
+    const { data, error } = await admin.from('bookings').select('status, total_paid').eq('tenant_id', tenantId).or(or)
+    if (error) return false
+    return ((data ?? []) as Array<{ status: string | null; total_paid: number | null }>).some(bookingDepositPaid)
+  } catch {
+    return false
+  }
+}
+
+/** The trip's tier and the sender's "show hotel names" (itineraries.show_property_names, migration 525). */
+async function tripSettings(admin: Db, tenantId: string, itineraryId: string | null): Promise<{ tier: string | null; showNames: boolean }> {
+  if (!itineraryId) return { tier: null, showNames: false }
+  const tier = await admin.from('itineraries').select('tier').eq('id', itineraryId).eq('tenant_id', tenantId).maybeSingle()
+    .then(r => ((r.data as { tier?: string | null } | null)?.tier ?? null), () => null)
+  // Read on its own: before migration 525 is applied the column does not
+  // exist, and that must read as "not chosen", not break the page.
+  const showNames = await admin.from('itineraries').select('show_property_names').eq('id', itineraryId).eq('tenant_id', tenantId).maybeSingle()
+    .then(r => !r.error && (r.data as { show_property_names?: boolean } | null)?.show_property_names === true, () => false)
+  return { tier, showNames }
+}
+
+async function loadCatalog(admin: Db, tenantId: string): Promise<NightProperty[]> {
+  try {
+    const [hotels, ships] = await Promise.all([
+      admin.from('accommodation_rates').select('id, property_name, hotel_name, tier').eq('tenant_id', tenantId),
+      admin.from('nile_cruises').select('id, ship_name, tier').eq('tenant_id', tenantId),
+    ])
+    const out: NightProperty[] = []
+    for (const r of (hotels.data ?? []) as Array<{ id: string; property_name?: string | null; hotel_name?: string | null; tier?: string | null }>) {
+      const name = String(r.property_name || r.hotel_name || '').trim()
+      if (name) out.push({ id: String(r.id), name, kind: 'hotel', tier: r.tier ?? null })
+    }
+    for (const r of (ships.data ?? []) as Array<{ id: string; ship_name?: string | null; tier?: string | null }>) {
+      const name = String(r.ship_name || '').trim()
+      if (name) out.push({ id: String(r.id), name, kind: 'ship', tier: r.tier ?? null })
+    }
+    return out
+  } catch {
+    return []
+  }
+}
+
+async function pricedRateIds(admin: Db, itineraryId: string | null): Promise<Set<string>> {
+  if (!itineraryId) return new Set()
+  try {
+    const { data: days } = await admin.from('itinerary_days').select('id').eq('itinerary_id', itineraryId)
+    const ids = (days ?? []).map((d: { id: string }) => d.id)
+    if (!ids.length) return new Set()
+    const { data } = await admin.from('itinerary_services').select('rate_table, rate_id').in('itinerary_day_id', ids)
+    return new Set(((data ?? []) as Array<{ rate_table: string | null; rate_id: string | null }>)
+      .filter(r => r.rate_id && (r.rate_table === 'accommodation_rates' || r.rate_table === 'nile_cruises'))
+      .map(r => String(r.rate_id)))
+  } catch {
+    return new Set()
+  }
+}
+
+// ── Applying it ─────────────────────────────────────────────────────────────
+
+/** The tier of a property: the row this trip is priced at, else any row of that name, else the trip's. */
+function tierOf(rule: PropertyNameRule, ids: readonly string[]): string | null {
+  const rows = rule.catalog.filter(p => ids.includes(p.id))
+  const priced = rows.find(p => rule.pricedIds.has(p.id) && p.tier)
+  return priced?.tier ?? rows.find(p => p.tier)?.tier ?? rule.tripTier
+}
+
+const ARTICLE_BEFORE = /\b(the|a|an|your|our)\s+$/i
+
+/**
+ * The text with every hotel and ship of the rates it names written as
+ * "your 4-star hotel" / "your 5-star Nile cruise". As is when names are shown.
+ */
+export function hideNamesInText(text: string, rule: PropertyNameRule): string
+export function hideNamesInText(text: string | null, rule: PropertyNameRule): string | null
+export function hideNamesInText(text: string | null, rule: PropertyNameRule): string | null {
+  if (!rule.hide || !text) return text
+  const mentions = propertyMentions(text, rule.catalog)
+  if (!mentions.length) return text
+  let out = ''
+  let at = 0
+  for (const m of mentions) {
+    let before = text.slice(at, m.start)
+    const article = before.match(ARTICLE_BEFORE)
+    if (article) before = before.slice(0, before.length - article[0].length)
+    const lead = (out + before).replace(/\s+$/, '')
+    const sentenceStart = lead === '' || /[.!?:\n]$/.test(lead) || (!!article && /^[A-Z]/.test(article[1]))
+    const phrase = `your ${propertyCategory(m.kind === 'ship' ? 'ship' : 'hotel', tierOf(rule, m.ids))}`
+    out += before + (sentenceStart ? capital(phrase) : phrase)
+    at = m.end
+  }
+  return out + text.slice(at)
+}
+
+/** A service line with its rate pin (migration 353), as the night's line is read. */
+export type PinnedServiceLike = ServiceLike & { rate_table?: string | null; rate_id?: string | null }
+
+/**
+ * The night's hotel or ship as the customer may see it: its name, or
+ * "4-star hotel" / "5-star Nile cruise". Null when the lines name none.
+ */
+export function customerOvernight(lines: readonly PinnedServiceLike[] | null | undefined, rule: PropertyNameRule): { name: string; kind: 'hotel' | 'cruise' } | null {
+  for (const line of lines ?? []) {
+    const property = propertyFromService(line)
+    if (!property) continue
+    if (!rule.hide) return property
+    const pinned = line.rate_id && (line.rate_table === 'accommodation_rates' || line.rate_table === 'nile_cruises') ? [String(line.rate_id)] : []
+    const byName = propertyMentions(property.name, rule.catalog).flatMap(m => m.ids)
+    const tier = tierOf(rule, pinned.length && rule.catalog.some(p => p.id === pinned[0]) ? pinned : byName)
+    return { name: capital(propertyCategory(property.kind, tier)), kind: property.kind }
+  }
+  return null
+}
+
+/** The share page's trip with each hotel and ship written as its category (the night's own line is resolved by customerOvernight). */
+export function hideNamesInClientItinerary<T extends {
+  tripName: string
+  days: Array<{ title: string | null; description: string | null; city: string | null; overnightCity: string | null; hotelName: string | null; attractions: string[] }>
+}>(it: T, rule: PropertyNameRule): T {
+  if (!rule.hide) return it
+  const h = (s: string | null) => hideNamesInText(s, rule)
+  return {
+    ...it,
+    tripName: hideNamesInText(it.tripName, rule),
+    days: it.days.map(d => ({
+      ...d,
+      title: h(d.title),
+      description: h(d.description),
+      city: h(d.city),
+      overnightCity: h(d.overnightCity),
+      // The old column nothing fills: never a name while names are hidden.
+      hotelName: null,
+      attractions: d.attractions.map(a => hideNamesInText(a, rule)),
+    })),
+  }
+}

@@ -25,7 +25,7 @@ export const STARTER_SUPPLIER_TEMPLATES: StarterTemplate[] = [
   // ---------- Hotels ----------
   {
     name: 'Hotel — rate and availability request',
-    description: 'Asks a hotel for availability and its best rate before quoting a client.',
+    description: 'Asks a hotel for availability and its best rate before quoting a client. Used by Ask for rates on an itinerary task.',
     category: 'supplier',
     subcategory: 'rate_request',
     channel: 'email',
@@ -128,6 +128,29 @@ Guests: {{num_guests}}
 Cabins: {{room_details}}
 
 We'll confirm as soon as our client decides.
+
+${SIGN_OFF}
+`,
+  },
+  {
+    name: 'Cruise — rate and availability request',
+    description: 'Asks a Nile cruise for cabin availability and its best rate before quoting a client. Used by Ask for rates on an itinerary task.',
+    category: 'supplier',
+    subcategory: 'cruise_rate_request',
+    channel: 'email',
+    subject: 'Cabin availability and rate request — sailing {{check_in}}',
+    body: t`
+Dear {{supplier_name}} reservations team,
+
+We'd like to check cabin availability and your best rate for:
+
+Embarkation: {{check_in}}
+Disembarkation: {{check_out}}
+Nights: {{nights}}
+Guests: {{num_guests}}
+Cabins: {{room_details}}
+
+Please include what the rate covers (meals, sightseeing), your cancellation policy and how long you can hold the cabins.
 
 ${SIGN_OFF}
 `,
