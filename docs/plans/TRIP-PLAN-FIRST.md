@@ -38,7 +38,7 @@ So the new work is mostly the **screens**, not the data. A plan needs little or 
 1. On WhatsApp or email, **Parse** asks: **Plan first** or **Price now**. Price now is today's flow, unchanged.
 2. **Plan first** opens the plan editor with a draft written from the conversation. The example in the owner's screenshot would give: arrive in Cairo 26 Dec at 04:00, Cairo, Aswan, Luxor, leave Luxor 30 Dec at 17:00, 2 adults and 1 child aged 17, no hotels, no flights, airport transfers, city tours with a guide.
 3. Staff change the days: add a day block, move a day, change a city, tick meals, choose a hotel level. Each day's text can be written by AI, as on tours today.
-4. **Send plan**, as a WhatsApp message (the days as short text) and/or a link to the plan page.
+4. **Send plan**. Like an itinerary today, a plan has **both views**: the **web page** (a link) and a **PDF**, both in the company's look and with no price. The sender picks the page, the PDF or both, by WhatsApp or email. The WhatsApp message can also carry the days as short text.
 5. The customer answers on WhatsApp, or on the page: **This works for us** or **I'd like changes** (a note).
 6. Staff change the plan and send it again. Each sending is kept, so you can see what changed.
 7. When the customer agrees, **Price this plan**. The Pricing Grid opens with every day filled in. Staff choose hotels and save a quote as they do today. The quote remembers its plan.
@@ -57,6 +57,9 @@ Any plan can be saved for later with **Save for reuse**, such as "Cairo, Aswan a
 - A saved plan is for staff and never shown to customers. If it sells well, **Make it a tour** copies it into Tours as a draft. Publishing that tour, with its price, stays as today.
 
 ## 4. What the customer sees
+
+The same content in both views, the **web page** and the **PDF**. Both are made from the same plan, so they never differ. The PDF is the itinerary PDF's layout without the price pages; the page is the quote page's layout without the price, Accept button or deposit.
+
 
 - The company's look, the trip name, and the dates or the number of days.
 - Day by day: the city, what is seen, the meals, the night's city, and the travel between cities.
@@ -78,7 +81,7 @@ Any plan can be saved for later with **Save for reuse**, such as "Cairo, Aswan a
 |---|---|---|---|
 | 1 | Name the customer sees | Trip plan / Proposal / Draft programme | **Trip plan** |
 | 2 | What Parse does | Always ask Plan or Price / Plan by default / A company setting | **Always ask**, two buttons; Price now stays as today |
-| 3 | How it is sent | WhatsApp text / Link / Both, sender picks | **Both, sender picks**, as quotes do today |
+| 3 | How it is sent | Page link / PDF / Both, sender picks (+ WhatsApp text) | **Page, PDF or both, sender picks**, as quotes do today (owner 12-14: both views required) |
 | 4 | Options in one plan | One / Up to 3 | **Up to 3**; the customer picks one |
 | 5 | Hotels on the plan | Level only / Example hotels / Nothing | **Level only** (4-star or 5-star) |
 | 6 | Any price on the plan | None / "From X per person" typed by staff | **None** at all, as you asked |
@@ -95,7 +98,7 @@ Each stage is its own PR and is useful alone.
 | Stage | What | Size | Database change |
 |---|---|---|---|
 | A | Plan editor (days, cities, meals, hotel level, day blocks). Plan first / Price now on Parse. **Price this plan** into the grid. **Save for reuse** and **Start from a saved plan**. Staff only | Medium to large: 2 PRs | Small: a status, a saved-plan flag, and the link from quote to plan |
-| B | Sending: WhatsApp text and the customer's plan page with This works / I'd like changes. Each sending kept | Medium: 1 or 2 PRs | Small: the customer's answer |
+| B | Sending: the plan **web page** (This works / I'd like changes) and the plan **PDF**, sender picks page, PDF or both, plus WhatsApp text. Each sending kept | Medium: 1 or 2 PRs | Small: the customer's answer |
 | C | Up to 3 options, the "Plan sent" column, and the AI-written first draft improved from what customers changed | Medium: 1 or 2 PRs | Perhaps |
 
 ## 8. What is not in this plan
