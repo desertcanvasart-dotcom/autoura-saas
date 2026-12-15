@@ -54,6 +54,7 @@ export default function ItineraryCreationPage() {
           <li>On the web page the customer answers <strong>This works for us</strong> or <strong>I&apos;d like changes</strong>, with what to change. Your team gets a bell, and the plan shows <strong>Agreed</strong> or <strong>Changes asked</strong></li>
           <li><strong>Sent to the customer</strong>, on the plan, lists every sending: how, to whom, whether it was opened, and the answer. Each keeps the plan as it was sent; sending again closes the earlier link</li>
           <li><strong>Add an option</strong> gives the plan up to 3 ways of doing the trip, such as &ldquo;Nile cruise&rdquo; and &ldquo;Hotels and train&rdquo;. Each starts as a copy of the one on screen; name it and change its days. The customer sees every option and picks one, and only that one is priced: <strong>Price this plan</strong> prices the option on screen</li>
+          <li>When a customer asks for changes on the plan page, their note is remembered. The AI&apos;s next first drafts take your customers&apos; most common changes into account (more nights somewhere, flying instead of driving, a slower pace), but what the request says always wins. Only your own company&apos;s notes are used, without emails, phone numbers or links</li>
           <li>On the <strong>Sales board</strong>, a request whose plan was sent sits in <strong>Plan sent</strong> until a quote goes</li>
           <li><strong>Archive</strong> puts away a plan the customer did not take</li>
         </ul>

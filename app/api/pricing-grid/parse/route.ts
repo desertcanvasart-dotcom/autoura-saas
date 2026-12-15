@@ -23,6 +23,7 @@ import { isLayoverRoute, plainTransferFor, LAYOVER_TEXT } from '@/lib/rates/layo
 import { airportBeforeRoad, type RoadRow } from '@/lib/rates/road-from-airport'
 import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyText } from '@/lib/ai/anthropic-client'
 import { CLAUDE_MODEL } from '@/lib/ai/models'
+import { lessonsPrompt, planLessons } from '@/lib/trip-plans/lessons'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
 import { resolveTransportSuppliers, type TransportSupplierRow } from '@/lib/pricing/transport-suppliers'
@@ -373,7 +374,10 @@ export async function POST(request: NextRequest) {
 
     // --- Structure-only mode: extract itinerary without rate matching ---
     if (mode === 'structure') {
-      return handleStructureParse(text, pax, await operatingCountryOf(tenant_id), ownAddresses)
+      // A trip plan's first draft (body.learn): with what this company's
+      // customers changed in earlier plans (lib/trip-plans/lessons).
+      const lessons = body.learn === true ? await loadPlanLessons(tenant_id) : []
+      return handleStructureParse(text, pax, await operatingCountryOf(tenant_id), ownAddresses, lessons)
     }
 
     // 1. Fetch all rates for this tenant
@@ -915,10 +919,24 @@ export function buildSlotsFromAI(
 // ============================================
 // Structure-only parse (no rate matching)
 // ============================================
-async function handleStructureParse(text: string, pax: number, country: string | null, ownAddresses: () => Promise<OwnAddresses>) {
+/** The newest "I'd like changes" notes of this company's trip plans. Best-effort: none on error. */
+async function loadPlanLessons(tenantId: string): Promise<string[]> {
+  try {
+    const { data } = await createAdminClient().from('trip_plan_sends').select('answer_note')
+      .eq('tenant_id', tenantId).eq('answer', 'changes').not('answer_note', 'is', null)
+      .order('answered_at', { ascending: false }).limit(40)
+    return planLessons((data ?? []).map(r => r.answer_note))
+  } catch {
+    return []
+  }
+}
+
+async function handleStructureParse(text: string, pax: number, country: string | null, ownAddresses: () => Promise<OwnAddresses>, lessons: string[] = []) {
   const systemPrompt = `You are a ${regionTravelPhrase(country)} itinerary parser. Extract a structured day-by-day itinerary from the input text WITHOUT matching any rates or prices.
 
 ${isEgypt(country) ? EGYPT_GLOSSARY : ''}
+
+${lessonsPrompt(lessons)}
 
 ## OUTPUT FORMAT
 Return valid JSON only (no markdown, no backticks):
@@ -1042,5 +1060,6 @@ Common patterns (list ALL that apply):
     days,
     metadata: await clientMetadata(aiResult.metadata, text, ownAddresses),
     mode: 'structure',
+    lessonsUsed: lessons.length,
   })
 }
