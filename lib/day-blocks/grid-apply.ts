@@ -319,9 +319,15 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   } else if (block.guide === 'none') {
     set('guide', [])
   } else {
-    const inCity = rates.guide.filter(o => sameCity(o.city, city))
-    const fromStart = start && !inCity.length ? rates.guide.filter(o => sameCity(o.city, start)) : []
-    const local = inCity.length ? inCity : fromStart
+    // A price covers every city it lists (migration 463), not just its first:
+    // the Japanese guide of Luxor and Aswan was passed over in Aswan. The
+    // city's own guides stay first.
+    const guidesIn = (where: string | null) => [
+      ...rates.guide.filter(o => sameCity(o.city, where)),
+      ...rates.guide.filter(o => !sameCity(o.city, where) && (o.cities ?? []).some(c => sameCity(c, where))),
+    ]
+    const inCity = guidesIn(city)
+    const local = inCity.length ? inCity : start ? guidesIn(start) : []
     const pool = preferLanguage(local.length ? local : rates.guide.filter(o => !o.city), opts.guideLanguage)
     const kind = block.guide === 'assistant' ? /assistant/i : block.guide === 'spot' ? /spot/i : null
     const opt = kind ? pool.find(o => kind.test(o.name)) : pool.find(o => !/assistant|meet|spot/i.test(o.name)) ?? pool[0]
