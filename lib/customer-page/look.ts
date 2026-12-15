@@ -102,6 +102,8 @@ export const storedLookSchema = z.object({
   reviewUrl: httpsUrl.optional(),
   /** My trips: travellers sign in and see their trips (520). Off unless true (docs/plans/TRAVELLER-ACCOUNT.md). */
   travellerAccounts: z.boolean().optional(),
+  /** Hotel and cruise categories only until the deposit is paid (docs/plans/HOTEL-CATEGORIES.md). Off unless true. */
+  hotelNamesAfterDeposit: z.boolean().optional(),
 })
 export type StoredLook = z.infer<typeof storedLookSchema>
 

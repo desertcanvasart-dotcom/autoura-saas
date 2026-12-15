@@ -230,12 +230,12 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   useEffect(() => {
     if (isInitialLoad.current) return
     saveToStorage(keys.config, config)
-  }, [config])
+  }, [config, keys.config])
 
   useEffect(() => {
     if (isInitialLoad.current) return
     saveToStorage(keys.days, days)
-  }, [days])
+  }, [days, keys.days])
 
   useEffect(() => {
     isInitialLoad.current = false

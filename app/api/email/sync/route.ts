@@ -10,8 +10,9 @@ import { contactNameFromThread, fillMissingContactNames, headerAddresses } from 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SupabaseLike = { from(table: string): any }
 import { after } from 'next/server'
-import { requireAuth, createAdminClient } from '@/lib/supabase-server'
+import { requireAuth, createAdminClient, adminDb } from '@/lib/supabase-server'
 import { autoLinkEmails, type SyncedEmailRef } from '@/lib/email-auto-link'
+import { matchRateReplies, type SyncedReply } from '@/lib/rate-requests/send'
 import { syncQueries } from '@/lib/inbox-business-filter'
 import { getGmailClient, refreshAccessToken } from '@/lib/gmail'
 import { generateDraftReplies } from '@/lib/copilot-suggest'
@@ -246,6 +247,8 @@ export async function POST(request: NextRequest) {
     const conversationsWithNewInbound = new Set<string>()
     // Every message stored this pass, for the auto-link step after the loop.
     const syncedForLinking: SyncedEmailRef[] = []
+    // Inbound mail stored this pass, for matching suppliers' rate replies.
+    const syncedForRates: SyncedReply[] = []
     // Conversations that did not exist before this sync, for lead detection.
     const newConversations: NewConversation[] = []
 
@@ -463,6 +466,9 @@ export async function POST(request: NextRequest) {
           result.messages_created++
           syncedForLinking.push({ messageId: message.id!, threadId, fromEmail, toEmails: [toEmail, ...(ccEmails ?? [])].filter(Boolean) })
           if (msgDir === 'inbound') {
+            syncedForRates.push({ messageId: message.id!, threadId, fromEmail, subject: getMH('Subject') || null, snippet: message.snippet || null, inbound: true, receivedAt: msgDate })
+          }
+          if (msgDir === 'inbound') {
             conversationsWithNewInbound.add(unifiedId)
           }
         }
@@ -511,6 +517,19 @@ export async function POST(request: NextRequest) {
       console.error('[Email Sync] auto-link failed:', linkErr instanceof Error ? linkErr.message : linkErr)
     }
     result.auto_linked = autoLinked
+
+    // ============================================
+    // A supplier's answer to a rate request
+    // ============================================
+    // Matched by the RQ- reference in the subject, else by the sender when
+    // one request to that address is waiting (lib/rate-requests). Best-effort:
+    // the mail is stored either way.
+    try {
+      const matched = await matchRateReplies(adminDb(), tenant_id, syncedForRates)
+      if (matched) console.log(`[Email Sync] ${matched} rate request repl${matched === 1 ? 'y' : 'ies'} matched`)
+    } catch (rateErr: unknown) {
+      console.error('[Email Sync] rate reply matching failed:', rateErr instanceof Error ? rateErr.message : rateErr)
+    }
 
     // ============================================
     // A travel request becomes a Lead
