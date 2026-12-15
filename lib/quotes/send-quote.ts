@@ -518,6 +518,8 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
         validUntil: quote.valid_until,
         season: quote.season,
         viewQuoteUrl,
+        pdfAttached: !!pdfBuffer,
+        look: await quoteEmailLook(db, tenantId, quote, sender?.logo_url),
         company,
       }))
 
