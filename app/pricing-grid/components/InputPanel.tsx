@@ -5,45 +5,13 @@ import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { PACKAGE_TYPE_CONFIGS, type AirportChoice, type PackageType } from '@/lib/package-types'
 import { Plus, FileText, Upload, Loader2, Trash2, X, File, Image, FileSpreadsheet, Map } from 'lucide-react'
+import { ACCEPTED_EXTENSIONS, fileProblem, fileToBase64, formatFileSize, readFileText, type UploadedFile } from '@/lib/ai/file-text'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
-
-// ============================================
-// FILE UPLOAD CONSTANTS
-// ============================================
-
-const ACCEPTED_EXTENSIONS = '.pdf,.png,.jpg,.jpeg,.webp,.docx'
-const ACCEPTED_MIME_TYPES = [
-  'application/pdf',
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-  'image/gif',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-]
-const MAX_FILE_SIZE = 32 * 1024 * 1024 // 32MB
-
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const result = reader.result as string
-      resolve(result.split(',')[1]) // Extract base64 part after data URI prefix
-    }
-    reader.onerror = reject
-    reader.readAsDataURL(file)
-  })
-}
 
 function getFileIcon(type: string) {
   if (type === 'application/pdf') return <File className="w-4 h-4 text-red-500" />
   if (type.startsWith('image/')) return <Image className="w-4 h-4 text-blue-500" />
   return <FileSpreadsheet className="w-4 h-4 text-primary-500" />
-}
-
-function formatFileSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 // ============================================
@@ -86,7 +54,7 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
   const [showPaste, setShowPaste] = useState(false)
   const [itineraryId, setItineraryId] = useState('')
   const [isDragging, setIsDragging] = useState(false)
-  const [uploadedFile, setUploadedFile] = useState<{ name: string; type: string; size: number; data: string } | null>(null)
+  const [uploadedFile, setUploadedFile] = useState<UploadedFile | null>(null)
   const [isExtracting, setIsExtracting] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -98,14 +66,8 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
     const file = files[0] // Single file for pricing grid
     if (!file) return
 
-    if (!ACCEPTED_MIME_TYPES.includes(file.type)) {
-      setUploadError('Unsupported file type. Use PDF, PNG, JPEG, WebP, or DOCX.')
-      return
-    }
-    if (file.size > MAX_FILE_SIZE) {
-      setUploadError(`File too large (${formatFileSize(file.size)}). Maximum is ${formatFileSize(MAX_FILE_SIZE)}.`)
-      return
-    }
+    const problem = fileProblem(file)
+    if (problem) { setUploadError(problem); return }
 
     try {
       const base64 = await fileToBase64(file)
@@ -131,39 +93,8 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
     setUploadError(null)
 
     try {
-      // Step 1: Extract text from file via AI vision
-      const extractRes = await fetch('/api/ai/parse-file', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        // One file per call — the shape /api/ai/parse-file reads. This panel was
-        // ported from travel-ops-pro, whose route takes `files[]` and answers
-        // `data.raw_itinerary`; ours never did, so every upload got "No file
-        // provided". Ours returns the file's plain text, which step 2 parses.
-        body: JSON.stringify({
-          file: uploadedFile.data,
-          filename: uploadedFile.name,
-          mimeType: uploadedFile.type,
-        })
-      })
-
-      const contentType = extractRes.headers.get('content-type') || ''
-      if (!contentType.includes('application/json')) {
-        setUploadError('Server error during extraction. Please try again.')
-        return
-      }
-
-      const extractData = await extractRes.json()
-      if (!extractData.success) {
-        setUploadError(extractData.error || 'Failed to extract text from file.')
-        return
-      }
-
-      // Step 2: Feed extracted text into the existing parse pipeline
-      const rawText: string = extractData.text || ''
-      if (!rawText.trim()) {
-        setUploadError('No itinerary text found in the file.')
-        return
-      }
+      // Extract the text via AI vision, then feed it to the parse pipeline.
+      const rawText = await readFileText(uploadedFile)
 
       setUploadedFile(null)
       setIsExtracting(false)

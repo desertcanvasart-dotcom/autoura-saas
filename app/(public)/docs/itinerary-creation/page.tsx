@@ -46,7 +46,7 @@ export default function ItineraryCreationPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Parse &rsaquo; Plan first</strong> on a WhatsApp conversation or an email: the AI reads the days, and the plan opens with the client, the arrival date, the travellers and the request beside it. No rates are looked up</li>
           <li><strong>Plan first</strong> in the Quote Builder, beside <strong>Parse &amp; Generate Quote</strong> for pasted text and beside <strong>Extract &amp; Generate Quote</strong> for an uploaded photo, PDF or Word file: the same, with the client already chosen in the Quote Builder</li>
-          <li><strong>Sell &rsaquo; Trip plans &rsaquo; New plan</strong> starts an empty one</li>
+          <li><strong>Sell &rsaquo; Trip plans &rsaquo; New plan</strong>: paste a conversation, or add a photo, PDF or Word file, and <strong>Write the plan</strong> has the AI read the days. <strong>Start an empty plan</strong> opens one to write yourself</li>
           <li>In the plan, change any day, move days up or down, <strong>Add a day</strong>, or <strong>Add from day blocks</strong>. The hotel level is one of your tiers, or <strong>No hotels</strong></li>
           <li><strong>The plan as text</strong> gives the days ready to paste into WhatsApp</li>
           <li><strong>Price this plan</strong> saves it and opens the Quote Builder with every day filled in and matched to your day blocks, for the plan&apos;s client, date and travellers. When you save the trip, the plan shows <strong>Priced</strong> and links to it. You can still change the plan and price it again</li>

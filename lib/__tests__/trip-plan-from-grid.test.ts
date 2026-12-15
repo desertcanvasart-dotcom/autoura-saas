@@ -12,7 +12,7 @@ describe('Plan first on the Quote Builder', () => {
   })
   it('an uploaded file is read first, then its text goes to a trip plan', () => {
     expect(panel).toContain("onClick={() => handleFileUpload('plan')}")
-    const read = panel.indexOf("fetch('/api/ai/parse-file'")
+    const read = panel.indexOf('await readFileText(uploadedFile)')
     const toPlan = panel.indexOf("if (mode === 'plan' && onPlanFirst) { onPlanFirst(rawText); return }")
     expect(read).toBeGreaterThan(0)
     expect(toPlan).toBeGreaterThan(read)
