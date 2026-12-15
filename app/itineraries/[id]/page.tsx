@@ -172,7 +172,7 @@ export default function ViewItineraryPage() {
   const [generatingPDF, setGeneratingPDF] = useState(false)
   const [showPdfPreview, setShowPdfPreview] = useState(false)
   const [pdfPreviewBlob, setPdfPreviewBlob] = useState<Blob | null>(null)
-  const [pdfShowBreakdown, setPdfShowBreakdown] = useState(true)
+  const [pdfShowBreakdown, setPdfShowBreakdown] = useState(false) // the package price; services one by one only when staff ask (owner, 2026-12-15)
   const [expenseRefreshTrigger, setExpenseRefreshTrigger] = useState(0)
   // The trip's real money so far (invoices, payments, expenses, commissions,
   // each in the trip's currency) — the Profit & Loss report's own figures

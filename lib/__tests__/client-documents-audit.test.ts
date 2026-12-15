@@ -39,6 +39,18 @@ describe('the itinerary PDF prices its lines at the client price', () => {
     expect(text).not.toContain('2,000.00')
     expect(text).not.toContain(' 400.00')
   })
+
+  it('by default it shows the package price and no service prices (owner, 2026-12-15)', () => {
+    const itinerary = { id: 'i', itinerary_code: 'ITN-1', client_name: 'Tersa', trip_name: 'Cairo', start_date: '2026-10-01', end_date: '2026-10-01', num_adults: 2, num_children: 0, currency: 'EUR', total_cost: 0, margin_percent: 25 }
+    const days = [{ day_number: 1, date: '2026-10-01', title: 'Day 1', description: '', services: [
+      { service_type: 'accommodation', service_name: 'Mena House', quantity: 2, total_cost: 2000 },
+      { service_type: 'transportation', service_name: 'Sedan', quantity: 1, total_cost: 400 },
+    ] }]
+    const text = pdfText(generateItineraryPDF(itinerary as never, days as never) as unknown as jsPDF)
+    expect(text).toContain('3,000.00')
+    expect(text).toContain('1,500.00')
+    for (const line of [/2,500\.00/, /1,250\.00/, /(?<![\d,])500\.00/]) expect(text).not.toMatch(line)
+  })
 })
 
 describe('which invoices may be chased', () => {
