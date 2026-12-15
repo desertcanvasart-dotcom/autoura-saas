@@ -1448,6 +1448,12 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         window.history.replaceState(window.history.state, '', gridPath(null))
         return
       }
+      if (decision === 'detach') {
+        setSavedQuoteId(null)
+        setSavedQuoteNumber(null)
+        setConfig(prev => ({ ...prev, itineraryId: null, itineraryCode: null, serverUpdatedAt: null, variantOf: null }))
+        showToast('warning', 'This itinerary was deleted. Your pricing is still here: saving makes a new itinerary.')
+      }
       if (decision === 'reload' && local.itineraryId) {
         hasLoadedItineraryParam.current = true
         void handleLoadItinerary(local.itineraryId).then(opened => { if (opened) showToast('info', 'Opened the latest saved version of this trip.') })
@@ -1537,15 +1543,26 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       setIsSaving(true)
       setSaveMessage(null)
 
-      const res = await fetch('/api/pricing-grid/save', {
+      const send = (as: typeof config) => fetch('/api/pricing-grid/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // The picks only: the save prices them from the rates as they are now
         // and works out the totals and the throughout guide itself.
-        body: JSON.stringify({ config: { ...config, keptDays }, days, requestChecklist: checkedRequest })
-      })
+        body: JSON.stringify({ config: { ...as, keptDays }, days, requestChecklist: checkedRequest })
+      }).then(r => r.json())
 
-      const data = await res.json()
+      let data = await send(config)
+      // Deleted while it was open here: the work is kept, as a new trip.
+      if (!data.success && data.tripGone) {
+        if (!(await dialog.confirm({
+          title: 'This itinerary was deleted',
+          message: `${config.itineraryCode ?? 'The itinerary'} no longer exists, so it cannot be updated. Your pricing is still here. Save it as a new itinerary?`,
+          confirmText: 'Save as new',
+        }))) return
+        setSavedQuoteId(null)
+        setSavedQuoteNumber(null)
+        data = await send({ ...config, itineraryId: null, itineraryCode: null, serverUpdatedAt: null })
+      }
 
       if (data.success) {
         // What the save changed: an office address offered as the client's

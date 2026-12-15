@@ -22,8 +22,9 @@ describe('the grid draft in this browser (same login, different itinerary)', () 
   it('a draft from before this check opens the saved trip', () => {
     expect(draftDecision({ itineraryId: 'i' }, me, { updated_at: '2026-12-05T09:00:00Z' })).toBe('reload')
   })
-  it('a trip that is gone or not this company\'s is cleared; offline keeps the copy', () => {
-    expect(draftDecision({ itineraryId: 'i', ownerId: me }, me, null)).toBe('clear')
+  it('a deleted trip keeps its pricing as a new one; offline keeps the copy', () => {
+    expect(draftDecision({ itineraryId: 'i', ownerId: me }, me, null)).toBe('detach')
+    expect(draftDecision({ itineraryId: 'i', ownerId: 'user-2' }, me, null)).toBe('clear')
     expect(draftDecision({ itineraryId: 'i', serverUpdatedAt: 'x', ownerId: me }, me, undefined)).toBe('keep')
   })
   it('a saved trip keeps its id in the address', () => {
