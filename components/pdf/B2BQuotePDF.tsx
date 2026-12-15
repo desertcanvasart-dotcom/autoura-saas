@@ -222,7 +222,7 @@ const B2BQuotePDF: React.FC<B2BQuotePDFProps> = ({ quote, company = { name: '' }
         {/* Header */}
         <QuoteHeader
           company={company}
-          title="B2B Rate Sheet"
+          title="Partner rate sheet"
           number={quote.quote_number}
           date={`Issued ${new Date(quote.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`}
         />

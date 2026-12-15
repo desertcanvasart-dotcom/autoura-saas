@@ -618,9 +618,9 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
     const minPax = paxCounts[0]
     const maxPax = paxCounts[paxCounts.length - 1]
     const lowestPP = quote.pricing_table[maxPax]?.pp || 0
-    message = `🌟 *${businessName ? `${businessName} - ` : ''}B2B Rate Sheet* 🌟\n\n` +
+    message = `🌟 *${businessName ? `${businessName} - ` : ''}Partner rate sheet* 🌟\n\n` +
       `Dear ${recipientName},\n\n` +
-      `Please find below your customized B2B rate sheet.\n\n` +
+      `Here are your partner rates for this itinerary.\n\n` +
       `📋 *Rate Sheet - ${quote.quote_number}*\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
       `🎯 *Tour:* ${tripName}\n` +
@@ -635,7 +635,7 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
       '\n' +
       (businessEmail ? `For bookings or questions, please contact:\n${contactLines}\n` : '') +
       `We look forward to working with you! 🤝\n\n` +
-      (businessName ? `Best regards,\n${businessName} B2B Team` : 'Best regards,')
+      (businessName ? `Best regards,\n${businessName} Team` : 'Best regards,')
   }
 
   const result = await sendWhatsAppMessage({

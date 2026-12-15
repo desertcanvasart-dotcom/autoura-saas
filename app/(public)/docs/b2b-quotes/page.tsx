@@ -77,7 +77,7 @@ export default function B2BQuotesPage() {
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Actions</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Quote PDF</strong> &mdash; Downloads the <strong>B2B Rate Sheet</strong>: your branding, partner information, trip details, the multi-pax table with the single supplement, validity, and your terms if set</li>
+          <li><strong>Quote PDF</strong> &mdash; Downloads the <strong>Partner rate sheet</strong>: your branding, partner information, trip details, the multi-pax table with the single supplement, validity, and your terms if set</li>
           <li><strong>Send Email</strong> &mdash; Emails it to the partner with the PDF attached (needs the partner&apos;s email)</li>
           <li><strong>WhatsApp</strong> &mdash; Sends the partner a link to the PDF</li>
           <li><strong>Convert to Booking</strong> &mdash; Once the quote is <strong>Accepted</strong>; a quote converts once, then the button becomes <strong>View booking</strong></li>
