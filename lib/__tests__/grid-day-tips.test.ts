@@ -92,11 +92,38 @@ describe('the list offers the tips of the day’s cities, whatever their names s
 describe('the Quote Builder uses them', () => {
   const src = (p: string) => readFileSync(`app/pricing-grid/${p}`, 'utf8')
   it('on a read trip, a block, the airport ticks and a change by hand', () => {
-    expect(src('page.tsx')).toContain('setTips(stays.days, rates)')
+    expect(src('page.tsx')).toContain('setTips(stays.days, rates, guideLanguage)')
     expect(src('page.tsx').match(/followTips\(/g)!.length).toBeGreaterThanOrEqual(6)
   })
   it('an open list closes on a click outside and on Escape', () => {
     expect(src('components/SlotRow.tsx')).toContain("addEventListener('pointerdown', onDown)")
     expect(src('components/SlotRow.tsx')).toContain("e.key === 'Escape'")
+  })
+})
+
+// The owner tips Japanese-speaking guides only, $30 a day (2026-12-15).
+describe('a tip for one guide language', () => {
+  const guide = (id: string, languages: string[]) => ({ id, name: id, rateEur: 50, rateNonEur: 50, city: 'Cairo', language: languages[0], languages }) as RateOption
+  const withGuides = {
+    ...rates,
+    tipping: [...rates.tipping, { ...tip('TIP-GUIDE-JA', 'guide', 'day_tour', 'per_day'), tip_language: 'Japanese' }],
+    guide: [guide('EN', ['English']), guide('JA', ['Japanese']), guide('BOTH', ['English', 'Japanese'])],
+  } as unknown as AllRates
+  it('a Japanese-speaking guide is tipped; another guide, or no guide, is not', () => {
+    const of = (picks: Record<string, string[]>) => tips(setTips([day(1, 'Cairo', picks)], withGuides)[0])
+    expect(of({ guide: ['JA'] })).toEqual(['TIP-GUIDE-JA'])
+    expect(of({ guide: ['EN'] })).toEqual([])
+    expect(of({ entrance_fees: ['F'] })).toEqual([])
+  })
+  it('one price for several languages follows the trip\'s language', () => {
+    const d = [day(1, 'Cairo', { guide: ['BOTH'] })]
+    expect(tips(setTips(d, withGuides, 'Japanese')[0])).toEqual(['TIP-GUIDE-JA'])
+    expect(tips(setTips(d, withGuides, 'English')[0])).toEqual([])
+  })
+  it('changing the guide\'s language brings the tip and takes it away', () => {
+    const en = day(1, 'Cairo', { guide: ['EN'] }), ja = day(1, 'Cairo', { guide: ['JA'] })
+    const tipped = followTips([en], [ja], withGuides, 'Japanese', 'English')
+    expect(tips(tipped[0])).toEqual(['TIP-GUIDE-JA'])
+    expect(tips(followTips(tipped, [day(1, 'Cairo', { guide: ['EN'], tipping: ['TIP-GUIDE-JA'] })], withGuides, 'English', 'Japanese')[0])).toEqual([])
   })
 })

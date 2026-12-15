@@ -194,3 +194,23 @@ describe('the form says what pricing does', () => {
     expect(rules).not.toMatch(/^import /m)
   })
 })
+
+describe('a tip for one guide language (migration 530)', () => {
+  const d = (guideLanguages: string[], sightseeing: 'full' | 'half' = 'full') =>
+    ({ day: 1, city: 'Cairo', sightseeing, restaurantMeals: 0, transfers: 0, airportServices: 0, hotelServices: 0, night: null, guideLanguages })
+  const ja = { id: 'ja', role_type: 'guide', context: 'day_tour', rate_unit: 'per_day', rate_eur: 30, guide_language: 'japanese' }
+  const any = { id: 'any', role_type: 'guide', context: 'day_tour', rate_unit: 'per_day', rate_eur: 10 }
+  const ids = (rows: Parameters<typeof tipLinesForTour>[0], day: ReturnType<typeof d>) => tipLinesForTour(rows, [day]).lines.map(l => l.rowId)
+  it('is charged only with a guide of that language', () => {
+    expect(ids([ja], d(['japanese']))).toEqual(['ja'])
+    expect(ids([ja], d(['english']))).toEqual([])
+    expect(ids([ja], d([]))).toEqual([])
+  })
+  it('replaces the any-guide tip, never adds to it', () => {
+    expect(ids([any, ja], d(['Japanese']))).toEqual(['ja'])
+    expect(ids([any, ja], d(['english']))).toEqual(['any'])
+  })
+  it('a half-day tip for another language leaves this guide\'s day tip', () => {
+    expect(ids([any, { ...ja, id: 'ja-half', context: 'half_day_tour' }], d(['english'], 'half'))).toEqual(['any'])
+  })
+})

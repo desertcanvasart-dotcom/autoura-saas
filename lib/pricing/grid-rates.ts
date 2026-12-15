@@ -240,6 +240,7 @@ export async function loadGridRates(
       // When it is charged, how often and where (app/pricing-grid/lib/day-tips).
       tip_context: r.context ?? null,
       tip_unit: r.rate_unit ?? null,
+      tip_language: r.guide_language ? guideLanguageLabel(r.guide_language) : null,
       city: r.city || undefined,
       rateEur: toNum(r.rate_eur || r.amount_eur),
       rateNonEur: toNum(r.rate_eur || r.amount_eur),
