@@ -45,6 +45,7 @@ export default function ItineraryCreationPage() {
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Parse &rsaquo; Plan first</strong> on a WhatsApp conversation or an email: the AI reads the days, and the plan opens with the client, the arrival date, the travellers and the request beside it. No rates are looked up</li>
+          <li><strong>Plan first</strong> in the Quote Builder, beside <strong>Parse &amp; Generate Quote</strong> for pasted text and beside <strong>Extract &amp; Generate Quote</strong> for an uploaded photo, PDF or Word file: the same, with the client already chosen in the Quote Builder</li>
           <li><strong>Sell &rsaquo; Trip plans &rsaquo; New plan</strong> starts an empty one</li>
           <li>In the plan, change any day, move days up or down, <strong>Add a day</strong>, or <strong>Add from day blocks</strong>. The hotel level is one of your tiers, or <strong>No hotels</strong></li>
           <li><strong>The plan as text</strong> gives the days ready to paste into WhatsApp</li>

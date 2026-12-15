@@ -54,7 +54,7 @@ import { DEFAULT_MARGINS, applyLateDefaults, freshConfig, isUntouched, readCompa
 import { resolveItineraryMargin } from '@/lib/itinerary-client-total'
 import { readMarkupRules } from '@/lib/pricing/markup'
 import { cleanChildRules, savedTravellers } from '@/lib/pricing/child-price'
-import { takeConversation } from '@/lib/grid-handoff'
+import { stashConversation, takeConversation, toUrlBase64 } from '@/lib/grid-handoff'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { readbackDays, readbackText } from './lib/readback'
 import { nightTextMismatches, fixNightText, mismatchLine, type NightProperty } from '@/lib/pricing/night-text'
@@ -424,6 +424,15 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     if (q.get('enquiry') || q.get('plan')) {
       window.history.replaceState(window.history.state, '', '/pricing-grid')
     }
+  }
+  // "Plan first" on pasted text or an uploaded file: a trip plan (the days,
+  // no price) is made from it instead, with the client already chosen here.
+  const planFirst = (text: string) => {
+    const handoff = stashConversation(text)
+    const params = new URLSearchParams(handoff ? { handoff, source: 'manual' } : { conversation: toUrlBase64(text), encoded: 'base64', source: 'manual' })
+    if (config.clientId) params.set('clientId', config.clientId)
+    if (config.clientName) params.set('clientName', config.clientName)
+    router.push(`/trip-plans/new?${params.toString()}`)
   }
   // "Price this plan" (?plan=<id>, docs/plans/TRIP-PLAN-FIRST.md): the plan's
   // client, date, travellers and days, built from the day blocks like "Quote
@@ -1722,6 +1731,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       {/* Input Panel */}
       <InputPanel
         onParseDays={handleParseDays}
+        onPlanFirst={planFirst}
         formatTemplate={rates ? formatTemplate : undefined}
         namesList={rates ? () => namesList(rates) : undefined}
         onAddDay={addDay}
