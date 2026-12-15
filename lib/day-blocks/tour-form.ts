@@ -57,7 +57,7 @@ function meal(m: BlockMeal | undefined): DayMealStatus {
 }
 
 /** "8h" → a day tour; "10h"/"12h" → a long day; "4h"/"half" → half a day. */
-function length(transport: string | null): TourDayFill['length'] {
+export function blockLength(transport: string | null): TourDayFill['length'] {
   const t = transport ?? ''
   if (/half/i.test(t)) return 'half_day'
   const hours = Number(t.match(/(\d+)\s*h\b/i)?.[1])
@@ -117,7 +117,7 @@ export function blockToTourDay(block: GridBlock, fees: readonly FeeOption[], opt
     transportType: moves && flight ? 'flight' : '',
     legFrom: moves ? block.city ?? '' : '',
     legTo: moves ? block.to_city ?? '' : '',
-    length: length(block.transport),
+    length: blockLength(block.transport),
     noSightseeing: block.attractions.length + block.photo_stops.length === 0 && block.day_type !== 'tour',
     cruiseAssist,
     notes,

@@ -112,6 +112,49 @@ describe('a day tour block', () => {
   })
 })
 
+describe('a half-day block', () => {
+  const card = (id: string, route_name: string, covers_sights: string[] = [], over = {}) =>
+    vehicles(id, 'half_day', 'Cairo').map(o => ({ ...o, route_name, covers_sights, ...over }))
+  const withCards = (...cards: unknown[][]) => ({ ...rates, route: [...(rates.route as unknown[]), ...cards.flat()] }) as unknown as AllRates
+  const gem = (transport: string | null) => block({
+    attractions: ['GEM'], attraction_checks: [{ name: 'GEM', ok: true, fees: ['Grand Egyptian Museum'] }], transport,
+  })
+  const route = (b: GridBlock, r: AllRates, pax = 2) => ids(applyBlockToGridDay(emptyDay(), b, r, pax).day, 'route')
+  const dahshur = card('h-dah', 'Half Day Dahshur', ['Dahshur'])
+  const plain = card('h-any', 'HOTEL-HALF-DAY')
+  const museum = card('h-gem', 'HOTEL-HALF-DAY-MUSEUM', ['Grand Egyptian Museum'])
+
+  it('takes the half-day car, not the full-day one, in the vehicle that fits', () => {
+    expect(route(gem('day tour Cairo, 4h'), withCards(dahshur, plain))).toEqual(['h-any__sedan'])
+    expect(route(gem('half day'), withCards(dahshur, plain), 4)).toEqual(['h-any__van'])
+  })
+
+  it('takes the card that lists its sights before one that lists none', () => {
+    expect(route(gem('half day'), withCards(plain, museum))).toEqual(['h-gem__sedan'])
+  })
+
+  it('takes the card its transport line names, over the sights, and the longest name', () => {
+    expect(route(gem('half day Cairo, HOTEL-HALF-DAY'), withCards(museum, plain))).toEqual(['h-any__sedan'])
+    expect(route(gem('half day Cairo, HOTEL-HALF-DAY-MUSEUM'), withCards(plain, museum))).toEqual(['h-gem__sedan'])
+  })
+
+  it('leaves a far pickup area for when there is nothing else', () => {
+    const far = card('h-far', 'Half Day (New Cairo)', [], { default_area: false, rateEur: 10 })
+    expect(route(gem('4h'), withCards(far, plain))).toEqual(['h-any__sedan'])
+    expect(route(gem('4h'), withCards(far))).toEqual(['h-far__sedan'])
+  })
+
+  it('takes the full-day car when no half-day card fits', () => {
+    expect(route(gem('half day'), rates)).toEqual(['cai-tour__sedan'])
+    expect(route(gem('half day'), withCards(dahshur))).toEqual(['cai-tour__sedan'])
+  })
+
+  it('changes nothing for a full day, or a block that gives no length', () => {
+    expect(route(gem('day tour Cairo, 8h'), withCards(plain))).toEqual(['cai-tour__sedan'])
+    expect(route(gem(null), withCards(plain))).toEqual(['cai-tour__sedan'])
+  })
+})
+
 describe('a day trip out of town', () => {
   it('finds the day tour that goes to the city, and lunch there', () => {
     const alx = block({ code: 'CAI-ALX', city: 'Alexandria', attractions: ['Catacombs of Kom El Shoqafa'], guide: 'egyptologist', meals: meals('restaurant') })
