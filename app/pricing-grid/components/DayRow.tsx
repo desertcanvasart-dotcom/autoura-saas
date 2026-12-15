@@ -10,6 +10,7 @@ import ChildSlotPrices from './ChildSlotPrices'
 import { gridPartyText } from '../lib/children'
 import { childParty } from '@/lib/pricing/child-price'
 import CitySelect from '@/components/CitySelect'
+import { nearby } from '@/lib/maps/travel'
 import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { getCurrencySymbol } from '@/lib/currency'
@@ -262,6 +263,8 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
         if (relevantCities.size === 0) return false
         const originCity = (o as any).origin_city?.toLowerCase().trim() || ''
         const destCity = (o as any).destination_city?.toLowerCase().trim() || ''
+        // A sightseeing car filed under the city next door (Giza for a Cairo day).
+        if (['day_tour', 'half_day'].includes(o.service_type ?? '') && !destCity && nearby(originCity, city)) return true
         // Day tours: match by origin_city (the city where the tour happens)
         if ((o as any).service_type === 'day_tour') {
           return !originCity || cityMatches(originCity)
