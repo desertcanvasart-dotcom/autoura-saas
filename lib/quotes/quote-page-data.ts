@@ -13,6 +13,7 @@ import { dayDrives, documentDriveLine, ticketLine, type DriveDay } from '@/lib/m
 import { cityLocator, tripRoute, type MapCity, type MapDay, type MapPin } from '@/lib/maps/route'
 import { dayTickets } from '@/lib/maps/travel'
 import { loadTripPins } from '@/lib/maps/trip-pins'
+import { loadPropertyNameRule, hideNamesInText, SHOW_NAMES, type PropertyNameRule } from '@/lib/customer-page/property-names'
 import type { RoadTimeRow } from '@/lib/maps/road-times'
 import type { StoryService } from '@/lib/trip-page/story'
 import { loadTripRows, type TripRows } from '@/lib/trip-page/load'
@@ -70,6 +71,8 @@ export interface QuotePageData {
   map: QuoteMap | null
   /** The language the customer reads the quote in (migration 522); 'en' unless set. */
   customerLanguage: string
+  /** Hotel and ship names, or only their category until the deposit (lib/customer-page/property-names). */
+  nameRule: PropertyNameRule
 }
 
 /** Sites only: this page does not name the hotels (#907), so it does not pin them. */
@@ -78,10 +81,11 @@ export interface QuoteMap { days: MapDay[]; cities: MapCity[]; pins: MapPin[] }
 /** The trip's map, with only what it draws from; a city the trip never visits is left out. */
 export function quoteMap(
   dayRows: Array<Record<string, unknown>>, serviceRows: Array<Record<string, unknown>>, cities: MapCity[], pins: MapPin[],
+  nameRule: PropertyNameRule = SHOW_NAMES,
 ): QuoteMap | null {
   const text = (v: unknown) => typeof v === 'string' ? v : null
   const days = dayRows.map((d): MapDay => ({
-    day_number: Number(d.day_number), title: text(d.title), city: text(d.city), overnight_city: text(d.overnight_city),
+    day_number: Number(d.day_number), title: hideNamesInText(text(d.title), nameRule), city: text(d.city), overnight_city: hideNamesInText(text(d.overnight_city), nameRule),
     is_cruise_day: d.is_cruise_day === true, day_type: text(d.day_type), intercity: text(d.intercity), transport_type: text(d.transport_type),
     tickets: dayTickets(serviceRows.filter(r => r.itinerary_day_id === d.id)
       .map(r => ({ service_type: text(r.service_type), service_name: text(r.service_name) }))),
@@ -164,7 +168,7 @@ export async function loadQuotePageFor(admin: SupabaseClient, link: QuoteLinkRow
 
   const itineraryId = typeof row.itinerary_id === 'string' ? row.itinerary_id : null
   const quote = toClientQuote(row)
-  const [look, daysResult, tourResult, itinResult, roadResult, writingResult, tenantResult, photosResult, citiesResult, pins] = await Promise.all([
+  const [look, daysResult, tourResult, itinResult, roadResult, writingResult, tenantResult, photosResult, citiesResult, pins, nameRule] = await Promise.all([
     loadCustomerLook(admin, link.tenant_id),
     itineraryId ? loadTripRows(admin, itineraryId) : Promise.resolve({ dayRows: [], serviceRows: [], services: [] } as TripRows),
     // The tour's own photo, when the trip is one of the company's tours by name.
@@ -186,6 +190,7 @@ export async function loadQuotePageFor(admin: SupabaseClient, link: QuoteLinkRow
     admin.from('site_photos').select('match_key, name, city, image_url').eq('tenant_id', link.tenant_id),
     admin.from('destination_cities').select('name, aliases, lat, lng').eq('is_active', true).not('lat', 'is', null),
     itineraryId ? loadTripPins(admin, link.tenant_id, itineraryId).catch(() => []) : Promise.resolve([] as MapPin[]),
+    loadPropertyNameRule(admin, link.tenant_id, { itineraryId, quoteId: link.quote_id }),
   ])
 
   const { dayRows, serviceRows, services } = daysResult
@@ -216,7 +221,8 @@ export async function loadQuotePageFor(admin: SupabaseClient, link: QuoteLinkRow
   return {
     link,
     look,
-    quote,
+    // A trip named after its hotel ("3 nights at …") names it too.
+    quote: nameRule.hide ? { ...quote, tripName: hideNamesInText(quote.tripName, nameRule) } : quote,
     state,
     ownHotels: readOwnHotels(itin?.own_hotels),
     leftOut: variantNotes(row.variant_choices).filter(n => n.text !== guideNote && n.text !== nightsNote),
@@ -233,12 +239,13 @@ export async function loadQuotePageFor(admin: SupabaseClient, link: QuoteLinkRow
     itineraryId,
     writing: ((writingResult.data as { approved?: unknown } | null)?.approved ?? null) as NarrativeBundle | null,
     deposit: quoteDeposit(tenantResult.data as { deposit_percent?: unknown; day_tour_deposit_percent?: unknown } | null, quote.totalPrice, itin?.package_type === 'day-trips'),
-    map: quoteMap(dayRows, serviceRows, (citiesResult.data ?? []) as MapCity[], pins),
+    map: quoteMap(dayRows, serviceRows, (citiesResult.data ?? []) as MapCity[], pins, nameRule),
     customerLanguage: typeof row.customer_language === 'string' ? row.customer_language : 'en',
     sitePhotos: Object.fromEntries(daySitePhotos(
       services,
       n => { const d = dayRows.find(r => Number(r.day_number) === n); return typeof d?.city === 'string' ? d.city : null },
       (photosResult.data ?? []) as SitePhotoRow[],
     )),
+    nameRule,
   }
 }

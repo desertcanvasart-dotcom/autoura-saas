@@ -13,7 +13,7 @@ import {
   type ClientTripEvent,
   type ClientTripMessage,
 } from '@/lib/itinerary-share'
-import { overnightProperty } from '@/lib/itineraries/overnight-property'
+import { customerOvernight, hideNamesInClientItinerary, hideNamesInText, loadPropertyNameRule } from '@/lib/customer-page/property-names'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { sharePriceDecision } from '@/lib/itineraries/share-approval'
 import { recordEvent, viewIsNewVisit } from '@/lib/events/record'
@@ -98,10 +98,10 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
     (async () => {
       const { data: dayRows } = await supabase.from('itinerary_days').select('id').eq('itinerary_id', share.itinerary_id)
       const dayIds = (dayRows ?? []).map((d: { id: string }) => d.id)
-      if (dayIds.length === 0) return { data: [] as Array<{ itinerary_day_id: string; service_type: string; service_name: string; supplier_name: string | null; description: string | null }> }
+      if (dayIds.length === 0) return { data: [] as Array<{ itinerary_day_id: string; service_type: string; service_name: string; supplier_name: string | null; description: string | null; rate_table: string | null; rate_id: string | null }> }
       return supabase
         .from('itinerary_services')
-        .select('itinerary_day_id, service_type, service_name, supplier_name, description')
+        .select('itinerary_day_id, service_type, service_name, supplier_name, description, rate_table, rate_id')
         .in('itinerary_day_id', dayIds)
         .in('service_type', ['accommodation', 'hotel', 'cruise'])
     })(),
@@ -195,30 +195,35 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
   // the same frame, colours and typefaces as its quote page.
   const look = await loadCustomerLook(supabase as never, share.tenant_id)
   const brandHex = look.palette.primary
+  // Hotel and ship names, or only their category until the deposit is paid
+  // (docs/plans/HOTEL-CATEGORIES.md): every name below goes through it.
+  const nameRule = await loadPropertyNameRule(supabase as never, share.tenant_id, { itineraryId: share.itinerary_id })
 
   return {
     look,
     // The property name is resolved HERE, from lines that stay in this
     // function: only the name is handed to the projection.
-    itinerary: toClientItinerary(
+    itinerary: hideNamesInClientItinerary(toClientItinerary(
       // A withheld price does not reach the projection at all, so it cannot
       // be rendered by accident.
       priceDecision.show ? { ...itinerary, total_cost: clientTotal } : { ...itinerary, total_cost: null },
       (days ?? []).map(d => ({
         ...d,
         overnight_property:
-          overnightProperty((stayLines ?? []).filter(l => l.itinerary_day_id === d.id))?.name ?? null,
+          customerOvernight((stayLines ?? []).filter(l => l.itinerary_day_id === d.id), nameRule)?.name ?? null,
         road_line: roadLines.get(d.day_number) ?? null,
       }))
-    ),
+    ), nameRule),
     mapCities: (cityRows ?? []) as MapCity[],
     // Only what the map draws from: no costs, suppliers or notes.
     mapDays: (days ?? []).map((d): MapDay => ({
-      day_number: d.day_number, title: d.title, city: d.city, overnight_city: d.overnight_city,
+      day_number: d.day_number, title: hideNamesInText(d.title, nameRule), city: d.city, overnight_city: hideNamesInText(d.overnight_city, nameRule),
       is_cruise_day: d.is_cruise_day, day_type: d.day_type, intercity: d.intercity, transport_type: d.transport_type,
       tickets: dayTickets((ticketRows ?? []).filter(r => r.itinerary_day_id === d.id)),
     })),
-    mapPins: await loadTripPins(supabase as never, share.tenant_id, share.itinerary_id).catch(() => []),
+    // A hotel's pin gives the hotel away: none until names are shown.
+    mapPins: (await loadTripPins(supabase as never, share.tenant_id, share.itinerary_id).catch(() => []))
+      .filter(p => !nameRule.hide || p.kind !== 'hotel'),
     messages: toClientTripMessages((messageRows ?? []) as Array<Record<string, unknown>>),
     events: tripTeam.events,
     team: tripTeam.team,
