@@ -28,7 +28,9 @@ export async function GET(
       .from('itineraries')
       .select('*')
       .eq('id', id)
-      .single()
+      // .single() fails on a deleted trip, so this answered 500 and never 404:
+      // the Quote Builder took it for "offline" and stayed tied to it.
+      .maybeSingle()
 
     if (error) throw error
 
