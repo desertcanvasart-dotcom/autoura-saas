@@ -767,7 +767,7 @@ export default function ViewItineraryPage() {
       const data = await response.json()
 
       if (data.success) {
-        setSendSuccess('Email sent successfully!')
+        setSendSuccess(data.message || 'Email sent successfully!')
         markAsSent('Email')
         setTimeout(() => setSendSuccess(null), 5000)
       } else {

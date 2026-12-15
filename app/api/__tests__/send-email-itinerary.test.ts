@@ -19,6 +19,7 @@ const sent: Array<{ to: string; html: string; subject: string }> = []
 let role = 'admin'
 
 vi.mock('@/lib/supabase-server', () => ({
+  createAdminClient: () => createMockClient(),
   requireAuth: async () => ({
     error: null,
     status: 200,

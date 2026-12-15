@@ -76,6 +76,22 @@ export interface SendQuoteInput {
   /** The sender's own subject and opening (email) or text (WhatsApp), from
    *  the Send dialog (lib/quotes/send-wording). Client quotes only. */
   wording?: SendWording
+  /** Email, sent from the trip page: the itinerary PDF made there. It goes in
+   *  place of the quote's own PDF only while it shows the same price, and the
+   *  message is in English like it (tripPdfFits). */
+  tripPdf?: TripPdf | null
+  /** Email: a blind copy to the company's own address. */
+  copyCompany?: boolean
+}
+
+export interface TripPdf { filename: string; base64: string; total: number; currency: string }
+
+/** The trip's PDF says what the quote's page says: same price, same currency, same language. */
+export function tripPdfFits(pdf: TripPdf, quote: { selling_price?: unknown; currency?: unknown; customer_language?: unknown }): boolean {
+  const language = quote.customer_language
+  return (!language || language === 'en')
+    && String(pdf.currency || '').toUpperCase() === String(quote.currency || 'EUR').toUpperCase()
+    && Math.abs(Number(quote.selling_price) - pdf.total) <= 0.01
 }
 
 export interface SendQuoteResult {
@@ -369,7 +385,7 @@ function waDay(d: string | null | undefined, L: MessageLanguage): string | null 
 /** Email the quote — its page, its PDF or both — from the company's sender. */
 export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
   const { tenantId, type, id } = input
-  const loaded = await loadQuote(db, tenantId, type, id)
+  const loaded = await loadQuote(db, tenantId, type, id, input.toName)
   if ('json' in loaded) return loaded
   const { quote, recipientName } = loaded
 
@@ -406,7 +422,11 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
 
   // The PDF only when it goes: a page-only send renders nothing up front.
   let pdfBuffer: Buffer | null = null
-  if (includesPdf(parts)) {
+  let pdfName = `${quote.quote_number}.pdf`
+  if (includesPdf(parts) && input.tripPdf && tripPdfFits(input.tripPdf, quote)) {
+    pdfBuffer = Buffer.from(input.tripPdf.base64, 'base64')
+    pdfName = input.tripPdf.filename
+  } else if (includesPdf(parts)) {
     const identity = await loadDocumentIdentity(tenantId)
     const pdfDoc = type === 'b2c'
       ? createElement(B2CQuotePDF, { quote, company: identity, ...(await b2cPdfProps(db, tenantId, quote as Record<string, unknown>)) })
@@ -499,10 +519,11 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
     // the tenant's name (lib/tenant-email-domain) — as /api/send-email.
     from: resolveSender(sender, process.env.RESEND_FROM_EMAIL || 'quotes@getautoura.net').from,
     ...(sender?.contact_email ? { replyTo: sender.contact_email } : {}),
+    ...(input.copyCompany && sender?.contact_email ? { bcc: sender.contact_email } : {}),
     to: toEmail,
     subject: emailSubject,
     html: emailHtml,
-    ...(pdfBuffer ? { attachments: [{ filename: `${quote.quote_number}.pdf`, content: pdfBuffer }] } : {}),
+    ...(pdfBuffer ? { attachments: [{ filename: pdfName, content: pdfBuffer }] } : {}),
   })
   if (emailError) {
     console.error('Email sending error:', emailError)
