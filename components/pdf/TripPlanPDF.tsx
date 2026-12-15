@@ -3,8 +3,8 @@ import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
 import type { CompanyIdentity } from '@/lib/company-identity'
 import { QuoteHeader, QuoteFooter, quotePalette, QUOTE_FOOTER_SPACE } from './QuoteLetterhead'
 import { quotePdfFont } from '@/lib/pdf/quote-fonts'
-import { dayDates, shortDate } from '@/lib/trip-plans/core'
-import { snapshotFacts, type PlanSnapshot } from '@/lib/trip-plans/send'
+import { dayDates, optionName, shortDate, type PlanDay } from '@/lib/trip-plans/core'
+import { snapshotFacts, snapshotOptions, type PlanSnapshot } from '@/lib/trip-plans/send'
 
 // ============================================
 // The trip plan as a PDF — the days, no price
@@ -28,20 +28,23 @@ const makeStyles = ({ main, light }: { main: string; light: string }, font: stri
   text: { fontSize: 10, color: '#374151', lineHeight: 1.5, marginLeft: 60 },
   line: { fontSize: 9, color: '#374151', marginLeft: 60, marginTop: 2 },
   lineLabel: { color: '#6b7280' },
+  option: { fontSize: 13, fontWeight: 'bold', color: main, marginTop: 6, marginBottom: 8, paddingBottom: 4, borderBottom: `1 solid ${main}` },
   next: { marginTop: 10, padding: 10, borderLeft: `2 solid ${main}`, fontSize: 10, color: '#374151' },
 })
 
 export default function TripPlanPDF({ snapshot, company, reference }: { snapshot: PlanSnapshot; company: CompanyIdentity; reference: string }) {
   const font = quotePdfFont(null)
   const st = makeStyles(quotePalette(company), font)
-  const dates = dayDates(snapshot.startDate, snapshot.days.length)
   const facts = snapshotFacts(snapshot)
+  const all = snapshotOptions(snapshot)
   return (
     <Document title={snapshot.name} author={company.name || undefined}>
       <Page size="A4" style={st.page}>
         <QuoteHeader company={company} title="Trip plan" number={snapshot.name} date={reference} font={font} />
         <Text style={st.intro}>
-          {snapshot.firstName ? `Dear ${snapshot.firstName}, here` : 'Here'} is the plan for your trip, day by day. Tell us if it works for you, or what you would like to change.
+          {all.length > 1
+            ? `${snapshot.firstName ? `Dear ${snapshot.firstName}, here` : 'Here'} are ${all.length} ways of doing your trip, day by day. Tell us which one you prefer, or what you would like to change.`
+            : `${snapshot.firstName ? `Dear ${snapshot.firstName}, here` : 'Here'} is the plan for your trip, day by day. Tell us if it works for you, or what you would like to change.`}
         </Text>
         {facts.length > 0 && (
           <View style={st.facts}>
@@ -53,9 +56,26 @@ export default function TripPlanPDF({ snapshot, company, reference }: { snapshot
             ))}
           </View>
         )}
-        {snapshot.days.map((d, i) => {
+        {all.map((o, k) => (
+          <View key={k} break={k > 0}>
+            {all.length > 1 && <Text style={st.option}>{optionName(o, k)} · {o.days.length} day{o.days.length === 1 ? '' : 's'}</Text>}
+            <Days days={o.days} startDate={snapshot.startDate} st={st} />
+          </View>
+        ))}
+        <Text style={st.next}>There is no price yet: we will send it as soon as the plan suits you.</Text>
+        <QuoteFooter company={company} font={font} />
+      </Page>
+    </Document>
+  )
+}
+
+function Days({ days, startDate, st }: { days: PlanDay[]; startDate: string | null; st: ReturnType<typeof makeStyles> }) {
+  const dates = dayDates(startDate, days.length)
+  return (
+    <>
+      {days.map((d, i) => {
           const meals = (['breakfast', 'lunch', 'dinner'] as const).filter(m => d.meals[m])
-          const night = d.overnight || (i < snapshot.days.length - 1 ? d.city : '')
+          const night = d.overnight || (i < days.length - 1 ? d.city : '')
           return (
             <View key={i} style={st.day} wrap={false}>
               <View style={st.dayHead}>
@@ -71,9 +91,6 @@ export default function TripPlanPDF({ snapshot, company, reference }: { snapshot
             </View>
           )
         })}
-        <Text style={st.next}>There is no price yet: we will send it as soon as the plan suits you.</Text>
-        <QuoteFooter company={company} font={font} />
-      </Page>
-    </Document>
+    </>
   )
 }

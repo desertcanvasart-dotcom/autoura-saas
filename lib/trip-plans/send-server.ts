@@ -25,7 +25,7 @@ import { loadVocabularyForTenant } from '@/lib/vocabulary-server'
 import { labelFor } from '@/lib/vocabulary'
 import { includesPage, includesPdf } from '@/lib/quotes/send-parts'
 import TripPlanPDF from '@/components/pdf/TripPlanPDF'
-import { cleanDays, type PlanRow } from './core'
+import { optionName, planOptions, type PlanRow } from './core'
 import { PLAN_COLS } from './server'
 import {
   makeSnapshot, planEmailHtml, planEmailSubject, planLinkExpiresAt, planPageUrl, planWhatsAppText, readSnapshot,
@@ -50,11 +50,12 @@ export interface PlanSendRow {
   last_viewed_at: string | null
   answer: 'agreed' | 'changes' | null
   answer_note: string | null
+  answer_option: number | null
   answer_name: string | null
   answered_at: string | null
 }
 
-export const SEND_COLS = 'id, tenant_id, plan_id, token, snapshot, channel, parts, recipient, message, created_at, expires_at, revoked_at, view_count, first_viewed_at, last_viewed_at, answer, answer_note, answer_name, answered_at'
+export const SEND_COLS = 'id, tenant_id, plan_id, token, snapshot, channel, parts, recipient, message, created_at, expires_at, revoked_at, view_count, first_viewed_at, last_viewed_at, answer, answer_note, answer_option, answer_name, answered_at'
 
 /** The live sending for a token: unknown, closed or expired is null (a 404). */
 export async function loadLiveSend(db: SupabaseClient, token: string, now: Date): Promise<PlanSendRow | null> {
@@ -96,7 +97,9 @@ export async function sendPlan(db: SupabaseClient, o: {
   const plan = data as PlanRow | null
   if (!plan) return { ok: false, status: 404, error: 'This plan is not there any more.' }
   if (plan.kind !== 'plan') return { ok: false, status: 400, error: 'A saved plan is not sent: start a plan from it for the customer.' }
-  if (!cleanDays(plan.days).length) return { ok: false, status: 400, error: 'Add the days before sending the plan.' }
+  const empty = planOptions(plan).findIndex(o => !o.days.length)
+  if (empty === 0 && planOptions(plan).length === 1) return { ok: false, status: 400, error: 'Add the days before sending the plan.' }
+  if (empty >= 0) return { ok: false, status: 400, error: `${optionName(planOptions(plan)[empty], empty)} has no days yet: add them, or remove that option.` }
 
   const snapshot = makeSnapshot(plan, await hotelLevelLabel(db, tenantId, plan.hotel_level))
   const now = new Date()

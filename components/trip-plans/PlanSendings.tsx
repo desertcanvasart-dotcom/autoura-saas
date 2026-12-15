@@ -26,6 +26,9 @@ interface Sending {
   answer_name: string | null
   answered_at: string | null
   days: number
+  /** The options' names when it was sent with 2–3. */
+  options: string[]
+  answer_option: number | null
 }
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
@@ -52,7 +55,7 @@ export default function PlanSendings({ planId, refresh }: { planId: string; refr
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="font-medium text-gray-900">{HOW[r.channel] ?? r.channel}</span>
             <span className="text-gray-500">{WHAT[r.parts] ?? r.parts}{r.recipient ? ` to ${r.recipient}` : ''}</span>
-            <span className="text-gray-400 text-xs">{when(r.created_at)} · {r.days} days</span>
+            <span className="text-gray-400 text-xs">{when(r.created_at)} · {r.options.length > 1 ? `${r.options.length} options` : `${r.days} days`}</span>
             {r.url && (
               <span className="text-xs text-gray-500 inline-flex items-center gap-1"><Eye className="w-3.5 h-3.5" />{r.view_count ? `Opened ${r.view_count}×, last ${when(r.last_viewed_at)}` : 'Not opened yet'}</span>
             )}
@@ -70,7 +73,7 @@ export default function PlanSendings({ planId, refresh }: { planId: string; refr
             <div className={`mt-2 text-sm rounded-md px-3 py-2 flex gap-2 ${r.answer === 'agreed' ? 'bg-green-50 text-green-900' : 'bg-amber-50 text-amber-900'}`}>
               {r.answer === 'agreed' ? <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" /> : <MessageSquareWarning className="w-4 h-4 mt-0.5 shrink-0" />}
               <div>
-                <span className="font-medium">{r.answer === 'agreed' ? 'This works for us' : 'Would like changes'}</span>
+                <span className="font-medium">{r.answer === 'agreed' ? (r.answer_option !== null && r.options[r.answer_option] ? `Chose ${r.options[r.answer_option]}` : 'This works for us') : 'Would like changes'}</span>
                 {r.answer_name ? ` — ${r.answer_name}` : ''}{r.answered_at ? <span className="text-xs opacity-70"> · {when(r.answered_at)}</span> : null}
                 {r.answer_note && <p className="mt-1 whitespace-pre-line">{r.answer_note}</p>}
               </div>

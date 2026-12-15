@@ -14435,6 +14435,7 @@ export interface Database {
           last_viewed_at: string | null
           answer: string | null
           answer_note: string | null
+          answer_option: number | null
           answer_name: string | null
           answered_at: string | null
         }
@@ -14457,6 +14458,7 @@ export interface Database {
           last_viewed_at?: string | null
           answer?: string | null
           answer_note?: string | null
+          answer_option?: number | null
           answer_name?: string | null
           answered_at?: string | null
         }
@@ -14479,6 +14481,7 @@ export interface Database {
           last_viewed_at?: string | null
           answer?: string | null
           answer_note?: string | null
+          answer_option?: number | null
           answer_name?: string | null
           answered_at?: string | null
         }
@@ -14515,6 +14518,9 @@ export interface Database {
           hotel_level: string | null
           days: Json
           notes: string | null
+          option_label: string | null
+          options: Json
+          chosen_option: number | null
           request_text: string | null
           from_saved_id: string | null
           times_used: number
@@ -14539,6 +14545,9 @@ export interface Database {
           hotel_level?: string | null
           days?: Json
           notes?: string | null
+          option_label?: string | null
+          options?: Json
+          chosen_option?: number | null
           request_text?: string | null
           from_saved_id?: string | null
           times_used?: number
@@ -14563,6 +14572,9 @@ export interface Database {
           hotel_level?: string | null
           days?: Json
           notes?: string | null
+          option_label?: string | null
+          options?: Json
+          chosen_option?: number | null
           request_text?: string | null
           from_saved_id?: string | null
           times_used?: number
@@ -15838,6 +15850,7 @@ export interface Database {
           quotes: Json
           enquiry: Json
           brief: Json
+          plan: Json
         }[]
       }
       lead_reply_times: {
