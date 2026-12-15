@@ -79,6 +79,7 @@ import { houseMarkup } from '@/lib/pricing/house-markup'
 import { priceAcrossPax } from '@/lib/pricing/pax-range'
 import { ANY_ZONE, isNonDefaultZone, zoneLabel, type CityZone } from '@/lib/rates/city-zones'
 import { chooseCardForSights, chooseNamedCard, pickupZoneFor } from '@/lib/pricing/transport-zone'
+import { nearby as nearbyCity } from '@/lib/maps/travel'
 import { rateServesMeal } from '@/lib/meals/meal-rate-meals'
 import { priceByBasis, toPricingBasis, unitsFor, type PricingBasis } from '@/lib/pricing/pricing-basis'
 
@@ -2925,15 +2926,46 @@ export type TransportLookup = {
 export function findTransportRate(cache: Map<string, TransportRate>, params: TransportLookup): TransportMatch | null {
   if (isIntercity(params.serviceType)) return findTransportRateInArea(cache, params, true)
   const inArea = findTransportRateInArea(cache, params, false)
-  if (inArea && inArea.source !== 'uncovered') return inArea
+  if (inArea && inArea.source !== 'uncovered') return coveringCarNextDoor(cache, params, inArea) ?? inArea
   const anyArea = findTransportRateInArea(cache, { ...params, zone: ANY_ZONE }, false)
-  if (anyArea && anyArea.source !== 'uncovered') return anyArea
+  if (anyArea && anyArea.source !== 'uncovered') return coveringCarNextDoor(cache, params, anyArea) ?? anyArea
+  const nextDoor = coveringCarNextDoor(cache, params, null)
+  if (nextDoor) return nextDoor
   // Cards exist but none covers the day's sights: the gap names all of them.
   if (inArea || anyArea) {
     const gaps = [inArea, anyArea].filter((m): m is Extract<TransportMatch, { source: 'uncovered' }> => m?.source === 'uncovered')
     return { ...gaps[0], cards: [...new Set(gaps.flatMap(g => g.cards))] }
   }
   return findTransportRateInArea(cache, params, true)
+}
+
+/**
+ * A sightseeing day whose own city has no car covering its sights takes one
+ * filed under the city next door that does: "Day tour (Dahshur)" is saved
+ * under Giza, and the day is in Cairo. It wins over the city's car that lists
+ * no sights, as a covering car of the city itself does; never over the car
+ * the day names, nor for guests picked up outside the city's usual area.
+ */
+function coveringCarNextDoor(cache: Map<string, TransportRate>, params: TransportLookup, own: TransportMatch | null): TransportMatch | null {
+  const { sightCards, zones } = cache as TransportCache
+  const sights = params.sights ?? []
+  if (!sightCards || sights.length === 0 || !SIGHTSEEING_CAR.has(params.serviceType)) return null
+  if (params.zone && isNonDefaultZone(zones ?? [], params.city, params.zone)) return null
+  if (own?.source === 'ambiguous') return null
+  if (own?.source === 'db') {
+    if ((own.rate.covers_sights?.length ?? 0) > 0) return null
+    if (params.card && chooseNamedCard([own.rate], params.card)) return null
+  }
+  const cards = [...sightCards.values()].flat().filter(c =>
+    c.service_type === params.serviceType && (!c.zone || c.zone === ANY_ZONE) && !c.ambiguity && (c.covers_sights?.length ?? 0) > 0
+    && vehicleKey(c.vehicle_type) === vehicleKey(params.vehicleType)
+    && String(c.city ?? '').toLowerCase() !== params.city.toLowerCase() && nearbyCity(c.city, params.city))
+  const pick = cards.length > 0 ? chooseCardForSights(cards, sights) : null
+  if (pick?.kind !== 'card') return null
+  const card: TransportRate & { routeChoice?: RouteChoice } = { ...pick.card }
+  delete card.routeChoice
+  if (pick.routeChoice) card.routeChoice = pick.routeChoice
+  return { rate: card, source: 'db' }
 }
 
 function findTransportRateInArea(cache: Map<string, TransportRate>, params: TransportLookup, nearby: boolean): TransportMatch | null {
