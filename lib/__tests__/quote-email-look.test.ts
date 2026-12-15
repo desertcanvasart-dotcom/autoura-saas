@@ -5,6 +5,8 @@ import { describe, it, expect } from 'vitest'
 import { createElement } from 'react'
 import { render } from '@react-email/render'
 import B2CQuoteEmail from '@/components/emails/B2CQuoteEmail'
+import B2BQuoteEmail from '@/components/emails/B2BQuoteEmail'
+import { formatMoney } from '@/lib/currency-totals'
 import { emailLook, emailPhoto } from '@/lib/customer-page/email-look'
 import { resolveCustomerLook } from '@/lib/customer-page/look'
 
@@ -37,5 +39,31 @@ describe('the quote email wears the company look', () => {
     for (const bad of ['https://a.test/tall.jpg', 'http://cdn.sanity.io/x.jpg', 'nonsense', null]) expect(emailPhoto(bad)).toBeNull()
     expect(look({ heroImageUrl: photo('company') }, { tripPhotos: [null, photo('trip')] }).photoUrl).toContain('trip')
     expect(look({ heroImageUrl: photo('company') }).photoUrl).toContain('company')
+  })
+})
+
+describe('the partner email wears it too', () => {
+  const price = (n: number) => formatMoney(n, 'EUR')
+  const table = (sizes: number[]) => Object.fromEntries(sizes.map(n => [n, { pp: 100 + n, total: (100 + n) * n }]))
+  const partner = (sizes: number[], o = {}) => render(createElement(B2BQuoteEmail, {
+    partnerName: 'Blue Harbour', quoteNumber: 'B-1', tripName: 'Atlas', startDate: null, duration: 0, tier: 'standard',
+    tourLeaderIncluded: false, pricingTable: table(sizes), currency: 'EUR', pdfAttached: true,
+    look: look({ palette: { primary: '#14243b' }, footerNote: 'Licence no. 1' }), company: { name: 'Atlas Trails' }, ...o,
+  }))
+
+  it('its colours and licence line, not the old purple', async () => {
+    const out = await partner([2, 4])
+    for (const s of ['#14243b', 'Licence no. 1', 'attached as a PDF']) expect(out).toContain(s)
+    expect(out).not.toContain('#7c3aed')
+  })
+
+  it('shows every size of a short table, and says where the rest of a long one is', async () => {
+    const short = await partner([1, 2, 3, 4, 5, 6])
+    for (const n of [1, 2, 3, 4, 5, 6]) expect(short).toContain(price(100 + n))
+    expect(short).not.toContain('other group sizes')
+    const long = await partner([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(long).toContain(price(108))
+    expect(long).not.toContain(price(107))
+    expect(long).toContain('other group sizes are in the PDF')
   })
 })
