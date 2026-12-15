@@ -49,7 +49,7 @@ describe('the itinerary PDF prices its lines at the client price', () => {
     const text = pdfText(generateItineraryPDF(itinerary as never, days as never) as unknown as jsPDF)
     expect(text).toContain('3,000.00')
     expect(text).toContain('1,500.00')
-    for (const line of ['2,500.00', '1,250.00', '500.00 ', ' 500.00']) expect(text).not.toContain(line)
+    for (const line of [/2,500\.00/, /1,250\.00/, /(?<![\d,])500\.00/]) expect(text).not.toMatch(line)
   })
 })
 
