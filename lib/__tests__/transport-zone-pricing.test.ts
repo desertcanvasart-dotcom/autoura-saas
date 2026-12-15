@@ -204,4 +204,26 @@ describe('through the engine', () => {
     expect(r.complete).toBe(false)
     expect(r.holes.some(h => h.kind === 'transport' && /PYRAMIDS ONLY, CAIRO ANY AREA/.test(h.message))).toBe(true)
   })
+
+  // A card filed under the city next door (Travel2Egypt's "Day tour (Dahshur)" under Giza, 2026-12-15).
+  const giza = (b: Row[], over: Row = {}) => b.map(c => ({ ...c, id: `${c.id}-giza`, city: 'Giza', origin_city: null, route_name: 'GIZA CAR', base_rate_eur: 77, covers_sights: ['Pyramids of Giza', 'Egyptian Museum'], ...over }))
+  it('a Giza card covering a Cairo day wins over a Cairo card that lists no sights, and fills a gap', async () => {
+    for (const cairo of [{}, { route_name: 'OTHER SIGHTS', covers_sights: ['Citadel'] }]) {
+      const r = await run({ cards: b => [...b.map(c => ({ ...c, ...cairo })), ...giza(b)] })
+      expect(day2(r)!.serviceName).toBe('GIZA CAR')
+      expect(day2(r)!.unitCost).toBe(77)
+    }
+  })
+  it('the city\'s own covering card wins, whatever its area column says', async () => {
+    const covers = { route_name: 'CAIRO CAR', covers_sights: ['Pyramids of Giza', 'Egyptian Museum'] }
+    expect(day2(await run({ cards: b => [...b.map(c => ({ ...c, ...covers })), ...giza(b)] }))!.serviceName).toBe('CAIRO CAR')
+    expect(day2(await run({ cards: b => [...anyArea(covers)(b), ...giza(b)] }))!.serviceName).toBe('CAIRO CAR')
+  })
+  it('not a Giza card missing a sight, a far city\'s card, nor for a hotel outside the usual area', async () => {
+    const plain = day2(await run())!.serviceName
+    expect(day2(await run({ cards: b => [...b, ...giza(b, { covers_sights: ['Pyramids of Giza'] })] }))!.serviceName).toBe(plain)
+    expect(day2(await run({ cards: b => [...b, ...giza(b, { city: 'Alexandria' })] }))!.serviceName).toBe(plain)
+    const oct = await run({ hotelZone: 'october', cards: b => [...b.map(c => ({ ...c, zone: 'october', route_name: 'OCTOBER CAR' })), ...giza(b)] })
+    expect(day2(oct)!.serviceName).toBe('OCTOBER CAR')
+  })
 })
