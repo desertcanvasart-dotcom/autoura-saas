@@ -119,4 +119,10 @@ describe('saveRoute — a card saves its area and sights', () => {
     await saveRoute('t1', { ...body, city: 'Aswan' }, ['old'])
     expect(state.updated[0]).toMatchObject({ zone: null })
   })
+  it('saves one price: an old non-EU figure sent along follows the price on the form', async () => {
+    const { saveRoute } = await import('@/app/api/resources/transportation/route')
+    state.existing = [{ id: 'old', vehicle_type: 'sedan', base_rate_eur: 15, base_rate_non_eur: 20 }]
+    await saveRoute('t1', { ...body, vehicles: [{ vehicle_type: 'sedan', rate_eur: 1500, rate_non_eur: 20 }] }, ['old'])
+    expect(state.updated[0]).toMatchObject({ base_rate_eur: 1500, base_rate_non_eur: 1500 })
+  })
 })

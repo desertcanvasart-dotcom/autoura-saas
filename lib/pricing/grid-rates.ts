@@ -537,7 +537,10 @@ export function groupVehicleRowsToTiers(
         row_table: 'transportation_rates',
         name: `${vlabel} (${capMin}-${capMax} pax) — ${label}`,
         rateEur: rate,
-        rateNonEur: toNum(r.base_rate_non_eur) || rate,
+        // A car has one price, whatever the guests' passports. The old non-EU
+        // column is not on the form, so it kept figures nobody could see or
+        // correct (20 EGP beside a 1,500 EGP transfer, 2026-12-15).
+        rateNonEur: rate,
         city: r.origin_city || r.city,
         details: `${vlabel} | ${r.service_type || ''}`.trim(),
         capacity_min: capMin,

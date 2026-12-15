@@ -21,10 +21,11 @@ describe('groupVehicleRowsToTiers — sibling per-vehicle rows → grid tier set
     expect(opts.every((o) => o.id.startsWith('r-sedan__'))).toBe(true)
     expect(opts.map((o) => o.id)).toEqual(['r-sedan__sedan', 'r-sedan__minivan', 'r-sedan__bus'])
     expect(opts.find((o) => o.id === 'r-sedan__sedan')).toMatchObject({
-      rateEur: 50, rateNonEur: 45, capacity_min: 1, capacity_max: 2,
+      rateEur: 50, rateNonEur: 50, capacity_min: 1, capacity_max: 2,
     })
   })
 
+  // The rows above keep an old non-EU figure: a car has one price (2026-12-15).
   it('feeds buildTransportTierIndex so the vehicle re-selects by pax', () => {
     const idx = buildTransportTierIndex(groupVehicleRowsToTiers(cairoDayTour) as any)
     const tiers = idx.get('r-sedan')
@@ -32,9 +33,9 @@ describe('groupVehicleRowsToTiers — sibling per-vehicle rows → grid tier set
     expect(tiers).toHaveLength(3)
     const sorted = [...tiers!].sort((a, b) => a.capMin - b.capMin)
     expect(sorted.map((t) => [t.capMin, t.capMax, t.rateEur, t.rateNonEur])).toEqual([
-      [1, 2, 50, 45],
-      [3, 7, 70, 65],
-      [21, 45, 200, 190],
+      [1, 2, 50, 50],
+      [3, 7, 70, 70],
+      [21, 45, 200, 200],
     ])
   })
 

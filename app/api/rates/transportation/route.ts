@@ -168,7 +168,7 @@ export async function POST(request: NextRequest) {
       duration: body.duration || null,
       route_name: routeName,
       base_rate_eur: parseFloat(body.base_rate_eur) || 0,
-      base_rate_non_eur: parseFloat(body.base_rate_non_eur) || parseFloat(body.base_rate_eur) || 0,
+      base_rate_non_eur: parseFloat(body.base_rate_eur) || 0,
       is_active: body.is_active !== false
     }
 
@@ -267,9 +267,9 @@ export async function PUT(request: NextRequest) {
     // Parse numeric fields
     if (updates.base_rate_eur !== undefined) {
       updates.base_rate_eur = parseFloat(updates.base_rate_eur) || 0
-    }
-    if (updates.base_rate_non_eur !== undefined) {
-      updates.base_rate_non_eur = parseFloat(updates.base_rate_non_eur) || 0
+      updates.base_rate_non_eur = updates.base_rate_eur // one price per car
+    } else {
+      delete updates.base_rate_non_eur
     }
     if (updates.capacity_min !== undefined) {
       updates.capacity_min = updates.capacity_min ? parseInt(updates.capacity_min) : null
