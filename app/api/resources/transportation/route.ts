@@ -100,7 +100,6 @@ export async function saveRoute(tenantId: string, body: Record<string, any>, exi
     if (!Number.isFinite(rate) || rate <= 0) continue // blank = not offered on this route
     const key = vocab.length ? resolveVocabularyKey(vocab, v.vehicle_type) : String(v.vehicle_type || '').trim().toLowerCase()
     if (!key) return { status: 400, json: { success: false, error: `Vehicle "${v.vehicle_type}" is not in your vehicle list (Settings → Your vocabulary)` } }
-    const nonEur = Number(v.rate_non_eur)
     const min = Math.trunc(Number(v.capacity_min)); const max = Math.trunc(Number(v.capacity_max))
     if (Number.isFinite(min) && Number.isFinite(max) && min > max) {
       return { status: 400, json: { success: false, error: `${key}: capacity min cannot exceed max` } }
@@ -108,7 +107,8 @@ export async function saveRoute(tenantId: string, body: Record<string, any>, exi
     if (offered.some(o => o.key === key)) return { status: 400, json: { success: false, error: `Vehicle "${key}" is listed twice` } }
     offered.push({
       key, rate_eur: rate,
-      rate_non_eur: Number.isFinite(nonEur) && nonEur > 0 ? nonEur : rate,
+      // One price per car: the form shows one, so the second column follows it.
+      rate_non_eur: rate,
       capacity_min: Number.isFinite(min) && min > 0 ? min : null,
       capacity_max: Number.isFinite(max) && max > 0 ? max : null,
     })
