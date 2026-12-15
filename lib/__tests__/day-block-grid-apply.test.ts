@@ -325,3 +325,24 @@ describe('a boat-only block', () => {
     expect(ids(day, 'route')).toHaveLength(1)
   })
 })
+
+// The Japanese guide is priced under Luxor and covers Aswan too: an Aswan block
+// on a Japanese trip took the English guide, and no Japanese tip (2026-12-15).
+describe('a guide price that covers several cities', () => {
+  const guides = {
+    ...rates,
+    guide: [
+      { id: 'ja-lxr', name: 'Japanese (egyptologist)', rateEur: 80, rateNonEur: 80, city: 'Luxor', cities: ['Luxor', 'Aswan'], language: 'Japanese', languages: ['Japanese'] },
+      { id: 'en-asw', name: 'English (egyptologist)', rateEur: 40, rateNonEur: 40, city: 'Aswan', cities: ['Aswan'], language: 'English', languages: ['English'] },
+    ],
+  } as unknown as AllRates
+  const pick = (guideLanguage?: string) =>
+    ids(applyBlockToGridDay(emptyDay(), block({ city: 'Aswan', guide: 'egyptologist' }), guides, 2, { guideLanguage }).day, 'guide')
+  it('is taken in each of its cities, in the trip\'s language', () => {
+    expect(pick('Japanese')).toEqual(['ja-lxr'])
+    expect(pick('English')).toEqual(['en-asw'])
+  })
+  it('the city\'s own guide stays first when no language is set', () => {
+    expect(pick()).toEqual(['en-asw'])
+  })
+})
