@@ -32,6 +32,8 @@ import { DAY_TYPE_DEFAULTS } from '@/app/pricing-grid/types'
 import { airportCodeForCity } from '@/lib/ai/staff-rate-resolution'
 import { citiesFarApart as farApart } from '@/lib/pricing/day-trip'
 import type { DayBlock } from './blocks'
+import { blockLength } from './tour-form'
+import { chooseCardForSights } from '@/lib/pricing/transport-zone'
 import { preferLanguage } from '@/app/pricing-grid/lib/guide-language'
 import { coverDay, landPackageOptionId, sightCovered } from '@/lib/pricing/land-package'
 import { cruisePort, docksideCruiseStop } from '@/lib/pricing/cruise-stops'
@@ -120,6 +122,43 @@ export function airportTransfer(rates: Pick<AllRates, 'route'>, pax: number, whe
   const toHotel = (o: RateOption) => /hotel/i.test(o.route_name ?? o.name) ? 0 : 1
   return [...byRoute.values()].map(tiers => vehicleFor(tiers, pax)!)
     .sort((a, b) => seats(a) - seats(b) || a.rateEur - b.rateEur || toHotel(a) - toHotel(b))[0] ?? null
+}
+
+/**
+ * The car of a half-day block in its own city, or null when the city has no
+ * half-day card for it (the caller then takes the full-day one). Only full-day
+ * cards were looked at, so a half day was priced with a full day's car
+ * (2026-12-15). The card the block names in its transport line comes first
+ * ("half day Cairo, HOTEL-HALF-DAY"); else the day's sights choose, by the tour
+ * calculator's rule (lib/pricing/transport-zone).
+ */
+function halfDayCar(rates: AllRates, pax: number, block: GridBlock, city: string): RateOption | null {
+  if (blockLength(block.transport) !== 'half_day') return null
+  const inCity = (rates.route as RouteOption[]).filter(o => o.service_type === 'half_day'
+    && sameCity(o.origin_city ?? o.city, city) && (!norm(o.destination_city) || sameCity(o.destination_city, city)))
+  const byRoute = new Map<string, RouteOption[]>()
+  for (const o of inCity) {
+    const key = o.id.split('__')[0]
+    byRoute.set(key, [...(byRoute.get(key) ?? []), o])
+  }
+  const cards = [...byRoute.values()].map(tiers => {
+    const car = vehicleFor(tiers, pax)!
+    return { car, route_name: car.route_name ?? car.name, base_rate_eur: car.rateEur, is_preferred: car.starred === true, covers_sights: car.covers_sights ?? [] }
+  })
+  // The longest name wins: "Half Day Pyramids" also contains "Half Day".
+  const line = ` ${words(block.transport)} `
+  const named = cards.filter(c => words(c.route_name) && line.includes(` ${words(c.route_name)} `))
+    .sort((a, b) => words(b.route_name).length - words(a.route_name).length)[0]
+  if (named) return named.car
+  const usual = cards.filter(c => c.car.default_area !== false)
+  const pool = usual.length > 0 ? usual : cards
+  if (pool.length === 0) return null
+  const sights = block.attractions.flatMap(name => {
+    const check = block.attraction_checks?.find(c => c.name === name)
+    return check?.ok && check.fees?.length ? check.fees : [name]
+  })
+  const choice = chooseCardForSights(pool, sights)
+  return choice.kind === 'card' ? choice.card.car : null
 }
 
 /** A road move to another city with the night there. */
@@ -364,8 +403,10 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
       add(null, `Day trip ${home} → ${city} and back (Intercity Day Trip)`)
     } else {
       // A tour IN the city first; else one that goes TO it (a day trip out of town).
+      // A half-day block takes the city's half-day car when it has one.
       add(
-        route(rates, pax, inCity)
+        (city ? halfDayCar(rates, pax, block, city) : null)
+          ?? route(rates, pax, inCity)
           ?? route(rates, pax, o => dayTrip(o) && sameCity(o.destination_city, city))
           ?? route(rates, pax, o => dayTour(o) && sameCity(o.destination_city, city))
           ?? fromStart(start),
