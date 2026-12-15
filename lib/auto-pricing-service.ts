@@ -2398,7 +2398,7 @@ export async function loadTippingRows(scope: CatalogScope): Promise<TippingRow[]
 }
 
 /** What happens on each day that a tip can be for (lib/pricing/tipping.ts). */
-export function tipOccasionsFor(itinerary: ItineraryDay[]): DayOccasions[] {
+export function tipOccasionsFor(itinerary: ItineraryDay[], guideLanguages: readonly string[] = []): DayOccasions[] {
   return itinerary.map((day, i) => {
     const previousDay = groundedNeighbour(itinerary, i, -1)
     const nextDay = groundedNeighbour(itinerary, i, 1)
@@ -2422,6 +2422,7 @@ export function tipOccasionsFor(itinerary: ItineraryDay[]): DayOccasions[] {
       hotelServices: (day.services.hotel_checkin ? 1 : 0) + (day.services.hotel_checkout ? 1 : 0) +
         (cruiseAssistanceFor(day, previousDay).embark ? 1 : 0) + (cruiseAssistanceFor(day, previousDay).disembark ? 1 : 0),
       night: day.accommodation_type === 'hotel' || day.accommodation_type === 'cruise' ? day.accommodation_type : null,
+      guideLanguages,
     }
   })
 }
@@ -4114,7 +4115,12 @@ export async function calculateDayBasedPricing(
   // ----- TIPPING — every row whose occasion happens (lib/pricing/tipping.ts) -----
   // Never a gap: the tipping sheet is the agency's policy, and a tour is not
   // incomplete for the tips an agency chose not to have (operator, 2026-09-21).
-  const tips = tipLinesForTour(tippingRows, tipOccasionsFor(itinerary))
+  // A tip for one guide language (migration 530): rows keep the vocabulary's
+  // key, the request may carry its label, so both are offered.
+  const tipLanguage = tippingRows.some(r => r.guide_language)
+    ? guideLanguageKey(language, [...(await tenantVocabularyLabels(catalogScope.tenantId, 'guide_language'))].map(([key, label]) => ({ key, label })))
+    : ''
+  const tips = tipLinesForTour(tippingRows, tipOccasionsFor(itinerary, [language, tipLanguage]))
   const tipSums = tipTotals(tips.lines)
   fixedCosts += tipSums.group
   const tipsPerPax = tipSums.perPerson

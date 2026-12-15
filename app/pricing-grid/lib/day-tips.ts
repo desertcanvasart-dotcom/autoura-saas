@@ -19,7 +19,7 @@ import { DAY_TYPE_DEFAULTS, DEFAULT_DAY_TYPE } from '../types'
 import { tipLinesForTour, whyTipRowIsNotPriced, type DayOccasions, type TipLine, type TippingRow } from '@/lib/pricing/tipping'
 import { isAboard } from './cruise-day-car'
 
-type TipRates = Pick<AllRates, 'tipping' | 'route'>
+type TipRates = Pick<AllRates, 'tipping' | 'route'> & Partial<Pick<AllRates, 'guide'>>
 type RouteOption = RateOption & { origin_city?: string | null }
 
 /** How many airport runs a car does: a day car may meet a flight, and drop at one too. */
@@ -31,15 +31,24 @@ const norm = (s: string | null | undefined) => String(s ?? '').trim().toLowerCas
 const picked = (day: GridDay, slotId: string) => day.slots.find(s => s.slotId === slotId)?.selectedItems ?? []
 
 const tipRow = (o: RateOption): TippingRow => ({
-  id: o.id, role_type: o.tip_role, context: o.tip_context, rate_unit: o.tip_unit, rate_eur: o.rateEur, city: o.city,
+  id: o.id, role_type: o.tip_role, context: o.tip_context, rate_unit: o.tip_unit, rate_eur: o.rateEur, city: o.city, guide_language: o.tip_language,
 })
 
 /** A tip's city for a place: Giza is served from Cairo unless it has tips of its own. */
 const tipCity = (city: string | null | undefined, tips: readonly RateOption[]) =>
   norm(city) === 'giza' && !tips.some(t => norm(t.city) === 'giza') ? 'Cairo' : city ?? null
 
+/** The language a guide's price is sold in: its own, or the trip's when one
+ *  price covers several languages and the trip's is among them. */
+function guideLanguage(guide: RateOption | undefined, trip: string | null | undefined): string[] {
+  const all = (guide?.languages?.length ? guide.languages : [guide?.language]).filter((l): l is string => !!norm(l))
+  if (all.length < 2) return all
+  const asked = all.find(l => norm(l) === norm(trip))
+  return [asked ?? all[0]]
+}
+
 /** The tips each day is charged, as grid items, by the day's id. */
-export function tipsForDays(days: readonly GridDay[], rates: TipRates): Map<string, SelectedItem[]> {
+export function tipsForDays(days: readonly GridDay[], rates: TipRates, tripLanguage?: string | null): Map<string, SelectedItem[]> {
   const out = new Map<string, SelectedItem[]>(days.map(d => [d.id, []]))
   // A tip for each traveller has no place in a group service: the operator adds it.
   const tips = rates.tipping.filter(t => norm(t.tip_unit) !== 'per_person')
@@ -47,6 +56,7 @@ export function tipsForDays(days: readonly GridDay[], rates: TipRates): Map<stri
   const byId = new Map(tips.map(t => [t.id, t]))
   const routes = new Map((rates.route as RouteOption[]).map(r => [r.id, r]))
   const rows = tips.map(tipRow)
+  const guides = new Map((rates.guide ?? []).map(g => [g.id, g]))
 
   // An airport run or a move is tipped in the city it starts from: a flight
   // from Cairo to Luxor has a driver in each.
@@ -86,6 +96,7 @@ export function tipsForDays(days: readonly GridDay[], rates: TipRates): Map<stri
       airportServices: atHome?.airport || (carried.has(day.id) ? 0 : picked(day, 'airport_services').length),
       hotelServices,
       night: isAboard(day) ? 'cruise' : picked(day, 'accommodation').length || hotelServices ? 'hotel' : null,
+      guideLanguages: picked(day, 'guide').flatMap(g => guideLanguage(guides.get(g.rateId), tripLanguage)),
     }
   })
 
@@ -121,9 +132,9 @@ const typed = (day: GridDay) => (day.slots.find(s => s.slotId === 'tipping')?.cu
  * guesses. A tip the rule cannot count (a felucca, an occasion the agency
  * added) stays as it was read.
  */
-export function setTips(days: GridDay[], rates: TipRates | null): GridDay[] {
+export function setTips(days: GridDay[], rates: TipRates | null, tripLanguage?: string | null): GridDay[] {
   if (!rates || rates.tipping.length === 0) return days
-  const due = tipsForDays(days, rates)
+  const due = tipsForDays(days, rates, tripLanguage)
   const uncounted = new Set(rates.tipping.filter(t => whyTipRowIsNotPriced(tipRow(t)) || norm(t.tip_unit) === 'per_person').map(t => t.id))
   return days.map(day => typed(day) ? day
     : withTips(day, [...due.get(day.id)!, ...picked(day, 'tipping').filter(i => uncounted.has(i.rateId))]))
@@ -143,10 +154,10 @@ function without(items: readonly SelectedItem[], gone: readonly SelectedItem[]):
  * The days after a change, with the tips the change brought added and those it
  * took away removed. Everything else in the tips stays as the operator left it.
  */
-export function followTips(before: readonly GridDay[], after: GridDay[], rates: TipRates | null): GridDay[] {
+export function followTips(before: readonly GridDay[], after: GridDay[], rates: TipRates | null, tripLanguage?: string | null, languageBefore = tripLanguage): GridDay[] {
   if (!rates || rates.tipping.length === 0) return after
-  const was = tipsForDays(before, rates)
-  const now = tipsForDays(after, rates)
+  const was = tipsForDays(before, rates, languageBefore)
+  const now = tipsForDays(after, rates, tripLanguage)
   return after.map(day => {
     const old = was.get(day.id) ?? [], due = now.get(day.id)!
     const added = without(due, old), gone = without(old, due)

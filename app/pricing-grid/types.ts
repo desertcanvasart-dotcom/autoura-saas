@@ -329,6 +329,8 @@ export interface RateOption {
   /** Tipping only: the occasion and how it is counted (lib/pricing/tipping). */
   tip_context?: string | null
   tip_unit?: string | null
+  /** Tipping only: for guides of this language alone (the language's label); none = any guide. */
+  tip_language?: string | null
   /** Entrance fees only: the ticket's child discount, in percent. */
   child_discount_percent?: number | null
 }

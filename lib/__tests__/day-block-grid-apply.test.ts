@@ -297,3 +297,31 @@ describe('an overnight trip out and back over two days (ITN-S-2026-1757)', () =>
     expect(filled.join(' ')).toMatch(/way back is in the Aswan → Abu Simbel overnight trip/)
   })
 })
+
+// Owner, 2026-12-15: the felucca and the Nubian village boat are for guests who
+// come to the dock; a car from the hotel is an extra.
+describe('a boat-only block', () => {
+  const boats = {
+    ...rates,
+    route: [...rates.route, ...vehicles('asw-tour', 'day_tour', 'Aswan')],
+    boat_rides: [
+      { id: 'b-fel', name: 'Felucca', rateEur: 12, rateNonEur: 12, city: 'Aswan' },
+      { id: 'b-fel-cai', name: 'Felucca', rateEur: 14, rateNonEur: 14, city: 'Cairo' },
+      { id: 'b-phi', name: 'Philae Temple Boat Ride', rateEur: 14, rateNonEur: 14, city: 'Aswan' },
+    ],
+    experiences: [{ id: 'x-nub', name: 'Nubian Village', rateEur: 69, rateNonEur: 69, city: 'Aswan' }],
+  } as unknown as AllRates
+  it('the boat at its activity price, and no car', () => {
+    const felucca = applyBlockToGridDay(emptyDay(), block({ name: 'Felucca around the islands', city: 'Aswan', transport: 'felucca, no car', guide: 'egyptologist', photo_stops: ['Elephantine Island'] }), boats, 3)
+    expect(ids(felucca.day, 'boat_rides')).toEqual(['b-fel'])
+    expect(ids(felucca.day, 'route')).toEqual([])
+    const nubian = applyBlockToGridDay(emptyDay(), block({ name: 'Nubian village by boat', city: 'Aswan', transport: 'motorboat, no car' }), boats, 3)
+    expect(ids(nubian.day, 'experiences')).toEqual(['x-nub'])
+    expect(ids(nubian.day, 'route')).toEqual([])
+    expect(nubian.toPick).toEqual([])
+  })
+  it('a block that does not say so keeps its car', () => {
+    const { day } = applyBlockToGridDay(emptyDay(), block({ name: 'Felucca around the islands', city: 'Aswan', transport: 'transfer + felucca', guide: 'egyptologist', photo_stops: ['Elephantine Island'] }), boats, 3)
+    expect(ids(day, 'route')).toHaveLength(1)
+  })
+})

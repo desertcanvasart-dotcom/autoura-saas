@@ -20,7 +20,7 @@ const CATEGORIES: Array<{ group: string; name: string; what: string }> = [
   { group: 'Guides & Services', name: 'Attractions', what: 'Entrance fees: one price, child and student discounts, linked to an Attraction supplier (such as the Supreme Council of Antiquities). An Add-on stays out of the automatic price; Sell as extra lets travellers add it after booking.' },
   { group: 'Guides & Services', name: 'Activities', what: 'The Activities & Add-ons catalogue: per person, per unit (a boat for six), a flat price, or tiered by group size.' },
   { group: 'Guides & Services', name: 'Land packages', what: 'A trip of several days bought from one provider at one price per person — the Bahariya desert safari, say: its days, where each night is spent (desert camp or hotel), the meals of each day, and whether it includes the car from and back to the start city, a 4x4, the guide and the entrance tickets (and which sights). Charged once on a quote; on its days, what it includes is not charged again.' },
-  { group: 'Costs', name: 'Tipping', what: 'By role, context (day tour, cruise …), optional city and unit (per day, service, night, cruise or person). A city row wins over the any-city row.' },
+  { group: 'Costs', name: 'Tipping', what: 'By role, context (day tour, cruise …), optional city and unit (per day, service, night, cruise or person). A guide tip can be for guides of one language only. A city row wins over the any-city row.' },
   { group: 'Costs', name: 'Fixed Costs', what: 'Per-person costs per sightseeing day. Pricing reads the water cost; your own row replaces the shared default.' },
 ]
 

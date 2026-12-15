@@ -223,6 +223,8 @@ export function transportStart(transport: string | null | undefined): string | n
 /** Journeys that take the party out of a city and back the same day. */
 const OUT_AND_BACK = new Set(['day_tour', 'intercity_day_trip', 'transfer_within_city', 'long_day_tour', 'half_day'])
 
+/** "felucca, no car": the block's own words for a day sold without a car. */
+const NO_CAR = /\bno (car|vehicle|transfer)s?\b/i
 const isFlight = (b: DayBlock) => /\b(flight|fly|flies|plane)\b/i.test(b.transport ?? '')
 const mentions = (list: readonly string[], re: RegExp) => list.some(a => re.test(a))
 
@@ -408,6 +410,9 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     }
   } else if (block.day_type === 'arrival' || block.day_type === 'departure') {
     if (block.day_type === 'departure' || comps.airportArrival) add(airport(city), `Airport transfer in ${city || 'this city'}`)
+  } else if (NO_CAR.test(block.transport ?? '')) {
+    // Guests come to the dock themselves; a car from the hotel is an extra.
+    filled.push('no car')
   } else if (comps.hasSightseeing && block.day_type !== 'cruise') {
     const dayTour = (o: RouteOption) => o.service_type === 'day_tour'
     const dayTrip = (o: RouteOption) => o.service_type === 'intercity_day_trip'
@@ -474,6 +479,25 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   if (transport.length) {
     set('route', transport)
     filled.push('transport')
+  } else if (NO_CAR.test(block.transport ?? '') && !cover?.transport) {
+    set('route', [])
+  }
+
+  // A day with no car is the boat itself (a felucca, the boat to the Nubian
+  // village): the city's activities the block names, at their own price.
+  if (NO_CAR.test(block.transport ?? '')) {
+    const said = ` ${words(`${block.name} ${block.transport}`)} `
+    const named = (o: RateOption) => sameCity(o.city, city) && !!words(o.name) && said.includes(` ${words(o.name)} `)
+    let found = 0
+    for (const slotId of ['boat_rides', 'experiences'] as const) {
+      const options = rates[slotId].filter(named)
+      if (!options.length) continue
+      found += options.length
+      const has = slots.get(slotId)?.selectedItems ?? []
+      set(slotId, [...has, ...options.filter(o => !has.some(i => i.rateId === o.id)).map(o => item(o))])
+      filled.push(...options.map(o => o.name))
+    }
+    if (!found) toPick.push(`Activity in ${city || 'this city'}`)
   }
 
   // The night.

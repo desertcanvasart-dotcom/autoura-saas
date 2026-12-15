@@ -12852,6 +12852,7 @@ export interface Database {
           updated_at: string | null
           rate_currency: string | null
           city: string | null
+          guide_language: string | null
         }
         Insert: {
           id?: string
@@ -12868,6 +12869,7 @@ export interface Database {
           updated_at?: string | null
           rate_currency?: string | null
           city?: string | null
+          guide_language?: string | null
         }
         Update: {
           id?: string
@@ -12884,6 +12886,7 @@ export interface Database {
           updated_at?: string | null
           rate_currency?: string | null
           city?: string | null
+          guide_language?: string | null
         }
         Relationships: [
           {
