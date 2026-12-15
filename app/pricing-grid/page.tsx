@@ -31,6 +31,7 @@ import { checkRequest, cleanRequestItems, openItems, type RequestItem } from '@/
 import RequestChecklist from './components/RequestChecklist'
 import { applyBlockToGridDay, type GridBlock } from '@/lib/day-blocks/grid-apply'
 import { fillStayServices } from './lib/stay-changes'
+import { followTips, setTips } from './lib/day-tips'
 import type { DayMatch } from '@/lib/day-blocks/match'
 import SaveAsBlockDialog from '@/components/day-blocks/SaveAsBlockDialog'
 import { preParseRawItinerary } from '@/lib/ai/parsing-utils'
@@ -662,7 +663,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     if (!rates) return
     const fresh = createEmptyDay(days.length + 1)
     const { day, filled, toPick } = applyBlockToGridDay(fresh, block, rates, config.pax, { guideLanguage: tripGuideLanguage() })
-    setDays(prev => [...prev, { ...day, dayNumber: prev.length + 1, isExpanded: true }])
+    setDays(prev => followTips(prev, [...prev, { ...day, dayNumber: prev.length + 1, isExpanded: true }], rates))
     setBlockNotes(prev => ({ ...prev, [day.id]: { kind: 'applied', code: block.code, by: 'manual', toPick } }))
     showToast(toPick.length ? 'warning' : 'success', `Day ${days.length + 1} from ${blockSummary(block.code, filled, toPick)}`)
   }
@@ -674,7 +675,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     // A block knows nothing of this trip's airport: what the day had stays.
     const wanted = Math.min(legsWanted(target, days, airport), airportLegs(target, rates))
     const day = airportLegs(built, rates) < wanted ? fitAirportLegs(built, wanted, rates, config.pax, { text: config.requestText ?? '' }).day : built
-    setDays(prev => prev.map(d => (d.id === dayId ? day : d)))
+    setDays(prev => followTips(prev, prev.map(d => (d.id === dayId ? day : d)), rates))
     setBlockNotes(prev => ({ ...prev, [dayId]: { kind: 'applied', code: block.code, by: 'manual', toPick } }))
     showToast(toPick.length ? 'warning' : 'success', `Day ${target.dayNumber} ← ${blockSummary(block.code, filled, toPick)}`)
   }
@@ -855,7 +856,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   }
 
   const updateSlot = (dayId: string, slotId: string, value: SlotValue) => {
-    setDays(prev => prev.map(d => {
+    setDays(prev => {
+    const next = prev.map(d => {
       if (d.id !== dayId) return d
       let updatedSlots = d.slots.map(s => s.slotId === slotId ? value : s)
 
@@ -899,7 +901,10 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       }
 
       return { ...d, slots: updatedSlots }
-    }))
+    })
+    // A meal, a car or a guide added or taken off brings or takes its tip.
+    return slotId === 'tipping' || config.variantOf ? next : followTips(prev, next, rates)
+    })
   }
 
   // --- Clear All ---
@@ -951,7 +956,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       if (applied.size > 0) {
         // A block rebuilds its day: the stay's hotel services again (stay-changes.ts).
         const sellsHotels = packageConfig(config.packageType).includes.accommodation
-        setDays(prev => fillStayServices(settle(prev.map(d => applied.get(d.id) ?? d)).days, rates, { tier: config.tier, sellsHotels }).days)
+        setDays(prev => followTips(prev, fillStayServices(settle(prev.map(d => applied.get(d.id) ?? d)).days, rates, { tier: config.tier, sellsHotels }).days, rates))
         const said = settle(parsed.map(d => applied.get(d.id) ?? d)).notes
         if (said.length) setParseNotes(prev => [...new Set([...prev, ...said])])
       }
@@ -996,7 +1001,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           variant: 'warning',
         })
         if (!ok) return
-        setDays(result.days)
+        setDays(followTips(days, result.days, rates))
       }
     }
     setConfig(prev => ({ ...prev, packageType: p }))
@@ -1011,7 +1016,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     const fitted = fitTripAirport(days, next, rates, config.pax, {
       only: { pickup: end === 'pickup', dropoff: end === 'dropoff' }, text: config.requestText ?? '',
     })
-    setDays(fitted.days)
+    setDays(followTips(days, fitted.days, rates))
     const short = airportGaps(fitted.days, { pickup: end === 'pickup' && on, dropoff: end === 'dropoff' && on }, rates).length > 0
     for (const n of fitted.notes) showToast(short ? 'warning' : 'success', n)
   }
@@ -1127,7 +1132,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         // Check-out and check-in assistance wherever the stay changes, read
         // from the nights (stay-changes.ts), not left to the AI's reading.
         const stays = fillStayServices(hydrated, rates, { tier: config.tier, sellsHotels })
-        hydrated = stays.days
+        // Tips by the agency's own rule, not the AI's guess (day-tips.ts).
+        hydrated = setTips(stays.days, rates)
         const fitNote = oneDay && sellsHotels && !hydrated[0].slots.some(s => (s.slotId === 'accommodation' || s.slotId === 'cruise') && s.selectedItems.length > 0)
           ? [`This is one day with no hotel, but the package is ${packageConfig(config.packageType).name}. Day Trips fits it better: choose it above.`] : []
         setDays(hydrated)
