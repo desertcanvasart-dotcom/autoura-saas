@@ -33,6 +33,8 @@ import { airportCodeForCity } from '@/lib/ai/staff-rate-resolution'
 import { citiesFarApart as farApart } from '@/lib/pricing/day-trip'
 import type { DayBlock } from './blocks'
 import { blockLength } from './tour-form'
+import { nearby } from '@/lib/maps/travel'
+import { namesSight } from '@/lib/pricing/cruise-day-route'
 import { chooseCardForSights } from '@/lib/pricing/transport-zone'
 import { preferLanguage } from '@/app/pricing-grid/lib/guide-language'
 import { coverDay, landPackageOptionId, sightCovered } from '@/lib/pricing/land-package'
@@ -124,41 +126,77 @@ export function airportTransfer(rates: Pick<AllRates, 'route'>, pax: number, whe
     .sort((a, b) => seats(a) - seats(b) || a.rateEur - b.rateEur || toHotel(a) - toHotel(b))[0] ?? null
 }
 
-/**
- * The car of a half-day block in its own city, or null when the city has no
- * half-day card for it (the caller then takes the full-day one). Only full-day
- * cards were looked at, so a half day was priced with a full day's car
- * (2026-12-15). The card the block names in its transport line comes first
- * ("half day Cairo, HOTEL-HALF-DAY"); else the day's sights choose, by the tour
- * calculator's rule (lib/pricing/transport-zone).
- */
-function halfDayCar(rates: AllRates, pax: number, block: GridBlock, city: string): RateOption | null {
-  if (blockLength(block.transport) !== 'half_day') return null
-  const inCity = (rates.route as RouteOption[]).filter(o => o.service_type === 'half_day'
-    && sameCity(o.origin_city ?? o.city, city) && (!norm(o.destination_city) || sameCity(o.destination_city, city)))
+type SightseeingType = 'day_tour' | 'half_day'
+
+/** Each in-city car of a kind that `near` accepts, once, at the vehicle for the party. */
+function cityCars(rates: Pick<AllRates, 'route'>, pax: number, type: SightseeingType, near: (c: string | null | undefined) => boolean) {
   const byRoute = new Map<string, RouteOption[]>()
-  for (const o of inCity) {
+  for (const o of rates.route as RouteOption[]) {
+    if (o.service_type !== type || !near(o.origin_city ?? o.city) || (norm(o.destination_city) && !near(o.destination_city))) continue
     const key = o.id.split('__')[0]
     byRoute.set(key, [...(byRoute.get(key) ?? []), o])
   }
-  const cards = [...byRoute.values()].map(tiers => {
+  return [...byRoute.values()].map(tiers => {
     const car = vehicleFor(tiers, pax)!
     return { car, route_name: car.route_name ?? car.name, base_rate_eur: car.rateEur, is_preferred: car.starred === true, covers_sights: car.covers_sights ?? [] }
   })
+}
+/** The cars from the city's usual pickup area, unless there are none. */
+const usualArea = <T extends { car: RateOption }>(cards: T[]): T[] => {
+  const usual = cards.filter(c => c.car.default_area !== false)
+  return usual.length > 0 ? usual : cards
+}
+
+/**
+ * The car whose "Sights covered" (Rates → Transportation) hold every sight of
+ * the day, the fewest sights first. A car saved under the city next door
+ * counts: "Day tour (Dahshur)" is filed under Giza and the day under Cairo.
+ * null = no car names them all.
+ */
+export function carCoveringSights(rates: Pick<AllRates, 'route'>, pax: number, type: SightseeingType, city: string | null | undefined, sights: readonly string[]): RateOption | null {
+  if (!norm(city) || sights.length === 0) return null
+  for (const near of [(c: string | null | undefined) => sameCity(c, city), (c: string | null | undefined) => nearby(c, city)]) {
+    const listing = usualArea(cityCars(rates, pax, type, near)).filter(c => c.covers_sights.length > 0)
+    const choice = listing.length > 0 ? chooseCardForSights(listing, sights) : null
+    if (choice?.kind === 'card') return choice.card.car
+  }
+  return null
+}
+
+/** A block's sights, by the names of the fees they are paid as — the names a car lists. */
+const blockSights = (block: GridBlock) => block.attractions.flatMap(name => {
+  const check = block.attraction_checks?.find(c => c.name === name)
+  return check?.ok && check.fees?.length ? check.fees : [name]
+})
+
+/**
+ * The car of a sightseeing block in its own city. The card the block names in
+ * its transport line comes first ("half day Cairo, HOTEL-HALF-DAY"); then the
+ * one that covers the day's sights; then a card of the city that lists no
+ * sights. Full days took the first car of the city, whatever it covered: a
+ * Dahshur–Saqqara–Memphis day was priced with the New Capital car while a car
+ * listing those three sat in the rates (2026-12-15). null = none of them fits:
+ * a car that lists other sights is never taken.
+ */
+function blockCar(rates: AllRates, pax: number, block: GridBlock, type: SightseeingType, city: string): RateOption | null {
+  const cards = cityCars(rates, pax, type, c => sameCity(c, city))
   // The longest name wins: "Half Day Pyramids" also contains "Half Day".
   const line = ` ${words(block.transport)} `
-  const named = cards.filter(c => words(c.route_name) && line.includes(` ${words(c.route_name)} `))
+  // "day tour Cairo, 8h" is the kind of day, not the name of a car called "Day tour".
+  const named = cards.filter(c => !['', 'day tour', 'full day'].includes(words(c.route_name)) && line.includes(` ${words(c.route_name)} `))
     .sort((a, b) => words(b.route_name).length - words(a.route_name).length)[0]
   if (named) return named.car
-  const usual = cards.filter(c => c.car.default_area !== false)
-  const pool = usual.length > 0 ? usual : cards
-  if (pool.length === 0) return null
-  const sights = block.attractions.flatMap(name => {
-    const check = block.attraction_checks?.find(c => c.name === name)
-    return check?.ok && check.fees?.length ? check.fees : [name]
-  })
-  const choice = chooseCardForSights(pool, sights)
-  return choice.kind === 'card' ? choice.card.car : null
+  const sights = blockSights(block)
+  const covering = carCoveringSights(rates, pax, type, city, sights)
+  if (covering) return covering
+  // Cards that list nothing go by their name: a "West Bank" car is for a day
+  // wholly on the West Bank, not for one that also sees Karnak.
+  const plain = usualArea(cards).filter(c => c.covers_sights.length === 0)
+  const naming = plain.filter(c => sights.length > 0 && sights.every(s => namesSight(c.route_name, s, city)))
+  const general = plain.filter(c => !/west bank/i.test(c.route_name))
+  const pool = naming.length > 0 ? naming : general
+  const choice = pool.length > 0 ? chooseCardForSights(pool, sights) : null
+  return choice?.kind === 'card' ? choice.card.car : null
 }
 
 /** A road move to another city with the night there. */
@@ -405,12 +443,13 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
       // A tour IN the city first; else one that goes TO it (a day trip out of town).
       // A half-day block takes the city's half-day car when it has one.
       add(
-        (city ? halfDayCar(rates, pax, block, city) : null)
-          ?? route(rates, pax, inCity)
+        (city && blockLength(block.transport) === 'half_day' ? blockCar(rates, pax, block, 'half_day', city) : null)
+          ?? (city ? blockCar(rates, pax, block, 'day_tour', city) : route(rates, pax, inCity))
           ?? route(rates, pax, o => dayTrip(o) && sameCity(o.destination_city, city))
           ?? route(rates, pax, o => dayTour(o) && sameCity(o.destination_city, city))
           ?? fromStart(start),
-        start ? `Day trip ${start} → ${city} and back` : `Day tour transport in ${city || 'this city'}`,
+        start ? `Day trip ${start} → ${city} and back`
+          : `Day tour transport in ${city || 'this city'}${city && block.attractions.length && route(rates, pax, inCity) ? `: no car's "Sights covered" has ${block.attractions.join(' + ')}` : ''}`,
       )
     }
   }
