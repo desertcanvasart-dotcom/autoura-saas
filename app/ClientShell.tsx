@@ -40,8 +40,8 @@ export default function ClientShell({
   // home). No sidebar, no support chat, no analytics, no first-touch capture —
   // and no notification-polling nav 401ing in their console. Found missing
   // for the supplier pages in the 2026-10-30 click-through.
-  // /q is a customer's quote page (migration 498).
-  const TOKEN_PREFIXES = ['/share/', '/q/', '/staff/', '/portal/', '/reply/', '/supplier/', '/my-trips/']
+  // /q is a customer's quote page (migration 498), /p a trip plan (528).
+  const TOKEN_PREFIXES = ['/share/', '/q/', '/p/', '/staff/', '/portal/', '/reply/', '/supplier/', '/my-trips/']
   const TOKEN_PAGES = ['/supplier-login', '/supplier-home', '/my-trips']
   const isTokenPage = TOKEN_PREFIXES.some(p => pathname.startsWith(p)) || TOKEN_PAGES.includes(pathname)
   const isPublicPage =

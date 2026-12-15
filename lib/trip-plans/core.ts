@@ -73,6 +73,19 @@ export function emptyDay(): PlanDay {
   return { title: '', city: '', overnight: '', description: '', sights: [], meals: { breakfast: false, lunch: false, dinner: false }, travel: '', block_code: null }
 }
 
+// The AI reads cities as the codes the rate sheets use (the CITY CODES line in
+// app/api/pricing-grid/parse/route.ts). A plan is read by the customer.
+const CITY_OF_CODE: Record<string, string> = {
+  CAI: 'Cairo', ALX: 'Alexandria', ALY: 'Alexandria', ASW: 'Aswan', LXR: 'Luxor', HRG: 'Hurghada', SSH: 'Sharm El Sheikh',
+  RMF: 'Marsa Alam', ABS: 'Abu Simbel', GZA: 'Giza', KOM: 'Kom Ombo', EDU: 'Edfu', EDFU: 'Edfu', ESN: 'Esna',
+  SAQ: 'Saqqara', MEM: 'Memphis', FAY: 'Fayoum', SIW: 'Siwa',
+}
+
+/** "CAI" → "Cairo", "CAI/ALX" → "Cairo/Alexandria"; names stay as they are. */
+export function cityName(s: string): string {
+  return s.replace(/\b[A-Z]{3,4}\b/g, w => CITY_OF_CODE[w] ?? w)
+}
+
 /** One day as stored: every field present, trimmed and bounded. */
 export function cleanDay(raw: unknown): PlanDay {
   const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
@@ -82,8 +95,8 @@ export function cleanDay(raw: unknown): PlanDay {
     : []
   return {
     title: str(d.title, SHORT_MAX),
-    city: str(d.city, SHORT_MAX),
-    overnight: str(d.overnight, SHORT_MAX),
+    city: cityName(str(d.city, SHORT_MAX)),
+    overnight: cityName(str(d.overnight, SHORT_MAX)),
     description: str(d.description, TEXT_MAX),
     sights,
     meals: { breakfast: m.breakfast === true, lunch: m.lunch === true, dinner: m.dinner === true },

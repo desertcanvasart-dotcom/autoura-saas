@@ -29,7 +29,6 @@ const makeStyles = ({ main, light }: { main: string; light: string }, font: stri
   line: { fontSize: 9, color: '#374151', marginLeft: 60, marginTop: 2 },
   lineLabel: { color: '#6b7280' },
   option: { fontSize: 13, fontWeight: 'bold', color: main, marginTop: 6, marginBottom: 8, paddingBottom: 4, borderBottom: `1 solid ${main}` },
-  next: { marginTop: 10, padding: 10, borderLeft: `2 solid ${main}`, fontSize: 10, color: '#374151' },
 })
 
 export default function TripPlanPDF({ snapshot, company, reference }: { snapshot: PlanSnapshot; company: CompanyIdentity; reference: string }) {
@@ -45,6 +44,8 @@ export default function TripPlanPDF({ snapshot, company, reference }: { snapshot
           {all.length > 1
             ? `${snapshot.firstName ? `Dear ${snapshot.firstName}, here` : 'Here'} are ${all.length} ways of doing your trip, day by day. Tell us which one you prefer, or what you would like to change.`
             : `${snapshot.firstName ? `Dear ${snapshot.firstName}, here` : 'Here'} is the plan for your trip, day by day. Tell us if it works for you, or what you would like to change.`}
+          {/* Here, not after the days, where it could take a last page alone. */}
+          {' There is no price yet: we will send it as soon as the plan suits you.'}
         </Text>
         {facts.length > 0 && (
           <View style={st.facts}>
@@ -62,7 +63,6 @@ export default function TripPlanPDF({ snapshot, company, reference }: { snapshot
             <Days days={o.days} startDate={snapshot.startDate} st={st} />
           </View>
         ))}
-        <Text style={st.next}>There is no price yet: we will send it as soon as the plan suits you.</Text>
         <QuoteFooter company={company} font={font} />
       </Page>
     </Document>
