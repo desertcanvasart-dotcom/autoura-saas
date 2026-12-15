@@ -58,8 +58,12 @@ const STATIC_DIR = path.join(ROOT, '.next', 'static')
 // Measured 2026-12-12: main 2428.2 KB; the trip cost sheet export (PR #1033)
 // adds 11.6 KB, all of it loaded only when "Download costs" is clicked.
 // Raised to 2448 KB (+16 KB) on the owner's OK; other budgets untouched.
+// Measured 2026-12-14: main with all of trip plans (PRs #1055–#1059: the
+// plan list, editor and Plan first pages, the Send dialog, the options)
+// 2476.1 KB. Raised to 2496 KB (+48 KB, ~20 KB to spare) on the owner's OK;
+// other budgets untouched.
 const BUDGETS = {
-  totalJsGzip: 2448 * 1024, // 2.39 MB (was 2432 KB until 2026-12-12)
+  totalJsGzip: 2496 * 1024, // 2.44 MB (was 2448 KB until 2026-12-14)
   largestFirstLoadChunkGzip: 160 * 1024, // 160 KB — bytes before a page is usable
   // Backstop for code loaded on demand. Deliberately loose: this is not a page
   // load, so it does not deserve the same 160 KB. It exists so a single
