@@ -237,6 +237,10 @@ export async function loadGridRates(
       name: r.description || r.service_code || [r.role_type, r.context].filter(Boolean).join(' – ') || 'Tip',
       // Whose tip — the guide's are dropped when the guide is off (guide-rule.ts).
       tip_role: r.role_type ?? null,
+      // When it is charged, how often and where (app/pricing-grid/lib/day-tips).
+      tip_context: r.context ?? null,
+      tip_unit: r.rate_unit ?? null,
+      city: r.city || undefined,
       rateEur: toNum(r.rate_eur || r.amount_eur),
       rateNonEur: toNum(r.rate_eur || r.amount_eur),
       details: r.description,

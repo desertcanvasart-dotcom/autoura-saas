@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { SlotDefinition, SlotValue, RateOption, PassportType } from '../types'
 import { citiesOf, facetsOf, filterOptions, humanize, onePerRoute, optionCities, routeKey, routeLabel, vehicleLabel, FACET_LABEL, type FacetField } from '../lib/option-filters'
@@ -37,6 +37,21 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
   const [facetFilters, setFacetFilters] = useState<Partial<Record<FacetField, string>>>({})
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const [addingGuide, setAddingGuide] = useState(false)
+
+  // An open list closes on a click anywhere outside this service, or Escape.
+  const area = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!isDropdownOpen) return
+    const close = () => { setIsDropdownOpen(false); setAddingGuide(false) }
+    const onDown = (e: PointerEvent) => { if (!area.current?.contains(e.target as Node)) close() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [isDropdownOpen])
 
   if (hidden) return null
 
@@ -199,13 +214,13 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
       {/* Label */}
       <div className="w-[140px] min-w-[140px] flex items-center gap-1.5 px-3 py-1.5 border-r border-gray-50">
         <span className="text-sm opacity-70">{definition.icon}</span>
-        <span className={`text-xs font-medium ${hasValue ? 'text-gray-700' : 'text-gray-400'}`}>
+        <span className={`text-xs font-medium ${hasValue ? 'text-gray-700' : 'text-gray-600'}`}>
           {definition.label}
         </span>
       </div>
 
       {/* Selection Area */}
-      <div className="flex-1 px-3 py-1 border-r border-gray-50">
+      <div ref={area} className="flex-1 px-3 py-1 border-r border-gray-50">
         {definition.selectionMode === 'custom' ? (
           <input
             type="number"
@@ -335,11 +350,11 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
           <div className="space-y-0.5">
             {value.selectedItems.length > 0 && (
               <div className="flex flex-wrap gap-1">
-                {value.selectedItems.map(item => (
+                {value.selectedItems.map((item, i) => (
                   <span
-                    key={item.rateId}
+                    key={`${item.rateId}-${i}`}
                     className="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs bg-blue-50 text-blue-700 rounded cursor-pointer hover:bg-red-50 hover:text-red-600 transition-colors"
-                    onClick={() => onChange({ ...value, selectedItems: value.selectedItems.filter(i => i.rateId !== item.rateId) })}
+                    onClick={() => onChange({ ...value, selectedItems: value.selectedItems.filter((_, n) => n !== i) })}
                     title={`${item.name} — click to remove`}
                   >
                     {(() => {
@@ -367,8 +382,17 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                 {value.selectedItems.length === 0 ? 'Select...' : `Change (${unselectedCount} more)`}
               </button>
             )}
-            {options.length === 0 && value.selectedItems.length === 0 && (
-              <span className="text-xs text-gray-300 px-1 italic">No options for this city</span>
+            {options.length === 0 && (guides.length > 0 || value.selectedItems.length === 0) && (
+              guides.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => { setIsDropdownOpen(!isDropdownOpen); setSearch(''); setCityFilter('*') }}
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                >
+                  {isDropdownOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                  {value.selectedItems.length > 0 ? 'Choose from all cities' : <>None for this day&rsquo;s city: choose from all</>}
+                </button>
+              ) : <span className="text-xs text-gray-400 px-1 italic">None in your rates yet</span>
             )}
 
             {isDropdownOpen && (
