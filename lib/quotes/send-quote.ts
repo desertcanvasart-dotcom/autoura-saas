@@ -525,7 +525,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
 
   const emailSubject = type === 'b2c'
     ? input.wording?.subject ?? fill(L.w.subject, { number: quote.quote_number })
-    : `B2B Rate Sheet - ${quote.quote_number} - ${tripName}`
+    : `Partner rate sheet - ${quote.quote_number} - ${tripName}`
 
   // An address that bounced or complained before is not mailed again
   // (migration 437): it is what gets the sending domain suspended.
