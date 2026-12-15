@@ -32,8 +32,9 @@ import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { quoteBooking } from '@/lib/trip-page/one-link'
 import { includesPage, includesPdf, type SendParts } from '@/lib/quotes/send-parts'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
+import { emailLook, type EmailLook } from '@/lib/customer-page/email-look'
 import { loadQuoteGroup } from '@/lib/quotes/quote-variants'
-import { isOpenQuote, readVariantChoices, variantLabels, variantNotes } from '@/lib/quotes/variant-choices'
+import { isOpenQuote, mainTripName, readVariantChoices, variantLabels, variantNotes } from '@/lib/quotes/variant-choices'
 import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
 import { b2cPdfProps } from '@/lib/customer-language/quote-pdf'
@@ -382,6 +383,24 @@ function waDay(d: string | null | undefined, L: MessageLanguage): string | null 
   return t && !Number.isNaN(t.getTime()) ? t.toLocaleDateString(L.locale ?? 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null
 }
 
+/** The look of the page the email's button opens, with the photo that page
+ *  opens with (lib/quotes/quote-page-data). No photo never stops a send. */
+async function quoteEmailLook(db: SupabaseClient, tenantId: string, quote: QuoteRow, uploadedLogo: unknown): Promise<EmailLook> {
+  const look = await loadCustomerLook(db, tenantId)
+  let tripPhotos: unknown[] = []
+  const trip = mainTripName(quote.itineraries?.trip_name || quote.trip_name || '', readVariantChoices(quote.variant_choices)).replace(/[%_\\]/g, '')
+  if (trip) {
+    try {
+      const { data } = await db.from('tour_templates').select('image_url, gallery_urls')
+        .eq('tenant_id', tenantId).ilike('template_name', trip).limit(1).maybeSingle()
+      tripPhotos = [data?.image_url, ...(Array.isArray(data?.gallery_urls) ? data.gallery_urls : [])]
+    } catch (e) {
+      console.error('Quote email photo:', e)
+    }
+  }
+  return emailLook(look, { uploadedLogo, tripPhotos })
+}
+
 /** Email the quote — its page, its PDF or both — from the company's sender. */
 export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
   const { tenantId, type, id } = input
@@ -407,7 +426,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
   // went from the platform's address with no reply-to the agency.
   const { data: sender } = await db
     .from('tenants')
-    .select('company_name, tagline, contact_email, company_phone, company_website, email_domain, email_from_local, email_domain_status')
+    .select('company_name, tagline, logo_url, contact_email, company_phone, company_website, email_domain, email_from_local, email_domain_status')
     .eq('id', tenantId)
     .maybeSingle()
   const company = {
@@ -437,12 +456,10 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
   // The quote's own web page (/q/…), never the staff page /quotes/…, which
   // sent every client who clicked it to /login.
   let viewQuoteUrl: string | undefined
-  let accentColor: string | undefined
   if (includesPage(parts)) {
     const link = await pageLink(db, input, quote)
     if ('json' in link) return link
     viewQuoteUrl = link.url
-    accentColor = (await loadCustomerLook(db, tenantId)).palette.primary
   }
   const prices = await otherPrices(db, input, checked.others)
   if ('json' in prices) return prices
@@ -479,7 +496,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
           url: o.url,
         })),
         pdfAttached: !!pdfBuffer,
-        accentColor,
+        look: await quoteEmailLook(db, tenantId, quote, sender?.logo_url),
         company,
         opening: input.wording?.opening ?? null,
         w: L.w,
