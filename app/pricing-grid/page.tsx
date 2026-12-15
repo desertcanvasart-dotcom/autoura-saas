@@ -32,6 +32,7 @@ import RequestChecklist from './components/RequestChecklist'
 import { applyBlockToGridDay, type GridBlock } from '@/lib/day-blocks/grid-apply'
 import { fillStayServices } from './lib/stay-changes'
 import { followTips, setTips } from './lib/day-tips'
+import { carsBySights } from './lib/car-by-sights'
 import type { DayMatch } from '@/lib/day-blocks/match'
 import SaveAsBlockDialog from '@/components/day-blocks/SaveAsBlockDialog'
 import { preParseRawItinerary } from '@/lib/ai/parsing-utils'
@@ -1104,6 +1105,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         // (cruise-day-car.ts), each named for the operator to check.
         let carNotes: string[] = []
         if (rates) {
+          // The car that covers the day's sights, not the one whose name read best.
+          hydrated = carsBySights(hydrated, rates, parsedPax)
           const cars = fillCruiseDayCars(hydrated, rates, parsedPax)
           hydrated = cars.days
           carNotes = cars.notes
