@@ -143,11 +143,11 @@ describe('POST /api/quotes/[type]/[id]/send', () => {
     expect(mail.html).not.toMatch(PLATFORM)
   })
 
-  it('a partner gets a "Partner rate sheet", with the PDF', async () => {
+  it('a partner gets a "Partner rate sheet", with the PDF, by email and WhatsApp', async () => {
     h.quote = {
       id: 'q1', quote_number: 'B-1', tier: 'standard', currency: 'EUR', status: 'draft', tour_leader_included: false,
       pricing_table: { 2: { pp: 1500, total: 3000 } }, services_snapshot: [{ name: 'Hotel', total_cost: 900, client_price: 1000 }],
-      b2b_partners: { company_name: 'Blue Harbour', contact_name: 'Robin', email: 'robin@example.com' },
+      b2b_partners: { company_name: 'Blue Harbour', contact_name: 'Robin', email: 'robin@example.com', phone: '+212600000001' },
       itineraries: { trip_name: 'Atlas', start_date: null, total_days: 6 },
     }
     const res = await sendEmail(post(), ctx('b2b'))
@@ -155,6 +155,10 @@ describe('POST /api/quotes/[type]/[id]/send', () => {
     expect(h.emails[0].subject).toBe('Partner rate sheet - B-1 - Atlas')
     expect(h.emails[0].attachments[0].filename).toBe('B-1.pdf')
     expect(h.emails[0].html).toContain('attached as a PDF')
+    expect((await sendWhatsApp(post(), ctx('b2b'))).status).toBe(200)
+    expect(h.whatsapp[0].body).toContain('Atlas Trails - Partner rate sheet')
+    expect(h.whatsapp[0].body).not.toContain('B2B')
+    expect(h.whatsapp[0].mediaUrl).toBeTruthy()
   })
 
   it('refuses a quote with unpriced services unless the operator confirms', async () => {
