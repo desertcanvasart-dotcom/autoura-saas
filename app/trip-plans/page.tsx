@@ -4,13 +4,14 @@
 // Trip plans: the programme first, the price later
 // ============================================
 // docs/plans/TRIP-PLAN-FIRST.md. Two lists: the customers' plans (no price
-// yet) and the saved plans kept for reuse. "New plan" starts an empty one;
-// a saved plan's "Start a plan" copies it.
+// yet) and the saved plans kept for reuse. "New plan" asks how to start: from
+// a conversation (pasted or uploaded, read by the AI) or empty; a saved plan's "Start a plan" copies it.
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Archive, BookmarkCheck, CalendarDays, Loader2, Map, Plus, Search, Users } from 'lucide-react'
+import NewPlanDialog from '@/components/trip-plans/NewPlanDialog'
 import LoadError from '@/components/LoadError'
 import { useRole } from '@/hooks/useRole'
 import { useVocabulary } from '@/hooks/useVocabulary'
@@ -37,6 +38,7 @@ export default function TripPlansPage() {
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
+  const [starting, setStarting] = useState(false)
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
@@ -78,9 +80,9 @@ export default function TripPlansPage() {
           <p className="text-sm text-gray-500 mt-1">The programme without a price. Agree it with the customer, then price it in the Quote Builder.</p>
         </div>
         {!isViewer && (
-          <button onClick={() => create({ source: 'manual' }, 'new')} disabled={busy !== null}
+          <button onClick={() => setStarting(true)} disabled={busy !== null}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50">
-            {busy === 'new' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} New plan
+            <Plus className="w-4 h-4" /> New plan
           </button>
         )}
       </div>
@@ -109,7 +111,7 @@ export default function TripPlansPage() {
       {!error && rows !== null && shown.length === 0 && (
         <div className="py-16 text-center text-sm text-gray-500 bg-white border border-dashed border-gray-200 rounded-xl">
           {query.trim() ? 'No plan matches your search.' : tab === 'plan'
-            ? 'No trip plans yet. Use Plan first on a WhatsApp or email conversation, or New plan.'
+            ? 'No trip plans yet. Click New plan and paste a conversation, or use Parse › Plan first in the inbox.'
             : 'No saved plans yet. Open a plan and click Save for reuse.'}
         </div>
       )}
@@ -148,6 +150,9 @@ export default function TripPlansPage() {
             )
           })}
         </div>
+      )}
+      {starting && (
+        <NewPlanDialog startingEmpty={busy === 'new'} onEmpty={() => create({ source: 'manual' }, 'new')} onClose={() => setStarting(false)} />
       )}
     </div>
   )
