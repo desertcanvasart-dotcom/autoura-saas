@@ -120,13 +120,17 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const admin = createAdminClient() as unknown as SupabaseClient
   // Only sentences this quote shows: nothing else can be approved through it.
   const sources = new Set(await sourcesOf(admin, r.auth.tenantId, r.quote))
-  const items = given
-    .filter((i): i is { source: string; text: string } => typeof i?.source === 'string' && typeof i.text === 'string' && sources.has(i.source.trim()))
+  const valid = given
+    .filter((i): i is { source: string; text: string } => typeof i?.source === 'string' && typeof i.text === 'string')
     .slice(0, 500)
-  if (items.length === 0) return bad('Nothing to approve.', 400)
+  if (valid.length === 0) return bad('Nothing to approve.', 400)
+  const items = valid.filter(i => sources.has(i.source.trim()))
+  // The quote's text changed while its list was open (a new story): say so,
+  // never let "Approve all" look complete.
+  const outdated = valid.length - items.length
   try {
     const done = await approveTranslations(admin, { tenantId: r.auth.tenantId, language: language as TranslatedLanguage, userId: r.auth.userId, items })
-    return NextResponse.json({ ...(await state(admin, r.auth.tenantId, r.quote)), refused: done.refused })
+    return NextResponse.json({ ...(await state(admin, r.auth.tenantId, r.quote)), refused: done.refused, outdated })
   } catch (e) {
     console.error('Customer language: approve failed:', e instanceof Error ? e.message : e)
     return bad('Could not approve the translation', 500)

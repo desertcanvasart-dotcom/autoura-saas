@@ -33,7 +33,8 @@ const RULE_WORDS: Record<string, string> = {
   currency: 'a price or currency', date: 'a date or schedule', policy: 'a price, policy or promise word',
 }
 
-export default function TripWritingCard({ quoteId }: { quoteId: string }) {
+/** `onChanged`: the story the customer reads went up, changed or came down. */
+export default function TripWritingCard({ quoteId, onChanged }: { quoteId: string; onChanged?: () => void }) {
   const [w, setW] = useState<WritingView | null>(null)
   const [missing, setMissing] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -69,6 +70,7 @@ export default function TripWritingCard({ quoteId }: { quoteId: string }) {
       const data = await res.json()
       if (!res.ok || !data.success) throw new Error(data.error || 'Something went wrong')
       take(data.writing)
+      if (action === 'approve' || action === 'remove') onChanged?.()
       return data.writing as WritingView
     } catch (e) {
       showToast('error', e instanceof Error ? e.message : 'Something went wrong')

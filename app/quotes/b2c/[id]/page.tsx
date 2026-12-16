@@ -112,6 +112,8 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
   const [sendChannel, setSendChannel] = useState<SendChannel | null>(null)
   const [pageUrl, setPageUrl] = useState<string | null>(null)
   const [linkRefresh, setLinkRefresh] = useState(0)
+  // The story is part of what is translated: the language card follows it.
+  const [storyVersion, setStoryVersion] = useState(0)
   // The versions of this trip, and the languages the company has guides in.
   const [versions, setVersions] = useState<{ group: QuoteGroup; languages: string[]; levels: OfferedLevel[]; onPage: string[] } | null>(null)
 
@@ -657,10 +659,10 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           {/* Right Column - Quick Actions & Metadata */}
           <div className="space-y-6">
             {versions && <QuoteVariantsCard quoteId={quote.id} group={versions.group} languages={versions.languages} levels={versions.levels} onPage={versions.onPage} />}
-            <QuoteLanguageCard quoteId={quote.id} />
+            <QuoteLanguageCard quoteId={quote.id} refreshKey={storyVersion} />
             <QuoteSaleCard quoteId={quote.id} refreshKey={quote.status} onChanged={() => { setLinkRefresh(n => n + 1); void fetchQuote() }} />
             <QuotePageLinkCard quoteId={quote.id} refreshKey={linkRefresh} onLink={setPageUrl} />
-            {quote.itineraries?.id && <TripWritingCard quoteId={quote.id} />}
+            {quote.itineraries?.id && <TripWritingCard quoteId={quote.id} onChanged={() => setStoryVersion(n => n + 1)} />}
             {/* Quick Actions */}
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <h3 className="text-sm font-bold text-gray-900 mb-3">Quick Actions</h3>
