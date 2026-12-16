@@ -14,6 +14,7 @@ import { cityLocator, tripRoute, type MapCity, type MapDay, type MapPin } from '
 import { dayTickets } from '@/lib/maps/travel'
 import { loadTripPins } from '@/lib/maps/trip-pins'
 import { loadPropertyNameRule, hideNamesInText, SHOW_NAMES, type PropertyNameRule } from '@/lib/customer-page/property-names'
+import { readStandardLines, standardItems, type StandardItems } from '@/lib/customer-page/standard-lines'
 import type { RoadTimeRow } from '@/lib/maps/road-times'
 import type { StoryService } from '@/lib/trip-page/story'
 import { loadTripRows, type TripRows } from '@/lib/trip-page/load'
@@ -46,6 +47,8 @@ export interface QuotePageData {
   /** Itinerary-level lists the office typed, when it did. */
   inclusions: string[]
   exclusions: string[]
+  /** The company's own lines for every trip (Settings → Customer pages). */
+  standard: StandardItems
   /** The nights the customer books themselves (514); [] for every other trip. */
   ownHotels: OwnHotelNight[]
   /** What else this version leaves out. */
@@ -186,7 +189,7 @@ export async function loadQuotePageFor(admin: SupabaseClient, link: QuoteLinkRow
     itineraryId
       ? admin.from('trip_page_writing').select('approved').eq('itinerary_id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
       : Promise.resolve({ data: null }),
-    admin.from('tenants').select('deposit_percent, day_tour_deposit_percent').eq('id', link.tenant_id).maybeSingle(),
+    admin.from('tenants').select('deposit_percent, day_tour_deposit_percent, customer_page').eq('id', link.tenant_id).maybeSingle(),
     admin.from('site_photos').select('match_key, name, city, image_url').eq('tenant_id', link.tenant_id),
     admin.from('destination_cities').select('name, aliases, lat, lng').eq('is_active', true).not('lat', 'is', null),
     itineraryId ? loadTripPins(admin, link.tenant_id, itineraryId).catch(() => []) : Promise.resolve([] as MapPin[]),
@@ -235,6 +238,7 @@ export async function loadQuotePageFor(admin: SupabaseClient, link: QuoteLinkRow
     services,
     inclusions: strList(itin?.inclusions),
     exclusions: strList(itin?.exclusions),
+    standard: standardItems(readStandardLines((tenantResult.data as { customer_page?: unknown } | null)?.customer_page), services.map(s => s.type)),
     language: typeof itin?.language === 'string' && itin.language.trim() ? itin.language.trim() : null,
     itineraryId,
     writing: ((writingResult.data as { approved?: unknown } | null)?.approved ?? null) as NarrativeBundle | null,

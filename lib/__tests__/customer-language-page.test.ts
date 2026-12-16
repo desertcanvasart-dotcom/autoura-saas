@@ -68,7 +68,7 @@ function db(approved: string[]) {
 const data = (language: string) => ({
   customerLanguage: language, link: { tenant_id: 't' },
   quote: { tripName: 'Classic Egypt', totalDays: 1, numTravelers: 2, firstName: null, tier: null, party: null, priceRows: null, sale: null, clientNotes: null, included: [] },
-  days: [], services: [], writing: null, inclusions: [], exclusions: [], ownHotels: [], guideNote: null, nightsNote: null, leftOut: [],
+  days: [], services: [], writing: null, inclusions: [], exclusions: [], standard: { included: [], notIncluded: [] }, ownHotels: [], guideNote: null, nightsNote: null, leftOut: [],
   language: null, sitePhotos: {}, versions: { options: [] },
 }) as unknown as QuotePageData
 

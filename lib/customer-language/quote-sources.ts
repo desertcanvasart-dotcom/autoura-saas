@@ -9,6 +9,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadPdfStory } from '@/lib/trip-page/pdf-story'
 import { loadQuotePageFor } from '@/lib/quotes/quote-page-data'
 import { QUOTE_LINK_COLUMNS, type QuoteLinkRow } from '@/lib/quotes/quote-link'
+import { loadStandardItems } from '@/lib/customer-page/load-standard-lines'
 import { pdfSources, pdfText, type PdfQuoteLike } from './pdf-text'
 import { allPageSources } from './page-text'
 
@@ -24,8 +25,8 @@ async function linkFor(db: SupabaseClient, tenantId: string, quoteId: string): P
 }
 
 export async function quoteSources(db: SupabaseClient, tenantId: string, quote: Record<string, unknown>): Promise<string[]> {
-  const story = await loadPdfStory(db, tenantId, quote)
-  const out = pdfSources(pdfText(quote as unknown as PdfQuoteLike, story))
+  const [story, standard] = await Promise.all([loadPdfStory(db, tenantId, quote), loadStandardItems(db, tenantId, quote)])
+  const out = pdfSources(pdfText(quote as unknown as PdfQuoteLike, story, standard))
   const page = await loadQuotePageFor(db, await linkFor(db, tenantId, String(quote.id)))
   for (const s of page ? allPageSources(page) : []) if (!out.includes(s)) out.push(s)
   return out

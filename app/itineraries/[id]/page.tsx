@@ -677,7 +677,7 @@ export default function ViewItineraryPage() {
       // Open a preview first; the modal exposes Download / Print / Email and a
       // breakdown toggle. The current breakdown choice is preserved.
       const { generateItineraryPDF } = await import('@/lib/pdf-generator')
-      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameMask: await pdfNameMask() }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
+      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameMask: await pdfNameMask(), customerPage: (tenant as { customer_page?: unknown } | null)?.customer_page }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
       setPdfPreviewBlob(pdf.output('blob'))
       setShowPdfPreview(true)
     } catch (error) {
@@ -694,7 +694,7 @@ export default function ViewItineraryPage() {
     if (!itinerary || days.length === 0) return
     try {
       const { generateItineraryPDF } = await import('@/lib/pdf-generator')
-      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: show, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameMask: await pdfNameMask() }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
+      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: show, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameMask: await pdfNameMask(), customerPage: (tenant as { customer_page?: unknown } | null)?.customer_page }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
       setPdfPreviewBlob(pdf.output('blob'))
     } catch (error) {
       console.error('Error regenerating PDF preview:', error)
@@ -759,7 +759,7 @@ export default function ViewItineraryPage() {
       const { generateItineraryPDF } = await import('@/lib/pdf-generator')
       // The breakdown choice the operator made for Download and Preview —
       // this always sent the breakdown, whatever they had chosen.
-      const pdf = generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameMask: await pdfNameMask() }, {
+      const pdf = generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameMask: await pdfNameMask(), customerPage: (tenant as { customer_page?: unknown } | null)?.customer_page }, {
         ...identityFromTenant(tenant),
         logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url),
       })

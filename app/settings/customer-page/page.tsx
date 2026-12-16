@@ -18,6 +18,7 @@ import {
   resolveCustomerLook, lookCssVars, CUSTOMER_FONT_KEYS, CUSTOMER_FONTS,
   type CustomerLook, type CustomerPalette, type StoredLook, type CustomerFontKey,
 } from '@/lib/customer-page/look'
+import { MAX_STANDARD_LINES } from '@/lib/customer-page/standard-lines'
 import { lookFonts } from '@/components/customer-page/fonts'
 import s from '@/components/customer-page/customer-page.module.css'
 
@@ -30,6 +31,8 @@ const PALETTE_FIELDS: Array<{ key: keyof CustomerPalette; label: string; hint: s
   { key: 'dark', label: 'Dark band', hint: 'Footer' },
   { key: 'onDark', label: 'Text on dark', hint: 'Footer text' },
 ]
+
+type Line = { heading: string; text: string; vehicleOnly: boolean }
 
 type Form = {
   palette: Partial<CustomerPalette>
@@ -44,7 +47,12 @@ type Form = {
   nav: Array<{ label: string; url: string }>
   travellerAccounts: boolean
   hotelNamesAfterDeposit: boolean
+  alwaysIncluded: Line[]
+  neverIncluded: Line[]
 }
+
+const toLines = (list: StoredLook['alwaysIncluded']): Line[] =>
+  (list ?? []).map(l => ({ heading: l.heading, text: l.text ?? '', vehicleOnly: l.vehicleOnly === true }))
 
 const toForm = (st: StoredLook): Form => ({
   palette: { ...(st.palette ?? {}) },
@@ -59,6 +67,8 @@ const toForm = (st: StoredLook): Form => ({
   nav: st.nav ?? [],
   travellerAccounts: st.travellerAccounts === true,
   hotelNamesAfterDeposit: st.hotelNamesAfterDeposit === true,
+  alwaysIncluded: toLines(st.alwaysIncluded),
+  neverIncluded: toLines(st.neverIncluded),
 })
 
 /** Only what was set: an empty field falls back (Settings → Company, then defaults). */
@@ -76,6 +86,14 @@ function toStored(f: Form): StoredLook {
   if (nav.length) out.nav = nav
   if (f.travellerAccounts) out.travellerAccounts = true
   if (f.hotelNamesAfterDeposit) out.hotelNamesAfterDeposit = true
+  for (const k of ['alwaysIncluded', 'neverIncluded'] as const) {
+    const lines = f[k].filter(l => l.heading.trim()).map(l => ({
+      heading: l.heading.trim(),
+      ...(l.text.trim() ? { text: l.text.trim() } : {}),
+      ...(l.vehicleOnly ? { vehicleOnly: true } : {}),
+    }))
+    if (lines.length) out[k] = lines
+  }
   return out
 }
 
@@ -291,6 +309,40 @@ export default function CustomerPageSettings() {
               <span>Show hotel and Nile cruise names only after the deposit is paid. Before that, your customers see the category: &ldquo;4-star hotel in Cairo&rdquo;, &ldquo;5-star Nile cruise&rdquo;.</span>
             </label>
             <p className="text-xs text-gray-500">Stars come from each rate&rsquo;s level: budget 3-star, standard 4-star, deluxe 5-star, luxury 5-star luxury. Applies to the quote page, the share page, both PDFs and AI reply drafts. Your team always sees the names. To show names on one trip, tick &ldquo;Show hotel names on this trip&rdquo; when you send it.</p>
+          </section>
+
+          <section className="bg-white rounded-lg border border-gray-200 p-4 space-y-4">
+            <div>
+              <h2 className="text-sm font-semibold text-gray-900">Included and not included</h2>
+              <p className="text-xs text-gray-500 mt-0.5">Lines added to every trip, on the quote page, the trip page, the quote PDF and the itinerary PDF. What each trip&rsquo;s own services include is listed already. A line named like one already there replaces it. Write them in English: they are translated and approved with each quote. Links you already sent change too.</p>
+            </div>
+            {([['alwaysIncluded', 'Always included', 'Bottled water', 'One bottle per person each day.'], ['neverIncluded', 'Never included', 'Drinks at restaurants', 'Unless clearly stated as included.']] as const).map(([key, title, exHeading, exText]) => {
+              const lines = form[key]
+              const change = (i: number, patch: Partial<Line>) => set({ [key]: lines.map((x, j) => (j === i ? { ...x, ...patch } : x)) } as Partial<Form>)
+              return (
+                <div key={key} role="group" aria-label={title}>
+                  <p className="text-xs font-medium text-gray-800">{title}</p>
+                  <div className="mt-2 space-y-3">
+                    {lines.map((l, i) => (
+                      <div key={i} className="flex items-start gap-2">
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <input className="block w-full rounded-md border-gray-300 text-sm" maxLength={80} placeholder={exHeading} aria-label={`${title}, line ${i + 1}`} value={l.heading} onChange={e => change(i, { heading: e.target.value })} />
+                          <input className="block w-full rounded-md border-gray-300 text-sm" maxLength={240} placeholder={`${exText} (optional)`} aria-label={`${title}, explanation ${i + 1}`} value={l.text} onChange={e => change(i, { text: e.target.value })} />
+                          <label className="flex items-center gap-2 text-xs text-gray-600">
+                            <input type="checkbox" checked={l.vehicleOnly} onChange={e => change(i, { vehicleOnly: e.target.checked })} />
+                            Only on trips with a vehicle
+                          </label>
+                        </div>
+                        <button type="button" onClick={() => set({ [key]: lines.filter((_, j) => j !== i) } as Partial<Form>)} className="rounded p-2 text-gray-400 hover:bg-gray-100" aria-label={`Remove ${l.heading || 'line'}`}><Trash2 className="h-4 w-4" /></button>
+                      </div>
+                    ))}
+                    {lines.length < MAX_STANDARD_LINES && (
+                      <button type="button" onClick={() => set({ [key]: [...lines, { heading: '', text: '', vehicleOnly: false }] } as Partial<Form>)} className="inline-flex items-center gap-1 text-sm text-primary-600 hover:underline"><Plus className="h-4 w-4" />Add a line</button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
           </section>
 
           <section className="bg-white rounded-lg border border-gray-200 p-4">

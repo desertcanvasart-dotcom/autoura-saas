@@ -7,6 +7,8 @@ import { formatDateOnly } from '@/lib/date-utils'
 import type { PdfStory } from '@/lib/trip-page/pdf-story'
 import { LANGUAGE_INFO, type CustomerLanguage } from '@/lib/customer-language/languages'
 import { PDF_WORDS, fill } from '@/lib/customer-language/words'
+import { PAGE_WORDS } from '@/lib/customer-language/page-words'
+import type { StandardItems } from '@/lib/customer-page/standard-lines'
 import { pdfText } from '@/lib/customer-language/pdf-text'
 import { moneyIn } from '@/lib/customer-language/money'
 
@@ -178,6 +180,8 @@ const makeStyles = ({ main, light }: { main: string; light: string }, font: stri
 })
 
 interface B2CQuotePDFProps {
+  /** The company's own lines for every trip (lib/customer-page/standard-lines). */
+  standard?: StandardItems
   /** The agency (Settings → Organization), logo as a data: URL. */
   company?: CompanyIdentity
   /** The trip page's approved story, still true to the trip (lib/trip-page/pdf-story). None: no section. */
@@ -224,7 +228,7 @@ interface B2CQuotePDFProps {
 
 const asIs = (s: string | null | undefined) => (s ?? '').trim()
 
-const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }, story = null, language = 'en', tx = asIs }) => {
+const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }, story = null, standard, language = 'en', tx = asIs }) => {
   // Korean and Chinese need their own face (lib/pdf/quote-fonts).
   const font = quotePdfFont(language)
   const styles = makeStyles(quotePalette(company), font)
@@ -234,7 +238,7 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
   const money = (n: unknown) => moneyIn(language)(n, quote.currency)
   // The PDF's own text (lib/customer-language/pdf-text): the same list the
   // sender approves in the customer's language.
-  const text = pdfText(quote, story)
+  const text = pdfText(quote, story, standard)
   const includedLabels = text.included.map(tx)
   const priceRows = text.priceRows
   const sale = text.sale && tx(text.sale)
@@ -395,6 +399,19 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
             </Text>
           </View>}
         </View>
+
+        {/* The company's own included / not included lines, in the quote page's words */}
+        {([['whatIncluded', text.standard.included], ['whatNotIncluded', text.standard.notIncluded]] as const).map(([title, items]) => items.length > 0 && (
+          <View key={title} style={styles.section}>
+            <Text style={styles.sectionTitle} minPresenceAhead={30}>{PAGE_WORDS[language][title]}</Text>
+            {items.map(c => (
+              <View key={c.heading} style={styles.row} wrap={false}>
+                <Text style={styles.label}>{tx(c.heading)}</Text>
+                <Text style={styles.value}>{c.text ? tx(c.text) : ''}</Text>
+              </View>
+            ))}
+          </View>
+        ))}
 
         {/* Client Notes */}
         {quote.client_notes && (

@@ -5,6 +5,7 @@
 
 import { pricedWithChildren, tripPartyText } from '@/lib/quotes/quote-travellers'
 import { formatMoney, roundLinesToTotal } from '@/lib/currency-totals'
+import { readStandardLines, standardItems } from '@/lib/customer-page/standard-lines'
 import { applyDocumentFont, type JsPdfFont } from '@/lib/pdf/jspdf-font'
 import { jsPDF } from 'jspdf'
 import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
@@ -91,6 +92,9 @@ interface PDFOptions {
    *  worked out on the server (GET /api/itineraries/[id]/hotel-names?pdf=1,
    *  lib/customer-page/property-names). Omitted = names, as for the team. */
   nameMask?: PdfNameMask | null
+  /** tenants.customer_page: the company's own included / not included lines
+   *  for every trip (lib/customer-page/standard-lines). */
+  customerPage?: unknown
 }
 
 /**
@@ -651,7 +655,11 @@ export function generateItineraryPDF(
     // What THIS trip includes, read off its services. The list was fixed —
     // a private vehicle, an English-speaking guide, entrance fees, bottled
     // water — printed on a hotel-only trip as much as a full tour.
-    const inclusions = tripInclusions(days.flatMap(d => (d.services || []) as Array<{ service_type?: string | null; service_name?: string | null }>))
+    const tripServices = days.flatMap(d => (d.services || []) as Array<{ service_type?: string | null; service_name?: string | null }>)
+    const standard = standardItems(readStandardLines(opts.customerPage), tripServices.map(s => s.service_type))
+    const line = (c: { heading: string; text: string | null }) => (c.text ? `${c.heading}: ${c.text}` : c.heading)
+    const own = new Set(standard.included.map(c => c.heading.toLowerCase()))
+    const inclusions = [...tripInclusions(tripServices).filter(i => !own.has(i.toLowerCase())), ...standard.included.map(line)]
 
     if (inclusions.length > 0) {
       doc.setFontSize(12)
@@ -663,9 +671,9 @@ export function generateItineraryPDF(
       doc.setFontSize(9)
       doc.setFont('helvetica', 'normal')
       doc.setTextColor(60, 60, 60)
-      inclusions.forEach(item => {
+      inclusions.flatMap(item => doc.splitTextToSize(`• ${item}`, pageWidth - margin * 2 - 3) as string[]).forEach(text => {
         ensureRoom(5)
-        doc.text(`• ${item}`, margin + 3, yPos)
+        doc.text(text, margin + 3, yPos)
         yPos += 5
       })
       yPos += 6
@@ -692,6 +700,7 @@ export function generateItineraryPDF(
       'International flights',
       'Travel insurance',
       'Personal expenses and tips (optional)',
+      ...standard.notIncluded.map(line),
       'Any items not mentioned in inclusions'
     ]
 

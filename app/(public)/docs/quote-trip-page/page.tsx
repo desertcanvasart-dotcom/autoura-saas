@@ -152,6 +152,7 @@ export default function QuoteTripPageDoc() {
           <li><strong>Logo, website and contact</strong> &mdash; the logo and main picture (as web addresses), your WhatsApp number, the footer line and your <strong>Review link</strong></li>
           <li><strong>Header links</strong> &mdash; up to five links to your own website</li>
           <li><strong>Trip address</strong> &mdash; your own web address, such as trips.youragency.com. Ask us first: we add it and give you a record for your domain provider. Then click <strong>Save address</strong></li>
+          <li><strong>Included and not included</strong>: the lines you want on every trip, such as parking or a daily bottle of water. They are added to what each trip&rsquo;s own services include, on the quote page, the trip page and both PDFs</li>
         </ul>
         <DocScreenshot src="/docs/quote-trip-page/customer-pages.webp" alt="Customer pages in Settings: colours, typefaces and a preview of the quote page" />
         <p className="text-gray-600 mb-3">
