@@ -17,12 +17,12 @@ describe('the Settings menu groups', () => {
   })
   it('supplier network sits with pricing; webhooks with messaging', () => {
     expect(groups['Pricing & suppliers']).toContain('Supplier network')
-    expect(groups['Messaging & integrations']).toEqual(['Message templates', 'WhatsApp', 'Webhooks'])
+    expect(groups['Messaging & integrations']).toEqual(['Message templates', 'WhatsApp', 'Google Drive', 'Webhooks'])
   })
   it('every page is listed once, and no address changed', () => {
     const hrefs = SETTINGS_NAV.flatMap(g => g.items.map(i => i.href))
-    expect(hrefs).toHaveLength(34)
-    expect(new Set(hrefs).size).toBe(34)
+    expect(hrefs).toHaveLength(35)
+    expect(new Set(hrefs).size).toBe(35)
     expect(hrefs).toContain('/settings/agents')
   })
 })

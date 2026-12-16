@@ -5,6 +5,7 @@ import {
   Armchair,
   House,
   Webhook,
+  HardDrive,
   Receipt,
   HandCoins,
   Inbox,
@@ -507,6 +508,11 @@ export const SETTINGS_NAV: SettingsGroup[] = [
       {
         label: 'WhatsApp', href: '/settings/whatsapp', icon: MessageCircle, roles: A, adminOnly: true,
         description: 'Your WhatsApp Business connection.',
+      },
+      {
+        label: 'Google Drive', href: '/settings/google-drive', icon: HardDrive, roles: A, adminOnly: true,
+        keywords: ['integrations', 'google sheets', 'cost sheet', 'files'],
+        description: 'Save trip cost sheets to your company’s Google Drive.',
       },
       {
         label: 'Webhooks', href: '/settings/webhooks', icon: Webhook, roles: A, adminOnly: true,

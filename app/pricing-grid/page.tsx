@@ -1420,6 +1420,15 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   // Viewers see no costs (docs: Tours & rates), so they get no cost sheet.
   const { isViewer } = useRole()
   const canSeeCosts = !isViewer
+  // "Save to Google Drive" shows once an admin has connected the company's Drive.
+  const [driveConnected, setDriveConnected] = useState(false)
+  const [driveSheetUrl, setDriveSheetUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!canSeeCosts) return
+    fetch('/api/google-drive').then(r => r.json()).then(j => setDriveConnected(!!j?.data?.connected)).catch(() => {})
+  }, [canSeeCosts])
+  // The link belongs to the trip it was made from.
+  useEffect(() => { setDriveSheetUrl(null) }, [config.itineraryId, config.clientName, config.tourName])
   const draftChecked = useRef(false)
   // The address as the page was opened: the hand-off effect clears it.
   // From the router, not window.location: arriving from another page, the
@@ -1708,24 +1717,27 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
 
   // The trip's net costs as an Excel file (docs/plans/COST-EXPORT.md): made
   // in the browser from what is on screen; the code loads only on click.
+  const makeCostSheet = async () => {
+    const [{ buildCostSheet, costSheetFileName }, { costSheetWorkbook }, { gridSheetCosts }] = await Promise.all([
+      import('./lib/cost-sheet'), import('./lib/cost-sheet-xlsx'), import('./lib/b2b-rate-sheet'),
+    ])
+    const sizes = config.clientType === 'b2b'
+      ? gridSheetCosts(
+          days, config, buildTransportTierIndex((rates?.route ?? []) as RateOption[]),
+          { groupExtraEur: throughoutGuide.totalEur },
+          config.markupByType ? { general: config.marginPercent, byType: config.markupByType } : null,
+        )
+      : null
+    const sheet = buildCostSheet({ days, config, totals, throughoutGroupExtraEur: throughoutGuide.totalEur, quoteNumber: savedQuoteNumber, sizes })
+    return { sheet, blob: await costSheetWorkbook(sheet), fileName: costSheetFileName(sheet.tripName) }
+  }
   const downloadCosts = async () => {
     try {
-      const [{ buildCostSheet, costSheetFileName }, { costSheetWorkbook }, { gridSheetCosts }] = await Promise.all([
-        import('./lib/cost-sheet'), import('./lib/cost-sheet-xlsx'), import('./lib/b2b-rate-sheet'),
-      ])
-      const sizes = config.clientType === 'b2b'
-        ? gridSheetCosts(
-            days, config, buildTransportTierIndex((rates?.route ?? []) as RateOption[]),
-            { groupExtraEur: throughoutGuide.totalEur },
-            config.markupByType ? { general: config.marginPercent, byType: config.markupByType } : null,
-          )
-        : null
-      const sheet = buildCostSheet({ days, config, totals, throughoutGroupExtraEur: throughoutGuide.totalEur, quoteNumber: savedQuoteNumber, sizes })
-      const blob = await costSheetWorkbook(sheet)
+      const { blob, fileName } = await makeCostSheet()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = costSheetFileName(sheet.tripName)
+      a.download = fileName
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -1733,6 +1745,31 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     } catch (err) {
       console.error('Cost sheet download failed', err)
       showToast('error', 'The cost sheet could not be made. Please try again.')
+    }
+  }
+  // The same file, kept in the company's Google Drive as a Google Sheet
+  // (docs/plans/GOOGLE-DRIVE.md). Each save adds a new sheet.
+  const saveCostsToDrive = async () => {
+    setDriveSheetUrl(null)
+    try {
+      const { sheet, blob, fileName } = await makeCostSheet()
+      const form = new FormData()
+      form.set('file', blob, fileName)
+      form.set('tripName', sheet.tripName)
+      form.set('clientName', sheet.clientName)
+      form.set('startDate', sheet.startDate ?? '')
+      form.set('itineraryId', config.itineraryId ?? '')
+      const res = await fetch('/api/google-drive/cost-sheet', { method: 'POST', body: form })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) {
+        showToast('error', json?.error || 'The sheet was not saved to Google Drive. Please try again.')
+        return
+      }
+      setDriveSheetUrl(json.data.url)
+      showToast('success', 'Saved to Google Drive.')
+    } catch (err) {
+      console.error('Saving the cost sheet to Google Drive failed', err)
+      showToast('error', 'The sheet was not saved to Google Drive. Please try again.')
     }
   }
 
@@ -2056,6 +2093,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
             childNotes={childNotes(config, days)}
             onSave={handleSave}
             onDownloadCosts={canSeeCosts && days.length > 0 ? downloadCosts : undefined}
+            onSaveToDrive={canSeeCosts && driveConnected && days.length > 0 ? saveCostsToDrive : undefined}
+            driveSheetUrl={driveSheetUrl}
             isSaving={isSaving}
             savedItineraryId={config.itineraryId}
             savedItineraryCode={config.itineraryCode}

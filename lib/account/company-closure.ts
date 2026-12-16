@@ -167,6 +167,14 @@ export async function purgeCompany(admin: Admin, tenantId: string): Promise<Purg
     }
   }
 
+  // Google Drive (migration 531): the files stay in the company's own Drive.
+  try {
+    const { disconnectDrive } = await import('@/lib/google-drive/connection')
+    await disconnectDrive(tenantId)
+  } catch (err) {
+    summary.problems.push(`google drive: ${err instanceof Error ? err.message : String(err)}`)
+  }
+
   // 3. Files
   const targets: Array<[string, () => Promise<string[]>]> = TENANT_FOLDER_BUCKETS.map(
     b => [b, () => listAll(admin, b, tenantId)] as [string, () => Promise<string[]>],

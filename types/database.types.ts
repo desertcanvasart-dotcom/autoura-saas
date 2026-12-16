@@ -6091,6 +6091,47 @@ export interface Database {
           },
         ]
       }
+      google_drive_connections: {
+        Row: {
+          tenant_id: string
+          email: string
+          refresh_token: string
+          root_folder_id: string | null
+          needs_reconnect: boolean
+          connected_by: string | null
+          connected_at: string
+          updated_at: string
+        }
+        Insert: {
+          tenant_id: string
+          email: string
+          refresh_token: string
+          root_folder_id?: string | null
+          needs_reconnect?: boolean
+          connected_by?: string | null
+          connected_at?: string
+          updated_at?: string
+        }
+        Update: {
+          tenant_id?: string
+          email?: string
+          refresh_token?: string
+          root_folder_id?: string | null
+          needs_reconnect?: boolean
+          connected_by?: string | null
+          connected_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_drive_connections_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guide_rates: {
         Row: {
           id: string
