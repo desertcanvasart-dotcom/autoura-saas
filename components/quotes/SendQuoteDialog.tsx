@@ -9,6 +9,7 @@
 // channel's default (lib/quotes/send-parts). docs/plans/QUOTE-WEB-PAGE-ASSESSMENT.md §5.
 
 import { useEffect, useState } from 'react'
+import HotelNamesToggle from '@/components/quotes/HotelNamesToggle'
 import { Globe, FileText, Layers, X, Mail, MessageCircle, ExternalLink, Languages, RotateCcw } from 'lucide-react'
 import type { SendChannel, SendParts } from '@/lib/quotes/send-parts'
 import { LINK_MARK, WORDING_LIMITS, type SendWording } from '@/lib/quotes/send-wording'
@@ -41,7 +42,7 @@ function whatTheyGet(channel: SendChannel, parts: SendParts): string[] {
 }
 
 export default function SendQuoteDialog({
-  open, channel, recipientName, recipient, initialParts, pagePreviewUrl, busy, onSend, onClose, onPreviewPage, otherPrices = [], loadWording,
+  open, channel, recipientName, recipient, initialParts, pagePreviewUrl, busy, onSend, onClose, onPreviewPage, otherPrices = [], loadWording, itineraryId,
 }: {
   open: boolean
   channel: SendChannel
@@ -60,6 +61,8 @@ export default function SendQuoteDialog({
   onPreviewPage?: () => void
   /** The trip's other versions, which can go in the same message (lib/quotes/quote-variants). */
   otherPrices?: Array<{ id: string; number: string; label: string; price: string; outOfDate: boolean }>
+  /** The trip the quote prices: its "Show hotel names on this trip" (docs/plans/HOTEL-CATEGORIES.md). */
+  itineraryId?: string | null
 }) {
   const [wanted, setWanted] = useState<string[]>([])
   const [parts, setParts] = useState<SendParts>(initialParts)
@@ -147,6 +150,12 @@ export default function SendQuoteDialog({
             </div>
             <p className="mt-1.5 text-xs text-gray-500">{parts === 'pdf' ? 'Choose Web page or Both: the versions are on the web page.' : 'They switch between the versions on one page, and accept one.'}</p>
           </fieldset>
+        )}
+
+        {itineraryId && (
+          <div className="mx-5 mt-4">
+            <HotelNamesToggle itineraryId={itineraryId} />
+          </div>
         )}
 
         {loadWording && (

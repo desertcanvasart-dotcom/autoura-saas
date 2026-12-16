@@ -8,7 +8,8 @@ import { formatMoney, roundLinesToTotal } from '@/lib/currency-totals'
 import { applyDocumentFont, type JsPdfFont } from '@/lib/pdf/jspdf-font'
 import { jsPDF } from 'jspdf'
 import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
-import { overnightProperty, overnightLabel } from '@/lib/itineraries/overnight-property'
+import { overnightProperty, overnightLabel, propertyFromService } from '@/lib/itineraries/overnight-property'
+import type { PdfNameMask } from '@/lib/customer-page/property-names'
 import { formatDateOnly } from '@/lib/date-utils'
 import { identityFooterLine, brandColorRgb, tint, type CompanyIdentity } from './company-identity'
 import { effectiveItineraryTotal, serviceClientPrice, type PricedService } from '@/lib/itinerary-client-total'
@@ -86,6 +87,39 @@ interface PDFOptions {
    *  by road from Luxor" line (lib/maps/day-drives); the shared figures apply
    *  without them. */
   roadTimes?: RoadTimeRow[]
+  /** Hotel and ship names written as their category until the deposit,
+   *  worked out on the server (GET /api/itineraries/[id]/hotel-names?pdf=1,
+   *  lib/customer-page/property-names). Omitted = names, as for the team. */
+  nameMask?: PdfNameMask | null
+}
+
+/**
+ * The trip with the server's categories in place of hotel and ship names,
+ * before anything is drawn: the overview's Overnight column, the day text and
+ * the price breakdown all read from these, so none can print a name. A night
+ * line the mask does not know (added since it was read) prints as "Hotel" /
+ * "Nile cruise", never its name.
+ */
+export function applyPdfNameMask(itinerary: Itinerary, days: DayWithServices[], mask: PdfNameMask | null | undefined): { itinerary: Itinerary; days: DayWithServices[] } {
+  if (!mask) return { itinerary, days }
+  return {
+    itinerary: { ...itinerary, trip_name: mask.tripName ?? itinerary.trip_name },
+    days: days.map(d => {
+      const md = mask.days[d.id]
+      return {
+        ...d,
+        ...(md ? { title: md.title ?? d.title, description: md.description ?? d.description, overnight_city: md.overnight_city ?? d.overnight_city } : {}),
+        services: (d.services ?? []).map(sv => {
+          const ms = mask.services[sv.id]
+          if (ms) return { ...sv, service_name: ms.service_name ?? sv.service_name, supplier_name: ms.supplier_name ?? sv.supplier_name }
+          const night = propertyFromService(sv as never)
+          if (!night) return sv
+          const generic = night.kind === 'cruise' ? 'Nile cruise' : 'Hotel'
+          return { ...sv, service_name: generic, supplier_name: generic }
+        }),
+      }
+    }),
+  }
 }
 
 const DEFAULT_OPTIONS: PDFOptions = {
@@ -277,6 +311,7 @@ export function generateItineraryPDF(
 
 
   const opts = { ...DEFAULT_OPTIONS, ...options }
+  ;({ itinerary, days } = applyPdfNameMask(itinerary, days ?? [], opts.nameMask))
 
   // Tenant brand when set; the existing olive otherwise, with the light panel
   // tints derived from whatever the brand is so panels always match.

@@ -43,6 +43,7 @@ type Form = {
   reviewUrl: string
   nav: Array<{ label: string; url: string }>
   travellerAccounts: boolean
+  hotelNamesAfterDeposit: boolean
 }
 
 const toForm = (st: StoredLook): Form => ({
@@ -57,6 +58,7 @@ const toForm = (st: StoredLook): Form => ({
   reviewUrl: st.reviewUrl ?? '',
   nav: st.nav ?? [],
   travellerAccounts: st.travellerAccounts === true,
+  hotelNamesAfterDeposit: st.hotelNamesAfterDeposit === true,
 })
 
 /** Only what was set: an empty field falls back (Settings → Company, then defaults). */
@@ -73,6 +75,7 @@ function toStored(f: Form): StoredLook {
   const nav = f.nav.filter(l => l.label.trim() && l.url.trim()).map(l => ({ label: l.label.trim(), url: l.url.trim() }))
   if (nav.length) out.nav = nav
   if (f.travellerAccounts) out.travellerAccounts = true
+  if (f.hotelNamesAfterDeposit) out.hotelNamesAfterDeposit = true
   return out
 }
 
@@ -279,6 +282,15 @@ export default function CustomerPageSettings() {
             {form.travellerAccounts && myTrips && (
               <p className="text-xs text-gray-500">Their sign-in page, once saved: <span className="font-mono text-gray-700 break-all">{myTrips}</span>. Add it to your website.</p>
             )}
+          </section>
+
+          <section className="bg-white rounded-lg border border-gray-200 p-4 space-y-2">
+            <h2 className="text-sm font-semibold text-gray-900">Hotel names</h2>
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input type="checkbox" className="mt-0.5" checked={form.hotelNamesAfterDeposit} onChange={e => set({ hotelNamesAfterDeposit: e.target.checked })} />
+              <span>Show hotel and Nile cruise names only after the deposit is paid. Before that, your customers see the category: &ldquo;4-star hotel in Cairo&rdquo;, &ldquo;5-star Nile cruise&rdquo;.</span>
+            </label>
+            <p className="text-xs text-gray-500">Stars come from each rate&rsquo;s level: budget 3-star, standard 4-star, deluxe 5-star, luxury 5-star luxury. Applies to the quote page, the share page, both PDFs and AI reply drafts. Your team always sees the names. To show names on one trip, tick &ldquo;Show hotel names on this trip&rdquo; when you send it.</p>
           </section>
 
           <section className="bg-white rounded-lg border border-gray-200 p-4">

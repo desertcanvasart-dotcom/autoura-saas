@@ -253,3 +253,126 @@ export function hideNamesInClientItinerary<T extends {
     })),
   }
 }
+
+// ── Copilot drafts ──────────────────────────────────────────────────────────
+
+/** The rule as a prompt line for the AI's reply drafts (owner 2026-12-12: Copilot uses categories too). */
+export const COPILOT_CATEGORIES_LINE = [
+  'HOTEL AND NILE CRUISE NAMES',
+  'This customer has not paid a deposit yet. Never name a specific hotel or Nile cruise ship, even one in the knowledge or past replies above. Say its category instead: "a 4-star hotel in Cairo", "a 5-star Nile cruise".',
+  'Stars by level: budget = 3-star, standard = 4-star, deluxe = 5-star, luxury = 5-star luxury.',
+  'If they ask which hotel, say the exact hotels are confirmed with the booking, once the deposit is paid.',
+].join('\n')
+
+/**
+ * The Copilot's line for this customer, or '' when it may name hotels: the
+ * company has not switched categories on, or the customer has a booking with
+ * its deposit paid. Never throws; a failed read gives the line (categories
+ * are always true).
+ */
+export async function copilotCategoriesLine(admin: Db, tenantId: string, clientId: string | null | undefined): Promise<string> {
+  try {
+    const { data, error } = await admin.from('tenants').select('customer_page').eq('id', tenantId).maybeSingle()
+    if (!error && !settingOn((data as { customer_page?: unknown } | null)?.customer_page)) return ''
+  } catch { /* cannot tell: the line */ }
+  if (clientId) {
+    try {
+      const { data, error } = await admin.from('bookings').select('status, total_paid').eq('tenant_id', tenantId).eq('client_id', clientId)
+      if (!error && ((data ?? []) as Array<{ status: string | null; total_paid: number | null }>).some(bookingDepositPaid)) return ''
+    } catch { /* the line */ }
+  }
+  return COPILOT_CATEGORIES_LINE
+}
+
+// ── Names the rates do not know ─────────────────────────────────────────────
+
+// "Sunrise Bay Hotel", "Hotel Cecil", "MS Nile Star": a capitalised name next
+// to a hotel or ship word. A warning for the sender, not a filter.
+const CAP = "[A-Z][\\p{L}'’&-]*"
+const NAME_THEN_WORD = new RegExp(`\\b((?:${CAP}\\s+){1,4}(?:Hotel|Resort|Lodge|Inn|Suites|Camp))\\b`, 'gu')
+const WORD_THEN_NAME = new RegExp(`\\b((?:Hotel|Resort)\\s+(?:${CAP})(?:\\s+${CAP}){0,3})`, 'gu')
+const SHIP = new RegExp(`\\b((?:MS|M/S|MV|M\\.S\\.)\\s+${CAP}(?:\\s+${CAP}){0,3})`, 'gu')
+
+/**
+ * What still looks like a hotel or ship name in text that has had the rates'
+ * names taken out (hideNamesInText first): one the rates do not know, typed
+ * by hand. The send dialog lists these so the sender can check the text.
+ */
+export function possiblePropertyNames(text: string | null | undefined): string[] {
+  const t = String(text ?? '')
+  if (!t.trim()) return []
+  const out: string[] = []
+  for (const re of [NAME_THEN_WORD, WORD_THEN_NAME, SHIP]) {
+    for (const m of t.matchAll(re)) {
+      const name = m[1].trim()
+      // "The Hotel", "Your Hotel", "Our Lodge": no name.
+      if (/^(the|your|our|a|an|this|that|each|every|same|cairo|luxor|aswan|giza)\s+\S+$/i.test(name)) continue
+      if (!out.some(o => o.includes(name) || name.includes(o))) out.push(name)
+    }
+  }
+  return out
+}
+
+/** The days whose shown text still names a hotel or ship the rates do not know. */
+export function unknownPropertyNames(
+  days: ReadonlyArray<{ day_number?: unknown; title?: unknown; description?: unknown }>,
+  rule: PropertyNameRule,
+): Array<{ dayNumber: number; names: string[] }> {
+  if (!rule.hide) return []
+  const out: Array<{ dayNumber: number; names: string[] }> = []
+  for (const d of days) {
+    const shown = [d.title, d.description].map(v => hideNamesInText(typeof v === 'string' ? v : null, rule) ?? '').join('\n')
+    const names = possiblePropertyNames(shown)
+    if (names.length) out.push({ dayNumber: Number(d.day_number) || 0, names })
+  }
+  return out.sort((a, b) => a.dayNumber - b.dayNumber)
+}
+
+/** The rule for the team's screens: the same as the customer's, plus whether each part is set. */
+export async function loadPropertyNameStatus(admin: Db, tenantId: string, itineraryId: string): Promise<{
+  settingOn: boolean; showNames: boolean; depositPaid: boolean; rule: PropertyNameRule
+}> {
+  const { data } = await admin.from('tenants').select('customer_page').eq('id', tenantId).maybeSingle()
+  const on = settingOn((data as { customer_page?: unknown } | null)?.customer_page)
+  const [paid, trip] = await Promise.all([depositPaid(admin, tenantId, itineraryId, null), tripSettings(admin, tenantId, itineraryId)])
+  const rule = await loadPropertyNameRule(admin, tenantId, { itineraryId })
+  return { settingOn: on, showNames: trip.showNames, depositPaid: paid, rule }
+}
+
+// ── The itinerary PDF ───────────────────────────────────────────────────────
+// Drawn in the browser, so the categories are worked out here (on the
+// server) and only the words travel: the name finder stays out of the
+// browser's bundle.
+
+export interface PdfNameMask {
+  tripName: string | null
+  /** By itinerary_days.id. */
+  days: Record<string, { title: string | null; description: string | null; overnight_city: string | null }>
+  /** By itinerary_services.id: a night's line as its category in both names. */
+  services: Record<string, { service_name: string | null; supplier_name: string | null }>
+}
+
+type PdfServiceRow = PinnedServiceLike & { id: string }
+
+/** What the itinerary PDF prints in place of names; null when names are shown. */
+export function pdfNameMask(
+  tripName: string | null,
+  days: ReadonlyArray<{ id: string; title: string | null; description: string | null; overnight_city: string | null }>,
+  services: readonly PdfServiceRow[],
+  rule: PropertyNameRule,
+): PdfNameMask | null {
+  if (!rule.hide) return null
+  const h = (s: string | null) => hideNamesInText(s, rule)
+  const mask: PdfNameMask = { tripName: h(tripName), days: {}, services: {} }
+  for (const d of days) mask.days[d.id] = { title: h(d.title), description: h(d.description), overnight_city: h(d.overnight_city) }
+  for (const s of services) {
+    if (propertyFromService(s)) {
+      // Both names: the overview reads the supplier name first, the breakdown the service name.
+      const category = customerOvernight([s], rule)?.name ?? 'Hotel'
+      mask.services[s.id] = { service_name: category, supplier_name: category }
+    } else {
+      mask.services[s.id] = { service_name: h(s.service_name ?? null), supplier_name: h(s.supplier_name ?? null) }
+    }
+  }
+  return mask
+}

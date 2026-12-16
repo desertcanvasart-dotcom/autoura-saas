@@ -8,6 +8,7 @@
 // ============================================
 
 import { loadReplyRulesBlock } from '@/lib/ai/reply-rules'
+import { copilotCategoriesLine } from '@/lib/customer-page/property-names'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyText } from './ai/anthropic-client'
 import { whatsappModel } from './ai/models'
@@ -206,7 +207,12 @@ export async function generateDraftReplies(args: SuggestArgs): Promise<SuggestRe
   }
 
   // The company's Writing Rules for this channel (lib/ai/reply-rules).
-  const writingRules = await loadReplyRulesBlock(supabase, tenantId, channel)
+  // Hotel and cruise categories, not names, until the customer's deposit
+  // (docs/plans/HOTEL-CATEGORIES.md), with the rules so both prompts carry it.
+  const writingRules = [
+    await loadReplyRulesBlock(supabase, tenantId, channel),
+    await copilotCategoriesLine(supabase as never, tenantId, ctx.clientId),
+  ].filter(Boolean).join('\n\n')
 
   // The customer's language, when known (their quotes' or their client card's).
   const customerLanguage = await customerReplyLanguage(supabase, tenantId, ctx.clientId)

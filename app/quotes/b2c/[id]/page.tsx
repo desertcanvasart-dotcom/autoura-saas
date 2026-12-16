@@ -319,6 +319,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           recipientName={quote.clients?.full_name || 'the client'}
           recipient={(sendChannel === 'email' ? quote.clients?.email : quote.clients?.phone) || ''}
           initialParts={initialSendParts(sendChannel, quote.send_parts)}
+          itineraryId={quote.itineraries?.id ?? null}
           pagePreviewUrl={pageUrl}
           onPreviewPage={previewPage}
           busy={sending}
