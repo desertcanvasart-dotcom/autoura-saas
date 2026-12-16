@@ -4156,7 +4156,13 @@ export async function calculateDayBasedPricing(
     // day. A missing meet/assist rate is a hole NAMING the duration to
     // add, never the full-day rate worn as a guess.
     const gradeLabel = guideGradeWord ? `${guideGradeWord} ` : ''
-    const guideRate = (throughoutGuide || hasSightseeing) ? await guideRateFor(day.city) : null
+    let guideRate = (throughoutGuide || hasSightseeing) ? await guideRateFor(day.city) : null
+    // A day trip from a city with no guide of its own (Luxor from Hurghada):
+    // the guide of the place visited, who meets the party there.
+    if (hasSightseeing && day.day_trip_to && !guideRate?.fromRateTable && !guideRate?.ambiguous) {
+      const there = await guideRateFor(day.day_trip_to)
+      if (there?.fromRateTable || there?.ambiguous) guideRate = there
+    }
     // The throughout guide's cheaper fee for meet/goodbye/transit days. Only
     // fetched when asked for — and it must be a REAL row: pricing a meet &
     // assist day at the full-day rate would be a silent guess.
