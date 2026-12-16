@@ -11,6 +11,8 @@ import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
 import { variantNotes } from '@/lib/quotes/variant-choices'
 import { saleLine } from '@/lib/promotions/sale'
 import { formatMoney } from '@/lib/currency-totals'
+import { NO_STANDARD_ITEMS, withStandard, type StandardItems } from '@/lib/customer-page/standard-lines'
+import { DEFAULT_NOT_INCLUDED } from '@/lib/trip-page/story'
 import type { PdfStory } from '@/lib/trip-page/pdf-story'
 
 export interface PdfQuoteLike {
@@ -32,6 +34,8 @@ export interface PdfText {
   party: string | null
   story: PdfStory | null
   included: string[]
+  /** The company's own lines for every trip. */
+  standard: StandardItems
   ownHotels: string | null
   variants: Array<{ heading: string; text: string }>
   sale: string | null
@@ -39,7 +43,7 @@ export interface PdfText {
   clientNotes: string | null
 }
 
-export function pdfText(quote: PdfQuoteLike, story: PdfStory | null): PdfText {
+export function pdfText(quote: PdfQuoteLike, story: PdfStory | null, standard: StandardItems = NO_STANDARD_ITEMS): PdfText {
   const money = (n: unknown) => formatMoney(n, quote.currency)
   return {
     tripName: quote.itineraries?.trip_name || null,
@@ -50,6 +54,11 @@ export function pdfText(quote: PdfQuoteLike, story: PdfStory | null): PdfText {
     included: Object.entries(quote.cost_breakdown || {})
       .filter(([, value]) => Number(value) > 0)
       .map(([key]) => key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())),
+    // With the usual items: "not included: drinks" alone would read as if flights were covered.
+    standard: {
+      included: standard.included,
+      notIncluded: standard.notIncluded.length ? withStandard(DEFAULT_NOT_INCLUDED, standard.notIncluded) : [],
+    },
     ownHotels: ownHotelsNote(readOwnHotels(quote.itineraries?.own_hotels)),
     variants: variantNotes(quote.variant_choices),
     sale: saleLine(quote, money),
@@ -75,6 +84,7 @@ export function pdfSources(text: PdfText): string[] {
   for (const v of text.variants) { add(v.heading); add(v.text) }
   add(text.sale)
   text.priceRows?.forEach(r => add(r.label))
+  for (const c of [...text.standard.included, ...text.standard.notIncluded]) { add(c.heading); add(c.text) }
   add(text.clientNotes)
   return out
 }

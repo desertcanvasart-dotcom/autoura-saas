@@ -15,6 +15,7 @@ import {
   type Chapter, type CoverItem, type DayStory, type Glance, type StoryDay,
 } from '@/lib/trip-page/story'
 import { ownHotelsNote } from '@/lib/quotes/own-hotels'
+import { withStandard } from '@/lib/customer-page/standard-lines'
 import { hideNamesInText, type PropertyNameRule } from '@/lib/customer-page/property-names'
 
 export interface PageDay extends DayStory {
@@ -68,8 +69,8 @@ export function quotePageText(data: QuotePageData, opts: { booked: boolean; noPr
         photos: (data.sitePhotos[d.dayNumber] ?? []).map(p => ({ url: p.url, name: p.name })),
       }
     }),
-    included: included.length ? included : quote.included.map(heading => ({ heading, text: null })),
-    notIncluded: coverNotIncluded(data.exclusions, ownHotelsNote(data.ownHotels), data.leftOut),
+    included: withStandard(included.length ? included : quote.included.map(heading => ({ heading, text: null })), data.standard.included),
+    notIncluded: withStandard(coverNotIncluded(data.exclusions, ownHotelsNote(data.ownHotels), data.leftOut), data.standard.notIncluded),
     party: quote.party,
     guideLanguage: data.language,
     priceRows: (quote.priceRows ?? []).map(r => r.label),

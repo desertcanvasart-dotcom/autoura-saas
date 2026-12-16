@@ -18,6 +18,7 @@
 // screen, so both agree on what a stored value means.
 
 import { z } from 'zod'
+import { MAX_STANDARD_LINES, standardLineSchema } from './standard-lines'
 
 /** The typefaces a page may use. A fixed list: they are loaded at build time
  *  (app/customer-fonts.ts), and an open choice would make every page download
@@ -104,6 +105,9 @@ export const storedLookSchema = z.object({
   travellerAccounts: z.boolean().optional(),
   /** Hotel and cruise categories only until the deposit is paid (docs/plans/HOTEL-CATEGORIES.md). Off unless true. */
   hotelNamesAfterDeposit: z.boolean().optional(),
+  /** Lines on every trip's included / not included lists (./standard-lines.ts). */
+  alwaysIncluded: z.array(standardLineSchema).max(MAX_STANDARD_LINES).optional(),
+  neverIncluded: z.array(standardLineSchema).max(MAX_STANDARD_LINES).optional(),
 })
 export type StoredLook = z.infer<typeof storedLookSchema>
 

@@ -24,7 +24,7 @@ const dayRows = [
 const data = (rule: PropertyNameRule) => ({
   customerLanguage: 'en', link: { tenant_id: 't' },
   quote: { tripName: 'Cairo and the Nile', totalDays: 2, numTravelers: 2, firstName: 'Ana', tier: 'standard', party: null, priceRows: null, sale: null, clientNotes: 'Your room at Garden Lotus Palace has a view.', included: [] },
-  days: toClientItinerary({}, dayRows).days, services: [], writing: null, inclusions: [], exclusions: [], ownHotels: [],
+  days: toClientItinerary({}, dayRows).days, services: [], writing: null, inclusions: [], exclusions: [], standard: { included: [], notIncluded: [] }, ownHotels: [],
   guideNote: null, nightsNote: null, leftOut: [], language: null, sitePhotos: {}, versions: { options: [] },
   nameRule: rule,
 }) as unknown as QuotePageData
