@@ -17,6 +17,8 @@ export interface Email {
   date: string
   body: string
   isUnread: boolean
+  /** Our own message: the person whose login sent it (the mailbox is shared). */
+  sentBy?: { userId: string | null; name: string } | null
   labelIds?: string[]
   // NEW: Attachments support
   attachments?: Array<{

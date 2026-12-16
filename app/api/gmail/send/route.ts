@@ -9,6 +9,7 @@ import { buildRawEmail, parseRecipients, MAX_RECIPIENTS, type OutgoingAttachment
 import { getGmailClient, refreshAccessToken } from '@/lib/gmail'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { indexEmailReply } from '@/lib/copilot-indexer'
+import { recordEmailSender } from '@/lib/inbox/who-replied'
 
 // One Gmail client per request (lib/gmail getGmailClient). A module-level
 // OAuth2 client used to be shared by every request: setCredentials() for user
@@ -385,6 +386,19 @@ export async function POST(request: NextRequest) {
       } catch (postErr: any) {
         console.error('Post-send processing error:', postErr?.message || postErr)
       }
+    }
+
+    // Who sent it. Everyone shares the mailbox, so only the login behind this
+    // request says, and the Email tab names no conversation: without this its
+    // replies were filed by the sync with no sender at all.
+    if (user && response.data.id) {
+      await recordEmailSender(supabase as never, {
+        tenantId: mailboxTenant,
+        userId: user.id,
+        gmailMessageId: response.data.id,
+        gmailThreadId: response.data.threadId ?? gmailThreadId,
+        conversationId: conversationId ?? null,
+      }, { alreadyClaimed: claimed })
     }
 
     return NextResponse.json({ success: true, messageId: response.data.id })

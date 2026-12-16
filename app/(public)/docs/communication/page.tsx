@@ -82,6 +82,7 @@ export default function CommunicationPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Two-way AI translation</strong> &mdash; Pick the client&apos;s language under <strong>Send in:</strong> and yours under <strong>Read in:</strong>, then click <strong>Translate</strong> (it reads <strong>Translation ON</strong> while active). Incoming messages are translated for you, with the original underneath, and each can be switched with <strong>Translate</strong> / <strong>Show Original</strong>. As you type, a <strong>Will send:</strong> preview shows the translated text that goes out.</li>
           <li><strong>Assignment</strong> &mdash; From the header, <strong>Claim for myself</strong>, <strong>Assign to</strong> a team member, or <strong>Unassign</strong>. <strong>Manage Agents</strong> (top of the list) adds the team members who take WhatsApp conversations and marks them Available or Away. To claim conversations and use <strong>Mine</strong>, you must be one of them: add yourself with the email you sign in with.</li>
+          <li><strong>Who answered</strong> &mdash; Your messages show the name of the person who sent them, taken from their login. The first person to answer an unassigned chat becomes its owner automatically; a chat that already has an owner keeps them. For this to work each person signs in with their own login and is in the Staff Directory with the same email.</li>
           <li><strong>AI Copilot</strong> &mdash; A draft already prepared for the latest message shows in the composer panel; otherwise click <strong>Suggest Reply</strong>. <strong>Use</strong> puts it in the composer to edit and send, or dismiss it.</li>
           <li><strong>Client</strong> / <strong>Create</strong> &mdash; <strong>Client</strong> opens the linked client&apos;s profile; <strong>Create</strong> starts a new client with the phone number filled in</li>
           <li><strong>Parse</strong> &mdash; Sends the whole chat to the Quote Builder (see below)</li>
@@ -166,6 +167,7 @@ export default function CommunicationPage() {
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Using the Email Tab</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
+          <li><strong>Who answered</strong> &mdash; when the team shares one mailbox, an open conversation shows the name of the person who sent each reply, and <strong>Handled by</strong> names the first person to answer it. A reply written in Gmail itself, outside Autoura, has no name: only Autoura knows who is signed in.</li>
           <li><strong>Folders</strong> &mdash; Inbox, Sent and Drafts, plus your own folders (your Gmail labels). <strong>New Folder</strong> creates one; <strong>Move to folder</strong> files an email.</li>
           <li><strong>Filters</strong> &mdash; <strong>Business</strong> (the default: leaves out Gmail&apos;s Promotions, Social and Forums and automatic senders such as no-reply addresses &mdash; mail from your clients, partners and suppliers always shows), <strong>Everything</strong>, <strong>Unread</strong> and <strong>Starred</strong>; or <strong>Search emails</strong></li>
           <li><strong>Actions</strong> &mdash; Archive, Delete (moves the email to Gmail&apos;s Trash), mark read or unread, and star</li>
@@ -195,7 +197,7 @@ export default function CommunicationPage() {
           <li><strong>Reports &rsaquo; Copilot</strong> tab (admins and managers) &mdash; Draft volume and how many are accepted</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          Copilot never sends by itself. Only WhatsApp <strong>AI Auto-Reply</strong>, when an admin turns it on, answers without review. See the <Link href="/docs/copilot" className="text-primary-600 hover:underline">AI Copilot guide</Link>.
+          Copilot&apos;s drafts are never sent by themselves. Two separate switches, both off until an admin turns them on, answer without review: WhatsApp <strong>AI Auto-Reply</strong> and <strong>Answer group day tour requests automatically</strong>. See the <Link href="/docs/copilot" className="text-primary-600 hover:underline">AI Copilot guide</Link>.
         </p>
       </section>
 

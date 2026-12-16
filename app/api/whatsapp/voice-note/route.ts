@@ -9,11 +9,12 @@
 // the provider fetches once. The message row keeps the storage path, so the
 // inbox plays it back through /api/whatsapp/media/[id] like an inbound one.
 
+import { assignOnReply } from '@/lib/inbox/who-replied'
 import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { sendGuard } from '@/lib/send-guard'
-import { requireAuth } from '@/lib/supabase-server'
+import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { toWhatsAppVoiceNote, oggOpusDurationSeconds, VoiceNoteFormatError } from '@/lib/whatsapp/webm-opus-to-ogg'
 import { MEDIA_BUCKET, outboundVoicePath, MAX_VOICE_NOTE_BYTES, MAX_VOICE_NOTE_SECONDS, uploadWhatsAppMedia } from '@/lib/whatsapp/voice-note-storage'
@@ -115,8 +116,9 @@ export async function POST(request: NextRequest) {
       .select()
       .single()
     if (saveErr) throw saveErr
+    const assigned = await assignOnReply(createAdminClient() as never, { tenantId: tenant_id, userId: user.id, channel: 'whatsapp', conversationId: conv.id })
 
-    return NextResponse.json({ success: true, message: saved, message_id: sent.messageId })
+    return NextResponse.json({ success: true, message: saved, message_id: sent.messageId, assigned_to: assigned })
   } catch (error) {
     console.error('voice note send error:', error)
     return fail('Failed to send the voice note.', 500)

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-server'
 import { withJobRun } from '@/lib/support/job-runs'
 import { gmailForTokens, type MailboxTokens } from '@/lib/gmail-mailbox'
+import { recordEmailSender } from '@/lib/inbox/who-replied'
 import { MAX_PER_RUN, STALE_CLAIM_MS, outcomeOfError } from '@/lib/email/scheduled-send'
 
 // ============================================
@@ -88,6 +89,10 @@ async function getHandler(request: NextRequest) {
         const gmail = await gmailForTokens(db, tokens as MailboxTokens, { userId: row.user_id, tenantId: row.tenant_id })
         const { data } = await gmail.users.drafts.send({ userId: 'me', requestBody: { id: row.gmail_draft_id } })
         patch = { status: 'sent', sent_at: new Date().toISOString(), gmail_message_id: data.id ?? null, error: null }
+        // The person who scheduled it is the person who sent it.
+        if (data.id) {
+          await recordEmailSender(db, { tenantId: row.tenant_id, userId: row.user_id, gmailMessageId: data.id, gmailThreadId: data.threadId ?? null })
+        }
       }
     } catch (err) {
       const outcome = outcomeOfError(err, attempts)

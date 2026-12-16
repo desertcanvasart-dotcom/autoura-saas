@@ -31,6 +31,7 @@ import {
   type MetaStatusUpdate
 } from '@/lib/whatsapp-cloud-api'
 import { generateDraftReplies } from '@/lib/copilot-suggest'
+import { answerGroupToursOnWhatsApp } from '@/lib/group-tours/auto-reply'
 import { transcribeMessage, transcriptionEnabled, VOICE_ROW_COLS, type VoiceRow } from '@/lib/whatsapp/transcribe'
 import { whatsappModel } from '@/lib/ai/models'
 import { notifyTeam, bellSnippet } from '@/lib/notifications'
@@ -726,6 +727,23 @@ async function processInboundWhatsAppMessage({
   }
 
   // ============================================
+  // STEP 3c: "Can I join a group day tour?" (migration 532)
+  // ============================================
+  // Answered at once, with the company's group departures website, when the
+  // company switched it on (lib/group-tours). Asked once per message: the AI
+  // reply and the drafts below wait for it, and neither follows an answer that
+  // has gone.
+  let groupToursAnswer: Promise<boolean> | null = null
+  const groupToursAnswered = (text: string): Promise<boolean> => {
+    if (!tenantId || !conversationId || msgError || !text.trim()) return Promise.resolve(false)
+    groupToursAnswer ??= answerGroupToursOnWhatsApp(supabase as never, {
+      tenantId, conversationId, phoneNumber, messageSid, text, customerName: clientName || senderName,
+    })
+    return groupToursAnswer
+  }
+  if (body) after(async () => { await groupToursAnswered(body) })
+
+  // ============================================
   // STEP 4: AI-Powered Auto-Response
   // ============================================
   // Only process if AI is globally enabled and we have a message body
@@ -749,6 +767,7 @@ async function processInboundWhatsAppMessage({
         }
 
         if (tenantAiEnabled) {
+          if (await groupToursAnswered(body)) return
           if (!(await inboundAiAllowed(tenantId, `wa:${conversationId}`))) return
           const aiResponse = await processIncomingMessage(
             supabase,
@@ -806,7 +825,7 @@ async function processInboundWhatsAppMessage({
   // status='pending' — NOT auto-sent. Gated by copilot_pregenerate_enabled.
   // `deferred`: already running after the response (the voice-note path),
   // so generate now instead of scheduling another after().
-  const pregenerateDrafts = async (deferred = false) => {
+  const pregenerateDrafts = async (text: string, deferred = false) => {
     if (!tenantId || !conversationId) return
     try {
       const { data: features } = await supabase
@@ -817,6 +836,7 @@ async function processInboundWhatsAppMessage({
 
       if (features?.copilot_pregenerate_enabled) {
         const run = async () => {
+          if (await groupToursAnswered(text)) return
           if (!(await inboundAiAllowed(tenantId, `wa:${conversationId}`))) return
           try {
             await generateDraftReplies({
@@ -839,7 +859,7 @@ async function processInboundWhatsAppMessage({
       console.error('Pregenerate flag check failed:', flagErr)
     }
   }
-  if (body) await pregenerateDrafts()
+  if (body) await pregenerateDrafts(body)
 
   // ============================================
   // STEP 6: A voice note becomes text (2026-11-07)
@@ -860,7 +880,10 @@ async function processInboundWhatsAppMessage({
         .maybeSingle()
       if (!row) return
       const out = await transcribeMessage(admin as never, row as VoiceRow)
-      if (!body && out.ok && out.transcript.status === 'done' && out.transcript.text) await pregenerateDrafts(true)
+      if (!body && out.ok && out.transcript.status === 'done' && out.transcript.text) {
+        await groupToursAnswered(out.transcript.text)
+        await pregenerateDrafts(out.transcript.text, true)
+      }
     })
   }
 }

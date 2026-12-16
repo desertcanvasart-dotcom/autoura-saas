@@ -2,6 +2,7 @@ import { gmailReconnectResponse } from '@/lib/gmail-reconnect'
 import { NextRequest, NextResponse } from 'next/server'
 import { parseEmailMessage } from '@/lib/gmail'
 import { mailboxForSession } from '@/lib/gmail-mailbox'
+import { emailThreadPeople } from '@/lib/inbox/who-replied'
 
 // GET /api/gmail/threads?threadId=…
 // Every message of one Gmail conversation, oldest first — what the inbox shows
@@ -21,7 +22,16 @@ export async function GET(request: NextRequest) {
       .sort((a, b) => Number(a.internalDate ?? 0) - Number(b.internalDate ?? 0))
       .map(m => parseEmailMessage(m))
 
-    return NextResponse.json({ threadId, messages })
+    // The mailbox is shared, so Gmail's From is the same for everyone: who
+    // really answered, and whose conversation it is, come from the app.
+    const people = await emailThreadPeople(session.admin as never, session.tenantId, threadId, messages.map(m => m.id))
+
+    return NextResponse.json({
+      threadId,
+      messages: messages.map(m => ({ ...m, sentBy: people.sentBy[m.id] ?? null })),
+      conversationId: people.conversationId,
+      assignedTo: people.assignedTo,
+    })
   } catch (err) {
     const reconnect = gmailReconnectResponse(err)
     if (reconnect) return reconnect

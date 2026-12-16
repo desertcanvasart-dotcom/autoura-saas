@@ -8,6 +8,7 @@
 // ============================================
 
 import { loadReplyRulesBlock } from '@/lib/ai/reply-rules'
+import { groupToursLine } from '@/lib/group-tours/auto-reply'
 import { copilotCategoriesLine } from '@/lib/customer-page/property-names'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyText } from './ai/anthropic-client'
@@ -212,6 +213,8 @@ export async function generateDraftReplies(args: SuggestArgs): Promise<SuggestRe
   const writingRules = [
     await loadReplyRulesBlock(supabase, tenantId, channel),
     await copilotCategoriesLine(supabase as never, tenantId, ctx.clientId),
+    // Where to send a customer asking for a group day tour (migration 532).
+    await groupToursLine(supabase, tenantId),
   ].filter(Boolean).join('\n\n')
 
   // The customer's language, when known (their quotes' or their client card's).

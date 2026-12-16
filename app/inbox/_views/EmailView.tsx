@@ -637,16 +637,22 @@ ${bodyText}`
   // The conversation the opened email belongs to. Until it arrives (or if it
   // cannot be read) the email itself is shown, so opening is never blocked.
   const threadRequest = useRef(0)
+  // Whose conversation it is: the first teammate to answer it (lib/inbox/who-replied).
+  const [threadOwner, setThreadOwner] = useState<{ id: string; name: string } | null>(null)
   const loadThread = async (email: Email) => {
     const req = ++threadRequest.current
     setThread([email])
+    setThreadOwner(null)
     if (!user || !email.threadId) return
     setThreadLoading(true)
     try {
       const res = await fetch(`/api/gmail/threads?userId=${user.id}&threadId=${encodeURIComponent(email.threadId)}`)
       const data = await res.json()
       if (req !== threadRequest.current) return
-      if (res.ok && Array.isArray(data.messages) && data.messages.length > 0) setThread(data.messages)
+      if (res.ok && Array.isArray(data.messages) && data.messages.length > 0) {
+        setThread(data.messages)
+        setThreadOwner(data.assignedTo ?? null)
+      }
     } catch {
       // Keep showing the single email.
     } finally {
@@ -1655,6 +1661,9 @@ ${bodyText}`
                 <p className="text-xs text-gray-400 mb-3 flex items-center gap-1.5">
                   <Loader2 className="w-3 h-3 animate-spin" /> Loading the conversation…
                 </p>
+              )}
+              {threadOwner && (
+                <p className="text-xs text-gray-500 mb-2">Handled by <span className="font-medium text-gray-700">{threadOwner.name}</span></p>
               )}
               <ThreadView
                 key={selectedEmail.threadId + ':' + thread.length}
