@@ -18,6 +18,8 @@ interface LanguageState {
   items: Item[]
   ready: boolean
   refused?: Array<{ source: string; problem: string }>
+  /** Sentences sent for approval that the quote no longer shows. */
+  outdated?: number
 }
 
 const STATUS_TEXT: Record<Status, string> = {
@@ -27,7 +29,9 @@ const STATUS_TEXT: Record<Status, string> = {
   approved: 'Approved',
 }
 
-export default function QuoteLanguageCard({ quoteId, onChanged }: { quoteId: string; onChanged?: () => void }) {
+/** `refreshKey`: changes when the quote's text changed elsewhere on the page
+ *  (its story), so the sentences are read again. */
+export default function QuoteLanguageCard({ quoteId, refreshKey, onChanged }: { quoteId: string; refreshKey?: number; onChanged?: () => void }) {
   const [state, setState] = useState<LanguageState | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -52,7 +56,7 @@ export default function QuoteLanguageCard({ quoteId, onChanged }: { quoteId: str
     }
   }, [url, onChanged])
 
-  useEffect(() => { void call('GET', undefined, 'load') }, [call])
+  useEffect(() => { void call('GET', undefined, 'load') }, [call, refreshKey])
 
   if (!state) {
     return (
@@ -73,6 +77,7 @@ export default function QuoteLanguageCard({ quoteId, onChanged }: { quoteId: str
     if (done) {
       const refused = new Set((done.refused ?? []).map(r => r.source))
       setEdits(e => Object.fromEntries(Object.entries(e).filter(([k]) => refused.has(k))))
+      if (done.outdated) setError(`The quote's text changed since you opened this: ${done.outdated} ${done.outdated === 1 ? 'sentence is' : 'sentences are'} no longer on it. The list now shows its current text.`)
       if (done.refused?.length) setError(`${done.refused.length} not approved: ${done.refused[0].problem}. Keep every number, price and date as in the English.`)
     }
   }
