@@ -32,8 +32,9 @@ import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { quoteBooking } from '@/lib/trip-page/one-link'
 import { includesPage, includesPdf, type SendParts } from '@/lib/quotes/send-parts'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
+import { emailLook, type EmailLook } from '@/lib/customer-page/email-look'
 import { loadQuoteGroup } from '@/lib/quotes/quote-variants'
-import { isOpenQuote, readVariantChoices, variantLabels, variantNotes } from '@/lib/quotes/variant-choices'
+import { isOpenQuote, mainTripName, readVariantChoices, variantLabels, variantNotes } from '@/lib/quotes/variant-choices'
 import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
 import { b2cPdfProps } from '@/lib/customer-language/quote-pdf'
@@ -76,6 +77,22 @@ export interface SendQuoteInput {
   /** The sender's own subject and opening (email) or text (WhatsApp), from
    *  the Send dialog (lib/quotes/send-wording). Client quotes only. */
   wording?: SendWording
+  /** Email, sent from the trip page: the itinerary PDF made there. It goes in
+   *  place of the quote's own PDF only while it shows the same price, and the
+   *  message is in English like it (tripPdfFits). */
+  tripPdf?: TripPdf | null
+  /** Email: a blind copy to the company's own address. */
+  copyCompany?: boolean
+}
+
+export interface TripPdf { filename: string; base64: string; total: number; currency: string }
+
+/** The trip's PDF says what the quote's page says: same price, same currency, same language. */
+export function tripPdfFits(pdf: TripPdf, quote: { selling_price?: unknown; currency?: unknown; customer_language?: unknown }): boolean {
+  const language = quote.customer_language
+  return (!language || language === 'en')
+    && String(pdf.currency || '').toUpperCase() === String(quote.currency || 'EUR').toUpperCase()
+    && Math.abs(Number(quote.selling_price) - pdf.total) <= 0.01
 }
 
 export interface SendQuoteResult {
@@ -366,10 +383,28 @@ function waDay(d: string | null | undefined, L: MessageLanguage): string | null 
   return t && !Number.isNaN(t.getTime()) ? t.toLocaleDateString(L.locale ?? 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null
 }
 
+/** The look of the page the email's button opens, with the photo that page
+ *  opens with (lib/quotes/quote-page-data). No photo never stops a send. */
+async function quoteEmailLook(db: SupabaseClient, tenantId: string, quote: QuoteRow, uploadedLogo: unknown): Promise<EmailLook> {
+  const look = await loadCustomerLook(db, tenantId)
+  let tripPhotos: unknown[] = []
+  const trip = mainTripName(quote.itineraries?.trip_name || quote.trip_name || '', readVariantChoices(quote.variant_choices)).replace(/[%_\\]/g, '')
+  if (trip) {
+    try {
+      const { data } = await db.from('tour_templates').select('image_url, gallery_urls')
+        .eq('tenant_id', tenantId).ilike('template_name', trip).limit(1).maybeSingle()
+      tripPhotos = [data?.image_url, ...(Array.isArray(data?.gallery_urls) ? data.gallery_urls : [])]
+    } catch (e) {
+      console.error('Quote email photo:', e)
+    }
+  }
+  return emailLook(look, { uploadedLogo, tripPhotos })
+}
+
 /** Email the quote — its page, its PDF or both — from the company's sender. */
 export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
   const { tenantId, type, id } = input
-  const loaded = await loadQuote(db, tenantId, type, id)
+  const loaded = await loadQuote(db, tenantId, type, id, input.toName)
   if ('json' in loaded) return loaded
   const { quote, recipientName } = loaded
 
@@ -391,7 +426,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
   // went from the platform's address with no reply-to the agency.
   const { data: sender } = await db
     .from('tenants')
-    .select('company_name, tagline, contact_email, company_phone, company_website, email_domain, email_from_local, email_domain_status')
+    .select('company_name, tagline, logo_url, contact_email, company_phone, company_website, email_domain, email_from_local, email_domain_status')
     .eq('id', tenantId)
     .maybeSingle()
   const company = {
@@ -406,7 +441,11 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
 
   // The PDF only when it goes: a page-only send renders nothing up front.
   let pdfBuffer: Buffer | null = null
-  if (includesPdf(parts)) {
+  let pdfName = `${quote.quote_number}.pdf`
+  if (includesPdf(parts) && input.tripPdf && tripPdfFits(input.tripPdf, quote)) {
+    pdfBuffer = Buffer.from(input.tripPdf.base64, 'base64')
+    pdfName = input.tripPdf.filename
+  } else if (includesPdf(parts)) {
     const identity = await loadDocumentIdentity(tenantId)
     const pdfDoc = type === 'b2c'
       ? createElement(B2CQuotePDF, { quote, company: identity, ...(await b2cPdfProps(db, tenantId, quote as Record<string, unknown>)) })
@@ -417,12 +456,10 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
   // The quote's own web page (/q/…), never the staff page /quotes/…, which
   // sent every client who clicked it to /login.
   let viewQuoteUrl: string | undefined
-  let accentColor: string | undefined
   if (includesPage(parts)) {
     const link = await pageLink(db, input, quote)
     if ('json' in link) return link
     viewQuoteUrl = link.url
-    accentColor = (await loadCustomerLook(db, tenantId)).palette.primary
   }
   const prices = await otherPrices(db, input, checked.others)
   if ('json' in prices) return prices
@@ -459,7 +496,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
           url: o.url,
         })),
         pdfAttached: !!pdfBuffer,
-        accentColor,
+        look: await quoteEmailLook(db, tenantId, quote, sender?.logo_url),
         company,
         opening: input.wording?.opening ?? null,
         w: L.w,
@@ -481,12 +518,14 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
         validUntil: quote.valid_until,
         season: quote.season,
         viewQuoteUrl,
+        pdfAttached: !!pdfBuffer,
+        look: await quoteEmailLook(db, tenantId, quote, sender?.logo_url),
         company,
       }))
 
   const emailSubject = type === 'b2c'
     ? input.wording?.subject ?? fill(L.w.subject, { number: quote.quote_number })
-    : `B2B Rate Sheet - ${quote.quote_number} - ${tripName}`
+    : `Partner rate sheet - ${quote.quote_number} - ${tripName}`
 
   // An address that bounced or complained before is not mailed again
   // (migration 437): it is what gets the sending domain suspended.
@@ -499,10 +538,11 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
     // the tenant's name (lib/tenant-email-domain) — as /api/send-email.
     from: resolveSender(sender, process.env.RESEND_FROM_EMAIL || 'quotes@getautoura.net').from,
     ...(sender?.contact_email ? { replyTo: sender.contact_email } : {}),
+    ...(input.copyCompany && sender?.contact_email ? { bcc: sender.contact_email } : {}),
     to: toEmail,
     subject: emailSubject,
     html: emailHtml,
-    ...(pdfBuffer ? { attachments: [{ filename: `${quote.quote_number}.pdf`, content: pdfBuffer }] } : {}),
+    ...(pdfBuffer ? { attachments: [{ filename: pdfName, content: pdfBuffer }] } : {}),
   })
   if (emailError) {
     console.error('Email sending error:', emailError)
@@ -578,9 +618,9 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
     const minPax = paxCounts[0]
     const maxPax = paxCounts[paxCounts.length - 1]
     const lowestPP = quote.pricing_table[maxPax]?.pp || 0
-    message = `🌟 *${businessName ? `${businessName} - ` : ''}B2B Rate Sheet* 🌟\n\n` +
+    message = `🌟 *${businessName ? `${businessName} - ` : ''}Partner rate sheet* 🌟\n\n` +
       `Dear ${recipientName},\n\n` +
-      `Please find below your customized B2B rate sheet.\n\n` +
+      `Here are your partner rates for this itinerary.\n\n` +
       `📋 *Rate Sheet - ${quote.quote_number}*\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
       `🎯 *Tour:* ${tripName}\n` +
@@ -595,7 +635,7 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
       '\n' +
       (businessEmail ? `For bookings or questions, please contact:\n${contactLines}\n` : '') +
       `We look forward to working with you! 🤝\n\n` +
-      (businessName ? `Best regards,\n${businessName} B2B Team` : 'Best regards,')
+      (businessName ? `Best regards,\n${businessName} Team` : 'Best regards,')
   }
 
   const result = await sendWhatsAppMessage({

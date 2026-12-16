@@ -31,6 +31,7 @@ import type {
   SelectedItem,
 } from '../types'
 import { DAY_TYPE_DEFAULTS, DEFAULT_DAY_TYPE } from '../types'
+import { stayChanges } from './stay-changes'
 
 export type IssueSeverity = 'block' | 'warn'
 
@@ -180,7 +181,13 @@ export function gridCompleteness(
     return summarize(issues)
   }
 
-  for (const day of dayList) {
+  // Where the stay changes, read from the nights (stay-changes.ts): a day
+  // that moves hotel or boards a ship needs its hotel services even when its
+  // own marks do not say check-in or check-out.
+  const changes = stayChanges(dayList, null)
+  const sellsHotels = packageConfig(config?.packageType).includes.accommodation
+
+  for (const [index, day] of dayList.entries()) {
     const c = resolveComponents(day, config?.packageType, config ?? undefined)
     const dn = day.dayNumber
 
@@ -279,6 +286,19 @@ export function gridCompleteness(
         severity: 'block',
         code: 'missing-hotel_services',
         message: `Day ${dn} has a hotel ${which} but no hotel services priced.`,
+      })
+    } else if (sellsHotels && !day.ownHotel && !(c.hotelCheckIn || c.hotelCheckOut)
+      && (changes[index].checkIn || changes[index].checkOut) && !slotIsPriced(getSlot(day, HOTEL_SERVICES_SLOT))) {
+      const ch = changes[index]
+      const parts = [
+        ch.checkOut ? `check-out${ch.checkOutCity ? ` in ${ch.checkOutCity}` : ''}` : null,
+        ch.checkIn ? `check-in${ch.checkInCity ? ` in ${ch.checkInCity}` : ''}` : null,
+      ].filter(Boolean).join(' and ')
+      issues.push({
+        dayNumber: dn,
+        severity: 'warn',
+        code: 'missing-hotel_services',
+        message: `Day ${dn} changes stay (${parts}) but no hotel services are priced.`,
       })
     }
 

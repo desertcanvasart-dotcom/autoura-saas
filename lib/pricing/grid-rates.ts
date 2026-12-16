@@ -192,14 +192,16 @@ export async function loadGridRates(
       // Build a readable name from service_type + category + destination
       const typeLabel = (r.service_type || 'service').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
       const catLabel = r.hotel_category && r.hotel_category !== 'all' ? ` (${r.hotel_category})` : ''
-      const destLabel = r.destination ? ` — ${r.destination}` : ''
+      const where = r.city || r.destination
+      const destLabel = where ? ` — ${where}` : ''
       return {
         id: r.id,
         name: `${typeLabel}${catLabel}${destLabel}`,
         rateEur: toNum(r.rate_eur),
         rateNonEur: toNum(r.rate_eur),
         category: r.hotel_category,
-        city: r.destination,  // Use destination as city for filtering
+        // The rate's city (migration 473); `destination` is the older field.
+        city: r.city || r.destination,
         details: `${pricingBasisLabel(toPricingBasis(r.pricing_type), r.max_capacity)} | ${r.description || `${typeLabel} | ${r.hotel_category || 'all'}`}`,
         ...basisOf(r),
       }
@@ -235,6 +237,11 @@ export async function loadGridRates(
       name: r.description || r.service_code || [r.role_type, r.context].filter(Boolean).join(' – ') || 'Tip',
       // Whose tip — the guide's are dropped when the guide is off (guide-rule.ts).
       tip_role: r.role_type ?? null,
+      // When it is charged, how often and where (app/pricing-grid/lib/day-tips).
+      tip_context: r.context ?? null,
+      tip_unit: r.rate_unit ?? null,
+      tip_language: r.guide_language ? guideLanguageLabel(r.guide_language) : null,
+      city: r.city || undefined,
       rateEur: toNum(r.rate_eur || r.amount_eur),
       rateNonEur: toNum(r.rate_eur || r.amount_eur),
       details: r.description,
@@ -531,7 +538,10 @@ export function groupVehicleRowsToTiers(
         row_table: 'transportation_rates',
         name: `${vlabel} (${capMin}-${capMax} pax) — ${label}`,
         rateEur: rate,
-        rateNonEur: toNum(r.base_rate_non_eur) || rate,
+        // A car has one price, whatever the guests' passports. The old non-EU
+        // column is not on the form, so it kept figures nobody could see or
+        // correct (20 EGP beside a 1,500 EGP transfer, 2026-12-15).
+        rateNonEur: rate,
         city: r.origin_city || r.city,
         details: `${vlabel} | ${r.service_type || ''}`.trim(),
         capacity_min: capMin,

@@ -30,6 +30,9 @@ import { airportGaps, airportLegs, fitAirportLegs, fitTripAirport, joinDayAndAir
 import { checkRequest, cleanRequestItems, openItems, type RequestItem } from '@/lib/requests/checklist'
 import RequestChecklist from './components/RequestChecklist'
 import { applyBlockToGridDay, type GridBlock } from '@/lib/day-blocks/grid-apply'
+import { fillStayServices } from './lib/stay-changes'
+import { followTips, setTips } from './lib/day-tips'
+import { carsBySights } from './lib/car-by-sights'
 import type { DayMatch } from '@/lib/day-blocks/match'
 import SaveAsBlockDialog from '@/components/day-blocks/SaveAsBlockDialog'
 import { preParseRawItinerary } from '@/lib/ai/parsing-utils'
@@ -44,6 +47,7 @@ import { childNotes, gridPartyText, keepChildAmounts, pastedChildrenNote } from 
 import { showToast } from '@/app/contexts/ToastContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useAuth } from '@/app/contexts/AuthContext'
+import { draftKeys, settleLegacyDraft, belongsViaApi, type DraftKeys } from './lib/draft-storage'
 import { useRole } from '@/hooks/useRole'
 import { draftDecision, gridPath, type ServerTrip } from './lib/device-draft'
 import type { ExchangeRate } from '@/lib/currency'
@@ -52,7 +56,7 @@ import { DEFAULT_MARGINS, applyLateDefaults, freshConfig, isUntouched, readCompa
 import { resolveItineraryMargin } from '@/lib/itinerary-client-total'
 import { readMarkupRules } from '@/lib/pricing/markup'
 import { cleanChildRules, savedTravellers } from '@/lib/pricing/child-price'
-import { takeConversation } from '@/lib/grid-handoff'
+import { stashConversation, takeConversation, toUrlBase64 } from '@/lib/grid-handoff'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { readbackDays, readbackText } from './lib/readback'
 import { nightTextMismatches, fixNightText, mismatchLine, type NightProperty } from '@/lib/pricing/night-text'
@@ -70,9 +74,8 @@ import { useRoadTimes } from '@/components/maps/useRoadTimes'
 // LOCAL STORAGE PERSISTENCE
 // ============================================
 
-const STORAGE_KEY_CONFIG = 'pricing-grid-config'
-const STORAGE_KEY_DAYS = 'pricing-grid-days'
-
+// Per company and per person (lib/draft-storage): one company's unsaved trip
+// never opens in another.
 function saveToStorage(key: string, data: any) {
   try { localStorage.setItem(key, JSON.stringify(data)) } catch (e) { /* ignore */ }
 }
@@ -85,10 +88,10 @@ function loadFromStorage<T>(key: string, fallback: T): T {
   return fallback
 }
 
-function clearStorage() {
+function clearStorage(keys: DraftKeys) {
   try {
-    localStorage.removeItem(STORAGE_KEY_CONFIG)
-    localStorage.removeItem(STORAGE_KEY_DAYS)
+    localStorage.removeItem(keys.config)
+    localStorage.removeItem(keys.days)
   } catch (e) { /* ignore */ }
 }
 
@@ -151,21 +154,44 @@ function createEmptyDay(dayNumber: number): GridDay {
 // ============================================
 
 export default function PricingGridPage() {
+  const loadingView = <div className="max-w-7xl mx-auto p-6 text-center text-gray-500">Loading...</div>
   return (
-    <Suspense fallback={<div className="max-w-7xl mx-auto p-6 text-center text-gray-500">Loading...</div>}>
-      <PricingGridContent />
+    <Suspense fallback={loadingView}>
+      <PricingGridForCompany loadingView={loadingView} />
     </Suspense>
   )
 }
 
-function PricingGridContent() {
+// The grid opens only once the company and the person are known, with their
+// own draft keys; a change of company opens a new grid (key) on that
+// company's draft. An old shared draft is first moved here or dropped.
+function PricingGridForCompany({ loadingView }: { loadingView: React.ReactElement }) {
+  const { tenant } = useTenant()
+  const { user } = useAuth()
+  const tenantId = tenant?.id ?? null
+  const userId = user?.id ?? null
+  const keys = useMemo(() => (tenantId && userId ? draftKeys(tenantId, userId) : null), [tenantId, userId])
+  const [settledFor, setSettledFor] = useState<string | null>(null)
+  useEffect(() => {
+    if (!keys || !userId) return
+    let live = true
+    settleLegacyDraft(localStorage, keys, userId, belongsViaApi)
+      .catch(() => 'none')
+      .finally(() => { if (live) setSettledFor(keys.config) })
+    return () => { live = false }
+  }, [keys, userId])
+  if (!keys || settledFor !== keys.config) return loadingView
+  return <PricingGridContent key={keys.config} draftKeys={keys} />
+}
+
+function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   const router = useRouter()
   const [config, setConfig] = useState<GridConfig>(() => {
-    const draft = loadFromStorage(STORAGE_KEY_CONFIG, DEFAULT_CONFIG)
+    const draft = loadFromStorage(keys.config, DEFAULT_CONFIG)
     return { ...draft, packageType: packageTypeOf(draft.packageType) }
   })
   const [days, setDays] = useState<GridDay[]>(() =>
-    loadFromStorage(STORAGE_KEY_DAYS, [])
+    loadFromStorage(keys.days, [])
   )
   const [rates, setRates] = useState<AllRates | null>(null)
   // The latest rates, for a trip that finishes loading after they arrived.
@@ -205,13 +231,13 @@ function PricingGridContent() {
   // Persist to localStorage
   useEffect(() => {
     if (isInitialLoad.current) return
-    saveToStorage(STORAGE_KEY_CONFIG, config)
-  }, [config])
+    saveToStorage(keys.config, config)
+  }, [config, keys.config])
 
   useEffect(() => {
     if (isInitialLoad.current) return
-    saveToStorage(STORAGE_KEY_DAYS, days)
-  }, [days])
+    saveToStorage(keys.days, days)
+  }, [days, keys.days])
 
   useEffect(() => {
     isInitialLoad.current = false
@@ -224,7 +250,14 @@ function PricingGridContent() {
   const [companyDefaults, setCompanyDefaults] = useState<CompanyDefaults | null>(null)
   const companyDefaultsRef = useRef<CompanyDefaults | null>(null)
   const takesLateDefaults = useRef(isUntouched(config, days.length))
+  // The trip plan being priced ("Price this plan"), until its trip is saved.
+  // Any other fresh start or opened trip is not that plan's.
+  const pricingPlanId = useRef<string | null>(null)
+  /** Which of the plan's options is being priced (529). */
+  const pricingPlanOption = useRef<number | null>(null)
   const startFresh = (known: (prev: GridConfig) => Partial<GridConfig> = () => ({})) => {
+    pricingPlanId.current = null
+    pricingPlanOption.current = null
     const company = companyDefaultsRef.current
     takesLateDefaults.current = company === null
     setConfig(prev => freshConfig(DEFAULT_CONFIG, company, known(prev)))
@@ -389,8 +422,54 @@ function PricingGridContent() {
   // client's page, the grid can be mounted afresh mid-way, and the new page
   // must still find the request and start over, not keep half of it.
   const enquiryDone = () => {
-    if (new URLSearchParams(window.location.search).get('enquiry')) {
+    const q = new URLSearchParams(window.location.search)
+    if (q.get('enquiry') || q.get('plan')) {
       window.history.replaceState(window.history.state, '', '/pricing-grid')
+    }
+  }
+  // "Plan first" on pasted text or an uploaded file: a trip plan (the days,
+  // no price) is made from it instead, with the client already chosen here.
+  const planFirst = (text: string) => {
+    const handoff = stashConversation(text)
+    const params = new URLSearchParams(handoff ? { handoff, source: 'manual' } : { conversation: toUrlBase64(text), encoded: 'base64', source: 'manual' })
+    if (config.clientId) params.set('clientId', config.clientId)
+    if (config.clientName) params.set('clientName', config.clientName)
+    router.push(`/trip-plans/new?${params.toString()}`)
+  }
+  // "Price this plan" (?plan=<id>, docs/plans/TRIP-PLAN-FIRST.md): the plan's
+  // client, date, travellers and days, built from the day blocks like "Quote
+  // this tour". The trip saved from it is linked back to the plan.
+  const openFromPlan = async (planId: string, option: string | null = null) => {
+    setDays([])
+    setBlockNotes({})
+    setSaveMessage(null)
+    setSavedQuoteId(null)
+    setSavedQuoteNumber(null)
+    clearStorage(keys)
+    pricingPlanId.current = null
+    pricingPlanOption.current = null
+    try {
+      const res = await fetch(`/api/trip-plans/${planId}/quote-start${option !== null ? `?option=${encodeURIComponent(option)}` : ''}`)
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json?.success) throw new Error(json?.error || 'Could not read the plan')
+      const start = json.data as QuoteStart & { planId: string; hotelLevel: string | null; option?: number }
+      startFresh(prev => ({
+        currency: prev.currency,
+        exchangeRate: prev.exchangeRate,
+        clientId: start.clientId,
+        ...(start.pax ? { pax: start.pax, childAges: start.childAges ?? [] } : {}),
+        ...(start.startDate ? { startDate: start.startDate } : {}),
+        // The plan's hotel level is the trip's tier; "No hotels" sells the tours only.
+        ...(start.hotelLevel === 'none' ? { packageType: 'tours-only' as const } : start.hotelLevel ? { tier: start.hotelLevel } : {}),
+        tourName: start.tourTitle ?? '',
+      }))
+      pricingPlanId.current = start.planId
+      pricingPlanOption.current = typeof start.option === 'number' ? start.option : null
+      if (start.clientId) loadClient(start.clientId)
+      setPendingTour(start)
+    } catch (err) {
+      enquiryDone()
+      showToast('error', (err as Error).message || 'Could not read the plan')
     }
   }
   const openFromEnquiry = async (enquiryId: string) => {
@@ -399,7 +478,7 @@ function PricingGridContent() {
     setSaveMessage(null)
     setSavedQuoteId(null)
     setSavedQuoteNumber(null)
-    clearStorage()
+    clearStorage(keys)
     try {
       const res = await fetch(`/api/enquiries/${enquiryId}/quote-start`)
       const json = await res.json().catch(() => ({}))
@@ -445,6 +524,12 @@ function PricingGridContent() {
       const clientIdOnly = searchParams?.get('clientId')
       const typeParam = searchParams?.get('type')
       const enquiryParam = searchParams?.get('enquiry')
+      const planParam = searchParams?.get('plan')
+      if (planParam) {
+        hasProcessedParams.current = true
+        openFromPlan(planParam, searchParams?.get('option') ?? null)
+        return
+      }
       if (enquiryParam) {
         hasProcessedParams.current = true
         openFromEnquiry(enquiryParam)
@@ -456,7 +541,7 @@ function PricingGridContent() {
       setSaveMessage(null)
       setSavedQuoteId(null)
       setSavedQuoteNumber(null)
-      clearStorage()
+      clearStorage(keys)
       startFresh(prev => ({
         currency: prev.currency,
         exchangeRate: prev.exchangeRate,
@@ -516,7 +601,7 @@ function PricingGridContent() {
     }))
 
     // Clear localStorage so reload doesn't bring back old data
-    clearStorage()
+    clearStorage(keys)
 
     // Clean URL (remove params without page reload)
     window.history.replaceState({}, '', '/pricing-grid')
@@ -546,7 +631,8 @@ function PricingGridContent() {
     setDays(built)
     enquiryDone()
     const draft = start.tour?.draft ? ' (a draft tour)' : ''
-    showToast('info', `${start.tour?.name ?? 'The tour'}${draft}: ${built.length} day(s) — matching them to your day blocks…`)
+    const what = pricingPlanId.current ? `The plan "${start.tourTitle ?? 'trip'}"` : `${start.tour?.name ?? 'The tour'}${draft}`
+    showToast('info', `${what}: ${built.length} day(s) — matching them to your day blocks…`)
     if (blocks.length > 0) matchParsedDaysToBlocks('', built, start.pax ?? config.pax, tripGuideLanguage())
     else showToast('warning', 'You have no day blocks yet: pick each day\'s services yourself.')
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -578,7 +664,7 @@ function PricingGridContent() {
     if (!rates) return
     const fresh = createEmptyDay(days.length + 1)
     const { day, filled, toPick } = applyBlockToGridDay(fresh, block, rates, config.pax, { guideLanguage: tripGuideLanguage() })
-    setDays(prev => [...prev, { ...day, dayNumber: prev.length + 1, isExpanded: true }])
+    setDays(prev => followTips(prev, [...prev, { ...day, dayNumber: prev.length + 1, isExpanded: true }], rates, tripGuideLanguage()))
     setBlockNotes(prev => ({ ...prev, [day.id]: { kind: 'applied', code: block.code, by: 'manual', toPick } }))
     showToast(toPick.length ? 'warning' : 'success', `Day ${days.length + 1} from ${blockSummary(block.code, filled, toPick)}`)
   }
@@ -590,7 +676,7 @@ function PricingGridContent() {
     // A block knows nothing of this trip's airport: what the day had stays.
     const wanted = Math.min(legsWanted(target, days, airport), airportLegs(target, rates))
     const day = airportLegs(built, rates) < wanted ? fitAirportLegs(built, wanted, rates, config.pax, { text: config.requestText ?? '' }).day : built
-    setDays(prev => prev.map(d => (d.id === dayId ? day : d)))
+    setDays(prev => followTips(prev, prev.map(d => (d.id === dayId ? day : d)), rates, tripGuideLanguage()))
     setBlockNotes(prev => ({ ...prev, [dayId]: { kind: 'applied', code: block.code, by: 'manual', toPick } }))
     showToast(toPick.length ? 'warning' : 'success', `Day ${target.dayNumber} ← ${blockSummary(block.code, filled, toPick)}`)
   }
@@ -620,7 +706,8 @@ function PricingGridContent() {
     }
     if (rates && next.guideLanguage && next.guideLanguage !== config.guideLanguage) {
       const { days: aligned, changed, unmatched } = alignGuideLanguage(days, rates.guide, next.guideLanguage)
-      if (changed.length) setDays(aligned)
+      // A tip for one guide language comes and goes with it.
+      setDays(config.variantOf ? aligned : followTips(days, aligned, rates, next.guideLanguage, config.guideLanguage))
       if (unmatched.length) {
         showToast('warning', `No ${next.guideLanguage} guide in the city of day ${unmatched.join(', ')} — those days keep their guide.`)
       } else if (changed.length) {
@@ -771,7 +858,8 @@ function PricingGridContent() {
   }
 
   const updateSlot = (dayId: string, slotId: string, value: SlotValue) => {
-    setDays(prev => prev.map(d => {
+    setDays(prev => {
+    const next = prev.map(d => {
       if (d.id !== dayId) return d
       let updatedSlots = d.slots.map(s => s.slotId === slotId ? value : s)
 
@@ -815,7 +903,10 @@ function PricingGridContent() {
       }
 
       return { ...d, slots: updatedSlots }
-    }))
+    })
+    // A meal, a car or a guide added or taken off brings or takes its tip.
+    return slotId === 'tipping' || config.variantOf ? next : followTips(prev, next, rates, config.guideLanguage)
+    })
   }
 
   // --- Clear All ---
@@ -823,7 +914,7 @@ function PricingGridContent() {
     setDays([])
     setBlockNotes({})
     startFresh()
-    clearStorage()
+    clearStorage(keys)
     setSaveMessage(null)
   }
 
@@ -865,7 +956,9 @@ function PricingGridContent() {
       }
       // Only the days still there: the operator may have edited meanwhile.
       if (applied.size > 0) {
-        setDays(prev => settle(prev.map(d => applied.get(d.id) ?? d)).days)
+        // A block rebuilds its day: the stay's hotel services again (stay-changes.ts).
+        const sellsHotels = packageConfig(config.packageType).includes.accommodation
+        setDays(prev => followTips(prev, fillStayServices(settle(prev.map(d => applied.get(d.id) ?? d)).days, rates, { tier: config.tier, sellsHotels }).days, rates, guideLanguage))
         const said = settle(parsed.map(d => applied.get(d.id) ?? d)).notes
         if (said.length) setParseNotes(prev => [...new Set([...prev, ...said])])
       }
@@ -910,7 +1003,7 @@ function PricingGridContent() {
           variant: 'warning',
         })
         if (!ok) return
-        setDays(result.days)
+        setDays(followTips(days, result.days, rates, config.guideLanguage))
       }
     }
     setConfig(prev => ({ ...prev, packageType: p }))
@@ -925,7 +1018,7 @@ function PricingGridContent() {
     const fitted = fitTripAirport(days, next, rates, config.pax, {
       only: { pickup: end === 'pickup', dropoff: end === 'dropoff' }, text: config.requestText ?? '',
     })
-    setDays(fitted.days)
+    setDays(followTips(days, fitted.days, rates, config.guideLanguage))
     const short = airportGaps(fitted.days, { pickup: end === 'pickup' && on, dropoff: end === 'dropoff' && on }, rates).length > 0
     for (const n of fitted.notes) showToast(short ? 'warning' : 'success', n)
   }
@@ -1013,6 +1106,8 @@ function PricingGridContent() {
         // (cruise-day-car.ts), each named for the operator to check.
         let carNotes: string[] = []
         if (rates) {
+          // The car that covers the day's sights, not the one whose name read best.
+          hydrated = carsBySights(hydrated, rates, parsedPax)
           const cars = fillCruiseDayCars(hydrated, rates, parsedPax)
           hydrated = cars.days
           carNotes = cars.notes
@@ -1038,6 +1133,11 @@ function PricingGridContent() {
         const settled = settle(hydrated)
         hydrated = settled.days
         const sellsHotels = packageConfig(config.packageType).includes.accommodation
+        // Check-out and check-in assistance wherever the stay changes, read
+        // from the nights (stay-changes.ts), not left to the AI's reading.
+        const stays = fillStayServices(hydrated, rates, { tier: config.tier, sellsHotels })
+        // Tips by the agency's own rule, not the AI's guess (day-tips.ts).
+        hydrated = setTips(stays.days, rates, guideLanguage)
         const fitNote = oneDay && sellsHotels && !hydrated[0].slots.some(s => (s.slotId === 'accommodation' || s.slotId === 'cruise') && s.selectedItems.length > 0)
           ? [`This is one day with no hotel, but the package is ${packageConfig(config.packageType).name}. Day Trips fits it better: choose it above.`] : []
         setDays(hydrated)
@@ -1048,6 +1148,7 @@ function PricingGridContent() {
           ...(Array.isArray(data.notes) ? data.notes.map(String) : []),
           ...carNotes,
           ...settled.notes,
+          ...(stays.added.length ? [`Hotel services added where the stay changes: ${stays.added.join('; ')}.`] : []),
           ...fitNote,
           ...(rates ? transportTypeWarnings(hydrated, rates.route) : []),
         ])
@@ -1111,6 +1212,8 @@ function PricingGridContent() {
   // Resolves to whether the trip was opened. Nothing on the page changes until
   // all of it is read (lib/fetch-trip): its details and days go in together.
   const handleLoadItinerary = async (itineraryId: string, from?: { group: QuoteGroup; ask: VariantAsk; levels: Level[] }): Promise<boolean> => {
+    pricingPlanId.current = null
+    pricingPlanOption.current = null
     // A save still running would put its trip's number on the one opened here.
     if (savingRef.current) {
       showToast('warning', 'Wait for the save to finish, then open the trip.')
@@ -1317,6 +1420,15 @@ function PricingGridContent() {
   // Viewers see no costs (docs: Tours & rates), so they get no cost sheet.
   const { isViewer } = useRole()
   const canSeeCosts = !isViewer
+  // "Save to Google Drive" shows once an admin has connected the company's Drive.
+  const [driveConnected, setDriveConnected] = useState(false)
+  const [driveSheetUrl, setDriveSheetUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!canSeeCosts) return
+    fetch('/api/google-drive').then(r => r.json()).then(j => setDriveConnected(!!j?.data?.connected)).catch(() => {})
+  }, [canSeeCosts])
+  // The link belongs to the trip it was made from.
+  useEffect(() => { setDriveSheetUrl(null) }, [config.itineraryId, config.clientName, config.tourName])
   const draftChecked = useRef(false)
   // The address as the page was opened: the hand-off effect clears it.
   // From the router, not window.location: arriving from another page, the
@@ -1329,14 +1441,14 @@ function PricingGridContent() {
     // A hand-off, a client's "New booking" or a trip opened by link sets its
     // own state; it is this user's from here.
     const opened = new URLSearchParams(openedWith.current)
-    const flows = ['handoff', 'conversation', 'clientId', 'type', 'enquiry', 'variant_of'].some(k => opened.get(k))
+    const flows = ['handoff', 'conversation', 'clientId', 'type', 'enquiry', 'plan', 'variant_of'].some(k => opened.get(k))
     if (flows || hasLoadedItineraryParam.current) { claim(); return }
 
     const local = { itineraryId: config.itineraryId, serverUpdatedAt: config.serverUpdatedAt, ownerId: config.ownerId }
     const decide = (server: ServerTrip | undefined) => {
       const decision = draftDecision(local, user.id, server)
       if (decision === 'clear') {
-        clearStorage()
+        clearStorage(keys)
         setDays([])
         setSaveMessage(null)
         setSavedQuoteId(null)
@@ -1344,6 +1456,12 @@ function PricingGridContent() {
         startFresh(prev => ({ currency: prev.currency, exchangeRate: prev.exchangeRate, ownerId: user.id }))
         window.history.replaceState(window.history.state, '', gridPath(null))
         return
+      }
+      if (decision === 'detach') {
+        setSavedQuoteId(null)
+        setSavedQuoteNumber(null)
+        setConfig(prev => ({ ...prev, itineraryId: null, itineraryCode: null, serverUpdatedAt: null, variantOf: null }))
+        showToast('warning', 'This itinerary was deleted. Your pricing is still here: saving makes a new itinerary.')
       }
       if (decision === 'reload' && local.itineraryId) {
         hasLoadedItineraryParam.current = true
@@ -1434,21 +1552,42 @@ function PricingGridContent() {
       setIsSaving(true)
       setSaveMessage(null)
 
-      const res = await fetch('/api/pricing-grid/save', {
+      const send = (as: typeof config) => fetch('/api/pricing-grid/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // The picks only: the save prices them from the rates as they are now
         // and works out the totals and the throughout guide itself.
-        body: JSON.stringify({ config: { ...config, keptDays }, days, requestChecklist: checkedRequest })
-      })
+        body: JSON.stringify({ config: { ...as, keptDays }, days, requestChecklist: checkedRequest })
+      }).then(r => r.json())
 
-      const data = await res.json()
+      let data = await send(config)
+      // Deleted while it was open here: the work is kept, as a new trip.
+      if (!data.success && data.tripGone) {
+        if (!(await dialog.confirm({
+          title: 'This itinerary was deleted',
+          message: `${config.itineraryCode ?? 'The itinerary'} no longer exists, so it cannot be updated. Your pricing is still here. Save it as a new itinerary?`,
+          confirmText: 'Save as new',
+        }))) return
+        setSavedQuoteId(null)
+        setSavedQuoteNumber(null)
+        data = await send({ ...config, itineraryId: null, itineraryCode: null, serverUpdatedAt: null })
+      }
 
       if (data.success) {
         // What the save changed: an office address offered as the client's
         // was dropped; a rate changed since it was picked was saved at
         // today's figure; a line with no current rate kept its price.
         if (Array.isArray(data.warnings)) for (const w of data.warnings as string[]) showToast('error', w)
+        // Priced from a trip plan: the plan now shows "Priced" and links here.
+        const fromPlan = pricingPlanId.current
+        const fromOption = pricingPlanOption.current
+        if (fromPlan && data.itineraryId) {
+          pricingPlanId.current = null
+          pricingPlanOption.current = null
+          fetch(`/api/trip-plans/${fromPlan}/priced`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itinerary_id: data.itineraryId, option: fromOption }) })
+            .then(r => (r.ok ? null : showToast('warning', 'Saved, but the trip plan could not be marked as priced.')))
+            .catch(() => {})
+        }
         setConfig(prev => ({
           ...prev,
           itineraryId: data.itineraryId,
@@ -1578,24 +1717,27 @@ function PricingGridContent() {
 
   // The trip's net costs as an Excel file (docs/plans/COST-EXPORT.md): made
   // in the browser from what is on screen; the code loads only on click.
+  const makeCostSheet = async () => {
+    const [{ buildCostSheet, costSheetFileName }, { costSheetWorkbook }, { gridSheetCosts }] = await Promise.all([
+      import('./lib/cost-sheet'), import('./lib/cost-sheet-xlsx'), import('./lib/b2b-rate-sheet'),
+    ])
+    const sizes = config.clientType === 'b2b'
+      ? gridSheetCosts(
+          days, config, buildTransportTierIndex((rates?.route ?? []) as RateOption[]),
+          { groupExtraEur: throughoutGuide.totalEur },
+          config.markupByType ? { general: config.marginPercent, byType: config.markupByType } : null,
+        )
+      : null
+    const sheet = buildCostSheet({ days, config, totals, throughoutGroupExtraEur: throughoutGuide.totalEur, quoteNumber: savedQuoteNumber, sizes })
+    return { sheet, blob: await costSheetWorkbook(sheet), fileName: costSheetFileName(sheet.tripName) }
+  }
   const downloadCosts = async () => {
     try {
-      const [{ buildCostSheet, costSheetFileName }, { costSheetWorkbook }, { gridSheetCosts }] = await Promise.all([
-        import('./lib/cost-sheet'), import('./lib/cost-sheet-xlsx'), import('./lib/b2b-rate-sheet'),
-      ])
-      const sizes = config.clientType === 'b2b'
-        ? gridSheetCosts(
-            days, config, buildTransportTierIndex((rates?.route ?? []) as RateOption[]),
-            { groupExtraEur: throughoutGuide.totalEur },
-            config.markupByType ? { general: config.marginPercent, byType: config.markupByType } : null,
-          )
-        : null
-      const sheet = buildCostSheet({ days, config, totals, throughoutGroupExtraEur: throughoutGuide.totalEur, quoteNumber: savedQuoteNumber, sizes })
-      const blob = await costSheetWorkbook(sheet)
+      const { blob, fileName } = await makeCostSheet()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = costSheetFileName(sheet.tripName)
+      a.download = fileName
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -1603,6 +1745,31 @@ function PricingGridContent() {
     } catch (err) {
       console.error('Cost sheet download failed', err)
       showToast('error', 'The cost sheet could not be made. Please try again.')
+    }
+  }
+  // The same file, kept in the company's Google Drive as a Google Sheet
+  // (docs/plans/GOOGLE-DRIVE.md). Each save adds a new sheet.
+  const saveCostsToDrive = async () => {
+    setDriveSheetUrl(null)
+    try {
+      const { sheet, blob, fileName } = await makeCostSheet()
+      const form = new FormData()
+      form.set('file', blob, fileName)
+      form.set('tripName', sheet.tripName)
+      form.set('clientName', sheet.clientName)
+      form.set('startDate', sheet.startDate ?? '')
+      form.set('itineraryId', config.itineraryId ?? '')
+      const res = await fetch('/api/google-drive/cost-sheet', { method: 'POST', body: form })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) {
+        showToast('error', json?.error || 'The sheet was not saved to Google Drive. Please try again.')
+        return
+      }
+      setDriveSheetUrl(json.data.url)
+      showToast('success', 'Saved to Google Drive.')
+    } catch (err) {
+      console.error('Saving the cost sheet to Google Drive failed', err)
+      showToast('error', 'The sheet was not saved to Google Drive. Please try again.')
     }
   }
 
@@ -1628,6 +1795,7 @@ function PricingGridContent() {
       {/* Input Panel */}
       <InputPanel
         onParseDays={handleParseDays}
+        onPlanFirst={planFirst}
         formatTemplate={rates ? formatTemplate : undefined}
         namesList={rates ? () => namesList(rates) : undefined}
         onAddDay={addDay}
@@ -1925,6 +2093,8 @@ function PricingGridContent() {
             childNotes={childNotes(config, days)}
             onSave={handleSave}
             onDownloadCosts={canSeeCosts && days.length > 0 ? downloadCosts : undefined}
+            onSaveToDrive={canSeeCosts && driveConnected && days.length > 0 ? saveCostsToDrive : undefined}
+            driveSheetUrl={driveSheetUrl}
             isSaving={isSaving}
             savedItineraryId={config.itineraryId}
             savedItineraryCode={config.itineraryCode}

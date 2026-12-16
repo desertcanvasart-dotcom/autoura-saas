@@ -30,6 +30,7 @@ export default function SalesBoardDocPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
           <li><strong>New</strong> &mdash; nobody has answered yet</li>
           <li><strong>In conversation</strong> &mdash; you answered, but no price has gone out</li>
+          <li><strong>Plan sent</strong> &mdash; you sent a trip plan (the days, no price) and no quote has gone yet. The card says when the customer agreed to the plan or asked for changes</li>
           <li><strong>Quoted</strong> &mdash; a quote was sent, or you marked the request <strong>Quoted by message</strong></li>
           <li><strong>Waiting for deposit</strong> &mdash; there is a booking, and its deposit has not been received</li>
           <li><strong>Confirmed</strong> &mdash; the booking is confirmed or fully paid</li>

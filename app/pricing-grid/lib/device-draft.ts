@@ -11,7 +11,11 @@
 //  · it belongs to someone else            → start fresh;
 //  · it is a saved trip the server has a newer save of, or one this
 //    browser never recorded the save time of → open the saved trip;
-//  · the saved trip is gone or not this company's → start fresh;
+//  · the saved trip is gone (deleted)     → keep the work as a new, unsaved
+//    trip. It used to be cleared: a trip deleted while its pricing was open
+//    took the pricing with it on the next reload (operator, 2026-12-15). The
+//    copy is this company's and this person's (draft-storage), so it is never
+//    another company's trip;
 //  · otherwise (an unsaved new quote, or this browser has the latest save)
 //    → keep it, unsaved edits and all.
 //
@@ -28,14 +32,14 @@ export interface LocalDraft {
 /** The saved trip as the server has it; null when it is gone or not visible to this user. */
 export type ServerTrip = { updated_at: string | null } | null
 
-export type DraftDecision = 'keep' | 'reload' | 'clear'
+export type DraftDecision = 'keep' | 'reload' | 'clear' | 'detach'
 
 export function draftDecision(local: LocalDraft, userId: string, server: ServerTrip | undefined): DraftDecision {
   if (local.ownerId && local.ownerId !== userId) return 'clear'
   if (!local.itineraryId) return 'keep'
   // undefined: the server could not be asked (offline) — leave the copy alone.
   if (server === undefined) return 'keep'
-  if (server === null) return 'clear'
+  if (server === null) return 'detach'
   if (!local.serverUpdatedAt) return 'reload'
   const theirs = Date.parse(server.updated_at ?? '')
   const ours = Date.parse(local.serverUpdatedAt)

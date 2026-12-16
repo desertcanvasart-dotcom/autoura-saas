@@ -46,7 +46,8 @@ export const SAME_SERVICE_KEYS: Record<string, readonly string[]> = {
 const RATE_FIGURES: Record<string, readonly string[]> = {
   guide_rates: ['base_rate_eur', 'base_rate_non_eur', 'rate_valid_from', 'rate_valid_to'],
   meal_rates: ['base_rate_eur', 'base_rate_non_eur', 'rate_valid_from', 'rate_valid_to'],
-  transportation_rates: ['base_rate_eur', 'base_rate_non_eur'],
+  // One price per car: its old non-EU column is never compared.
+  transportation_rates: ['base_rate_eur'],
   airport_staff_rates: ['rate_eur'],
 }
 
@@ -144,6 +145,7 @@ export function alternativeCost(
 
   const ratios: number[] = []
   for (const f of ['base_rate_eur', 'base_rate_non_eur', 'rate_eur'] as const) {
+    if (!(RATE_FIGURES[table] ?? [f]).includes(f)) continue
     const ours = num(pinned[f]); const their = num(alt[f])
     if (ours === null && their === null) continue
     if (ours === null || their === null) return { ok: false, reason: 'their rate sheet is filled in differently' }

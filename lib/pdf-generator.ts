@@ -123,7 +123,7 @@ export function applyPdfNameMask(itinerary: Itinerary, days: DayWithServices[], 
 }
 
 const DEFAULT_OPTIONS: PDFOptions = {
-  showPricingBreakdown: true,
+  showPricingBreakdown: false,
   showServiceDetails: true
 }
 
@@ -782,12 +782,12 @@ export function downloadItineraryPDF(
 // CONVENIENCE EXPORTS
 // ============================================
 
-// Download with full breakdown (default)
+// Download with full breakdown
 export function downloadWithBreakdown(itinerary: Itinerary, days: DayWithServices[], filename?: string): void {
   downloadItineraryPDF(itinerary, days, filename, { showPricingBreakdown: true, showServiceDetails: true })
 }
 
-// Download with total only (no service breakdown)
+// Download with total only (no service breakdown; the default)
 export function downloadTotalOnly(itinerary: Itinerary, days: DayWithServices[], filename?: string): void {
   downloadItineraryPDF(itinerary, days, filename, { showPricingBreakdown: false, showServiceDetails: false })
 }

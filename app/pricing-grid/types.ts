@@ -326,6 +326,11 @@ export interface RateOption {
   single_supp_non_eur?: number | null
   /** Tipping only: who the tip is for (tipping_rates.role_type). */
   tip_role?: string | null
+  /** Tipping only: the occasion and how it is counted (lib/pricing/tipping). */
+  tip_context?: string | null
+  tip_unit?: string | null
+  /** Tipping only: for guides of this language alone (the language's label); none = any guide. */
+  tip_language?: string | null
   /** Entrance fees only: the ticket's child discount, in percent. */
   child_discount_percent?: number | null
 }

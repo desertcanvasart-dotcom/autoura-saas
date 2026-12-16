@@ -10,6 +10,7 @@ import ChildSlotPrices from './ChildSlotPrices'
 import { gridPartyText } from '../lib/children'
 import { childParty } from '@/lib/pricing/child-price'
 import CitySelect from '@/components/CitySelect'
+import { nearby } from '@/lib/maps/travel'
 import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { getCurrencySymbol } from '@/lib/currency'
@@ -21,6 +22,8 @@ import { formatDriveTime } from '@/lib/maps/road-times'
 import { docksideCruiseStop } from '@/lib/pricing/cruise-stops'
 import { titleSaysAboard } from '@/lib/pricing/meal-cruise'
 import { isAboard } from '../lib/cruise-day-car'
+import { samePlace, stayChangeFor } from '../lib/stay-changes'
+import { tipsHere } from '../lib/day-tips'
 
 /** The transport a day aboard can take in its port city: the sightseeing kinds. */
 const ON_BOARD_TRANSPORT = new Set(['day_tour', 'half_day', 'long_day_tour', 'sound_light', 'outside_dinner', 'transfer_within_city'])
@@ -260,6 +263,8 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
         if (relevantCities.size === 0) return false
         const originCity = (o as any).origin_city?.toLowerCase().trim() || ''
         const destCity = (o as any).destination_city?.toLowerCase().trim() || ''
+        // A sightseeing car filed under the city next door (Giza for a Cairo day).
+        if (['day_tour', 'half_day'].includes(o.service_type ?? '') && !destCity && nearby(originCity, city)) return true
         // Day tours: match by origin_city (the city where the tour happens)
         if ((o as any).service_type === 'day_tour') {
           return !originCity || cityMatches(originCity)
@@ -270,41 +275,35 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
     }
 
     if (slotId === 'hotel_services') {
-      if (isCruiseDay) return []
+      // Where the stay changes, from the nights (lib/stay-changes): the day
+      // the party leaves a hotel and boards a ship offers both cities. Only a
+      // day in the middle of a cruise has nothing to check into or out of.
+      const change = stayChangeFor(allDays, day, rates)
+      if (isCruiseDay && !change.checkIn && !change.checkOut) return []
+      const places = [city, overnightCity, change.checkOutCity, change.checkInCity].filter((c): c is string => !!c)
+      const selectedIds = new Set(getSlotItems('hotel_services').map(i => i.rateId))
       // A room supplement belongs to one hotel: offered only on a night that
       // hotel is the one picked.
       const nightHotel = getSlotItems('accommodation')[0]?.rateId
       return allOptions.filter(o => {
+        if (selectedIds.has(o.id)) return true
         const hotelId = (o as { hotel_id?: string }).hotel_id
         if (hotelId) return hotelId === nightHotel
         const tierOk = (o as any).category === config.tier || (o as any).category === 'all'
         if (!tierOk) return false
-        const dest = o.city?.toLowerCase().trim()
-        if (!dest || !city) return tierOk
-        return dest === city || dest === overnightCity
+        if (!o.city || places.length === 0) return true
+        return places.some(p => samePlace(p, o.city))
       })
     }
 
     if (slotId === 'tipping') {
-      if (isCruiseDay) {
-        return allOptions.filter(o => /cruise/i.test(o.name || ''))
-      }
-      const hasGuide = getSlotItems('guide').length > 0 || config.withGuide
-      const hasAirport = getSlotItems('airport_services').length > 0 || isArrival
-      const hasRoute = getSlotItems('route').length > 0
-      const hasMeals = getSlotItems('meals').length > 0
-      return allOptions.filter(o => {
-        const name = o.name?.toLowerCase() || ''
-        if (/driver.*day|TIP-DRIVER-DAY/i.test(name)) return true
-        if (/driver.*half|TIP-DRIVER-HALF/i.test(name)) return hasRoute
-        if (/driver.*transfer|TIP-DRIVER-TRANSFER/i.test(name)) return hasRoute
-        if (/guide/i.test(name)) return hasGuide
-        if (/porter.*hotel|TIP-PORTER-HOTEL/i.test(name)) return true
-        if (/porter.*airport|TIP-PORTER-AIRPORT/i.test(name)) return hasAirport
-        if (/restaurant/i.test(name)) return hasMeals
-        if (/cruise|felucca|motor/i.test(name)) return false
-        return false
+      // By city, never by the wording of the tip's name: an airport driver tip
+      // matched none of the words and could not be picked (2026-12-15).
+      const carCities = getSlotItems('route').flatMap(i => {
+        const car = rates.route.find(o => o.id === i.rateId)
+        return car ? optionCities(car) : []
       })
+      return tipsHere(allOptions, [city, overnightCity, ...carCities])
     }
 
     if (slotId === 'flights') {
@@ -670,8 +669,8 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
             )}
           </div>
 
-          {/* PER-PERSON SERVICES */}
-          <div>
+          {/* PER-PERSON SERVICES — a line and a gap above: the same day, in two parts */}
+          <div data-day-part="per-person" className="mt-3 border-t-2 border-primary-600">
             <div className="px-4 py-1.5 bg-primary-50/70 border-b border-primary-100/50 flex items-center justify-between">
               <span className="text-xs font-bold text-primary-700 uppercase tracking-wider">Per-Person Services</span>
               <span className="text-xs text-primary-600 font-medium">

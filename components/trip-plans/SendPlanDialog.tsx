@@ -1,0 +1,135 @@
+'use client'
+
+// ============================================
+// Send a trip plan: the page, the PDF or both, by WhatsApp or email
+// ============================================
+// docs/plans/TRIP-PLAN-FIRST.md, stage B (decision 3): the sender picks, as
+// for quotes. "Copy link" only makes the page link. The message is written
+// by the app; an optional note goes above it.
+
+import { useState } from 'react'
+import { Copy, FileText, Globe, Loader2, Mail, MessageCircle, X } from 'lucide-react'
+import { showToast } from '@/app/contexts/ToastContext'
+
+type Channel = 'whatsapp' | 'email' | 'link'
+type Parts = 'page' | 'pdf' | 'both'
+
+const DEFAULT_PARTS: Record<Channel, Parts> = { whatsapp: 'page', email: 'both', link: 'page' }
+
+export default function SendPlanDialog({ planId, contact, onClose, onSent }: {
+  planId: string
+  contact: { email: string | null; phone: string | null } | null
+  onClose: () => void
+  onSent: () => void
+}) {
+  const [channel, setChannel] = useState<Channel>(contact?.phone || !contact?.email ? 'whatsapp' : 'email')
+  const [parts, setParts] = useState<Parts>(DEFAULT_PARTS[channel])
+  const [to, setTo] = useState(channel === 'email' ? contact?.email ?? '' : contact?.phone ?? '')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const pick = (c: Channel) => {
+    setChannel(c)
+    setParts(DEFAULT_PARTS[c])
+    setTo(c === 'email' ? contact?.email ?? '' : c === 'whatsapp' ? contact?.phone ?? '' : '')
+    setError(null)
+  }
+
+  const send = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/trip-plans/${planId}/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel, parts, to, note }),
+      })
+      const j = await res.json().catch(() => null)
+      if (!res.ok || !j?.success) throw new Error(j?.error || 'The plan was not sent')
+      if (channel === 'link' && j.pageUrl) {
+        await navigator.clipboard.writeText(j.pageUrl).then(
+          () => showToast('success', 'Link copied. Paste it to the customer.'),
+          () => showToast('success', `Link made: ${j.pageUrl}`),
+        )
+      } else {
+        showToast('success', channel === 'whatsapp' ? 'Plan sent on WhatsApp' : 'Plan sent by email')
+      }
+      if (j.warning) showToast('warning', j.warning)
+      onSent()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const tab = (c: Channel, label: string, Icon: typeof Mail) => (
+    <button type="button" onClick={() => pick(c)}
+      className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-sm rounded-md ${channel === c ? 'bg-white shadow-sm font-medium text-gray-900' : 'text-gray-600 hover:text-gray-900'}`}>
+      <Icon className="w-4 h-4" /> {label}
+    </button>
+  )
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/30 flex items-start justify-center p-4 pt-16" onClick={e => { if (e.target === e.currentTarget && !busy) onClose() }}>
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-lg" role="dialog" aria-modal="true" aria-label="Send the plan">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
+          <h2 className="font-semibold text-gray-900">Send the plan</h2>
+          <button onClick={onClose} disabled={busy} aria-label="Close" className="text-gray-400 hover:text-gray-700"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="p-5 space-y-4">
+          <div className="flex gap-1 p-1 bg-gray-100 rounded-lg">
+            {tab('whatsapp', 'WhatsApp', MessageCircle)}
+            {tab('email', 'Email', Mail)}
+            {tab('link', 'Copy link', Copy)}
+          </div>
+
+          {channel !== 'link' && (
+            <>
+              <div>
+                <span className="block text-xs font-medium text-gray-600 mb-1">What to send</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {([['page', 'Web page', Globe], ['pdf', 'PDF', FileText], ['both', 'Both', null]] as const).map(([k, label, Icon]) => (
+                    <label key={k} className={`flex items-center justify-center gap-1.5 px-2 py-2 text-sm border rounded-lg cursor-pointer ${parts === k ? 'border-primary-500 bg-primary-50 text-primary-800' : 'border-gray-200 text-gray-700'}`}>
+                      <input type="radio" name="parts" value={k} checked={parts === k} onChange={() => setParts(k)} className="sr-only" />
+                      {Icon && <Icon className="w-4 h-4" />}{label}
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  {parts === 'pdf' ? 'The PDF only: the customer answers you in the conversation.' : 'On the web page the customer can answer: This works for us, or I’d like changes.'}
+                </p>
+              </div>
+              <label className="block">
+                <span className="block text-xs font-medium text-gray-600 mb-1">{channel === 'email' ? 'Email address' : 'WhatsApp number'}</span>
+                <input value={to} onChange={e => setTo(e.target.value)} type={channel === 'email' ? 'email' : 'tel'}
+                  className="w-full h-9 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none" />
+              </label>
+              <label className="block">
+                <span className="block text-xs font-medium text-gray-600 mb-1">A note above the message (optional)</span>
+                <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} maxLength={2000}
+                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none" />
+              </label>
+            </>
+          )}
+          {channel === 'link' && (
+            <p className="text-sm text-gray-600">Makes the plan&apos;s web page and copies its link, for you to paste anywhere. Nothing is sent.</p>
+          )}
+          <p className="text-xs text-gray-500">
+            The customer sees the plan as it is now, with no price. A new sending closes the link sent before.{' '}
+            <a href={`/api/trip-plans/${planId}/pdf`} target="_blank" rel="noreferrer" className="text-primary-700 underline">See the PDF</a>
+          </p>
+          {error && <p className="text-sm text-red-600">{error}</p>}
+        </div>
+        <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-200 bg-gray-50 rounded-b-xl">
+          <button onClick={onClose} disabled={busy} className="px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white hover:bg-gray-50">Cancel</button>
+          <button onClick={send} disabled={busy || (channel !== 'link' && !to.trim())}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50">
+            {busy && <Loader2 className="w-4 h-4 animate-spin" />}{channel === 'link' ? 'Make and copy the link' : 'Send'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

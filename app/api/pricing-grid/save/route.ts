@@ -334,8 +334,13 @@ export async function POST(request: NextRequest) {
         .update(update)
         .eq('id', config.itineraryId)
         .select()
-        .single()
+        .maybeSingle()
       if (error) throw error
+      // Deleted while it was open in the grid. This said "Cannot coerce the
+      // result to a single JSON object", and the pricing could not be saved.
+      if (!data) {
+        return NextResponse.json({ success: false, tripGone: true, error: 'This itinerary was deleted. Reload the page to save your pricing as a new one.' }, { status: 404 })
+      }
       itinerary = data
       // The old days are replaced inside save_pricing_grid_days (below), in
       // the same transaction as the new ones — deleting them here first

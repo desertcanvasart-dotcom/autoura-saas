@@ -6091,6 +6091,47 @@ export interface Database {
           },
         ]
       }
+      google_drive_connections: {
+        Row: {
+          tenant_id: string
+          email: string
+          refresh_token: string
+          root_folder_id: string | null
+          needs_reconnect: boolean
+          connected_by: string | null
+          connected_at: string
+          updated_at: string
+        }
+        Insert: {
+          tenant_id: string
+          email: string
+          refresh_token: string
+          root_folder_id?: string | null
+          needs_reconnect?: boolean
+          connected_by?: string | null
+          connected_at?: string
+          updated_at?: string
+        }
+        Update: {
+          tenant_id?: string
+          email?: string
+          refresh_token?: string
+          root_folder_id?: string | null
+          needs_reconnect?: boolean
+          connected_by?: string | null
+          connected_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_drive_connections_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guide_rates: {
         Row: {
           id: string
@@ -9697,6 +9738,93 @@ export interface Database {
         }
         Relationships: []
       }
+      rate_requests: {
+        Row: {
+          id: string
+          tenant_id: string
+          task_id: string | null
+          itinerary_id: string | null
+          row_key: string
+          kind: string
+          rate_table: string | null
+          rate_id: string | null
+          is_alternative: boolean
+          supplier_id: string | null
+          supplier_name: string
+          recipient_email: string
+          reference: string
+          details: Json
+          subject: string
+          body: string
+          status: string
+          sent_at: string
+          reply_due_at: string
+          reminded_at: string | null
+          no_reply_notified_at: string | null
+          answered_at: string | null
+          replies: Json
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          task_id?: string | null
+          itinerary_id?: string | null
+          row_key: string
+          kind: string
+          rate_table?: string | null
+          rate_id?: string | null
+          is_alternative?: boolean
+          supplier_id?: string | null
+          supplier_name: string
+          recipient_email: string
+          reference: string
+          details?: Json
+          subject: string
+          body: string
+          status?: string
+          sent_at?: string
+          reply_due_at: string
+          reminded_at?: string | null
+          no_reply_notified_at?: string | null
+          answered_at?: string | null
+          replies?: Json
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          task_id?: string | null
+          itinerary_id?: string | null
+          row_key?: string
+          kind?: string
+          rate_table?: string | null
+          rate_id?: string | null
+          is_alternative?: boolean
+          supplier_id?: string | null
+          supplier_name?: string
+          recipient_email?: string
+          reference?: string
+          details?: Json
+          subject?: string
+          body?: string
+          status?: string
+          sent_at?: string
+          reply_due_at?: string
+          reminded_at?: string | null
+          no_reply_notified_at?: string | null
+          answered_at?: string | null
+          replies?: Json
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       restaurant_contacts: {
         Row: {
           id: string
@@ -12765,6 +12893,7 @@ export interface Database {
           updated_at: string | null
           rate_currency: string | null
           city: string | null
+          guide_language: string | null
         }
         Insert: {
           id?: string
@@ -12781,6 +12910,7 @@ export interface Database {
           updated_at?: string | null
           rate_currency?: string | null
           city?: string | null
+          guide_language?: string | null
         }
         Update: {
           id?: string
@@ -12797,6 +12927,7 @@ export interface Database {
           updated_at?: string | null
           rate_currency?: string | null
           city?: string | null
+          guide_language?: string | null
         }
         Relationships: [
           {
@@ -14328,6 +14459,206 @@ export interface Database {
           },
         ]
       }
+      trip_plan_sends: {
+        Row: {
+          id: string
+          tenant_id: string
+          plan_id: string
+          token: string
+          snapshot: Json
+          channel: string
+          parts: string
+          recipient: string | null
+          message: string | null
+          sent_by: string | null
+          created_at: string
+          expires_at: string
+          revoked_at: string | null
+          view_count: number
+          first_viewed_at: string | null
+          last_viewed_at: string | null
+          answer: string | null
+          answer_note: string | null
+          answer_option: number | null
+          answer_name: string | null
+          answered_at: string | null
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          plan_id: string
+          token: string
+          snapshot: Json
+          channel: string
+          parts: string
+          recipient?: string | null
+          message?: string | null
+          sent_by?: string | null
+          created_at?: string
+          expires_at: string
+          revoked_at?: string | null
+          view_count?: number
+          first_viewed_at?: string | null
+          last_viewed_at?: string | null
+          answer?: string | null
+          answer_note?: string | null
+          answer_option?: number | null
+          answer_name?: string | null
+          answered_at?: string | null
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          plan_id?: string
+          token?: string
+          snapshot?: Json
+          channel?: string
+          parts?: string
+          recipient?: string | null
+          message?: string | null
+          sent_by?: string | null
+          created_at?: string
+          expires_at?: string
+          revoked_at?: string | null
+          view_count?: number
+          first_viewed_at?: string | null
+          last_viewed_at?: string | null
+          answer?: string | null
+          answer_note?: string | null
+          answer_option?: number | null
+          answer_name?: string | null
+          answered_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_plan_sends_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "trip_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_plan_sends_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trip_plans: {
+        Row: {
+          id: string
+          tenant_id: string
+          kind: string
+          name: string
+          status: string
+          client_id: string | null
+          client_name: string | null
+          source: string | null
+          start_date: string | null
+          adults: number | null
+          child_ages: Json
+          hotel_level: string | null
+          days: Json
+          notes: string | null
+          option_label: string | null
+          options: Json
+          chosen_option: number | null
+          request_text: string | null
+          from_saved_id: string | null
+          times_used: number
+          priced_itinerary_id: string | null
+          priced_at: string | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          kind?: string
+          name?: string
+          status?: string
+          client_id?: string | null
+          client_name?: string | null
+          source?: string | null
+          start_date?: string | null
+          adults?: number | null
+          child_ages?: Json
+          hotel_level?: string | null
+          days?: Json
+          notes?: string | null
+          option_label?: string | null
+          options?: Json
+          chosen_option?: number | null
+          request_text?: string | null
+          from_saved_id?: string | null
+          times_used?: number
+          priced_itinerary_id?: string | null
+          priced_at?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          kind?: string
+          name?: string
+          status?: string
+          client_id?: string | null
+          client_name?: string | null
+          source?: string | null
+          start_date?: string | null
+          adults?: number | null
+          child_ages?: Json
+          hotel_level?: string | null
+          days?: Json
+          notes?: string | null
+          option_label?: string | null
+          options?: Json
+          chosen_option?: number | null
+          request_text?: string | null
+          from_saved_id?: string | null
+          times_used?: number
+          priced_itinerary_id?: string | null
+          priced_at?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_plans_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_plans_from_saved_id_fkey"
+            columns: ["from_saved_id"]
+            isOneToOne: false
+            referencedRelation: "trip_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_plans_priced_itinerary_id_fkey"
+            columns: ["priced_itinerary_id"]
+            isOneToOne: false
+            referencedRelation: "itineraries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_plans_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       unified_conversations: {
         Row: {
           id: string
@@ -15563,6 +15894,7 @@ export interface Database {
           quotes: Json
           enquiry: Json
           brief: Json
+          plan: Json
         }[]
       }
       lead_reply_times: {

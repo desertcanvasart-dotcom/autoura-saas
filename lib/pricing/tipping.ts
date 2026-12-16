@@ -52,6 +52,10 @@
 // per group — the day's own city if it has a row, else the all-cities row.
 // (Summing every row would tip the Cairo driver AND the Aswan driver daily.)
 //
+// GUIDE LANGUAGE (migration 530): a row for one guide language is charged only
+// on a day whose guide speaks it, in place of the group's any-guide row. A
+// day whose guide speaks another language keeps the any-guide row, if any.
+//
 // Pure and import-free.
 
 export const TIP_UNITS = ['per_day', 'per_service', 'per_night', 'per_cruise', 'per_person'] as const
@@ -68,6 +72,8 @@ export interface TippingRow {
   /** In the run's currency already (normalizeRateRows). */
   rate_eur?: number | string | null
   city?: string | null
+  /** Only for a guide of this language (migration 530); empty = any guide. */
+  guide_language?: string | null
 }
 
 /** What happens on a day that a tip can be for. The engine fills this in. */
@@ -81,6 +87,8 @@ export interface DayOccasions {
   airportServices: number
   hotelServices: number
   night: 'hotel' | 'cruise' | null
+  /** The languages the day's guides work in, written as the rows write them. */
+  guideLanguages?: readonly string[]
 }
 
 export interface TipLine {
@@ -106,6 +114,9 @@ export interface UnpricedTipRow {
 }
 
 const norm = (v?: string | null) => (v ?? '').trim().toLowerCase()
+/** The row is for a guide language, and the day's guide works in it. */
+const speaks = (d: DayOccasions, row: TippingRow) =>
+  !!norm(row.guide_language) && (d.guideLanguages ?? []).some(l => norm(l) === norm(row.guide_language))
 const isUnit = (u: string): u is TipUnit => (TIP_UNITS as readonly string[]).includes(u)
 const isPricedContext = (c: string): c is TipContext => c === '' || (PRICED_TIP_CONTEXTS as readonly string[]).includes(c)
 
@@ -181,9 +192,8 @@ export function tipLinesForTour(
   }
 
   // A role that has a half-day row is tipped THAT on a half day, not both.
-  const halfDayRoles = new Set(
-    [...groups.keys()].filter(k => k.split('|')[1] === 'half_day_tour').map(k => `${k.split('|')[0]}|${k.split('|')[2]}`)
-  )
+  const halfDayRow = (role: string, unit: string, d: DayOccasions) =>
+    (groups.get(`${role}|half_day_tour|${unit}`) ?? []).some(r => !norm(r.guide_language) || speaks(d, r))
 
   // The first night of each run of nights aboard is where a sailing is charged.
   const sailingStarts = new Set<number>()
@@ -195,10 +205,11 @@ export function tipLinesForTour(
       const [role, contextKey, unitKey] = key.split('|')
       const context = contextKey as TipContext
       const unit = unitKey as TipUnit
-      const row = (here !== '' ? group.find(r => norm(r.city) === here) : undefined) ?? group.find(r => !norm(r.city))
+      const inCity = (of: readonly TippingRow[]) => (here !== '' ? of.find(r => norm(r.city) === here) : undefined) ?? of.find(r => !norm(r.city))
+      const row = inCity(group.filter(r => speaks(d, r))) ?? inCity(group.filter(r => !norm(r.guide_language)))
       if (!row) continue
 
-      if ((context === 'day_tour' || context === '') && d.sightseeing === 'half' && halfDayRoles.has(`${role}|${unit}`)) continue
+      if ((context === 'day_tour' || context === '') && d.sightseeing === 'half' && halfDayRow(role, unit, d)) continue
 
       const { happens, services } = occasion(context, d)
       let quantity = 0

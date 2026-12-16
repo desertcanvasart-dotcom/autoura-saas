@@ -12,7 +12,7 @@ import { showToast } from '@/app/contexts/ToastContext'
 import { useVocabulary } from '@/hooks/useVocabulary'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { formatMoney } from '@/lib/currency-totals'
-import { closedReason, NOT_ENQUIRY, STAGE_LABEL, type BookingFacts, type BriefFacts, type EnquiryFacts, type ItineraryFacts, type QuoteFacts } from '@/lib/sales/stage'
+import { closedReason, NOT_ENQUIRY, STAGE_LABEL, type BookingFacts, type BriefFacts, type EnquiryFacts, type ItineraryFacts, type PlanFacts, type QuoteFacts } from '@/lib/sales/stage'
 import { readVariantChoices, variantName } from '@/lib/quotes/variant-choices'
 import { SOURCE_LABEL, type SalesCard } from '@/lib/sales/board'
 
@@ -29,8 +29,13 @@ interface Detail {
   quotes: QuoteFacts[]
   booking: BookingFacts | null
   itinerary: ItineraryFacts | null
+  plan: PlanFacts | null
   messages: Array<{ id: string; channel: string; direction: string; subject: string | null; content: string | null; message_at: string; status: string | null }>
   history: Array<{ id: string; event: string; detail: Record<string, unknown>; at: string; by: string | null }>
+}
+
+const PLAN_STATUS: Record<string, string> = {
+  draft: 'Not sent', sent: 'Sent, no answer yet', changes: 'Wants changes', agreed: 'Agreed', priced: 'Priced',
 }
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -207,6 +212,19 @@ export default function CasePanel({ id, currency, onClose, onChanged }: { id: st
               {(ask?.message || detail.brief?.summary) && (
                 <Section title="What they asked">
                   <p className="text-sm text-gray-800 whitespace-pre-wrap break-words">{ask?.message || detail.brief?.summary}</p>
+                </Section>
+              )}
+
+              {detail.plan && (
+                <Section title="Trip plan">
+                  <p className="text-sm flex items-baseline justify-between gap-3">
+                    <Link href={`/trip-plans/${detail.plan.id}`} className="text-primary-700 hover:underline">{detail.plan.name || 'Trip plan'}</Link>
+                    <span className="text-gray-500">
+                      {PLAN_STATUS[detail.plan.status] ?? detail.plan.status}
+                      {detail.plan.options > 1 ? ` · ${detail.plan.options} options` : ''}
+                      {detail.plan.sent_at ? ` · sent ${when(detail.plan.sent_at)}` : ''}
+                    </span>
+                  </p>
                 </Section>
               )}
 

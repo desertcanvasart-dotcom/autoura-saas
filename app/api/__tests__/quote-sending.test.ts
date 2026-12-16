@@ -82,6 +82,7 @@ import B2BQuoteEmail from '@/components/emails/B2BQuoteEmail'
 import { POST as sendEmail } from '@/app/api/quotes/[type]/[id]/send/route'
 import { POST as sendWhatsApp } from '@/app/api/quotes/[type]/[id]/send-whatsapp/route'
 import { POST as sendItineraryQuote } from '@/app/api/whatsapp/send-quote/route'
+import { POST as emailItinerary } from '@/app/api/send-email/route'
 import { POST as messagePreview } from '@/app/api/quotes/[type]/[id]/message-preview/route'
 import { partnerInTenant } from '@/lib/quotes/partner-in-tenant'
 
@@ -140,6 +141,24 @@ describe('POST /api/quotes/[type]/[id]/send', () => {
     expect(mail.replyTo).toBe('hi@atlas.example')
     expect(mail.subject).toBe('Your Travel Quote - Q-1')
     expect(mail.html).not.toMatch(PLATFORM)
+  })
+
+  it('a partner gets a "Partner rate sheet", with the PDF, by email and WhatsApp', async () => {
+    h.quote = {
+      id: 'q1', quote_number: 'B-1', tier: 'standard', currency: 'EUR', status: 'draft', tour_leader_included: false,
+      pricing_table: { 2: { pp: 1500, total: 3000 } }, services_snapshot: [{ name: 'Hotel', total_cost: 900, client_price: 1000 }],
+      b2b_partners: { company_name: 'Blue Harbour', contact_name: 'Robin', email: 'robin@example.com', phone: '+212600000001' },
+      itineraries: { trip_name: 'Atlas', start_date: null, total_days: 6 },
+    }
+    const res = await sendEmail(post(), ctx('b2b'))
+    expect(res.status, JSON.stringify(await res.json())).toBe(200)
+    expect(h.emails[0].subject).toBe('Partner rate sheet - B-1 - Atlas')
+    expect(h.emails[0].attachments[0].filename).toBe('B-1.pdf')
+    expect(h.emails[0].html).toContain('attached as a PDF')
+    expect((await sendWhatsApp(post(), ctx('b2b'))).status).toBe(200)
+    expect(h.whatsapp[0].body).toContain('Atlas Trails - Partner rate sheet')
+    expect(h.whatsapp[0].body).not.toContain('B2B')
+    expect(h.whatsapp[0].mediaUrl).toBeTruthy()
   })
 
   it('refuses a quote with unpriced services unless the operator confirms', async () => {
@@ -291,6 +310,49 @@ describe('POST /api/whatsapp/send-quote (itinerary)', () => {
     h.services = [{ total_cost: 2000, client_price: 2400 }]
     await sendItineraryQuote(post({ itineraryId: 'it-1' }))
     expect(h.updates.some(u => u.table === 'itineraries')).toBe(false)
+  })
+})
+
+describe('POST /api/send-email (itinerary)', () => {
+  const tripPdf = Buffer.from('%PDF-trip').toString('base64')
+  const body = { itineraryId: 'it-1', clientName: 'Robin', clientEmail: 'robin@example.com', pdfBase64: tripPdf }
+  beforeEach(() => {
+    h.itinerary = { id: 'it-1', itinerary_code: 'IT-1', status: 'draft', client_name: 'Robin', trip_name: 'Atlas', currency: 'EUR', total_cost: 0, margin_percent: 25, sale: null }
+    h.services = [{ total_cost: 2500, client_price: 3000 }]
+    h.quote = b2cQuote({ clients: null })
+  })
+
+  it('carries the quote page link and the trip PDF, and copies the agency', async () => {
+    const res = await emailItinerary(post(body))
+    expect(res.status).toBe(200)
+    expect((await res.json()).message).toContain('page link')
+    expect(h.emails).toHaveLength(1)
+    expect(h.emails[0]).toMatchObject({ to: 'robin@example.com', bcc: 'hi@atlas.example', replyTo: 'hi@atlas.example' })
+    expect(h.emails[0].html).toMatch(/href="https?:\/\/[^"]+\/q\/tok"/)
+    expect(h.emails[0].html).toContain('Robin')
+    expect(h.emails[0].attachments).toHaveLength(1)
+    expect(h.emails[0].attachments[0].filename).toBe('IT-1_Robin.pdf')
+    expect(String(h.emails[0].attachments[0].content)).toBe('%PDF-trip')
+    // The link Share copied a minute ago keeps working.
+    expect(h.links).toEqual([expect.objectContaining({ quoteId: 'q1', fresh: false })])
+  })
+
+  it('a trip PDF at another price, or beside a message in another language, gives way to the quote’s own', async () => {
+    h.services = [{ total_cost: 2000, client_price: 2400 }]
+    expect((await emailItinerary(post(body))).status).toBe(200)
+    expect(h.emails[0].html).toContain('3,000.00')
+    expect(h.emails[0].attachments[0].filename).toBe('Q-1.pdf')
+    h.services = [{ total_cost: 2500, client_price: 3000 }]
+    h.quote = b2cQuote({ clients: null, customer_language: 'es' })
+    await emailItinerary(post(body))
+    expect(h.emails[1].attachments[0].filename).toBe('Q-1.pdf')
+  })
+
+  it('a quote that cannot go out is refused, and nothing is sent', async () => {
+    h.quote = b2cQuote({ clients: null, selling_price: 0 })
+    const res = await emailItinerary(post(body))
+    expect(res.status).toBe(422)
+    expect(h.emails).toHaveLength(0)
   })
 })
 

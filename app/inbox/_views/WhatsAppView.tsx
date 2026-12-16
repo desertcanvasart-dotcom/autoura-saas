@@ -20,6 +20,7 @@ import { messageWords } from '@/lib/whatsapp/transcript'
 import { requestBadgeRefresh } from '@/lib/use-inbox-unread'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { stashConversation, toUrlBase64 } from '@/lib/grid-handoff'
+import { ParseChoice, type ParseMode } from '@/components/inbox/ParseChoice'
 import { useRole } from '@/hooks/useRole'
 import { useBlockedNumbers } from '@/components/whatsapp/useBlockedNumbers'
 import { findBlocked } from '@/lib/whatsapp-blocked'
@@ -974,7 +975,7 @@ export default function WhatsAppInboxPage() {
 
   // Parse conversation
   const [readingPhotos, setReadingPhotos] = useState(false)
-  const parseConversation = async () => {
+  const parseConversation = async (mode: ParseMode = 'price') => {
     if (!selectedConversation || messages.length === 0 || readingPhotos) return
     // The customer's photos are read first (lib/whatsapp/read-photo.ts): a
     // plan sent as screenshots used to reach the parse as "[Photo]".
@@ -1010,7 +1011,8 @@ export default function WhatsAppInboxPage() {
     const clientName = selectedConversation.clients?.full_name || selectedConversation.client_name
     if (clientName) params.set('clientName', clientName)
     if (selectedConversation.clients?.email) params.set('email', selectedConversation.clients.email)
-    router.push(`/pricing-grid?${params.toString()}`)
+    // Plan first: the days without a price (docs/plans/TRIP-PLAN-FIRST.md).
+    router.push(`${mode === 'plan' ? '/trip-plans/new' : '/pricing-grid'}?${params.toString()}`)
   }
 
   // Select conversation
@@ -1219,9 +1221,9 @@ export default function WhatsAppInboxPage() {
                     </button>
                   )}
                   <button onClick={(e) => { e.stopPropagation(); setConversationToDelete(selectedConversation) }} className="p-2 text-red-500 hover:bg-red-50 rounded-lg" title="Delete"><Trash2 className="w-4 h-4" /></button>
-                  <button onClick={() => { void parseConversation() }} disabled={messages.length === 0 || readingPhotos} className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50">
+                  <ParseChoice onChoose={mode => { void parseConversation(mode) }} disabled={messages.length === 0 || readingPhotos} className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50">
                     {readingPhotos ? <><Loader2 className="w-4 h-4 animate-spin" />Reading photos…</> : <><Sparkles className="w-4 h-4" />Parse</>}
-                  </button>
+                  </ParseChoice>
                   {selectedConversation.client_id ? (
                     <Link href={`/clients/${selectedConversation.client_id}`} className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium border border-gray-200 rounded-lg hover:bg-gray-50"><User className="w-4 h-4" />Client</Link>
                   ) : (

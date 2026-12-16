@@ -25,7 +25,7 @@ vi.mock('@/lib/email-suppression', () => ({ suppressedAmong: async () => new Set
 vi.mock('@/lib/sender-tenant', () => ({ loadSenderTenant: async () => ({ company_name: 'Co' }) }))
 vi.mock('@/lib/trip-page/one-link', () => ({ quoteBooking: async () => null, quoteLinkOpens: async () => true, openTripLinkToken: async (_db: unknown, _t: string, id: string) => `token-${id}` }))
 vi.mock('@/lib/customer-page/host-check', () => ({ customerLinkBaseFor: async (_db: unknown, _t: string, base: string) => base }))
-vi.mock('@/lib/customer-page/load-look', () => ({ loadCustomerLook: async () => ({ palette: { primary: '#123456' } }) }))
+vi.mock('@/lib/customer-page/load-look', () => ({ loadCustomerLook: async () => (await import('@/lib/customer-page/look')).resolveCustomerLook({ tenant: null }) }))
 vi.mock('@/lib/notifications', () => ({ notifyTeam: async () => undefined }))
 vi.mock('@/lib/quotes/quote-link', async original => ({
   ...(await original<object>()),

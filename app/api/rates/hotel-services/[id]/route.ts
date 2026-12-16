@@ -41,7 +41,7 @@ export async function PUT(
 
     const { data, error } = await supabase
       .from('hotel_staff_rates')
-      .update({ ...body, ...basis.fields })
+      .update({ ...body, ...('supplier_id' in body ? { supplier_id: body.supplier_id || null } : {}), ...basis.fields })
       .eq('id', id)
       .eq('tenant_id', authResult.tenant_id)
       .select()

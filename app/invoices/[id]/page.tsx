@@ -30,7 +30,8 @@ import {
   Receipt,
   ArrowRight,
   Link as LinkIcon,
-  MessageCircle
+  MessageCircle,
+  Tag
 } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
@@ -39,6 +40,7 @@ import { getCurrencySymbol } from '@/lib/currency'
 import { tripCostBreakdown } from '@/lib/invoices/trip-cost-breakdown'
 import { BackLink, TripBreadcrumb } from '@/components/nav/TripNav'
 import { useRole } from '@/hooks/useRole'
+import { canDiscount, previewDiscount, type DiscountUnit } from '@/lib/invoices/discount'
 
 interface Invoice {
   id: string
@@ -153,8 +155,14 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   const router = useRouter()
   const dialog = useConfirmDialog()
   // Deleting an invoice is for managers and admins (the API's 'manage' gate).
-  const { isAdmin, isManager } = useRole()
+  const { isAdmin, isManager, isViewer } = useRole()
   const canDelete = isAdmin || isManager
+  // A discount on the invoice as it stands (lib/invoices/discount): typed as
+  // an amount or a percentage of the subtotal, saved as an amount.
+  const [discountOpen, setDiscountOpen] = useState(false)
+  const [discountValue, setDiscountValue] = useState('')
+  const [discountUnit, setDiscountUnit] = useState<DiscountUnit>('amount')
+  const [savingDiscount, setSavingDiscount] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [linkedInvoice, setLinkedInvoice] = useState<Invoice | null>(null)
@@ -344,6 +352,43 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
       if (!(await handleMarkAsSent())) return
     }
     setShowPaymentModal(true)
+  }
+
+  const openDiscount = () => {
+    setDiscountUnit('amount')
+    setDiscountValue(invoice && Number(invoice.discount_amount) > 0 ? String(invoice.discount_amount) : '')
+    setDiscountOpen(true)
+  }
+
+  const saveDiscount = async () => {
+    if (!invoice) return
+    const preview = previewDiscount(parseFloat(discountValue) || 0, discountUnit, invoice)
+    if (preview.problem) {
+      showToast('error', preview.problem)
+      return
+    }
+    setSavingDiscount(true)
+    try {
+      const response = await fetch(`/api/invoices/${resolvedParams.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ discount_amount: preview.discount }),
+      })
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}))
+        showToast('error', err.error || 'Could not save the discount')
+        return
+      }
+      await fetchInvoice()
+      setDiscountOpen(false)
+      showToast('success', preview.discount > 0
+        ? `Discount saved. New total ${formatMoney(preview.total, invoice.currency)}`
+        : 'Discount removed')
+    } catch {
+      showToast('error', 'Could not save the discount')
+    } finally {
+      setSavingDiscount(false)
+    }
   }
 
   const handleMarkAsSent = async (): Promise<boolean> => {
@@ -851,14 +896,78 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                       </td>
                     </tr>
                   )}
-                  {Number(invoice.discount_amount) > 0 && (
+                  {Number(invoice.discount_amount) > 0 && !discountOpen && (
                     <tr>
-                      <td colSpan={3} className="px-5 py-3 text-sm text-gray-500 text-right">Discount</td>
+                      <td colSpan={3} className="px-5 py-3 text-sm text-gray-500 text-right">
+                        Discount
+                        {!isViewer && canDiscount(invoice) && (
+                          <button type="button" onClick={openDiscount} className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium text-primary-700 bg-white border border-primary-300 rounded-md hover:bg-primary-50">Change</button>
+                        )}
+                      </td>
                       <td className="px-5 py-3 text-sm text-green-600 text-right">
                         -{formatMoney(invoice.discount_amount, invoice.currency)}
                       </td>
                     </tr>
                   )}
+                  {Number(invoice.discount_amount) <= 0 && !discountOpen && !isViewer && canDiscount(invoice) && (
+                    <tr>
+                      <td colSpan={4} className="px-5 py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={openDiscount}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-700 bg-white border border-primary-300 rounded-lg shadow-sm hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        >
+                          <Tag className="w-4 h-4" />
+                          Add discount
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                  {discountOpen && (() => {
+                    const preview = previewDiscount(parseFloat(discountValue) || 0, discountUnit, invoice)
+                    return (
+                      <tr>
+                        <td colSpan={4} className="px-5 py-3">
+                          <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
+                            <label htmlFor="invoice-discount" className="text-gray-600">Discount</label>
+                            <input
+                              id="invoice-discount"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              autoFocus
+                              value={discountValue}
+                              onChange={e => setDiscountValue(e.target.value)}
+                              onKeyDown={e => { if (e.key === 'Enter') void saveDiscount(); if (e.key === 'Escape') setDiscountOpen(false) }}
+                              className="w-28 px-3 py-1.5 text-right border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                            />
+                            <select
+                              aria-label="Discount as"
+                              value={discountUnit}
+                              onChange={e => setDiscountUnit(e.target.value as DiscountUnit)}
+                              className="px-2 py-1.5 border border-gray-300 rounded-lg bg-white"
+                            >
+                              <option value="amount">{getCurrencySymbol(invoice.currency) || invoice.currency}</option>
+                              <option value="percent">% of subtotal</option>
+                            </select>
+                            <span className="text-gray-500">
+                              = −{formatMoney(preview.discount, invoice.currency)} · new total <strong className="text-gray-900">{formatMoney(preview.total, invoice.currency)}</strong>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void saveDiscount()}
+                              disabled={savingDiscount || !!preview.problem}
+                              className="px-3 py-1.5 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
+                            >
+                              {savingDiscount ? 'Saving…' : 'Save'}
+                            </button>
+                            <button type="button" onClick={() => setDiscountOpen(false)} className="px-3 py-1.5 text-gray-600 hover:text-gray-900">Cancel</button>
+                          </div>
+                          {preview.problem && <p className="mt-1 text-right text-xs text-red-600">{preview.problem}</p>}
+                        </td>
+                      </tr>
+                    )
+                  })()}
                   <tr className="border-t-2 border-gray-200">
                     <td colSpan={3} className="px-5 py-4 text-sm font-semibold text-gray-900 text-right">
                       {invoice.invoice_type === 'deposit' ? 'Deposit Amount' : 

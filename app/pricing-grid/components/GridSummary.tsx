@@ -1,6 +1,6 @@
 'use client'
 
-import { Save, ExternalLink, Loader2, AlertTriangle, FileSpreadsheet } from 'lucide-react'
+import { Save, ExternalLink, Loader2, AlertTriangle, FileSpreadsheet, HardDrive } from 'lucide-react'
 import { useState } from 'react'
 import type { GridTotals, GridConfig } from '../types'
 import { convertAmount, shownMarkup } from '../lib/calculator'
@@ -19,6 +19,10 @@ interface GridSummaryProps {
   onSave?: () => void
   /** Download the trip's net costs as Excel; unset = not offered (viewers). */
   onDownloadCosts?: () => Promise<void>
+  /** Save the same sheet to the company's Google Drive; unset = not connected, or not offered. */
+  onSaveToDrive?: () => Promise<void>
+  /** The sheet last saved to Google Drive on this visit. */
+  driveSheetUrl?: string | null
   isSaving?: boolean
   savedItineraryId?: string | null
   savedItineraryCode?: string | null
@@ -29,7 +33,7 @@ interface GridSummaryProps {
   savedSellingTotal?: number | null
 }
 
-export default function GridSummary({ totals, config, dayCount, unpricedGuideBedDays = [], childNotes = [], onSave, onDownloadCosts, isSaving, savedItineraryId, savedItineraryCode, savedQuoteId, savedQuoteNumber, saveMessage, savedSellingTotal = null }: GridSummaryProps) {
+export default function GridSummary({ totals, config, dayCount, unpricedGuideBedDays = [], childNotes = [], onSave, onDownloadCosts, onSaveToDrive, driveSheetUrl = null, isSaving, savedItineraryId, savedItineraryCode, savedQuoteId, savedQuoteNumber, saveMessage, savedSellingTotal = null }: GridSummaryProps) {
   const { currency } = config
   // With child prices: the adult's, each child's, the total.
   const priceRows = gridPriceRows(totals, config)
@@ -39,6 +43,7 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
 
   const isB2B = config.clientType === 'b2b'
   const [downloading, setDownloading] = useState(false)
+  const [savingToDrive, setSavingToDrive] = useState(false)
 
   // Determine the primary view link based on B2B/B2C
   const viewLink = isB2B && savedQuoteId
@@ -140,6 +145,29 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
                 {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileSpreadsheet className="w-3.5 h-3.5" />}
                 Download costs (Excel)
               </button>
+            )}
+            {onSaveToDrive && (
+              <button
+                type="button"
+                onClick={async () => { setSavingToDrive(true); try { await onSaveToDrive() } finally { setSavingToDrive(false) } }}
+                disabled={savingToDrive}
+                className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-700 border border-gray-200 hover:bg-gray-50 rounded-lg disabled:opacity-50 transition-colors"
+                title="The same cost sheet, saved as a Google Sheet in your company's Google Drive"
+              >
+                {savingToDrive ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <HardDrive className="w-3.5 h-3.5" />}
+                {savingToDrive ? 'Saving to Google Drive' : 'Save to Google Drive'}
+              </button>
+            )}
+            {driveSheetUrl && !savingToDrive && (
+              <a
+                href={driveSheetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+              >
+                Open Google Sheet
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             )}
             <button
               onClick={onSave}

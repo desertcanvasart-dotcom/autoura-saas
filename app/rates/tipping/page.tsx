@@ -15,6 +15,7 @@ import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol
 import { averageRateInOneCurrency } from '@/lib/currency-totals'
 import { useDestinationCities } from '@/hooks/useDestinationCities'
 import { whyTipRowIsNotPriced, howTipIsCounted } from '@/lib/pricing/tipping'
+import { isGuideTip } from '@/app/pricing-grid/lib/guide-rule'
 import { uniqueServiceCode, codePart } from '@/lib/rates/unique-code'
 
 // ============================================
@@ -35,6 +36,8 @@ interface TippingRate {
   role_type: string
   /** Where this tip applies; blank = anywhere. */
   city?: string | null
+  /** Only for guides of this language; blank = any guide. */
+  guide_language?: string | null
   context: string | null
   rate_unit: string
   rate_eur: number
@@ -181,6 +184,7 @@ export default function TippingPage() {
   const [selectedRole, setSelectedRole] = useState('all')
   // The agency's words for roles and contexts (Settings → Your vocabulary), for the delete prompt.
   const { labelFor: roleLabel } = useVocabulary('tipping_role')
+  const { labelFor: languageLabel } = useVocabulary('guide_language')
   const { labelFor: contextLabel } = useVocabulary('tipping_context')
   const [showInactive, setShowInactive] = useState(false)
   const [showModal, setShowModal] = useState(false)
@@ -204,6 +208,7 @@ export default function TippingPage() {
     service_code: '',
     role_type: 'guide',
     city: '',
+    guide_language: '',
     context: 'day_tour',
     rate_unit: 'per_day',
     rate_eur: 0,
@@ -253,7 +258,7 @@ export default function TippingPage() {
     // The city is part of the rate (a Cairo and a Luxor guide tip are two
     // rates); the code steps past any already taken (lib/rates/unique-code).
     const city = codePart((formData as { city?: string | null }).city)
-    const base = `TIP-${formData.role_type.toUpperCase()}-${formData.context?.toUpperCase() || 'GEN'}${city ? `-${city}` : ''}`
+    const base = `TIP-${formData.role_type.toUpperCase()}-${formData.context?.toUpperCase() || 'GEN'}${city ? `-${city}` : ''}${formData.guide_language ? `-${codePart(formData.guide_language)}` : ''}`
     return uniqueServiceCode(base, rates.filter(r => r.id !== editingRate?.id).map(r => r.service_code))
   }
 
@@ -263,7 +268,8 @@ export default function TippingPage() {
     setFormData({ 
       service_code: '', 
       role_type: 'guide',
-    city: '', 
+      city: '', 
+      guide_language: '', 
       context: 'day_tour', 
       rate_unit: 'per_day', 
       rate_eur: 0, 
@@ -281,6 +287,7 @@ export default function TippingPage() {
       service_code: rate.service_code,
       role_type: rate.role_type,
       city: rate.city || '',
+      guide_language: rate.guide_language || '',
       context: rate.context || '',
       rate_unit: rate.rate_unit,
       rate_eur: rate.rate_eur,
@@ -294,7 +301,7 @@ export default function TippingPage() {
   const { submitting, guard } = useSubmitGuard()
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    guard(async () => {  const submitData = { ...formData, service_code: formData.service_code || generateCode(), ...rateCurrencyPatch(rateCurrency, (editingRate as { rate_currency?: string | null } | null)?.rate_currency) }
+    guard(async () => {  const submitData = { ...formData, guide_language: (isGuideTip({ rateId: '', tipRole: formData.role_type }) && formData.guide_language) || null, service_code: formData.service_code || generateCode(), ...rateCurrencyPatch(rateCurrency, (editingRate as { rate_currency?: string | null } | null)?.rate_currency) }
 
       try {
         const url = editingRate ? `/api/rates/tipping/${editingRate.id}` : '/api/rates/tipping'
@@ -350,6 +357,7 @@ export default function TippingPage() {
       service_code: '',
       role_type: rate.role_type,
       city: rate.city || '',
+      guide_language: rate.guide_language || '',
       context: rate.context || '',
       rate_unit: rate.rate_unit,
       rate_eur: rate.rate_eur,
@@ -589,6 +597,9 @@ export default function TippingPage() {
                       }`}>
                         <VocabLabel kind="tipping_role" value={rate.role_type} />
                       </span>
+                      {rate.guide_language && (
+                        <div className="mt-1 text-xs text-gray-600"><VocabLabel kind="guide_language" value={rate.guide_language} /> guides only</div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-center text-xs text-gray-600">
                       {rate.context ? <VocabLabel kind="tipping_context" value={rate.context} /> : '-'}
@@ -720,11 +731,18 @@ export default function TippingPage() {
                   ))}
                 </select>
               </div>
+              {isGuideTip({ rateId: '', tipRole: formData.role_type }) && (
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Only for guides who speak</label>
+                  <VocabSelect kind="guide_language" value={formData.guide_language} onChange={v => setFormData(prev => ({ ...prev, guide_language: v }))} placeholder={"Any language"} name="guide_language"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600" />
+                </div>
+              )}
               {/* How THIS combination is counted — the same rule pricing uses
                   (lib/pricing/tipping.ts), so the form cannot promise what
                   the engine does not do. */}
               <p className={`text-xs rounded-lg px-3 py-2 ${whyTipRowIsNotPriced({ ...formData, rate_eur: Number(formData.rate_eur) || 1 }) ? 'bg-amber-50 text-amber-800' : 'bg-green-50 text-green-800'}`}>
-                {whyTipRowIsNotPriced({ ...formData, rate_eur: Number(formData.rate_eur) || 1 }) ?? howTipIsCounted(formData)}
+                {whyTipRowIsNotPriced({ ...formData, rate_eur: Number(formData.rate_eur) || 1 }) ?? `${howTipIsCounted(formData)}${isGuideTip({ rateId: '', tipRole: formData.role_type }) && formData.guide_language ? ` Only when the guide works in ${languageLabel(formData.guide_language)}.` : ''}`}
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <div>

@@ -164,6 +164,18 @@ describe('Update Itinerary from the Pricing Grid', () => {
     expect(created).toMatchObject({ itinerary_id: 'it1', status: 'draft', selling_price: 60 })
   })
 
+  it('a deleted itinerary is said plainly, nothing is written, and it saves as new', async () => {
+    const before = tables.b2c_quotes.length
+    const body = await save({ itineraryId: 'gone' })
+    expect(body).toMatchObject({ status: 404, success: false, tripGone: true })
+    expect(body.error).toMatch(/was deleted/)
+    expect(tables.itineraries).toHaveLength(1)
+    expect(tables.b2c_quotes).toHaveLength(before)
+    const again = await save({ itineraryId: null })
+    expect(again.success).toBe(true)
+    expect(tables.itineraries).toHaveLength(2)
+  })
+
   it('a first save creates the itinerary and its quote', async () => {
     const body = await save({})
     expect(body.quoteAction).toBe('created')

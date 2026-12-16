@@ -15,13 +15,6 @@ export interface QuoteEmailCompany {
   website?: string | null
 }
 
-/** "📧 a@b.c | 📱 +1 …", or '' when the tenant has neither. */
-export function contactLine(c: QuoteEmailCompany | undefined): string {
-  return [c?.email ? `📧 ${c.email}` : '', c?.phone ? `📱 ${c.phone}` : '', c?.website ? `🌐 ${c.website}` : '']
-    .filter(Boolean)
-    .join(' | ')
-}
-
 /** A date for the email, or null when there is none (never 1 January 1970 or "Invalid Date"). */
 export function emailDate(value: string | null | undefined, opts: Intl.DateTimeFormatOptions, locale = 'en-US'): string | null {
   if (!value) return null

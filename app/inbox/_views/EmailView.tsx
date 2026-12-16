@@ -66,6 +66,7 @@ import { customerOf, customerOfThread } from '@/lib/email/customer-sender'
 import { isOwnAddress, type OwnAddresses } from '@/lib/email/own-address'
 import { emailHtmlToText } from '@/lib/email/polish-email'
 import { stashConversation, toUrlBase64 } from '@/lib/grid-handoff'
+import { ParseChoice, type ParseMode } from '@/components/inbox/ParseChoice'
 
 type FilterType = 'business' | 'all' | 'unread' | 'starred'
 // A built-in folder, Scheduled (emails waiting to be sent), or one of the
@@ -479,7 +480,7 @@ export default function InboxPage() {
     return customerOf(email, a => isOwnAddress(office, a))
   }, [knownOwn, own])
 
-  const handleParseEmail = async () => {
+  const handleParseEmail = async (mode: ParseMode = 'price') => {
     if (!selectedEmail) return
 
     // The customer — not the website's concierge address that relayed the
@@ -513,7 +514,8 @@ ${bodyText}`
     if (matchedClient) params.set('clientId', matchedClient.id)
     if (senderEmail) params.set('email', senderEmail)
 
-    window.location.href = `/pricing-grid?${params.toString()}`
+    // Plan first: the days without a price (docs/plans/TRIP-PLAN-FIRST.md).
+    window.location.href = `${mode === 'plan' ? '/trip-plans/new' : '/pricing-grid'}?${params.toString()}`
   }
   useEffect(() => {
     setAllMatching(null)
@@ -1596,13 +1598,13 @@ ${bodyText}`
                   </button>
 
                   {/* Parse Email Button */}
-                  <button
-                    onClick={handleParseEmail}
+                  <ParseChoice
+                    onChoose={mode => { void handleParseEmail(mode) }}
                     className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                    title="Parse and price in the Pricing Grid"
+                    title="Parse: plan the trip first, or price it now"
                   >
                     <Sparkles className="w-4 h-4 text-primary-500" />
-                  </button>
+                  </ParseChoice>
                   <button
                     onClick={() => handleEmailAction('spam', thread.length ? thread.filter(m => !isFromMe(m)).map(m => m.id) : [selectedEmail.id])}
                     disabled={actionLoading}
@@ -1723,13 +1725,13 @@ ${bodyText}`
           <span className="text-xs text-gray-500">
             {new Date(selectedEmail.date).toLocaleString()}
           </span>
-          <button
-            onClick={handleParseEmail}
+          <ParseChoice
+            onChoose={mode => { void handleParseEmail(mode) }}
             className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-            title="Parse and price in the Pricing Grid"
+            title="Parse: plan the trip first, or price it now"
           >
             <Sparkles className="w-5 h-5 text-primary-500" />
-          </button>
+          </ParseChoice>
           <button
             onClick={() => setShowExpandedEmail(false)}
             className="p-2 hover:bg-gray-100 rounded-lg transition-colors"

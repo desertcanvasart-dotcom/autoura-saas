@@ -14,7 +14,8 @@ export function furthestStep(c: CaseFacts, today: string): Step {
   // A cancelled booking was still a booking; whether its deposit came in is not known here.
   if (c.booking) return ['pending_deposit', 'cancelled'].includes(c.booking.status) ? 'booked' : 'deposit'
   const stage = stageOf({ ...c, closed_as: null }, today)
-  return stage === 'quoted' ? 'quoted' : stage === 'in_conversation' ? 'answered' : 'asked'
+  // A plan sent (no price yet) is an answer, not a quote.
+  return stage === 'quoted' ? 'quoted' : stage === 'in_conversation' || stage === 'plan_sent' ? 'answered' : 'asked'
 }
 
 export interface SalesReport {
@@ -43,7 +44,7 @@ export function summariseSales(cases: readonly CaseFacts[], from: Date, today: s
   }
   return {
     steps: STEPS.map((step, i) => ({ step, count: reached.filter(r => r >= i).length })),
-    stillOpen: real.filter(c => ['new', 'in_conversation', 'quoted'].includes(stageOf(c, today))).length,
+    stillOpen: real.filter(c => ['new', 'in_conversation', 'plan_sent', 'quoted'].includes(stageOf(c, today))).length,
     notEnquiries: asked.length - real.length,
     lost: {
       total: lost.length,

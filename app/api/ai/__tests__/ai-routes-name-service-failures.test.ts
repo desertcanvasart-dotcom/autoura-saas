@@ -143,23 +143,24 @@ describe('POST /api/copilot/knowledge/bulk-import (ai_extract)', async () => {
 // parse-file takes `files[]` and answers `data.raw_itinerary`. Ours reads one
 // `file` and answers `text`, so every upload got "No file provided".
 describe('pricing-grid upload panel speaks parse-file’s contract', () => {
+  // The panel reads files through the shared helper, as New plan does.
   const panel = fs.readFileSync(
     path.resolve(__dirname, '../../../pricing-grid/components/InputPanel.tsx'),
     'utf8',
   )
+  const helper = fs.readFileSync(path.resolve(__dirname, '../../../../lib/ai/file-text.ts'), 'utf8')
   const route = fs.readFileSync(path.resolve(__dirname, '../parse-file/route.ts'), 'utf8')
 
   it('sends the fields the route destructures', () => {
     expect(route).toMatch(/const \{ file, filename, mimeType \} = body/)
-    expect(panel).toMatch(/file: uploadedFile\.data/)
-    expect(panel).toMatch(/filename: uploadedFile\.name/)
-    expect(panel).toMatch(/mimeType: uploadedFile\.type/)
-    expect(panel).not.toMatch(/files: \[/)
+    expect(panel).toContain('await readFileText(uploadedFile)')
+    expect(helper).toMatch(/file: file\.data, filename: file\.name, mimeType: file\.type/)
+    expect(helper).not.toMatch(/files: \[/)
   })
 
   it('reads the field the route returns', () => {
     expect(route).toMatch(/text: extractedText\.trim\(\)/)
-    expect(panel).toMatch(/extractData\.text/)
-    expect(panel).not.toMatch(/extractData\.data\?\.raw_itinerary/)
+    expect(helper).toMatch(/j\.text/)
+    expect(helper).not.toMatch(/raw_itinerary/)
   })
 })

@@ -1,14 +1,39 @@
 import { sealToken } from '@/lib/token-crypto'
 import { tenantForUser, type MembershipRow } from '@/lib/email/scheduled-sync'
 import { NextRequest, NextResponse } from 'next/server'
-import { createAdminClient, createAuthenticatedClient } from '@/lib/supabase-server'
+import { createAdminClient, createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { getTokensFromCode, getUserEmail, GMAIL_SCOPES } from '@/lib/gmail'
 import { missingGoogleScopes } from '@/lib/google-scopes'
 import { verifyState } from '@/lib/oauth-state'
 import { appRedirectBase } from '@/lib/oauth-config'
+import { roleAllows } from '@/lib/api-role-gate'
+import { finishConnect, readDriveState } from '@/lib/google-drive/connection'
 
 function getSupabase() {
   return createAdminClient()
+}
+
+// The company's Google Drive comes back through this same address, told apart
+// by its signed state (lib/google-drive/connection). The person must still be
+// the one who started it, an admin, and working in the same company.
+async function finishDrive(
+  drive: { userId: string; tenantId: string },
+  code: string | null,
+  error: string | null,
+): Promise<string> {
+  if (error) return error === 'access_denied' ? 'error=access_denied' : 'error=google'
+  if (!code) return 'error=missing_params'
+  const auth = await requireAuth()
+  if (auth.error !== null || auth.user.id !== drive.userId) return 'error=session_mismatch'
+  if (auth.tenant_id !== drive.tenantId) return 'error=company_changed'
+  if (!roleAllows(auth.role, 'admin')) return 'error=not_admin'
+  try {
+    const problem = await finishConnect(code, drive.userId, drive.tenantId)
+    return problem ? `error=${problem}` : 'success=true'
+  } catch (err) {
+    console.error('Google Drive connect error:', err instanceof Error ? err.message : err)
+    return 'error=failed'
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -20,6 +45,11 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get('code')
   const state = searchParams.get('state') // Contains user_id
   const error = searchParams.get('error')
+
+  const drive = readDriveState(verifyState(state))
+  if (drive) {
+    return NextResponse.redirect(new URL(`/settings/google-drive?${await finishDrive(drive, code, error)}`, base))
+  }
 
   if (error) {
     return NextResponse.redirect(

@@ -68,8 +68,8 @@ describe('the Quote Builder', () => {
   it('has no reset of its own that skips the company\'s values', () => {
     expect(page).not.toContain('...DEFAULT_CONFIG')
     expect(page).not.toContain('setConfig(DEFAULT_CONFIG)')
-    // New Quote, a website request, a client or type link, a conversation, someone else's draft.
-    expect(page.match(/\bstartFresh\(/g)).toHaveLength(5)
+    // New Quote, a website request, a trip plan, a client or type link, a conversation, someone else's draft.
+    expect(page.match(/\bstartFresh\(/g)).toHaveLength(6)
   })
   it('the B2B/B2C switch uses it too', () => {
     expect(readFileSync('app/pricing-grid/components/GridHeader.tsx', 'utf8')).toContain('startingMargin(newType, companyDefaults)')

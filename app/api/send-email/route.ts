@@ -4,7 +4,10 @@ import { generateEmailTemplate } from '@/lib/communication-utils'
 import { formatCurrency } from '@/lib/currency'
 import { currencyDecimals } from '@/lib/currency-totals'
 import { contractDepositPercent, contractSettingsFromTenant } from '@/lib/contract-terms'
-import { requireAuth } from '@/lib/supabase-server'
+import { createAdminClient, requireAuth } from '@/lib/supabase-server'
+import { appRedirectBase } from '@/lib/oauth-config'
+import { sendQuoteEmail } from '@/lib/quotes/send-quote'
+import { latestClientQuote } from '@/lib/quotes/trip-quote'
 import { roleDenied } from '@/lib/api-role-gate'
 import { sendMail } from '@/lib/email-send'
 import { resolveSender } from '@/lib/tenant-email-domain'
@@ -131,6 +134,33 @@ export async function POST(request: Request) {
       )
     }
 
+    const pdfName = `${itineraryCode}_${recipientName.replace(/\s+/g, '_')}.pdf`
+
+    // The trip has a client quote: send that quote, with the link to its page
+    // and the PDF, as the WhatsApp button does (app/api/whatsapp/send-quote).
+    // The client used to get the PDF with no page to open. The price is the
+    // quote's, so the email and the page behind it always agree.
+    const quote = await latestClientQuote(createAdminClient() as never, auth.tenant_id!, itineraryId)
+    if (quote) {
+      const sent = await sendQuoteEmail(createAdminClient() as never, {
+        tenantId: auth.tenant_id!,
+        type: 'b2c',
+        id: quote.id,
+        to: clientEmail,
+        toName: recipientName,
+        parts: 'both',
+        keepLink: true,
+        appBase: appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url),
+        sentBy: auth.user!.id,
+        allowIncomplete: allowsIncomplete(allow_incomplete),
+        tripPdf: pdfBase64 ? { filename: pdfName, base64: pdfBase64, total: totalCost, currency } : null,
+        copyCompany: true,
+      })
+      if (!sent.ok) return NextResponse.json(sent.json, { status: sent.status })
+      return NextResponse.json({ ...sent.json, message: `Quote ${quote.quote_number} emailed with its page link and the PDF` })
+    }
+
+    // No client quote (a partner's trip, say): the PDF alone.
     // Generate email HTML
     const emailHtml = generateEmailTemplate(
       recipientName,
@@ -157,7 +187,7 @@ export async function POST(request: Request) {
       subject: `Your Tour Itinerary - ${tripName} (${itineraryCode})`,
       html: emailHtml,
       attachments: pdfBase64 ? [{
-        filename: `${itineraryCode}_${recipientName.replace(/\s+/g, '_')}.pdf`,
+        filename: pdfName,
         content: pdfBase64,
         encoding: 'base64'
       }] : []
@@ -184,7 +214,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       messageId: result.messageId,
-      message: 'Email sent successfully'
+      message: 'Email sent with the PDF only: this trip has no client quote, so there is no page to link to'
     })
 
   } catch (error) {

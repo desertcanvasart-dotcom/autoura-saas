@@ -396,3 +396,42 @@ describe('517: every version of a trip is one sale', () => {
     expect(card.quotes.find(q => q.id === versions[0])?.variant_choices).toEqual({ restaurants: { except: [] } })
   })
 })
+
+describe('529: the request\'s trip plan', () => {
+  const planFor = async (client: string, status: string, options = '[]') =>
+    (await one<{ id: string }>(`insert into trip_plans (tenant_id, kind, name, status, client_id, days, options) values ($1,'plan','Egypt',$2,$3,'[]'::jsonb,$4::jsonb) returning id`,
+      [T, status, client, options])).id
+
+  it('a plan sent puts the card in Plan sent; the quote sent after it moves it on', async () => {
+    const p = await person('whatsapp')
+    const [c] = await casesOf(p)
+    const conv = await thread(p)
+    await mail(conv, 'outbound', new Date(Date.now() + 1000).toISOString())
+    expect(await stage(c.id)).toBe('in_conversation')
+    const tp = await planFor(p, 'draft', '[{"label":"Train","days":[]}]')
+    expect(await stage(c.id)).toBe('in_conversation')
+    await db.query(`update trip_plans set status='sent' where id=$1`, [tp])
+    expect(await stage(c.id)).toBe('plan_sent')
+    const facts = await one<CaseFacts>(`select * from sales_board_cards($1, 'any', current_date, null, $2)`, [T, c.id])
+    expect(facts.plan).toMatchObject({ id: tp, name: 'Egypt', status: 'sent', options: 2 })
+    const q = await quote(p)
+    await db.query(`update b2c_quotes set status='sent', sent_at=now() where id=$1`, [q])
+    expect(await stage(c.id)).toBe('quoted')
+  })
+
+  it('an archived plan, or another person\'s, is not this request\'s', async () => {
+    const p = await person('whatsapp')
+    const [c] = await casesOf(p)
+    await planFor(p, 'archived')
+    await planFor(await person(), 'sent')
+    expect((await one<CaseFacts>(`select * from sales_board_cards($1, 'any', current_date, null, $2)`, [T, c.id])).plan).toBeNull()
+  })
+
+  it('three options at most, and the chosen one must be there', async () => {
+    const p = await person()
+    await expect(planFor(p, 'draft', '[{},{},{}]')).rejects.toThrow(/options_shape/)
+    const tp = await planFor(p, 'draft', '[{}]')
+    await expect(db.query('update trip_plans set chosen_option=2 where id=$1', [tp])).rejects.toThrow(/chosen_option_range/)
+    await db.query('update trip_plans set chosen_option=1 where id=$1', [tp])
+  })
+})

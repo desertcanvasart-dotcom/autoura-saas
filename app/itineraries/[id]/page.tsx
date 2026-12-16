@@ -174,7 +174,7 @@ export default function ViewItineraryPage() {
   const [generatingPDF, setGeneratingPDF] = useState(false)
   const [showPdfPreview, setShowPdfPreview] = useState(false)
   const [pdfPreviewBlob, setPdfPreviewBlob] = useState<Blob | null>(null)
-  const [pdfShowBreakdown, setPdfShowBreakdown] = useState(true)
+  const [pdfShowBreakdown, setPdfShowBreakdown] = useState(false) // the package price; services one by one only when staff ask (owner, 2026-12-15)
   // Hotel names or only their category on the PDF the customer gets
   // (docs/plans/HOTEL-CATEGORIES.md), worked out on the server. Read fresh
   // before each PDF; when it cannot be read, no PDF (a name must not leak).
@@ -778,7 +778,7 @@ export default function ViewItineraryPage() {
       const data = await response.json()
 
       if (data.success) {
-        setSendSuccess('Email sent successfully!')
+        setSendSuccess(data.message || 'Email sent successfully!')
         markAsSent('Email')
         setTimeout(() => setSendSuccess(null), 5000)
       } else {

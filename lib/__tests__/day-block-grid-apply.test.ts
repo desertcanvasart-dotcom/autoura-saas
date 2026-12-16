@@ -112,6 +112,49 @@ describe('a day tour block', () => {
   })
 })
 
+describe('a half-day block', () => {
+  const card = (id: string, route_name: string, covers_sights: string[] = [], over = {}) =>
+    vehicles(id, 'half_day', 'Cairo').map(o => ({ ...o, route_name, covers_sights, ...over }))
+  const withCards = (...cards: unknown[][]) => ({ ...rates, route: [...(rates.route as unknown[]), ...cards.flat()] }) as unknown as AllRates
+  const gem = (transport: string | null) => block({
+    attractions: ['GEM'], attraction_checks: [{ name: 'GEM', ok: true, fees: ['Grand Egyptian Museum'] }], transport,
+  })
+  const route = (b: GridBlock, r: AllRates, pax = 2) => ids(applyBlockToGridDay(emptyDay(), b, r, pax).day, 'route')
+  const dahshur = card('h-dah', 'Half Day Dahshur', ['Dahshur'])
+  const plain = card('h-any', 'HOTEL-HALF-DAY')
+  const museum = card('h-gem', 'HOTEL-HALF-DAY-MUSEUM', ['Grand Egyptian Museum'])
+
+  it('takes the half-day car, not the full-day one, in the vehicle that fits', () => {
+    expect(route(gem('day tour Cairo, 4h'), withCards(dahshur, plain))).toEqual(['h-any__sedan'])
+    expect(route(gem('half day'), withCards(dahshur, plain), 4)).toEqual(['h-any__van'])
+  })
+
+  it('takes the card that lists its sights before one that lists none', () => {
+    expect(route(gem('half day'), withCards(plain, museum))).toEqual(['h-gem__sedan'])
+  })
+
+  it('takes the card its transport line names, over the sights, and the longest name', () => {
+    expect(route(gem('half day Cairo, HOTEL-HALF-DAY'), withCards(museum, plain))).toEqual(['h-any__sedan'])
+    expect(route(gem('half day Cairo, HOTEL-HALF-DAY-MUSEUM'), withCards(plain, museum))).toEqual(['h-gem__sedan'])
+  })
+
+  it('leaves a far pickup area for when there is nothing else', () => {
+    const far = card('h-far', 'Half Day (New Cairo)', [], { default_area: false, rateEur: 10 })
+    expect(route(gem('4h'), withCards(far, plain))).toEqual(['h-any__sedan'])
+    expect(route(gem('4h'), withCards(far))).toEqual(['h-far__sedan'])
+  })
+
+  it('takes the full-day car when no half-day card fits', () => {
+    expect(route(gem('half day'), rates)).toEqual(['cai-tour__sedan'])
+    expect(route(gem('half day'), withCards(dahshur))).toEqual(['cai-tour__sedan'])
+  })
+
+  it('changes nothing for a full day, or a block that gives no length', () => {
+    expect(route(gem('day tour Cairo, 8h'), withCards(plain))).toEqual(['cai-tour__sedan'])
+    expect(route(gem(null), withCards(plain))).toEqual(['cai-tour__sedan'])
+  })
+})
+
 describe('a day trip out of town', () => {
   it('finds the day tour that goes to the city, and lunch there', () => {
     const alx = block({ code: 'CAI-ALX', city: 'Alexandria', attractions: ['Catacombs of Kom El Shoqafa'], guide: 'egyptologist', meals: meals('restaurant') })
@@ -252,5 +295,54 @@ describe('an overnight trip out and back over two days (ITN-S-2026-1757)', () =>
     expect(ids(day, 'route')).toEqual([])
     expect(toPick.some(t => /Road transfer/.test(t))).toBe(false)
     expect(filled.join(' ')).toMatch(/way back is in the Aswan → Abu Simbel overnight trip/)
+  })
+})
+
+// Owner, 2026-12-15: the felucca and the Nubian village boat are for guests who
+// come to the dock; a car from the hotel is an extra.
+describe('a boat-only block', () => {
+  const boats = {
+    ...rates,
+    route: [...rates.route, ...vehicles('asw-tour', 'day_tour', 'Aswan')],
+    boat_rides: [
+      { id: 'b-fel', name: 'Felucca', rateEur: 12, rateNonEur: 12, city: 'Aswan' },
+      { id: 'b-fel-cai', name: 'Felucca', rateEur: 14, rateNonEur: 14, city: 'Cairo' },
+      { id: 'b-phi', name: 'Philae Temple Boat Ride', rateEur: 14, rateNonEur: 14, city: 'Aswan' },
+    ],
+    experiences: [{ id: 'x-nub', name: 'Nubian Village', rateEur: 69, rateNonEur: 69, city: 'Aswan' }],
+  } as unknown as AllRates
+  it('the boat at its activity price, and no car', () => {
+    const felucca = applyBlockToGridDay(emptyDay(), block({ name: 'Felucca around the islands', city: 'Aswan', transport: 'felucca, no car', guide: 'egyptologist', photo_stops: ['Elephantine Island'] }), boats, 3)
+    expect(ids(felucca.day, 'boat_rides')).toEqual(['b-fel'])
+    expect(ids(felucca.day, 'route')).toEqual([])
+    const nubian = applyBlockToGridDay(emptyDay(), block({ name: 'Nubian village by boat', city: 'Aswan', transport: 'motorboat, no car' }), boats, 3)
+    expect(ids(nubian.day, 'experiences')).toEqual(['x-nub'])
+    expect(ids(nubian.day, 'route')).toEqual([])
+    expect(nubian.toPick).toEqual([])
+  })
+  it('a block that does not say so keeps its car', () => {
+    const { day } = applyBlockToGridDay(emptyDay(), block({ name: 'Felucca around the islands', city: 'Aswan', transport: 'transfer + felucca', guide: 'egyptologist', photo_stops: ['Elephantine Island'] }), boats, 3)
+    expect(ids(day, 'route')).toHaveLength(1)
+  })
+})
+
+// The Japanese guide is priced under Luxor and covers Aswan too: an Aswan block
+// on a Japanese trip took the English guide, and no Japanese tip (2026-12-15).
+describe('a guide price that covers several cities', () => {
+  const guides = {
+    ...rates,
+    guide: [
+      { id: 'ja-lxr', name: 'Japanese (egyptologist)', rateEur: 80, rateNonEur: 80, city: 'Luxor', cities: ['Luxor', 'Aswan'], language: 'Japanese', languages: ['Japanese'] },
+      { id: 'en-asw', name: 'English (egyptologist)', rateEur: 40, rateNonEur: 40, city: 'Aswan', cities: ['Aswan'], language: 'English', languages: ['English'] },
+    ],
+  } as unknown as AllRates
+  const pick = (guideLanguage?: string) =>
+    ids(applyBlockToGridDay(emptyDay(), block({ city: 'Aswan', guide: 'egyptologist' }), guides, 2, { guideLanguage }).day, 'guide')
+  it('is taken in each of its cities, in the trip\'s language', () => {
+    expect(pick('Japanese')).toEqual(['ja-lxr'])
+    expect(pick('English')).toEqual(['en-asw'])
+  })
+  it('the city\'s own guide stays first when no language is set', () => {
+    expect(pick()).toEqual(['en-asw'])
   })
 })
