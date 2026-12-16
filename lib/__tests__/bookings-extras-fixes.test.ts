@@ -25,7 +25,7 @@ describe('the booking page', () => {
   const page = src('app/bookings/[id]/page.tsx')
   it('statuses read as words, in the header and the payment toast', () => {
     expect(page).toContain("paid_full: 'Paid in full'")
-    expect(page).toContain('{statusLabel(booking.status)}')
+    expect(page).toContain("{part ? 'Deposit part paid' : statusLabel(booking.status)}")
     expect(page).toContain('Booking: ${statusLabel(data.booking_status)}')
   })
   it('the payment bar stays 0–100 and is 0 with no total', () => {

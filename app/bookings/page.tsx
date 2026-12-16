@@ -3,12 +3,14 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { partDeposit } from '@/lib/bookings/deposit'
 import {
   BookOpen, User, Calendar, Eye, DollarSign, Filter, ChevronRight, AlertCircle, Loader2, Clock, CheckCircle2,
   Plane, PartyPopper, XCircle, Users, Building2
 } from 'lucide-react'
 
 interface Booking {
+  deposit_amount: number
   id: string
   booking_number: string
   status: string
@@ -282,6 +284,7 @@ export default function BookingsPage() {
             {filteredBookings.map((booking) => {
               const statusConfig = STATUS_COLORS[booking.status] || STATUS_COLORS.pending_deposit
               const StatusIcon = statusConfig.icon
+              const part = partDeposit(booking)
               const paymentProgress = (booking.total_paid / booking.total_amount) * 100
 
               return (
@@ -296,7 +299,7 @@ export default function BookingsPage() {
                         <span className="text-lg font-bold text-gray-900">{booking.booking_number}</span>
                         <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.text} flex items-center gap-1`}>
                           <StatusIcon className="w-3 h-3" />
-                          {STATUS_LABELS[booking.status]}
+                          {part ? 'Deposit part paid' : STATUS_LABELS[booking.status]}
                         </span>
                         <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
                           {booking.quote_type ? booking.quote_type.toUpperCase() : 'DIRECT'}
@@ -348,6 +351,7 @@ export default function BookingsPage() {
                               style={{ width: `${paymentProgress}%` }}
                             ></div>
                           </div>
+                          {part && <div className="mt-1 text-xs font-medium text-amber-700">{booking.currency} {part.short.toFixed(2)} short of the deposit</div>}
                         </div>
                       </div>
                     </div>

@@ -53,7 +53,7 @@ export default function BookingsPage() {
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Statuses</h3>
         <p className="text-gray-600 mb-3">Three follow the payments by themselves:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Pending Deposit</strong> &mdash; Less than the deposit has been paid</li>
+          <li><strong>Pending Deposit</strong> &mdash; Less than the deposit has been paid. When part of it is in, the booking reads <strong>Deposit part paid</strong> and shows what is missing. If you agreed to a smaller deposit, a manager clicks <strong>Accept as deposit</strong> on the booking: it is confirmed and the rest stays in the balance</li>
           <li><strong>Confirmed</strong> &mdash; The deposit is paid (or any payment, when there is no deposit). A refund on a fully paid booking brings it back here.</li>
           <li><strong>Paid in Full</strong> &mdash; Everything is paid</li>
         </ul>

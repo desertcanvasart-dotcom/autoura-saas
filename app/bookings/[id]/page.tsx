@@ -1,5 +1,6 @@
 'use client'
 
+import { partDeposit } from '@/lib/bookings/deposit'
 import { bookingPartyText } from '@/lib/quotes/quote-travellers'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
@@ -314,6 +315,34 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
   // A cancelled booking with no money on it can be deleted (the API's rule).
   // Without this, an itinerary it pointed at could never be deleted either.
   const { confirm } = useConfirmDialog()
+
+  // Less than the deposit came in, and the manager agrees to it (lib/bookings/deposit).
+  const [acceptingDeposit, setAcceptingDeposit] = useState(false)
+  const acceptDeposit = async () => {
+    const part = booking && partDeposit(booking)
+    if (!booking || !part || acceptingDeposit) return
+    const ok = await confirm({
+      title: 'Accept this as the deposit?',
+      message: `The deposit becomes ${booking.currency} ${part.paid.toFixed(2)} instead of ${part.deposit.toFixed(2)}, and the booking is confirmed. The balance stays ${booking.currency} ${booking.balance_due.toFixed(2)}. There is no button to undo it.`,
+      confirmText: 'Accept as deposit',
+      variant: 'warning',
+    })
+    if (!ok) return
+    setAcceptingDeposit(true)
+    try {
+      const res = await fetch(`/api/bookings/${booking.id}/accept-deposit`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paid: part.paid }),
+      })
+      const data = await res.json().catch(() => null)
+      if (res.ok && data?.success) showToast('success', `Deposit accepted. The booking is now: ${statusLabel(data.data.status)}.`)
+      else showToast('error', data?.error || 'Could not accept the deposit')
+      fetchBooking()
+    } catch {
+      showToast('error', 'Could not accept the deposit')
+    } finally {
+      setAcceptingDeposit(false)
+    }
+  }
   const [deleting, setDeleting] = useState(false)
   const handleDelete = async () => {
     if (!booking) return
@@ -506,6 +535,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
 
   const statusConfig = STATUS_COLORS[booking.status] || STATUS_COLORS.pending_deposit
   const StatusIcon = statusConfig.icon
+  const part = partDeposit(booking)
   // 0–100, and 0 for a booking with no total yet (it read NaN%, or past 100%
   // after an overpayment).
   const paymentProgress = booking.total_amount > 0
@@ -532,7 +562,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                 <h1 className="text-2xl font-semibold text-gray-900">{booking.booking_number}</h1>
                 <span className={`px-3 py-1 rounded-full text-sm font-medium ${statusConfig.bg} ${statusConfig.text} flex items-center gap-1`}>
                   <StatusIcon className="w-4 h-4" />
-                  {statusLabel(booking.status)}
+                  {part ? 'Deposit part paid' : statusLabel(booking.status)}
                 </span>
               </div>
               <p className="text-sm text-gray-500 mt-1">{booking.trip_name}</p>
@@ -619,6 +649,19 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 py-6">
+        {part && (activeTab === 'overview' || activeTab === 'payments') && (
+          <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <div>
+              <p className="text-sm font-medium text-amber-900">{booking.currency} {part.paid.toFixed(2)} of the {part.deposit.toFixed(2)} deposit is paid: {part.short.toFixed(2)} short.</p>
+              <p className="text-xs text-amber-800">The booking is confirmed when the rest arrives, or when a manager accepts this amount as the deposit.</p>
+            </div>
+            {(isAdmin || isManager) && (
+              <button type="button" onClick={acceptDeposit} disabled={acceptingDeposit} className="shrink-0 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
+                {acceptingDeposit ? 'Accepting…' : 'Accept as deposit'}
+              </button>
+            )}
+          </div>
+        )}
         {/* Overview Tab */}
         {activeTab === 'overview' && (
           <div className="space-y-4">
@@ -682,6 +725,12 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                 <div className="mt-4 pt-4 border-t border-gray-200">
                   <label className="text-sm text-gray-500">Special Requests</label>
                   <p className="mt-1 text-gray-900">{booking.special_requests}</p>
+                </div>
+              )}
+              {booking.internal_notes && (
+                <div className="mt-4 pt-4 border-t border-gray-200">
+                  <label className="text-sm text-gray-500">Internal notes</label>
+                  <p className="mt-1 whitespace-pre-line text-gray-900">{booking.internal_notes}</p>
                 </div>
               )}
             </div>
