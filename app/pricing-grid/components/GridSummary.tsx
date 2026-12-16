@@ -23,6 +23,8 @@ interface GridSummaryProps {
   onSaveToDrive?: () => Promise<void>
   /** The sheet last saved to Google Drive on this visit. */
   driveSheetUrl?: string | null
+  /** Said when the quote changed after that sheet was saved (lib/sheet-status). */
+  driveSheetNote?: string | null
   isSaving?: boolean
   savedItineraryId?: string | null
   savedItineraryCode?: string | null
@@ -33,7 +35,7 @@ interface GridSummaryProps {
   savedSellingTotal?: number | null
 }
 
-export default function GridSummary({ totals, config, dayCount, unpricedGuideBedDays = [], childNotes = [], onSave, onDownloadCosts, onSaveToDrive, driveSheetUrl = null, isSaving, savedItineraryId, savedItineraryCode, savedQuoteId, savedQuoteNumber, saveMessage, savedSellingTotal = null }: GridSummaryProps) {
+export default function GridSummary({ totals, config, dayCount, unpricedGuideBedDays = [], childNotes = [], onSave, onDownloadCosts, onSaveToDrive, driveSheetUrl = null, driveSheetNote = null, isSaving, savedItineraryId, savedItineraryCode, savedQuoteId, savedQuoteNumber, saveMessage, savedSellingTotal = null }: GridSummaryProps) {
   const { currency } = config
   // With child prices: the adult's, each child's, the total.
   const priceRows = gridPriceRows(totals, config)
@@ -91,6 +93,12 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
           {childNotes.map(n => (
             <p key={n}><AlertTriangle className="inline w-3.5 h-3.5 -mt-0.5 mr-1 text-amber-600" />{n}</p>
           ))}
+        </div>
+      )}
+
+      {driveSheetNote && !savingToDrive && (
+        <div role="status" className="px-4 py-1.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-800">
+          <AlertTriangle className="inline w-3.5 h-3.5 -mt-0.5 mr-1 text-amber-600" />{driveSheetNote}
         </div>
       )}
 
@@ -165,7 +173,7 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
                 rel="noopener noreferrer"
                 className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
               >
-                Open Google Sheet
+                {driveSheetNote ? 'Open Google Sheet (out of date)' : 'Open Google Sheet'}
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}

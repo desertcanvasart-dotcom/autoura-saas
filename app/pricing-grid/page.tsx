@@ -67,6 +67,7 @@ import type { QuoteStart } from '@/lib/publish/quote-from-enquiry'
 import { fillCruiseDayCars } from './lib/cruise-day-car'
 import { resolveComponents, nightsWithoutStay, dayList } from './lib/grid-completeness'
 import { gridTickets, overnightCitiesFor } from '@/lib/itineraries/grid-overnight'
+import { savedSheet, sheetOutOfDate, type SavedSheet } from './lib/sheet-status'
 import { dayDrives } from '@/lib/maps/day-drives'
 import { useRoadTimes } from '@/components/maps/useRoadTimes'
 
@@ -1422,13 +1423,13 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   const canSeeCosts = !isViewer
   // "Save to Google Drive" shows once an admin has connected the company's Drive.
   const [driveConnected, setDriveConnected] = useState(false)
-  const [driveSheetUrl, setDriveSheetUrl] = useState<string | null>(null)
+  const [driveSheet, setDriveSheet] = useState<SavedSheet | null>(null)
   useEffect(() => {
     if (!canSeeCosts) return
     fetch('/api/google-drive').then(r => r.json()).then(j => setDriveConnected(!!j?.data?.connected)).catch(() => {})
   }, [canSeeCosts])
   // The link belongs to the trip it was made from.
-  useEffect(() => { setDriveSheetUrl(null) }, [config.itineraryId, config.clientName, config.tourName])
+  useEffect(() => { setDriveSheet(null) }, [config.itineraryId, config.clientName, config.tourName])
   const draftChecked = useRef(false)
   // The address as the page was opened: the hand-off effect clears it.
   // From the router, not window.location: arriving from another page, the
@@ -1750,7 +1751,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   // The same file, kept in the company's Google Drive as a Google Sheet
   // (docs/plans/GOOGLE-DRIVE.md). Each save adds a new sheet.
   const saveCostsToDrive = async () => {
-    setDriveSheetUrl(null)
+    setDriveSheet(null)
     try {
       const { sheet, blob, fileName } = await makeCostSheet()
       const form = new FormData()
@@ -1765,7 +1766,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         showToast('error', json?.error || 'The sheet was not saved to Google Drive. Please try again.')
         return
       }
-      setDriveSheetUrl(json.data.url)
+      // What was on screen when the sheet was made, not what it became meanwhile.
+      setDriveSheet(savedSheet(json.data.url, days, config, totals))
       showToast('success', 'Saved to Google Drive.')
     } catch (err) {
       console.error('Saving the cost sheet to Google Drive failed', err)
@@ -2094,7 +2096,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
             onSave={handleSave}
             onDownloadCosts={canSeeCosts && days.length > 0 ? downloadCosts : undefined}
             onSaveToDrive={canSeeCosts && driveConnected && days.length > 0 ? saveCostsToDrive : undefined}
-            driveSheetUrl={driveSheetUrl}
+            driveSheetUrl={driveSheet?.url}
+            driveSheetNote={sheetOutOfDate(driveSheet, days, config, totals)}
             isSaving={isSaving}
             savedItineraryId={config.itineraryId}
             savedItineraryCode={config.itineraryCode}
