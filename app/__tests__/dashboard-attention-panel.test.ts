@@ -10,7 +10,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe as suite, it, expect } from 'vitest'
 import { AlertTriangle } from 'lucide-react'
-import { iconFor, describe as describeItem, headline } from '@/app/dashboard/NeedsAttention'
+import { iconFor, describe as describeItem, headline, byTrip } from '@/app/dashboard/NeedsAttention'
+import { TRIP_CHECK_TYPES } from '@/lib/trip-check/rules'
 import { buildAwaitingReplyItems, type AttentionItem } from '@/lib/dashboard/attention'
 
 const LIB = readFileSync(join(process.cwd(), 'lib/dashboard/attention.ts'), 'utf8')
@@ -18,7 +19,8 @@ const PANEL = readFileSync(join(process.cwd(), 'app/dashboard/NeedsAttention.tsx
 
 // Every kind the API can emit, read two ways so neither can drift alone: the
 // declared union, and the literals actually pushed.
-const union = LIB.match(/export type AttentionType = ([^\n]+)/)![1].match(/'([a-z_]+)'/g)!.map(s => s.slice(1, -1))
+const own = LIB.match(/export type AttentionType = ([^\n]+)/)![1].match(/'([a-z_]+)'/g)!.map(s => s.slice(1, -1))
+const union = [...TRIP_CHECK_TYPES, ...own]
 const emitted = [...new Set([...LIB.matchAll(/\btype: '([a-z_]+)'/g)].map(m => m[1]))]
 
 const item = (type: string, over: Partial<AttentionItem> = {}): AttentionItem => ({
@@ -27,8 +29,9 @@ const item = (type: string, over: Partial<AttentionItem> = {}): AttentionItem =>
 })
 
 suite('every kind of item the API emits', () => {
-  it('is in the declared union — and there are the six we know of', () => {
-    expect(emitted.sort()).toEqual([...union].sort())
+  it('is in the declared union, beside the trip checks', () => {
+    expect(emitted.sort()).toEqual([...own].sort())
+    expect(LIB).toContain('export type AttentionType = TripCheckType |')
     expect(union).toContain('awaiting_reply')
     expect(union).toContain('extra_request')
   })
@@ -97,5 +100,12 @@ suite('a customer waiting for a reply', () => {
 suite('an extra asked for in the portal', () => {
   it('names what was asked for', () => {
     expect(describeItem(item('extra_request', { detail: { title: 'Hot air balloon' } }))).toBe('Extra requested: Hot air balloon')
+  })
+})
+
+suite('several problems on one trip', () => {
+  it('stand together, where the most pressing one was', () => {
+    const list = [item('balance_due', { bookingId: 'a' }), item('no_guide', { bookingId: 'b' }), item('car_not_asked', { bookingId: 'a' })]
+    expect(byTrip(list).map(g => g.map(i => i.type))).toEqual([['balance_due', 'car_not_asked'], ['no_guide']])
   })
 })

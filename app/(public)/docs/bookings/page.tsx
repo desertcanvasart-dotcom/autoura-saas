@@ -76,6 +76,18 @@ export default function BookingsPage() {
         <p className="text-gray-600">
           <strong>Booking Information</strong> (client, trip, dates, quote type) and the <strong>Payment Summary</strong> &mdash; total, paid, balance due and a bar with the share paid. Choose who on the team looks after the booking, and sell add-ons and upgrades in <strong>Extras and upgrades</strong> (see <Link href="/docs/extras" className="text-primary-600 hover:underline">Extras &amp; Upgrades</Link>).
         </p>
+        <p className="text-gray-600 mt-3 mb-3">
+          <strong>Trip check</strong>, at the top, lists what still has to be done before the trip: each line is <strong>Due</strong> or <strong>Late</strong>, and <strong>Open</strong> takes you to the place to fix it. It looks at:
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
+          <li><strong>Money</strong> &mdash; a deposit or balance still to pay</li>
+          <li><strong>Travellers</strong> &mdash; everyone entered, passport numbers and birth dates, passports that run out less than 6 months after the trip, and diet, mobility or medical needs to pass on</li>
+          <li><strong>Suppliers</strong> &mdash; hotels, cruises, guides and cars not asked or not confirmed, a supplier who declined or never replied, and cars with no time or pickup place</li>
+          <li><strong>Double bookings</strong> &mdash; a guide, driver or car on two trips the same day</li>
+        </ul>
+        <p className="text-gray-600 mb-3">
+          If a line does not apply, click <strong>Not needed</strong>: it is put aside with your name, and comes back if the situation changes. The same list for every upcoming trip is on the dashboard, under <strong>Needs attention</strong>. While a trip waits for its deposit, only the deposit is listed.
+        </p>
         <ScreenshotPlaceholder caption="Booking Overview: Booking Information, the Payment Summary bar, and Extras and upgrades" />
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Suppliers</h3>

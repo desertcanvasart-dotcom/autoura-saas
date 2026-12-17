@@ -42,12 +42,13 @@ export default function DashboardPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Needs attention</h2>
         <p className="text-gray-600 mb-3">
-          The things to fix before a group travels, for departures in the next 45 days, each with a link to the screen that fixes it:
+          The things to fix on your upcoming trips, grouped by trip, each with a link to the screen that fixes it. They are the same checks as the <strong>Trip check</strong> on the booking (see <Link href="/docs/bookings" className="text-primary-600 hover:underline">Bookings</Link>):
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li>a balance unpaid with its deadline reached or within 14 days;</li>
           <li>travellers with passport details or date of birth missing;</li>
-          <li>no guide assigned on the trip&rsquo;s itinerary;</li>
+          <li>hotels, cruises, guides and cars not asked or not confirmed, or a supplier who declined;</li>
+          <li>a passport that runs out too soon, or a guide or car on two trips the same day;</li>
           <li>a change request or extra from the traveller portal still pending;</li>
           <li>a conversation where the client has waited more than 24 hours for a reply (urgent after 48).</li>
         </ul>

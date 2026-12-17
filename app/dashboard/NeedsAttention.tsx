@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, MessageSquare, PackagePlus, MailWarning, Star, UserPlus, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, Users, HeartPulse, BedDouble, Car, Clock, CircleSlash, CalendarX, MessageSquare, PackagePlus, MailWarning, Star, UserPlus, X } from 'lucide-react'
 // The item and its kinds are the API's own. This panel used to keep a copy of
 // the list, typed out by hand — and the copy stopped at four while the API
 // went on to six ('extra_request' in #300, 'awaiting_reply' in #449). An item
@@ -26,6 +26,7 @@ import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, MessageSquare, 
 // than a day for a reply.
 import type { AttentionItem, AttentionType } from '@/lib/dashboard/attention'
 import { attentionKey, attentionFingerprint } from '@/lib/dashboard/attention'
+import { checkText, isTripCheckType } from '@/lib/trip-check/text'
 
 type IconType = ComponentType<{ className?: string }>
 
@@ -34,7 +35,19 @@ type IconType = ComponentType<{ className?: string }>
 const ICONS: Record<AttentionType, IconType> = {
   balance_due: Wallet,
   details_missing: IdCard,
+  travellers_missing: Users,
+  passport_expiring: IdCard,
+  traveller_needs: HeartPulse,
   no_guide: UserRound,
+  guide_not_asked: UserRound,
+  guide_not_confirmed: UserRound,
+  stay_not_asked: BedDouble,
+  stay_not_confirmed: BedDouble,
+  car_not_asked: Car,
+  car_not_confirmed: Car,
+  supplier_declined: CircleSlash,
+  service_details_missing: Clock,
+  double_booked: CalendarX,
   change_request: MessageSquare,
   extra_request: PackagePlus,
   chat_extra: PackagePlus,
@@ -64,15 +77,8 @@ export function headline(item: AttentionItem): string {
 
 export function describe(item: AttentionItem): string {
   const d = item.detail
+  if (isTripCheckType(item.type)) return checkText(item.type, d)
   switch (item.type) {
-    case 'balance_due':
-      return d.overdue
-        ? `Balance overdue${d.deadline ? ` since ${d.deadline}` : ''}`
-        : `Balance due${d.deadline ? ` by ${d.deadline}` : ' before departure'}`
-    case 'details_missing':
-      return `Traveller details: ${d.complete} of ${d.total} complete`
-    case 'no_guide':
-      return 'No guide assigned'
     case 'change_request':
       return d.requestedCount
         ? `Asked to add ${d.requestedCount} traveller${d.requestedCount === 1 ? '' : 's'}`
@@ -97,6 +103,54 @@ function insertAt(list: AttentionItem[], item: AttentionItem, index: number): At
   const next = [...list]
   next.splice(Math.min(index, next.length), 0, item)
   return next
+}
+
+/** One group per trip, where its most pressing row stands. */
+export function byTrip(items: AttentionItem[]): AttentionItem[][] {
+  const groups = new Map<string, AttentionItem[]>()
+  for (const i of items) groups.set(i.bookingId, [...(groups.get(i.bookingId) ?? []), i])
+  return [...groups.values()]
+}
+
+function Row({ item, inTrip = false, onDismiss }: { item: AttentionItem; inTrip?: boolean; onDismiss: () => void }) {
+  const Icon = iconFor(item.type)
+  return (
+    <li className="group flex items-start gap-1">
+      <Link href={item.href} className={`flex flex-1 min-w-0 items-start gap-3 px-1 hover:bg-gray-50 rounded transition-colors ${inTrip ? 'py-1.5' : 'py-2.5'}`}>
+        <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${item.severity === 'urgent' ? 'text-red-600' : 'text-amber-500'}`} />
+        <div className="min-w-0 flex-1">
+          {inTrip ? (
+            <p className="text-xs leading-5 text-gray-600">{describe(item)}</p>
+          ) : (
+            <>
+              <p className="text-sm text-gray-900 truncate">
+                {headline(item)}
+                {item.clientName && item.type !== 'awaiting_reply' && <span className="text-gray-500"> · {item.clientName}</span>}
+              </p>
+              <p className="text-xs text-gray-500">
+                {describe(item)}
+                {item.startDate && ` · departs ${item.startDate}`}
+              </p>
+            </>
+          )}
+        </div>
+        {item.severity === 'urgent' && (
+          <span className="text-xs uppercase tracking-wide text-red-700 bg-red-50 border border-red-200 rounded px-1.5 py-0.5 shrink-0">
+            urgent
+          </span>
+        )}
+      </Link>
+      <button
+        type="button"
+        onClick={onDismiss}
+        title="Dismiss"
+        aria-label={`Dismiss: ${headline(item)} — ${describe(item)}`}
+        className={`p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0 ${inTrip ? 'mt-0.5' : 'mt-2'}`}
+      >
+        <X className="w-4 h-4" />
+      </button>
+    </li>
+  )
 }
 
 export default function NeedsAttention() {
@@ -187,7 +241,7 @@ export default function NeedsAttention() {
             </span>
           )}
         </h2>
-        <span className="text-xs text-gray-400">Next 45 days</span>
+        <span className="text-xs text-gray-400">Upcoming trips</span>
       </div>
 
       {undo && (
@@ -221,44 +275,24 @@ export default function NeedsAttention() {
       ) : items.length === 0 ? (
         <div className="flex items-center gap-2 py-3">
           <CheckCircle2 className="w-4 h-4 text-green-600" />
-          <p className="text-sm text-gray-600">Nothing outstanding on upcoming departures.</p>
+          <p className="text-sm text-gray-600">Nothing outstanding on upcoming trips.</p>
         </div>
       ) : (
         <ul className="divide-y divide-gray-100">
-          {items.map((item, i) => {
-            const Icon = iconFor(item.type)
-            return (
-              <li key={`${attentionKey(item)}-${i}`} className="group flex items-start gap-1">
-                <Link href={item.href} className="flex flex-1 min-w-0 items-start gap-3 py-2.5 px-1 hover:bg-gray-50 rounded transition-colors">
-                  <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${item.severity === 'urgent' ? 'text-red-600' : 'text-amber-500'}`} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-gray-900 truncate">
-                      {headline(item)}
-                      {item.clientName && item.type !== 'awaiting_reply' && <span className="text-gray-500"> · {item.clientName}</span>}
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      {describe(item)}
-                      {item.startDate && ` · departs ${item.startDate}`}
-                    </p>
-                  </div>
-                  {item.severity === 'urgent' && (
-                    <span className="text-xs uppercase tracking-wide text-red-700 bg-red-50 border border-red-200 rounded px-1.5 py-0.5 shrink-0">
-                      urgent
-                    </span>
-                  )}
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => dismiss(item, i)}
-                  title="Dismiss"
-                  aria-label={`Dismiss: ${headline(item)} — ${describe(item)}`}
-                  className="mt-2 p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </li>
-            )
-          })}
+          {byTrip(items).map(group => group.length === 1 ? (
+            <Row key={attentionKey(group[0])} item={group[0]} onDismiss={() => dismiss(group[0], items.indexOf(group[0]))} />
+          ) : (
+            <li key={group[0].bookingId} className="py-2.5">
+              <p className="px-1 text-sm text-gray-900 truncate">
+                {headline(group[0])}
+                {group[0].clientName && <span className="text-gray-500"> · {group[0].clientName}</span>}
+                {group[0].startDate && <span className="text-xs text-gray-500"> · departs {group[0].startDate}</span>}
+              </p>
+              <ul>
+                {group.map(item => <Row key={attentionKey(item)} item={item} inTrip onDismiss={() => dismiss(item, items.indexOf(item))} />)}
+              </ul>
+            </li>
+          ))}
         </ul>
       )}
     </div>
