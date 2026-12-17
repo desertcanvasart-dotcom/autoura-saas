@@ -525,6 +525,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
     setDayTransportRateId('')
     setDayLegFrom(fill.legFrom)
     setDayLegTo(fill.legTo)
+    setDayTripFromCity(fill.dayTripFrom)
     setDayLength(fill.length)
     setDayNoSightseeing(fill.noSightseeing)
     setDayCruiseAssist(fill.cruiseAssist)

@@ -39,11 +39,17 @@ describe('a day tour block in a package', () => {
       transportType: '',
       legFrom: '',
       legTo: '',
+      dayTripFrom: '',
       length: 'day_tour',
       noSightseeing: false,
       cruiseAssist: {},
       notes: [],
     })
+  })
+
+  it('a day out of town says where it starts, so the tour prices that road', () => {
+    const luxor = block({ city: 'Luxor', transport: 'road Hurghada-Luxor-Hurghada, 15h', day_out_from: 'Hurghada' })
+    expect(blockToTourDay(luxor, FEES)).toMatchObject({ city: 'Luxor', dayTripFrom: 'Hurghada', length: 'long_day_tour' })
   })
 
   it('on a one-day tour, asks no night', () => {
