@@ -33,6 +33,10 @@ const securityHeaders = [
 ]
 
 const nextConfig = {
+  // Which commit the page in the browser was built from, so a tab left open
+  // during an update can tell it is old (lib/reload-after-update.ts). Same
+  // sources as /api/version; empty when the build does not know.
+  env: { NEXT_PUBLIC_BUILD_SHA: process.env.GIT_SHA || process.env.RAILWAY_GIT_COMMIT_SHA || '' },
   // The PDFs read their font from assets/fonts at run time (lib/pdf/quote-fonts.ts
   // for the quotes, lib/pdf/jspdf-font-server.ts for the jsPDF documents, and
   // /api/fonts serves it to the browser); file tracing cannot see a path built

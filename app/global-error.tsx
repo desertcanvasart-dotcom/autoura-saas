@@ -1,8 +1,13 @@
 'use client'
 
+import { useEffect } from 'react'
+import { reloadIfUpdated } from '@/lib/reload-after-update'
+
 // The last resort: the root layout itself failed, so neither it nor the app's
 // stylesheet is here. Everything is inline.
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => { void reloadIfUpdated() }, [error])
+
   return (
     <html lang="en">
       <body style={{ margin: 0, background: '#F7F7F4', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif' }}>
