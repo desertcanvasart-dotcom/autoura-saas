@@ -39,6 +39,7 @@ import Link from 'next/link'
 import { getCurrencySymbol } from '@/lib/currency'
 import ReplyTimes from './ReplyTimes'
 import SalesFunnel from './SalesFunnel'
+import FollowUps from './FollowUps'
 
 interface AnalyticsData {
   revenue: {
@@ -1019,6 +1020,7 @@ export default function AnalyticsPage() {
 
       <ReplyTimes range={timeRange} />
       <SalesFunnel range={timeRange} />
+      <FollowUps range={timeRange} />
 
       {/* Quick Actions - Enhanced */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
