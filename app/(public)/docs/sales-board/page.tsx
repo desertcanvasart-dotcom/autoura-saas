@@ -112,10 +112,10 @@ export default function SalesBoardDocPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">What You Learn From It</h2>
         <p className="text-gray-600 mb-3">In <strong>Reports &rsaquo; Analytics</strong>:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
-          <li><strong>From enquiry to booking</strong> &mdash; how many requests were answered, got a price, booked and paid the deposit</li>
+          <li><strong>From request to booking</strong> &mdash; how many requests were answered, got a price, booked and paid the deposit</li>
           <li><strong>Why they were lost</strong> &mdash; each reason, and how many had already received a price</li>
           <li><strong>When customers go silent</strong> &mdash; of the customers who did not answer for 3 days, how many answered or booked when you wrote again, and when nobody did. An <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI agent</Link> can do the following up</li>
-          <li><strong>Reply times</strong> &mdash; how fast new enquiries are answered, by source</li>
+          <li><strong>Reply speed</strong> &mdash; how fast new enquiries are answered, by source</li>
         </ul>
         <Tip>
           The board only knows what happens in Autoura. If you gave a price somewhere else, mark it <strong>Quoted by message</strong>: it takes a few seconds and keeps the figures honest.

@@ -67,20 +67,11 @@ describe('dashboard', () => {
 
 describe('analytics', () => {
   const r = src('app/api/analytics/route.ts')
-  it('reads every row and every week', () => {
+  it('reads every row; what it counts is tested in analytics-page.test.ts', () => {
     expect(r).toMatch(/fetchAllPages/)
-    expect(r).not.toMatch(/\.slice\(-5\)/)
-  })
-  it('counts sent quotes as pending and completed trips as converted', () => {
     expect(r).toMatch(/PENDING_STATUSES = \['sent'/)
-    expect(r).toMatch(/bookingStats\.confirmed \+ bookingStats\.completed/)
   })
-  it('follow-ups come from the table the Follow-ups page uses', () => {
-    expect(r).toMatch(/from\('client_followups'\)/)
-  })
-  it('the page links to the real follow-ups page and invents no channel', () => {
-    const p = src('app/reports/_views/AnalyticsView.tsx')
-    expect(p).toMatch(/href="\/tasks\?type=follow-up"/)
-    expect(p).not.toMatch(/Best channel/)
+  it('the page invents no channel', () => {
+    expect(src('app/reports/_views/AnalyticsView.tsx')).not.toMatch(/Best channel/)
   })
 })

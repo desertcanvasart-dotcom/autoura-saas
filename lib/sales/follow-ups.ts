@@ -62,3 +62,14 @@ export function summariseFollowUps(requests: readonly Talked[], from: Date, now:
     byAgent: group(silent.filter(s => s.agent)),
   }
 }
+
+/** Still silent, still open and nobody wrote again: the ones to write to, longest silence first. */
+export function customersToWrite<C extends { client_id: string; client_name: string | null }>(cases: readonly C[], talks: readonly Talked[], from: Date, now: Date): Array<{ clientId: string; name: string; silentSince: string }> {
+  return cases.flatMap((c, i) => {
+    const s = firstSilence(talks[i], now.getTime())
+    if (!s || s.due < from.getTime() || s.followedAt !== null || s.booked || talks[i].closedAt !== null) return []
+    // They may have come back later than an answer is counted.
+    const last = talks[i].events.reduce((a, b) => (b.at > a.at ? b : a))
+    return last.us ? [{ clientId: c.client_id, name: c.client_name || 'No name', silentSince: new Date(last.at).toISOString() }] : []
+  }).sort((a, b) => a.silentSince.localeCompare(b.silentSince))
+}

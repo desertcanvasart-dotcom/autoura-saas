@@ -7,7 +7,7 @@ import { summariseReplies, type ReplyRow } from '@/lib/reports/reply-times'
 // answered, by source and week, and who is still waiting (migration 506).
 
 const DAYS: Record<string, number> = { '7d': 7, '30d': 30, '90d': 90, '1y': 365 }
-const WAITING_SHOWN = 10
+const WAITING_SHOWN = 200
 
 export async function GET(request: NextRequest) {
   const auth = await requireAuth()

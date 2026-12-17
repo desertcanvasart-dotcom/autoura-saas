@@ -96,7 +96,7 @@ export default function DashboardPage() {
         <p className="text-gray-600">
           The dashboard is deliberately focused on what needs action <em>today</em>. For trends and totals &mdash; revenue, bookings, and performance over time &mdash; open <strong>Reports</strong> in the sidebar (just under Dashboard); it opens on the <strong>Analytics</strong> tab. See <Link href="/docs/analytics-reports" className="text-primary-600 hover:underline">Reports</Link>.
         </p>
-        <DocScreenshot src="/docs/analytics-reports/analytics-overview.webp" alt="Reports, Analytics tab, with the forecast, key figures, booking pipeline and highlights" />
+        <DocScreenshot src="/docs/analytics-reports/analytics-overview.webp" alt="Reports, Analytics tab, with the key figures, the Needs attention list and the way from request to booking" />
       </section>
 
       {/* Previous / next — from the docs order (pager.tsx) */}
