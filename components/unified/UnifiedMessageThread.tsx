@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Loader2, Mail, Star, Archive, User, Send } from 'lucide-react'
 import EmailReplyComposer from './EmailReplyComposer'
+import EmailAttachments from './EmailAttachments'
 import { useAuth } from '@/app/contexts/AuthContext'
 import LinkedText from '@/components/inbox/LinkedText'
 import { renderEmailHtml } from '@/lib/email/render-body'
@@ -142,15 +143,7 @@ export default function UnifiedMessageThread({ conversation, onConversationUpdat
                 ) : (
                   <p className="text-sm text-gray-700 whitespace-pre-wrap"><LinkedText text={msg.body_text || msg.snippet} /></p>
                 )}
-                {msg.attachments?.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {msg.attachments.map((att: any, i: number) => (
-                      <span key={i} className="text-xs bg-white border border-gray-200 rounded px-1.5 py-0.5 text-gray-500">
-                        {att.filename || `Attachment ${i + 1}`}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <EmailAttachments messageId={msg.id} attachments={msg.attachments} />
               </div>
             </div>
           ))

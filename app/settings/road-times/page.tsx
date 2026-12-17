@@ -9,7 +9,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2, Pencil, RotateCcw, Check, X } from 'lucide-react'
-import { formatDriveTime, type RoadTimeSource } from '@/lib/maps/road-times'
+import { formatDriveTime } from '@/lib/maps/drive-time'
+import type { RoadTimeSource } from '@/lib/maps/road-times'
 
 interface Pair { from: string; to: string; km: number; minutes: number; source: RoadTimeSource }
 interface Data { cities: string[]; pairs: Pair[]; yours: number; canWrite: boolean; credit: string }

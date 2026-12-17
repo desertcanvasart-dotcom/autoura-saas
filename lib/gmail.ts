@@ -1,7 +1,7 @@
 import { openToken } from '@/lib/token-crypto'
 import { encodeEmailHeader } from '@/lib/email/mime-header'
 import { google } from '@/lib/google'
-import { escapeHtml } from './html-escape'
+import { messageBodies, messageAttachments, missingBodyParts } from './email/message-body'
 
 // A FRESH OAuth2 client per call — never a shared module-level singleton.
 // setCredentials() mutates the client, so a shared instance lets concurrent
@@ -22,13 +22,6 @@ export function createOAuthClient() {
 function sanitizeHeaderValue(value: string): string {
   return String(value ?? '').replace(/[\r\n]+/g, ' ').trim()
 }
-
-/**
- * HTML-escape untrusted text before embedding it in markup. Inbound email
- * bodies are attacker-controlled and are later rendered with
- * dangerouslySetInnerHTML, so a plain-text body containing e.g.
- * `</pre><script>...` must not break out of its wrapper.
- */
 
 // Scopes for Gmail access
 export const GMAIL_SCOPES = [
@@ -81,6 +74,26 @@ export async function getUserEmail(accessToken: string) {
   return data.email
 }
 
+/**
+ * A long body arrives without its content: Gmail gives an attachment id to
+ * fetch it by. Fetched here and put back in place, so the email does not read
+ * as empty. Best-effort: a part that cannot be fetched stays empty.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function fillMissingBodies(gmail: any, message: any): Promise<void> {
+  if (!message?.id) return
+  for (const part of missingBodyParts(message.payload)) {
+    try {
+      const { data } = await gmail.users.messages.attachments.get({
+        userId: 'me', messageId: message.id, id: part.body!.attachmentId,
+      })
+      if (data?.data) part.body!.data = data.data
+    } catch (err) {
+      console.error('Email body could not be fetched:', (err as Error)?.message || err)
+    }
+  }
+}
+
 // Fetch emails from inbox
 export async function fetchEmails(
   accessToken: string,
@@ -101,17 +114,28 @@ export async function fetchEmails(
   const messages = response.data.messages || []
   const nextPageToken = response.data.nextPageToken
 
-  // Fetch full message details
-  const fullMessages = await Promise.all(
-    messages.map(async (msg) => {
-      const detail = await gmail.users.messages.get({
-        userId: 'me',
-        id: msg.id!,
-        format: 'full',
-      })
-      return parseEmailMessage(detail.data)
-    })
-  )
+  // Each message in full, a few at a time. One that fails (deleted between
+  // the listing and now, or Gmail briefly refusing) is left out: it used to
+  // fail the whole list, and the inbox showed an error instead of the mail.
+  const fullMessages: ReturnType<typeof parseEmailMessage>[] = []
+  const BATCH = 10
+  for (let i = 0; i < messages.length; i += BATCH) {
+    const settled = await Promise.allSettled(
+      messages.slice(i, i + BATCH).map(async (msg) => {
+        const detail = await gmail.users.messages.get({ userId: 'me', id: msg.id!, format: 'full' })
+        await fillMissingBodies(gmail, detail.data)
+        return parseEmailMessage(detail.data)
+      }),
+    )
+    let firstError: unknown = null
+    for (const r of settled) {
+      if (r.status === 'fulfilled') fullMessages.push(r.value)
+      else firstError ??= r.reason
+    }
+    // Nothing at all could be read: that is the mailbox failing (a revoked
+    // connection, an outage), not one message — say so.
+    if (firstError && fullMessages.length === 0 && i + BATCH >= messages.length) throw firstError
+  }
 
   return { messages: fullMessages, nextPageToken }
 }
@@ -128,6 +152,7 @@ export async function fetchEmail(
     id: messageId,
     format: 'full',
   })
+  await fillMissingBodies(gmail, response.data)
   return parseEmailMessage(response.data)
 }
 
@@ -200,87 +225,9 @@ export function parseEmailMessage(message: any) {
   const getHeader = (name: string) =>
     headers.find((h: any) => h.name.toLowerCase() === name.toLowerCase())?.value || ''
 
-  // Get email body
-  let body = ''
-  
-  // Helper to extract body from parts recursively
-  const extractBody = (payload: any): string => {
-    // Direct body data
-    if (payload.body?.data) {
-      const mimeType = payload.mimeType || ''
-      if (mimeType === 'text/html') {
-        return Buffer.from(payload.body.data, 'base64').toString('utf-8')
-      }
-      if (mimeType === 'text/plain') {
-        return `<pre style="white-space: pre-wrap; font-family: inherit;">${escapeHtml(Buffer.from(payload.body.data, 'base64').toString('utf-8'))}</pre>`
-      }
-    }
-    
-    // Check parts (multipart emails)
-    if (payload.parts) {
-      // First try to find HTML part
-      for (const part of payload.parts) {
-        if (part.mimeType === 'text/html' && part.body?.data) {
-          return Buffer.from(part.body.data, 'base64').toString('utf-8')
-        }
-        // Recurse into nested multipart
-        if (part.mimeType?.startsWith('multipart/')) {
-          const nested = extractBody(part)
-          if (nested) return nested
-        }
-      }
-      // Fallback to plain text
-      for (const part of payload.parts) {
-        if (part.mimeType === 'text/plain' && part.body?.data) {
-          return `<pre style="white-space: pre-wrap; font-family: inherit;">${escapeHtml(Buffer.from(part.body.data, 'base64').toString('utf-8'))}</pre>`
-        }
-      }
-      // Try nested parts
-      for (const part of payload.parts) {
-        if (part.parts) {
-          const nested = extractBody(part)
-          if (nested) return nested
-        }
-      }
-    }
-    
-    return ''
-  }
-
-  if (message.payload) {
-    body = extractBody(message.payload)
-  }
-
-  // Extract attachments
-  const attachments: Array<{
-    id: string
-    filename: string
-    mimeType: string
-    size: number
-  }> = []
-
-  const extractAttachments = (payload: any) => {
-    // Check if this part is an attachment (has filename AND attachmentId)
-    if (payload.filename && payload.filename.length > 0 && payload.body?.attachmentId) {
-      attachments.push({
-        id: payload.body.attachmentId,
-        filename: payload.filename,
-        mimeType: payload.mimeType || 'application/octet-stream',
-        size: payload.body.size || 0
-      })
-    }
-    
-    // Recurse into parts
-    if (payload.parts) {
-      for (const part of payload.parts) {
-        extractAttachments(part)
-      }
-    }
-  }
-
-  if (message.payload) {
-    extractAttachments(message.payload)
-  }
+  // The body and the files, from every part (lib/email/message-body).
+  const body = messageBodies(message.payload).display
+  const attachments = messageAttachments(message.payload)
 
   return {
     id: message.id,

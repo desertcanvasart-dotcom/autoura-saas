@@ -6,6 +6,8 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { VISIBLE_MAIL_FILTER, pushToGmail } from '@/lib/email/mail-state'
+import { companyMailboxes } from '@/lib/gmail-mailbox'
 
 export async function GET(request: NextRequest) {
   try {
@@ -33,6 +35,8 @@ export async function GET(request: NextRequest) {
       .order('sent_at', { ascending: false })
       .limit(limit)
 
+    // Mail deleted (or marked spam) in Gmail is left out (lib/email/mail-state).
+    query = query.or(VISIBLE_MAIL_FILTER)
     if (conversationId) query = query.eq('unified_conversation_id', conversationId)
     else if (threadId) query = query.eq('gmail_thread_id', threadId)
 
@@ -98,6 +102,13 @@ export async function PATCH(request: NextRequest) {
       .single()
 
     if (error) throw error
+
+    // The same in Gmail, so the two do not disagree.
+    const change = action === 'mark_read' ? { removeLabelIds: ['UNREAD'] }
+      : action === 'mark_unread' ? { addLabelIds: ['UNREAD'] }
+      : action === 'star' ? { addLabelIds: ['STARRED'] }
+      : { removeLabelIds: ['STARRED'] }
+    await pushToGmail(await companyMailboxes(tenant_id, auth.user?.id), [messageId], change)
 
     // If we just marked an inbound as read, recompute unread count on the unified conv
     if (action === 'mark_read' && data?.unified_conversation_id) {

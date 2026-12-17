@@ -10,6 +10,8 @@ import { resolveCityCoordinates } from '@/lib/constants/egypt-city-coordinates'
 import { EGYPT_ROAD_TIMES } from '@/lib/constants/egypt-road-times'
 import { distanceKm } from '@/lib/maps/zone-suggest'
 
+export { formatDriveTime } from './drive-time'
+
 export type RoadTimeSource = 'yours' | 'osm' | 'estimate'
 export interface RoadTime { km: number; minutes: number; source: RoadTimeSource }
 
@@ -45,14 +47,6 @@ export function roadTime(a: string, b: string, yours: RoadTimeRow[] = []): RoadT
   if (!p || !q) return null
   const km = Math.round(distanceKm(p, q) * ESTIMATE_ROAD_FACTOR)
   return { km, minutes: Math.round((km / ESTIMATE_KMH) * 60), source: 'estimate' }
-}
-
-/** 205 → "3h25"; 45 → "45 min". */
-export function formatDriveTime(minutes: number): string {
-  const m = Math.round(minutes)
-  if (m < 60) return `${m} min`
-  const h = Math.floor(m / 60), r = m % 60
-  return r === 0 ? `${h}h` : `${h}h${String(r).padStart(2, '0')}`
 }
 
 /** Checks a company's own figure; "3:25", "3h25" and plain minutes are all accepted. */

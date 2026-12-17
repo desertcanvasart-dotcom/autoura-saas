@@ -95,16 +95,44 @@ describe('which messages a run considers', () => {
   it('no stored id (first run) or a manual sync: the date window', async () => {
     const { gmail, calls } = fakeGmail({ listing: [{ id: 'x' }] })
     expect((await collectCandidates(gmail, { ...base, useHistory: true, startHistoryId: null })).mode).toBe('listing')
-    expect((await collectCandidates(gmail, { ...base, useHistory: false, startHistoryId: '5' })).mode).toBe('listing')
     expect(calls.historyList).toBe(0)
+    // A manual sync with a stored id still lists the window; Gmail's history
+    // is read once, only for what was read or deleted since.
+    expect((await collectCandidates(gmail, { ...base, useHistory: false, startHistoryId: '5' })).mode).toBe('listing')
+    expect(calls.historyList).toBe(1)
   })
 
-  it('more history than one run takes: capped, and marked truncated so the id is not advanced', async () => {
+  it('more history than one run takes: stops after a page, and says where to carry on from', async () => {
+    const page = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ id: `m${from + i}`, labelIds: ['INBOX'] }))
+    let call = 0
+    const gmail = {
+      users: {
+        getProfile: async () => ({ data: { historyId: '900' } }),
+        history: {
+          list: async () => {
+            call++
+            return call === 1
+              ? { data: { history: [{ id: '850', messagesAdded: page(0, MAX_HISTORY_MESSAGES + 20).map(m => ({ message: m })) }], nextPageToken: 'p2' } }
+              : { data: { history: [{ id: '870', messagesAdded: page(1000, 5).map(m => ({ message: m })) }] } }
+          },
+        },
+        messages: { list: async () => ({ data: {} }), get: async () => ({ data: {} }) },
+      },
+    } as unknown as Gmail
+    const c = await collectCandidates(gmail, { ...base, useHistory: true, startHistoryId: '800' })
+    // The whole page is kept: the id advances past it, so nothing may be dropped.
+    expect(c.refs).toHaveLength(MAX_HISTORY_MESSAGES + 20)
+    expect(c.truncated).toBe(true)
+    expect(c.resumeHistoryId).toBe('850')
+    expect(call).toBe(1)
+  })
+
+  it('a large backlog with nothing more to read is not truncated: the id advances', async () => {
     const many = Array.from({ length: MAX_HISTORY_MESSAGES + 20 }, (_, i) => ({ id: `m${i}`, labelIds: ['INBOX'] }))
     const { gmail } = fakeGmail({ history: many })
     const c = await collectCandidates(gmail, { ...base, useHistory: true, startHistoryId: '800' })
-    expect(c.refs).toHaveLength(MAX_HISTORY_MESSAGES)
-    expect(c.truncated).toBe(true)
+    expect(c.refs).toHaveLength(MAX_HISTORY_MESSAGES + 20)
+    expect(c.truncated).toBe(false)
   })
 })
 

@@ -5,6 +5,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { markTeamNotificationsRead } from '@/lib/notifications'
 import { clampedIntParam, MAX_LIST_LIMIT } from '@/lib/http/list-params'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
+import { VISIBLE_MAIL_FILTER, pushToGmail } from '@/lib/email/mail-state'
+import { companyMailboxes } from '@/lib/gmail-mailbox'
 
 export async function GET(
   request: NextRequest,
@@ -68,6 +70,7 @@ export async function GET(
         .from('email_messages')
         .select('*')
         .eq('unified_conversation_id', id)
+        .or(VISIBLE_MAIL_FILTER) // not what was deleted in Gmail (lib/email/mail-state)
         .order('sent_at', { ascending: false }) // the newest, put in time order below
         .limit(messagesLimit)
 
@@ -174,12 +177,23 @@ export async function PATCH(
       }
 
       // Mark emails as read
-      await supabase
+      const { data: nowRead } = await supabase
         .from('email_messages')
         .update({ is_read: true })
         .eq('unified_conversation_id', id)
         .eq('direction', 'inbound')
         .eq('is_read', false)
+        .select('gmail_message_id, tenant_id')
+      // Read here is read in Gmail too (lib/email/mail-state).
+      const readRows = (nowRead ?? []) as Array<{ gmail_message_id: string | null; tenant_id: string }>
+      if (readRows.length > 0) {
+        const { data: who } = await supabase.auth.getUser()
+        await pushToGmail(
+          await companyMailboxes(readRows[0].tenant_id, who?.user?.id),
+          readRows.map(r => r.gmail_message_id ?? ''),
+          { removeLabelIds: ['UNREAD'] },
+        )
+      }
 
       // Mark trip-thread messages as read
       await supabase

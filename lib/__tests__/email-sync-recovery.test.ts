@@ -49,11 +49,13 @@ describe('history too old — the date-window fallback', () => {
     expect(c).toMatchObject({ truncated: false, historyId: '900' })
   })
 
-  it('an ordinary (non-history) run still lists one page of maxResults', async () => {
+  it('a first or manual (non-history) run lists the whole window, not the newest page', async () => {
+    // One page (the newest 50) and the history id then moved on: the rest of
+    // a newly connected mailbox's recent mail was never imported.
     const { gmail, pages } = pagedGmail(1200)
     const c = await collectCandidates(gmail, { ...base, useHistory: false })
-    expect(c.refs).toHaveLength(50)
-    expect(pages).toHaveLength(1)
+    expect(c.refs).toHaveLength(1200)
+    expect(pages.length).toBeGreaterThan(1)
   })
 })
 

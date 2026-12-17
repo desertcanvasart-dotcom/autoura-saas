@@ -5,6 +5,7 @@ import { useAuth } from '@/app/contexts/AuthContext'
 import UnifiedConversationComposer from '@/components/unified/UnifiedConversationComposer'
 import LinkedText from '@/components/inbox/LinkedText'
 import { renderEmailHtml } from '@/lib/email/render-body'
+import EmailAttachments from '@/components/unified/EmailAttachments'
 import { emailHtmlToText } from '@/lib/email/polish-email'
 import TranslatableEmail from '@/components/inbox/TranslatableEmail'
 import { showToast } from '@/app/contexts/ToastContext'
@@ -460,6 +461,11 @@ export default function ConversationsPage() {
                             <p className="whitespace-pre-wrap break-words"><LinkedText text={msg.content} /></p>
                           ) : (
                             <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                          )}
+
+                          {/* An email's files: open or download (they were not shown here). */}
+                          {msg.channel === 'email' && (
+                            <EmailAttachments messageId={msg.id} attachments={msg.attachments} />
                           )}
 
                           {/* Media attachment */}

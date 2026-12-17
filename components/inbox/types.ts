@@ -26,6 +26,8 @@ export interface Email {
     filename: string
     mimeType: string
     size: number
+    /** A picture shown inside the text (`cid:`). */
+    contentId?: string
   }>
 }
 

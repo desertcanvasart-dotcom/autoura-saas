@@ -3,7 +3,11 @@
 import { swapSignatureBlock } from '@/lib/email/signature'
 import { useEffect, useRef, useState } from 'react'
 import { Sparkles, Loader2, RefreshCw, X, Check, Send, Paperclip, PenLine } from 'lucide-react'
+import dynamic from 'next/dynamic'
 import RichReplyEditor, { plainTextToHtml, htmlToPlainText } from './RichReplyEditor'
+
+// Loaded when it is opened: one copy for every screen, outside the pages' own code.
+const EmailPreview = dynamic(() => import('@/components/inbox/EmailPreview'), { ssr: false })
 
 interface Conversation {
   id: string
@@ -53,6 +57,7 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
   const [bcc, setBcc] = useState('')
   const [showCopies, setShowCopies] = useState(false)
   const [bodyHtml, setBodyHtml] = useState('')
+  const [showPreview, setShowPreview] = useState(false)
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
 
@@ -460,6 +465,16 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
               </div>
             )}
           </div>
+          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPreview(true)}
+            disabled={!canSend}
+            className="text-sm px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            title="See the email as it will arrive, before sending"
+          >
+            Preview
+          </button>
           <button
             onClick={() => send()}
             disabled={!canSend}
@@ -468,6 +483,19 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
             {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             {sending ? 'Sending…' : 'Send reply'}
           </button>
+          </div>
+          {showPreview && (
+            <EmailPreview
+              to={conversation.client_email}
+              cc={cc}
+              bcc={bcc}
+              subject={subject}
+              html={bodyHtml}
+              attachments={attachments}
+              onBack={() => setShowPreview(false)}
+              onSend={() => { setShowPreview(false); void send() }}
+            />
+          )}
         </div>
       </div>
     </div>

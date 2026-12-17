@@ -7,6 +7,8 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { pushToGmail } from '@/lib/email/mail-state'
+import { companyMailboxes } from '@/lib/gmail-mailbox'
 import { waitingSince } from '@/lib/email/automated-senders'
 import { orIlikeContains } from '@/lib/postgrest-search'
 
@@ -108,13 +110,20 @@ export async function PATCH(request: NextRequest) {
     let patch: Record<string, any> = {}
     if (action === 'mark_read') {
       // Clear unread count + mark any inbound messages as read
-      await supabase
+      const { data: nowRead } = await supabase
         .from('email_messages')
         .update({ is_read: true })
         .eq('tenant_id', tenant_id)
         .eq('unified_conversation_id', conversationId)
         .eq('direction', 'inbound')
         .eq('is_read', false)
+        .select('gmail_message_id')
+      // Read here is read in Gmail too (lib/email/mail-state).
+      await pushToGmail(
+        await companyMailboxes(tenant_id, authResult.user?.id),
+        ((nowRead ?? []) as Array<{ gmail_message_id: string | null }>).map(r => r.gmail_message_id ?? ''),
+        { removeLabelIds: ['UNREAD'] },
+      )
       patch.unread_messages = 0
     } else if (action === 'archive') {
       patch.status = 'archived'
