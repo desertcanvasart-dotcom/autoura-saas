@@ -2018,6 +2018,7 @@ export interface Database {
           status: string
           requested_via: string
           from_chat: Json | null
+          supplier_line_id: string | null
           created_at: string
           created_by: string | null
           priced_at: string | null
@@ -2048,6 +2049,7 @@ export interface Database {
           status?: string
           requested_via?: string
           from_chat?: Json | null
+          supplier_line_id?: string | null
           created_at?: string
           created_by?: string | null
           priced_at?: string | null
@@ -2078,6 +2080,7 @@ export interface Database {
           status?: string
           requested_via?: string
           from_chat?: Json | null
+          supplier_line_id?: string | null
           created_at?: string
           created_by?: string | null
           priced_at?: string | null
@@ -2089,6 +2092,13 @@ export interface Database {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "booking_extras_supplier_line_id_fkey"
+            columns: ["supplier_line_id"]
+            isOneToOne: false
+            referencedRelation: "booking_supplier_status"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "booking_extras_tenant_id_fkey"
             columns: ["tenant_id"]

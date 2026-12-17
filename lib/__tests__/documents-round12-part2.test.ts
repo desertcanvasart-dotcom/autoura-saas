@@ -141,6 +141,10 @@ describe('a confirmed extra’s supplier cost', () => {
     expect(manifestCost({ supplier_cost: 150, supplier_currency: 'EGP' }, 'JPY')).toEqual({ quotedCost: 150, costCurrency: 'EGP' })
     expect(manifestCost({ supplier_cost: 150, supplier_currency: 'egp' }, 'USD')).toEqual({ quotedCost: 150, costCurrency: 'EGP' })
   })
+  it('covers every unit sold', () => {
+    expect(manifestCost({ supplier_cost: 150.1, quantity: 3 }, 'EUR').quotedCost).toBe(450.3)
+    expect(manifestCost({ supplier_cost: 150, quantity: 0 }, 'EUR').quotedCost).toBe(150)
+  })
   it('in the booking currency, stays as it is (null = the booking’s)', () => {
     expect(manifestCost({ supplier_cost: 150, supplier_currency: 'jpy' }, 'JPY')).toEqual({ quotedCost: 150, costCurrency: null })
     expect(manifestCost({ supplier_cost: 150 }, 'JPY')).toEqual({ quotedCost: 150, costCurrency: null })

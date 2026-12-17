@@ -540,10 +540,10 @@ function AddExtraForm({ bookingId, currency, start, agreed, onDone, onError }: A
         <label className="text-xs text-gray-600">Quantity
           <input type="number" min="1" value={quantity} onChange={e => setQuantity(e.target.value)} className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg" />
         </label>
-        <label className="text-xs text-gray-600">{kind === 'upgrade' ? `Difference (${currencySymbol(currency)})` : `Price (${currencySymbol(currency)})`}
+        <label className="text-xs text-gray-600">{kind === 'upgrade' ? `Difference each (${currencySymbol(currency)})` : `Price each (${currencySymbol(currency)})`}
           <input type="number" min="0" step="0.01" value={price} onChange={e => setPrice(e.target.value)} placeholder="leave blank to quote later" className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg" />
         </label>
-        <label className="text-xs text-gray-600">We pay ({currencySymbol(currency)})
+        <label className="text-xs text-gray-600">We pay each ({currencySymbol(currency)})
           <input type="number" min="0" step="0.01" value={supplierCost} onChange={e => setSupplierCost(e.target.value)} placeholder="optional" className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg" />
         </label>
       </div>

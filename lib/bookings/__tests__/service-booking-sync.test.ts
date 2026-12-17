@@ -31,6 +31,9 @@ describe('one row per service line, replacing the pre-446 rows', () => {
   it('an untouched old supplier-day row is replaced by its lines', () => {
     expect(planLineSync(lines, [old({})])).toEqual({ add: lines, replace: ['r1'] })
   })
+  it('a sold extra\'s line is never replaced, nor taken for an itinerary line', () => {
+    expect(planLineSync(lines, [old({ is_extra: true })])).toEqual({ add: lines, replace: [] })
+  })
 
   it('an old row someone worked on stays and still covers its lines', () => {
     for (const worked of [{ status: 'accepted' }, { confirmation_number: 'C-1' }, { confirmed_cost: 50 }, { has_expense: true }, { status: 'cancelled' }]) {

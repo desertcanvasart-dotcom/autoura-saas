@@ -89,7 +89,7 @@ export async function tripPnl(tx: PoolClient, ctx: AgentContext, url: URL): Prom
 function extrasUnderRls(tx: PoolClient): ExtrasLoader {
   return async (ids, tenantId) => {
     const { rows } = await tx.query(
-      `select x.title, x.quantity, x.unit_price, x.currency, x.supplier_cost, x.supplier_currency, x.confirmed_at, b.itinerary_id::text
+      `select x.title, x.quantity, x.unit_price, x.currency, x.supplier_cost, x.supplier_currency, x.confirmed_at, x.supplier_line_id::text, b.itinerary_id::text
          from public.booking_extras x join public.bookings b on b.id = x.booking_id
         where x.status = 'confirmed' and b.itinerary_id::text = any($1::text[]) and b.tenant_id = $2`,
       [ids, tenantId],

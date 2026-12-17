@@ -123,7 +123,7 @@ export async function loadTripPnls(
       for (let i = 0; i < itineraryIds.length; i += MAX_IN_FILTER_IDS) {
         let q = extrasAdmin()
           .from('booking_extras')
-          .select('title, quantity, unit_price, currency, supplier_cost, supplier_currency, confirmed_at, bookings!inner(itinerary_id, tenant_id)')
+          .select('title, quantity, unit_price, currency, supplier_cost, supplier_currency, confirmed_at, supplier_line_id, bookings!inner(itinerary_id, tenant_id)')
           .eq('status', 'confirmed')
           .in('bookings.itinerary_id', itineraryIds.slice(i, i + MAX_IN_FILTER_IDS))
         if (tenantId) q = q.eq('bookings.tenant_id', tenantId)
