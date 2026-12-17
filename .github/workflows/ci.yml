@@ -88,7 +88,7 @@ jobs:
         # FULL tsc, not a scoped subset — same change as travel-ops-pro
         # 2026-07-14: the scoped check structurally cannot catch app-code type
         # errors (proven there by a regression that merged with green CI).
-        run: NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit
+        run: NODE_OPTIONS=--max-old-space-size=5120 npx tsc --noEmit
 
       - name: Production build (env-less)
         # Catches module-scope env crashes that only surface during `next
@@ -97,7 +97,7 @@ jobs:
         # import with SUPABASE_SERVICE_ROLE_KEY!). The codebase's build-safe
         # convention (lazy/mock clients) makes an env-less build possible;
         # this step keeps it that way.
-        run: NODE_OPTIONS=--max-old-space-size=4096 npx next build
+        run: NODE_OPTIONS=--max-old-space-size=5120 npx next build
 
       - name: Publish site renderer build (sites/)
         # The second Next app (docs/publish/PLAN.md D1) is its own Railway
