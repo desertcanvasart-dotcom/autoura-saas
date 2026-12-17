@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FollowUpReport, Group } from '@/lib/sales/follow-ups'
 
-const share = (n: number, of: number) => (of ? ` (${Math.round((n / of) * 100)}%)` : '')
+const Share = ({ n, of }: { n: number; of: number }) => (of ? <span className="block text-xs text-gray-500 sm:inline sm:ml-1">{Math.round((n / of) * 100)}%</span> : null)
 const th = 'py-2 text-xs font-medium text-gray-500'
 
 export default function FollowUps({ range }: { range: string }) {
@@ -39,7 +39,7 @@ export default function FollowUps({ range }: { range: string }) {
     <section className="bg-white rounded-lg shadow-sm border border-gray-200 p-4" aria-labelledby="follow-ups">
       <h3 id="follow-ups" className="text-base font-semibold text-gray-900">When customers go silent</h3>
       <p className="text-xs text-gray-500 mt-1">
-        Requests where the customer did not answer for 3 days, counted once, {data?.since ? `since ${new Date(data.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, when the board’s records begin` : 'in this period'}.
+        Requests where the customer did not answer for 3 days, counted once, and whether they answered in the next 14 days. {data?.since ? `Since ${new Date(data.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, when the board’s records begin` : 'In this period'}.
       </p>
       {state === 'failed' ? (
         <p className="text-sm text-red-700 mt-4">
@@ -56,7 +56,7 @@ export default function FollowUps({ range }: { range: string }) {
               <tr className="border-b border-gray-200">
                 <th className={`${th} text-left`}>After 3 days</th>
                 <th className={`${th} text-right`}>Requests</th>
-                <th className={`${th} text-right`}>Answered within 14 days</th>
+                <th className={`${th} text-right`}>Answered</th>
                 <th className={`${th} text-right`}>Booked</th>
               </tr>
             </thead>
@@ -65,8 +65,8 @@ export default function FollowUps({ range }: { range: string }) {
                 <tr key={label} className="border-b border-gray-100 last:border-0 tabular-nums text-gray-900">
                   <td className="py-2 pr-3">{label}</td>
                   <td className="py-2 text-right">{g.requests}</td>
-                  <td className="py-2 text-right">{g.answered}{share(g.answered, g.requests)}</td>
-                  <td className="py-2 text-right">{g.booked}{share(g.booked, g.requests)}</td>
+                  <td className="py-2 text-right">{g.answered}<Share n={g.answered} of={g.requests} /></td>
+                  <td className="py-2 text-right">{g.booked}<Share n={g.booked} of={g.requests} /></td>
                 </tr>
               ))}
             </tbody>
