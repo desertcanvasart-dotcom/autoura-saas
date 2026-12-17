@@ -45,6 +45,9 @@ import { cruiseDayCar, carItems } from '@/app/pricing-grid/lib/cruise-day-car'
 export interface GridBlock extends DayBlock {
   /** From /api/day-blocks: each paid attraction and the fee(s) it lands on. */
   attraction_checks?: { name: string; ok: boolean; fees?: string[] }[]
+  /** From /api/day-blocks: dayOutFrom() of the block. The tour form reads it
+   *  here: importing this module would put the city tables in the Tours page. */
+  day_out_from?: string | null
 }
 
 export interface BlockApplied {
@@ -226,7 +229,7 @@ export function transportStart(transport: string | null | undefined): string | n
  * leaves that city, sees the sights in another, and is back the same night.
  * null = the day is in the block's own city, next door, or moves on.
  */
-export function dayOutFrom(block: Pick<DayBlock, 'transport' | 'city' | 'day_type' | 'night'>): string | null {
+export function dayOutFrom(block: { transport: string | null; city: string | null; day_type: string; night: string }): string | null {
   if (block.day_type !== 'tour' || block.night !== 'same') return null
   const start = transportStart(block.transport)
   return start && block.city && farApart(start, block.city) ? start : null

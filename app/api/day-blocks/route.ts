@@ -17,6 +17,7 @@ import { checkBlockAttractions } from '@/lib/day-blocks/attraction-check'
 import { sightCovered } from '@/lib/pricing/land-package'
 import { BLOCK_COLS, BLOCK_WRITE_DENIED, BLOCK_WRITE_ROLES } from '@/lib/day-blocks/access'
 import { validateNewBlock } from '@/lib/day-blocks/from-grid-day'
+import { dayOutFrom } from '@/lib/day-blocks/grid-apply'
 import type { Json } from '@/types/database.types'
 
 export const dynamic = 'force-dynamic'
@@ -50,6 +51,7 @@ export async function GET() {
       const pkg = b.land_package_id ? pkgById.get(b.land_package_id) : undefined
       return {
         ...b,
+        day_out_from: dayOutFrom(b),
         attraction_checks: checkBlockAttractions(b.attractions ?? [], fees, aliasIndex).map(c =>
           !c.ok && pkg && sightCovered(pkg, c.name) ? { name: c.name, ok: true, fees: [`included in ${pkg.package_name}`] } : c),
       }

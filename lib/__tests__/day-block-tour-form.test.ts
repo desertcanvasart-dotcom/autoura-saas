@@ -48,7 +48,7 @@ describe('a day tour block in a package', () => {
   })
 
   it('a day out of town says where it starts, so the tour prices that road', () => {
-    const luxor = block({ city: 'Luxor', transport: 'road Hurghada-Luxor-Hurghada, 15h' })
+    const luxor = block({ city: 'Luxor', transport: 'road Hurghada-Luxor-Hurghada, 15h', day_out_from: 'Hurghada' })
     expect(blockToTourDay(luxor, FEES)).toMatchObject({ city: 'Luxor', dayTripFrom: 'Hurghada', length: 'long_day_tour' })
   })
 

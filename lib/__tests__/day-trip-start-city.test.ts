@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { applyBlockToGridDay, dayOutFrom, transportStart, type GridBlock } from '@/lib/day-blocks/grid-apply'
 import { SLOT_DEFINITIONS, type AllRates, type GridDay } from '@/app/pricing-grid/types'
 
@@ -119,8 +119,28 @@ describe('the starting city the block states decides the car', () => {
     expect(toPick).toContain('Day trip Hurghada → Luxor and back (Intercity Day Trip)')
   })
   it('a day in its own city is no day trip', () => {
+    expect(dayOutFrom(luxor)).toBe('Hurghada')
     expect(dayOutFrom({ ...luxor, transport: 'day tour Luxor, 8h' })).toBeNull()
     expect(dayOutFrom({ ...luxor, night: 'move' })).toBeNull()
+  })
+})
+
+describe('GET /api/day-blocks', () => {
+  it('sends each block with the city it goes out from: the tour form reads it', async () => {
+    const tables: Record<string, unknown[]> = { day_blocks: [
+      { code: 'HRG-LXR', day_type: 'tour', night: 'same', city: 'Luxor', transport: 'road Hurghada-Luxor-Hurghada, 15h', attractions: [] },
+      { code: 'LXR', day_type: 'tour', night: 'same', city: 'Luxor', transport: 'day tour Luxor, 8h', attractions: [] },
+    ] }
+    vi.doMock('@/lib/supabase-server', () => ({
+      requireAuth: async () => ({ error: null, tenant_id: 't', role: 'admin', supabase: { from: (t: string) => {
+        const res = Promise.resolve({ data: tables[t] ?? [], error: null })
+        const q = { select: () => q, eq: () => q, order: () => q, then: res.then.bind(res) }
+        return q
+      } } }),
+    }))
+    const { GET } = await import('@/app/api/day-blocks/route')
+    const json = await (await GET()).json()
+    expect(json.data.blocks.map((b: { day_out_from: string | null }) => b.day_out_from)).toEqual(['Hurghada', null])
   })
 })
 
