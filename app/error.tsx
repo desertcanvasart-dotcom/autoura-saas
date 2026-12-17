@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import BrandMark from '@/components/BrandMark'
+import { reloadIfUpdated } from '@/lib/reload-after-update'
 
 // Any page that throws lands here instead of Next's bare default. The error
 // itself is already logged (and alerted) on the server by instrumentation.ts;
@@ -10,6 +11,7 @@ import BrandMark from '@/components/BrandMark'
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error(error)
+    void reloadIfUpdated()
   }, [error])
 
   return (
