@@ -10,7 +10,8 @@ import AttachmentList from '@/components/AttachmentList'
 import ClientLinkButton from '@/components/ClientLinkButton'
 import type { Email } from './types'
 import type { ComposeMode } from './ComposeModal'
-import { hasQuotedHistory, foldedCount } from '@/lib/email/thread-fold'
+import { resolveInlinePictures, attachmentUrl } from '@/lib/email/render-body'
+import { canFoldQuotes, foldedCount } from '@/lib/email/thread-fold'
 
 function nameOf(header: string): string {
   const m = header.match(/^\s*"?([^"<]*?)"?\s*</)
@@ -96,9 +97,15 @@ export default function ThreadView({
       {messages.map((m, i) => {
         if (i < folded && !m.isUnread) return null
         const expanded = open.has(m.id)
-        const quoted = hasQuotedHistory(m.body)
+        // Never a forwarded email, or one that is nothing but its quote.
+        const quoted = canFoldQuotes(m.body, m.subject)
         const quotesFolded = quoted && !quotesShown.has(m.id)
         const mine = isOwn(m)
+        // Pictures inside the text are attachments named by id: shown in place.
+        const bodyOf = (msg: Email) => resolveInlinePictures(
+          renderBody(msg.body),
+          (msg.attachments ?? []).filter(a => a.contentId).map(a => ({ contentId: a.contentId, url: attachmentUrl(userId, msg.id, a.id, a.filename) })),
+        )
         return (
           <article key={m.id} className="border border-gray-200 rounded-lg bg-white thread-message">
             <button
@@ -158,11 +165,11 @@ export default function ThreadView({
                 )}
                 <div className={quotesFolded ? 'email-quotes-folded' : undefined}>
                 {mine ? (
-                  <div className="email-body-content" dangerouslySetInnerHTML={{ __html: renderBody(m.body) }} />
+                  <div className="email-body-content" dangerouslySetInnerHTML={{ __html: bodyOf(m) }} />
                 ) : (
                   // An email someone sent us: readable in the reader's language.
                   <TranslatableEmail text={emailHtmlToText(m.body || m.snippet || '')}>
-                    <div className="email-body-content" dangerouslySetInnerHTML={{ __html: renderBody(m.body) }} />
+                    <div className="email-body-content" dangerouslySetInnerHTML={{ __html: bodyOf(m) }} />
                   </TranslatableEmail>
                 )}
                 </div>

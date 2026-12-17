@@ -22,6 +22,8 @@ interface ForwardedAttachment {
   attachmentId: string
   filename: string
   mimeType: string
+  /** Set for a picture shown inside the forwarded text. */
+  contentId?: string
 }
 
 /** Most attachments a forward carries over from the original. */
@@ -249,6 +251,7 @@ export async function POST(request: NextRequest) {
           filename: String(f.filename || 'attachment'),
           mimeType: String(f.mimeType || 'application/octet-stream'),
           data: Buffer.from(data.data, 'base64url').toString('base64'),
+          ...(f.contentId ? { contentId: String(f.contentId) } : {}),
         })
       }
     }

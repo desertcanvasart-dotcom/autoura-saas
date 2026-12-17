@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import MessageBox from '@/components/whatsapp/MessageBox'
 import PolishBar from '@/components/whatsapp/PolishBar'
+import EmailPreview from '@/components/inbox/EmailPreview'
 import RichReplyEditor, { plainTextToHtml, htmlToPlainText } from './RichReplyEditor'
 import PricesUsed, { ratesOf } from '@/components/copilot/PricesUsed'
 import EmailPolishBar from '@/components/inbox/EmailPolishBar'
@@ -386,6 +387,7 @@ function EmailCompose({
 }: { conversation: UnifiedConversation; userId: string; onSent?: () => void }) {
   const [subject, setSubject] = useState('')
   const [bodyHtml, setBodyHtml] = useState('')
+  const [showPreview, setShowPreview] = useState(false)
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
 
@@ -700,6 +702,16 @@ function EmailCompose({
               </div>
             )}
           </div>
+          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPreview(true)}
+            disabled={!canSend}
+            className="text-sm px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            title="See the email as it will arrive, before sending"
+          >
+            Preview
+          </button>
           <button
             onClick={send}
             disabled={!canSend}
@@ -708,6 +720,17 @@ function EmailCompose({
             {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             {sending ? 'Sending…' : 'Send reply'}
           </button>
+          </div>
+          {showPreview && (
+            <EmailPreview
+              to={conversation.contact_email || ''}
+              subject={subject}
+              html={bodyHtml}
+              attachments={attachments}
+              onBack={() => setShowPreview(false)}
+              onSend={() => { setShowPreview(false); void send() }}
+            />
+          )}
         </div>
       </div>
     </>

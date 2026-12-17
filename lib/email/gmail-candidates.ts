@@ -22,6 +22,7 @@
 //     history id after a clean run, so failures are retried, not lost.
 
 import type { gmail_v1 } from 'googleapis'
+import { noteAdded, noteRemoved, noteDeleted, type MailChanges } from './mail-state'
 
 export type Gmail = gmail_v1.Gmail
 
@@ -37,8 +38,21 @@ export interface Candidates {
   refs: CandidateRef[]
   /** The mailbox's history id read BEFORE listing — store it after a clean run. */
   historyId: string | null
-  /** More history than one run takes: do not advance the id yet. */
+  /** More history than one run takes: do not advance to `historyId` yet. */
   truncated: boolean
+  /**
+   * When truncated: the last history record this run did read. Advancing to
+   * it lets the next run carry on from there. Without it the next run read
+   * the same first messages again, found them all stored, and never moved on:
+   * new mail stopped arriving until Google expired the id, about a week later.
+   */
+  resumeHistoryId?: string | null
+  /**
+   * Labels changed and messages deleted in Gmail since the last run (read,
+   * starred, to Trash, out of Spam), for mail already saved
+   * (lib/email/mail-state). Empty when Gmail's history could not be read.
+   */
+  changes: MailChanges
 }
 
 const SKIP_LABELS = new Set(['DRAFT', 'SPAM', 'TRASH'])
@@ -61,20 +75,23 @@ export async function currentHistoryId(gmail: Gmail): Promise<string | null> {
   }
 }
 
-async function fromHistory(gmail: Gmail, startHistoryId: string): Promise<{ refs: CandidateRef[]; truncated: boolean; noiseIds: Set<string> }> {
+async function fromHistory(gmail: Gmail, startHistoryId: string): Promise<{ refs: CandidateRef[]; truncated: boolean; noiseIds: Set<string>; resumeHistoryId: string | null; changes: MailChanges }> {
   const byId = new Map<string, CandidateRef>()
   const noiseIds = new Set<string>()
+  const changes: MailChanges = new Map()
   let pageToken: string | undefined
   let truncated = false
+  let lastRecordId: string | null = null
   do {
     const { data } = await gmail.users.history.list({
       userId: 'me',
       startHistoryId,
-      historyTypes: ['messageAdded'],
+      historyTypes: ['messageAdded', 'labelAdded', 'labelRemoved', 'messageDeleted'],
       maxResults: 500,
       ...(pageToken ? { pageToken } : {}),
     })
     for (const h of data.history ?? []) {
+      if (h.id) lastRecordId = String(h.id)
       for (const added of h.messagesAdded ?? []) {
         const m = added.message
         if (!m?.id) continue
@@ -83,13 +100,31 @@ async function fromHistory(gmail: Gmail, startHistoryId: string): Promise<{ refs
         if (labels.some(l => NOISE_LABELS.has(l))) noiseIds.add(m.id)
         byId.set(m.id, { id: m.id, threadId: m.threadId ?? null })
       }
+      // What happened to mail since: read, starred, binned, deleted.
+      for (const c of h.labelsAdded ?? []) {
+        if (c.message?.id) noteAdded(changes, c.message.id, c.labelIds ?? [])
+      }
+      for (const c of h.labelsRemoved ?? []) {
+        const m = c.message
+        if (!m?.id) continue
+        noteRemoved(changes, m.id, c.labelIds ?? [])
+        // Out of Spam or Trash: mail that was never saved is saved now.
+        const rescued = (c.labelIds ?? []).some(l => l === 'SPAM' || l === 'TRASH')
+        if (rescued && !(m.labelIds ?? []).some(l => SKIP_LABELS.has(l)) && !byId.has(m.id)) {
+          byId.set(m.id, { id: m.id, threadId: m.threadId ?? null })
+        }
+      }
+      for (const c of h.messagesDeleted ?? []) {
+        if (c.message?.id) { noteDeleted(changes, c.message.id); byId.delete(c.message.id) }
+      }
     }
     pageToken = data.nextPageToken ?? undefined
-    // At the cap: stop, and do not advance the id — the next run replays from
-    // the same point, and the stored-check skips what this run already saved.
-    if (byId.size >= MAX_HISTORY_MESSAGES) { truncated = true; break }
+    // At the cap with more to read: stop after this whole page. The next run
+    // carries on from the last record read (resumeHistoryId). Nothing of the
+    // page is dropped, or advancing past it would lose those messages.
+    if (pageToken && byId.size >= MAX_HISTORY_MESSAGES) { truncated = true; break }
   } while (pageToken)
-  return { refs: [...byId.values()].slice(0, MAX_HISTORY_MESSAGES), truncated, noiseIds }
+  return { refs: [...byId.values()], truncated, noiseIds, resumeHistoryId: truncated ? lastRecordId : null, changes }
 }
 
 /**
@@ -158,7 +193,7 @@ export async function collectCandidates(
 
   if (opts.useHistory && opts.startHistoryId) {
     try {
-      const { refs, truncated, noiseIds } = await fromHistory(gmail, opts.startHistoryId)
+      const { refs, truncated, noiseIds, resumeHistoryId, changes } = await fromHistory(gmail, opts.startHistoryId)
       const kept: CandidateRef[] = []
       for (const r of refs) {
         if (!noiseIds.has(r.id)) { kept.push(r); continue }
@@ -171,7 +206,7 @@ export async function collectCandidates(
           kept.push(r) // unsure → let the full download and its filters decide
         }
       }
-      return { mode: 'history', refs: kept, historyId, truncated }
+      return { mode: 'history', refs: kept, historyId, truncated, resumeHistoryId, changes }
     } catch (e) {
       const status = errStatus(e)
       if (status !== 404 && status !== 400) throw e
@@ -186,12 +221,27 @@ export async function collectCandidates(
         refs,
         historyId,
         truncated: false,
+        changes: new Map(),
       }
     }
   }
 
-  const { refs } = await fromListing(gmail, opts.mainQuery, opts.rescueQueries, opts.maxResults)
-  return { mode: 'listing', refs, historyId, truncated: false }
+  // A mailbox's first sync, or a manual one: everything in the window. This
+  // used to take one page (the newest 50), then the history id moved on, so
+  // the rest of a newly connected mailbox's recent mail was never imported.
+  // Listing is ids only; what is already stored is not downloaded again.
+  const { refs } = await fromListing(gmail, opts.mainQuery, opts.rescueQueries, opts.maxResults, { pageAll: true })
+  // A manual sync lists the window, which says nothing of what was read or
+  // deleted: Gmail's history is read for that alone, when there is a place to
+  // read it from. Its messages are not used; the listing has them.
+  let changes: MailChanges = new Map()
+  if (opts.startHistoryId) {
+    try {
+      const h = await fromHistory(gmail, opts.startHistoryId)
+      if (!h.truncated) changes = h.changes
+    } catch { /* too old or refused: the next scheduled run falls back and catches up */ }
+  }
+  return { mode: 'listing', refs, historyId, truncated: false, changes }
 }
 
 /** Ids already stored for the tenant — one query per 100. */

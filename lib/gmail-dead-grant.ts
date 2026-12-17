@@ -17,11 +17,13 @@ export async function forgetRevokedMailbox(userId: string, tenantId: string | nu
   const { error } = await del
   if (error) console.error('gmail-dead-grant: could not remove the connection', error.message)
 
-  // One notice per mailbox (dedupe_key, migration 384): a second job run
-  // before they reconnect does not tell them twice.
+  // One notice per mailbox per day (dedupe_key, migration 384): a second job
+  // run does not tell them twice. The day is in the key because the key is
+  // unique for good: without it only the FIRST disconnect ever showed a
+  // notice, and every later one stopped the mail without a word.
   const { error: noteError } = await admin.from('notifications').insert({
     user_id: userId,
-    dedupe_key: `gmail:disconnected:${tenantId ?? 'none'}:${email ?? ''}`,
+    dedupe_key: `gmail:disconnected:${tenantId ?? 'none'}:${email ?? ''}:${new Date().toISOString().slice(0, 10)}`,
     type: 'gmail_disconnected',
     title: 'Gmail disconnected',
     message: `Google no longer allows Autoura to read ${email ?? 'your mailbox'}. Reconnect it in Settings → Email to keep your inbox in sync.`,

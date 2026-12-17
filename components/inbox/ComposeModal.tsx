@@ -8,7 +8,7 @@ import { templateMatches } from '@/lib/template-search'
 import {
   X, AlertCircle, File, Minus, Image, FileText, FileImage, FileArchive, Signature,
   Users, Building2, Loader2, Paperclip, Send, Clock, ChevronDown, User, Hotel, ClipboardList,
-  Maximize2, Minimize2, CornerUpLeft, Forward as ForwardIcon, Search,
+  Maximize2, Minimize2, CornerUpLeft, Forward as ForwardIcon, Search, Eye,
 } from 'lucide-react'
 import { sanitizeEmailHtml } from '@/lib/sanitize-html'
 import {
@@ -20,6 +20,9 @@ import EmailPolishBar from './EmailPolishBar'
 import PricesUsed from '@/components/copilot/PricesUsed'
 import { plainTextToHtml } from '@/components/unified/RichReplyEditor'
 import { replyHasOwnText } from '@/lib/email/empty-reply'
+import { wrapQuote, joinQuote, splitQuote, unwrapQuote } from '@/lib/email/quote-block'
+import { renderEmailHtml, resolveInlinePictures, attachmentUrl } from '@/lib/email/render-body'
+import EmailPreview from '@/components/inbox/EmailPreview'
 import { UNDO_SEND_MS, schedulePresets, toDateTimeLocal, scheduleTimeProblem } from '@/lib/email/scheduled-send'
 import type { Email, Attachment, EmailSignature, EmailTemplate, Client } from './types'
 
@@ -39,6 +42,8 @@ interface CarriedAttachment {
   filename: string
   mimeType: string
   size: number
+  /** A picture shown inside the forwarded text. */
+  contentId?: string
 }
 
 /** How long typing must pause before the draft is saved. */
@@ -53,10 +58,10 @@ function initialFields(mode: ComposeMode, source: Email | null | undefined, isOw
       to: '',
       cc: '',
       subject: forwardSubject(source.subject),
-      quote: forwardedOriginal(original),
+      quote: wrapQuote(forwardedOriginal(original)),
       threadId: null,
       carried: (source.attachments ?? []).map(a => ({
-        messageId: source.id, attachmentId: a.id, filename: a.filename, mimeType: a.mimeType, size: a.size,
+        messageId: source.id, attachmentId: a.id, filename: a.filename, mimeType: a.mimeType, size: a.size, contentId: a.contentId,
       })),
     }
   }
@@ -65,7 +70,7 @@ function initialFields(mode: ComposeMode, source: Email | null | undefined, isOw
     to: r.to.join(', '),
     cc: r.cc.join(', '),
     subject: replySubject(source.subject),
-    quote: quotedOriginal(original),
+    quote: wrapQuote(quotedOriginal(original)),
     threadId: source.threadId,
     carried: [],
   }
@@ -135,7 +140,12 @@ export default function ComposeModal({
   const [showCc, setShowCc] = useState(Boolean(initial.cc))
   const [showBcc, setShowBcc] = useState(false)
   const [subject, setSubject] = useState(initial.subject)
-  const [body, setBody] = useState(initial.quote ? `<p></p>${initial.quote}` : '')
+  // What is typed. The email being answered or forwarded is kept apart
+  // (`quote`), out of the editor, and sent exactly as it was
+  // (lib/email/quote-block).
+  const [body, setBody] = useState('')
+  const [quote, setQuote] = useState(initial.quote)
+  const [showPreview, setShowPreview] = useState(false)
   const [threadId, setThreadId] = useState<string | null>(initial.threadId)
   // A copilot draft put in the message: sent with its id and conversation, so
   // the send marks it sent and files the reply (as the Conversations box does).
@@ -159,8 +169,9 @@ export default function ComposeModal({
   const docked = inline && !poppedOut
   // Docked, the recipients and subject fold to one line until clicked.
   const [showFields, setShowFields] = useState(false)
-  // The quoted original stays in the message, folded out of sight.
-  const [showQuote, setShowQuote] = useState(false)
+  // A forwarded email is the message, so it is shown; the email under a
+  // reply stays folded until asked for.
+  const [showQuote, setShowQuote] = useState(mode === 'forward')
   const dockRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (inline) dockRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
@@ -213,10 +224,10 @@ export default function ComposeModal({
         if (tempData.templates) setTemplates(tempData.templates)
 
         // A reopened draft already has its signature; anything else gets the
-        // default one, above the quoted original when there is one.
+        // default one.
         const defaultSig = sigData.signatures?.find((s: EmailSignature) => s.is_default)
         if (defaultSig && !openingDraft) {
-          setBody(`<p></p><br/>${defaultSig.content}${initial.quote}`)
+          setBody(`<p></p><br/>${defaultSig.content}`)
         }
       } catch (err) {
         console.error('Error fetching signatures/templates:', err)
@@ -249,7 +260,10 @@ export default function ComposeModal({
         setShowCc(Boolean(d.cc))
         setShowBcc(Boolean(d.bcc))
         setSubject(d.subject || '')
-        setBody(d.body || '')
+        // A draft of a reply or forward: the original comes back apart.
+        const parts = splitQuote(d.body || '')
+        setBody(parts.own)
+        setQuote(parts.quote)
         setThreadId(d.threadId || null)
         setAttachments((d.attachments || []).map((a: Attachment) => ({ ...a })))
         savedSnapshot.current = ''
@@ -263,7 +277,7 @@ export default function ComposeModal({
   }, [draftMessageId, draftGmailId, openingDraft, userId])
 
   const draftPayload = () => ({
-    userId, draftId, to, cc, bcc, subject, body, threadId,
+    userId, draftId, to, cc, bcc, subject, body: joinQuote(body, quote), threadId,
     attachments: attachments.map(a => ({ filename: a.filename, mimeType: a.mimeType, data: a.data })),
   })
 
@@ -301,7 +315,7 @@ export default function ComposeModal({
     const t = setTimeout(() => { void saveDraft() }, AUTOSAVE_DELAY_MS)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [to, cc, bcc, subject, body, attachments, loadingDraft])
+  }, [to, cc, bcc, subject, body, quote, attachments, loadingDraft])
 
   const markDirty = () => { dirty.current = true }
 
@@ -563,7 +577,7 @@ export default function ComposeModal({
   }, [pendingUntil])
 
   const readyToSend = (): boolean => {
-    if (!to.trim() || !subject.trim() || !body) {
+    if (!to.trim() || !subject.trim() || !(body || quote)) {
       setError('Add a recipient, a subject and a message')
       return false
     }
@@ -651,12 +665,12 @@ export default function ComposeModal({
           cc: cc || undefined,
           bcc: bcc || undefined,
           subject,
-          body,
+          body: joinQuote(body, quote),
           threadId: threadId ?? undefined,
           attachments: attachments.length > 0 ? attachments : undefined,
           // The forward's original attachments, fetched by the server.
           forward_attachments: carried.length > 0
-            ? carried.map(({ messageId, attachmentId, filename, mimeType }) => ({ messageId, attachmentId, filename, mimeType }))
+            ? carried.map(({ messageId, attachmentId, filename, mimeType, contentId }) => ({ messageId, attachmentId, filename, mimeType, contentId }))
             : undefined,
           // The saved draft this send replaces — removed once sent.
           gmail_draft_id: draftId ?? undefined,
@@ -707,7 +721,11 @@ export default function ComposeModal({
   const recipientNames = to.split(',').map(a => a.trim()).filter(Boolean)
     .map(a => (a.match(/^\s*"?([^"<]*?)"?\s*</)?.[1] || a).trim())
   const foldFields = docked && mode !== 'new' && !showFields
-  const hasQuote = (mode === 'reply' || mode === 'replyAll') && Boolean(initial.quote)
+  // Pictures inside the forwarded text, so the preview shows them.
+  const inlinePictures = carried
+    .filter(c => c.contentId)
+    .map(c => ({ contentId: c.contentId, url: attachmentUrl(userId, c.messageId, c.attachmentId, c.filename) }))
+  const openPreview = () => { setError(null); setShowPreview(true) }
 
   return (
     <div ref={dockRef} className={docked ? 'mt-4 scroll-mb-4' : 'fixed inset-0 bg-black/40 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4'}>
@@ -964,7 +982,7 @@ export default function ComposeModal({
                 // The company's own prompt signs the email itself; a built-in
                 // draft has no signature, so the default one goes under it.
                 const sig = !d.signed ? signatures.find(s => s.is_default)?.content : null
-                setBody(`${plainTextToHtml(d.body)}${sig ? `<br/>${sig}` : ''}${initial.quote}`)
+                setBody(`${plainTextToHtml(d.body)}${sig ? `<br/>${sig}` : ''}`)
                 setCopilotDraft({ id: d.id, conversationId: d.conversationId, rates: d.rates })
               }}
             />
@@ -972,11 +990,11 @@ export default function ComposeModal({
           {copilotDraft?.rates != null && <div className="px-4 pt-3"><PricesUsed rates={copilotDraft.rates} /></div>}
 
           {/* Rich Text Editor */}
-          {/* The editor re-formats content it is given (the signature, the
-              quoted original) and reports that as a change, so only the
-              person's own typing, pasting or dropping counts as an edit. */}
+          {/* The editor re-formats content it is given (the signature) and
+              reports that as a change, so only the person's own typing,
+              pasting or dropping counts as an edit. */}
           <div
-            className={`flex-1 ${docked ? 'px-4 pt-3 pb-2' : 'p-4'} ${hasQuote && !showQuote ? 'email-quote-folded' : ''}`}
+            className={`flex-1 ${docked ? 'px-4 pt-3 pb-2' : 'p-4'}`}
             onKeyDown={markDirty} onPaste={markDirty} onDrop={markDirty}
           >
             <RichTextEditor
@@ -986,19 +1004,50 @@ export default function ComposeModal({
               minHeight={docked ? '140px' : isExpanded ? '350px' : '200px'}
               maxHeight={docked ? '480px' : isExpanded ? '500px' : '300px'}
             />
-            {/* The original stays in the message (it is sent); folded here so
-                the reply is what fills the box. */}
-            {hasQuote && (
-              <button
-                type="button"
-                onClick={() => setShowQuote(v => !v)}
-                className="mt-1 px-2 py-0.5 text-xs text-gray-500 bg-gray-100 rounded hover:bg-gray-200"
-                title={showQuote ? 'Hide the quoted email' : 'Show the quoted email'}
-              >
-                {showQuote ? 'Hide quoted text' : '··· Show quoted text'}
-              </button>
-            )}
           </div>
+
+          {/* The email being answered or forwarded: sent under the message
+              exactly as shown here, never re-written by the editor. */}
+          {quote && (
+            <div className="mx-4 mb-3 border border-gray-200 rounded-lg" data-testid="compose-original">
+              <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-gray-50 rounded-t-lg">
+                <button
+                  type="button"
+                  onClick={() => setShowQuote(v => !v)}
+                  className="flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-gray-900"
+                  aria-expanded={showQuote}
+                >
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showQuote ? 'rotate-180' : ''}`} />
+                  {mode === 'forward' ? 'Forwarded email' : 'Email you are answering'}
+                  <span className="font-normal text-gray-500">· sent under your message as it is</span>
+                </button>
+                <div className="flex items-center gap-3 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => { markDirty(); setBody(`${body}${unwrapQuote(quote)}`); setQuote('') }}
+                    className="text-xs text-gray-500 hover:text-gray-900"
+                    title="Put it in the message box to change its words. Tables and pictures in it are simplified."
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { markDirty(); setQuote('') }}
+                    className="text-xs text-gray-500 hover:text-red-600"
+                    title="Send without it"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+              {showQuote && (
+                <div
+                  className="email-body-content max-h-80 overflow-auto px-3 py-2 text-sm"
+                  dangerouslySetInnerHTML={{ __html: resolveInlinePictures(renderEmailHtml(quote), inlinePictures) }}
+                />
+              )}
+            </div>
+          )}
 
           {/* The forwarded message's own attachments — sent with it unless removed. */}
           {carried.length > 0 && (
@@ -1165,6 +1214,16 @@ export default function ComposeModal({
                 </div>
               )}
             </div>
+            <button
+              type="button"
+              onClick={openPreview}
+              disabled={sending || loadingDraft}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-700 border border-gray-200 bg-white rounded-lg hover:bg-gray-50 disabled:opacity-50"
+              title="See the email as it will arrive, before sending"
+            >
+              <Eye className="w-4 h-4" />
+              Preview
+            </button>
             <button 
               onClick={handleSend} 
               disabled={sending || loadingDraft}
@@ -1185,6 +1244,20 @@ export default function ComposeModal({
           </div>
         </div>
       </div>
+
+      {showPreview && (
+        <EmailPreview
+          to={to}
+          cc={cc}
+          bcc={bcc}
+          subject={subject}
+          html={joinQuote(body, quote)}
+          attachments={[...attachments, ...carried]}
+          pictures={inlinePictures}
+          onBack={() => setShowPreview(false)}
+          onSend={() => { setShowPreview(false); void handleSend() }}
+        />
+      )}
 
       {/* Placeholder Modal with CLIENT + PARTNER tabs */}
       {showPlaceholderModal && selectedTemplate && (

@@ -1,6 +1,6 @@
 import { gmailReconnectResponse } from '@/lib/gmail-reconnect'
 import { NextRequest, NextResponse } from 'next/server'
-import { parseEmailMessage } from '@/lib/gmail'
+import { parseEmailMessage, fillMissingBodies } from '@/lib/gmail'
 import { mailboxForSession } from '@/lib/gmail-mailbox'
 import { emailThreadPeople } from '@/lib/inbox/who-replied'
 
@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
     if (!threadId) return NextResponse.json({ error: 'threadId required' }, { status: 400 })
 
     const { data } = await session.gmail.users.threads.get({ userId: 'me', id: threadId, format: 'full' })
+    for (const m of data.messages ?? []) await fillMissingBodies(session.gmail, m)
     const messages = (data.messages ?? [])
       .filter(m => !(m.labelIds ?? []).includes('DRAFT'))
       .sort((a, b) => Number(a.internalDate ?? 0) - Number(b.internalDate ?? 0))

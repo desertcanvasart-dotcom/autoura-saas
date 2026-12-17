@@ -14,7 +14,9 @@ import { requireAuth, createAdminClient, adminDb } from '@/lib/supabase-server'
 import { autoLinkEmails, type SyncedEmailRef } from '@/lib/email-auto-link'
 import { matchRateReplies, type SyncedReply } from '@/lib/rate-requests/send'
 import { syncQueries } from '@/lib/inbox-business-filter'
-import { getGmailClient, refreshAccessToken } from '@/lib/gmail'
+import { getGmailClient, refreshAccessToken, fillMissingBodies } from '@/lib/gmail'
+import { messageBodies, messageAttachments } from '@/lib/email/message-body'
+import { applyGmailChanges } from '@/lib/email/mail-state'
 import { generateDraftReplies } from '@/lib/copilot-suggest'
 import { answerGroupToursByEmail } from '@/lib/group-tours/auto-reply'
 import { fillEmailSenders } from '@/lib/inbox/who-replied'
@@ -36,6 +38,15 @@ function extractEmailAddress(from: string | null | undefined): string {
  */
 function firstCustomerAddress(header: string | null | undefined, office: OfficeRule): string {
   return headerAddresses(header).find(a => !isOfficeAddress(office, a)) ?? ''
+}
+
+/**
+ * Who an internal email is filed under: the first person on it who is not the
+ * connected mailbox itself (the sender, when it is a note to oneself).
+ */
+function internalContact(headers: Array<string | null | undefined>, mailbox: string): string {
+  const all = headers.flatMap(h => headerAddresses(h))
+  return all.find(a => a.toLowerCase() !== mailbox.trim().toLowerCase()) ?? all[0] ?? ''
 }
 
 function extractDisplayName(from: string | null | undefined): string | null {
@@ -201,6 +212,8 @@ export async function POST(request: NextRequest) {
     const alreadyStored = await storedIds(db, tenant_id, candidates.refs.map(r => r.id))
     const toFetch = candidates.refs.filter(r => !alreadyStored.has(r.id))
     const downloaded = await downloadMessages(gmail, toFetch)
+    // A long body comes without its content until fetched by id.
+    for (const m of downloaded.messages) await fillMissingBodies(gmail, m)
     let insertFailed = 0
 
     const result = {
@@ -292,9 +305,15 @@ export async function POST(request: NextRequest) {
         const customerHeader = firstSender.relayed
           ? getH(firstHeaders, 'Reply-To')
           : firstDir === 'inbound' ? firstFrom : firstTo
+        // Mail between the company's own addresses (a colleague forwarding to
+        // the shared mailbox) has no customer: it used to be skipped without
+        // a word and never reached Conversations. It is filed under the
+        // customer in Cc when there is one, else under the colleague.
         const contactEmail = firstDir === 'inbound'
           ? firstSender.email
           : firstCustomerAddress(firstTo, office)
+            || firstCustomerAddress(getH(firstHeaders, 'Cc'), office)
+            || internalContact([firstFrom, firstTo, getH(firstHeaders, 'Cc')], userEmail)
         // Any header in the thread that names the customer — not only the
         // first one, which is a bare address when the office wrote first
         // (lib/email/contact-name.ts).
@@ -398,23 +417,9 @@ export async function POST(request: NextRequest) {
           const msgSender = senderOf(mHeaders)
           const msgDir = msgSender.direction
 
-          let bodyHtml = '', bodyText = ''
-          const extractBody = (p: any) => {
-            if (p.body?.data) {
-              const c = Buffer.from(p.body.data, 'base64').toString('utf-8')
-              if (p.mimeType === 'text/html') bodyHtml = c
-              else if (p.mimeType === 'text/plain') bodyText = c
-            }
-            if (p.parts) for (const part of p.parts) extractBody(part)
-          }
-          if (message.payload) extractBody(message.payload)
-
-          const attachments: any[] = []
-          const extractAtt = (p: any) => {
-            if (p.filename && p.body?.attachmentId) attachments.push({ id: p.body.attachmentId, filename: p.filename, mimeType: p.mimeType, size: p.body.size || 0 })
-            if (p.parts) for (const part of p.parts) extractAtt(part)
-          }
-          if (message.payload) extractAtt(message.payload)
+          // Every part of the body, and the files (lib/email/message-body).
+          const { html: bodyHtml, text: bodyText } = messageBodies(message.payload)
+          const attachments = messageAttachments(message.payload)
 
           const { data: existingMsg } = await db
             .from('email_messages')
@@ -621,9 +626,27 @@ export async function POST(request: NextRequest) {
     // failed download or insert is then replayed next time, not lost (a message
     // deleted since, "gone", is not a failure). A clean
     // run's time is the mailbox's "last successful sync".
+    // What happened in Gmail to mail already saved: read, starred, moved to
+    // Trash or Spam, deleted (lib/email/mail-state). After the inserts, so a
+    // message saved in this run is covered too. A failure holds the history
+    // position back, like a failed save: the changes are read again next run.
+    let stateFailed = false
+    if (candidates.changes.size > 0) {
+      try {
+        const applied = await applyGmailChanges(db, tenant_id, candidates.changes)
+        ;(result as Record<string, unknown>).state_updated = applied.updated
+      } catch (stateErr) {
+        stateFailed = true
+        console.error('[Email Sync] read/deleted state failed:', stateErr instanceof Error ? stateErr.message : stateErr)
+      }
+    }
+
     result.insert_failed = insertFailed
-    const clean = downloaded.failed === 0 && insertFailed === 0
-    const advance = clean && !candidates.truncated && Boolean(candidates.historyId)
+    const clean = downloaded.failed === 0 && insertFailed === 0 && !stateFailed
+    // A run that stopped at the cap advances to where it stopped, so the next
+    // one carries on from there instead of reading the same messages again.
+    const advanceTo = candidates.truncated ? (candidates.resumeHistoryId ?? null) : candidates.historyId
+    const advance = clean && Boolean(advanceTo)
     const why = downloaded.reasons.length > 0 ? ` (${downloaded.reasons.join('; ')})` : ''
     const problem = clean ? null : `${downloaded.failed} message(s) could not be downloaded and ${insertFailed} could not be saved — they are retried on the next run${why}`
     await db.from('email_sync_state').upsert({
@@ -632,7 +655,7 @@ export async function POST(request: NextRequest) {
       sync_status: clean ? 'idle' : 'partial',
       last_full_sync_at: full_sync ? new Date().toISOString() : undefined,
       ...(clean ? { last_incremental_sync_at: new Date().toISOString() } : {}),
-      ...(advance ? { last_history_id: candidates.historyId } : {}),
+      ...(advance ? { last_history_id: advanceTo } : {}),
       emails_synced: result.messages_created,
       error_message: problem,
       updated_at: new Date().toISOString(),

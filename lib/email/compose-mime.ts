@@ -20,6 +20,8 @@ export interface OutgoingAttachment {
   mimeType: string
   /** Base64 (standard alphabet). */
   data: string
+  /** A picture the HTML shows by id (`<img src="cid:…">`): sent inline. */
+  contentId?: string
 }
 
 export interface OutgoingEmail {
@@ -99,11 +101,15 @@ export function buildRawEmail(email: OutgoingEmail): string {
   const lines = [...headers, `Content-Type: multipart/mixed; boundary="${boundary}"`, '', `--${boundary}`, ...htmlPart]
   for (const a of attachments) {
     const names = attachmentNameParams(a.filename)
+    // Only an id the HTML really names: the picture then shows in the text.
+    const cid = singleLine(a.contentId).replace(/[<>\s]/g, '')
+    const inline = Boolean(cid) && (email.html ?? '').toLowerCase().includes(`cid:${cid.toLowerCase()}`)
     lines.push(
       `--${boundary}`,
       `Content-Type: ${singleLine(a.mimeType) || 'application/octet-stream'}; ${names.name}`,
       'Content-Transfer-Encoding: base64',
-      `Content-Disposition: attachment; ${names.disposition}`,
+      ...(inline ? [`Content-ID: <${cid}>`] : []),
+      `Content-Disposition: ${inline ? 'inline' : 'attachment'}; ${names.disposition}`,
       '',
       wrapBase64(String(a.data ?? '').replace(/\s+/g, '')),
     )

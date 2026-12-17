@@ -1,7 +1,7 @@
 import { gmailReconnectResponse } from '@/lib/gmail-reconnect'
 import { NextRequest, NextResponse } from 'next/server'
 import type { gmail_v1 } from 'googleapis'
-import { parseEmailMessage } from '@/lib/gmail'
+import { parseEmailMessage, fillMissingBodies } from '@/lib/gmail'
 import { mailboxForSession } from '@/lib/gmail-mailbox'
 import { buildRawEmail, parseRecipients, type OutgoingAttachment } from '@/lib/email/compose-mime'
 import { replyHeaders } from '@/lib/email/threading'
@@ -50,6 +50,7 @@ export async function GET(request: NextRequest) {
     const { data: draft } = await gmail.users.drafts.get({ userId: 'me', id: draftId, format: 'full' })
     const message = draft.message
     if (!message) return NextResponse.json({ error: 'Draft not found' }, { status: 404 })
+    await fillMissingBodies(gmail, message)
     const parsed = parseEmailMessage(message)
 
     // Attachments come back with their content, so the composer holds them

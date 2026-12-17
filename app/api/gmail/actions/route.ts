@@ -2,6 +2,7 @@ import { gmailReconnectResponse } from '@/lib/gmail-reconnect'
 import { sealToken } from '@/lib/token-crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { labelChange, MAX_ACTION_IDS } from '@/lib/email/mail-actions'
+import { applyGmailChanges, noteAdded, noteRemoved, type MailChanges } from '@/lib/email/mail-state'
 import { getGmailClient, refreshAccessToken } from '@/lib/gmail'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 
@@ -97,6 +98,20 @@ export async function POST(request: NextRequest) {
             requestBody: { ids: ids.slice(i, i + 1000), ...change },
           })
         }
+    }
+
+    // The same change on the copy Conversations shows, at once rather than
+    // at the next sync (lib/email/mail-state). Never a reason to fail the
+    // action: Gmail has it, and the sync applies it again.
+    try {
+      const changes: MailChanges = new Map()
+      for (const id of ids) {
+        noteAdded(changes, id, change.addLabelIds ?? [])
+        noteRemoved(changes, id, change.removeLabelIds ?? [])
+      }
+      await applyGmailChanges(supabase as never, mailboxTenant, changes)
+    } catch (stateErr) {
+      console.error('Email action: saved copy not updated:', stateErr instanceof Error ? stateErr.message : stateErr)
     }
 
     // Mail you have read, archived or deleted is no longer news: its bell

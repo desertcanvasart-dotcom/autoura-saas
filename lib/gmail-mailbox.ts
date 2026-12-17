@@ -104,3 +104,20 @@ export async function mailboxForSession(requestedUserId?: string | null): Promis
     admin,
   }
 }
+
+/**
+ * Every mailbox the company has connected, the given person's own first, each
+ * opened only when asked for. For work on mail that may have come in through
+ * a colleague's mailbox (lib/email/mail-state pushToGmail).
+ */
+export async function companyMailboxes(tenantId: string, firstUserId?: string | null): Promise<Array<() => Promise<gmail_v1.Gmail>>> {
+  // Tokens are only ever read with the service role (migration 273).
+  const admin = createAdminClient()
+  const { data } = await (admin as unknown as Db)
+    .from('gmail_tokens')
+    .select('user_id, access_token, refresh_token, token_expiry, email')
+    .eq('tenant_id', tenantId)
+  const boxes = ((data ?? []) as Array<MailboxTokens & { user_id: string }>)
+    .sort((a, b) => Number(b.user_id === firstUserId) - Number(a.user_id === firstUserId))
+  return boxes.map(box => () => gmailForTokens(admin as unknown as Db, box, { userId: box.user_id, tenantId }))
+}

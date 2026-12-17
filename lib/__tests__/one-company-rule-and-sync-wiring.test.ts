@@ -75,8 +75,10 @@ describe('the scheduled sync', () => {
 
   it('advances the history id only after a clean, complete run', () => {
     expect(sync).toContain("const clean = downloaded.failed === 0 && insertFailed === 0")
-    expect(sync).toContain('const advance = clean && !candidates.truncated && Boolean(candidates.historyId)')
-    expect(sync).toContain('...(advance ? { last_history_id: candidates.historyId } : {})')
+    // A run that stopped at the cap advances only to where it stopped.
+    expect(sync).toContain('const advanceTo = candidates.truncated ? (candidates.resumeHistoryId ?? null) : candidates.historyId')
+    expect(sync).toContain('const advance = clean && Boolean(advanceTo)')
+    expect(sync).toContain('...(advance ? { last_history_id: advanceTo } : {}),')
   })
 
   it('a partial run is reported, not passed off as success', () => {
