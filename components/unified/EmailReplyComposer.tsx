@@ -3,8 +3,11 @@
 import { swapSignatureBlock } from '@/lib/email/signature'
 import { useEffect, useRef, useState } from 'react'
 import { Sparkles, Loader2, RefreshCw, X, Check, Send, Paperclip, PenLine } from 'lucide-react'
-import EmailPreview from '@/components/inbox/EmailPreview'
+import dynamic from 'next/dynamic'
 import RichReplyEditor, { plainTextToHtml, htmlToPlainText } from './RichReplyEditor'
+
+// Loaded when it is opened: one copy for every screen, outside the pages' own code.
+const EmailPreview = dynamic(() => import('@/components/inbox/EmailPreview'), { ssr: false })
 
 interface Conversation {
   id: string

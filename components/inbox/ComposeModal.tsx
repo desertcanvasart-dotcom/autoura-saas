@@ -22,9 +22,11 @@ import { plainTextToHtml } from '@/components/unified/RichReplyEditor'
 import { replyHasOwnText } from '@/lib/email/empty-reply'
 import { wrapQuote, joinQuote, splitQuote, unwrapQuote } from '@/lib/email/quote-block'
 import { renderEmailHtml, resolveInlinePictures, attachmentUrl } from '@/lib/email/render-body'
-import EmailPreview from '@/components/inbox/EmailPreview'
 import { UNDO_SEND_MS, schedulePresets, toDateTimeLocal, scheduleTimeProblem } from '@/lib/email/scheduled-send'
 import type { Email, Attachment, EmailSignature, EmailTemplate, Client } from './types'
+
+// Loaded when it is opened: one copy for every screen, outside the pages' own code.
+const EmailPreview = dynamic(() => import('@/components/inbox/EmailPreview'), { ssr: false })
 
 // The tiptap editor is heavy and only needed once the compose window opens,
 // so it is fetched then rather than in the inbox's first load.

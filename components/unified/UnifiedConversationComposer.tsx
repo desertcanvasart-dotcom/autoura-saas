@@ -7,10 +7,13 @@ import {
 } from 'lucide-react'
 import MessageBox from '@/components/whatsapp/MessageBox'
 import PolishBar from '@/components/whatsapp/PolishBar'
-import EmailPreview from '@/components/inbox/EmailPreview'
+import dynamic from 'next/dynamic'
 import RichReplyEditor, { plainTextToHtml, htmlToPlainText } from './RichReplyEditor'
 import PricesUsed, { ratesOf } from '@/components/copilot/PricesUsed'
 import EmailPolishBar from '@/components/inbox/EmailPolishBar'
+
+// Loaded when it is opened: one copy for every screen, outside the pages' own code.
+const EmailPreview = dynamic(() => import('@/components/inbox/EmailPreview'), { ssr: false })
 
 type Channel = 'whatsapp' | 'email' | 'trip'
 
