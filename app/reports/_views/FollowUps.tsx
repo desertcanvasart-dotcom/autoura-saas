@@ -7,7 +7,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FollowUpReport, Group } from '@/lib/sales/follow-ups'
 
 const Share = ({ n, of }: { n: number; of: number }) => (of ? <span className="block text-xs text-gray-500 sm:inline sm:ml-1">{Math.round((n / of) * 100)}%</span> : null)
-const th = 'py-2 text-xs font-medium text-gray-500'
+const pad = '!px-1 sm:!px-4'
+const th = `${pad} py-2 text-xs font-medium text-gray-500`
 
 export default function FollowUps({ range }: { range: string }) {
   const [data, setData] = useState<(FollowUpReport & { since: string | null }) | null>(null)
@@ -39,7 +40,7 @@ export default function FollowUps({ range }: { range: string }) {
     <section className="bg-white rounded-lg shadow-sm border border-gray-200 p-4" aria-labelledby="follow-ups">
       <h3 id="follow-ups" className="text-base font-semibold text-gray-900">When customers go silent</h3>
       <p className="text-xs text-gray-500 mt-1">
-        Requests where the customer did not answer for 3 days, counted once, and whether they answered in the next 14 days. {data?.since ? `Since ${new Date(data.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, when the board’s records begin` : 'In this period'}.
+        Requests where the customer did not answer for 3 days, counted once, and whether they answered in the next 14 days.{data?.since ? ` Since ${new Date(data.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, when the board’s records begin.` : ''}
       </p>
       {state === 'failed' ? (
         <p className="text-sm text-red-700 mt-4">
@@ -63,10 +64,10 @@ export default function FollowUps({ range }: { range: string }) {
             <tbody>
               {rows.map(([label, g]) => (
                 <tr key={label} className="border-b border-gray-100 last:border-0 tabular-nums text-gray-900">
-                  <td className="py-2 pr-3">{label}</td>
-                  <td className="py-2 text-right">{g.requests}</td>
-                  <td className="py-2 text-right">{g.answered}<Share n={g.answered} of={g.requests} /></td>
-                  <td className="py-2 text-right">{g.booked}<Share n={g.booked} of={g.requests} /></td>
+                  <td className={`${pad} py-2`}>{label}</td>
+                  <td className={`${pad} py-2 text-right`}>{g.requests}</td>
+                  <td className={`${pad} py-2 text-right`}>{g.answered}<Share n={g.answered} of={g.requests} /></td>
+                  <td className={`${pad} py-2 text-right`}>{g.booked}<Share n={g.booked} of={g.requests} /></td>
                 </tr>
               ))}
             </tbody>
