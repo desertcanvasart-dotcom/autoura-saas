@@ -27,6 +27,8 @@ export interface TripCheck {
   href: string
   /** For a 'later' check: the day it becomes due. */
   from?: string | null
+  /** The service lines behind it, when it is about services. */
+  lines?: string[]
 }
 
 /** Days before the trip starts. `due` null = as soon as the trip is confirmed. */
@@ -162,11 +164,11 @@ export function tripChecks(b: TripBooking, facts: TripFacts, today: string): Tri
   const out: TripCheck[] = []
 
   /** A problem that exists now: how pressing is it? */
-  const problem = (type: keyof typeof TIMINGS, detail: Record<string, unknown>, href: string) => {
+  const problem = (type: keyof typeof TIMINGS, detail: Record<string, unknown>, href: string, lines?: string[]) => {
     const { due, late } = TIMINGS[type]
     const state: TripCheckState = left !== null && left <= late ? 'late'
       : due === null || (left !== null && left <= due) ? 'due' : 'later'
-    out.push({ type, state, detail, href, ...(state === 'later' ? { from: start && due !== null ? addDaysIso(start, -due) : null } : {}) })
+    out.push({ type, state, detail, href, ...(lines ? { lines } : {}), ...(state === 'later' ? { from: start && due !== null ? addDaysIso(start, -due) : null } : {}) })
   }
   const fine = (type: TripCheckType, href: string) => out.push({ type, state: 'ok', detail: {}, href })
 
@@ -258,8 +260,8 @@ export function tripChecks(b: TripBooking, facts: TripFacts, today: string): Tri
       const waiting = open.filter(k.of)
       const notAsked = waiting.filter(l => normalizeStatus(l.status) === 'pending')
       const asked = waiting.filter(l => normalizeStatus(l.status) === 'requested')
-      if (notAsked.length) problem(k.ask, group(notAsked), suppliers(notAsked))
-      if (asked.length) problem(k.confirm, group(asked), suppliers(asked))
+      if (notAsked.length) problem(k.ask, group(notAsked), suppliers(notAsked), notAsked.map(l => l.id))
+      if (asked.length) problem(k.confirm, group(asked), suppliers(asked), asked.map(l => l.id))
       if (waiting.length === 0) fine(k.confirm, page('suppliers'))
     }
 

@@ -152,6 +152,19 @@ const RATE_RULES = [
   '- Leave the task in_progress with a note while you wait; you are woken when a supplier answers or a proposal is decided. Use hand_back only when nothing more can happen without a person.',
 ]
 
+/** How to chase what the trip check found, for an agent that can read bookings. */
+const TRIP_CHECK_RULES = [
+  'When the task\'s service_type is trip_check:',
+  '- Start with get_trip_check. Work only what is under to_chase; what is under for_a_person is already with your colleagues.',
+  '- A service not asked yet: propose supplier.request for its line_id, by email when has_email, otherwise whatsapp when has_whatsapp. No supplier or no address: name the service in your note, for a person.',
+  '- A service asked but not confirmed: propose supplier.request again as a reminder only when it was asked at least 3 days ago and your last proposal for it is at least 3 days old. After two reminders, leave it to a person in your note.',
+  '- Never propose again what still waits for approval, or what a person rejected.',
+  '- What the traveller must do (travellers, their details, flights, the balance): write ONE message covering all of it with draft_reply on conversation_id. First read the conversation, write in the language they use, and do not ask for what they already answered: put that in your note for a person to enter. Give them the trip_page link when there is one; never ask for passport numbers, birth dates or health details in a chat message.',
+  '- A balance: remind them kindly that it is due and by when, from the check\'s own words. Give no payment or bank details, and promise nothing about refunds, discounts or more time.',
+  '- No new draft to the traveller while one of your_drafts is pending, or within 3 days of the last one.',
+  '- Leave the task in_progress with a note. Do not set it done: the trip check closes it when everything is solved.',
+]
+
 export function systemPrompt(agent: RunAgent, company: string, today: string): string {
   return [
     `You are ${agent.name}, an AI agent working for ${company} inside Autoura, a travel operations app. Today is ${today}.`,
@@ -168,6 +181,7 @@ export function systemPrompt(agent: RunAgent, company: string, today: string): s
     '- End with one or two plain sentences summarising what you did.',
     '',
     ...(agent.scopes.includes('suppliers:propose') ? [...RATE_RULES, ''] : []),
+    ...(agent.scopes.includes('bookings:read') ? [...TRIP_CHECK_RULES, ''] : []),
     'The company\'s instructions for you:',
     agent.instructions?.trim() || 'None.',
   ].join('\n')

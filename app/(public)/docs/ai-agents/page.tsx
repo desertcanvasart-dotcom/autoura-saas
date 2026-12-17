@@ -190,6 +190,18 @@ export default function AiAgentsPage() {
           <li>If the hotel asked something, the agent proposes an answer. If nobody replied in time, it proposes one reminder.</li>
           <li>It never accepts a price, confirms a room, saves a rate or changes a quote. Those stay with you. To save the prices, use <strong>Read into rates</strong> on the task (see <Link href="/docs/tasks-departures" className="text-primary-600 hover:underline">Tasks &amp; Departures</Link>).</li>
         </ol>
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">An Agent That Chases the Trip Checks</h3>
+        <p className="text-gray-600 mb-3">
+          The <strong>Trip check</strong> on each booking finds what is still missing (see <Link href="/docs/bookings" className="text-primary-600 hover:underline">Bookings</Link>). In <strong>Settings &rsaquo; Seats</strong>, tick <strong>Chases the trip checks</strong> on one seat and give the seat to an agent with <strong>Read bookings</strong>, <strong>Work its tasks</strong>, <strong>Propose supplier emails</strong>, <strong>Read messages</strong> and <strong>Draft replies</strong>. Then:
+        </p>
+        <ol className="list-decimal list-inside space-y-2 text-gray-700 mb-3">
+          <li>Each morning, a confirmed trip with a supplier or traveller to write to gets one task. The task is kept up to date, and closes by itself when everything on it is solved.</li>
+          <li>For a hotel, cruise, guide or car that was not asked or has not confirmed, the agent proposes the request or a reminder in <strong>Approvals</strong>.</li>
+          <li>For missing travellers, details, flights or a balance, it drafts one message to the client in <strong>Copilot</strong>, in their language, with their trip page link when there is one.</li>
+          <li>It looks again every three days, and sooner when something new is found or you decide on a proposal.</li>
+          <li>A supplier who declined, a double booking, a passport that runs out and health or diet needs stay with your team. The agent sees how many travellers miss something, never passport numbers or health details.</li>
+        </ol>
+        <p className="text-gray-600 mb-3">A person can hold this seat too: they get the same tasks, and do the writing themselves.</p>
         <ScreenshotPlaceholder caption="The Approvals page: a proposal to send a quote, with its price, recipient, the agent's note, and Approve and Reject" />
       </section>
 
@@ -205,7 +217,7 @@ export default function AiAgentsPage() {
           <li>Give the agent a seat in <strong>Settings &rsaquo; Seats</strong>. Choose who hears about it when the agent hands a task back; with nobody chosen, your owners and admins do.</li>
         </ol>
         <p className="text-gray-600 mb-3">
-          <strong>When it runs.</strong> When a task lands on the agent, Autoura starts it within about a minute. It looks again once a day while the task is open, and sooner when someone approves or rejects something it proposed for the task, or a hotel or cruise answers its rate request. You can also click <strong>Run now</strong> on the task. Other incoming messages don&apos;t start it.
+          <strong>When it runs.</strong> When a task lands on the agent, Autoura starts it within about a minute. It looks again once a day while the task is open (every three days for a trip check), and sooner when someone approves or rejects something it proposed for the task, or a hotel or cruise answers its rate request. You can also click <strong>Run now</strong> on the task. Other incoming messages don&apos;t start it.
         </p>
         <p className="text-gray-600 mb-3">
           <strong>What it does.</strong> It reads the task and what it links to, then works it with its permissions: drafts quotes and replies, proposes quote sends and supplier emails for Approvals, ticks checklist rows, and leaves a signed note. When the task is really finished it marks it done and attaches what it made. If it can&apos;t go on (a missing rate, a question only a person can answer), it <strong>hands the task back</strong>: the task shows <strong>Needs a person</strong> and the bell rings. A run stops after 30 steps.

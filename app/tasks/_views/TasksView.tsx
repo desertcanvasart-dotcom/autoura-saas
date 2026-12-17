@@ -33,6 +33,7 @@ import {
   ArrowUp,
   ArrowDown,
   Archive,
+  CalendarCheck,
   ArchiveRestore,
   Eye,
   EyeOff,
@@ -130,6 +131,7 @@ const STATUSES = [
 
 const LINKED_TYPES = [
   { value: 'itinerary', label: 'Itinerary', icon: MapPin, path: '/itineraries' },
+  { value: 'booking', label: 'Booking', icon: CalendarCheck, path: '/bookings' },
   { value: 'client', label: 'Client', icon: UsersIcon, path: '/clients' },
   { value: 'invoice', label: 'Invoice', icon: FileText, path: '/invoices' },
   { value: 'expense', label: 'Expense', icon: Receipt, path: '/expenses' }
@@ -562,6 +564,7 @@ export default function TasksPage() {
       const itinerary = itineraries.find(i => i.id === id)
       return itinerary ? `${itinerary.itinerary_code} - ${itinerary.client_name}` : id
     }
+    if (type === 'booking') return 'its booking'
     return id
   }
 
@@ -1654,7 +1657,7 @@ export default function TasksPage() {
                     </div>
                   )}
 
-                  {(formData.linked_type === 'invoice' || formData.linked_type === 'expense') && (
+                  {(formData.linked_type === 'booking' || formData.linked_type === 'invoice' || formData.linked_type === 'expense') && (
                     <div>
                       <input
                         type="text"
