@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { X, Send, Loader2, Paperclip } from 'lucide-react'
 import { escapeHtml } from '@/lib/html-escape'
+import { showEmails } from '@/lib/email/show-preview'
 
 interface Props {
   onClose: () => void
@@ -17,6 +18,7 @@ export default function ComposeEmailModal({ onClose, userId, onSent, defaultTo, 
   const [subject, setSubject] = useState(defaultSubject || '')
   const [body, setBody] = useState('')
   const [sending, setSending] = useState(false)
+  const html = escapeHtml(body).replace(/\n/g, '<br>')
   const [error, setError] = useState('')
   const [notConnected, setNotConnected] = useState(false)
   // One key per email, repeated on retry: the send route claims it before it
@@ -38,7 +40,7 @@ export default function ComposeEmailModal({ onClose, userId, onSent, defaultTo, 
           userId,
           to,
           subject: subject.trim(),
-          body: escapeHtml(body).replace(/\n/g, '<br>'),
+          body: html,
           body_text: body,
           request_key: sendKey.current,
         }),
@@ -52,6 +54,11 @@ export default function ComposeEmailModal({ onClose, userId, onSent, defaultTo, 
     } catch (err: any) {
       setError(err.message)
     } finally { setSending(false) }
+  }
+
+  const preview = async () => {
+    const page = `<body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;margin:16px">${html}</body>`
+    if (await showEmails([{ to, subject: subject.trim(), html: page }])) await handleSend()
   }
 
   const mailto = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
@@ -94,6 +101,8 @@ export default function ComposeEmailModal({ onClose, userId, onSent, defaultTo, 
           <button className="text-sm text-gray-400 flex items-center gap-1"><Paperclip className="w-4 h-4" /> Attach</button>
           <div className="flex gap-2">
             <button onClick={onClose} className="px-4 py-2 text-sm text-gray-500">Cancel</button>
+            <button onClick={preview} disabled={sending || !body}
+              className="px-3 py-2 text-sm text-gray-700 border border-gray-200 bg-white rounded-lg hover:bg-gray-50 disabled:opacity-50">Preview</button>
             <button onClick={handleSend} disabled={sending || !to || !subject.trim() || !body}
               className="btn-primary px-5 py-2 text-sm rounded-lg flex items-center gap-2 disabled:opacity-50">
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}

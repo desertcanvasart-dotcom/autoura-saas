@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { previewBeforeSend } from '@/lib/email/show-preview'
 import { Mail, Send } from 'lucide-react'
 
 // Send the client a day's details — car, plate, driver, guide, times — from
@@ -54,13 +55,15 @@ export default function ClientDayMessage({
   }
 
   const email = async () => {
-    if (!window.confirm('Email the client this day’s details now?')) return
     setBusy(true)
     try {
+      if (!(await previewBeforeSend(url, { date, channel: 'email' }))) return
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, channel: 'email' }) })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) { notify('error', data.error || 'Could not send the email'); return }
       notify('success', `Emailed to ${data.emailed}`)
+    } catch (e) {
+      notify('error', (e as Error).message)
     } finally {
       setBusy(false)
     }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { previewResponse } from '@/lib/email/email-preview'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { sendMail } from '@/lib/email-send'
@@ -12,7 +13,7 @@ import { replyDueAt } from '@/lib/rate-requests/core'
 // on the same subject (so its reference still matches the reply), and give
 // them a new reply time.
 
-export async function POST(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handle({ params }: { params: Promise<{ id: string }> }, preview: boolean) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { tenant_id, user, role } = auth as typeof auth & { role?: string }
@@ -32,10 +33,10 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
 
   const who = await senderFor(db, tenant_id, user ?? null)
   const subject = /^re:/i.test(req.subject as string) ? (req.subject as string) : `Re: ${req.subject}`
+  const mail = { to: req.recipient_email as string, subject, html: messageEmailHtml(reminderBody(req.body as string)) }
+  if (preview) return previewResponse(mail)
   const sent = await sendMail({
-    to: req.recipient_email as string,
-    subject,
-    html: messageEmailHtml(reminderBody(req.body as string)),
+    ...mail,
     from: resolveSender((who.tenant ?? {}) as Parameters<typeof resolveSender>[0], process.env.RESEND_FROM_EMAIL || '').from,
     ...(who.replyTo ? { replyTo: who.replyTo } : {}),
   })
@@ -53,4 +54,13 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
     updated_at: now.toISOString(),
   }).eq('id', id).eq('tenant_id', tenant_id)
   return NextResponse.json({ success: true, reminded: req.recipient_email })
+}
+
+export async function POST(_request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  return handle(ctx, false)
+}
+
+/** The same email, not sent (lib/email/email-preview). */
+export async function PUT(_request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  return handle(ctx, true)
 }

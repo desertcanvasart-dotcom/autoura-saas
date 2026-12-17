@@ -13,6 +13,14 @@ import { TenantProvider } from './contexts/TenantContext'
 import { ConfirmDialogProvider } from '@/components/ConfirmDialog'
 import { Toaster } from './contexts/ToastContext'
 import MarketingAnalytics from '@/components/MarketingAnalytics'
+import { getCurrencySymbol } from '@/lib/currency'
+import { previewBeforeSend } from '@/lib/email/show-preview'
+
+// Used by most pages, so held by the shell: each is then shipped once. A file
+// many pages use and no layout does is copied into every page's own code;
+// money formatting was there 58 times (scripts/check-bundle-budget.mjs). The
+// bundler drops an import nothing refers to, hence the reference below.
+const SHIPPED_ONCE = [getCurrencySymbol, previewBeforeSend]
 
 // Client half of the root layout: chrome selection (sidebar vs public) and
 // the provider tree. The root layout itself is a server component so the
@@ -24,6 +32,7 @@ export default function ClientShell({
   children: React.ReactNode
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  useEffect(() => { void SHIPPED_ONCE }, [])
   const pathname = usePathname()
 
   // Pages that should NOT show the sidebar (public pages)

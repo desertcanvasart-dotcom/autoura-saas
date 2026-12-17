@@ -13,12 +13,14 @@ import { parseWording } from '@/lib/quotes/send-wording'
  * Send quote via email with PDF attachment (lib/quotes/send-quote — the same code an approved agent proposal runs).
  * Multi-tenancy: Users can only send quotes from their own tenant
  */
-export async function POST(
+async function handle(
   request: NextRequest,
-  { params }: { params: Promise<{ type: string; id: string }> }
+  { params }: { params: Promise<{ type: string; id: string }> },
+  preview: boolean,
 ) {
-  // Staff only, and a per-person and per-company ceiling (lib/send-guard).
-  const sendGate = await sendGuard('email')
+  // Staff only, and a per-person and per-company ceiling (lib/send-guard);
+  // a preview sends nothing, so it does not count.
+  const sendGate = preview ? null : await sendGuard('email')
   if (sendGate) return sendGate
   try {
     const { type, id } = await params
@@ -65,6 +67,7 @@ export async function POST(
       sentBy: user.id,
       allowIncomplete: allowsIncomplete(body.allow_incomplete),
       ...(type === 'b2c' ? { wording: worded.wording } : {}),
+      preview,
     })
     return NextResponse.json(result.json, { status: result.status })
   } catch (error: unknown) {
@@ -74,4 +77,13 @@ export async function POST(
       { status: 500 }
     )
   }
+}
+
+export async function POST(request: NextRequest, ctx: { params: Promise<{ type: string; id: string }> }) {
+  return handle(request, ctx, false)
+}
+
+/** The same email, not sent (lib/email/email-preview). */
+export async function PUT(request: NextRequest, ctx: { params: Promise<{ type: string; id: string }> }) {
+  return handle(request, ctx, true)
 }

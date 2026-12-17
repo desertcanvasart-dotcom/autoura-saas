@@ -65,11 +65,11 @@ describe('invoice reminders', () => {
 
   it('paused invoices stay listed, marked, so they can be resumed', () => {
     const r = src('app/api/invoices/reminders/route.ts')
-    const get = r.slice(r.indexOf('export async function GET'), r.indexOf('export async function POST'))
+    const get = r.slice(r.indexOf('export async function GET'), r.indexOf('async function handle('))
     expect(get).not.toContain(".eq('reminder_paused', false)")
     expect(get).toContain('reminder_paused.eq.true')
     expect(get).toContain("reminder_paused: invoice.reminder_paused === true")
-    const post = r.slice(r.indexOf('export async function POST'))
+    const post = r.slice(r.indexOf('async function handle('))
     expect(post).toContain(".eq('reminder_paused', false)")
   })
 

@@ -10,6 +10,7 @@
 // trip, its status and the supplier's matched replies.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { previewBeforeSend } from '@/lib/email/show-preview'
 import Link from 'next/link'
 import { Loader2, Mail, Send, ChevronDown, ChevronUp, AlertTriangle, Bell, Check, X } from 'lucide-react'
 import {
@@ -165,6 +166,7 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
   const act = async (req: SentRequest, action: 'remind' | 'answered' | 'declined' | 'cancelled') => {
     setBusy(`${req.id}:${action}`)
     try {
+      if (action === 'remind' && !(await previewBeforeSend(`/api/rate-requests/${req.id}/remind`))) return
       const res = action === 'remind'
         ? await fetch(`/api/rate-requests/${req.id}/remind`, { method: 'POST' })
         : await fetch(`/api/rate-requests/${req.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: action }) })

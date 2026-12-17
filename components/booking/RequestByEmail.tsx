@@ -1,16 +1,16 @@
 'use client'
 
 import { useState } from 'react'
+import { previewBeforeSend } from '@/lib/email/show-preview'
 import { Mail } from 'lucide-react'
 
 // The same request (or a reminder) by email: sent at once through the
-// company's sender, after a confirm — the line becomes Requested when it has
+// company's sender, after the person has seen it — the line becomes Requested when it has
 // gone. The supplier answers with the same one-tap link.
 
 export default function RequestByEmail({
   bookingId,
   lineId,
-  supplierName,
   requested,
   onSent,
   notify,
@@ -18,7 +18,6 @@ export default function RequestByEmail({
 }: {
   bookingId: string
   lineId: string
-  supplierName: string
   requested: boolean
   onSent: () => void
   notify: (type: 'success' | 'error' | 'info', message: string) => void
@@ -28,19 +27,22 @@ export default function RequestByEmail({
   const [busy, setBusy] = useState(false)
 
   const send = async () => {
-    const ask = notice ? `Email ${supplierName} that it is no longer needed?` : requested ? `Email ${supplierName} a reminder now?` : `Email the request to ${supplierName} now?`
-    if (!window.confirm(ask)) return
+    const url = `/api/bookings/${bookingId}/suppliers/${lineId}/request`
+    const ask = notice ? { channel: 'email', notice } : { channel: 'email' }
     setBusy(true)
     try {
-      const res = await fetch(`/api/bookings/${bookingId}/suppliers/${lineId}/request`, {
+      if (!(await previewBeforeSend(url, ask))) return
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(notice ? { channel: 'email', notice } : { channel: 'email' }),
+        body: JSON.stringify(ask),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) { notify('error', data.error || 'Could not send the email'); return }
       notify('success', data.told ? `Told by email (${data.emailed})` : data.reminded ? `Reminder emailed to ${data.emailed}` : `Requested — emailed to ${data.emailed}`)
       onSent()
+    } catch (e) {
+      notify('error', (e as Error).message)
     } finally {
       setBusy(false)
     }

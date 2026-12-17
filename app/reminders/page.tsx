@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { previewBeforeSend } from '@/lib/email/show-preview'
 import Link from 'next/link'
 import { 
   Bell,
@@ -22,7 +23,6 @@ import {
   Filter
 } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
-import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { getCurrencySymbol } from '@/lib/currency'
 
 interface PendingReminder {
@@ -102,7 +102,6 @@ export default function PaymentRemindersPage() {
   const [historyFilter, setHistoryFilter] = useState<'all' | 'sent' | 'failed'>('all')
   const [historyPage, setHistoryPage] = useState(0)
   const [hasMoreHistory, setHasMoreHistory] = useState(false)
-  const dialog = useConfirmDialog()
 
   const fetchPendingReminders = useCallback(async () => {
     try {
@@ -161,6 +160,7 @@ export default function PaymentRemindersPage() {
   const handleSendSingle = async (invoiceId: string) => {
     setSendingId(invoiceId)
     try {
+      if (!(await previewBeforeSend(`/api/invoices/${invoiceId}/reminder`))) return
       const response = await fetch(`/api/invoices/${invoiceId}/reminder`, {
         method: 'POST'
       })
@@ -175,7 +175,7 @@ export default function PaymentRemindersPage() {
       }
     } catch (error) {
       console.error('Error sending reminder:', error)
-      showToast('error', 'Failed to send reminder')
+      showToast('error', error instanceof Error ? error.message : 'Failed to send reminder')
     } finally {
       setSendingId(null)
     }
@@ -209,60 +209,41 @@ export default function PaymentRemindersPage() {
     }
   }
 
+  /** Shows every reminder that would go, then sends them. */
+  const sendMany = async (which: { invoiceIds: string[] } | { sendAll: true }) => {
+    setProcessing(true)
+    try {
+      if (!(await previewBeforeSend('/api/invoices/reminders', which, n => (n === 1 ? 'Send 1 reminder' : `Send ${n} reminders`)))) return
+      const response = await fetch('/api/invoices/reminders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(which)
+      })
+
+      const result = await response.json()
+      setLastResult(result)
+
+      if (result.success) {
+        fetchPendingReminders()
+        if ('invoiceIds' in which) setSelectedIds(new Set())
+      }
+    } catch (error) {
+      console.error('Error processing reminders:', error)
+      showToast('error', error instanceof Error ? error.message : 'The reminders could not be sent')
+    } finally {
+      setProcessing(false)
+    }
+  }
+
   const handleSendSelected = async () => {
     if (selectedIds.size === 0) {
       showToast('error', 'Please select invoices to send reminders')
       return
     }
-
-    setProcessing(true)
-    try {
-      const response = await fetch('/api/invoices/reminders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ invoiceIds: Array.from(selectedIds) })
-      })
-
-      const result = await response.json()
-      setLastResult(result)
-
-      if (result.success) {
-        fetchPendingReminders()
-        setSelectedIds(new Set())
-      }
-    } catch (error) {
-      console.error('Error processing reminders:', error)
-    } finally {
-      setProcessing(false)
-    }
+    await sendMany({ invoiceIds: Array.from(selectedIds) })
   }
 
-  const handleSendAll = async () => {
-    const activeReminders = pendingReminders.filter(r => !r.reminder_paused)
-    if (!(await dialog.confirm({ message: `Are you sure you want to send reminders to all ${activeReminders.length} active invoices?` }))) {
-      return
-    }
-
-    setProcessing(true)
-    try {
-      const response = await fetch('/api/invoices/reminders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sendAll: true })
-      })
-
-      const result = await response.json()
-      setLastResult(result)
-
-      if (result.success) {
-        fetchPendingReminders()
-      }
-    } catch (error) {
-      console.error('Error processing reminders:', error)
-    } finally {
-      setProcessing(false)
-    }
-  }
+  const handleSendAll = () => sendMany({ sendAll: true })
 
   const toggleSelect = (id: string) => {
     setSelectedIds(prev => {

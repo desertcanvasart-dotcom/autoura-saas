@@ -241,7 +241,7 @@ export default function BookingSuppliersPanel({
                         {r.resource_kind !== 'own' && lineSupplier(r) && ['pending', 'requested', 'declined', 'expired'].includes(normalizeStatus(r.status)) && (
                           <>
                             <RequestOnWhatsApp bookingId={bookingId} lineId={r.id} requested={normalizeStatus(r.status) === 'requested'} onSent={load} notify={notify} />
-                            <RequestByEmail bookingId={bookingId} lineId={r.id} supplierName={lineSupplier(r) ?? 'the supplier'} requested={normalizeStatus(r.status) === 'requested'} onSent={load} notify={notify} />
+                            <RequestByEmail bookingId={bookingId} lineId={r.id} requested={normalizeStatus(r.status) === 'requested'} onSent={load} notify={notify} />
                           </>
                         )}
                         {!lineSupplier(r) && normalizeStatus(r.status) === 'pending' && (
@@ -251,7 +251,7 @@ export default function BookingSuppliersPanel({
                         {r.resource_kind !== 'own' && normalizeStatus(r.status) === 'cancelled' && r.requested_at && (
                           <>
                             <RequestOnWhatsApp bookingId={bookingId} lineId={r.id} requested={false} notice="cancelled" onSent={load} notify={notify} />
-                            <RequestByEmail bookingId={bookingId} lineId={r.id} supplierName={lineSupplier(r) ?? 'the supplier'} requested={false} notice="cancelled" onSent={load} notify={notify} />
+                            <RequestByEmail bookingId={bookingId} lineId={r.id} requested={false} notice="cancelled" onSent={load} notify={notify} />
                           </>
                         )}
                         <LineHistory bookingId={bookingId} lineId={r.id} />

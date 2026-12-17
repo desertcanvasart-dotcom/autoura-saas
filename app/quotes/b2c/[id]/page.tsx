@@ -1,6 +1,7 @@
 'use client'
 
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
+import { previewBeforeSend } from '@/lib/email/show-preview'
 import { use, useState, useEffect, useCallback } from 'react'
 import { formatMoney } from '@/lib/currency-totals'
 import { createClient } from '@/app/supabase'
@@ -253,6 +254,16 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
     }
   }
 
+  /** The whole email as it would go. Services with no price are asked about when it is sent. */
+  const previewEmail = async (parts: SendParts, withVersions: string[], wording: SendWording) => {
+    try {
+      return await previewBeforeSend(`/api/quotes/b2c/${params.id}/send`, { parts, ...(withVersions.length ? { with_versions: withVersions } : {}), ...wording, allow_incomplete: true })
+    } catch (e) {
+      showToast('error', (e as Error).message)
+      return false
+    }
+  }
+
   /** "Preview the page" before any link exists: make one (sends nothing). */
   const previewPage = async () => {
     if (!quote) return
@@ -324,6 +335,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           itineraryId={quote.itineraries?.id ?? null}
           pagePreviewUrl={pageUrl}
           onPreviewPage={previewPage}
+          onPreviewEmail={previewEmail}
           busy={sending}
           otherPrices={otherPrices}
           onSend={(parts, both, wording) => doSend(sendChannel, parts, both, wording)}

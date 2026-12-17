@@ -1,6 +1,7 @@
 import { sendGuard } from '@/lib/send-guard'
 import { formatMoney } from '@/lib/currency-totals'
 import { NextRequest, NextResponse } from 'next/server'
+import { previewResponse } from '@/lib/email/email-preview'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { sendMail } from '@/lib/email-send'
 import { resolveSender } from '@/lib/tenant-email-domain'
@@ -129,12 +130,14 @@ function generateReminderEmail(invoice: any, reminderType: string): { subject: s
 }
 
 // POST: Send reminder for a specific invoice
-export async function POST(
+async function handle(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
+  preview: boolean,
 ) {
-  // Staff only, and a per-person and per-company ceiling (lib/send-guard).
-  const sendGate = await sendGuard('email')
+  // Staff only, and a per-person and per-company ceiling (lib/send-guard);
+  // a preview sends nothing, so it does not count.
+  const sendGate = preview ? null : await sendGuard('email')
   if (sendGate) return sendGate
   try {
     const roleGate = await gateRole('staff')
@@ -196,6 +199,7 @@ export async function POST(
     }
 
     const { subject, html } = generateReminderEmail(invoice, 'manual')
+    if (preview) return previewResponse({ to: invoice.client_email, subject, html })
 
     // Send email via the shared mail helper
     const emailResult = await sendMail({
@@ -306,4 +310,13 @@ export async function GET(
       { status: 500 }
     )
   }
-} 
+}
+
+export async function POST(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  return handle(request, ctx, false)
+}
+
+/** The same email, not sent (lib/email/email-preview). */
+export async function PUT(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  return handle(request, ctx, true)
+}

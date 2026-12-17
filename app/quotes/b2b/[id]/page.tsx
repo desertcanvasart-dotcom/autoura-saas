@@ -1,6 +1,7 @@
 'use client'
 
 import { use, useState, useEffect, useMemo } from 'react'
+import { previewBeforeSend } from '@/lib/email/show-preview'
 import { createClient } from '@/app/supabase'
 import Link from 'next/link'
 import PricingTable from '@/components/quotes/PricingTable'
@@ -225,15 +226,9 @@ export default function B2BQuoteDetailPage({ params: paramsPromise }: { params: 
         return
       }
 
-      const recipientName = quote.b2b_partners.contact_name || quote.b2b_partners.company_name
-      const confirmed = await dialog.confirm({
-        message: `Send this rate sheet to ${recipientName} via email at ${quote.b2b_partners.email}?`
-      })
-
-      if (!confirmed) return
-
       try {
         setSending(true)
+        if (!(await previewBeforeSend(`/api/quotes/b2b/${quote.id}/send`, { allow_incomplete: true }))) return
 
         // Unpriced services: ask, then send anyway only if confirmed.
         const sent = await postQuoteSend(`/api/quotes/b2b/${quote.id}/send`, (message) => dialog.confirm({ message }))

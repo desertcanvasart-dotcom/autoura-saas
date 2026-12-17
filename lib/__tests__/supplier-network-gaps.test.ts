@@ -24,11 +24,13 @@ describe("the client's day message by email", () => {
     expect(r).toContain('replyTo: tenant.contact_email')
   })
   it('is noted on each of the day’s lines only once it has gone', () => {
-    const branch = r.slice(r.indexOf("if (body.channel === 'email')"), r.indexOf('const raw = (client?.whatsapp'))
+    const branch = r.slice(r.indexOf("if (body.channel === 'email' || preview)"), r.indexOf('const raw = (client?.whatsapp'))
     expect(branch.indexOf('if (!sent.success)')).toBeLessThan(branch.indexOf("noteSent('email'"))
   })
-  it('the button asks first', () => {
-    expect(read('components/booking/ClientDayMessage.tsx')).toContain("window.confirm('Email the client this day’s details now?')")
+  it('the button shows the email first', () => {
+    const c = read('components/booking/ClientDayMessage.tsx')
+    expect(c.indexOf('if (!(await previewBeforeSend(url')).toBeGreaterThan(0)
+    expect(c.indexOf('if (!(await previewBeforeSend(url')).toBeLessThan(c.lastIndexOf('await fetch(url'))
   })
 })
 
@@ -37,7 +39,7 @@ describe('telling a supplier "not needed" by email', () => {
   it('only for a line that was asked and is now Not needed, logged once sent', () => {
     const branch = r.slice(r.indexOf("if (body.notice === 'cancelled')"), r.indexOf("if (!line.supplier_id && !lineSupplier("))
     expect(branch).toContain("status !== 'cancelled' || !line.requested_at")
-    expect(branch).toContain("if (body.channel === 'email')")
+    expect(branch).toContain("if (body.channel === 'email' || preview)")
     expect(branch.indexOf('if (!sent.success)')).toBeLessThan(branch.lastIndexOf("kind: 'cancel_sent'"))
   })
   it('the panel offers it beside the WhatsApp notice', () => {
