@@ -46,6 +46,8 @@ describe('validateSeat', () => {
     expect(validateSeat({ holder: { kind: 'person', id: P } }, false)).toEqual({ ok: true, value: { holder: { kind: 'person', id: P } } })
     expect(validateSeat({ name: 'x'.repeat(81) }, false).ok).toBe(false)
     expect(validateSeat({ takes_generated: 'yes' }, false).ok).toBe(false)
+    expect(validateSeat({ takes_trip_checks: true }, false)).toEqual({ ok: true, value: { takes_trip_checks: true } })
+    expect(validateSeat({ takes_trip_checks: 1 }, false).ok).toBe(false)
     expect(validateSeat({ sort_order: 1.5 }, false).ok).toBe(false)
     expect(validateSeat('seat', false).ok).toBe(false)
   })

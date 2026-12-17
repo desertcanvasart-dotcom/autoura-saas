@@ -9,6 +9,7 @@ import { attentionFingerprint, attentionKey, tripCheckItem } from '@/lib/dashboa
 import { isCheckable, tripChecks, type TripBooking } from '@/lib/trip-check/rules'
 import { loadTripFacts, TRIP_BOOKING_COLS } from '@/lib/trip-check/load'
 import { morningBell, newsSince, problemsOf, type SeenProblems, type TripNews } from '@/lib/trip-check/morning'
+import { syncTripTasks } from '@/lib/trip-check/tasks'
 import { tripPeople } from '@/lib/trip-check/people'
 
 // ============================================
@@ -17,6 +18,8 @@ import { tripPeople } from '@/lib/trip-check/people'
 // Daily (06:00 UTC), from the reminders cron service. The same checks as the
 // booking's card, compared with last time (trip_check_states): each person
 // gets one bell about their trips, only when something is new or became late.
+// The seat that chases (Settings > Seats) gets one task per trip, kept up to
+// date here and closed when its problems are solved (lib/trip-check/tasks).
 // What was marked "Not needed" is left out. Nothing is sent to anyone outside.
 
 const CRON_SECRET = process.env.CRON_SECRET
@@ -26,7 +29,7 @@ type Admin = ReturnType<typeof createAdminClient>
 async function checkCompany(admin: Admin, tenantId: string, all: Row[]): Promise<number> {
   const today = await tenantToday(admin, tenantId)
   const rows = all.filter(b => isCheckable(b, today))
-  if (rows.length === 0) return 0
+  if (rows.length === 0) { await syncTripTasks(admin, tenantId, []); return 0 }
 
   const { facts, failed } = await loadTripFacts(admin, rows, today)
   // Half a picture would forget problems, then ring for them again tomorrow.
@@ -44,12 +47,14 @@ async function checkCompany(admin: Admin, tenantId: string, all: Row[]): Promise
   const marks = new Map(aside.data.map(r => [r.item_key, r.fingerprint]))
 
   const states: { booking_id: string; tenant_id: string; problems: SeenProblems; checked_at: string }[] = []
+  const trips: Parameters<typeof syncTripTasks>[2][number][] = []
   const bells = new Map<string, TripNews[]>()
   for (const b of rows) {
     const checks = tripChecks(b, facts.get(b.id)!, today).filter(c => {
       const item = tripCheckItem(c, b)
       return marks.get(attentionKey(item)) !== attentionFingerprint(item)
     })
+    trips.push({ booking: b, checks })
     const news = newsSince(seen.get(b.id) ?? {}, checks)
     states.push({ booking_id: b.id, tenant_id: tenantId, problems: problemsOf(checks), checked_at: new Date().toISOString() })
     if (news.length === 0) continue
@@ -63,6 +68,9 @@ async function checkCompany(admin: Admin, tenantId: string, all: Row[]): Promise
   }
   const { error } = await admin.from('trip_check_states').upsert(states as never, { onConflict: 'booking_id' })
   if (error) throw new Error(`could not remember today's checks: ${error.message}`)
+  // Last: a task that could not be written must not hold up the bells.
+  const tasks = await syncTripTasks(admin, tenantId, trips)
+  if (tasks.failed) throw new Error(`${tasks.failed} trip check task(s) could not be saved`)
   return bells.size
 }
 
@@ -80,6 +88,11 @@ async function getHandler(request: NextRequest) {
 
   const companies = new Map<string, Row[]>()
   for (const b of data) companies.set(b.tenant_id, [...(companies.get(b.tenant_id) ?? []), b])
+  // Companies whose last trip ended may still have a task to close.
+  const { data: left, error: leftError } = await fetchAllPages<{ tenant_id: string }, { message: string }>((from, to) =>
+    admin.from('tasks').select('tenant_id').eq('service_type', 'trip_check').in('status', ['todo', 'in_progress']).order('id').range(from, to) as never)
+  if (leftError) console.error('[trip-check] could not look for leftover tasks:', leftError.message)
+  for (const t of left ?? []) if (!companies.has(t.tenant_id)) companies.set(t.tenant_id, [])
   let told = 0
   const failures: string[] = []
   for (const [tenantId, rows] of companies) {

@@ -6,6 +6,8 @@
 //   * task.assigned: an open task of its with no run by it yet;
 //   * follow_up: an open task whose last run ended a day ago, or sooner once
 //     a proposal made for the task has been decided;
+//   * follow_up, for a trip check (lib/trip-check/tasks): when the morning job
+//     finds something new (tasks.woken_at), else every three days;
 //   * supplier.replied: a supplier answered a rate request this agent
 //     proposed, since its last run began (docs/plans/AGENT-RATE-REQUESTS.md).
 // Not for any other incoming message (decision 4). A task handed back (needs_person)
@@ -17,6 +19,8 @@ import { startRun, STALE_RUN_MINUTES, type RunTrigger, type StartedRun } from '.
 export const TICK_EVERY_MS = 15_000
 export const MAX_CONCURRENT_RUNS = 3
 export const FOLLOW_UP_HOURS = 24
+/** A trip check waits on suppliers and travellers for weeks: daily runs would only repeat "still waiting". */
+export const TRIP_CHECK_FOLLOW_UP_HOURS = 72
 /** Tasks tried per tick, so a refused one (say, a daily limit) can't make a tick slow. */
 export const MAX_TRIES_PER_TICK = 5
 
@@ -28,14 +32,15 @@ type Db = {
 export interface LastRun { status: string; started_at: string; ended_at: string | null }
 
 /** Why to wake the agent for this open task now, or null. */
-export function wakeReason(last: LastRun | null, lastDecisionAt: string | null, now: Date, lastReplyAt: string | null = null): RunTrigger | null {
+export function wakeReason(last: LastRun | null, lastDecisionAt: string | null, now: Date, lastReplyAt: string | null = null, trip: { wokenAt: string | null } | null = null): RunTrigger | null {
   if (!last) return 'task.assigned'
   if (last.status === 'running') return null
   const ended = Date.parse(last.ended_at ?? last.started_at)
   // Since it began: an answer that came in during the run may not have been read.
   if (lastReplyAt && Date.parse(lastReplyAt) > Date.parse(last.started_at)) return 'supplier.replied'
   if (lastDecisionAt && Date.parse(lastDecisionAt) > ended) return 'follow_up'
-  if (now.getTime() - ended >= FOLLOW_UP_HOURS * 3_600_000) return 'follow_up'
+  if (trip?.wokenAt && Date.parse(trip.wokenAt) > ended) return 'follow_up'
+  if (now.getTime() - ended >= (trip ? TRIP_CHECK_FOLLOW_UP_HOURS : FOLLOW_UP_HOURS) * 3_600_000) return 'follow_up'
   return null
 }
 
@@ -43,10 +48,10 @@ let lastTick = 0
 /** For tests. */
 export function __resetAgentsTick(): void { lastTick = 0 }
 
-interface OpenTask { id: string; tenant_id: string; assigned_agent_id: string | null; seat_id: string | null; due_date: string | null; created_at: string }
+interface OpenTask { id: string; tenant_id: string; assigned_agent_id: string | null; seat_id: string | null; due_date: string | null; created_at: string; service_type?: string | null; woken_at?: string | null }
 
 const OPEN = ['todo', 'in_progress']
-const TASK_COLS = 'id, tenant_id, assigned_agent_id, seat_id, due_date, created_at'
+const TASK_COLS = 'id, tenant_id, assigned_agent_id, seat_id, due_date, created_at, service_type, woken_at'
 
 export async function agentsTick(db: Db, opts: { now?: Date; force?: boolean } = {}): Promise<{ started: StartedRun[]; skipped?: string }> {
   const now = opts.now ?? new Date()
@@ -106,7 +111,8 @@ export async function agentsTick(db: Db, opts: { now?: Date; force?: boolean } =
 
   // Due first, then oldest.
   const due = tasks
-    .map(t => ({ t, why: wakeReason(lastRun.get(t.id) ?? null, lastDecision.get(t.id) ?? null, now, lastReply.get(t.id) ?? null) }))
+    .map(t => ({ t, why: wakeReason(lastRun.get(t.id) ?? null, lastDecision.get(t.id) ?? null, now, lastReply.get(t.id) ?? null,
+      t.service_type === 'trip_check' ? { wokenAt: t.woken_at ?? null } : null) }))
     .filter((x): x is { t: OpenTask; why: RunTrigger } => x.why !== null)
     .sort((a, b) => (a.t.due_date ?? '9999').localeCompare(b.t.due_date ?? '9999') || a.t.created_at.localeCompare(b.t.created_at))
 

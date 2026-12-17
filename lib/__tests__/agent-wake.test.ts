@@ -28,6 +28,16 @@ describe('wakeReason', () => {
   })
 })
 
+describe('wakeReason: a trip check', () => {
+  const last = { status: 'finished', started_at: '2026-12-03T06:00:00Z', ended_at: '2026-12-03T06:05:00Z' }
+  it('waits three days, not one, unless the morning job found something new', () => {
+    expect(wakeReason(last, null, NOW, null, { wokenAt: null })).toBeNull()
+    expect(wakeReason(last, null, new Date('2026-12-06T06:06:00Z'), null, { wokenAt: null })).toBe('follow_up')
+    expect(wakeReason(last, null, NOW, null, { wokenAt: '2026-12-04T06:00:00Z' })).toBe('follow_up')
+    expect(wakeReason(last, null, NOW, null, { wokenAt: '2026-12-02T06:00:00Z' })).toBeNull()
+  })
+})
+
 describe('wakeReason: a supplier answered', () => {
   const last = { status: 'finished', started_at: '2026-12-04T09:00:00Z', ended_at: '2026-12-04T09:02:00Z' }
   it('wakes the agent for an answer since its last run began, even one that came in during it', () => {
