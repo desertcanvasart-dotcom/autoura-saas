@@ -1,6 +1,6 @@
 # Trip checker: find what will go wrong before the trip does
 
-Status (2026-12-17): stage A built, with the recommended decisions of section 4. It needed no database change: "Not needed" is the dashboard's own dismissal (migration 397), shared by both screens. The time and pickup check covers cars only. Stages B and C are not started.
+Status (2026-12-17): stage A built, with the recommended decisions of section 4. It needed no database change: "Not needed" is the dashboard's own dismissal (migration 397), shared by both screens. The time and pickup check covers cars only. Stage B built (migration 536): flights in their own table, one row per direction, and a small record of what each morning already told. Stage C is not started.
 
 ## 1. In short
 

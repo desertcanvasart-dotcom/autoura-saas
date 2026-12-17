@@ -72,6 +72,8 @@ export default function TripCheckCard({ bookingId, onOpenTab }: {
 
   const open = (c: CardCheck) => {
     const url = new URL(c.href, window.location.origin)
+    // Further down this same tab.
+    if (url.hash) return document.getElementById(url.hash.slice(1))?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     onOpenTab(url.searchParams.get('tab') ?? 'overview', url.searchParams.get('line'))
   }
   const fixLink = 'shrink-0 text-sm font-medium text-primary-700 hover:underline'

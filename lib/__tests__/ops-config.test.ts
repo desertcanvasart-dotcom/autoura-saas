@@ -29,6 +29,7 @@ describe('operations', () => {
       'service-booking-deadlines': 'service-booking-deadlines',
       'service-booking-done': 'service-booking-done',
       'client-day-reminders': 'client-day-reminders',
+      'trip-check': 'trip-check',
       'network-paper-reminders': 'network-paper-reminders',
       'sales-cases-check': 'sales-cases-check',
       events: 'events',

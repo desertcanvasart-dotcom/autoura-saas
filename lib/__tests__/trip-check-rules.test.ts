@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { addDaysIso, addMonthsIso, tripChecks, type TripBooking, type TripFacts, type TripLine, type TripTraveller } from '@/lib/trip-check/rules'
+import { addDaysIso, addMonthsIso, tripChecks, type TripBooking, type TripFacts, type TripFlight, type TripLine, type TripTraveller } from '@/lib/trip-check/rules'
 import { CHECK_FINE, checkText } from '@/lib/trip-check/text'
 
 // Both directions matter: what must be raised, and what must not. A list that
@@ -12,8 +12,9 @@ const trip = (inDays: number, over: Partial<TripBooking> = {}): TripBooking => (
 })
 const traveller = (id: string, over: Partial<TripTraveller> = {}): TripTraveller => ({ id, passport_number: 'X1', date_of_birth: '1990-01-01', passport_expiry: '2035-01-01', ...over })
 const line = (supplier_type: string, over: Partial<TripLine> = {}): TripLine => ({ id: supplier_type, status: 'accepted', supplier_type, service_date: null, service_time: '08:00', pickup_location: 'Hotel', ...over })
+const flight = (direction: 'arrival' | 'departure', over: Partial<TripFlight> = {}): TripFlight => ({ direction, flight_number: 'MS777', flight_date: '2026-09-20', flight_time: '14:30:00', ...over })
 const facts = (over: Partial<TripFacts> = {}): TripFacts => ({
-  travellers: [traveller('t1'), traveller('t2')], lines: [line('hotel'), line('guide'), line('transport')],
+  travellers: [traveller('t1'), traveller('t2')], flights: [flight('arrival'), flight('departure')], lines: [line('hotel'), line('guide'), line('transport')],
   resources: [], itinerary: { assigned_guide_id: null, assigned_vehicle_id: null }, clashes: [], ...over,
 })
 const states = (b: TripBooking, f: TripFacts = facts()) => Object.fromEntries(tripChecks(b, f, TODAY).map(c => [c.type, c.state]))
@@ -124,9 +125,24 @@ describe('suppliers', () => {
   })
 })
 
+describe('flights', () => {
+  it('are asked for from 30 days before, late from 7', () => {
+    expect(at('flights_missing', { flights: [] }, 31, 30, 7)).toEqual(['later', 'due', 'late'])
+  })
+  it('a flight without its number, date or time is not complete', () => {
+    const c = tripChecks(trip(20), facts({ flights: [flight('arrival'), flight('departure', { flight_time: null })] }), TODAY).find(x => x.type === 'flights_missing')!
+    expect(checkText(c.type, c.detail)).toBe('The departure flight is missing or not complete')
+    expect(c.href).toBe('/bookings/b1#flights')
+  })
+  it('once they have arrived only the departure is asked for', () => {
+    expect(states(trip(-2), facts({ flights: [flight('departure')] })).flights_missing).toBe('ok')
+    expect(states(trip(-2), facts({ flights: [flight('arrival')] })).flights_missing).toBe('late')
+  })
+})
+
 describe('what could not be read', () => {
   it('is left out: not missing, and not fine', () => {
-    expect(states(trip(5), { travellers: null, lines: null, resources: null, itinerary: null, clashes: null })).toEqual({ balance_due: 'ok' })
+    expect(states(trip(5), { travellers: null, flights: null, lines: null, resources: null, itinerary: null, clashes: null })).toEqual({ balance_due: 'ok' })
     const c = states(trip(5), facts({ lines: [line('guide', { status: 'pending' }), line('hotel', { status: 'pending' })], resources: null }))
     expect(c).toHaveProperty('stay_not_asked')
     expect(c).not.toHaveProperty('guide_not_asked')

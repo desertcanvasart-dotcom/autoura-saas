@@ -9,7 +9,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { computeConflicts, type ResourceRow } from '@/lib/itinerary-resource-conflicts'
-import type { TripBooking, TripClash, TripFacts, TripLine, TripResource, TripTraveller } from '@/lib/trip-check/rules'
+import type { TripBooking, TripClash, TripFacts, TripFlight, TripLine, TripResource, TripTraveller } from '@/lib/trip-check/rules'
 
 export const TRIP_BOOKING_COLS = 'id, status, start_date, end_date, num_travelers, itinerary_id, balance_due, payment_deadline'
 
@@ -43,7 +43,7 @@ export async function loadTripFacts(db: Db, bookings: readonly TripBooking[], to
   const ids = bookings.map(b => b.id)
   const trips = [...new Set(bookings.map(b => b.itinerary_id).filter((v): v is string => !!v))]
 
-  const [travellers, lines, itineraries, resources] = await Promise.all([
+  const [travellers, lines, itineraries, resources, flights] = await Promise.all([
     readIn<TripTraveller & { booking_id: string }>(db, 'booking_passengers',
       'id, booking_id, passport_number, passport_expiry, date_of_birth, meal_preference, mobility_requirements, medical_conditions', 'booking_id', ids),
     readIn<TripLine & { booking_id: string }>(db, 'booking_supplier_status',
@@ -52,6 +52,7 @@ export async function loadTripFacts(db: Db, bookings: readonly TripBooking[], to
       'id, assigned_guide_id, assigned_vehicle_id', 'id', trips),
     readIn<Assignment>(db, 'itinerary_resources',
       'id, itinerary_id, resource_type, resource_id, resource_name, start_date, end_date, status', 'itinerary_id', trips),
+    readIn<TripFlight & { booking_id: string }>(db, 'booking_flights', 'id, booking_id, direction, flight_number, flight_date, flight_time', 'booking_id', ids),
   ])
 
   // The same person or car on another trip, from today on.
@@ -62,6 +63,7 @@ export async function loadTripFacts(db: Db, bookings: readonly TripBooking[], to
   const candidates = others && others.filter(r => String(r.itineraries?.status ?? '') !== 'cancelled')
 
   const travellersOf = byKey(travellers, r => r.booking_id)
+  const flightsOf = byKey(flights, r => r.booking_id)
   const linesOf = byKey(lines, r => r.booking_id)
   const resourcesOf = byKey(resources, r => r.itinerary_id)
   const mineOf = byKey(mine, r => r.itinerary_id)!
@@ -80,6 +82,7 @@ export async function loadTripFacts(db: Db, bookings: readonly TripBooking[], to
     }
     facts.set(b.id, {
       travellers: travellersOf && (travellersOf.get(b.id) ?? []),
+      flights: flightsOf && (flightsOf.get(b.id) ?? []),
       lines: linesOf && (linesOf.get(b.id) ?? []),
       resources: resourcesOf && (resourcesOf.get(trip) ?? []),
       itinerary: itineraryOf?.get(trip) ?? null,
@@ -88,6 +91,7 @@ export async function loadTripFacts(db: Db, bookings: readonly TripBooking[], to
   }
   const failed = [
     travellers ? null : 'travellers',
+    flights ? null : 'flights',
     lines && resources && itineraries ? null : 'suppliers and guides',
     !resources || candidates ? null : 'double bookings',
   ].filter((v): v is string => v !== null)

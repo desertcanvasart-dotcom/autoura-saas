@@ -84,7 +84,7 @@ export function tripCheckItem(check: TripCheck, b: AttentionBooking, clientName:
   }
 }
 
-const NO_FACTS: TripFacts = { travellers: null, lines: null, resources: null, itinerary: null, clashes: null }
+const NO_FACTS: TripFacts = { travellers: null, flights: null, lines: null, resources: null, itinerary: null, clashes: null }
 
 export function buildAttentionItems(input: AttentionInput): {
   items: AttentionItem[]

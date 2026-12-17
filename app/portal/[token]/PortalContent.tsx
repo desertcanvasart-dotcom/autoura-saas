@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react'
 import TravellerForm, { type PortalTraveller } from './TravellerForm'
 import LeadCoordinator from './LeadCoordinator'
 import ChangeRequestForm from './ChangeRequestForm'
+import FlightsForm from '@/components/flights/FlightsForm'
 import ExtrasSection from './ExtrasSection'
 import { useTripWords } from '@/components/customer-page/TripWords'
 
@@ -54,6 +55,8 @@ export default function PortalContent({ token, scope }: { token: string; scope: 
       {travellers.map(t => (
         <TravellerForm key={t.id} token={token} traveller={t} locked={formLocked} onSaved={load} />
       ))}
+
+      {scope === 'booking' && <FlightsForm endpoint={`/api/portal/${token}/flights`} />}
 
       {scope === 'booking' && travellers.length > 1 && (
         <LeadCoordinator token={token} travellers={travellers} />

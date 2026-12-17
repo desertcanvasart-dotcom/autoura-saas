@@ -25,6 +25,7 @@ const res = (id: string, itinerary_id: string, date: string, over: Row = {}): Ro
 })
 const tables = {
   booking_passengers: [{ id: 'p', booking_id: 'b1' }], booking_supplier_status: [{ id: 'l', booking_id: 'b2' }],
+  booking_flights: [{ id: 'f', booking_id: 'b1', direction: 'arrival' }],
   itineraries: [{ id: 'i1', assigned_guide_id: 'g', assigned_vehicle_id: null }], itinerary_resources: [] as Row[],
 }
 const bookings = [{ id: 'b1', itinerary_id: 'i1' }, { id: 'b2', itinerary_id: null }]
@@ -33,7 +34,7 @@ describe('loading the facts', () => {
   it('gives each booking its own rows', async () => {
     const { facts, failed } = await loadTripFacts(db(tables), bookings, '2026-09-01')
     expect(failed).toEqual([])
-    expect(facts.get('b1')).toMatchObject({ travellers: [{ id: 'p' }], lines: [], itinerary: { assigned_guide_id: 'g' } })
+    expect(facts.get('b1')).toMatchObject({ travellers: [{ id: 'p' }], flights: [{ direction: 'arrival' }], lines: [], itinerary: { assigned_guide_id: 'g' } })
     expect(facts.get('b2')).toMatchObject({ travellers: [], lines: [{ id: 'l' }], itinerary: null })
   })
   it('finds the same guide on another live trip the same day', async () => {

@@ -2209,6 +2209,99 @@ export interface Database {
           },
         ]
       }
+      booking_flights: {
+        Row: {
+          id: string
+          tenant_id: string
+          booking_id: string
+          direction: string
+          flight_number: string | null
+          flight_date: string | null
+          flight_time: string | null
+          airport: string | null
+          note: string | null
+          entered_via: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          booking_id: string
+          direction: string
+          flight_number?: string | null
+          flight_date?: string | null
+          flight_time?: string | null
+          airport?: string | null
+          note?: string | null
+          entered_via: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          booking_id?: string
+          direction?: string
+          flight_number?: string | null
+          flight_date?: string | null
+          flight_time?: string | null
+          airport?: string | null
+          note?: string | null
+          entered_via?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_flights_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_flights_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trip_check_states: {
+        Row: {
+          booking_id: string
+          tenant_id: string
+          problems: Json
+          checked_at: string
+        }
+        Insert: {
+          booking_id: string
+          tenant_id: string
+          problems?: Json
+          checked_at?: string
+        }
+        Update: {
+          booking_id?: string
+          tenant_id?: string
+          problems?: Json
+          checked_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_check_states_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_check_states_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_passengers: {
         Row: {
           id: string

@@ -13,6 +13,7 @@ import {
   Download, AlertCircle, Star, X as XIcon
 } from 'lucide-react'
 import AssigneeSelect from '@/components/AssigneeSelect'
+import FlightsForm from '@/components/flights/FlightsForm'
 import TripCheckCard from '@/components/booking/TripCheckCard'
 import BookingExtrasPanel from '@/components/BookingExtrasPanel'
 import BookingStatusControl, { type StatusOverride } from '@/components/booking/BookingStatusControl'
@@ -145,6 +146,8 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
     setFocusLineId(q.get('line'))
   }, [])
   const { isAdmin, isManager, isViewer } = useRole()
+  // Each saved flight runs the trip check again.
+  const [flightsSaved, setFlightsSaved] = useState(0)
   const [askingReview, setAskingReview] = useState(false)
   // The dashboard's reminder opens it directly.
   useEffect(() => { if (new URLSearchParams(window.location.search).has('review')) setAskingReview(true) }, [])
@@ -670,7 +673,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
         {activeTab === 'overview' && (
           <div className="space-y-4">
             <TripCheckCard
-              key={`${booking.status}:${booking.balance_due}:${booking.start_date}`}
+              key={`${booking.status}:${booking.balance_due}:${booking.start_date}:${flightsSaved}`}
               bookingId={resolvedParams.id}
               onOpenTab={(tab, line) => { setActiveTab(tab); setFocusLineId(line); window.scrollTo({ top: 0 }) }}
             />
@@ -743,6 +746,11 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                 </div>
               )}
             </div>
+
+            {booking.status !== 'cancelled' && (
+              <FlightsForm office readOnly={isViewer} endpoint={`/api/bookings/${resolvedParams.id}/flights`} onSaved={() => setFlightsSaved(n => n + 1)}
+                intro="The group's arrival and departure. The traveller can fill them in on their trip page too." />
+            )}
 
             {/* Payment Summary */}
             <div className="bg-white rounded-xl border border-gray-200 p-6">

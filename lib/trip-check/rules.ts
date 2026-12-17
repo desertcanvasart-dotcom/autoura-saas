@@ -9,10 +9,11 @@
 // "unknown" must never look like "missing" (a false alarm) nor like "fine".
 // Passport and medical details never leave here, only how many travellers.
 
+import { DIRECTIONS, flightComplete, type Flight } from '@/lib/flights/flight'
 import { isCovered, isCancelled, normalizeStatus } from '@/lib/bookings/service-booking-states'
 
 export const TRIP_CHECK_TYPES = [
-  'balance_due', 'travellers_missing', 'details_missing', 'passport_expiring', 'traveller_needs', 'no_guide',
+  'balance_due', 'travellers_missing', 'details_missing', 'passport_expiring', 'traveller_needs', 'flights_missing', 'no_guide',
   'stay_not_asked', 'stay_not_confirmed', 'guide_not_asked', 'guide_not_confirmed', 'car_not_asked', 'car_not_confirmed',
   'supplier_declined', 'service_details_missing', 'double_booked',
 ] as const
@@ -33,6 +34,7 @@ export const TIMINGS = {
   travellers_missing: { due: 60, late: 30 },
   details_missing: { due: 60, late: 21 },
   traveller_needs: { due: 30, late: 7 },
+  flights_missing: { due: 30, late: 7 },
   no_guide: { due: 30, late: 14 },
   stay_not_asked: { due: null, late: 60 },
   stay_not_confirmed: { due: 60, late: 30 },
@@ -89,8 +91,11 @@ export interface TripResource {
 
 export interface TripClash { name: string; trip: string; dates: string }
 
+export type TripFlight = Pick<Flight, 'direction' | 'flight_number' | 'flight_date' | 'flight_time'>
+
 export interface TripFacts {
   travellers: TripTraveller[] | null
+  flights: TripFlight[] | null
   lines: TripLine[] | null
   resources: TripResource[] | null
   /** The itinerary's own guide and vehicle; null when it was not read. */
@@ -212,6 +217,14 @@ export function tripChecks(b: TripBooking, facts: TripFacts, today: string): Tri
       const needs = t.map(x => ({ id: x.id, needs: needsOf(x) })).filter(x => x.needs.length > 0)
       if (needs.length > 0) problem('traveller_needs', { count: needs.length, sig: signature(needs.map(x => `${x.id}:${x.needs.join('/')}`)) }, page('passengers'))
     }
+  }
+
+  // ---------- Flights: the arrival matters until they land, the departure until the end ----------
+  if (facts.flights) {
+    const here = `/bookings/${b.id}#flights`
+    const missing = DIRECTIONS.filter(d => !(started && d === 'arrival') && !flightComplete(facts.flights!.find(f => f.direction === d)))
+    if (missing.length) problem('flights_missing', { count: missing.length, missing }, here)
+    else fine('flights_missing', here)
   }
 
   // ---------- Suppliers: what is still to come ----------

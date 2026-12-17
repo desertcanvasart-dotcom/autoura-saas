@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, Users, HeartPulse, BedDouble, Car, Clock, CircleSlash, CalendarX, MessageSquare, PackagePlus, MailWarning, Star, UserPlus, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, Users, HeartPulse, Plane, BedDouble, Car, Clock, CircleSlash, CalendarX, MessageSquare, PackagePlus, MailWarning, Star, UserPlus, X } from 'lucide-react'
 // The item and its kinds are the API's own. This panel used to keep a copy of
 // the list, typed out by hand — and the copy stopped at four while the API
 // went on to six ('extra_request' in #300, 'awaiting_reply' in #449). An item
@@ -38,6 +38,7 @@ const ICONS: Record<AttentionType, IconType> = {
   travellers_missing: Users,
   passport_expiring: IdCard,
   traveller_needs: HeartPulse,
+  flights_missing: Plane,
   no_guide: UserRound,
   guide_not_asked: UserRound,
   guide_not_confirmed: UserRound,

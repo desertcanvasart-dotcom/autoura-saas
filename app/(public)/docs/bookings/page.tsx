@@ -82,11 +82,18 @@ export default function BookingsPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
           <li><strong>Money</strong> &mdash; a deposit or balance still to pay</li>
           <li><strong>Travellers</strong> &mdash; everyone entered, passport numbers and birth dates, passports that run out less than 6 months after the trip, and diet, mobility or medical needs to pass on</li>
+          <li><strong>Flights</strong> &mdash; the arrival and departure flight, with number, date and time: due from 30 days before the trip, late from 7</li>
           <li><strong>Suppliers</strong> &mdash; hotels, cruises, guides and cars not asked or not confirmed, a supplier who declined or never replied, and cars with no time or pickup place</li>
           <li><strong>Double bookings</strong> &mdash; a guide, driver or car on two trips the same day</li>
         </ul>
         <p className="text-gray-600 mb-3">
           If a line does not apply, click <strong>Not needed</strong>: it is put aside with your name, and comes back if the situation changes. The same list for every upcoming trip is on the dashboard, under <strong>Needs attention</strong>. While a trip waits for its deposit, only the deposit is listed.
+        </p>
+        <p className="text-gray-600 mb-3">
+          Each morning, the person looking after the trip gets one notification about what is new or has become late on their trips. When nobody looks after a trip, the managers get it. If nothing changed, there is no notification.
+        </p>
+        <p className="text-gray-600 mb-3">
+          <strong>Flights</strong> holds the group&rsquo;s arrival and departure: flight number, airport, date and local time. Fill them in yourself, or let the traveller do it on their trip page; when they add or change one, the same person is told. If someone flies separately, put it in the note.
         </p>
         <ScreenshotPlaceholder caption="Booking Overview: Booking Information, the Payment Summary bar, and Extras and upgrades" />
 

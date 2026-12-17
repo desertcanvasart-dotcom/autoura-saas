@@ -150,6 +150,13 @@ const clientDays = await run(
   (p) => ((p.failures?.length ?? 0) > 0 ? `${p.failures.length} reminder(s) failed: ${p.failures.join('; ')}` : null)
 )
 
+// Trip check: one bell per person about what is new or became late on their trips.
+const tripCheck = await run(
+  'trip-check',
+  '/api/cron/trip-check',
+  (p) => ((p.failures?.length ?? 0) > 0 ? `${p.failures.length} company check(s) failed: ${p.failures.join('; ')}` : null)
+)
+
 // Network suppliers who ticked "Let agencies find me" but never sent papers.
 const networkPapers = await run(
   'network-paper-reminders',
@@ -164,4 +171,4 @@ const salesCases = await run(
   (p) => ((p.failures?.length ?? 0) > 0 ? `the check failed: ${p.failures.join('; ')}` : null)
 )
 
-process.exit(invoices && tasks && purge && closed && servicesDone && clientDays && networkPapers && salesCases ? 0 : 1)
+process.exit(invoices && tasks && purge && closed && servicesDone && clientDays && tripCheck && networkPapers && salesCases ? 0 : 1)

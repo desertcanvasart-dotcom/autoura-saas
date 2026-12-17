@@ -23,6 +23,10 @@ export function checkText(type: TripCheckType, d: Record<string, unknown>): stri
       return `${some(d.count, 'passport expires', 'passports expire')} less than ${PASSPORT_MONTHS} months after the trip`
     case 'traveller_needs':
       return `${some(d.count, 'traveller has', 'travellers have')} diet, mobility or medical needs: tell the suppliers`
+    case 'flights_missing': {
+      const missing = Array.isArray(d.missing) ? d.missing : []
+      return missing.length === 1 ? `The ${missing[0]} flight is missing or not complete` : 'Arrival and departure flights are missing or not complete'
+    }
     case 'no_guide':
       return 'No guide assigned'
     case 'stay_not_asked':
@@ -53,6 +57,7 @@ export const CHECK_FINE: Record<TripCheckType, string> = {
   details_missing: 'Passport numbers and birth dates complete',
   passport_expiring: 'Passports valid long enough',
   traveller_needs: 'Traveller needs passed on',
+  flights_missing: 'Flights and times known',
   no_guide: 'Guide assigned',
   stay_not_asked: 'Hotels and cruises asked',
   stay_not_confirmed: 'Hotels and cruises confirmed',
