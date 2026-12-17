@@ -28,6 +28,16 @@ describe('wakeReason', () => {
   })
 })
 
+describe('wakeReason: a supplier answered', () => {
+  const last = { status: 'finished', started_at: '2026-12-04T09:00:00Z', ended_at: '2026-12-04T09:02:00Z' }
+  it('wakes the agent for an answer since its last run began, even one that came in during it', () => {
+    expect(wakeReason(last, null, NOW, '2026-12-04T10:00:00Z')).toBe('supplier.replied')
+    expect(wakeReason(last, null, NOW, '2026-12-04T09:01:00Z')).toBe('supplier.replied')
+    expect(wakeReason(last, null, NOW, '2026-12-04T08:00:00Z')).toBeNull()
+    expect(wakeReason({ ...last, status: 'running', ended_at: null }, null, NOW, '2026-12-04T10:00:00Z')).toBeNull()
+  })
+})
+
 // A fake service-role client for the tick: rows by table, filters ignored
 // except what the test needs; records inserts.
 function tickDb(rows: Record<string, unknown[]>, counts: Record<string, number> = {}, single: Record<string, unknown> = {}) {
@@ -105,6 +115,22 @@ describe('agentsTick', () => {
     }, {}, single)
     expect((await agentsTick(f.db, { now: NOW, force: true })).started).toEqual([])
     expect(f.inserts).toEqual([])
+  })
+})
+
+describe('agentsTick: answers to rate requests', () => {
+  beforeEach(() => __resetAgentsTick())
+  const base = {
+    tenants: [{ id: 'T' }], agents: [{ id: 'A' }], seats: [],
+    tasks: [{ id: 't1', tenant_id: 'T', assigned_agent_id: 'A', seat_id: null, due_date: null, created_at: '2026-12-04T10:00:00Z' }],
+    agent_task_runs: [{ task_id: 't1', agent_id: 'A', status: 'finished', started_at: '2026-12-04T11:00:00Z', ended_at: '2026-12-04T11:01:00Z' }], action_intents: [],
+  }
+  it('an answer to its own request wakes it; one to another agent\'s does not', async () => {
+    const f = tickDb({ ...base, rate_requests: [{ task_id: 't1', agent_id: 'A', last_reply_at: '2026-12-04T11:30:00Z' }] }, {}, single)
+    expect((await agentsTick(f.db, { now: NOW, force: true })).started).toHaveLength(1)
+    expect(f.inserts.find(i => i.table === 'agent_task_runs')!.value).toMatchObject({ trigger: 'supplier.replied' })
+    const g = tickDb({ ...base, rate_requests: [{ task_id: 't1', agent_id: 'OTHER', last_reply_at: '2026-12-04T11:30:00Z' }] }, {}, single)
+    expect((await agentsTick(g.db, { now: NOW, force: true })).started).toEqual([])
   })
 })
 

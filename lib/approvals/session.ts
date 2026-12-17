@@ -20,7 +20,7 @@ export async function approvalSession(request: Request): Promise<
   const actor = { tenantId: auth.tenant_id, userId: auth.user.id, userLabel: auth.user.email ?? null }
   const appBase = appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url)
   return {
-    ok: true, person, store: approvalStore(admin), run: approvalExecutors(admin, auth.supabase, actor, appBase),
+    ok: true, person, store: approvalStore(admin), run: approvalExecutors(admin, auth.supabase, actor, appBase, auth.user),
     // Nothing left waiting: the Approvals bell goes read for everyone. Best-effort.
     settled: () => clearApprovalsBellIfEmpty(admin, auth.tenant_id).catch(() => {}),
   }

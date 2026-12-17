@@ -10,7 +10,7 @@ import { requireAuth } from '@/lib/supabase-server'
 import { roleAllows } from '@/lib/api-role-gate'
 import { requiredRole } from '@/lib/approvals/decide'
 
-const COLUMNS = 'id, agent_id, agent_name, kind, target_table, target_id, payload, preview, reason, status, decided_by_name, decided_at, decision_note, edited, edit_diff, executed_at, result, error, expires_at, created_at'
+const COLUMNS = 'id, task_id, agent_id, agent_name, kind, target_table, target_id, payload, preview, reason, status, decided_by_name, decided_at, decision_note, edited, edit_diff, executed_at, result, error, expires_at, created_at'
 
 export async function GET(request: NextRequest) {
   const auth = await requireAuth()

@@ -188,7 +188,7 @@ const documentData = z.object({
 
 const intentData = z.object({
   intent_id: id,
-  /** quote.send or supplier.request */
+  /** quote.send, supplier.* or rate.* (lib/agents/intents.ts) */
   kind: z.string().max(40).nullable(),
   /** The quote or service line it is about. */
   target_id: optId,

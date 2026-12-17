@@ -37,6 +37,11 @@ interface SentRequest {
   reminded_at: string | null
   answered_at: string | null
   replies: Array<{ message_id: string; from: string; subject: string | null; snippet: string; received_at: string; matched_by: string }>
+  /** An AI agent's short reading of the answers. */
+  agent_summary: { availability?: string; price?: string; hold_until?: string; cancellation?: string; note?: string; agent_name?: string } | null
+  /** What we wrote back. */
+  messages: Array<{ body: string; sent_at: string }> | null
+  rates_saved_at: string | null
 }
 
 interface PanelData {
@@ -48,7 +53,10 @@ interface PanelData {
   mailbox_connected: boolean
   max_alternatives: number
   requests: SentRequest[]
+  waiting_approval: number
 }
+
+const AVAILABLE: Record<string, string> = { available: 'Available', partly: 'Partly available', not_available: 'Not available', unclear: 'Not clear if available' }
 
 const STATUS_STYLE: Record<RateRequestStatus, string> = {
   sent: 'bg-blue-50 text-blue-700 border-blue-200',
@@ -214,6 +222,11 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
         <p className="text-xs text-gray-500">This trip has no priced hotel or cruise yet.</p>
       )}
       {notice && <p className="text-xs text-green-700">{notice}</p>}
+      {data.waiting_approval > 0 && (
+        <p className="text-xs text-amber-800">
+          {data.waiting_approval === 1 ? '1 email from your AI agent waits' : `${data.waiting_approval} emails from your AI agent wait`} for approval. <Link href="/settings/approvals" className="font-medium underline">Open Approvals</Link>
+        </p>
+      )}
 
       {asking && (
         <div className="border border-primary-200 rounded-lg bg-primary-50/30 p-3 space-y-3">
@@ -374,11 +387,30 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
                     <div key={rep.message_id} className="text-xs bg-green-50/60 border border-green-100 rounded p-2">
                       <p className="text-gray-500">{when(rep.received_at)} · {rep.from}</p>
                       <p className="text-gray-800">{rep.snippet || rep.subject}</p>
-                      <Link href="/inbox" className="text-primary-600 hover:underline">Open in Inbox</Link>
+                      <div className="flex flex-wrap gap-3">
+                        <Link href="/inbox" className="text-primary-600 hover:underline">Open in Inbox</Link>
+                        <Link href={`/rates/${r.kind}s/read-sheet?request=${r.id}&message=${encodeURIComponent(rep.message_id)}`} className="text-primary-600 hover:underline">Read into rates</Link>
+                      </div>
                     </div>
                   ))}
                 </div>
               )}
+              {r.agent_summary && (
+                <div className="text-xs border border-gray-200 rounded p-2 text-gray-800">
+                  <p className="font-medium">{AVAILABLE[r.agent_summary.availability ?? ''] ?? 'Answered'}{r.agent_summary.price ? ` · ${r.agent_summary.price}` : ''}</p>
+                  {r.agent_summary.hold_until && <p>Held until: {r.agent_summary.hold_until}</p>}
+                  {r.agent_summary.cancellation && <p>Cancellation: {r.agent_summary.cancellation}</p>}
+                  {r.agent_summary.note && <p>{r.agent_summary.note}</p>}
+                  <p className="mt-0.5 text-gray-500">Read by {r.agent_summary.agent_name || 'your AI agent'} (AI). Check it against their email.</p>
+                </div>
+              )}
+              {(r.messages ?? []).map(m => (
+                <div key={m.sent_at} className="text-xs bg-gray-50 border border-gray-100 rounded p-2">
+                  <p className="text-gray-500">{when(m.sent_at)} · We wrote</p>
+                  <p className="text-gray-800 whitespace-pre-wrap">{m.body}</p>
+                </div>
+              ))}
+              {r.rates_saved_at && <p className="text-xs text-green-700">Prices saved into your rates {when(r.rates_saved_at)}</p>}
               {(r.status === 'sent' || r.status === 'no_reply') && (
                 <div className="flex flex-wrap gap-3 pt-0.5">
                   <button type="button" disabled={!!busy} onClick={() => act(r, 'remind')} className="inline-flex items-center gap-1 text-xs text-primary-600 hover:underline disabled:opacity-50">

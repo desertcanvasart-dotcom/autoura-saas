@@ -40,7 +40,9 @@ describe('telling a supplier "not needed" by email', () => {
     const branch = r.slice(r.indexOf("if (body.notice === 'cancelled')"), r.indexOf("if (!line.supplier_id && !lineSupplier("))
     expect(branch).toContain("status !== 'cancelled' || !line.requested_at")
     expect(branch).toContain("if (body.channel === 'email' || preview)")
-    expect(branch.indexOf('if (!sent.success)')).toBeLessThan(branch.lastIndexOf("kind: 'cancel_sent'"))
+    expect(branch.indexOf('if (preview) return')).toBeLessThan(branch.indexOf('notice.send()'))
+    const notice = read('lib/bookings/supplier-request.ts').split('export async function supplierNotice(')[1]
+    expect(notice.indexOf('if (!sent.success)')).toBeLessThan(notice.indexOf("'cancel_sent'"))
   })
   it('the panel offers it beside the WhatsApp notice', () => {
     expect(read('components/booking/BookingSuppliersPanel.tsx')).toContain('notice="cancelled" onSent={load} notify={notify} />\n                            <RequestByEmail')

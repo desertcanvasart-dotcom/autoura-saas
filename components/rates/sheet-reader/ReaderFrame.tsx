@@ -17,7 +17,7 @@ import { Notice, PRIMARY } from './ui'
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export function ReaderFrame({ reader, plan, icon, title, onRead, onSave, children }: {
-  reader: Pick<ReturnType<typeof useSheetReader>, 'place' | 'today' | 'suppliers' | 'supplierId' | 'setSupplierId' | 'original' | 'choices' | 'busy' | 'error' | 'results' | 'kept' | 'top' | 'keepOriginal' | 'clear'>
+  reader: Pick<ReturnType<typeof useSheetReader>, 'place' | 'today' | 'suppliers' | 'supplierId' | 'setSupplierId' | 'original' | 'choices' | 'busy' | 'error' | 'results' | 'kept' | 'top' | 'reply' | 'keepOriginal' | 'clear'>
   plan: PlannedCore[]
   icon: LucideIcon
   /** "Nile cruises", "Hotels" */
@@ -61,7 +61,7 @@ export function ReaderFrame({ reader, plan, icon, title, onRead, onSave, childre
 
       {!children || !original ? (
         <div className="px-4 py-6 lg:px-6">
-          <SheetSource place={place} suppliers={suppliers} supplierId={supplierId} onSupplier={reader.setSupplierId} reading={busy === 'reading'} error={error} onRead={onRead} />
+          <SheetSource key={reader.reply?.request_id ?? 'own'} reply={reader.reply} place={place} suppliers={suppliers} supplierId={supplierId} onSupplier={reader.setSupplierId} reading={busy === 'reading'} error={error} onRead={onRead} />
         </div>
       ) : (
         <>

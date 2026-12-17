@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { sendMail } from '@/lib/email-send'
 import { resolveSender } from '@/lib/tenant-email-domain'
 import { messageEmailHtml } from '@/lib/supplier-reply-link'
+import { senderFor } from './server'
 import { notifyUserOnce, bellSnippet } from '@/lib/notifications'
 import {
   makeReference, replyDueAt, matchReply, bareAddress,
@@ -33,6 +34,10 @@ export interface SendInput {
   tenant: Record<string, unknown> | null
   replyTo: string | null
   userId: string | null
+  /** Shown to the person before it went (an approved proposal): used unless another request has it. */
+  reference?: string
+  /** The AI agent that proposed it, when one did: its reply wakes that agent. */
+  agentId?: string | null
 }
 
 export type SendResult =
@@ -42,7 +47,7 @@ export type SendResult =
 /** Email one request, then record it. A failed send records nothing. */
 export async function sendRateRequest(db: Db, input: SendInput, now = new Date()): Promise<SendResult> {
   // A reference no other request of the company has (5 characters: a clash is rare, so a few tries suffice).
-  let reference = makeReference()
+  let reference = input.reference ?? makeReference()
   for (let i = 0; i < 4; i++) {
     const { data } = await db.from('rate_requests').select('id').eq('tenant_id', input.tenantId).eq('reference', reference).maybeSingle()
     if (!data) break
@@ -79,6 +84,7 @@ export async function sendRateRequest(db: Db, input: SendInput, now = new Date()
     sent_at: now.toISOString(),
     reply_due_at: replyDueAt(now, input.tripStart).toISOString(),
     created_by: input.userId,
+    agent_id: input.agentId ?? null,
   }).select('id').single()
   if (error || !row) {
     // The email went; say so rather than pretend it failed.
@@ -91,6 +97,74 @@ export async function sendRateRequest(db: Db, input: SendInput, now = new Date()
 /** The follow-up text above the original request. */
 export function reminderBody(original: string): string {
   return `Just following up on our request below. Could you let us know your availability and rate when you can?\n\n— Original request —\n${original}`
+}
+
+interface FollowUpRow {
+  id: string; status: string; recipient_email: string; subject: string; body: string; itinerary_id: string | null; replies: unknown; messages: unknown
+}
+type Refused = { ok: false; status: number; error: string }
+
+/**
+ * Write again on a request already sent: a reminder, or our answer to their
+ * reply (`message`). Same subject, so its reference still matches the next
+ * reply. `email` is what is shown before it goes; `send` sends that one.
+ */
+export async function followUp(
+  db: Db, tenantId: string, user: Parameters<typeof senderFor>[2], id: string,
+  say: { message?: string; expectsAnswer?: boolean } = {},
+): Promise<{ ok: true; email: { to: string; subject: string; html: string }; send: (now?: Date) => Promise<{ ok: true; emailed: string } | Refused> } | Refused> {
+  const { data } = await db.from('rate_requests')
+    .select('id, status, recipient_email, subject, body, itinerary_id, replies, messages')
+    .eq('id', id).eq('tenant_id', tenantId).maybeSingle()
+  const req = data as FollowUpRow | null
+  if (!req) return { ok: false, status: 404, error: 'Rate request not found' }
+  const answering = say.message !== undefined
+  if (!answering && req.status !== 'sent' && req.status !== 'no_reply') {
+    return { ok: false, status: 409, error: 'Only a request still waiting for an answer can be reminded' }
+  }
+  if (answering && (req.status === 'cancelled' || !Array.isArray(req.replies) || !req.replies.length)) {
+    return { ok: false, status: 409, error: 'Only a request they answered can be replied to' }
+  }
+  const who = await senderFor(db, tenantId, user)
+  const signOff = ['Kind regards,', who.sender.agent_name, who.sender.company_name, who.sender.company_phone].filter(Boolean).join('\n')
+  const email = {
+    to: req.recipient_email,
+    subject: /^re:/i.test(req.subject) ? req.subject : `Re: ${req.subject}`,
+    html: messageEmailHtml(answering ? `${say.message}\n\n${signOff}` : reminderBody(req.body)),
+  }
+  return {
+    ok: true,
+    email,
+    async send(now = new Date()) {
+      const sent = await sendMail({
+        ...email,
+        from: resolveSender((who.tenant ?? {}) as Parameters<typeof resolveSender>[0], process.env.RESEND_FROM_EMAIL || '').from,
+        ...(who.replyTo ? { replyTo: who.replyTo } : {}),
+      })
+      if (!sent.success) {
+        return { ok: false, status: 502, error: sent.suppressed ? 'That address bounced before: check it on the rate' : `Email not sent: ${sent.error ?? 'unknown error'}` }
+      }
+      const { data: it } = req.itinerary_id
+        ? await db.from('itineraries').select('start_date').eq('id', req.itinerary_id).eq('tenant_id', tenantId).maybeSingle()
+        : { data: null }
+      const at = now.toISOString()
+      // Waiting for them again, unless it was only a thank-you.
+      const waiting = !answering || say.expectsAnswer !== false
+      const { error } = await db.from('rate_requests').update({
+        ...(waiting ? { status: 'sent', reply_due_at: replyDueAt(now, (it?.start_date as string | null) ?? null).toISOString(), no_reply_notified_at: null } : {}),
+        ...(answering
+          // They were answered: a later silence may be reminded again.
+          ? { messages: [...(Array.isArray(req.messages) ? req.messages : []), { body: say.message, sent_at: at, sent_by: user?.id ?? null }], reminded_at: null }
+          : { reminded_at: at }),
+        updated_at: at,
+      }).eq('id', id).eq('tenant_id', tenantId)
+      if (error) {
+        console.error('[rate-requests] follow-up sent but not recorded:', error.message)
+        return { ok: false, status: 500, error: `Emailed ${email.to}, but it could not be recorded: ${error.message}` }
+      }
+      return { ok: true, emailed: email.to }
+    },
+  }
 }
 
 // ---------- replies ----------
@@ -135,6 +209,8 @@ export async function matchRateReplies(db: Db, tenantId: string, emails: readonl
     const nextStatus = req.status === 'sent' || req.status === 'no_reply' ? 'answered' : req.status
     const { error } = await db.from('rate_requests').update({
       replies: [...replies, reply],
+      // When it was matched here, not when they wrote it: what wakes the agent (lib/agents/runtime/tick).
+      last_reply_at: new Date().toISOString(),
       status: nextStatus,
       ...(nextStatus === 'answered' && req.status !== 'answered' ? { answered_at: reply.received_at } : {}),
       updated_at: new Date().toISOString(),

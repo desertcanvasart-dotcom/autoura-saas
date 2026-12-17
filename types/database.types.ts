@@ -415,6 +415,7 @@ export interface Database {
           updated_at: string
           notified_at: string | null
           task_id: string | null
+          target_key: string
         }
         Insert: {
           id?: string
@@ -443,6 +444,7 @@ export interface Database {
           updated_at?: string
           notified_at?: string | null
           task_id?: string | null
+          target_key?: string
         }
         Update: {
           id?: string
@@ -471,6 +473,7 @@ export interface Database {
           updated_at?: string
           notified_at?: string | null
           task_id?: string | null
+          target_key?: string
         }
         Relationships: [
           {
@@ -9810,6 +9813,11 @@ export interface Database {
           created_by: string | null
           created_at: string
           updated_at: string
+          agent_id: string | null
+          last_reply_at: string | null
+          agent_summary: Json | null
+          messages: Json
+          rates_saved_at: string | null
         }
         Insert: {
           id?: string
@@ -9838,6 +9846,11 @@ export interface Database {
           created_by?: string | null
           created_at?: string
           updated_at?: string
+          agent_id?: string | null
+          last_reply_at?: string | null
+          agent_summary?: Json | null
+          messages?: Json
+          rates_saved_at?: string | null
         }
         Update: {
           id?: string
@@ -9866,6 +9879,11 @@ export interface Database {
           created_by?: string | null
           created_at?: string
           updated_at?: string
+          agent_id?: string | null
+          last_reply_at?: string | null
+          agent_summary?: Json | null
+          messages?: Json
+          rates_saved_at?: string | null
         }
         Relationships: []
       }
@@ -15701,6 +15719,11 @@ export interface Database {
       }
       agent_is_current: {
         Args: Record<PropertyKey, never>
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Returns: any
+      }
+      agent_summarise_rate_request: {
+        Args: { p_request: string; p_summary: Json }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
       }

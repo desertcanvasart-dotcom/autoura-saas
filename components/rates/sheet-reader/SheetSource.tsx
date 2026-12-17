@@ -8,13 +8,21 @@ import { FileText, Loader2, MessageSquareText, Upload } from 'lucide-react'
 import { MAX_CONTRACT_BYTES } from '@/lib/supplier-contracts'
 import { MAX_MESSAGE_CHARS } from '@/lib/rates/sheet-reader/limits'
 import type { Place } from '@/lib/rates/sheet-reader/cruise-sheet'
-import { Field, INPUT, Notice, PRIMARY, Section } from './ui'
+import { Field, INPUT, Notice, PLAIN, PRIMARY, Section } from './ui'
 
 const TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
 
 export type SheetOriginal = { file: File } | { message: string }
 
-export function SheetSource({ place, suppliers, supplierId, onSupplier, reading, error, onRead }: {
+/** A supplier's answer to a rate request (/api/rate-requests/[id]/reply). */
+export interface SupplierReply {
+  request_id: string; supplier_id: string | null; supplier_name: string; reference: string
+  email_id: string | null; text: string; files: Array<{ index: number; name: string; type: string }>
+}
+
+export function SheetSource({ reply, place, suppliers, supplierId, onSupplier, reading, error, onRead }: {
+  /** Set when the prices came as an answer to a rate request. */
+  reply: SupplierReply | null
   place: Place
   suppliers: Array<{ id: string; name: string }> | null
   supplierId: string
@@ -23,9 +31,10 @@ export function SheetSource({ place, suppliers, supplierId, onSupplier, reading,
   error: string
   onRead: (original: SheetOriginal) => void
 }) {
-  const [way, setWay] = useState<'file' | 'message'>('file')
+  const [way, setWay] = useState<'file' | 'message'>(reply ? 'message' : 'file')
   const [file, setFile] = useState<File | null>(null)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(reply?.text ?? '')
+  const [fetching, setFetching] = useState<number | null>(null)
   const [refused, setRefused] = useState('')
 
   const choose = (f: File | undefined) => {
@@ -34,6 +43,20 @@ export function SheetSource({ place, suppliers, supplierId, onSupplier, reading,
     setRefused(why)
     setFile(why ? null : f)
   }
+  const readable = reply?.email_id ? reply.files.filter(f => TYPES.includes(f.type)) : []
+  const takeFile = async (f: SupplierReply['files'][number]) => {
+    setFetching(f.index)
+    setRefused('')
+    try {
+      const res = await fetch(`/api/email/attachments?messageId=${reply!.email_id}&index=${f.index}`)
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'The file could not be fetched.')
+      setWay('file')
+      choose(new File([await res.blob()], f.name, { type: f.type }))
+    } catch (e) {
+      setRefused(e instanceof Error ? e.message : 'The file could not be fetched.')
+      setWay('file')
+    } finally { setFetching(null) }
+  }
   const ready = !!supplierId && !reading && (way === 'file' ? !!file : !!message.trim() && message.length <= MAX_MESSAGE_CHARS)
   const tab = (on: boolean) => `inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium ${on ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`
 
@@ -41,6 +64,21 @@ export function SheetSource({ place, suppliers, supplierId, onSupplier, reading,
     <div className="mx-auto max-w-2xl">
       <Section title="Which prices?" hint="AI copies the prices into a table. You check them beside the original, and nothing is saved until you say so.">
         <div className="space-y-4">
+          {reply && (
+            <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-gray-800">
+              <p>From {reply.supplier_name}’s answer to your rate request {reply.reference}.</p>
+              {readable.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="text-gray-600">They attached:</span>
+                  {readable.map(f => (
+                    <button key={f.index} type="button" disabled={reading || fetching !== null} onClick={() => takeFile(f)} className={`${PLAIN} max-w-full`}>
+                      {fetching === f.index ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}<span className="truncate">Use {f.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <Field label="Supplier">
             <select value={supplierId} onChange={e => onSupplier(e.target.value)} disabled={reading || !suppliers} className={`${INPUT} w-full`}>
               <option value="">{suppliers ? 'Choose the supplier' : 'Loading…'}</option>

@@ -9,7 +9,7 @@ import type { OfferAnswers, Place } from '@/lib/rates/sheet-reader/cruise-sheet'
 import { acceptedPeriods, isAccepted, tooManyPeriods, type PlannedCore } from '@/lib/rates/sheet-reader/plan-core'
 import { periodKey, type AcceptedPeriod } from '@/lib/rates/sheet-reader/merge-periods'
 import { fileForReading, messageAsPictures } from './prepare-file'
-import type { SheetOriginal } from './SheetSource'
+import type { SheetOriginal, SupplierReply } from './SheetSource'
 
 export interface Supplier { id: string; name: string }
 export interface Result { key: string; label: string; error: string }
@@ -56,6 +56,23 @@ export function useSheetReader<Sheet extends { currency: string }, Rate>(place: 
     answer<Supplier[]>(`/api/suppliers?type=${place}`).then(d => { if (alive) setSuppliers(d) }, e => { if (alive) { setSuppliers([]); setError(e.message) } })
     return () => { alive = false }
   }, [place])
+
+  // From a rate request's answer ("Read into rates"): the supplier, the words
+  // and the files are already known. Read from the address, not useSearchParams,
+  // so the page needs no Suspense boundary.
+  const [reply, setReply] = useState<SupplierReply | null>(null)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    const request = q.get('request'), message = q.get('message')
+    if (!request || !message) return
+    let alive = true
+    answer<SupplierReply>(`/api/rate-requests/${encodeURIComponent(request)}/reply?message=${encodeURIComponent(message)}`).then(r => {
+      if (!alive) return
+      setReply(r)
+      if (r.supplier_id) setSupplierId(was => was || r.supplier_id!)
+    }, e => { if (alive) setError(e.message) })
+    return () => { alive = false }
+  }, [])
 
   /** `start`: set up the page's own links for a sheet just read. */
   const read = async (from: SheetOriginal, start: (sheet: Sheet, rates: Rate[]) => void) => {
@@ -124,12 +141,16 @@ export function useSheetReader<Sheet extends { currency: string }, Rate>(place: 
       setChoices(nextChoices); how.reloaded()
     } catch { setError('Your rates could not be loaded again. Reload this page before saving more.') }
     if (done.some(d => !d.error) && kept !== 'kept') await keepOriginal()
+    // The request then says its prices are in the rates. Only a note: no error if it fails.
+    if (reply && done.some(d => !d.error)) {
+      await fetch(`/api/rate-requests/${reply.request_id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rates_saved: true }) }).catch(() => {})
+    }
     setBusy('')
     toTop()
   }
 
   const clear = () => { setSheet(null); setOriginal(null); setResults(null); setError('') }
 
-  return { place, today, suppliers, allRates, supplierId, setSupplierId, original, sheet, setSheet, answers, setAnswers, choices, setChoices, busy, error, results, kept, top, read, keepOriginal, save, clear }
+  return { place, today, suppliers, allRates, supplierId, setSupplierId, original, sheet, setSheet, answers, setAnswers, choices, setChoices, busy, error, results, kept, top, reply, read, keepOriginal, save, clear }
 }
 

@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "unset ANTHROPIC_API_KEY ANTHROPIC_BASE_URL && next dev",
-    "build": "rm -rf .next/cache/turbopack && NODE_OPTIONS=--max-old-space-size=4096 next build",
+    "build": "rm -rf .next/cache/turbopack && NODE_OPTIONS=--max-old-space-size=5120 next build",
     "start": "node scripts/sync-plans.mjs && next start",
     "sites:dev": "next dev sites --port 3001",
     "sites:build": "rm -rf sites/.next/cache/turbopack && next build sites",

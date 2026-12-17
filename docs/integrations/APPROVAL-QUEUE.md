@@ -21,7 +21,8 @@ An AI agent can **propose** an action that reaches a customer or supplier, such 
 |---|---|
 | `id`, `tenant_id` | |
 | `agent_id`, `agent_name` | Who proposed (kept after the agent is removed, as with notes and quotes) |
-| `kind` | `quote.send`, `supplier.request` (first release) |
+| `kind` | `quote.send`, `supplier.request`; since migration 533 also `rate.request`, `rate.remind`, `rate.reply`, `supplier.message`, `supplier.cancel` (email only) |
+| `target_key` | Which stay of which trip a `rate.request` is for, so one hotel can be asked for two stays at once |
 | `target_table`, `target_id` | The quote, or the service line |
 | `payload` jsonb | What will run, exactly: channel, recipient, `allow_incomplete`… |
 | `preview` jsonb | What the approver sees: recipient, channel, quote number and total, the message text |
@@ -46,12 +47,13 @@ Text in a customer's or supplier's message can never change any of this. The che
 
 ## Approving
 
-- **Who:** anyone who could do it themselves today. A quote send needs `staff` (`manage` for B2B quotes); a supplier request needs `manage` (decision 3).
+- **Who:** anyone who could do it themselves today. A quote send needs `staff` (`manage` for B2B quotes); a supplier request needs `manage` (decision 3). Rate requests, reminders and replies need `staff`, like **Ask for rates**; `supplier.message` and `supplier.cancel` need `manage`.
 - **What runs:** the stored `payload`, through the **existing send code**, refactored from the two routes into `lib/` functions so the route and the queue share one path. The approver's send limits apply (`sendGuard`). The approver is the sender of record; the agent is named as the proposer.
 - **Checked again on approval:** the fingerprint, bounced addresses, completeness (a quote with gaps needs "send anyway", as today), and that the person may do it.
 - **Claimed before sending:** `proposed` → `approved` in one update, so a double click can't send twice (the pattern Copilot's WhatsApp send already uses).
 - **Failure:** `failed`, with the error shown. A failed proposal is finished; the agent proposes again if it's still wanted. A quote with unpriced services is refused *before* it's claimed, so the person can approve it again with "send anyway".
 - **WhatsApp to a supplier** goes from the person's own phone, as the Ask button does: approving returns the chat ready to send (`approved`), and **Mark sent** finishes it (`executed`) and moves the line to Requested.
+- **Preview:** `PUT /api/approvals/<id>/approve` returns the email as it would go and sends nothing. `PUT`/`POST /api/approvals/approve-all` `{task_id, ids}` previews and sends one task's rate requests and reminders together. The approver may edit the words of `rate.reply` and `supplier.message` (`{message}`), recorded in `edit_diff`.
 - **Routes (people):** `POST /api/approvals/<id>/approve` `{channel?, allow_incomplete?, note?}`, `POST /api/approvals/<id>/reject` `{note?}`, `POST /api/approvals/<id>/sent`. The code is `lib/approvals/decide.ts`; the send code it shares with the buttons is `lib/quotes/send-quote.ts` and `lib/bookings/supplier-request.ts`.
 
 ## The screen

@@ -692,6 +692,7 @@ describe('migration replay from scratch', () => {
       // these. Each refuses (or answers false) unless auth.uid() is an active
       // agent of its own company, and agents can never get a browser JWT.
       agent_write_allowed: 'false unless auth.uid() is an active agent inside a write the web service flagged (481); argument is a scope name',
+      agent_summarise_rate_request: "raises unless agent_write_allowed('suppliers:propose'); only writes agent_summary, on an answered request of its own company that it proposed or whose task it holds (533)",
       agent_idempotency_claim: "raises unless auth.uid() is an active agent and the token is that agent's own (481)",
       agent_idempotency_store: "raises unless auth.uid() is an active agent and the token is that agent's own (481)",
       agent_record_booking_payment: "raises unless agent_write_allowed('payments:write'); the company is get_user_tenant_id(), never a parameter, and the booking must be in it (481)",

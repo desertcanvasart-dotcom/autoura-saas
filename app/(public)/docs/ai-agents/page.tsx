@@ -125,8 +125,8 @@ export default function AiAgentsPage() {
                 <td className={td}>Ask for a quote to be sent to its client or partner, by email or WhatsApp. It waits in <strong>Approvals</strong> until a person approves it (see below).</td>
               </tr>
               <tr className="border-b border-gray-100">
-                <td className={`${td} font-medium whitespace-nowrap`}>Propose supplier requests</td>
-                <td className={td}>Ask for a booking&apos;s supplier to be asked to confirm a service (or reminded), by email or WhatsApp. It waits in <strong>Approvals</strong>.</td>
+                <td className={`${td} font-medium whitespace-nowrap`}>Propose supplier emails</td>
+                <td className={td}>Ask a booking&apos;s supplier to confirm a service (or remind them), ask a trip&apos;s hotels and Nile cruises for rates, answer their replies, or tell a supplier a service has changed or is no longer needed. Every one waits in <strong>Approvals</strong>.</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className={`${td} font-medium whitespace-nowrap`}>Run operations</td>
@@ -170,13 +170,26 @@ export default function AiAgentsPage() {
           Each proposal shows what would be sent, to whom (always the client, partner or supplier on file &mdash; an agent cannot choose), the price, and the agent&apos;s note. You can:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
-          <li><strong>Approve and send</strong> &mdash; the app sends exactly that, as you, the same way the Send button does. You may switch between email and WhatsApp first; that is the only change. A quote with services that have no price needs <strong>Send anyway</strong>, as it does on the quote.</li>
+          <li><strong>Approve and send</strong> &mdash; the app sends exactly that, as you, the same way the Send button does. You may switch between email and WhatsApp first. A quote with services that have no price needs <strong>Send anyway</strong>, as it does on the quote.</li>
           <li><strong>Approve &mdash; open WhatsApp</strong> for a supplier: the message opens in your own WhatsApp, ready to send. Press send there, then <strong>Mark sent</strong>, and the service line becomes Requested.</li>
+          <li><strong>See the email and send</strong> &mdash; an email is shown first, exactly as it will go out, signed with your name. Nothing is sent until you confirm. When the agent worded the message itself (a reply to a hotel, a message about a booking), you can change the words first.</li>
+          <li><strong>See all and send</strong> &mdash; when a task has two or more rate requests waiting, they stand together and you can look through them and send them in one go.</li>
           <li><strong>Reject</strong>, with a note the agent can read.</li>
         </ul>
         <p className="text-gray-600 mb-3">
-          Only someone who could do it themselves can approve it: any staff member for a client quote, a manager or admin for a partner quote or a supplier request. If the quote or line changed after the agent proposed it &mdash; a new price, another address, a supplier already answered &mdash; nothing is sent and the proposal is marked <strong>Failed</strong>; the agent can propose again. A proposal nobody answers expires after 7 days. <strong>History</strong> shows every decision, by whom and when.
+          Only someone who could do it themselves can approve it: any staff member for a client quote or a rate request, a manager or admin for a partner quote or a message about a booking. If the quote or line changed after the agent proposed it &mdash; a new price, another address, a supplier already answered &mdash; nothing is sent and the proposal is marked <strong>Failed</strong>; the agent can propose again. A proposal nobody answers expires after 7 days. <strong>History</strong> shows every decision, by whom and when.
         </p>
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">An Agent for Hotel Reservations</h3>
+        <p className="text-gray-600 mb-3">
+          Give an agent the seat that takes your <strong>Accommodation</strong> tasks, with <strong>Work its tasks</strong> and <strong>Propose supplier emails</strong>, and switch on <strong>Runs in Autoura</strong>. Then, for each trip:
+        </p>
+        <ol className="list-decimal list-inside space-y-2 text-gray-700 mb-3">
+          <li>It proposes one rate request for each hotel stay and Nile cruise, and up to three alternatives of the same city and tier. The address, dates, guests and rooms come from your records; the agent can&apos;t set them. The client&apos;s name is never in the email.</li>
+          <li>You approve them one by one or together, and they go out signed by you.</li>
+          <li>When a hotel&apos;s reply is matched to its request, the agent starts again, reads it, and writes a short summary on the task: availability, price, how long they hold it, and the cancellation terms.</li>
+          <li>If the hotel asked something, the agent proposes an answer. If nobody replied in time, it proposes one reminder.</li>
+          <li>It never accepts a price, confirms a room, saves a rate or changes a quote. Those stay with you. To save the prices, use <strong>Read into rates</strong> on the task (see <Link href="/docs/tasks-departures" className="text-primary-600 hover:underline">Tasks &amp; Departures</Link>).</li>
+        </ol>
         <ScreenshotPlaceholder caption="The Approvals page: a proposal to send a quote, with its price, recipient, the agent's note, and Approve and Reject" />
       </section>
 
@@ -192,10 +205,10 @@ export default function AiAgentsPage() {
           <li>Give the agent a seat in <strong>Settings &rsaquo; Seats</strong>. Choose who hears about it when the agent hands a task back; with nobody chosen, your owners and admins do.</li>
         </ol>
         <p className="text-gray-600 mb-3">
-          <strong>When it runs.</strong> When a task lands on the agent, Autoura starts it within about a minute. It looks again once a day while the task is open, and sooner when someone approves or rejects something it proposed for the task. You can also click <strong>Run now</strong> on the task. Incoming messages don&apos;t start it.
+          <strong>When it runs.</strong> When a task lands on the agent, Autoura starts it within about a minute. It looks again once a day while the task is open, and sooner when someone approves or rejects something it proposed for the task, or a hotel or cruise answers its rate request. You can also click <strong>Run now</strong> on the task. Other incoming messages don&apos;t start it.
         </p>
         <p className="text-gray-600 mb-3">
-          <strong>What it does.</strong> It reads the task and what it links to, then works it with its permissions: drafts quotes and replies, proposes quote sends and supplier requests for Approvals, ticks checklist rows, and leaves a signed note. When the task is really finished it marks it done and attaches what it made. If it can&apos;t go on (a missing rate, a question only a person can answer), it <strong>hands the task back</strong>: the task shows <strong>Needs a person</strong> and the bell rings. A run stops after 15 steps.
+          <strong>What it does.</strong> It reads the task and what it links to, then works it with its permissions: drafts quotes and replies, proposes quote sends and supplier emails for Approvals, ticks checklist rows, and leaves a signed note. When the task is really finished it marks it done and attaches what it made. If it can&apos;t go on (a missing rate, a question only a person can answer), it <strong>hands the task back</strong>: the task shows <strong>Needs a person</strong> and the bell rings. A run stops after 30 steps.
         </p>
         <p className="text-gray-600 mb-3">
           <strong>Seeing what it did.</strong> <strong>Runs</strong> on the agent lists each run: when, which task, why it started, how it ended, its steps and the AI tokens it used. The company&apos;s use this month, and its monthly allowance, show under <strong>Run agents in Autoura</strong>; runs stop when the allowance is used.
@@ -214,7 +227,7 @@ export default function AiAgentsPage() {
           <li><strong>Everything is signed.</strong> Leads, notes, drafts and quotes an agent makes carry its name, and every call it makes &mdash; read or change &mdash; is listed under <strong>Activity</strong>, with the permission it used, the result and the records it touched. Activity is kept for 90 days.</li>
           <li><strong>No double changes.</strong> Every change the agent asks for carries a unique key. If it retries after a timeout, it gets the first answer back and nothing happens twice.</li>
           <li><strong>All or nothing.</strong> A change that is refused leaves nothing half-done.</li>
-          <li><strong>Limits.</strong> 120 calls a minute, and 300 changes an hour, per token. Runs in Autoura: 15 steps a run, a daily number of runs per agent, three at a time, and a monthly AI allowance for the company.</li>
+          <li><strong>Limits.</strong> 120 calls a minute, and 300 changes an hour, per token. Runs in Autoura: 30 steps a run, a daily number of runs per agent, three at a time, and a monthly AI allowance for the company.</li>
         </ul>
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Stopping an Agent</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700">

@@ -13,10 +13,13 @@ import type { ApprovalStore, Executors, IntentRow } from './decide'
 import type { LineSnapshot, QuoteSnapshot } from '@/lib/agents/intents'
 import { sendQuoteEmail, sendQuoteWhatsApp } from '@/lib/quotes/send-quote'
 import {
-  buildRequest, checkAskable, emailRequest, loadRequestLine, markRequestSent, waUrl, type RequestActor,
+  buildRequest, checkAskable, emailRequest, loadRequestLine, markRequestSent, requestEmail, waUrl, type RequestActor,
 } from '@/lib/bookings/supplier-request'
+import type { PreviewedEmail } from '@/lib/email/email-preview'
+import { rateFollowUpTarget, rateRequestTarget } from '@/lib/agents/rate-intents'
+import { supplierMail, type SigningUser } from './supplier-mail'
 
-const COLUMNS = 'id, tenant_id, agent_id, agent_name, kind, target_table, target_id, payload, preview, target_fingerprint, reason, status, expires_at, result'
+const COLUMNS = 'id, tenant_id, agent_id, agent_name, kind, target_table, target_id, payload, preview, target_fingerprint, reason, status, expires_at, result, task_id'
 
 /** A joined row, whichever way the client types it (one object or a one-item list). */
 function one<T>(v: unknown): T | null {
@@ -78,7 +81,7 @@ export function approvalStore(admin: SupabaseClient): ApprovalStore {
 
     async line(tenantId, id): Promise<LineSnapshot | null> {
       const { data: l } = await admin.from('booking_supplier_status')
-        .select('id, booking_id, status, resource_kind, updated_at, supplier_id, supplier_name, supplier_type, service_description, service_date, service_time, contact_email, contact_phone')
+        .select('id, booking_id, status, resource_kind, updated_at, supplier_id, supplier_name, supplier_type, service_description, service_date, service_time, requested_at, contact_email, contact_phone')
         .eq('id', id).eq('tenant_id', tenantId).maybeSingle()
       if (!l) return null
       const [{ data: s }, { data: t }] = await Promise.all([
@@ -91,11 +94,23 @@ export function approvalStore(admin: SupabaseClient): ApprovalStore {
       return {
         id: l.id, booking_id: l.booking_id, status: l.status, resource_kind: l.resource_kind, updated_at: l.updated_at,
         supplier_id: l.supplier_id, supplier_name: l.supplier_name, supplier_type: l.supplier_type,
-        service_description: l.service_description, service_date: l.service_date, service_time: l.service_time,
+        service_description: l.service_description, service_date: l.service_date, service_time: l.service_time, requested_at: l.requested_at,
         email: blank(s?.email) ?? blank(s?.contact_email) ?? blank(l.contact_email),
         phone_raw: blank(s?.whatsapp) ?? blank(s?.phone) ?? blank(s?.contact_phone) ?? blank(l.contact_phone),
         operating_country: (t?.operating_country as string | null) ?? null,
       }
+    },
+
+    async rate(intent) {
+      const p = intent.payload
+      if (intent.kind === 'rate.request') {
+        return rateRequestTarget(admin, intent.tenant_id, {
+          taskId: String(p.task_id), itineraryId: String(p.itinerary_id), rowKey: String(p.row_key), rateId: intent.target_id, reference: String(p.reference),
+        })
+      }
+      return rateFollowUpTarget(admin, intent.tenant_id, intent.kind === 'rate.remind' ? 'rate.remind' : 'rate.reply', intent.target_id, {
+        message: typeof p.message === 'string' ? p.message : null, expectsAnswer: p.expects_answer !== false,
+      })
     },
   }
 }
@@ -105,7 +120,7 @@ export function approvalStore(admin: SupabaseClient): ApprovalStore {
  * the Send buttons do); `userDb` is the person's own (supplier requests run
  * under their row security, as the Ask button does).
  */
-export function approvalExecutors(admin: SupabaseClient, userDb: SupabaseClient, actor: RequestActor, appBase: string): Executors {
+export function approvalExecutors(admin: SupabaseClient, userDb: SupabaseClient, actor: RequestActor, appBase: string, user: SigningUser): Executors {
   const loadAskable = async (bookingId: string, lineId: string) => {
     const line = await loadRequestLine(userDb, bookingId, lineId)
     if (!line) return { ok: false as const, status: 404, error: 'Service booking not found' }
@@ -144,6 +159,25 @@ export function approvalExecutors(admin: SupabaseClient, userDb: SupabaseClient,
       const marked = await markRequestSent(userDb, actor, bookingId, got.line, got.status)
       if (!marked.ok) return marked
       return { ok: true, detail: { reminded: marked.reminded } }
+    },
+
+    supplierMail: (intent, payload) => supplierMail({ admin, userDb, actor, user }, intent, payload),
+
+    async previewSend(kind, p, opts) {
+      if (kind === 'quote.send') {
+        const shown = await sendQuoteEmail(admin, {
+          tenantId: actor.tenantId, type: p.quote_type as 'b2c' | 'b2b', id: p.quote_id as string, to: p.recipient as string,
+          allowIncomplete: opts.allowIncomplete, parts: opts.parts, appBase, sentBy: actor.userId, preview: true,
+        })
+        const emails = (shown.json as { preview?: PreviewedEmail[] }).preview
+        return shown.ok && emails ? { ok: true, emails } : { ok: false, status: shown.status, error: String(shown.json.error ?? 'The email could not be prepared') }
+      }
+      const got = await loadAskable(p.booking_id as string, p.line_id as string)
+      if (!got.ok) return got
+      const built = await buildRequest(userDb, actor, p.booking_id as string, got.line, appBase)
+      if (!built.ok) return built
+      const mail = await requestEmail(userDb, actor, got.line, got.status, built)
+      return mail.ok ? { ok: true, emails: [mail.email] } : mail
     },
   }
 }

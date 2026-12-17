@@ -372,16 +372,16 @@ describe('Settings › Agents', () => {
 
     it('rewrites only the live tokens of this agent in this company, and keeps a matching set', async () => {
       const f = fake({ liveTokens: 2 })
-      const r = await setAgentScopes(f.ctx, 'A', ['operations:write', 'tasks:write', 'bookings:read', 'events:read', 'tasks:read'], 'tour_operations')
-      expect(r).toEqual({ ok: true, scopes: ['bookings:read', 'events:read', 'tasks:read', 'operations:write', 'tasks:write'], tokens: 2 })
+      const r = await setAgentScopes(f.ctx, 'A', ['operations:write', 'suppliers:propose', 'tasks:write', 'bookings:read', 'events:read', 'tasks:read'], 'tour_operations')
+      expect(r).toEqual({ ok: true, scopes: ['bookings:read', 'events:read', 'tasks:read', 'suppliers:propose', 'operations:write', 'tasks:write'], tokens: 2 })
       const tok = f.calls.find(c => c.table === 'agent_tokens')!
       expect(tok.op).toBe('update')
-      expect(tok.patch).toEqual({ scopes: ['bookings:read', 'events:read', 'tasks:read', 'operations:write', 'tasks:write'] })
+      expect(tok.patch).toEqual({ scopes: ['bookings:read', 'events:read', 'tasks:read', 'suppliers:propose', 'operations:write', 'tasks:write'] })
       expect(tok.f).toMatchObject({ agent_id: 'A', tenant_id: 'T', 'revoked_at is': null })
       expect(tok.f['expires_at >']).toBeTruthy()
       const agent = f.calls.filter(c => c.table === 'agents').find(c => c.op === 'update')!
       expect((agent.patch as { preset: string | null }).preset).toBe('tour_operations')
-      expect((agent.patch as { scopes: string[] }).scopes).toEqual(['bookings:read', 'events:read', 'tasks:read', 'operations:write', 'tasks:write'])
+      expect((agent.patch as { scopes: string[] }).scopes).toEqual(['bookings:read', 'events:read', 'tasks:read', 'suppliers:propose', 'operations:write', 'tasks:write'])
       expect(agent.f).toMatchObject({ id: 'A', tenant_id: 'T' })
     })
 
@@ -463,7 +463,7 @@ describe('Settings › Agents', () => {
     expect(validateCreate({ name: '', scopes: ['leads:read'] }).ok).toBe(false)
     expect(validateCreate({ name: 'CX', scopes: ['messages:send'] }).ok).toBe(false)
     expect(validateCreate({ name: ' CX ', preset: 'tour_operations' })).toEqual({
-      ok: true, value: { name: 'CX', description: null, preset: 'tour_operations', scopes: ['bookings:read', 'events:read', 'tasks:read', 'operations:write', 'tasks:write'] },
+      ok: true, value: { name: 'CX', description: null, preset: 'tour_operations', scopes: ['bookings:read', 'events:read', 'tasks:read', 'suppliers:propose', 'operations:write', 'tasks:write'] },
     })
   })
 
