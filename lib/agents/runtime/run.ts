@@ -14,7 +14,8 @@ import { newAgentToken } from '../tokens'
 import { normaliseScopes, type AgentScope } from '../scopes'
 import { toolsFor, buildCall, HAND_BACK_TOOL, type RunTool } from './tools'
 
-export const MAX_STEPS = 15
+/** Enough for a trip with several hotels, each with alternatives, in one run. */
+export const MAX_STEPS = 30
 /** Input tokens one run may use, summed over its turns. */
 export const RUN_INPUT_TOKEN_CEILING = 300_000
 export const RUN_KEY_MINUTES = 20
@@ -29,7 +30,7 @@ type Db = {
   from: (table: string) => any
 }
 
-export type RunTrigger = 'run_now' | 'task.assigned' | 'follow_up'
+export type RunTrigger = 'run_now' | 'task.assigned' | 'follow_up' | 'supplier.replied'
 
 export interface RunAgent { id: string; name: string; scopes: AgentScope[]; instructions: string | null }
 export interface StartedRun { ok: true; runId: string; token: string; agent: RunAgent; taskId: string; tenantId: string; companyName: string }
@@ -138,6 +139,19 @@ export function clip(s: string, n: number): string {
   return s.length > n ? `${s.slice(0, n)}… [cut: ${s.length - n} more characters]` : s
 }
 
+/** How to work a trip's hotels and Nile cruises, for an agent that may propose supplier emails. */
+const RATE_RULES = [
+  'When the task is about a trip\'s hotels or Nile cruises:',
+  '- Start with get_rate_requests. For each stay with a supplier that has an email and was not asked, propose rate.request, all in one run. Add alternatives only when your instructions or the task ask for them, or when the stay\'s own supplier answered that it is full.',
+  '- A supplier with no email on file can\'t be asked: name it in your note, so a person adds the address.',
+  '- When a supplier has answered, read it with read_rate_answers and record it with summarise_rate_answer. State prices exactly as the supplier wrote them; never convert, add up or judge them.',
+  '- If the supplier asked something you can answer from the trip\'s own details (dates, guests, rooms, meal plan), propose rate.reply. If it made an offer to decide on, asks about money, or says anything about payment or bank details, do not answer it: leave it to a person in your note.',
+  '- Never accept a price, confirm a booking, promise a payment or agree to terms in an email. Never give the client\'s name or contact details with a rate request.',
+  '- A status of no_reply: propose rate.remind, once. If they were already reminded, say so in your note and leave it to a person.',
+  '- A rate that was answered is not a booking: do not tick the checklist as booked and do not set the task done because of it. A person saves the prices and decides.',
+  '- Leave the task in_progress with a note while you wait; you are woken when a supplier answers or a proposal is decided. Use hand_back only when nothing more can happen without a person.',
+]
+
 export function systemPrompt(agent: RunAgent, company: string, today: string): string {
   return [
     `You are ${agent.name}, an AI agent working for ${company} inside Autoura, a travel operations app. Today is ${today}.`,
@@ -153,6 +167,7 @@ export function systemPrompt(agent: RunAgent, company: string, today: string): s
     '- Never sign notes or add your name, a dash-signature or a date to them: Autoura already shows who wrote each note and when.',
     '- End with one or two plain sentences summarising what you did.',
     '',
+    ...(agent.scopes.includes('suppliers:propose') ? [...RATE_RULES, ''] : []),
     'The company\'s instructions for you:',
     agent.instructions?.trim() || 'None.',
   ].join('\n')

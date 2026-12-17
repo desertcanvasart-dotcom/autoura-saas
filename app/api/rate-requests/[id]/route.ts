@@ -4,6 +4,8 @@ import { roleDenied } from '@/lib/api-role-gate'
 
 // PATCH /api/rate-requests/[id] — a person marks a rate request by hand:
 // Answered (they replied by phone or WhatsApp), Declined, or Cancelled.
+// { rates_saved: true } notes that prices from a reply were checked and saved
+// into the rates (the rate sheet reader says so once it has saved some).
 
 const ALLOWED = ['answered', 'declined', 'cancelled'] as const
 
@@ -17,12 +19,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const { id } = await params
   const body = await request.json().catch(() => ({}))
   const status = ALLOWED.find(s => s === body.status)
-  if (!status) return NextResponse.json({ success: false, error: 'Status must be answered, declined or cancelled' }, { status: 400 })
+  const ratesSaved = body.rates_saved === true && body.status === undefined
+  if (!status && !ratesSaved) return NextResponse.json({ success: false, error: 'Status must be answered, declined or cancelled' }, { status: 400 })
 
   const db = adminDb()
   const now = new Date().toISOString()
   const { data, error } = await db.from('rate_requests')
-    .update({ status, updated_at: now, ...(status === 'answered' ? { answered_at: now } : {}) })
+    .update(ratesSaved ? { rates_saved_at: now, updated_at: now } : { status, updated_at: now, ...(status === 'answered' ? { answered_at: now } : {}) })
     .eq('id', id).eq('tenant_id', tenant_id)
     .select('id, status').maybeSingle()
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })

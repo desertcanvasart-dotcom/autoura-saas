@@ -5,8 +5,10 @@
 // bell, at most every TICK_EVERY_MS. An agent is woken for:
 //   * task.assigned: an open task of its with no run by it yet;
 //   * follow_up: an open task whose last run ended a day ago, or sooner once
-//     a proposal made for the task has been decided.
-// Not for incoming messages (decision 4). A task handed back (needs_person)
+//     a proposal made for the task has been decided;
+//   * supplier.replied: a supplier answered a rate request this agent
+//     proposed, since its last run began (docs/plans/AGENT-RATE-REQUESTS.md).
+// Not for any other incoming message (decision 4). A task handed back (needs_person)
 // waits for a person, who can still press Run now. Runs are capped at
 // MAX_CONCURRENT_RUNS at a time; each run's own limits are in startRun.
 
@@ -26,10 +28,12 @@ type Db = {
 export interface LastRun { status: string; started_at: string; ended_at: string | null }
 
 /** Why to wake the agent for this open task now, or null. */
-export function wakeReason(last: LastRun | null, lastDecisionAt: string | null, now: Date): RunTrigger | null {
+export function wakeReason(last: LastRun | null, lastDecisionAt: string | null, now: Date, lastReplyAt: string | null = null): RunTrigger | null {
   if (!last) return 'task.assigned'
   if (last.status === 'running') return null
   const ended = Date.parse(last.ended_at ?? last.started_at)
+  // Since it began: an answer that came in during the run may not have been read.
+  if (lastReplyAt && Date.parse(lastReplyAt) > Date.parse(last.started_at)) return 'supplier.replied'
   if (lastDecisionAt && Date.parse(lastDecisionAt) > ended) return 'follow_up'
   if (now.getTime() - ended >= FOLLOW_UP_HOURS * 3_600_000) return 'follow_up'
   return null
@@ -91,9 +95,18 @@ export async function agentsTick(db: Db, opts: { now?: Date; force?: boolean } =
     if (!prev || d.decided_at > prev) lastDecision.set(d.task_id, d.decided_at)
   }
 
+  const { data: answered } = await db.from('rate_requests').select('task_id, agent_id, last_reply_at').in('task_id', ids).not('agent_id', 'is', null).not('last_reply_at', 'is', null)
+  const lastReply = new Map<string, string>()
+  for (const a of (answered ?? []) as Array<{ task_id: string; agent_id: string; last_reply_at: string }>) {
+    const t = tasks.find(x => x.id === a.task_id)
+    if (!t || agentOf(t) !== a.agent_id) continue
+    const prev = lastReply.get(a.task_id)
+    if (!prev || a.last_reply_at > prev) lastReply.set(a.task_id, a.last_reply_at)
+  }
+
   // Due first, then oldest.
   const due = tasks
-    .map(t => ({ t, why: wakeReason(lastRun.get(t.id) ?? null, lastDecision.get(t.id) ?? null, now) }))
+    .map(t => ({ t, why: wakeReason(lastRun.get(t.id) ?? null, lastDecision.get(t.id) ?? null, now, lastReply.get(t.id) ?? null) }))
     .filter((x): x is { t: OpenTask; why: RunTrigger } => x.why !== null)
     .sort((a, b) => (a.t.due_date ?? '9999').localeCompare(b.t.due_date ?? '9999') || a.t.created_at.localeCompare(b.t.created_at))
 

@@ -256,3 +256,73 @@ describe('490 task events', () => {
     }
   })
 })
+
+describe('533 the hotel agent', () => {
+  const HOTEL = '00000000-0000-4000-8000-0000000008a1'
+  const R_MINE = '00000000-0000-4000-8000-0000000009a1', R_TASK = '00000000-0000-4000-8000-0000000009a2'
+  const R_OTHER = '00000000-0000-4000-8000-0000000009a3', R_WAITING = '00000000-0000-4000-8000-0000000009a4', R_B = '00000000-0000-4000-8000-0000000009b1'
+  const CAN = { agent_write: true, agent_scopes: ['suppliers:propose'] }
+  const req = (id: string, tenant: string, task: string | null, agent: string | null, replies = '[{"message_id":"m"}]') =>
+    `('${id}', '${tenant}', ${task ? `'${task}'` : 'null'}, ${agent ? `'${agent}'` : 'null'}, 'k', 'hotel', 'H', 'h@example.com', '${id}', 's', 'b', now(), '${replies}')`
+
+  beforeAll(async () => {
+    await db.exec(`create table itineraries(id uuid primary key); create table suppliers(id uuid primary key);
+      alter default privileges in schema public revoke all on tables from authenticated;`)
+    await db.exec(read('492_agent_task_runs.sql'))
+    await db.exec(read('526_rate_requests.sql'))
+    await db.exec(read('533_hotel_agent.sql'))
+    await db.exec(read('533_hotel_agent.sql')) // replays cleanly
+    await db.exec(`insert into rate_requests(id, tenant_id, task_id, agent_id, row_key, kind, supplier_name, recipient_email, reference, subject, body, reply_due_at, replies) values
+      ${[req(R_MINE, A, null, AGENT), req(R_TASK, A, T_SEAT, null), req(R_OTHER, A, T_OTHER, AGENT_2), req(R_WAITING, A, T_MINE, AGENT, '[]'), req(R_B, B, T_B, AGENT_B)].join(',')}`)
+  }, 60_000)
+
+  const propose = (kind: string, table: string, key = '', task = T_MINE) =>
+    `insert into action_intents(tenant_id, agent_id, agent_name, kind, target_table, target_id, payload, preview, target_fingerprint, task_id, target_key)
+     values ('${A}', '${AGENT}', 'x', '${kind}', '${table}', '${HOTEL}', '{}', '{}', 'fp', '${task}', '${key}') returning id`
+
+  it('proposes the five new kinds with suppliers:propose, and not without it', async () => {
+    for (const [kind, table] of [['rate.request', 'accommodation_rates'], ['rate.request', 'nile_cruises'], ['rate.remind', 'rate_requests'], ['rate.reply', 'rate_requests'], ['supplier.message', 'booking_supplier_status'], ['supplier.cancel', 'booking_supplier_status']]) {
+      expect(await as(AGENT, CAN, propose(kind, table)), kind).toMatchObject({ ok: true })
+      expect((await as(AGENT, { agent_write: true, agent_scopes: ['quotes:propose', 'tasks:write'] }, propose(kind, table))).ok, kind).toBe(false)
+    }
+    expect((await as(AGENT, CAN, propose('rate.request', 'accommodation_rates', '', T_OTHER))).ok).toBe(false)
+    expect((await as(AGENT, CAN, propose('rate.accept', 'rate_requests'))).ok).toBe(false)
+  })
+
+  it('one hotel can be asked for two stays at once, but not twice for the same one', async () => {
+    const two = (a: string, b: string) => as(AGENT, CAN, `${propose('rate.request', 'accommodation_rates', a)}; ${propose('rate.request', 'accommodation_rates', b)}`)
+    expect((await two('trip1|stay', 'trip2|stay')).ok).toBe(true)
+    expect(await two('trip1|stay', 'trip1|stay')).toMatchObject({ ok: false, error: expect.stringContaining('action_intents_one_open') })
+  })
+
+  it('withdrawing cannot change which stay it was for', async () => {
+    expect((await as(AGENT, CAN, `${propose('rate.request', 'accommodation_rates', 'a')}; update action_intents set status = 'cancelled' where target_id = '${HOTEL}' returning status`)).ok).toBe(true)
+    expect((await as(AGENT, CAN, `${propose('rate.request', 'accommodation_rates', 'a')}; update action_intents set status = 'cancelled', target_key = 'b' where target_id = '${HOTEL}'`)).ok).toBe(false)
+  })
+
+  it('records its reading of an answer on its own requests only', async () => {
+    const say = (id: string, who = AGENT, claims: Record<string, unknown> = CAN, what = '{"availability":"available"}') =>
+      as(who, claims, `select agent_summarise_rate_request('${id}', '${what}') as ok`)
+    expect(await say(R_MINE)).toMatchObject({ rows: [{ ok: true }] })
+    expect(await say(R_TASK)).toMatchObject({ rows: [{ ok: true }] })
+    for (const id of [R_OTHER, R_WAITING, R_B]) expect(await say(id), id).toMatchObject({ rows: [{ ok: false }] })
+    expect((await say(R_MINE, AGENT, { agent_scopes: ['suppliers:propose'] })).ok).toBe(false)
+    expect((await say(R_MINE, PERSON, {})).ok).toBe(false)
+    expect((await say(R_MINE, AGENT, CAN, '[]')).ok).toBe(false)
+  })
+
+  it('never writes a request itself: not its status, not a new one', async () => {
+    expect((await as(AGENT, CAN, `update rate_requests set status = 'cancelled' where id = '${R_MINE}'`)).ok).toBe(false)
+    expect((await as(AGENT, CAN, `delete from rate_requests where id = '${R_MINE}'`)).ok).toBe(false)
+    expect((await as(AGENT, CAN, `insert into rate_requests(tenant_id, row_key, kind, supplier_name, recipient_email, reference, subject, body, reply_due_at)
+      values ('${A}', 'k', 'hotel', 'H', 'x@example.com', 'RQ-X', 's', 'b', now())`)).ok).toBe(false)
+  })
+
+  it('a run may start because a supplier replied', async () => {
+    await db.exec('begin')
+    try {
+      await db.exec(`insert into agent_task_runs(tenant_id, agent_id, task_id, trigger) values ('${A}', '${AGENT}', '${T_MINE}', 'supplier.replied')`)
+      await expect(db.exec(`insert into agent_task_runs(tenant_id, agent_id, task_id, trigger) values ('${A}', '${AGENT}', '${T_SEAT}', 'other')`)).rejects.toThrow()
+    } finally { await db.exec('rollback') }
+  })
+})

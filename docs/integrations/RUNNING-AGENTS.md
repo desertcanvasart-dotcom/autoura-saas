@@ -13,7 +13,7 @@ Today an AI agent in Autoura is only a **key**: someone has to run the agent som
 | `agents` | Name, description, preset, active/suspended (479). No instructions, no on/off for running, no budget. |
 | Permissions | Stored on each **key** (`agent_tokens.scopes`), not on the agent. 19 permissions; ready-made sets Customer Experience, Tour Operations, Finance. |
 | API the agent can use | 37 `/api/v1` routes: leads, clients, quotes (read, price, draft), bookings, service lines, payments, rates, conversations and drafts, intents (proposals), tasks, events. |
-| Proposals | `quote.send` and supplier request/reminder wait in Approvals; a person approves and the app sends. `task_id` links a proposal to its task. |
+| Proposals | `quote.send`, supplier requests and, since 2026-12-17, rate requests, replies and supplier messages wait in Approvals; a person approves and the app sends. `task_id` links a proposal to its task. |
 | Tasks | An agent can read its own tasks, move them forward, add notes, tick checklist rows and attach deliverables. Events `task.assigned` / `task.completed` exist. |
 | Always-on worker | `events-worker` on Railway ticks the web app every 2 s (`/api/cron/events-tick`); a 5-minute cron is the backup. |
 | AI | One shared Anthropic client with retries (`lib/ai/anthropic-client.ts`), already used by Copilot, the publishing engine and the WhatsApp agent. |
@@ -36,7 +36,7 @@ Missing: nothing ever **starts** an agent; an agent has no **instructions** of i
 
 | Column | Meaning |
 |---|---|
-| `agent_id`, `task_id`, `trigger` | Who ran, for which task, and why (`task.assigned`, `run_now`, `follow_up`). |
+| `agent_id`, `task_id`, `trigger` | Who ran, for which task, and why (`task.assigned`, `run_now`, `follow_up`, `supplier.replied`: a hotel or cruise answered one of the agent's rate requests). |
 | `status` | `running` → `finished` / `handed_back` / `stopped` (limit reached) / `failed`. |
 | `steps` | Each tool the agent used, what it sent, the answer's status code. Not the AI's private reasoning. |
 | `input_tokens`, `output_tokens`, `model` | The AI usage, so spend can be capped and shown. |
@@ -49,7 +49,7 @@ Tenant switch: **`tenants.agent_runs_enabled`**, the kill switch. Off stops ever
 1. **Wake.** The worker sees `task.assigned` for an agent (directly or through a seat it holds), or a person clicks **Run now** on the task. A run starts only if the company switch, the agent's `runs_in_autoura` and today's run limit all allow it, and no other run is open on that task.
 2. **Brief.** The model gets fixed rules written in code (below), the owner's `instructions`, and the task: title, checklist, linked itinerary or booking, notes from people.
 3. **Work.** A Claude tool-use loop. Each tool is one `/api/v1` route the agent's `scopes` allow, called **inside** Autoura with the agent attached, exactly as if the agent had called it with a key. The model never sees a key. Writes carry an idempotency key per run and step, so a retry never acts twice.
-4. **Stop.** The run ends when the agent marks the task done, hands it back, or hits a limit: at most **15 steps** and a token ceiling per run. Then it writes a short note on the task, signed with its name.
+4. **Stop.** The run ends when the agent marks the task done, hands it back, or hits a limit: at most **30 steps** (15 until 2026-12-17) and a token ceiling per run. Then it writes a short note on the task, signed with its name.
 5. **Hand back.** When the agent can't finish (missing rate, supplier has no contact, client asked something only a person can answer), it adds a note saying why and marks the task **needs a person**. That rings the bell of the person named on decision 6. The task stays the seat's.
 6. **Follow up.** A task left `in_progress` waiting on a supplier or an approval is woken again once a day, or sooner when its proposal is decided.
 

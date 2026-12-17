@@ -12,13 +12,14 @@
 //                     (or a reminder is noted when it was already requested)
 //   buildRequest      the reply link (made once, reused) and the message
 //   emailRequest      the request (or reminder) by email now → Requested
+//   supplierNotice    "no longer needed", or our own words, by email
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { lineService, lineSupplier } from '@/lib/bookings/service-label'
 import { generateWhatsAppLink, whatsappRecipient } from '@/lib/communication-utils'
 import {
-  assignWhat, buildServiceRequestMessage, generateReplyToken, refreshedLinkExpiry, replyLinkExpiry,
-  requestEmailHtml, requestEmailSubject,
+  assignWhat, buildServiceCancelMessage, buildServiceRequestMessage, generateReplyToken, refreshedLinkExpiry, replyLinkExpiry,
+  messageEmailHtml, requestEmailHtml, requestEmailSubject,
 } from '@/lib/supplier-reply-link'
 import { ASKABLE_STATUSES, REPLY_HOURS, REPLY_HOURS_SOON, SOON_HOURS, normalizeStatus, type ServiceBookingStatus } from '@/lib/bookings/service-booking-states'
 import { serviceStart, transitionServiceBooking } from '@/lib/bookings/service-booking-transition'
@@ -234,4 +235,57 @@ export async function emailRequest(
   })
   if (!moved.ok) return failure(moved.status, moved.error)
   return { ok: true, emailed: to, reminded: false, row: moved.row }
+}
+
+/** "No longer needed", for a line that was asked and is now Not needed. */
+export function cancelMessage(line: RequestLine, agency: string | null | undefined): string {
+  return buildServiceCancelMessage({
+    supplierName: lineSupplier(line), agency, service: lineService(line), serviceDate: line.service_date, serviceTime: line.service_time,
+  })
+}
+
+/**
+ * An email to a line's supplier that changes nothing on the line: that it is
+ * no longer needed, or words of our own. `email` is what is shown before it
+ * goes; `send` sends that one and notes it in the line's history.
+ */
+export async function supplierNotice(
+  db: SupabaseClient, actor: RequestActor, bookingId: string, line: RequestLine,
+  what: { kind: 'cancel' } | { kind: 'message'; text: string; replyTo: string | null },
+  expectedTo?: string,
+): Promise<{ ok: true; email: { to: string; subject: string; html: string }; send: () => Promise<{ ok: true; emailed: string } | Failure> } | Failure> {
+  const { data } = await db.from('tenants').select(REQUEST_TENANT_SELECT).eq('id', actor.tenantId).maybeSingle()
+  const tenant = data as RequestTenant | null
+  const to = await supplierEmail(db, actor.tenantId, line.supplier_id, line.contact_email)
+  if (!to) return failure(409, 'No email address for this supplier — add one on the supplier, or use WhatsApp')
+  if (expectedTo !== undefined && to !== expectedTo) return failure(409, 'The supplier\'s email address changed after this was proposed')
+  const cancel = what.kind === 'cancel'
+  const when = line.service_date ? `, ${line.service_date.slice(0, 10)}` : ''
+  const email = {
+    to,
+    subject: cancel ? `No longer needed: ${lineService(line)}` : `About your booking: ${lineService(line)}${when}`,
+    html: messageEmailHtml(cancel ? cancelMessage(line, tenant?.company_name) : what.text),
+  }
+  const replyTo = cancel ? tenant?.contact_email : what.replyTo ?? tenant?.contact_email
+  return {
+    ok: true,
+    email,
+    async send() {
+      const sent = await sendMail({
+        ...email,
+        from: resolveSender(tenant ?? {}, process.env.RESEND_FROM_EMAIL || '').from,
+        ...(replyTo ? { replyTo } : {}),
+      })
+      if (!sent.success) {
+        return failure(502, sent.suppressed ? 'That address bounced before — check it on the supplier' : `Email not sent: ${sent.error ?? 'unknown error'}`)
+      }
+      await recordServiceBookingEvent(db, {
+        tenantId: actor.tenantId, bookingId, serviceBookingId: line.id, actor: 'operator', channel: 'email',
+        actorUserId: actor.userId, actorLabel: actor.userLabel,
+        note: cancel ? `Told the supplier it is not needed (emailed ${to})` : `Wrote to the supplier (emailed ${to})`,
+        details: { kind: cancel ? 'cancel_sent' : 'message_sent' },
+      })
+      return { ok: true, emailed: to }
+    },
+  }
 }

@@ -86,6 +86,8 @@ export default function TasksDeparturesPage() {
           <li><strong>See the email</strong> shows it as it will go out. It uses your <strong>Rate Request</strong> or <strong>Cruise Rate Request</strong> template from Settings &rsaquo; Message templates, or Autoura&apos;s wording if you have none. A reference such as RQ-4F2KM is added to the subject.</li>
           <li>Emails go from your company&apos;s sender, and replies go to your connected mailbox. When it syncs, a reply carrying the reference (or, without it, from the only supplier waiting at that address) shows under the request, the request becomes <strong>Answered</strong>, and your bell rings.</li>
           <li>A request with no answer after 24 hours, or 4 hours when the trip starts within a week, becomes <strong>No reply</strong> and rings your bell. <strong>Remind</strong> emails a short follow-up on the same subject. <strong>They answered</strong>, <strong>Declined</strong> and <strong>Cancel</strong> mark it by hand.</li>
+          <li><strong>Read into rates</strong> under a hotel&apos;s or cruise&apos;s reply opens the rate sheet reader with that reply and its supplier already chosen. If the prices are in an attached file, pick it there. Check the prices and save them; the request then shows <strong>Prices saved</strong>.</li>
+          <li>An <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI agent</Link> that holds the task can propose these requests for you. They show here as waiting for approval until someone approves them in <strong>Approvals</strong>, and the agent adds a short summary of each answer.</li>
         </ul>
       </section>
 

@@ -1,16 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { previewResponse } from '@/lib/email/email-preview'
-import { lineService, lineSupplier } from '@/lib/bookings/service-label'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { appRedirectBase } from '@/lib/oauth-config'
-import { buildServiceCancelMessage, messageEmailHtml } from '@/lib/supplier-reply-link'
 import { normalizeStatus } from '@/lib/bookings/service-booking-states'
 import { recordServiceBookingEvent } from '@/lib/bookings/service-booking-events'
-import { sendMail } from '@/lib/email-send'
-import { resolveSender } from '@/lib/tenant-email-domain'
 import {
-  REQUEST_TENANT_SELECT, buildRequest, checkAskable, emailRequest, loadRequestLine, markRequestSent, requestEmail, supplierEmail, supplierPhone, waUrl,
+  REQUEST_TENANT_SELECT, buildRequest, cancelMessage, checkAskable, emailRequest, loadRequestLine, markRequestSent, requestEmail, supplierNotice, supplierPhone, waUrl,
 } from '@/lib/bookings/supplier-request'
 
 // ============================================
@@ -61,37 +57,17 @@ async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
       })
       return NextResponse.json({ success: true, told: true })
     }
-    const { data: tenant } = await supabase.from('tenants').select(REQUEST_TENANT_SELECT).eq('id', tenant_id).maybeSingle()
-    const message = buildServiceCancelMessage({
-      supplierName: lineSupplier(line as { supplier_name: string | null }),
-      agency: tenant?.company_name as string | null,
-      service: lineService(line as { service_description: string | null; supplier_type: string | null }),
-      serviceDate: line.service_date as string | null,
-      serviceTime: line.service_time as string | null,
-    })
     if (body.channel === 'email' || preview) {
       // The same notice by email, sent now (the office pressed it).
-      const to = await supplierEmail(supabase, tenant_id, line.supplier_id as string | null, line.contact_email as string | null)
-      if (!to) return NextResponse.json({ success: false, error: 'No email address for this supplier — add one on the supplier, or use WhatsApp' }, { status: 409 })
-      const mail = {
-        to,
-        subject: `No longer needed: ${lineService(line as { service_description: string | null; supplier_type: string | null })}`,
-        html: messageEmailHtml(message),
-      }
-      if (preview) return previewResponse(mail)
-      const sent = await sendMail({
-        ...mail,
-        from: resolveSender(tenant ?? {}, process.env.RESEND_FROM_EMAIL || '').from,
-        ...(tenant?.contact_email ? { replyTo: tenant.contact_email as string } : {}),
-      })
-      if (!sent.success) return NextResponse.json({ success: false, error: sent.suppressed ? 'That address bounced before — check it on the supplier' : `Email not sent: ${sent.error ?? 'unknown error'}` }, { status: 502 })
-      await recordServiceBookingEvent(supabase, {
-        tenantId: tenant_id, bookingId: id, serviceBookingId: line.id, actor: 'operator', channel: 'email',
-        actorUserId: user?.id ?? null, actorLabel: user?.email ?? null,
-        note: `Told the supplier it is not needed (emailed ${to})`, details: { kind: 'cancel_sent' },
-      })
-      return NextResponse.json({ success: true, told: true, emailed: to })
+      const notice = await supplierNotice(supabase, { tenantId: tenant_id, userId: user?.id ?? null, userLabel: user?.email ?? null }, id, line, { kind: 'cancel' })
+      if (!notice.ok) return NextResponse.json({ success: false, error: notice.error }, { status: notice.status })
+      if (preview) return previewResponse(notice.email)
+      const sent = await notice.send()
+      if (!sent.ok) return NextResponse.json({ success: false, error: sent.error }, { status: sent.status })
+      return NextResponse.json({ success: true, told: true, emailed: sent.emailed })
     }
+    const { data: tenant } = await supabase.from('tenants').select(REQUEST_TENANT_SELECT).eq('id', tenant_id).maybeSingle()
+    const message = cancelMessage(line, tenant?.company_name as string | null)
     const { phone, warning } = await supplierPhone(supabase, line.supplier_id as string | null, line.contact_phone as string | null, tenant?.operating_country as string | null)
     return NextResponse.json({ success: true, data: { message, phone, phone_warning: warning, whatsapp_url: waUrl(phone, message) } })
   }

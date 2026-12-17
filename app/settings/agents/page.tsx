@@ -412,7 +412,7 @@ export default function AgentsPage() {
 /** An agent's last 100 calls, newest first. */
 const formatTokens = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${Math.round(n / 1_000)}k` : String(n))
 
-const TRIGGER: Record<string, string> = { run_now: 'Run now', 'task.assigned': 'New task', follow_up: 'Follow-up' }
+const TRIGGER: Record<string, string> = { run_now: 'Run now', 'task.assigned': 'New task', follow_up: 'Follow-up', 'supplier.replied': 'Supplier replied' }
 const RUN_STATUS: Record<string, { label: string; cls: string }> = {
   running: { label: 'Working', cls: 'text-primary-700' },
   finished: { label: 'Finished', cls: 'text-green-700' },

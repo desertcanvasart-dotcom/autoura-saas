@@ -46,10 +46,12 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     templateFor(db, tenant_id, 'cruise'),
     senderFor(db, tenant_id, user ?? null),
     db.from('rate_requests')
-      .select('id, row_key, kind, supplier_name, recipient_email, reference, details, subject, body, status, is_alternative, sent_at, reply_due_at, reminded_at, answered_at, replies')
+      .select('id, row_key, kind, supplier_name, recipient_email, reference, details, subject, body, status, is_alternative, sent_at, reply_due_at, reminded_at, answered_at, replies, agent_summary, messages, rates_saved_at')
       .eq('tenant_id', tenant_id).eq('itinerary_id', task.linked_id)
       .order('sent_at', { ascending: false }),
   ])
+  const { count: waiting } = await db.from('action_intents').select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenant_id).eq('task_id', id).eq('status', 'proposed').like('kind', 'rate.%')
   const now = new Date()
   return NextResponse.json({
     success: true,
@@ -62,6 +64,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       mailbox_connected: who.mailboxConnected,
       max_alternatives: MAX_ALTERNATIVES,
       requests: (requestsRes.data ?? []).map(r => ({ ...r, status: shownStatus(r as { status: string; reply_due_at: string | null }, now) })),
+      // An agent's emails for this task that a person has not approved yet.
+      waiting_approval: waiting ?? 0,
     },
   })
 }

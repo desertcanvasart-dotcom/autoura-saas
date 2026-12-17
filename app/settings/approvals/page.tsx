@@ -6,13 +6,16 @@
 // docs/integrations/APPROVAL-QUEUE.md. An agent never sends to a customer or
 // supplier itself: it proposes, and someone who could do it themselves
 // approves (the app then does exactly that, as them), switches the channel,
-// or rejects it. Agents' reply drafts wait in Copilot and are listed here too.
+// or rejects it. An email is shown exactly as it will go first; one the agent
+// worded itself can be edited. A task's rate requests can be approved
+// together. Agents' reply drafts wait in Copilot and are listed here too.
 
 import { CHANNEL_DEFAULT, isSendParts, SEND_PARTS_LABEL, type SendParts } from '@/lib/quotes/send-parts'
 import { useCallback, useEffect, useState } from 'react'
+import { previewBeforeSend } from '@/lib/email/show-preview'
 import Link from 'next/link'
 import {
-  Bot, Mail, MessageCircle, Clock, Check, X, Send, ExternalLink, AlertTriangle, FileText, Truck, Sparkles, History,
+  Bot, Mail, MessageCircle, Clock, Check, X, Send, ExternalLink, AlertTriangle, Building2, FileText, Truck, Sparkles, History,
 } from 'lucide-react'
 import { formatMoney } from '@/lib/currency-totals'
 import { requestBadgeRefresh } from '@/lib/use-inbox-unread'
@@ -22,6 +25,7 @@ type Channel = 'email' | 'whatsapp'
 
 interface Intent {
   id: string
+  task_id: string | null
   agent_name: string | null
   kind: 'quote.send' | 'supplier.request' | string
   target_table: string
@@ -34,7 +38,7 @@ interface Intent {
   decided_at: string | null
   decision_note: string | null
   edited: boolean
-  edit_diff: { channel?: { from: string; to: string }; parts?: { from: string; to: string } } | null
+  edit_diff: { channel?: { from: string; to: string }; parts?: { from: string; to: string }; message?: { from: string; to: string } } | null
   executed_at: string | null
   result: { whatsapp_url?: string; ran?: { parts?: unknown } } | null
   error: string | null
@@ -80,6 +84,14 @@ const day = (d: unknown) => {
 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
 
+const isRate = (kind: string) => kind.startsWith('rate.')
+/** The agent worded it: the approver may change the words. */
+const isWorded = (kind: string) => kind === 'rate.reply' || kind === 'supplier.message'
+/** Kinds that go by email only. */
+const emailOnly = (kind: string) => isRate(kind) || kind === 'supplier.message' || kind === 'supplier.cancel'
+/** Sent in the company's own wording, so a task's can be approved together. */
+const canGoTogether = (i: Intent) => i.status === 'proposed' && i.can_decide && !!i.task_id && (i.kind === 'rate.request' || i.kind === 'rate.remind')
+
 function ChannelIcon({ channel }: { channel: unknown }) {
   return channel === 'whatsapp' ? <MessageCircle className="h-3.5 w-3.5" /> : <Mail className="h-3.5 w-3.5" />
 }
@@ -87,6 +99,7 @@ function ChannelIcon({ channel }: { channel: unknown }) {
 /** Where the record lives, so the person can look before deciding. */
 function recordLink(i: Intent): string | null {
   if (i.kind === 'quote.send') return `/quotes/${i.payload.quote_type === 'b2b' ? 'b2b' : 'b2c'}/${i.target_id}`
+  if (isRate(i.kind)) return '/tasks'
   const booking = str(i.payload.booking_id) ?? str(i.preview.booking_id)
   return booking ? `/bookings/${booking}` : null
 }
@@ -98,6 +111,14 @@ function Details({ i }: { i: Intent }) {
         ['Quote', [str(p.quote_number), str(p.trip_name)].filter(Boolean).join(' · ') || null],
         ['To', [str(p.recipient_name), str(p.recipient)].filter(Boolean).join(' — ') || null],
         ['Price', p.selling_price != null ? formatMoney(p.selling_price, p.currency) : null],
+      ]
+    : isRate(i.kind)
+    ? [
+        [i.preview.is_alternative === true ? 'Alternative' : 'Supplier', str(p.supplier_name)],
+        ['For', [str(p.trip), str(p.stay)].filter(Boolean).join(' · ') || null],
+        ['Dates', p.check_in ? `${day(p.check_in)} to ${day(p.check_out)}` : null],
+        ['Guests', p.guests != null ? [`${p.guests}`, str(p.room_details), str(p.meal_plan)].filter(Boolean).join(' · ') : null],
+        ['To', str(p.recipient)],
       ]
     : [
         ['Supplier', str(p.supplier_name)],
@@ -126,6 +147,8 @@ export default function ApprovalsPage() {
   const [anyway, setAnyway] = useState<Record<string, boolean>>({})
   // Quote sends: the web page, the PDF or both (lib/quotes/send-parts).
   const [parts, setParts] = useState<Record<string, SendParts>>({})
+  // Words the agent wrote, as the person changed them.
+  const [words, setWords] = useState<Record<string, string>>({})
   const [rejecting, setRejecting] = useState<string | null>(null)
   const [note, setNote] = useState('')
 
@@ -166,11 +189,25 @@ export default function ApprovalsPage() {
   const approve = async (i: Intent) => {
     const proposed = (i.payload.channel === 'whatsapp' ? 'whatsapp' : 'email') as Channel
     const chosen = channel[i.id] ?? proposed
-    const { ok, data } = await post(i.id, 'approve', {
+    const body = {
       ...(chosen !== proposed ? { channel: chosen } : {}),
       ...(i.kind === 'quote.send' && parts[i.id] ? { parts: parts[i.id] } : {}),
       ...(anyway[i.id] ? { allow_incomplete: true } : {}),
-    })
+      ...(isWorded(i.kind) && words[i.id] !== undefined ? { message: words[i.id] } : {}),
+    }
+    if (chosen === 'email') {
+      setBusy(i.id)
+      try {
+        if (!(await previewBeforeSend(`/api/approvals/${i.id}/approve`, body))) return
+      } catch (e) {
+        showToast('error', e instanceof Error ? e.message : 'The email could not be prepared')
+        await after()
+        return
+      } finally {
+        setBusy(null)
+      }
+    }
+    const { ok, data } = await post(i.id, 'approve', body)
     if (!ok) {
       if (data.code === 'incomplete') setAnyway(a => ({ ...a, [i.id]: false }))
       showToast('error', data.error || 'Not sent')
@@ -182,6 +219,25 @@ export default function ApprovalsPage() {
       showToast('success', 'WhatsApp opened — press send there, then Mark sent here')
     } else {
       showToast('success', 'Approved and sent')
+    }
+    await after()
+  }
+
+  const approveTogether = async (taskId: string, group: Intent[]) => {
+    const body = { task_id: taskId, ids: group.map(i => i.id) }
+    setBusy(taskId)
+    try {
+      if (!(await previewBeforeSend('/api/approvals/approve-all', body, n => `Send ${n} email${n === 1 ? '' : 's'}`))) return
+      const res = await fetch('/api/approvals/approve-all', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const data = await res.json().catch(() => ({})) as { sent?: number; failed?: Array<{ what: string; error: string }>; error?: string }
+      const failed = data.failed ?? []
+      if (data.sent) showToast('success', `${data.sent} sent`)
+      if (failed.length) showToast('error', `${failed.length} not sent. ${failed[0].what}: ${failed[0].error}`)
+      else if (!data.sent) showToast('error', data.error || 'Nothing was sent')
+    } catch (e) {
+      showToast('error', e instanceof Error ? e.message : 'Nothing was sent')
+    } finally {
+      setBusy(null)
     }
     await after()
   }
@@ -221,7 +277,7 @@ export default function ApprovalsPage() {
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              {i.kind === 'quote.send' ? <FileText className="h-4 w-4 text-gray-400" /> : <Truck className="h-4 w-4 text-gray-400" />}
+              {i.kind === 'quote.send' ? <FileText className="h-4 w-4 text-gray-400" /> : isRate(i.kind) ? <Building2 className="h-4 w-4 text-gray-400" /> : <Truck className="h-4 w-4 text-gray-400" />}
               <h3 className="text-sm font-semibold text-gray-900">{str(i.preview.what) ?? i.kind}</h3>
               <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${st.cls}`}>{st.label}</span>
               {incomplete && (
@@ -238,6 +294,21 @@ export default function ApprovalsPage() {
               {link && <Link href={link} className="flex items-center gap-1 text-primary-600 hover:underline"><ExternalLink className="h-3 w-3" />Open</Link>}
             </div>
             <Details i={i} />
+            {isWorded(i.kind) && (waiting && i.can_decide ? (
+              <label className="mt-2 block text-xs text-gray-500">
+                The email (you can change it; your sign-off is added)
+                <textarea
+                  value={words[i.id] ?? str(i.payload.message) ?? ''}
+                  onChange={e => setWords(w => ({ ...w, [i.id]: e.target.value }))}
+                  maxLength={3000}
+                  rows={7}
+                  dir="auto"
+                  className="mt-1 block w-full rounded border-gray-300 text-sm text-gray-900"
+                />
+              </label>
+            ) : (
+              <p className="mt-2 whitespace-pre-wrap text-xs text-gray-700">{i.edit_diff?.message?.to ?? str(i.payload.message)}</p>
+            ))}
             {i.reason && (
               <p className="mt-2 text-xs text-gray-600 border-l-2 border-gray-200 pl-2">
                 <span className="text-gray-400">The agent says: </span>“{i.reason}”
@@ -248,6 +319,7 @@ export default function ApprovalsPage() {
                 {i.decided_by_name ? `${i.status === 'rejected' ? 'Rejected' : 'Approved'} by ${i.decided_by_name} ${timeAgo(i.decided_at)}` : null}
                 {i.edited && i.edit_diff?.channel ? ` · channel changed to ${i.edit_diff.channel.to === 'whatsapp' ? 'WhatsApp' : 'email'}` : ''}
                 {i.edited && i.edit_diff?.parts && isSendParts(i.edit_diff.parts.to) ? ` · sent as ${SEND_PARTS_LABEL[i.edit_diff.parts.to]}` : ''}
+                {i.edit_diff?.message ? ' · wording changed' : ''}
                 {i.decision_note ? ` · “${i.decision_note}”` : ''}
                 {i.error ? <span className="block text-red-600 mt-1">{i.error}</span> : null}
               </p>
@@ -256,7 +328,7 @@ export default function ApprovalsPage() {
 
           {waiting && i.can_decide && (
             <div className="flex flex-col gap-2 sm:w-56 shrink-0">
-              <label className="text-xs text-gray-500">
+              {!emailOnly(i.kind) && <label className="text-xs text-gray-500">
                 Send by
                 <select
                   className="mt-1 block w-full rounded border-gray-300 text-sm"
@@ -266,7 +338,7 @@ export default function ApprovalsPage() {
                   <option value="email">Email</option>
                   <option value="whatsapp">WhatsApp</option>
                 </select>
-              </label>
+              </label>}
               {clientQuote && (
                 <label className="text-xs text-gray-500">
                   What to send
@@ -288,11 +360,11 @@ export default function ApprovalsPage() {
                 </label>
               )}
               <button
-                disabled={busy === i.id || (incomplete && !anyway[i.id])}
+                disabled={!!busy || (incomplete && !anyway[i.id])}
                 onClick={() => approve(i)}
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium bg-primary-500 text-white hover:bg-primary-600 disabled:opacity-50"
               >
-                <Check className="h-4 w-4" /> {i.kind === 'supplier.request' && chosen === 'whatsapp' ? 'Approve — open WhatsApp' : 'Approve and send'}
+                <Check className="h-4 w-4" /> {i.kind === 'supplier.request' && chosen === 'whatsapp' ? 'Approve — open WhatsApp' : chosen === 'email' ? 'See the email and send' : 'Approve and send'}
               </button>
               {rejecting === i.id ? (
                 <div className="flex flex-col gap-1">
@@ -340,11 +412,35 @@ export default function ApprovalsPage() {
     )
   }
 
+  // Two or more rate requests for one task stand together, under one button.
+  const groups = new Map<string, Intent[]>()
+  for (const i of intents) if (canGoTogether(i)) groups.set(i.task_id!, [...(groups.get(i.task_id!) ?? []), i])
+  const shown = new Set<string>()
+  const cards = intents.map(i => {
+    const group = canGoTogether(i) ? groups.get(i.task_id!)! : []
+    if (view !== 'waiting' || group.length < 2) return renderIntent(i)
+    if (shown.has(i.task_id!)) return null
+    shown.add(i.task_id!)
+    const trip = group.map(g => str(g.preview.trip)).find(Boolean)
+    return (
+      <section key={`task-${i.task_id}`} className="rounded-lg border border-primary-200 bg-primary-50/40 p-3 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-gray-900">{group.length} rate requests for {trip ? `trip ${trip}` : 'one task'}</h2>
+          <button type="button" disabled={!!busy} onClick={() => approveTogether(i.task_id!, group)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium bg-primary-500 text-white hover:bg-primary-600 disabled:opacity-50">
+            <Check className="h-4 w-4" /> See all {group.length} and send
+          </button>
+        </div>
+        {group.map(renderIntent)}
+      </section>
+    )
+  })
+
   return (
     // The title and first line come from the Settings layout.
     <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-5xl">
       <p className="text-sm text-gray-500">
-        Approving sends exactly what you see, as you. A proposal nobody answers expires after 7 days.
+        An email is shown as it will go before you send it, signed with your name. A proposal nobody answers expires after 7 days.
       </p>
 
       <div className="flex gap-2 mt-4">
@@ -363,7 +459,7 @@ export default function ApprovalsPage() {
               {view === 'waiting' ? 'Nothing is waiting for approval.' : 'No decisions yet.'}
             </p>
           )}
-          {intents.map(renderIntent)}
+          {cards}
 
           {view === 'waiting' && drafts.length > 0 && (
             <div className="pt-4">

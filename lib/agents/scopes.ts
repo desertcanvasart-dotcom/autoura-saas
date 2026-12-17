@@ -29,7 +29,7 @@ export const AGENT_SCOPES = {
   'clients:write': { phase: 3, label: 'Edit client details', detail: 'Contact details and preferences. Not notes, passports, birth dates or consent.' },
   'quotes:write': { phase: 3, label: 'Close quotes', detail: 'Mark a quote expired or rejected. Sending and accepting stay with people.' },
   'quotes:propose': { phase: 3, label: 'Propose sending quotes', detail: 'Ask for a quote to be sent to its client or partner, by email or WhatsApp. It waits in Approvals; a person approves and the app sends it.' },
-  'suppliers:propose': { phase: 3, label: 'Propose supplier requests', detail: 'Ask for a service line\'s supplier to be requested (or reminded). It waits in Approvals; a person approves and the app sends it.' },
+  'suppliers:propose': { phase: 3, label: 'Propose supplier emails', detail: 'Ask hotels and Nile cruises on its tasks for rates, remind them and answer them; request, write to or cancel with a booked service\'s supplier. Each waits in Approvals; a person approves and the app sends it. Reads the suppliers\' answers.' },
   'quotes:create': { phase: 3, label: 'Make draft quotes', detail: 'Price one of your tours with your own rates and margin, and save it as a draft quote for a person to check and send.' },
   'operations:write': { phase: 3, label: 'Run operations', detail: 'Move a booking\'s service lines on (requested, accepted, done…), as an operator would.' },
   'tasks:write': { phase: 3, label: 'Work its tasks', detail: 'Move its own tasks to in progress and done, add a note, tick checklist rows, attach what it produced. Never reassigns, re-dates or deletes.' },
@@ -58,8 +58,8 @@ export const AGENT_PRESETS = {
   },
   tour_operations: {
     label: 'Tour Operations',
-    detail: 'Follows bookings and moves their service lines on.',
-    scopes: ['bookings:read', 'events:read', 'operations:write', 'tasks:read', 'tasks:write'],
+    detail: 'Follows bookings, moves their service lines on, and proposes emails to hotels, cruises and other suppliers for a person to approve.',
+    scopes: ['bookings:read', 'events:read', 'suppliers:propose', 'operations:write', 'tasks:read', 'tasks:write'],
   },
   finance_read: {
     label: 'Finance (read)',
