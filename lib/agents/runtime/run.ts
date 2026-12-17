@@ -177,8 +177,19 @@ const ENQUIRY_RULES = [
   '- write.how person: use hand_back with the why.',
   '- to_do answer: answer what they asked from what the tools show. What you do not know (a price, a free date, a hotel), say a colleague will confirm, and name it in your note.',
   '- to_do follow_up: short and kind, two to four sentences about their own request: one thing that helps them decide, and one easy question. If we asked them something, ask only for that. If they got a quote, ask whether they had time to look at it. On the last follow-up, say they can write whenever they are ready. No pressure, no guilt, no "just checking in".',
-  '- Never offer a discount, quote or change a price, promise that a date or a place is free, or say it will sell out.',
+  '- Never offer a discount, write a price in a message, promise that a date or a place is free, or say it will sell out.',
   '- Leave the task in_progress with a note. Do not set it done because you drafted: Autoura closes it when the message goes out or they write.',
+]
+
+/** And when it may make quotes: a price only ever goes out as the company's own quote. */
+const ENQUIRY_QUOTE_RULES = [
+  'A quote for an enquiry (to_do quote, or when the conversation shows they want a price):',
+  '- Quote only when you know all three: the one saved tour they mean, one exact day, and how many adults. Use saved_tour when it is given; otherwise list_tours (is_active true) and only a tour that is clearly the one they describe. If two fit, ask which.',
+  '- Not when children travel, when the trip is longer than a day, or when the conversation shows a colleague already gave a price. Say it in your note, for a person.',
+  '- Something missing: ask for all of it in the one message you draft, and do not quote yet.',
+  '- create_enquiry_quote once, with the guide language they write in when you offer a guide in it. If it is refused, do not try other dates, tours or numbers to get a price: answer without one, and put the reason in your note.',
+  '- Then propose quote.send for the new quote id, with the channel in send_quote_by. If send_quote_by is empty or you cannot propose it, use hand_back and name the quote number.',
+  '- With a quote proposed, draft no other message about the price.',
 ]
 
 export function systemPrompt(agent: RunAgent, company: string, today: string): string {
@@ -198,7 +209,7 @@ export function systemPrompt(agent: RunAgent, company: string, today: string): s
     '',
     ...(agent.scopes.includes('suppliers:propose') ? [...RATE_RULES, ''] : []),
     ...(agent.scopes.includes('bookings:read') ? [...TRIP_CHECK_RULES, ''] : []),
-    ...(agent.scopes.includes('messages:read') && agent.scopes.includes('messages:draft') ? [...ENQUIRY_RULES, ''] : []),
+    ...(agent.scopes.includes('messages:read') && agent.scopes.includes('messages:draft') ? [...ENQUIRY_RULES, ...(agent.scopes.includes('quotes:create') ? ENQUIRY_QUOTE_RULES : []), ''] : []),
     'The company\'s instructions for you:',
     agent.instructions?.trim() || 'None.',
   ].join('\n')

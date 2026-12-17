@@ -26,6 +26,7 @@ const VersionBadge = ({ choices }: { choices: VariantChoices | null }) => {
 interface B2CQuote {
   id: string
   quote_number: string
+  agent_name?: string | null
   /** What is different, when it is another version of a quote (517). */
   variant_choices?: unknown
   status: string
@@ -882,6 +883,7 @@ export default function B2CQuotesPage() {
                           {quote.status.charAt(0).toUpperCase() + quote.status.slice(1)}
                         </span>
                         <TierBadge tier={quote.tier} />
+                        {quote.agent_name && <span className="text-xs text-gray-500">Drafted by {quote.agent_name} (AI agent)</span>}
                         <VersionBadge choices={readVariantChoices(quote.variant_choices)} />
                       </div>
 

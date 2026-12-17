@@ -1,7 +1,7 @@
 // ============================================
 // What an enquiry needs next
 // ============================================
-// docs/plans/ENQUIRY-AGENT.md, stage A (owner, 2026-12-17). Between the first
+// docs/plans/ENQUIRY-AGENT.md (owner, 2026-12-17). Between the first
 // reply and the booking, a request needs somebody when the customer waits for
 // us too long, or when we wrote and they went silent. Worked out from the
 // sales board's own facts, so the two never disagree. Pure.
@@ -25,6 +25,7 @@ export interface Talk {
 
 export type EnquiryStep =
   | { do: 'answer'; key: string; since: string }
+  | { do: 'quote'; key: string; since: string }
   | { do: 'follow_up'; key: string; number: 1 | 2; since: string }
 
 export interface Clock { now: Date; today: string; timeZone: string; hours: WorkingHours }
@@ -46,12 +47,28 @@ export function touches(ours: readonly string[]): { count: number; last: number 
 export const sentSteps = (c: CaseFacts): string[] =>
   [c.manual_quoted_at, c.plan?.sent_at, ...c.quotes.filter(wasSent).map(q => q.sent_at)].filter((s): s is string => !!s)
 
-/** null: nothing for anybody to do now. */
-export function enquiryStep(c: CaseFacts, talk: Talk, clock: Clock): EnquiryStep | null {
+/** A website request is ready to price for this long; after that the conversation has moved on. */
+const QUOTE_WITHIN_DAYS = 7
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** Everything a quote needs was on the website's form: one day, the adults, and (checked by the caller) a saved day tour. */
+export function readyToQuote(c: CaseFacts, clock: Pick<Clock, 'now' | 'today'>): boolean {
+  const q = c.enquiry
+  if (!q?.tour || c.quotes.length || c.manual_quoted_at || c.plan) return false
+  const { from, to } = q.dates ?? {}
+  return !!from && ISO_DAY.test(from) && from > clock.today && (!to || to === from)
+    && !((q.children ?? 0) > 0) && (q.adults ?? q.travellers ?? 0) > 0
+    && clock.now.getTime() - ms(q.at) < QUOTE_WITHIN_DAYS * 864e5
+}
+
+/** null: nothing for anybody to do now. `savedTour`: the website request names a tour the engine can price. */
+export function enquiryStep(c: CaseFacts, talk: Talk, clock: Clock, savedTour = false): EnquiryStep | null {
   const stage = stageOf(c, clock.today)
   if (!['new', 'in_conversation', 'plan_sent', 'quoted'].includes(stage) || talk.blocked) return null
   // They said yes: booking them is a person's next step, not a follow-up.
   if (c.quotes.some(q => q.status === 'accepted') || c.plan?.answer === 'agreed') return null
+  // Before the reply: the price is the best answer, and it takes a person's approval.
+  if (savedTour && readyToQuote(c, clock)) return { do: 'quote', key: `quote:${c.enquiry!.id}`, since: c.enquiry!.at }
 
   const { count, last } = touches(talk.ours)
   const quiet = quietCutoff(clock.now).getTime()

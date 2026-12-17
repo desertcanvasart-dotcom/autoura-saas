@@ -32,6 +32,8 @@ import type { MarkupByType } from '@/lib/pricing/markup'
 import { isBookableLine } from '@/lib/pricing/breakdown-order'
 import { calculatorPricingTable, rateSheetFromPaxTable } from '@/lib/quotes/calculator-pricing-table'
 
+export type { PriceCalculationResult }
+
 type Body = Record<string, unknown>
 
 /** What a price request may say. */
@@ -215,7 +217,7 @@ export const engine = { price: priceVariation }
 type Priced = { ok: true; price: PriceCalculationResult; tripName: string | null; req: QuoteRequest } | { ok: false; result: HandlerResult }
 
 /** Check what the agent named against its company, then price it. */
-async function price(tx: PoolClient, ctx: AgentContext, body: Body, saving: boolean): Promise<Priced> {
+export async function priceTour(tx: PoolClient, ctx: AgentContext, body: Body, saving: boolean): Promise<Priced> {
   const parsed = parseQuoteRequest(body, saving)
   if (!parsed.ok) return { ok: false, result: fail(400, parsed.code ?? 'invalid', parsed.error) }
   const r = parsed.req
@@ -249,7 +251,7 @@ async function price(tx: PoolClient, ctx: AgentContext, body: Body, saving: bool
 
 /** POST /api/v1/quotes/price — the price, saving nothing. */
 export async function priceQuote(tx: PoolClient, ctx: AgentContext, body: Body): Promise<HandlerResult> {
-  const priced = await price(tx, ctx, body, false)
+  const priced = await priceTour(tx, ctx, body, false)
   if (!priced.ok) return priced.result
   const costs = ctx.scopes.includes('rates:cost:read')
   return { status: 200, body: { data: priceView(priced.price, { costs, rateSheet: priced.req.rateSheet, tripName: priced.tripName }) } }
@@ -259,7 +261,7 @@ const QUOTE_OUT = 'id, quote_number, status, source, agent_name, valid_until, cr
 
 /** POST /api/v1/quotes — priced as above, saved as a draft B2B quote marked with the agent. */
 export async function createQuote(tx: PoolClient, ctx: AgentContext, body: Body, now = new Date()): Promise<HandlerResult> {
-  const priced = await price(tx, ctx, body, true)
+  const priced = await priceTour(tx, ctx, body, true)
   if (!priced.ok) return priced.result
   const { price: p, req: r, tripName } = priced
 

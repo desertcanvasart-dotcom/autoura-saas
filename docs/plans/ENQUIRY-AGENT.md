@@ -1,6 +1,6 @@
 # Enquiry agent: no request forgotten after the first reply
 
-Status: **stage A built 2026-12-17 (migration 538)**, with the recommended choices in section 5 (owner, 2026-12-17). Stages B and C not started.
+Status: **stage A built 2026-12-17 (migration 538)**, with the recommended choices in section 5 (owner, 2026-12-17). **Stage B built 2026-12-17 (migration 539)**. Stage C not started.
 
 ## 1. What exists, and what is missing
 
@@ -49,6 +49,14 @@ Three days later, WhatsApp refuses a free message. Only the approved follow-up t
 - An email conversation the customer never wrote in has nothing to reply to, so it goes to a person. So does WhatsApp without an approved template.
 - The proposal is `whatsapp.follow_up`, with the **Draft replies** permission; any staff member may approve it. If the customer or a colleague writes before it is approved, nothing is sent.
 - One task per customer. Customers who wait for us come first within the 10 a day.
+
+### As built (stage B)
+
+- `POST /api/v1/tasks/<id>/enquiry/quote` (`lib/agents/enquiry-quote.ts`): the agent gives the tour, the day and the number of adults. The customer comes from the task, the price from the engine. It saves the trip, its day and priced lines, and a draft client quote, in one transaction.
+- **Day tours only.** A longer trip has hotels to choose, and children need the Quote Builder's prices. Those go to a person, and so do a missing rate and a second quote.
+- When nobody said which passport the customer has, it is priced both ways and refused only if the price differs.
+- A website request that names a saved day tour, one day and the adults opens a "Quote" task within 7 days. In other conversations the agent may quote while it answers or follows up.
+- Sending is the existing `quote.send` proposal.
 
 ## 3. Stages
 

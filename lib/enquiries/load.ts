@@ -12,7 +12,7 @@ import { resolveTimeZone } from '@/lib/tenant-today'
 import { todayInTimeZone } from '@/lib/today'
 import { findBlocked } from '@/lib/whatsapp-blocked'
 import type { CaseFacts } from '@/lib/sales/stage'
-import { enquiryStep, sentSteps, type Clock, type EnquiryStep, type Talk } from './step'
+import { enquiryStep, readyToQuote, sentSteps, type Clock, type EnquiryStep, type Talk } from './step'
 
 type Admin = ReturnType<typeof createAdminClient>
 type DbError = { message: string }
@@ -25,7 +25,9 @@ export interface Conversation {
   last_inbound_at: string | null
   last_outbound_at: string | null
 }
-export interface Enquiry { facts: CaseFacts; talk: Talk; conversations: Conversation[]; step: EnquiryStep | null }
+export interface Enquiry { facts: CaseFacts; talk: Talk; conversations: Conversation[]; step: EnquiryStep | null; savedTour: SavedTour | null }
+/** The day tour a website request names, and the one variation to price. */
+export interface SavedTour { name: string; variation_id: string }
 
 /** A WhatsApp message that never arrived is not a time we wrote. */
 const NOT_DELIVERED = ['failed', 'undelivered']
@@ -44,6 +46,27 @@ async function companyClock(admin: Admin, tenantId: string, now: Date): Promise<
   if (error || !t) throw new Error(`enquiries: could not read the company: ${error?.message ?? 'not found'}`)
   const timeZone = resolveTimeZone(t.timezone)
   return { now, timeZone, today: todayInTimeZone(timeZone, now), hours: parseWorkingHours(t.working_hours) ?? DEFAULT_WORKING_HOURS }
+}
+
+/** By website request: only one that is ready to price, for an active day tour with one variation. */
+async function savedTours(admin: Admin, tenantId: string, cases: readonly CaseFacts[], clock: Clock): Promise<Map<string, SavedTour>> {
+  const out = new Map<string, SavedTour>()
+  const ids = cases.filter(c => readyToQuote(c, clock)).map(c => c.enquiry!.id)
+  for (const part of chunks(ids)) {
+    const asked = must('website requests', await admin.from('publish_enquiries').select('id, tour_template_id').eq('tenant_id', tenantId).in('id', part))
+    const tours = [...new Set(asked.flatMap(a => (a.tour_template_id ? [a.tour_template_id] : [])))]
+    if (!tours.length) continue
+    const [templates, variations] = await Promise.all([
+      admin.from('tour_templates').select('id, template_name').eq('tenant_id', tenantId).eq('is_active', true).eq('duration_days', 1).in('id', tours),
+      admin.from('tour_variations').select('id, template_id').eq('tenant_id', tenantId).eq('is_active', true).in('template_id', tours),
+    ])
+    const priced = must('tour variations', variations)
+    for (const t of must('tours', templates)) {
+      const of = priced.filter(v => v.template_id === t.id)
+      if (of.length === 1) for (const a of asked) if (a.tour_template_id === t.id) out.set(a.id, { name: t.template_name ?? '', variation_id: of[0].id })
+    }
+  }
+  return out
 }
 
 /** The company's open requests, or one of them. */
@@ -86,13 +109,15 @@ export async function loadEnquiries(admin: Admin, tenantId: string, now: Date, c
     for (const m of mail) add(m.unified_conversation_id, m.sent_at ?? m.created_at)
   }
 
+  const saved = await savedTours(admin, tenantId, cases, clock)
   return cases.map(c => {
+    const savedTour = (c.enquiry && saved.get(c.enquiry.id)) || null
     const mine = of.get(c.client_id) ?? []
     const last = lastInbound(c)
     const from = last ? Date.parse(last) : 0
     const ours = [...mine.flatMap(v => [...(wrote.get(v.id) ?? []), ...(v.whatsapp_conversation_id ? wrote.get(v.whatsapp_conversation_id) ?? [] : [])]), ...sentSteps(c)]
       .filter(t => Date.parse(t) > from)
     const talk: Talk = { lastInbound: last, ours, blocked: mine.some(v => !!findBlocked(blocked, v.contact_phone)) }
-    return { facts: c, talk, conversations: mine, step: enquiryStep(c, talk, clock) }
+    return { facts: c, talk, conversations: mine, step: enquiryStep(c, talk, clock, !!savedTour), savedTour }
   })
 }

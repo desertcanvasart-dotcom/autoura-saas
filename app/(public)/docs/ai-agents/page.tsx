@@ -210,10 +210,11 @@ export default function AiAgentsPage() {
           <li>A customer who has waited 8 working hours for your answer gets a task. If Copilot already has a draft, the agent tells your team; if not, it writes one.</li>
           <li>A customer who has been silent for 3 days after you wrote gets one follow-up, and a second one 7 days later. There is never a third.</li>
           <li>By email, and on WhatsApp within 24 hours of their last message, the agent drafts a message about their own request in <strong>Copilot</strong>. After 24 hours WhatsApp only takes an approved message, so the agent proposes yours in <strong>Approvals</strong>, in their language.</li>
+          <li>With <strong>Read tours</strong>, <strong>Make draft quotes</strong> and <strong>Propose sending quotes</strong> as well, it can price one of your saved <strong>day tours</strong> when the tour, the day and the number of adults are known. The draft is a client quote with its trip, on the customer&apos;s card, and sending it waits in <strong>Approvals</strong>. If something is missing, it asks the customer.</li>
           <li>The task closes by itself when somebody writes, or when the request is booked or closed. If you handled it by phone, mark the task done.</li>
         </ol>
         <p className="text-gray-600 mb-3">
-          At most 10 new tasks a day are opened, only for requests active in the last 21 days. Customers who are blocked, booked, turned the quote down or were closed on the <Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales board</Link> are left alone, and the agent never moves a card, offers a discount or promises a date. A person can hold this seat too.
+          At most 10 new tasks a day are opened, only for requests active in the last 21 days. Customers who are blocked, booked, turned the quote down or were closed on the <Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales board</Link> are left alone, and the agent never moves a card, offers a discount or promises a date. Trips longer than a day, children, a tour with a missing rate and a customer who already has a quote are left to your team. A person can hold this seat too.
         </p>
         <ScreenshotPlaceholder caption="The Approvals page: a proposal to send a quote, with its price, recipient, the agent's note, and Approve and Reject" />
       </section>

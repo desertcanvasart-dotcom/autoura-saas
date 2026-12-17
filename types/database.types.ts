@@ -1577,6 +1577,8 @@ export interface Database {
       }
       b2c_quotes: {
         Row: {
+          agent_id: string | null
+          agent_name: string | null
           customer_language: string
           sale: Json | null
           main_fingerprint: string | null
@@ -1619,6 +1621,8 @@ export interface Database {
           sent_parts: string | null
         }
         Insert: {
+          agent_id?: string | null
+          agent_name?: string | null
           customer_language?: string
           sale?: Json | null
           main_fingerprint?: string | null
@@ -1661,6 +1665,8 @@ export interface Database {
           sent_parts?: string | null
         }
         Update: {
+          agent_id?: string | null
+          agent_name?: string | null
           customer_language?: string
           sale?: Json | null
           main_fingerprint?: string | null

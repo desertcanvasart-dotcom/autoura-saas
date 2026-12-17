@@ -96,6 +96,23 @@ describe('when a request needs somebody', () => {
   })
 })
 
+describe('ready to price', () => {
+  const asked = (over: Row = {}) => ({ id: 'q1', tour: 'Demo Day Tour', dates: { from: '2027-02-15' }, travellers: 2, adults: 2, children: 0, page: null, message: null, at: ago(1), ...over }) as never
+  const step = (over: Row = {}, f: Partial<CaseFacts> = {}, saved = true) => enquiryStep(facts({ enquiry: asked(over), ...f }), talk({ lastInbound: null }), clock, saved)
+  it('a saved day tour, one day and the adults are known', () => {
+    expect(step()).toEqual({ do: 'quote', key: 'quote:q1', since: ago(1) })
+    expect(step({ dates: { from: '2027-02-15', to: '2027-02-15' } })?.do).toBe('quote')
+  })
+  it('not when something is missing, children travel, or somebody priced it', () => {
+    for (const over of [{ dates: { from: '2027-02-15', to: '2027-02-20' } }, { dates: { month: '2027-02' } }, { dates: { from: '2026-12-17' } }, { children: 1 }, { adults: null, travellers: null }, { tour: null }, { at: ago(8) }]) {
+      expect(step(over)?.do, JSON.stringify(over)).not.toBe('quote')
+    }
+    expect(step({}, { quotes: [quote({ status: 'draft', sent_at: null })] })?.do).not.toBe('quote')
+    expect(step({}, { manual_quoted_at: ago(0.5) })?.do).not.toBe('quote')
+    expect(step({}, {}, false)?.do).not.toBe('quote')
+  })
+})
+
 describe('reading the records', () => {
   beforeEach(() => {
     state.broken = null
@@ -117,6 +134,21 @@ describe('reading the records', () => {
   it('a blocked number is left alone', async () => {
     state.rows.whatsapp_blocked_numbers = [{ phone_number: '+15005550001' }]
     expect((await loadEnquiries(db() as never, 't', NOW))[0].step).toBeNull()
+  })
+  it('finds the one variation of the day tour a website request names', async () => {
+    const at = ago(1)
+    Object.assign(state.rows, {
+      cases: [facts({ enquiry: { id: 'q1', tour: 'Demo Day Tour', dates: { from: '2027-02-15' }, travellers: 2, adults: 2, children: 0, page: null, message: null, at } }) as never],
+      publish_enquiries: [{ id: 'q1', tour_template_id: 'tt' }], tour_templates: [{ id: 'tt', template_name: 'Demo Day Tour', is_active: true, duration_days: 1 }],
+      tour_variations: [{ id: 'v1', template_id: 'tt', is_active: true }],
+    })
+    const load = async () => (await loadEnquiries(db() as never, 't', NOW))[0]
+    expect(await load()).toMatchObject({ step: { do: 'quote' }, savedTour: { variation_id: 'v1' } })
+    state.rows.tour_variations.push({ id: 'v2', template_id: 'tt', is_active: true })
+    expect((await load()).savedTour).toBeNull()
+    state.rows.tour_variations.pop()
+    state.rows.tour_templates[0].duration_days = 8
+    expect((await load()).savedTour).toBeNull()
   })
   it('stops when messages cannot be read, instead of guessing', async () => {
     state.broken = 'whatsapp_messages'

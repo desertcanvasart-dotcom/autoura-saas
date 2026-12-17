@@ -44,6 +44,7 @@ interface CostBreakdown {
 interface B2CQuote {
   id: string
   quote_number: string
+  agent_name?: string | null
   status: string
   /** The Send dialog's last choice per channel (migration 498). */
   send_parts?: unknown
@@ -429,7 +430,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
               </div>
               {quote.created_at && (
                 <p className="text-sm text-gray-500">
-                  Created {new Date(quote.created_at).toLocaleDateString()} at {new Date(quote.created_at).toLocaleTimeString()}
+                  Created {new Date(quote.created_at).toLocaleDateString()} at {new Date(quote.created_at).toLocaleTimeString()}{quote.agent_name && ` • Drafted by ${quote.agent_name} (AI agent)`}
                 </p>
               )}
             </div>
