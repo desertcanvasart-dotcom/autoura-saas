@@ -110,7 +110,7 @@ export default function ThreadView({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className={`text-sm text-gray-900 ${m.isUnread ? 'font-semibold' : 'font-medium'}`}>
-                    {mine ? 'Me' : nameOf(m.from)}
+                    {!mine ? nameOf(m.from) : m.sentBy && m.sentBy.userId !== userId ? m.sentBy.name : 'Me'}
                   </span>
                   {!mine && <span className="text-xs text-gray-500 truncate">{addressOf(m.from)}</span>}
                 </div>

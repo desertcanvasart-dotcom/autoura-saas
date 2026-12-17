@@ -18,7 +18,7 @@ export default function CopilotPage() {
 
       <h1 className="text-3xl font-bold text-gray-900 mb-4">AI Copilot</h1>
       <p className="text-gray-600 mb-8">
-        The AI Copilot drafts replies to incoming WhatsApp and email messages so your team reviews and sends them instead of typing from scratch. A Copilot draft never reaches a customer until someone on your team sends it. (WhatsApp <strong>AI auto-reply</strong> is a separate feature that answers on its own &mdash; see Copilot settings below.)
+        The AI Copilot drafts replies to incoming WhatsApp and email messages so your team reviews and sends them instead of typing from scratch. A Copilot draft never reaches a customer until someone on your team sends it. (WhatsApp <strong>AI auto-reply</strong> and the <strong>group day tours</strong> answer are separate switches that answer on their own &mdash; see Copilot settings below.)
       </p>
 
       {/* Review Queue */}
@@ -113,6 +113,7 @@ export default function CopilotPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Proactive draft pre-generation</strong> (off by default) &mdash; Copilot drafts a reply as soon as a WhatsApp or email message arrives, so it is waiting in the review queue. Drafts written this way use the professional tone. Nothing is sent.</li>
           <li><strong>WhatsApp AI auto-reply</strong> (off by default, marked dangerous) &mdash; The AI answers incoming WhatsApp messages by itself, with no review. The same switch is under <strong>Settings &rsaquo; Messaging &amp; integrations &rsaquo; WhatsApp</strong>, and it only works once the Autoura team has enabled AI replies for the platform.</li>
+          <li><strong>Answer group day tour requests automatically</strong> (off by default) &mdash; When a customer asks on WhatsApp or by email to join a group day tour, Copilot replies at once, in their language, and sends them to the website you enter. You can write what it should say. It answers once per conversation, stays quiet if your team wrote in the last two hours, and tells your team each time.</li>
         </ul>
         <ScreenshotPlaceholder caption="Copilot Settings: the Proactive draft pre-generation switch and the WhatsApp AI auto-reply switch marked dangerous" />
       </section>

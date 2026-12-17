@@ -99,6 +99,8 @@ interface Message {
   metadata?: unknown
   status: string
   sent_at: string
+  /** Our own message: who sent it. */
+  sent_by_name?: string | null
 }
 
 interface Activity {
@@ -732,6 +734,27 @@ export default function WhatsAppInboxPage() {
     }
   }, [])
 
+  // Answering a chat nobody holds makes it yours (lib/inbox/who-replied): show
+  // it on the chat and in the list without waiting for a reload.
+  const showNewOwner = (conversationId: string, owner: { id: string } | null | undefined) => {
+    if (!owner) return
+    const agent = agents.find(a => a.id === owner.id)
+    if (!agent) return
+    const give = (c: Conversation) => (c.id === conversationId ? { ...c, assigned_agent: agent } : c)
+    setConversations(prev => prev.map(give))
+    setSelectedConversation(prev => (prev ? give(prev) : prev))
+    fetchActivity(conversationId)
+  }
+
+  // The list is read again after a voice note or a follow-up: the open chat's
+  // owner follows it.
+  useEffect(() => {
+    setSelectedConversation(prev => {
+      const listed = prev && !prev.assigned_agent ? conversations.find(c => c.id === prev.id) : null
+      return prev && listed?.assigned_agent ? { ...prev, assigned_agent: listed.assigned_agent } : prev
+    })
+  }, [conversations])
+
   // Assign conversation
   const assignConversation = async (agentId: string | null, action: string = 'assign') => {
     if (!selectedConversation) return
@@ -896,6 +919,7 @@ export default function WhatsAppInboxPage() {
         }
         chatScroll.followNext()
         setMessages(prev => [...prev, data.message])
+        showNewOwner(selectedConversation.id, data.assigned_to)
         setAttachedFile(null)
         setNewMessage('')
         setTranslatedMessage('')
@@ -913,6 +937,7 @@ export default function WhatsAppInboxPage() {
         const data = await res.json()
         chatScroll.followNext()
         setMessages(prev => [...prev, data.message])
+        showNewOwner(selectedConversation.id, data.assigned_to)
         setNewMessage('')
         setTranslatedMessage('')
         setConversations(prev => prev.map(c =>
@@ -1289,6 +1314,7 @@ export default function WhatsAppInboxPage() {
                             // A voice note: its transcript shows above; this is the translation of it.
                             : <p className="text-sm text-gray-900 mt-1 whitespace-pre-wrap"><span className="text-xs text-gray-400">Translation: </span>{incomingTranslations[msg.id]}</p>)}
                           <div className="flex items-center justify-end gap-1 mt-1">
+                            {!isInbound && msg.sent_by_name && <span className="text-xs text-gray-600 truncate max-w-[12rem]">{msg.sent_by_name} ·</span>}
                             <span className="text-xs text-gray-500">{new Date(msg.sent_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
                             {msg.direction === 'outbound' && getStatusIcon(msg.status)}
                           </div>
@@ -1388,6 +1414,7 @@ export default function WhatsAppInboxPage() {
               onSent={saved => {
                 chatScroll.followNext()
                 setMessages(prev => [...prev, saved as Message])
+                if (!selectedConversation.assigned_agent) fetchConversations(false)
                 setConversations(prev => prev.map(c =>
                   c.id === selectedConversation.id ? { ...c, last_message: (saved as Message).message_body, last_message_at: new Date().toISOString() } : c
                 ))
@@ -1451,6 +1478,7 @@ export default function WhatsAppInboxPage() {
                   onSent={saved => {
                     chatScroll.followNext()
                 setMessages(prev => [...prev, saved as Message])
+                if (!selectedConversation.assigned_agent) fetchConversations(false)
                     setConversations(prev => prev.map(c =>
                       c.id === selectedConversation.id ? { ...c, last_message: `🎤 ${mediaLabel('audio/ogg')}`, last_message_at: new Date().toISOString() } : c
                     ))

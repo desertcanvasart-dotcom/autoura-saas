@@ -16,6 +16,8 @@ import { matchRateReplies, type SyncedReply } from '@/lib/rate-requests/send'
 import { syncQueries } from '@/lib/inbox-business-filter'
 import { getGmailClient, refreshAccessToken } from '@/lib/gmail'
 import { generateDraftReplies } from '@/lib/copilot-suggest'
+import { answerGroupToursByEmail } from '@/lib/group-tours/auto-reply'
+import { fillEmailSenders } from '@/lib/inbox/who-replied'
 import { collectCandidates, storedIds, downloadMessages } from '@/lib/email/gmail-candidates'
 import { tenantClientEmails } from '@/lib/email/tenant-client-emails'
 import { applyRulesToNewMail } from '@/lib/email/apply-rules'
@@ -549,6 +551,31 @@ export async function POST(request: NextRequest) {
     }
 
     // ============================================
+    // Who sent our own emails (lib/inbox/who-replied)
+    // ============================================
+    // The Email tab's replies reach the database here, from a mailbox everyone
+    // shares: the login that sent each one is put on it now.
+    await fillEmailSenders(adminDb() as never, tenant_id, syncedForLinking.map(m => m.messageId))
+
+    // ============================================
+    // "Can I join a group day tour?" (migration 532)
+    // ============================================
+    // Answered by itself when the company switched it on; asked once per
+    // conversation, and no draft is written for one that was answered. Counted
+    // against the same cap as the drafts.
+    const groupToursAnswers = new Map<string, Promise<boolean>>()
+    const answerGroupTours = (conversationId: string): Promise<boolean> => {
+      const asked = groupToursAnswers.get(conversationId) ?? answerGroupToursByEmail(adminDb() as never, gmail, { tenantId: tenant_id!, conversationId })
+      groupToursAnswers.set(conversationId, asked)
+      return asked
+    }
+    if (conversationsWithNewInbound.size > 0) {
+      after(async () => {
+        for (const cid of Array.from(conversationsWithNewInbound).slice(0, 10)) await answerGroupTours(cid)
+      })
+    }
+
+    // ============================================
     // Draft-only pre-generation for new inbound emails (opt-in per tenant)
     // ============================================
     if (conversationsWithNewInbound.size > 0) {
@@ -565,6 +592,7 @@ export async function POST(request: NextRequest) {
             // Serialize to avoid hammering Claude; cap at 10 per sync to stay sensible.
             const capped = convIds.slice(0, 10)
             for (const cid of capped) {
+              if (await answerGroupTours(cid)) continue
               // The company's AI ceiling and a per-thread cap (lib/ai-guard):
               // a flood of inbound mail must not run up the bill.
               if (!(await inboundAiAllowed(tenant_id, `mail:${cid}`))) continue

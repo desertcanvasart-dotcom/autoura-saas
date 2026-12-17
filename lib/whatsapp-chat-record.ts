@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-server'
 import { conversationPhoneKeys, toConversationPhone } from '@/lib/whatsapp-phone'
 import { currentUserId } from '@/lib/whatsapp-outbound'
+import { assignOnReply } from '@/lib/inbox/who-replied'
 import { mapTwilioStatus, previousStatusesFor } from '@/lib/whatsapp-status'
 import { safeFileName } from '@/lib/whatsapp/attachments'
 import { outboundFilePath, uploadWhatsAppMedia } from '@/lib/whatsapp/voice-note-storage'
@@ -37,6 +38,7 @@ export async function saveSendInChat(input: ChatRecord): Promise<void> {
     const db: Db = createAdminClient()
     const conversationId = await chatFor(db, input)
     if (!conversationId) return
+    const sentBy = await currentUserId()
     const { data: row, error } = await db
       .from('whatsapp_messages')
       .insert({
@@ -47,7 +49,7 @@ export async function saveSendInChat(input: ChatRecord): Promise<void> {
         message_body: input.body,
         status: 'sent',
         sent_at: new Date().toISOString(),
-        sent_by: await currentUserId(),
+        sent_by: sentBy,
       })
       .select('id')
       .single()
@@ -56,6 +58,7 @@ export async function saveSendInChat(input: ChatRecord): Promise<void> {
       if (error.code !== '23505') console.error('whatsapp-chat: send not saved in the chat', error.message)
       return
     }
+    await assignOnReply(db, { tenantId: input.tenantId, userId: sentBy, channel: 'whatsapp', conversationId })
     await catchUpStatus(db, input.messageSid)
     if (input.mediaUrl) await keepFile(db, input.tenantId, row.id, input.mediaUrl)
   } catch (err) {

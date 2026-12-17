@@ -4180,7 +4180,51 @@ export interface Database {
             foreignKeyName: "conversation_activity_conversation_id_fkey"
             columns: ["conversation_id"]
             isOneToOne: false
-            referencedRelation: "email_conversations"
+            referencedRelation: "whatsapp_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      copilot_auto_replies: {
+        Row: {
+          id: string
+          tenant_id: string
+          kind: string
+          channel: string
+          conversation_id: string
+          source_message_id: string | null
+          sent_message_id: string | null
+          reply_body: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          kind: string
+          channel: string
+          conversation_id: string
+          source_message_id?: string | null
+          sent_message_id?: string | null
+          reply_body: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          kind?: string
+          channel?: string
+          conversation_id?: string
+          source_message_id?: string | null
+          sent_message_id?: string | null
+          reply_body?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "copilot_auto_replies_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
             referencedColumns: ["id"]
           },
         ]
@@ -12357,6 +12401,9 @@ export interface Database {
           copilot_pregenerate_enabled: boolean
           activity_summary_enabled: boolean
           copilot_system_prompt: string | null
+          group_tours_reply_enabled: boolean
+          group_tours_url: string | null
+          group_tours_message: string | null
         }
         Insert: {
           id?: string
@@ -12376,6 +12423,9 @@ export interface Database {
           copilot_pregenerate_enabled?: boolean
           activity_summary_enabled?: boolean
           copilot_system_prompt?: string | null
+          group_tours_reply_enabled?: boolean
+          group_tours_url?: string | null
+          group_tours_message?: string | null
         }
         Update: {
           id?: string
@@ -12395,6 +12445,9 @@ export interface Database {
           copilot_pregenerate_enabled?: boolean
           activity_summary_enabled?: boolean
           copilot_system_prompt?: string | null
+          group_tours_reply_enabled?: boolean
+          group_tours_url?: string | null
+          group_tours_message?: string | null
         }
         Relationships: [
           {

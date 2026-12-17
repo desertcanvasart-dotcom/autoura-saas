@@ -34,7 +34,7 @@ export const SECRET_COLUMNS = new Set([
 /** Rows of a company that carry no tenant_id, reached through their parent. */
 const CHILD_TABLES: Array<{ table: string; key: string; parent: string }> = [
   { table: 'content_variations', key: 'content_id', parent: 'content_library' },
-  { table: 'conversation_activity', key: 'conversation_id', parent: 'email_conversations' },
+  { table: 'conversation_activity', key: 'conversation_id', parent: 'whatsapp_conversations' },
   { table: 'email_client_links', key: 'client_id', parent: 'clients' },
 ]
 
