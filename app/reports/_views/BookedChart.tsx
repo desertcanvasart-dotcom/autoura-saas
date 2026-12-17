@@ -10,7 +10,7 @@ export default function BookedChart({ weeks, currency }: { weeks: AnalyticsSumma
   if (!weeks.some(w => w.trips)) return <p className="text-sm text-gray-500">Nothing was booked in this period.</p>
   const short = (n: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(n)
   return (
-    <div className="h-52" role="img" aria-label={`Booked per week: ${weeks.filter(w => w.trips).map(w => `${label(w.weekStart)} ${formatMoney(w.amount, currency)}`).join(', ')}`}>
+    <div className="h-52 lg:h-64" role="img" aria-label={`Booked per week: ${weeks.filter(w => w.trips).map(w => `${label(w.weekStart)} ${formatMoney(w.amount, currency)}`).join(', ')}`}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={weeks.map(w => ({ ...w, week: label(w.weekStart) }))} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke="#e5e7eb" />

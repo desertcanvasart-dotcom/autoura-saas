@@ -62,7 +62,8 @@ export default function AnalyticsView() {
   const silent = useReport<Silent>('/api/analytics/follow-ups', range)
 
   const cur = main.data?.currency.reporting_currency ?? ''
-  const money = (n: number) => formatMoney(n, cur)
+  // Whole units: headline figures. Cents are on the trip.
+  const money = (n: number) => formatMoney(Math.round(n), cur).replace(/\.0+$/, '')
   const bookedRequests = sales.data?.steps.find(s => s.step === 'booked')?.count ?? 0
 
   const todo: ToDo[] = []
@@ -106,18 +107,20 @@ export default function AnalyticsView() {
 
       <NeedsAttention items={todo} loading={[main, replies, silent].some(r => r.state === 'loading')} failed={[main, replies, silent].some(r => r.state === 'failed')} />
 
-      <div className="grid gap-4 lg:grid-cols-2 items-start">
+      <div className="grid gap-4 lg:grid-cols-2">
         <SalesFunnel report={sales} />
         <Section id="booked-weeks" title="Booked per week" report={main} note="Confirmed and completed trips, in the week they were booked.">
           {d => <BookedChart weeks={d.weeks} currency={cur} />}
         </Section>
         <ReplyTimes report={replies} />
         <FollowUps report={silent} />
+        <div className="lg:col-span-2">
         <Section id="cities" title="Most requested cities" report={main} note="Trips started in this period that visit each city.">
           {d => d.cities.length === 0 ? <p className="text-sm text-gray-500">No trips with cities in this period.</p> : (
-            <ul>{d.cities.map(c => <BarRow key={c.city} label={c.city} value={c.trips} of={d.cities[0].trips} figure={many(c.trips, 'trip', 'trips')} />)}</ul>
+            <ul className="grid gap-x-10 lg:grid-cols-2">{d.cities.map(c => <BarRow key={c.city} label={c.city} value={c.trips} of={d.cities[0].trips} figure={many(c.trips, 'trip', 'trips')} />)}</ul>
           )}
         </Section>
+        </div>
       </div>
     </div>
   )
