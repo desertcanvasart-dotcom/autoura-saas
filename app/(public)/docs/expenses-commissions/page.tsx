@@ -127,17 +127,8 @@ export default function ExpensesCommissionsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Reports</h2>
         <p className="text-gray-600 mb-3">
-          The <strong>Finance</strong> tab of <strong>Reports</strong> (top of the sidebar; managers and admins) is the yearly financial dashboard. Pick a year, then:
+          The <strong>Finance</strong> tab of <strong>Reports</strong> (managers and admins) counts an expense only when it belongs to a trip: a tip paid on the day adds to that trip&rsquo;s costs, and an expense made from a supplier&rsquo;s line on a booking replaces that supplier&rsquo;s quoted price. See <Link href="/docs/analytics-reports" className="text-primary-600 hover:underline">Analytics &amp; Reports</Link>.
         </p>
-        <ul className="list-disc list-inside space-y-1 text-gray-700">
-          <li><strong>Overview</strong> &mdash; headline figures and spend by category</li>
-          <li><strong>Revenue</strong> &mdash; by quarter and by month</li>
-          <li><strong>Cash Flow</strong> &mdash; month by month, with receivables and payables</li>
-          <li><strong>Tax Summary</strong> &mdash; revenue, expenses and taxable income; VAT collected is the tax on your invoices. VAT you paid is not tracked (expenses carry no tax line), so it is shown as not available rather than estimated.</li>
-          <li><strong>Commissions</strong> &mdash; by type and by recipient</li>
-        </ul>
-        <p className="mt-3 text-gray-600">Every table has a CSV export button.</p>
-        <DocScreenshot src="/docs/analytics-reports/financial-reports-overview.webp" alt="Reports, Finance tab, with Overview, Revenue, Cash Flow, Tax Summary, and Commissions tabs" />
       </section>
 
       {/* Previous / next — from the docs order (pager.tsx) */}
