@@ -6,30 +6,27 @@ import {
   resolveReportingCurrency,
   collectCurrencies,
 } from '@/lib/fx-report'
-import { mergeFxSummary, emptyFxSummary, type FxHole } from '@/lib/fx-conversion'
+import type { FxHole } from '@/lib/fx-conversion'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
+import { bookedPerWeek, bookedTotals, citiesOf, type BookedTrip } from '@/lib/reports/analytics'
 import { effectiveItineraryTotal, type PricedService } from '@/lib/itinerary-client-total'
 
 // ============================================
-// GET /api/analytics
+// GET /api/analytics?range=7d|30d|90d|1y
 // ============================================
-// Two defects fixed here, both of which made every revenue figure wrong:
+// What was booked in the period, the quotes waiting for an answer and the
+// cities of the trips. Requests, reply times and follow-ups have their own
+// routes beside this one.
 //
-//   1. The itinerary query selected `total_price` and `cities`. NEITHER
-//      COLUMN EXISTS (the columns are `total_cost` and `destinations`), so
-//      PostgREST rejected the whole query with 42703, `.data` came back null,
-//      and every downstream number — revenue, growth, forecast, average deal
-//      size, destination breakdown — silently computed to zero. Verified
-//      against the live schema on 2026-07-26.
-//
-//   2. Revenue was summed straight across currencies, so an EGP trip added
-//      its face value to a EUR total.
-//
-// Money is now restated into one reporting currency at each trip's own date;
-// anything that cannot be converted is excluded and reported rather than
-// added at face value.
+// Money is restated into one reporting currency at the day each trip was
+// booked; a trip that cannot be converted is left out and reported, never
+// added at face value. A trip counts in the period it was BOOKED (its
+// booking's date, or its own for one confirmed without a booking), not the
+// period it was started in. A failed read is an error, never a 0.
 
-/** Trip statuses that count as booked revenue. */
+const DAYS: Record<string, number> = { '7d': 7, '30d': 30, '90d': 90, '1y': 365 }
+
+/** Trip statuses that count as booked. */
 const REVENUE_STATUSES = ['confirmed', 'completed']
 
 /** Quoted and waiting on the client. A sent quote is saved as 'sent'; the
@@ -38,491 +35,113 @@ const PENDING_STATUSES = ['sent', 'pending', 'quoted']
 
 type DbError = { message?: string } | null
 
-interface AnalyticsItinerary {
-  id?: string
-  status?: string | null
-  total_cost?: number | string | null
-  currency?: string | null
-  start_date?: string | null
-  destinations?: string[] | null
-  created_at?: string | null
-  itinerary_code?: string | null
+interface Trip {
+  id: string
+  status: string | null
+  total_cost: number | string | null
+  sale: unknown
+  margin_percent: unknown
+  currency: string | null
+  created_at: string
+  itinerary_code: string | null
+  client_name: string | null
+  trip_name: string | null
 }
+
+const TRIP_COLS = 'id, itinerary_code, status, total_cost, sale, margin_percent, currency, created_at, client_name, trip_name'
 
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams
-  const range = searchParams.get('range') || '30d'
-  const requestedCurrency = searchParams.get('reportingCurrency')
+  const auth = await requireAuth()
+  if (auth.error !== null) {
+    return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+  }
+  const { supabase, tenant_id } = auth
+  const params = request.nextUrl.searchParams
+  const now = new Date()
+  const length = (DAYS[params.get('range') ?? ''] ?? 30) * 864e5
+  const from = new Date(now.getTime() - length)
+  const before = new Date(from.getTime() - length)
+
+  // Every read is paged: PostgREST cuts a longer answer at 1,000 rows.
+  async function all<T>(what: string, page: (a: number, b: number) => unknown): Promise<T[]> {
+    const { data, error } = await fetchAllPages<T, DbError>(page as never)
+    if (error) throw new Error(`could not read ${what}: ${error.message}`)
+    return data
+  }
+  async function byIds<T>(what: string, ids: string[], page: (ids: string[], a: number, b: number) => unknown): Promise<T[]> {
+    const out: T[] = []
+    for (let i = 0; i < ids.length; i += 200) out.push(...await all<T>(what, (a, b) => page(ids.slice(i, i + 200), a, b)))
+    return out
+  }
 
   try {
-    // Require authentication
-    const authResult = await requireAuth()
-    if (authResult.error !== null) {
-      return NextResponse.json(
-        { success: false, error: authResult.error },
-        { status: authResult.status }
-      )
-    }
-
-    const { supabase } = authResult
-    if (!supabase) {
-      return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
-        { status: 401 }
-      )
-    }
-
-    // Calculate date range
-    const now = new Date()
-    let startDate: Date
-
-    switch (range) {
-      case '7d':
-        startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-        break
-      case '30d':
-        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-        break
-      case '90d':
-        startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000)
-        break
-      case '1y':
-        startDate = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000)
-        break
-      default:
-        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-    }
-
-    const startDateStr = startDate.toISOString()
-
-    // Previous equal-length window, for the growth comparison.
-    const previousStartDate = new Date(startDate.getTime() - (now.getTime() - startDate.getTime()))
-
-    const ITINERARY_COLS = 'id, itinerary_code, status, total_cost, sale, currency, start_date, destinations, created_at'
-
-    // Every read is paged: past 1,000 rows ("Last Year" for a busy agency)
-    // PostgREST cut them short and revenue, bookings and growth read low.
-    const [
-      itinerariesResult,
-      clientsResult,
-      leadsResult,
-      followUpsResult,
-      previousItinerariesResult
-    ] = await Promise.all([
-      // Itineraries (bookings) in date range.
-      fetchAllPages<AnalyticsItinerary, DbError>((from, to) =>
-        supabase
-          .from('itineraries')
-          .select(ITINERARY_COLS)
-          .gte('created_at', startDateStr)
-          .order('created_at', { ascending: true })
-          .order('id')
-          .range(from, to)),
-
-      // Clients added in the range
-      fetchAllPages<{ id: string; status: string | null; created_at: string | null }, DbError>((from, to) =>
-        supabase
-          .from('clients')
-          .select('id, status, created_at')
-          .gte('created_at', startDateStr)
-          .order('id')
-          .range(from, to)),
-
-      // Leads count (clients with status = 'lead'), all time
-      supabase
-        .from('clients')
-        .select('id', { count: 'exact', head: true })
-        .eq('status', 'lead'),
-
-      // Open follow-ups — the table the Follow-ups page uses (this read
-      // 'follow_ups', which the page never writes).
-      supabase
-        .from('client_followups')
-        .select('id', { count: 'exact', head: true })
-        .in('status', ['pending', 'overdue']),
-
-      // Previous period, for growth
-      fetchAllPages<AnalyticsItinerary, DbError>((from, to) =>
-        supabase
-          .from('itineraries')
-          .select(ITINERARY_COLS)
-          .gte('created_at', previousStartDate.toISOString())
-          .lt('created_at', startDateStr)
-          .in('status', REVENUE_STATUSES)
-          .order('id')
-          .range(from, to)),
+    const [started, bookings] = await Promise.all([
+      all<Trip>('trips', (a, b) => supabase.from('itineraries').select(TRIP_COLS)
+        .eq('tenant_id', tenant_id).gte('created_at', before.toISOString()).order('id').range(a, b)),
+      all<{ itinerary_id: string | null; created_at: string }>('bookings', (a, b) => supabase.from('bookings').select('itinerary_id, created_at')
+        .eq('tenant_id', tenant_id).gte('created_at', before.toISOString()).order('created_at').order('id').range(a, b)),
     ])
+    // Oldest first, so the first booking of a trip is the one kept.
+    const bookedOn = new Map<string, string>()
+    for (const b of bookings) if (b.itinerary_id && !bookedOn.has(b.itinerary_id)) bookedOn.set(b.itinerary_id, b.created_at)
 
-    // A failed itinerary query used to be indistinguishable from "no trips".
-    // Surface it instead of reporting zeros as though they were real.
-    if (itinerariesResult.error) {
-      console.error('Analytics: itineraries query failed:', itinerariesResult.error)
-      return NextResponse.json(
-        { success: false, error: 'Failed to load bookings data' },
-        { status: 500 }
-      )
-    }
-    // The other figures: say which could not be read rather than show 0.
-    const degraded: string[] = []
-    if (clientsResult.error) degraded.push('clients')
-    if (leadsResult.error) degraded.push('leads')
-    if (followUpsResult.error) degraded.push('follow-ups')
-    if (previousItinerariesResult.error) degraded.push('growth')
+    const known = new Set(started.map(t => t.id))
+    const older = await byIds<Trip>('booked trips', [...bookedOn.keys()].filter(id => !known.has(id)), (ids, a, b) =>
+      supabase.from('itineraries').select(TRIP_COLS).eq('tenant_id', tenant_id).in('id', ids).order('id').range(a, b))
+
+    const sold = [...started, ...older].filter(t => REVENUE_STATUSES.includes(t.status ?? ''))
+      .map(t => ({ ...t, booked_at: bookedOn.get(t.id) ?? t.created_at }))
 
     // A trip's amount is what its page shows: the services' client total when
-    // it has priced services, else the stored total_cost — a cache that can be
-    // 0 or stale, which made priced trips add nothing to revenue.
-    const withEffectiveTotals = async (rows: AnalyticsItinerary[]): Promise<AnalyticsItinerary[]> => {
-      const ids = rows.map(r => r.id).filter((id): id is string => !!id)
-      const servicesBy = new Map<string, PricedService[]>()
-      for (let i = 0; i < ids.length; i += 200) {
-        const { data: svc, error } = await fetchAllPages<PricedService & { itinerary_id: string | null }, DbError>((from, to) =>
-          supabase
-            .from('itinerary_services')
-            .select('id, itinerary_id, total_cost, client_price, markup_percent')
-            .in('itinerary_id', ids.slice(i, i + 200))
-            .order('id')
-            .range(from, to))
-        if (error) {
-          if (!degraded.includes('trip totals')) degraded.push('trip totals')
-          continue
-        }
-        for (const row of svc) {
-          if (!row.itinerary_id) continue
-          const bucket = servicesBy.get(row.itinerary_id) ?? []
-          bucket.push(row)
-          servicesBy.set(row.itinerary_id, bucket)
-        }
-      }
-      return rows.map(r => ({ ...r, total_cost: effectiveItineraryTotal(r as Parameters<typeof effectiveItineraryTotal>[0], servicesBy.get(r.id ?? '') ?? []) }))
+    // it has priced services, else the stored total_cost, a cache that can be
+    // 0 or stale.
+    const services = new Map<string, PricedService[]>()
+    for (const s of await byIds<PricedService & { itinerary_id: string }>('trip prices', sold.map(t => t.id), (ids, a, b) =>
+      supabase.from('itinerary_services').select('id, itinerary_id, total_cost, client_price, markup_percent')
+        .eq('tenant_id', tenant_id).in('itinerary_id', ids).order('id').range(a, b))) {
+      services.set(s.itinerary_id, [...(services.get(s.itinerary_id) ?? []), s])
     }
+    const priced = sold.map(t => ({ ...t, total_cost: effectiveItineraryTotal(t, services.get(t.id) ?? []) }))
 
-    const rawItineraries = await withEffectiveTotals(itinerariesResult.data)
-    const clients = clientsResult.data
-    // A failed count is 0 here and named in `degraded`, which the page shows.
-    const leadsCount = leadsResult.count ?? 0
-    const followUpsCount = followUpsResult.count ?? 0
-    // Booked trips of the range, for the weekly trend.
-    const rawRevenueData = rawItineraries.filter(i => REVENUE_STATUSES.includes(i.status || ''))
-    const rawPreviousItineraries = await withEffectiveTotals(previousItinerariesResult.data)
-
-    // ---------- Restate every amount into one currency ----------
-    // Trips are converted at their own creation date, which is the date the
-    // rest of this report buckets them by.
-    const reportingCurrency = resolveReportingCurrency(rawItineraries, requestedCurrency)
-    const fxContext = await loadFxContext(supabase, {
-      currencies: collectCurrencies(rawItineraries, rawRevenueData, rawPreviousItineraries),
-      reportingCurrency,
-    })
-
-    const convertSpec = {
-      currency: (row: AnalyticsItinerary) => row.currency,
-      date: (row: AnalyticsItinerary) => row.created_at,
+    const reportingCurrency = resolveReportingCurrency(priced, params.get('reportingCurrency'))
+    const fxContext = await loadFxContext(supabase, { currencies: collectCurrencies(priced), reportingCurrency })
+    const inPeriod = (t: { booked_at: string }) => Date.parse(t.booked_at) >= from.getTime()
+    const convert = (rows: typeof priced) => convertMoneyRows(fxContext, rows, {
+      currency: r => r.currency,
+      date: r => r.booked_at,
       fields: ['total_cost'],
       kind: 'revenue' as FxHole['kind'],
-      reference: (row: AnalyticsItinerary) => row.itinerary_code || 'trip',
-    }
-
-    const convertedCurrent = convertMoneyRows(fxContext, rawItineraries, convertSpec)
-    const convertedRevenue = convertMoneyRows(fxContext, rawRevenueData, convertSpec)
-    const convertedPrevious = convertMoneyRows(fxContext, rawPreviousItineraries, convertSpec)
-
-    const fx = emptyFxSummary()
-    mergeFxSummary(fx, convertedCurrent.fx)
-    mergeFxSummary(fx, convertedRevenue.fx)
-    mergeFxSummary(fx, convertedPrevious.fx)
-    const holes: FxHole[] = [
-      ...convertedCurrent.holes,
-      ...convertedRevenue.holes,
-      ...convertedPrevious.holes,
-    ]
-
-    // Counts (bookings, conversion rate) use every trip, including any whose
-    // amount could not be converted — a trip still happened even if its money
-    // could not be restated.
-    const itineraries = rawItineraries
-    // Money totals use only the rows that converted.
-    const convertibleItineraries = convertedCurrent.rows
-
-    const amountOf = (row: AnalyticsItinerary): number => {
-      const value = Number(row.total_cost ?? 0)
-      return Number.isFinite(value) ? value : 0
-    }
-
-    // Calculate booking stats
-    // GET-H02: "Total Bookings" counted EVERY itinerary, drafts included, so
-    // the card said 1 while its own breakdown said 0 confirmed + 0 pending
-    // and the Bookings module said 0. A draft is not a booking: total is now
-    // the sum of the real booking states, so the card always equals its
-    // breakdown.
-    const bookingCounts = {
-      confirmed: itineraries.filter(i => i.status === 'confirmed').length,
-      pending: itineraries.filter(i => PENDING_STATUSES.includes(i.status || '')).length,
-      cancelled: itineraries.filter(i => i.status === 'cancelled').length,
-      completed: itineraries.filter(i => i.status === 'completed').length
-    }
-    const bookingStats = {
-      total: bookingCounts.confirmed + bookingCounts.pending + bookingCounts.cancelled + bookingCounts.completed,
-      ...bookingCounts
-    }
-
-    // Calculate revenue
-    const confirmedItineraries = convertibleItineraries.filter(i =>
-      REVENUE_STATUSES.includes(i.status || '')
-    )
-    const totalRevenue = confirmedItineraries.reduce((sum, i) => sum + amountOf(i), 0)
-
-    // Client stats — clients ADDED in the range, split by their status.
-    const totalClients = clients.length
-    const newClients = clients.filter(c => c.status === 'lead').length
-    const returningClients = clients.filter(c => c.status === 'customer').length
-
-    // Conversion: trips that became bookings (confirmed, or since run and
-    // completed — leaving those out made conversion fall as trips finished)
-    // over every trip started, drafts included.
-    const conversionRate = itineraries.length > 0
-      ? ((bookingStats.confirmed + bookingStats.completed) / itineraries.length) * 100
-      : 0
-
-    // Calculate average deal size
-    const avgDealSize = confirmedItineraries.length > 0
-      ? totalRevenue / confirmedItineraries.length
-      : 0
-
-    // Group revenue by week for trend chart
-    const weeklyRevenue = groupByWeek(convertedRevenue.rows, startDate, now)
-
-    // Calculate destination stats from itineraries.
-    // `destinations` is TEXT[] on itineraries; revenue per destination uses
-    // the converted rows only.
-    const convertedById = new Map(
-      convertibleItineraries.map(row => [row.id, row])
-    )
-    const destinationMap = new Map<string, { bookings: number; revenue: number }>()
-    itineraries.forEach(itinerary => {
-      if (!Array.isArray(itinerary.destinations)) return
-      itinerary.destinations.forEach((city: string) => {
-        if (!city) return
-        const existing = destinationMap.get(city) || { bookings: 0, revenue: 0 }
-        existing.bookings += 1
-        if (REVENUE_STATUSES.includes(itinerary.status || '')) {
-          const converted = convertedById.get(itinerary.id)
-          if (converted) existing.revenue += amountOf(converted)
-        }
-        destinationMap.set(city, existing)
-      })
+      reference: r => r.itinerary_code || 'trip',
     })
+    const current = convert(priced.filter(inPeriod))
+    const previous = convert(priced.filter(t => !inPeriod(t)))
+    const money = (rows: typeof priced): BookedTrip[] => rows.map(r => ({ amount: Number(r.total_cost) || 0, bookedAt: r.booked_at }))
 
-    const destinations = Array.from(destinationMap.entries())
-      .map(([name, data]) => ({ name, ...data }))
-      .sort((a, b) => b.bookings - a.bookings)
-      .slice(0, 5)
+    const recent = started.filter(t => Date.parse(t.created_at) >= from.getTime())
+    const days = await byIds<{ itinerary_id: string | null; city: string | null }>('trip days', recent.filter(t => t.status !== 'cancelled').map(t => t.id), (ids, a, b) =>
+      supabase.from('itinerary_days').select('itinerary_id, city').eq('tenant_id', tenant_id).in('itinerary_id', ids).order('id').range(a, b))
 
-    // Calculate growth (compare to previous period)
-    const previousRevenue = convertedPrevious.rows.reduce((sum, i) => sum + amountOf(i), 0)
-
-    const revenueGrowth = previousRevenue > 0
-      ? ((totalRevenue - previousRevenue) / previousRevenue) * 100
-      : totalRevenue > 0 ? 100 : 0
-
-    // Calculate revenue forecast
-    const forecast = calculateRevenueForecast(weeklyRevenue, range)
-
-    // Build response
-    const analyticsData = {
-      revenue: {
-        total: totalRevenue,
-        growth: revenueGrowth,
-        monthlyData: weeklyRevenue,
-        forecast: forecast.predictions,
-        forecastSummary: {
-          nextPeriod: forecast.nextPeriodRevenue,
-          confidence: forecast.confidence,
-          trend: forecast.trend
-        }
+    return NextResponse.json({
+      success: true,
+      data: {
+        booked: bookedTotals(money(current.rows), current.rows.length + current.holes.length, money(previous.rows)),
+        weeks: bookedPerWeek(money(current.rows), from, now),
+        cities: citiesOf(days),
+        quotesWaiting: recent.filter(t => PENDING_STATUSES.includes(t.status ?? ''))
+          .sort((a, b) => a.created_at.localeCompare(b.created_at))
+          .map(t => ({ id: t.id, name: t.client_name || t.trip_name || t.itinerary_code || 'No name', startedAt: t.created_at })),
+        // What currency the money above is in, and how exact it is.
+        currency: {
+          reporting_currency: reportingCurrency,
+          fx: current.fx,
+          complete: current.holes.length === 0,
+          excluded_trips: current.holes.length,
+          fx_history_available: fxContext.historyAvailable,
+        },
       },
-      bookings: bookingStats,
-      clients: {
-        total: totalClients,
-        new: newClients,
-        returning: returningClients
-      },
-      destinations,
-      conversionRate,
-      avgDealSize,
-      // Pipeline specific data
-      pipeline: {
-        leads: leadsCount,
-        followups: followUpsCount,
-        pending: bookingStats.pending,
-        cancelled: bookingStats.cancelled,
-        confirmed: bookingStats.confirmed,
-        completed: bookingStats.completed
-      },
-      // Figures that could not be read (shown as unavailable, not 0).
-      degraded,
-      // What currency the money above is in, and how exact it is.
-      currency: {
-        reporting_currency: reportingCurrency,
-        fx,
-        complete: holes.length === 0,
-        excluded_trips: holes.length,
-        holes,
-        fx_history_available: fxContext.historyAvailable,
-      }
-    }
-
-    return NextResponse.json({ success: true, data: analyticsData })
-  } catch (error: any) {
-    console.error('Analytics error:', error)
-    return NextResponse.json(
-      { success: false, error: error.message },
-      { status: 500 }
-    )
-  }
-}
-
-// Revenue per week across the WHOLE range: every Monday-to-Sunday week from
-// the range's start to today, a week with no bookings included as 0. It kept
-// only the last 5 weeks that had revenue and renumbered them, so on 90 days
-// or a year the trend and the forecast covered about five weeks, and empty
-// weeks vanished instead of pulling the line down. Weeks are UTC.
-// Receives rows already restated into the reporting currency.
-function groupByWeek(
-  data: Array<{ total_cost?: number | string | null; created_at?: string | null }>,
-  start: Date,
-  end: Date
-): { month: string; revenue: number }[] {
-  const weekMap = new Map<string, number>()
-  for (let w = getWeekStart(start); w.getTime() <= end.getTime(); w = new Date(w.getTime() + 7 * 864e5)) {
-    weekMap.set(w.toISOString().slice(0, 10), 0)
-  }
-  for (const item of data) {
-    if (!item.created_at) continue
-    const key = getWeekStart(new Date(item.created_at)).toISOString().slice(0, 10)
-    if (!weekMap.has(key)) continue
-    const amount = Number(item.total_cost ?? 0)
-    weekMap.set(key, (weekMap.get(key) ?? 0) + (Number.isFinite(amount) ? amount : 0))
-  }
-  return Array.from(weekMap.entries())
-    .sort((x, y) => x[0].localeCompare(y[0]))
-    .map(([key, revenue]) => ({
-      month: new Date(`${key}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }),
-      revenue: Math.round(revenue * 100) / 100,
-    }))
-}
-
-/** Monday 00:00 UTC of the date's week. */
-function getWeekStart(date: Date): Date {
-  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
-  const day = d.getUTCDay()
-  d.setUTCDate(d.getUTCDate() - (day === 0 ? 6 : day - 1))
-  return d
-}
-
-// Revenue forecasting using linear regression
-function calculateRevenueForecast(
-  historicalData: { month: string; revenue: number }[],
-  range: string
-): {
-  predictions: { month: string; revenue: number; isForecasted: boolean; confidenceLow: number; confidenceHigh: number }[],
-  nextPeriodRevenue: number,
-  confidence: number,
-  trend: 'up' | 'down' | 'stable'
-} {
-  // Need at least 2 data points for forecasting
-  if (historicalData.length < 2) {
-    return {
-      predictions: historicalData.map(d => ({
-        ...d,
-        isForecasted: false,
-        confidenceLow: d.revenue,
-        confidenceHigh: d.revenue
-      })),
-      nextPeriodRevenue: 0,
-      confidence: 0,
-      trend: 'stable'
-    }
-  }
-
-  // Prepare data for linear regression
-  const dataPoints = historicalData.map((d, index) => ({
-    x: index,
-    y: d.revenue
-  }))
-
-  // Calculate linear regression (y = mx + b)
-  const n = dataPoints.length
-  const sumX = dataPoints.reduce((sum, p) => sum + p.x, 0)
-  const sumY = dataPoints.reduce((sum, p) => sum + p.y, 0)
-  const sumXY = dataPoints.reduce((sum, p) => sum + p.x * p.y, 0)
-  const sumX2 = dataPoints.reduce((sum, p) => sum + p.x * p.x, 0)
-
-  const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX)
-  const intercept = (sumY - slope * sumX) / n
-
-  // Calculate R-squared for confidence
-  const yMean = sumY / n
-  const ssTotal = dataPoints.reduce((sum, p) => sum + Math.pow(p.y - yMean, 2), 0)
-  const ssResidual = dataPoints.reduce((sum: number, p: any) => {
-    const predicted = slope * p.x + intercept
-    return sum + Math.pow(p.y - predicted, 2)
-  }, 0)
-  const rSquared = ssTotal > 0 ? 1 - (ssResidual / ssTotal) : 0
-  const confidence = Math.max(0, Math.min(100, rSquared * 100))
-
-  // Calculate standard error for confidence intervals
-  const standardError = Math.sqrt(ssResidual / (n - 2))
-
-  // Determine trend
-  let trend: 'up' | 'down' | 'stable' = 'stable'
-  if (slope > yMean * 0.05) trend = 'up' // More than 5% growth
-  else if (slope < -yMean * 0.05) trend = 'down' // More than 5% decline
-
-  // Generate forecast periods (3 periods ahead)
-  const forecastPeriods = range === '7d' ? 3 : range === '30d' ? 4 : 3
-  const predictions: {
-    month: string;
-    revenue: number;
-    isForecasted: boolean;
-    confidenceLow: number;
-    confidenceHigh: number;
-  }[] = []
-
-  // Add historical data with confidence intervals
-  historicalData.forEach((d, index) => {
-    const predicted = slope * index + intercept
-    const margin = 1.96 * standardError // 95% confidence interval
-    predictions.push({
-      ...d,
-      isForecasted: false,
-      confidenceLow: Math.max(0, predicted - margin),
-      confidenceHigh: predicted + margin
     })
-  })
-
-  // Add forecasted periods
-  for (let i = 1; i <= forecastPeriods; i++) {
-    const x = n + i - 1
-    const forecastedRevenue = slope * x + intercept
-    const margin = 1.96 * standardError * Math.sqrt(1 + 1/n + Math.pow(x - sumX/n, 2) / sumX2)
-
-    predictions.push({
-      month: `Forecast ${i}`,
-      revenue: Math.max(0, forecastedRevenue),
-      isForecasted: true,
-      confidenceLow: Math.max(0, forecastedRevenue - margin),
-      confidenceHigh: forecastedRevenue + margin
-    })
-  }
-
-  // Calculate next period revenue (first forecast)
-  const nextPeriodRevenue = Math.max(0, slope * n + intercept)
-
-  return {
-    predictions,
-    nextPeriodRevenue,
-    confidence: Math.round(confidence),
-    trend
+  } catch (e) {
+    console.error('Analytics failed:', e instanceof Error ? e.message : e)
+    return NextResponse.json({ success: false, error: 'Could not load the figures' }, { status: 500 })
   }
 }

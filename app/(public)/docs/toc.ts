@@ -90,7 +90,7 @@ export const CATEGORIES: DocCategory[] = [
     label: 'Home',
     items: [
       { href: '/docs/dashboard', icon: LayoutDashboard, title: 'Dashboard', description: 'Your home base: departures, outstanding balances, replies needed, and quotes awaiting clients.' },
-      { href: '/docs/analytics-reports', icon: BarChart3, title: 'Reports', description: 'One page, three tabs: Analytics (KPIs, revenue forecast, booking pipeline), Finance (yearly financial reports with CSV export) and Copilot.' },
+      { href: '/docs/analytics-reports', icon: BarChart3, title: 'Reports', description: 'One page, three tabs: Analytics (what was booked, what needs attention, requests to bookings), Finance (yearly financial reports with CSV export) and Copilot.' },
     ],
   },
   {

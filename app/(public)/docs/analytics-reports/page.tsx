@@ -25,7 +25,7 @@ export default function AnalyticsReportsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">The Three Tabs</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Analytics</strong> &mdash; KPIs, the revenue forecast and the booking pipeline. It is the tab Reports opens on.</li>
+          <li><strong>Analytics</strong> &mdash; what was booked, what needs attention, and how requests become bookings. It is the tab Reports opens on.</li>
           <li><strong>Finance</strong> &mdash; the yearly financial reports with CSV export (what used to be the separate Financial Reports page)</li>
           <li><strong>Copilot</strong> &mdash; drafts reviewed, sent and edited by the Copilot (see <Link href="/docs/copilot" className="text-primary-600 hover:underline">AI Copilot</Link>)</li>
         </ul>
@@ -38,34 +38,31 @@ export default function AnalyticsReportsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Analytics</h2>
         <p className="text-gray-600 mb-3">
-          Open <strong>Reports</strong> in the sidebar; it opens on the <strong>Analytics</strong> tab. Pick a time range: Last 7, 30, or 90 Days, or Last Year. Key things to know about the numbers:
+          Open <strong>Reports</strong> in the sidebar; it opens on the <strong>Analytics</strong> tab. Pick the period at the top right: the last 7, 30 or 90 days, or the last year. Every figure on the page is for that period.
         </p>
+        <DocScreenshot src="/docs/analytics-reports/analytics-overview.webp" alt="Reports, Analytics tab: the period, four key figures, the Needs attention list, From request to booking, and Booked per week" />
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>One Reporting Currency</strong> &mdash; Revenue is converted using historical exchange rates. An amber provenance banner explains any trips converted at today&rsquo;s rate or excluded because a rate was missing</li>
-          <li><strong>Booked Revenue</strong> &mdash; only confirmed and completed trips count, at what each trip&rsquo;s itinerary shows (its services&rsquo; client total)</li>
-          <li><strong>Which trips</strong> &mdash; trips <em>created</em> in the range are counted, not trips travelling in it. Growth compares with the same length of time just before.</li>
-          <li><strong>Who sees it</strong> &mdash; every role, viewers included</li>
+          <li><strong>Booked</strong> &mdash; confirmed and completed trips, at the price each trip&rsquo;s page shows, with the average per trip. A trip counts in the period it was <em>booked</em>, not when it was started or travels. The period before is shown when something was booked then</li>
+          <li><strong>New requests</strong> &mdash; people who first asked in the period, and how many have booked so far</li>
+          <li><strong>Quotes waiting</strong> &mdash; trips started in the period whose quote is sent and not answered. They are not bookings</li>
+          <li><strong>Answered in 2 hours</strong> &mdash; the share of new leads who got a first reply in Autoura within two hours</li>
         </ul>
-        <DocScreenshot src="/docs/analytics-reports/analytics-overview.webp" alt="Reports, Analytics tab: the time range, the forecast, four key figures (Total Revenue, Total Bookings, New Clients, Conversion Rate), the booking pipeline and highlights" />
       </section>
 
-      {/* KPI + panels */}
+      {/* Sections */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">What&rsquo;s on the Analytics Tab</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>KPI cards</strong> &mdash; Total Revenue (with growth); Total Bookings (confirmed, sent and awaiting the client, cancelled and completed &mdash; drafts are not bookings); <strong>New Clients</strong> (clients added in the range, split into leads and customers); and Conversion Rate (trips confirmed or completed, out of every trip started, drafts included)</li>
-          <li><strong>Revenue Forecast</strong> &mdash; a projection with a confidence percentage and trend, from a regression over every week of the range (a week with no bookings counts as 0)</li>
-          <li><strong>Booking Pipeline</strong> &mdash; your leads (all time) and open follow-ups, then the range&rsquo;s trips by stage: pending, cancelled, confirmed, completed</li>
-          <li><strong>Highlights</strong> &mdash; for the selected range: new leads, quotes pending, average deal size, top destination and open follow-ups</li>
-          <li><strong>Revenue Trend &amp; Forecast</strong> &mdash; revenue week by week (weeks start on Monday, UTC), with the projection</li>
-          <li><strong>Top Destinations</strong> &mdash; with a dropdown filter</li>
-          <li><strong>Booking Status</strong> and <strong>Revenue by Destination</strong></li>
-          <li><strong>Quick Actions</strong> &mdash; shortcuts to common pages</li>
+          <li><strong>Needs attention</strong> &mdash; new leads without an answer, customers who went silent and nobody wrote to again, and quotes waiting. Click <strong>See them</strong> for the names, and a name to open it</li>
+          <li><strong>From request to booking</strong> &mdash; how many requests were answered, got a price, booked and paid the deposit, and why others were lost</li>
+          <li><strong>Booked per week</strong> &mdash; weeks start on Monday (UTC)</li>
+          <li><strong>Reply speed</strong> &mdash; by source; open <strong>Week by week</strong> for the trend</li>
+          <li><strong>When customers go silent</strong> &mdash; what happened when you wrote again, and when nobody did</li>
+          <li><strong>Most requested cities</strong> &mdash; from the days of the trips started in the period, quotes and drafts included</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          If the Analytics tab cannot load, it says so instead of showing zeros; if only some figures fail, a banner names them.
+          The parts about requests need the <Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales board</Link>. Money is shown in one currency, converted at the rate of the day each trip was booked; an amber note says when today&rsquo;s rate was used or a trip had to be left out. If a part cannot load, it says so instead of showing zeros.
         </p>
-        <DocScreenshot src="/docs/analytics-reports/analytics-forecast.webp" alt="Further down the Analytics tab: Revenue Trend & Forecast, Top Destinations, Booking Status and Revenue by Destination" />
       </section>
 
       {/* Financial Reports */}
@@ -82,7 +79,7 @@ export default function AnalyticsReportsPage() {
           <li><strong>Commissions</strong> &mdash; Totals, breakdown by type, and a per-recipient table</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          Every table exports to CSV, and the same FX provenance banner from the Analytics tab appears here so you always know how currencies were converted.
+          Every table exports to CSV, and an amber note appears here too when a rate was missing, so you always know how currencies were converted.
         </p>
         <DocScreenshot src="/docs/analytics-reports/financial-reports-overview.webp" alt="Reports, Finance tab: the year, its five tabs, and Overview with summary cards, quarters and monthly revenue against expenses" />
         <DocScreenshot src="/docs/analytics-reports/financial-reports-cashflow.webp" alt="Reports, Finance tab, Cash Flow showing Inflows, Outflows, Net, Pending Receivables, Pending Payables, Projected Cash, and the monthly table" />
