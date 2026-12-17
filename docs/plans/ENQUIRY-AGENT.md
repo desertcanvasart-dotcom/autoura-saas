@@ -1,6 +1,6 @@
 # Enquiry agent: no request forgotten after the first reply
 
-Status: **stage A built 2026-12-17 (migration 538)**, with the recommended choices in section 5 (owner, 2026-12-17). **Stage B built 2026-12-17 (migration 539)**. Stage C not started.
+Status: **stage A built 2026-12-17 (migration 538)**, with the recommended choices in section 5 (owner, 2026-12-17). **Stage B built 2026-12-17 (migration 539)**. **Stage C built 2026-12-17** (no migration).
 
 ## 1. What exists, and what is missing
 
@@ -57,6 +57,13 @@ Three days later, WhatsApp refuses a free message. Only the approved follow-up t
 - When nobody said which passport the customer has, it is priced both ways and refused only if the price differs.
 - A website request that names a saved day tour, one day and the adults opens a "Quote" task within 7 days. In other conversations the agent may quote while it answers or follows up.
 - Sending is the existing `quote.send` proposal.
+
+### As built (stage C)
+
+- Reports > Analytics, **When customers go silent** (`lib/sales/follow-ups.ts`). Counted from the messages, whoever wrote them, so it also shows the time before the agent.
+- A request counts once: the first time the customer did not answer for 3 days. Then: did we write again, did they answer within 14 days, did they book.
+- "Quoted" was left out: a price often comes before the silence, so it says nothing about the follow-up.
+- It compares, it does not prove: people write again to the likeliest customers. The report says so.
 
 ## 3. Stages
 

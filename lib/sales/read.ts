@@ -22,6 +22,28 @@ export function readCases(db: Db, tenantId: string, scope: Scope, today: string,
       .range(a, b) as never) as Promise<Page<CaseFacts>>
 }
 
+const RANGE_DAYS: Record<string, number> = { '7d': 7, '30d': 30, '90d': 90, '1y': 365 }
+const FILLED_DAYS = 60
+
+/** Every case, for a report over ?range=7d|30d|90d|1y (30 days otherwise), and the day the report can start. */
+export async function casesSince(db: Db, tenantId: string, clock: { now: Date; today: string }, range: string | null):
+Promise<{ error: null; cases: CaseFacts[]; from: Date; since: string | null } | { error: string }> {
+  const wanted = new Date(clock.now.getTime() - (RANGE_DAYS[range ?? ''] ?? 30) * 864e5)
+  const [first, ...lists] = await Promise.all([
+    db.from('sales_cases').select('created_at').eq('tenant_id', tenantId).order('created_at').limit(1).maybeSingle(),
+    readCases(db, tenantId, 'open', clock.today),
+    readCases(db, tenantId, 'completed', clock.today),
+    readCases(db, tenantId, 'closed', clock.today),
+  ])
+  const error = first.error ?? lists.find(l => l.error)?.error
+  if (error) return { error: error.message }
+  // The board began with 60 days of requests. Of older ones it only has those
+  // with a live quote or booking, which would make the past look too good.
+  const complete = first.data ? new Date(new Date(first.data.created_at).getTime() - FILLED_DAYS * 864e5) : wanted
+  const from = complete > wanted ? complete : wanted
+  return { error: null, cases: lists.flatMap(l => l.data), from, since: complete > wanted ? from.toISOString() : null }
+}
+
 /** What keeps a request alive besides its own facts (lib/sales/quiet.ts). Throws when it cannot be read: a guess would offer live requests for closing. */
 export async function recentSteps(db: Db, tenantId: string, now: Date): Promise<RecentSteps> {
   const since = quietCutoff(now).toISOString()
