@@ -1924,6 +1924,79 @@ export interface Database {
           },
         ]
       }
+      booking_extra_suggestions: {
+        Row: {
+          id: string
+          tenant_id: string
+          booking_id: string
+          channel: string
+          conversation_id: string
+          source_message_id: string
+          title: string
+          words: string
+          agreed: boolean
+          extra_id: string | null
+          status: string
+          resolved_by: string | null
+          resolved_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          booking_id: string
+          channel: string
+          conversation_id: string
+          source_message_id: string
+          title: string
+          words: string
+          agreed?: boolean
+          extra_id?: string | null
+          status?: string
+          resolved_by?: string | null
+          resolved_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          booking_id?: string
+          channel?: string
+          conversation_id?: string
+          source_message_id?: string
+          title?: string
+          words?: string
+          agreed?: boolean
+          extra_id?: string | null
+          status?: string
+          resolved_by?: string | null
+          resolved_at?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_extra_suggestions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_extra_suggestions_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_extra_suggestions_extra_id_fkey"
+            columns: ["extra_id"]
+            isOneToOne: false
+            referencedRelation: "booking_extras"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_extras: {
         Row: {
           id: string
@@ -1944,6 +2017,7 @@ export interface Database {
           replaces_service_id: string | null
           status: string
           requested_via: string
+          from_chat: Json | null
           created_at: string
           created_by: string | null
           priced_at: string | null
@@ -1973,6 +2047,7 @@ export interface Database {
           replaces_service_id?: string | null
           status?: string
           requested_via?: string
+          from_chat?: Json | null
           created_at?: string
           created_by?: string | null
           priced_at?: string | null
@@ -2002,6 +2077,7 @@ export interface Database {
           replaces_service_id?: string | null
           status?: string
           requested_via?: string
+          from_chat?: Json | null
           created_at?: string
           created_by?: string | null
           priced_at?: string | null

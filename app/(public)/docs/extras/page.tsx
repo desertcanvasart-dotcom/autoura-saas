@@ -94,6 +94,30 @@ export default function ExtrasPage() {
         </Tip>
       </section>
 
+      {/* From a chat */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">From a Chat or an Email</h2>
+        <p className="text-gray-600 mb-3">
+          When a customer with a trip ahead writes to you, their booking shows above the conversation in the Inbox.
+          Click <strong>Extras</strong> there to add one without leaving the chat, or <strong>Add as extra</strong> under
+          their WhatsApp message. The customer&apos;s words are kept with the extra, for your team only.
+        </p>
+        <p className="text-gray-600 mb-3">
+          Autoura also reads new messages from these customers. When one asks for something, or says yes to your offer,
+          and it is not on the booking, it waits under <strong>In the customer&apos;s messages, not on the booking
+          yet</strong>, in the chat, on the booking and on your Dashboard. Choose <strong>Add</strong>,
+          <strong> Mark accepted</strong> for an offer already there, or <strong>Not an extra</strong>.
+        </p>
+        <p className="text-gray-600">
+          <strong>Write the offer</strong> puts the extra and its price in the message box for you to read and send.
+          Nothing is sent, added or charged by itself, and <strong>Confirm</strong> is still what changes the total.
+        </p>
+        <Tip>
+          This needs the conversation linked to the client on the booking, or the same phone number or email address on
+          both. With several trips ahead, check the booking shown: a new message is matched to the nearest one.
+        </Tip>
+      </section>
+
       {/* Invoices */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">On Invoices and the Trip Page</h2>

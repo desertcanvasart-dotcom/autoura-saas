@@ -10,11 +10,14 @@
 // what they owe, and the panel says so after it does.
 
 import { useCallback, useEffect, useState } from 'react'
-import { Loader2, Plus, Check, X, Sparkles, ArrowUpRight, Trash2, AlertTriangle, List, Pencil } from 'lucide-react'
+import { Loader2, Plus, Check, X, Sparkles, ArrowUpRight, Trash2, AlertTriangle, List, Pencil, MessageSquare } from 'lucide-react'
 import { currencySymbol } from '@/lib/currency-totals'
 import { extraQuantityFor } from '@/lib/extras-catalog'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { useRole } from '@/hooks/useRole'
+import type { ChatRef } from '@/lib/extras-chat/chat-ref'
+import type { ExtraSuggestion } from '@/lib/extras-chat/suggestions'
+import { closestTo, offerMessage } from '@/lib/extras-chat/offer'
 
 type Extra = {
   id: string
@@ -27,6 +30,7 @@ type Extra = {
   supplier_cost: number | null
   status: 'requested' | 'offered' | 'accepted' | 'confirmed' | 'declined' | 'withdrawn'
   requested_via: string
+  from_chat: ChatRef | null
   invoiced_at: string | null
   line_amount: number | null
 }
@@ -35,6 +39,7 @@ type Payload = {
   currency: string
   booking: { total_amount: number | null; base_total_cost: number | null; extras_total: number | null }
   extras: Extra[]
+  suggestions?: ExtraSuggestion[]
   confirmed_total: number | null
   excluded: Array<{ id: string; title: string; currency: string; amount: number }>
   problem: string | null
@@ -61,10 +66,24 @@ const STATUS_LABEL: Record<Extra['status'], string> = {
 const money = (amount: number | null | undefined, currency: string) =>
   amount == null ? '—' : `${currencySymbol(currency)}${amount.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
 
-export default function BookingExtrasPanel({ bookingId, onTotalsChanged }: { bookingId: string; onTotalsChanged?: () => void }) {
+/** What an extra being added starts from: a customer's message. */
+type Start = { title: string; agreed: boolean; ref: ChatRef; suggestionId?: string }
+
+export default function BookingExtrasPanel({ bookingId, onTotalsChanged, chat, onOffer, onChanged, bare = false }: {
+  bookingId: string
+  onTotalsChanged?: () => void
+  /** Opened from a conversation, with the message it was opened on (if any). */
+  chat?: ChatRef
+  /** Puts a drafted offer in the conversation's message box. */
+  onOffer?: (text: string) => void
+  onChanged?: () => void
+  /** Inside another box: no frame of its own. */
+  bare?: boolean
+}) {
+  const [start, setStart] = useState<Start | null>(chat?.words ? { title: '', agreed: false, ref: chat } : null)
   const [data, setData] = useState<Payload | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(Boolean(chat?.words))
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const dialog = useConfirmDialog()
@@ -75,8 +94,9 @@ export default function BookingExtrasPanel({ bookingId, onTotalsChanged }: { boo
   const canAct = !isViewer
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/bookings/${bookingId}/extras`)
-    if (res.ok) setData(await res.json())
+    const res = await fetch(`/api/bookings/${bookingId}/extras`).catch(() => null)
+    if (res?.ok) setData(await res.json())
+    else setError('The extras could not be loaded. Try again.')
   }, [bookingId])
   useEffect(() => { void load() }, [load])
 
@@ -119,14 +139,31 @@ export default function BookingExtrasPanel({ bookingId, onTotalsChanged }: { boo
     } finally { setBusy(null) }
   }
 
-  if (!data) return null
+  // A suggestion from the customer's messages: theirs to accept or not an extra.
+  const settle = async (s: ExtraSuggestion, action: 'accept' | 'dismiss') => {
+    setBusy(s.id); setError(null)
+    try {
+      const res = await fetch(`/api/bookings/${bookingId}/extras/suggestions/${s.id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }),
+      }).catch(() => null)
+      if (!res?.ok) setError((await res?.json().catch(() => null))?.error || 'That did not work.')
+      await load()
+      onChanged?.()
+    } finally { setBusy(null) }
+  }
+
+  if (!data) return error ? <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p> : null
 
   const live = data.extras.filter(e => e.status !== 'declined' && e.status !== 'withdrawn')
   const closed = data.extras.filter(e => e.status === 'declined' || e.status === 'withdrawn')
   const currency = data.currency
+  const suggestions = data.suggestions ?? []
+  const draftOffer = (e: Extra) => {
+    if (e.unit_price != null) onOffer?.(offerMessage({ title: e.title, quantity: e.quantity, unitPrice: Number(e.unit_price), currency: e.currency || currency }))
+  }
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-6">
+    <div id="extras" className={bare ? '' : 'bg-white rounded-xl border border-gray-200 p-6 scroll-mt-20'}>
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-primary-500" />
@@ -136,7 +173,7 @@ export default function BookingExtrasPanel({ bookingId, onTotalsChanged }: { boo
           ) : null}
         </h3>
 {canAct && (
-        <button type="button" onClick={() => { setAdding(v => !v); setError(null) }}
+        <button type="button" onClick={() => { setAdding(v => !v); setStart(chat ? { title: '', agreed: false, ref: chat } : null); setError(null) }}
           className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-primary-500 border border-primary-500 rounded-lg hover:bg-[#e8ede3]">
           <Plus className="w-3.5 h-3.5" /> Add
         </button>
@@ -157,9 +194,46 @@ export default function BookingExtrasPanel({ bookingId, onTotalsChanged }: { boo
         </p>
       )}
 
-      {adding && (
-        <AddExtra bookingId={bookingId} currency={currency}
-          onDone={async () => { setAdding(false); await load() }} onError={setError} />
+      {suggestions.length > 0 && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 mb-3 space-y-2" data-testid="extra-suggestions">
+          <p className="text-xs font-medium text-amber-900 flex items-center gap-1.5">
+            <MessageSquare className="w-3.5 h-3.5" /> In the customer&rsquo;s messages, not on the booking yet
+          </p>
+          {suggestions.map(s => (
+            <div key={s.id} className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1 basis-48">
+                <p className="text-sm text-gray-900">
+                  <span className="font-medium">{s.title}</span>{' '}
+                  <span className="text-xs text-amber-900">{s.agreed ? 'They said yes' : 'They asked for it'}</span>
+                </p>
+                <p className="text-xs text-gray-600 break-words">&ldquo;{s.words}&rdquo;</p>
+              </div>
+              {canAct && (
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  {busy === s.id && <Loader2 className="w-4 h-4 animate-spin text-gray-400" />}
+                  <button type="button" disabled={busy === s.id}
+                    onClick={() => {
+                      if (s.extra_id) { void settle(s, 'accept'); return }
+                      setError(null); setAdding(true)
+                      setStart({ title: s.title, agreed: s.agreed, suggestionId: s.id, ref: { channel: s.channel, conversation_id: s.conversation_id, words: s.words } })
+                    }}
+                    className="px-2.5 py-1 text-xs font-medium text-white bg-primary-500 rounded-lg hover:bg-primary-700 disabled:opacity-40">
+                    {s.extra_id ? 'Mark accepted' : 'Add'}
+                  </button>
+                  <button type="button" disabled={busy === s.id} onClick={() => settle(s, 'dismiss')}
+                    className="px-2.5 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-40">
+                    Not an extra
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {adding && canAct && (
+        <AddExtra key={start?.suggestionId ?? start?.ref.words ?? 'new'} bookingId={bookingId} currency={currency} start={start}
+          onDone={async () => { setAdding(false); setStart(null); await load(); onChanged?.() }} onError={setError} />
       )}
 
       {live.length === 0 && !adding && (
@@ -170,7 +244,7 @@ export default function BookingExtrasPanel({ bookingId, onTotalsChanged }: { boo
 
       <div className="divide-y">
         {[...live, ...closed].map(e => (
-          <div key={e.id} className="py-2.5 flex items-start justify-between gap-3">
+          <div key={e.id} className="py-2.5 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
             <div className="min-w-0">
               <p className="text-sm text-gray-900 flex items-center gap-1.5 flex-wrap">
                 {e.kind === 'upgrade' && <ArrowUpRight className="w-3.5 h-3.5 text-primary-500 flex-shrink-0" />}
@@ -180,19 +254,35 @@ export default function BookingExtrasPanel({ bookingId, onTotalsChanged }: { boo
                 {e.requested_via === 'portal' && (
                   <span className="text-xs px-1.5 py-0.5 rounded bg-primary-100 text-primary-800">from the portal</span>
                 )}
+                {e.from_chat && (
+                  <span className="text-xs px-1.5 py-0.5 rounded bg-primary-100 text-primary-800">{e.from_chat.channel === 'whatsapp' ? 'from WhatsApp' : 'from an email'}</span>
+                )}
               </p>
               {e.description && <p className="text-xs text-gray-600 mt-0.5">{e.description}</p>}
+              {e.from_chat?.words && <p className="text-xs text-gray-600 mt-0.5 break-words">&ldquo;{e.from_chat.words}&rdquo;</p>}
               <p className="text-xs text-gray-500 mt-0.5">
                 {e.line_amount == null ? 'No price yet' : `${money(e.line_amount, e.currency || currency)}${e.kind === 'upgrade' ? ' (difference)' : ''}`}
                 {e.invoiced_at && ' · invoiced'}
               </p>
             </div>
 
-            {canAct && <div className="flex items-center gap-1 flex-shrink-0">
+            {canAct && <div className="flex flex-wrap items-center gap-1">
               {busy === e.id && <Loader2 className="w-4 h-4 animate-spin text-gray-400" />}
               {e.status === 'requested' && (
                 <PriceButton disabled={busy === e.id} currency={currency}
                   onPrice={(price, cur) => act(e, 'price', { unit_price: price, currency: cur })} />
+              )}
+              {onOffer && e.status === 'offered' && (
+                <button type="button" onClick={() => draftOffer(e)} title="Puts the offer in the message box. You read it and send it."
+                  className="px-2.5 py-1 text-xs font-medium text-primary-500 border border-primary-500 rounded-lg hover:bg-[#e8ede3]">
+                  Write the offer
+                </button>
+              )}
+              {e.status === 'offered' && (
+                <button type="button" onClick={() => act(e, 'accept')} disabled={busy === e.id}
+                  className="px-2.5 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-40">
+                  They said yes
+                </button>
               )}
               {canConfirm && (e.status === 'offered' || e.status === 'accepted') && (
                 <button type="button" onClick={() => act(e, 'confirm')} disabled={busy === e.id}
@@ -276,8 +366,16 @@ type CatalogItem = {
 }
 type CatalogGroup = { source: string; label: string; items: CatalogItem[] }
 
-function AddExtra(props: { bookingId: string; currency: string; onDone: () => void; onError: (msg: string | null) => void }) {
+type AddProps = { bookingId: string; currency: string; start: Start | null; onDone: () => void; onError: (msg: string | null) => void }
+
+/** What is sent along when the extra comes from a conversation. */
+const startFields = (start: Start | null, agreed: boolean) =>
+  start ? { from_chat: start.ref, suggestion_id: start.suggestionId, customer_agreed: agreed } : {}
+
+function AddExtra(props: AddProps) {
   const [mode, setMode] = useState<'catalog' | 'manual'>('catalog')
+  const [agreed, setAgreed] = useState(props.start?.agreed ?? false)
+  const start = props.start
   const tab = (active: boolean) =>
     `inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border ${active ? 'bg-primary-500 text-white border-primary-500' : 'bg-white text-gray-700 border-gray-300'}`
   return (
@@ -286,14 +384,21 @@ function AddExtra(props: { bookingId: string; currency: string; onDone: () => vo
         <button type="button" onClick={() => setMode('catalog')} className={tab(mode === 'catalog')}><List className="w-3.5 h-3.5" /> From the catalogue</button>
         <button type="button" onClick={() => setMode('manual')} className={tab(mode === 'manual')}><Pencil className="w-3.5 h-3.5" /> Type it in</button>
       </div>
-      {mode === 'catalog' ? <CatalogPicker {...props} onTypeInstead={() => setMode('manual')} /> : <AddExtraForm {...props} />}
+      {start?.ref.words && <p className="text-xs text-gray-600 mb-2 break-words">Their message: &ldquo;{start.ref.words}&rdquo;</p>}
+      {start && (
+        <label className="flex items-center gap-2 text-xs text-gray-700 mb-3">
+          <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} className="rounded border-gray-300" />
+          The customer has already agreed to the price
+        </label>
+      )}
+      {mode === 'catalog'
+        ? <CatalogPicker {...props} agreed={agreed} onTypeInstead={() => setMode('manual')} />
+        : <AddExtraForm {...props} agreed={agreed} />}
     </div>
   )
 }
 
-function CatalogPicker({ bookingId, currency, onDone, onError, onTypeInstead }: {
-  bookingId: string; currency: string; onDone: () => void; onError: (msg: string | null) => void; onTypeInstead: () => void
-}) {
+function CatalogPicker({ bookingId, currency, start, agreed, onDone, onError, onTypeInstead }: AddProps & { agreed: boolean; onTypeInstead: () => void }) {
   const [groups, setGroups] = useState<CatalogGroup[] | null>(null)
   const [numTravelers, setNumTravelers] = useState(1)
   const [busy, setBusy] = useState<string | null>(null)
@@ -331,7 +436,7 @@ function CatalogPicker({ bookingId, currency, onDone, onError, onTypeInstead }: 
         body: JSON.stringify({
           kind, title: item.title, description: item.subtitle, quantity, unit_price: unitPrice, currency,
           supplier_cost: item.supplier_cost, supplier_currency: item.supplier_currency, supplier_id: item.supplier_id,
-          source_kind: item.source_kind, source_id: item.source_id,
+          source_kind: item.source_kind, source_id: item.source_id, ...startFields(start, agreed),
         }),
       })
       if (!res.ok) { onError((await res.json().catch(() => ({})))?.error || 'Could not add it.'); return }
@@ -348,9 +453,12 @@ function CatalogPicker({ bookingId, currency, onDone, onError, onTypeInstead }: 
       </p>
     )
   }
+  // The rows nearest to what they asked for come first, as a shortcut.
+  const close = start ? closestTo(groups.flatMap(g => g.items), `${start.title} ${start.ref.words ?? ''}`) : []
+  const shown = close.length ? [{ source: 'closest', label: 'Closest to their message', items: close }, ...groups] : groups
   return (
     <div className="space-y-3">
-      {groups.map(g => (
+      {shown.map(g => (
         <div key={g.source}>
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">{g.label}</p>
           <div className="divide-y bg-white rounded-lg border">
@@ -388,9 +496,9 @@ function CatalogPicker({ bookingId, currency, onDone, onError, onTypeInstead }: 
   )
 }
 
-function AddExtraForm({ bookingId, currency, onDone, onError }: { bookingId: string; currency: string; onDone: () => void; onError: (msg: string | null) => void }) {
+function AddExtraForm({ bookingId, currency, start, agreed, onDone, onError }: AddProps & { agreed: boolean }) {
   const [kind, setKind] = useState<'addon' | 'upgrade'>('addon')
-  const [title, setTitle] = useState('')
+  const [title, setTitle] = useState(start?.title ?? '')
   const [quantity, setQuantity] = useState('1')
   const [price, setPrice] = useState('')
   const [supplierCost, setSupplierCost] = useState('')
@@ -407,6 +515,7 @@ function AddExtraForm({ bookingId, currency, onDone, onError }: { bookingId: str
         body: JSON.stringify({
           kind, title, quantity, unit_price: price === '' ? null : price, currency,
           supplier_cost: supplierCost === '' ? null : supplierCost, supplier_currency: currency,
+          ...startFields(start, agreed),
         }),
       })
       if (!res.ok) { onError((await res.json().catch(() => ({})))?.error || 'Could not add it.'); return }

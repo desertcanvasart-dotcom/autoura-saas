@@ -13,6 +13,8 @@ import { requireAuth } from '@/lib/supabase-server'
 import { extrasAdmin } from '@/lib/booking-extras-db'
 import { extrasTotal, isPriced, lineAmount, type BookingExtraLine } from '@/lib/booking-extras'
 import { roleDenied } from '@/lib/api-role-gate'
+import { closeSuggestion, openSuggestions, reopenSuggestion } from '@/lib/extras-chat/suggestions'
+import { chatRef } from '@/lib/extras-chat/chat-ref'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,7 +23,7 @@ type Ctx = { params: Promise<{ id: string }> }
 export const EXTRA_SELECT =
   'id, booking_id, passenger_id, kind, title, description, quantity, unit_price, currency, ' +
   'supplier_cost, supplier_currency, supplier_id, source_kind, source_id, replaces_service_id, ' +
-  'status, requested_via, created_at, priced_at, confirmed_at, resolved_at, invoiced_at, invoice_id'
+  'status, requested_via, from_chat, created_at, priced_at, confirmed_at, resolved_at, invoiced_at, invoice_id'
 
 async function loadBooking(bookingId: string, tenantId: string) {
   // base_total_cost / extras_total are named on purpose: a deployment running
@@ -45,12 +47,15 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
   const booking = await loadBooking(id, tenantId)
   if (!booking) return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
 
-  const { data, error } = await extrasAdmin()
-    .from('booking_extras')
-    .select(EXTRA_SELECT)
-    .eq('booking_id', id)
-    .eq('tenant_id', tenantId)
-    .order('created_at', { ascending: true })
+  const [{ data, error }, suggestions] = await Promise.all([
+    extrasAdmin()
+      .from('booking_extras')
+      .select(EXTRA_SELECT)
+      .eq('booking_id', id)
+      .eq('tenant_id', tenantId)
+      .order('created_at', { ascending: true }),
+    openSuggestions(extrasAdmin(), tenantId, [id]),
+  ])
 
   if (error) return NextResponse.json({ error: 'Could not load extras' }, { status: 500 })
 
@@ -65,6 +70,8 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
       extras_total: booking.extras_total ?? 0,
     },
     extras: extras.map(e => ({ ...e, line_amount: lineAmount(e) })),
+    // Noticed in the customer's messages, not on the booking (lib/extras-chat).
+    suggestions,
     // What the CONFIRMED ones come to, recomputed rather than read back, so the
     // panel shows the same number the next recompute would write.
     confirmed_total: totals.ok ? totals.total : null,
@@ -128,6 +135,9 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     passengerId = body.passenger_id
   }
 
+  // Agreed or asked for in a conversation: which one, and their words.
+  const fromChat = chatRef(body?.from_chat)
+
   const row = {
     tenant_id: tenantId,
     booking_id: id,
@@ -149,15 +159,31 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     source_id: typeof body?.source_id === 'string' && body.source_id ? body.source_id : null,
     replaces_service_id:
       typeof body?.replaces_service_id === 'string' && body.replaces_service_id ? body.replaces_service_id : null,
-    // Priced on arrival means it is already an offer the customer can answer.
-    status: hasPrice ? 'offered' : 'requested',
-    requested_via: 'operator',
+    // Priced on arrival means it is already an offer the customer can answer;
+    // one they have already said yes to is accepted. Never sold: that is Confirm.
+    status: !hasPrice ? 'requested' : body?.customer_agreed === true ? 'accepted' : 'offered',
+    requested_via: fromChat ? 'chat' : 'operator',
+    from_chat: fromChat,
     created_by: auth.user.id,
     priced_at: hasPrice ? new Date().toISOString() : null,
   }
 
+  // Adding a noticed one takes it off the list first, so two people pressing
+  // Add do not put it on the booking twice.
+  const suggestionId = typeof body?.suggestion_id === 'string' && body.suggestion_id ? body.suggestion_id : null
+  if (suggestionId) {
+    try {
+      const mine = await closeSuggestion(admin, { id: suggestionId, tenantId, bookingId: id, userId: auth.user.id, as: 'added' })
+      if (!mine) return NextResponse.json({ error: 'Someone has already dealt with this one.' }, { status: 409 })
+    } catch (err) {
+      console.error('booking extras: suggestion not taken', err instanceof Error ? err.message : err)
+      return NextResponse.json({ error: 'Could not add the extra' }, { status: 500 })
+    }
+  }
+
   const { data, error } = await admin.from('booking_extras').insert(row).select(EXTRA_SELECT).single()
   if (error) {
+    if (suggestionId) await reopenSuggestion(admin, suggestionId, tenantId)
     console.error('booking extras: could not add', error)
     return NextResponse.json({ error: 'Could not add the extra' }, { status: 500 })
   }

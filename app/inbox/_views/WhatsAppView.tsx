@@ -26,6 +26,7 @@ import { useBlockedNumbers } from '@/components/whatsapp/useBlockedNumbers'
 import { findBlocked } from '@/lib/whatsapp-blocked'
 import MessageBox from '@/components/whatsapp/MessageBox'
 import PolishBar from '@/components/whatsapp/PolishBar'
+import ChatBookingBar from '@/components/booking/ChatBookingBar'
 import FollowUpNotice from '@/components/whatsapp/FollowUpNotice'
 import { useStickToBottom } from '@/components/whatsapp/useStickToBottom'
 import { MESSAGE_PAGE, mayHaveOlder, mergeNewest, prependOlder } from '@/lib/whatsapp/message-pages'
@@ -543,7 +544,7 @@ export default function WhatsAppInboxPage() {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null)
   // Blocked numbers (migration 465): managers block a sender from the header.
-  const { canAccess } = useRole()
+  const { canAccess, isViewer } = useRole()
   const canBlock = canAccess(['admin', 'manager'])
   const blockedNumbers = useBlockedNumbers()
   const blockDialog = useConfirmDialog()
@@ -551,6 +552,10 @@ export default function WhatsAppInboxPage() {
   const [acceptedDraftId, setAcceptedDraftId] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [newMessage, setNewMessage] = useState('')
+  // The customer's trips ahead (ChatBookingBar), and the message being added as an extra.
+  const [tripCount, setTripCount] = useState(0)
+  const [extraFrom, setExtraFrom] = useState<string | null>(null)
+  const endExtra = useCallback(() => setExtraFrom(null), [])
   const [searchQuery, setSearchQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [messagesLoading, setMessagesLoading] = useState(false)
@@ -1049,6 +1054,8 @@ export default function WhatsAppInboxPage() {
     if (conv.unread_count > 0) markAsRead(conv.id)
     setAttachedFile(null)
     setNewMessage('')
+    setTripCount(0)
+    setExtraFrom(null)
     setTranslatedMessage('')
     setAcceptedDraftId(null)
     setIncomingTranslations({})
@@ -1268,6 +1275,18 @@ export default function WhatsAppInboxPage() {
               )}
             </div>
 
+            {/* The customer's trip, to add an extra they agreed to here. */}
+            <ChatBookingBar
+              key={`trip-${selectedConversation.id}`}
+              lookup={{ whatsapp: selectedConversation.id }}
+              chat={{ channel: 'whatsapp', conversation_id: selectedConversation.id }}
+              refreshKey={messages[messages.length - 1]?.id ?? ''}
+              ask={extraFrom}
+              onAskDone={endExtra}
+              onBookings={setTripCount}
+              onOffer={text => setNewMessage(prev => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text))}
+            />
+
             {/* Messages */}
             <div className="relative flex-1 min-h-0 flex flex-col">
             <div ref={chatScroll.containerRef} className="flex-1 overflow-y-auto p-4 bg-[#e5ddd5]" style={{ backgroundImage: 'url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAACXBIWXMAAAsTAAALEwEAmpwYAAABKUlEQVR4nO2YQQ6CMBBF/924cKNXcOFGt3oKvYgLXegFPIArY7yJC1mY6E4MxKhgS0vRQL9k0oQ0M/nJn06BKIqiKIqiqH/BAIANAD+ICsADwArACYAJgH0AVwBaECUAngG4A7AEcATgGIBd+N4WwCWASwBXAB4h2gPwAMAnhN0BuAFwBeAGwCWEXQC4AXAB4QjAJYArAE8QzgGcQzgDcALh8gfuIdwDOIFwdgT3Ee4hHB3BHYRtCPsj2IawPYKvIdz8wE2E6yO4DWHV/0J9hJsjuIqwagT3EJaNYNUIHiPsNII7CMtEcP0/uQ9hZwRXIywTwXWEZSK4irD0H7mOsNQfuYGw1B+5hbDEH7mNsMgfuYuw8B+5j7DAH3mAsNMfuYuwwB95hLCg79EH3ANr+B8AAAAASUVORK5CYII=")' }}>
@@ -1314,6 +1333,12 @@ export default function WhatsAppInboxPage() {
                             // A voice note: its transcript shows above; this is the translation of it.
                             : <p className="text-sm text-gray-900 mt-1 whitespace-pre-wrap"><span className="text-xs text-gray-400">Translation: </span>{incomingTranslations[msg.id]}</p>)}
                           <div className="flex items-center justify-end gap-1 mt-1">
+                            {isInbound && tripCount > 0 && !isViewer && messageWords(msg) && (
+                              <button type="button" onClick={() => setExtraFrom(messageWords(msg))} title="Add this to the customer's booking"
+                                className="mr-auto pr-3 inline-flex items-center gap-1 text-xs text-primary-600 hover:underline">
+                                <Plus className="w-3 h-3" />Add as extra
+                              </button>
+                            )}
                             {!isInbound && msg.sent_by_name && <span className="text-xs text-gray-600 truncate max-w-[12rem]">{msg.sent_by_name} ·</span>}
                             <span className="text-xs text-gray-500">{new Date(msg.sent_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
                             {msg.direction === 'outbound' && getStatusIcon(msg.status)}

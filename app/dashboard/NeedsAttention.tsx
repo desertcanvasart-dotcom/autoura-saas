@@ -37,6 +37,7 @@ const ICONS: Record<AttentionType, IconType> = {
   no_guide: UserRound,
   change_request: MessageSquare,
   extra_request: PackagePlus,
+  chat_extra: PackagePlus,
   awaiting_reply: MailWarning,
   review_request: Star,
 }
@@ -78,6 +79,8 @@ export function describe(item: AttentionItem): string {
         : 'Change request waiting'
     case 'extra_request':
       return d.title ? `Extra requested: ${d.title}` : 'An extra was requested and is waiting on the office'
+    case 'chat_extra':
+      return d.agreed ? `Said yes in a message, not on the booking: ${d.title}` : `Asked for in a message: ${d.title}`
     case 'awaiting_reply':
       return `Waiting ${waitedFor(d.hours)} for our reply`
     case 'review_request':

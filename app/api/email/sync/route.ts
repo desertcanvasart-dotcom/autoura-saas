@@ -19,6 +19,7 @@ import { messageBodies, messageAttachments } from '@/lib/email/message-body'
 import { applyGmailChanges } from '@/lib/email/mail-state'
 import { generateDraftReplies } from '@/lib/copilot-suggest'
 import { answerGroupToursByEmail } from '@/lib/group-tours/auto-reply'
+import { noticeExtrasByEmail } from '@/lib/extras-chat/notice'
 import { fillEmailSenders } from '@/lib/inbox/who-replied'
 import { collectCandidates, storedIds, downloadMessages } from '@/lib/email/gmail-candidates'
 import { tenantClientEmails } from '@/lib/email/tenant-client-emails'
@@ -577,6 +578,13 @@ export async function POST(request: NextRequest) {
     if (conversationsWithNewInbound.size > 0) {
       after(async () => {
         for (const cid of Array.from(conversationsWithNewInbound).slice(0, 10)) await answerGroupTours(cid)
+      })
+      // An extra asked for or agreed by a customer with a trip ahead
+      // (lib/extras-chat): a suggestion on the booking, nothing sent.
+      after(async () => {
+        for (const cid of Array.from(conversationsWithNewInbound).slice(0, 10)) {
+          await noticeExtrasByEmail(adminDb() as never, { tenantId: tenant_id!, conversationId: cid })
+        }
       })
     }
 

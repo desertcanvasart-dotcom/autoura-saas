@@ -25,6 +25,7 @@ import {
   type AttentionChangeRequest,
   buildAwaitingReplyItems,
   buildReviewItems,
+  buildChatExtraItems,
   type EndedBooking,
   type AwaitingConversation,
   AttentionExtraRequest,
@@ -32,6 +33,20 @@ import {
   type AttentionDismissal,
   type AttentionItem,
 } from '@/lib/dashboard/attention'
+import { openSuggestions } from '@/lib/extras-chat/suggestions'
+
+/** Extras in a customer's messages that nobody has added (migration 534). */
+async function chatExtras(
+  supabase: NonNullable<Awaited<ReturnType<typeof requireAuth>>['supabase']>, tenantId: string, today: string
+): Promise<AttentionItem[]> {
+  const open = await openSuggestions(extrasAdmin(), tenantId)
+  if (!open.length) return []
+  const { data } = await supabase.from('bookings').select(`${BOOKING_COLS}, clients(id, full_name)`)
+    .in('id', [...new Set(open.map(s => s.booking_id))]).neq('status', 'cancelled').gte('end_date', today)
+  const rows = (data ?? []) as unknown as Array<AttentionBooking & { clients: { id: string; full_name: string | null } | null }>
+  const names = new Map(rows.flatMap(b => (b.clients?.full_name ? [[b.clients.id, b.clients.full_name] as const] : [])))
+  return buildChatExtraItems(open, rows, names)
+}
 
 const BOOKING_COLS =
   'id, booking_number, trip_name, client_id, start_date, status, itinerary_id, balance_due, payment_deadline'
@@ -119,6 +134,7 @@ export async function GET() {
     const day = (offset: number) => dayFrom(today, offset)
     const dismissalsPromise = dismissalsFor(supabase)
     const reviewsPromise = reviewsToAsk(supabase, authResult.tenant_id, today)
+    const chatExtrasPromise = chatExtras(supabase, authResult.tenant_id, today)
     const enquiriesPromise = unansweredEnquiries(supabase, authResult.tenant_id, today)
 
     const [departing, balanceDue] = await Promise.all([
@@ -162,7 +178,7 @@ export async function GET() {
     )
 
     if (bookingIds.length === 0) {
-      return respond([...awaitingItems, ...(await reviewsPromise)], 0, await dismissalsPromise, await enquiriesPromise)
+      return respond([...(await chatExtrasPromise), ...awaitingItems, ...(await reviewsPromise)], 0, await dismissalsPromise, await enquiriesPromise)
     }
 
     // Portal extras waiting on the office (migration 321). The ids came from
@@ -221,7 +237,7 @@ export async function GET() {
       today,
     })
 
-    return respond([...awaitingItems, ...result.items, ...(await reviewsPromise)], result.scannedBookings, await dismissalsPromise, await enquiriesPromise)
+    return respond([...(await chatExtrasPromise), ...awaitingItems, ...result.items, ...(await reviewsPromise)], result.scannedBookings, await dismissalsPromise, await enquiriesPromise)
   } catch (error) {
     console.error('Error building attention list:', error)
     return NextResponse.json({ success: false, error: 'Failed to build the attention list' }, { status: 500 })
