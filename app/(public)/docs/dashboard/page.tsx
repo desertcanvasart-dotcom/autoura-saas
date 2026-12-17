@@ -47,6 +47,7 @@ export default function DashboardPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li>a balance unpaid with its deadline reached or within 14 days;</li>
           <li>travellers with passport details or date of birth missing;</li>
+          <li>an arrival or departure flight missing or not complete;</li>
           <li>hotels, cruises, guides and cars not asked or not confirmed, or a supplier who declined;</li>
           <li>a passport that runs out too soon, or a guide or car on two trips the same day;</li>
           <li>a change request or extra from the traveller portal still pending;</li>

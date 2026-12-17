@@ -263,6 +263,7 @@ describe('cron-reminders', { timeout: 30_000 }, () => {
       '/api/cron/purge-closed-companies': { body: JSON.stringify({ success: true, purged: 0, failures: [] }) },
       '/api/cron/service-booking-done': { body: JSON.stringify({ success: true, done: 0, failures: [] }) },
       '/api/cron/client-day-reminders': { body: JSON.stringify({ success: true, bookings: 0, nudged: 0, failures: [] }) },
+      '/api/cron/trip-check': { body: JSON.stringify({ success: true, trips: 0, told: 0, failures: [] }) },
       '/api/cron/network-paper-reminders': { body: JSON.stringify({ success: true, reminded: 0, no_email: 0, failures: [] }) },
       '/api/cron/sales-cases-check': { body: JSON.stringify({ success: true, missing: 0, failures: [] }) },
       '/api/cron/send-reminders': { body: OK_INVOICES },
@@ -276,8 +277,9 @@ describe('cron-reminders', { timeout: 30_000 }, () => {
     expect(hits).toContain('/api/cron/task-reminders')
     expect(hits).toContain('/api/cron/purge-closed-companies')
     expect(hits).toContain('/api/cron/sales-cases-check')
-    expect(auth).toEqual(['Bearer shh', 'Bearer shh', 'Bearer shh', 'Bearer shh', 'Bearer shh', 'Bearer shh', 'Bearer shh', 'Bearer shh'])
+    expect(auth).toEqual(['Bearer shh', 'Bearer shh', 'Bearer shh', 'Bearer shh', 'Bearer shh', 'Bearer shh', 'Bearer shh', 'Bearer shh', 'Bearer shh'])
     expect(hits).toContain('/api/cron/client-day-reminders')
+    expect(hits).toContain('/api/cron/trip-check')
     expect(hits).toContain('/api/cron/network-paper-reminders')
     expect(hits).toContain('/api/cron/service-booking-done')
     expect(result.stdout).toContain('purge-closed-companies ok')
@@ -292,6 +294,7 @@ describe('cron-reminders', { timeout: 30_000 }, () => {
       '/api/cron/purge-closed-companies': { body: JSON.stringify({ success: true, purged: 0, failures: [] }) },
       '/api/cron/service-booking-done': { body: JSON.stringify({ success: true, done: 0, failures: [] }) },
       '/api/cron/client-day-reminders': { body: JSON.stringify({ success: true, bookings: 0, nudged: 0, failures: [] }) },
+      '/api/cron/trip-check': { body: JSON.stringify({ success: true, trips: 0, told: 0, failures: [] }) },
       '/api/cron/network-paper-reminders': { body: JSON.stringify({ success: true, reminded: 0, no_email: 0, failures: [] }) },
       '/api/cron/sales-cases-check': { body: JSON.stringify({ success: true, missing: 0, failures: [] }) },
       '/api/cron/send-reminders': { body: JSON.stringify({ success: true, message: 'No reminders to send', processed: 0 }) },
@@ -307,6 +310,7 @@ describe('cron-reminders', { timeout: 30_000 }, () => {
       '/api/cron/purge-closed-companies': { body: JSON.stringify({ success: true, purged: 0, failures: [] }) },
       '/api/cron/service-booking-done': { body: JSON.stringify({ success: true, done: 0, failures: [] }) },
       '/api/cron/client-day-reminders': { body: JSON.stringify({ success: true, bookings: 0, nudged: 0, failures: [] }) },
+      '/api/cron/trip-check': { body: JSON.stringify({ success: true, trips: 0, told: 0, failures: [] }) },
       '/api/cron/network-paper-reminders': { body: JSON.stringify({ success: true, reminded: 0, no_email: 0, failures: [] }) },
       '/api/cron/sales-cases-check': { body: JSON.stringify({ success: true, missing: 0, failures: [] }) },
       '/api/cron/send-reminders': { body: JSON.stringify({ success: true, message: 'Processed 4 reminders', sent: 1, failed: 3, skipped: 0 }) },
@@ -323,6 +327,7 @@ describe('cron-reminders', { timeout: 30_000 }, () => {
       '/api/cron/purge-closed-companies': { body: JSON.stringify({ success: true, purged: 0, failures: [] }) },
       '/api/cron/service-booking-done': { body: JSON.stringify({ success: true, done: 0, failures: [] }) },
       '/api/cron/client-day-reminders': { body: JSON.stringify({ success: true, bookings: 0, nudged: 0, failures: [] }) },
+      '/api/cron/trip-check': { body: JSON.stringify({ success: true, trips: 0, told: 0, failures: [] }) },
       '/api/cron/network-paper-reminders': { body: JSON.stringify({ success: true, reminded: 0, no_email: 0, failures: [] }) },
       '/api/cron/sales-cases-check': { body: JSON.stringify({ success: true, missing: 0, failures: [] }) },
       '/api/cron/send-reminders': { body: OK_INVOICES },
@@ -340,6 +345,7 @@ describe('cron-reminders', { timeout: 30_000 }, () => {
       '/api/cron/purge-closed-companies': { body: JSON.stringify({ success: true, purged: 0, failures: [] }) },
       '/api/cron/service-booking-done': { body: JSON.stringify({ success: true, done: 0, failures: [] }) },
       '/api/cron/client-day-reminders': { body: JSON.stringify({ success: true, bookings: 0, nudged: 0, failures: [] }) },
+      '/api/cron/trip-check': { body: JSON.stringify({ success: true, trips: 0, told: 0, failures: [] }) },
       '/api/cron/network-paper-reminders': { body: JSON.stringify({ success: true, reminded: 0, no_email: 0, failures: [] }) },
       '/api/cron/sales-cases-check': { body: JSON.stringify({ success: true, missing: 0, failures: [] }) },
       '/api/cron/send-reminders': { status: 500, body: 'kaboom' },

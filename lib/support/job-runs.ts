@@ -30,6 +30,7 @@ export type JobName =
   | 'service-booking-deadlines'
   | 'service-booking-done'
   | 'client-day-reminders'
+  | 'trip-check'
   | 'network-paper-reminders'
   | 'sales-cases-check'
   | 'events'

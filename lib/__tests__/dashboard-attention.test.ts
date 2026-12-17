@@ -11,7 +11,7 @@ const booking = (over: Partial<AttentionBooking> = {}): AttentionBooking => ({
   start_date: '2026-09-20', end_date: '2026-09-28', status: 'confirmed', itinerary_id: 'i1',
   balance_due: 0, payment_deadline: null, ...over,
 })
-const facts = (over: Partial<TripFacts> = {}): TripFacts => ({ travellers: null, lines: null, resources: null, itinerary: null, clashes: null, ...over })
+const facts = (over: Partial<TripFacts> = {}): TripFacts => ({ travellers: null, flights: null, lines: null, resources: null, itinerary: null, clashes: null, ...over })
 const build = (bookings: AttentionBooking[], f: Record<string, TripFacts> = {}, over = {}) => buildAttentionItems({
   bookings, facts: new Map(Object.entries(f)), changeRequests: [], clientNames: new Map([['c1', 'Rania Haddad']]), today: TODAY, ...over,
 })

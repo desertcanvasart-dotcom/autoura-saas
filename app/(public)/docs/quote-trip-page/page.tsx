@@ -110,6 +110,7 @@ export default function QuoteTripPageDoc() {
           <li><strong>Who&apos;s with you</strong> &mdash; the guide, driver and others you have assigned, with call and WhatsApp buttons</li>
           <li><strong>Live updates</strong> &mdash; such as &ldquo;Picked up&rdquo; or &ldquo;Running late&rdquo;</li>
           <li><strong>Your documents</strong> &mdash; invoices and receipts</li>
+          <li><strong>Flights</strong> &mdash; they fill in the group&rsquo;s arrival and departure flight, and you are told</li>
           <li><strong>Travellers</strong> &mdash; they fill in their details and can upload a passport, or invite the others to fill in their own</li>
           <li><strong>Options and upgrades</strong> &mdash; extras you offer, which they accept or decline</li>
           <li><strong>Report a problem</strong> &mdash; creates an urgent task for your team</li>

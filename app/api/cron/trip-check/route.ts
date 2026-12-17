@@ -1,0 +1,95 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { bearerMatches } from '@/lib/support/probe-auth'
+import { createAdminClient } from '@/lib/supabase-server'
+import { withJobRun } from '@/lib/support/job-runs'
+import { notifyUserOnce } from '@/lib/notifications'
+import { fetchAllPages } from '@/lib/db/fetch-all-pages'
+import { tenantToday } from '@/lib/tenant-today'
+import { attentionFingerprint, attentionKey, tripCheckItem } from '@/lib/dashboard/attention'
+import { isCheckable, tripChecks, type TripBooking } from '@/lib/trip-check/rules'
+import { loadTripFacts, TRIP_BOOKING_COLS } from '@/lib/trip-check/load'
+import { morningBell, newsSince, problemsOf, type SeenProblems, type TripNews } from '@/lib/trip-check/morning'
+import { tripPeople } from '@/lib/trip-check/people'
+
+// ============================================
+// Trip check, every morning
+// ============================================
+// Daily (06:00 UTC), from the reminders cron service. The same checks as the
+// booking's card, compared with last time (trip_check_states): each person
+// gets one bell about their trips, only when something is new or became late.
+// What was marked "Not needed" is left out. Nothing is sent to anyone outside.
+
+const CRON_SECRET = process.env.CRON_SECRET
+type Row = TripBooking & { tenant_id: string; booking_number: string | null; trip_name: string | null; assigned_to: string | null }
+type Admin = ReturnType<typeof createAdminClient>
+
+async function checkCompany(admin: Admin, tenantId: string, all: Row[]): Promise<number> {
+  const today = await tenantToday(admin, tenantId)
+  const rows = all.filter(b => isCheckable(b, today))
+  if (rows.length === 0) return 0
+
+  const { facts, failed } = await loadTripFacts(admin, rows, today)
+  // Half a picture would forget problems, then ring for them again tomorrow.
+  if (failed.length) throw new Error(`could not read ${failed.join(', ')}`)
+
+  const [seenRows, aside, people] = await Promise.all([
+    fetchAllPages<{ booking_id: string; problems: unknown }, { message: string }>((from, to) =>
+      admin.from('trip_check_states').select('booking_id, problems').eq('tenant_id', tenantId).order('booking_id').range(from, to)),
+    fetchAllPages<{ item_key: string; fingerprint: string }, { message: string }>((from, to) =>
+      admin.from('dashboard_attention_dismissals').select('item_key, fingerprint').eq('tenant_id', tenantId).order('id').range(from, to)),
+    tripPeople(admin, tenantId),
+  ])
+  if (seenRows.error || aside.error) throw new Error((seenRows.error ?? aside.error)!.message)
+  const seen = new Map(seenRows.data.map(r => [r.booking_id, (r.problems ?? {}) as SeenProblems]))
+  const marks = new Map(aside.data.map(r => [r.item_key, r.fingerprint]))
+
+  const states: { booking_id: string; tenant_id: string; problems: SeenProblems; checked_at: string }[] = []
+  const bells = new Map<string, TripNews[]>()
+  for (const b of rows) {
+    const checks = tripChecks(b, facts.get(b.id)!, today).filter(c => {
+      const item = tripCheckItem(c, b)
+      return marks.get(attentionKey(item)) !== attentionFingerprint(item)
+    })
+    const news = newsSince(seen.get(b.id) ?? {}, checks)
+    states.push({ booking_id: b.id, tenant_id: tenantId, problems: problemsOf(checks), checked_at: new Date().toISOString() })
+    if (news.length === 0) continue
+    const label = [b.trip_name, b.booking_number].filter(Boolean).join(', ') || 'A trip'
+    for (const login of people(b.assigned_to)) bells.set(login, [...(bells.get(login) ?? []), { bookingId: b.id, label, news }])
+  }
+
+  // Told first, remembered after: a bell that failed is tried again tomorrow.
+  for (const [user_id, trips] of bells) {
+    await notifyUserOnce({ user_id, dedupe_key: `trip-check:${tenantId}:${today}`, type: 'trip_check', ...morningBell(trips) })
+  }
+  const { error } = await admin.from('trip_check_states').upsert(states as never, { onConflict: 'booking_id' })
+  if (error) throw new Error(`could not remember today's checks: ${error.message}`)
+  return bells.size
+}
+
+async function getHandler(request: NextRequest) {
+  if (!bearerMatches(request.headers.get('authorization'), CRON_SECRET)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+  const admin = createAdminClient()
+  // A day early: it may still be yesterday for some companies.
+  const since = new Date(Date.now() - 864e5).toISOString().slice(0, 10)
+  const { data, error } = await fetchAllPages<Row, { message: string }>((from, to) =>
+    admin.from('bookings').select(`${TRIP_BOOKING_COLS}, tenant_id, booking_number, trip_name, assigned_to`)
+      .in('status', ['pending_deposit', 'confirmed', 'paid_full', 'in_progress']).gte('end_date', since).order('id').range(from, to) as never)
+  if (error) return NextResponse.json({ success: false, error: `Could not read the bookings: ${error.message}` }, { status: 500 })
+
+  const companies = new Map<string, Row[]>()
+  for (const b of data) companies.set(b.tenant_id, [...(companies.get(b.tenant_id) ?? []), b])
+  let told = 0
+  const failures: string[] = []
+  for (const [tenantId, rows] of companies) {
+    try {
+      told += await checkCompany(admin, tenantId, rows)
+    } catch (e) {
+      failures.push(`${tenantId}: ${e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e)}`)
+    }
+  }
+  return NextResponse.json({ success: failures.length === 0, trips: data.length, told, failures, message: `${data.length} trip(s) checked, ${told} person(s) told` })
+}
+
+export const GET = withJobRun('trip-check', () => createAdminClient(), getHandler)
