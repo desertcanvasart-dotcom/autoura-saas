@@ -7,7 +7,8 @@
 // supplier cost of EGP 150 on a yen booking went in as ¥150 (documents
 // audit, round 12), then as its yen conversion; now it goes in as EGP 150,
 // which is what the supplier is owed. cost_currency null = the booking's
-// currency. Pure: the extras route and the tests share it.
+// currency. supplier_cost is for ONE unit, like the price, so the line carries it
+// times the quantity: two travellers' balloon went in as one. Pure: the extras route and the tests share it.
 
 export interface ManifestCost {
   quotedCost: number | null
@@ -16,7 +17,7 @@ export interface ManifestCost {
 }
 
 export function manifestCost(
-  extra: { supplier_cost?: unknown; supplier_currency?: unknown; currency?: unknown },
+  extra: { supplier_cost?: unknown; supplier_currency?: unknown; currency?: unknown; quantity?: unknown },
   bookingCurrency: unknown,
 ): ManifestCost {
   const booking = String(bookingCurrency || 'EUR').trim().toUpperCase()
@@ -24,5 +25,6 @@ export function manifestCost(
   const cost = raw == null || raw === '' ? null : Number(raw)
   if (cost == null || !Number.isFinite(cost)) return { quotedCost: null, costCurrency: null }
   const from = String(extra.supplier_currency || extra.currency || booking).trim().toUpperCase()
-  return { quotedCost: cost, costCurrency: from === booking ? null : from }
+  const quantity = Math.max(1, Math.floor(Number(extra.quantity)) || 1)
+  return { quotedCost: Math.round(cost * quantity * 100) / 100, costCurrency: from === booking ? null : from }
 }

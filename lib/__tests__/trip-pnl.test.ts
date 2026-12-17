@@ -5,6 +5,7 @@ import {
   buildPnlSummary,
   type PnlCommission,
   type PnlExpense,
+  type PnlExtra,
   type PnlInvoice,
   type PnlItinerary,
 } from '@/lib/trip-pnl'
@@ -92,6 +93,7 @@ function compute(input: {
   invoices?: PnlInvoice[]
   expenses?: PnlExpense[]
   commissions?: PnlCommission[]
+  extras?: PnlExtra[]
   fxIndex?: ReturnType<typeof buildFxIndex>
   liveRate?: (from: string, to: string) => number | null
 }) {
@@ -100,6 +102,7 @@ function compute(input: {
     invoices: input.invoices || [],
     expenses: input.expenses || [],
     commissions: input.commissions || [],
+    extras: input.extras,
     fxIndex: input.fxIndex || RATES,
     liveRate: input.liveRate,
   })
@@ -604,5 +607,25 @@ describe('other expenses: the costs that are not a supplier\'s confirmed cost', 
   it('a rejected expense is not one', () => {
     const pnl = compute({ expenses: [expense({ amount: 40, status: 'rejected' })] })
     expect(pnl.other_expenses).toBe(0)
+  })
+})
+
+describe('an extra\'s supplier cost is counted once', () => {
+  const extra = { title: 'Balloon', quantity: 2, unit_price: 60, currency: 'EUR', supplier_cost: 40, supplier_currency: 'EUR', confirmed_at: '2026-03-01', supplier_line_id: 'line-1' }
+  const paidFor = (o: Partial<PnlExpense> = {}) => expense({ amount: 80, status: 'pending', booking_supplier_status_id: 'line-1', ...o })
+
+  it('is the estimate until its supplier confirms, then the expense', () => {
+    const before = compute({ extras: [extra] })
+    expect([before.extras_supplier_cost, before.gross_profit]).toEqual([80, 4840])
+    const after = compute({ extras: [extra], expenses: [paidFor()] })
+    expect([after.extras_supplier_cost, after.total_expenses, after.gross_profit]).toEqual([0, 80, 4840])
+  })
+  it('follows the amount really agreed', () => {
+    expect(compute({ extras: [extra], expenses: [paidFor({ amount: 90 })] }).gross_profit).toBe(4830)
+  })
+  it('keeps the estimate beside another line\'s expense, a rejected one, or when nothing links them', () => {
+    expect(compute({ extras: [extra], expenses: [paidFor({ booking_supplier_status_id: 'hotel' })] }).gross_profit).toBe(4760)
+    expect(compute({ extras: [extra], expenses: [paidFor({ status: 'rejected' })] }).gross_profit).toBe(4840)
+    expect(compute({ extras: [{ ...extra, supplier_line_id: null }], expenses: [paidFor({ booking_supplier_status_id: null })] }).extras_supplier_cost).toBe(80)
   })
 })

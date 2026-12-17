@@ -72,6 +72,8 @@ export interface PnlExtra {
   supplier_currency?: string | null
   /** The date its money became real — what any conversion is done on. */
   confirmed_at?: string | null
+  /** Its line on the booking's supplier list (migration 535). */
+  supplier_line_id?: string | null
 }
 
 export interface PnlInvoice {
@@ -134,7 +136,11 @@ export interface TripPnL {
   quoted_amount: number
   /** Of quoted_amount, what came from extras sold after the trip was priced. */
   extras_revenue: number
-  /** What those extras cost us, in the trip currency. */
+  /**
+   * What those extras cost us, in the trip currency — only the ones with no
+   * expense yet. Once an extra's supplier confirms, its cost is in
+   * total_expenses, so adding the two never counts it twice.
+   */
   extras_supplier_cost: number
   total_revenue: number
   total_paid: number
@@ -423,6 +429,12 @@ export function computeTripPnL(input: ComputeTripPnLInput): TripPnL {
   // hole, reported rather than silently dropped.
   let extrasRevenue = 0
   let extrasSupplierCost = 0
+  // Supplier lines that already have an expense. A rejected one is not a cost,
+  // so it does not replace the extra's own figure.
+  const expensedLines = new Set(expenses
+    .filter(e => !EXCLUDED_EXPENSE_STATUSES.has((e.status || '').toLowerCase()))
+    .map(e => e.booking_supplier_status_id)
+    .filter(Boolean))
   for (const extra of extras) {
     const qty = Math.max(1, Math.floor(num(extra.quantity)) || 1)
     const date = extra.confirmed_at ?? null
@@ -431,7 +443,7 @@ export function computeTripPnL(input: ComputeTripPnLInput): TripPnL {
     if (priced.amount === null) {
       holes.push({ kind: 'extra', reference: extra.title || 'extra', amount: num(extra.unit_price) * qty, fromCurrency: currencyOf(extra.currency, tripCurrency), toCurrency: tripCurrency, date, message: `Extra "${extra.title || ''}" is in ${currencyOf(extra.currency, tripCurrency)} and no rate to ${tripCurrency} is available — excluded.`.trim() })
     } else extrasRevenue += priced.amount
-    if (num(extra.supplier_cost) > 0) {
+    if (num(extra.supplier_cost) > 0 && !(extra.supplier_line_id && expensedLines.has(extra.supplier_line_id))) {
       const cost = convertOnDate(fxIndex, num(extra.supplier_cost) * qty, currencyOf(extra.supplier_currency, tripCurrency), tripCurrency, date, liveRate)
       tallyFx(fx, cost.basis)
       if (cost.amount === null) {

@@ -316,7 +316,7 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
             </p>
             {pnlData.extras_supplier_cost > 0 && (
               <p className="text-xs text-red-500 mt-1">
-                incl. {getCurrencySymbol(pnlData.currency)}{pnlData.extras_supplier_cost.toLocaleString()} for extras sold
+                incl. {getCurrencySymbol(pnlData.currency)}{pnlData.extras_supplier_cost.toLocaleString()} for extras not yet confirmed by their supplier
               </p>
             )}
             {pnlData.expenses_pending > 0 && (

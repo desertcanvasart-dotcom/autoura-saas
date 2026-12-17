@@ -241,6 +241,9 @@ async function addToSupplierManifest(tenantId: string, bookingId: string, extra:
     status: 'pending',
   }).select('id').single()
   if (error || !row) { console.error('extras: could not add to supplier manifest', error); return }
+  // The P&L reads the line's expense instead of the extra's cost (migration 535).
+  const { error: linkErr } = await admin.from('booking_extras').update({ supplier_line_id: row.id }).eq('id', String(extra.id)).eq('tenant_id', tenantId)
+  if (linkErr) console.error('extras: could not link the supplier line', linkErr)
   const { error: evErr } = await admin.from('service_booking_events').insert(eventRow({
     tenantId, bookingId, serviceBookingId: row.id as string, actor: 'system', channel: 'system',
     toStatus: 'pending', note: `Extra confirmed: ${String(extra.title)}`,

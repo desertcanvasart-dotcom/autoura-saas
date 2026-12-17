@@ -198,6 +198,8 @@ export interface ExistingServiceRow {
   confirmation_number: string | null
   confirmed_cost: number | string | null
   has_expense: boolean
+  /** The line of an extra sold on the booking (booking_extras.supplier_line_id). */
+  is_extra?: boolean
 }
 
 /**
@@ -227,7 +229,9 @@ export function planLineSync(
   const replace: string[] = []
   const coveredKeys = new Set<string>()
   for (const r of existing) {
-    if (r.itinerary_service_id) continue
+    // A sold extra's line is not the itinerary's: never replaced by one, and
+    // never standing in for one.
+    if (r.itinerary_service_id || r.is_extra) continue
     const key = supplierKey(r)
     const untouched = (r.status ?? 'pending') === 'pending' && !r.confirmation_number
       && (r.confirmed_cost === null || r.confirmed_cost === '') && !r.has_expense
@@ -286,6 +290,11 @@ export async function syncBookingSuppliers(
     for (const e of expenses ?? []) withExpense.add(e.booking_supplier_status_id as string)
   }
 
+  const { data: extras, error: extrasErr } = await db.from('booking_extras').select('supplier_line_id').eq('booking_id', bookingId).not('supplier_line_id', 'is', null)
+  // Not knowing which lines are extras could delete one.
+  if (extrasErr) return { ok: false, error: extrasErr.message }
+  const extraLines = new Set((extras ?? []).map(e => e.supplier_line_id as string))
+
   const pax = Number(booking.num_travelers) || null
   // The currency the services' total_cost is in: the trip's.
   const { data: trip } = await db.from('itineraries').select('currency').eq('id', booking.itinerary_id).maybeSingle()
@@ -298,7 +307,7 @@ export async function syncBookingSuppliers(
   )
   const plan = planLineSync(
     supplierLinesFromServices(withSupplierFromRate(rows, rateSupplier), booking.start_date as string | null, pax, tripCurrency),
-    (existing ?? []).map(r => ({ ...r, has_expense: withExpense.has(r.id as string) }) as ExistingServiceRow),
+    (existing ?? []).map(r => ({ ...r, has_expense: withExpense.has(r.id as string), is_extra: extraLines.has(r.id as string) }) as ExistingServiceRow),
     earlierKey,
   )
 
