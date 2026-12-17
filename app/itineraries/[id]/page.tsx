@@ -1,6 +1,7 @@
 'use client'
 
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
+import { previewBeforeSend } from '@/lib/email/show-preview'
 import { formatDateOnly } from '@/lib/date-utils'
 import { identityFromTenant, fetchLogoDataUrl } from '@/lib/company-identity'
 import { shiftDateISO, todayLocal } from '@/lib/today'
@@ -753,6 +754,9 @@ export default function ViewItineraryPage() {
     setShowSendModal(false)
     
     try {
+      // Seen first; services with no price are asked about when it is sent.
+      const who = { itineraryId: itinerary.id, clientName: itinerary.client_name, clientEmail: itinerary.client_email }
+      if (!(await previewBeforeSend('/api/send-email', { ...who, allow_incomplete: true }))) return
       // Same identity + logo as the Download and preview paths. This call
       // omitted them, so the ONE PDF a client actually receives was the only
       // unbranded one: blank header name, no logo, empty footer.
@@ -767,9 +771,7 @@ export default function ViewItineraryPage() {
       const pdfBase64 = await blobToBase64(pdfBlob)
 
       const response = await postAllowingIncomplete('/api/send-email', {
-        itineraryId: itinerary.id,
-        clientName: itinerary.client_name,
-        clientEmail: itinerary.client_email,
+        ...who,
         itineraryCode: itinerary.itinerary_code,
         tripName: itinerary.trip_name,
         pdfBase64: pdfBase64.split(',')[1],

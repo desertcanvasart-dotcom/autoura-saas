@@ -478,6 +478,21 @@ describe('several prices in one message', () => {
     expect(tables.b2c_quotes.map(q => q.status)).toEqual(['sent', 'sent', 'draft'])
   })
 
+  it('the email can be seen first: the same one, with nothing sent and no link made', async () => {
+    const { sendQuoteEmail } = await load()
+    const wording = { opening: 'Good morning Ana,' }
+    const seen = await sendQuoteEmail(db, input({ preview: true, parts: 'both', wording }))
+    const [mail] = seen.json.preview as Array<{ to: string; html: string; attachments: string[] }>
+    expect(mail).toMatchObject({ to: 'ana@example.com', attachments: ['Q-1.pdf'] })
+    expect(mail.html).toContain('Good morning Ana,')
+    expect(mail.html).not.toContain('token-')
+    expect(sent.email).toEqual([])
+    expect(tables.b2c_quotes.map(q => q.status)).toEqual(['draft', 'draft', 'draft'])
+    await sendQuoteEmail(db, input({ wording }))
+    const page = await sendQuoteEmail(db, input({ preview: true, wording }))
+    expect((page.json.preview as Array<{ html: string }>)[0].html.replace(/\/q\/preview/g, '/q/')).toBe(sent.email[0].replace(/\/q\/token-\w/g, '/q/'))
+  })
+
   it('three prices, each named apart from the others, with what to know about it', async () => {
     const { sendQuoteEmail, sendQuoteWhatsApp } = await load()
     await sendQuoteEmail(db, input({ withVersions: ['x', 'w'] }))

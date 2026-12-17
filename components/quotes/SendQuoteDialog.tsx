@@ -42,7 +42,7 @@ function whatTheyGet(channel: SendChannel, parts: SendParts): string[] {
 }
 
 export default function SendQuoteDialog({
-  open, channel, recipientName, recipient, initialParts, pagePreviewUrl, busy, onSend, onClose, onPreviewPage, otherPrices = [], loadWording, itineraryId,
+  open, channel, recipientName, recipient, initialParts, pagePreviewUrl, busy, onSend, onClose, onPreviewPage, otherPrices = [], loadWording, itineraryId, onPreviewEmail,
 }: {
   open: boolean
   channel: SendChannel
@@ -63,6 +63,8 @@ export default function SendQuoteDialog({
   otherPrices?: Array<{ id: string; number: string; label: string; price: string; outOfDate: boolean }>
   /** The trip the quote prices: its "Show hotel names on this trip" (docs/plans/HOTEL-CATEGORIES.md). */
   itineraryId?: string | null
+  /** Shows the whole email as it would go; true when Send was pressed there. */
+  onPreviewEmail?: (parts: SendParts, withVersions: string[], wording: SendWording) => Promise<boolean>
 }) {
   const [wanted, setWanted] = useState<string[]>([])
   const [parts, setParts] = useState<SendParts>(initialParts)
@@ -220,6 +222,10 @@ export default function SendQuoteDialog({
 
         <div className="flex justify-end gap-2 px-5 py-4">
           <button onClick={onClose} disabled={busy} className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">Cancel</button>
+          {channel === 'email' && onPreviewEmail && (
+            <button onClick={async () => { if (await onPreviewEmail(parts, withVersions.map(o => o.id), wording)) onSend(parts, withVersions.map(o => o.id), wording) }}
+              disabled={busy || tooLong || blank || !!standard?.blocked} className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">Preview email</button>
+          )}
           <button onClick={() => onSend(parts, withVersions.map(o => o.id), wording)} disabled={busy || tooLong || blank || !!standard?.blocked} className="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
             {busy ? 'Sending…' : 'Send'}
           </button>

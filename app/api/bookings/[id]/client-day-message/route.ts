@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { previewResponse } from '@/lib/email/email-preview'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { generateWhatsAppLink, whatsappRecipient } from '@/lib/communication-utils'
@@ -45,7 +46,7 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
   return NextResponse.json({ success: true, data: { days, offer, tomorrow } })
 }
 
-export async function POST(request: NextRequest, { params }: Ctx) {
+async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const denied = roleDenied(auth.role, 'manage')
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     return null
   }
 
-  if (body.sent === true) {
+  if (body.sent === true && !preview) {
     const failed = await noteSent('whatsapp', "Client sent the day's details")
     if (failed) return NextResponse.json({ success: false, error: failed }, { status: 500 })
     return NextResponse.json({ success: true, told: true })
@@ -99,15 +100,15 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     lines,
     isTomorrow: body.date === tomorrowOf(new Date()),
   })
-  if (body.channel === 'email') {
+  if (body.channel === 'email' || preview) {
     // The same message by email, sent now (the office pressed it).
     const to = ((client?.email || itinerary?.client_email) as string | null)?.trim()
     if (!to) return NextResponse.json({ success: false, error: 'No email for this client — add one on the client, or use WhatsApp' }, { status: 409 })
     const day = new Date(`${body.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+    const mail = { to, subject: `Your details for ${day}`, html: messageEmailHtml(message) }
+    if (preview) return previewResponse(mail)
     const sent = await sendMail({
-      to,
-      subject: `Your details for ${day}`,
-      html: messageEmailHtml(message),
+      ...mail,
       from: resolveSender(tenant ?? {}, process.env.RESEND_FROM_EMAIL || '').from,
       ...(tenant?.contact_email ? { replyTo: tenant.contact_email as string } : {}),
     })
@@ -123,4 +124,13 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     success: true,
     data: { message, phone, phone_warning: phoneWarning, whatsapp_url: phone ? generateWhatsAppLink(phone, message) : `https://wa.me/?text=${encodeURIComponent(message)}` },
   })
+}
+
+export async function POST(request: NextRequest, ctx: Ctx) {
+  return handle(request, ctx, false)
+}
+
+/** The same email, not sent (lib/email/email-preview). */
+export async function PUT(request: NextRequest, ctx: Ctx) {
+  return handle(request, ctx, true)
 }

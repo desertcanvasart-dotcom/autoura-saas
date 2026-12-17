@@ -34,7 +34,7 @@ export default function SupplierAnswersDocPage() {
         </ol>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
           <li><strong>WhatsApp</strong> opens on your own device with the message written. Send it, then answer <strong>Did you send it?</strong> with <strong>Yes</strong>: this starts the deadline. You can also use <strong>Copy link</strong></li>
-          <li><strong>Email</strong> goes out from Autoura after you confirm. The supplier needs an email address</li>
+          <li><strong>Email</strong> opens as a preview, and goes out from Autoura when you press <strong>Send</strong>. The supplier needs an email address</li>
         </ul>
         <p className="text-gray-600">
           The message gives the service, date and time, pickup and drop-off, number of guests, the client&apos;s name and the time to answer. It shows no prices.

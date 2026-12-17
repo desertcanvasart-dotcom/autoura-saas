@@ -17,6 +17,7 @@ import { loadDocumentIdentity } from '@/lib/document-identity'
 import { uploadShareablePdf } from '@/lib/storage/shareable-pdf'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { sendMail } from '@/lib/email-send'
+import type { PreviewedEmail } from '@/lib/email/email-preview'
 import { suppressedAmong } from '@/lib/email-suppression'
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { resolveSender } from '@/lib/tenant-email-domain'
@@ -91,7 +92,9 @@ export async function sendPlan(db: SupabaseClient, o: {
   planId: string
   req: SendRequest
   appBase: string
-}): Promise<SendOutcome> {
+  /** Answer with the email itself; nothing is sent, kept or linked. */
+  preview?: boolean
+}): Promise<SendOutcome | { ok: true; preview: PreviewedEmail }> {
   const { tenantId, req } = o
   const { data } = await db.from('trip_plans').select(PLAN_COLS).eq('tenant_id', tenantId).eq('id', o.planId).maybeSingle()
   const plan = data as PlanRow | null
@@ -113,6 +116,13 @@ export async function sendPlan(db: SupabaseClient, o: {
   if (req.channel === 'email' && req.to && (await suppressedAmong([req.to])).size > 0) {
     return { ok: false, status: 422, error: `Not sent: ${req.to} bounced or reported spam before. Check the address with the client.` }
   }
+
+  const email = {
+    to: req.to ?? '',
+    subject: planEmailSubject(snapshot, company),
+    html: planEmailHtml({ snapshot, company, pageUrl, pdf: includesPdf(req.parts), note: req.note }),
+  }
+  if (o.preview) return { ok: true, preview: { ...email, attachments: includesPdf(req.parts) ? [pdfFileName(snapshot)] : [] } }
 
   // Kept first, so the link in the message opens.
   const { data: inserted, error: insErr } = await db.from('trip_plan_sends').insert({
@@ -150,9 +160,7 @@ export async function sendPlan(db: SupabaseClient, o: {
       warning = sent.warning
     } else if (req.channel === 'email') {
       const sentMail = await sendMail({
-        to: req.to!,
-        subject: planEmailSubject(snapshot, company),
-        html: planEmailHtml({ snapshot, company, pageUrl, pdf: !!pdf, note: req.note }),
+        ...email,
         from: resolveSender(sender, process.env.RESEND_FROM_EMAIL || 'quotes@getautoura.net').from,
         ...(sender?.contact_email ? { replyTo: sender.contact_email } : {}),
         ...(pdf ? { attachments: [{ filename: pdfFileName(snapshot), content: pdf.toString('base64') }] } : {}),

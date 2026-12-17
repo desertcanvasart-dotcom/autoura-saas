@@ -1,6 +1,7 @@
 'use client'
 
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
+import { previewBeforeSend } from '@/lib/email/show-preview'
 import { identityFromTenant, fetchLogoDataUrl } from '@/lib/company-identity'
 import { DocumentLetterhead, DocumentFooter, brandColor } from '@/components/documents/Letterhead'
 import { formatDateOnly, daysBetween } from '@/lib/date-utils'
@@ -183,6 +184,8 @@ export default function SupplierDocumentViewPage() {
     
     setActionLoading('email')
     try {
+      const which = { documentId: document.id, documentType: DOCUMENT_TITLES[document.document_type] }
+      if (!(await previewBeforeSend('/api/send-supplier-document', which))) return
       const pdf = await buildPdf(document)
       const pdfBase64 = pdf.output('datauristring').split(',')[1]
       
@@ -192,8 +195,7 @@ export default function SupplierDocumentViewPage() {
         // The route reads the recipient, number and names from the voucher,
         // and marks it sent once the email has gone.
         body: JSON.stringify({
-          documentId: document.id,
-          documentType: DOCUMENT_TITLES[document.document_type],
+          ...which,
           pdfBase64
         })
       })
@@ -210,7 +212,7 @@ export default function SupplierDocumentViewPage() {
       }
     } catch (error) {
       console.error('Error sending email:', error)
-      showToast('error', 'Failed to send email')
+      showToast('error', error instanceof Error ? error.message : 'Failed to send email')
     } finally {
       setActionLoading(null)
     }

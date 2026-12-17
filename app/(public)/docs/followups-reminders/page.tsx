@@ -82,9 +82,9 @@ export default function FollowupsRemindersPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
           <li><strong>Pending</strong>, <strong>Overdue</strong>, <strong>Due Soon</strong> (within 7 days), <strong>Paused</strong> and <strong>Selected</strong></li>
           <li>Each invoice: client, balance, due date, the next reminder&apos;s type, how many have been sent, and <strong>Active</strong> or <strong>Paused</strong></li>
-          <li><strong>Send Reminder</strong> sends one now; the next automatic one is then a week later</li>
+          <li><strong>Send Reminder</strong> shows you the email, then sends it when you press <strong>Send</strong>; the next automatic one is then a week later</li>
           <li><strong>Pause Reminders</strong> / <strong>Resume Reminders</strong> stops and restarts them for that invoice; a paused one is left out of bulk sends</li>
-          <li><strong>Select All Active</strong>, then <strong>Send Selected</strong> &mdash; or <strong>Send All Active</strong> &mdash; and the result says how many were sent and how many failed</li>
+          <li><strong>Select All Active</strong>, then <strong>Send Selected</strong> &mdash; or <strong>Send All Active</strong> &mdash; shows every email first: pick a customer to read theirs. The result says how many were sent and how many failed</li>
         </ul>
 
         <h3 className="text-lg font-medium text-gray-900 mb-3">The History Tab</h3>

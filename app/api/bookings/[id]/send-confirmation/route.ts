@@ -1,6 +1,7 @@
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
+import { previewResponse } from '@/lib/email/email-preview'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendSystemEmail } from '@/lib/email'
@@ -16,12 +17,14 @@ import {
 // as a "preview" ("integration pending"), sending nothing, and refused every
 // booking made by confirming an itinerary. Direct and B2C bookings now send;
 // a partner (B2B) booking is confirmed to the partner, not from here.
-export async function POST(
+async function handle(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
+  preview: boolean,
 ) {
-  // Staff only, and a per-person and per-company ceiling (lib/send-guard).
-  const sendGate = await sendGuard('email')
+  // Staff only, and a per-person and per-company ceiling (lib/send-guard);
+  // a preview sends nothing, so it does not count.
+  const sendGate = preview ? null : await sendGuard('email')
   if (sendGate) return sendGate
   // Viewers read; they do not change anything (lib/api-role-gate).
   const roleGate = await gateRole('staff')
@@ -72,6 +75,7 @@ export async function POST(
         return NextResponse.json({ success: false, error: 'No email address for this client — add one to the client or the itinerary' }, { status: 400 })
       }
       const { subject, html } = confirmationEmail(b, company)
+      if (preview) return previewResponse({ to: to.email, subject, html })
       const result = await sendSystemEmail({
         to: to.email,
         subject,
@@ -85,6 +89,7 @@ export async function POST(
       return NextResponse.json({ success: true, message: `Confirmation emailed to ${to.email}` })
     }
 
+    if (preview) return NextResponse.json({ success: false, error: 'Only the email has a preview' }, { status: 400 })
     if (!to.whatsapp) {
       return NextResponse.json({ success: false, error: 'No WhatsApp or phone number for this client' }, { status: 400 })
     }
@@ -100,4 +105,13 @@ export async function POST(
       { status: 500 }
     )
   }
+}
+
+export async function POST(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  return handle(request, ctx, false)
+}
+
+/** The same email, not sent (lib/email/email-preview). */
+export async function PUT(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  return handle(request, ctx, true)
 }

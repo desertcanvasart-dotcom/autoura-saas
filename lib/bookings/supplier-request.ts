@@ -187,6 +187,22 @@ export async function buildRequest(
   return { ok: true, url, message, tenant: (tenant as RequestTenant | null) ?? null }
 }
 
+/** The request (or reminder) email itself: what emailRequest sends, and what is shown before it goes. */
+export async function requestEmail(
+  db: SupabaseClient, actor: RequestActor, line: RequestLine, status: ServiceBookingStatus, built: { url: string; message: string },
+): Promise<{ ok: true; email: { to: string; subject: string; html: string } } | Failure> {
+  const to = await supplierEmail(db, actor.tenantId, line.supplier_id, line.contact_email)
+  if (!to) return failure(409, 'No email address for this supplier — add one on the supplier, or use WhatsApp')
+  return {
+    ok: true,
+    email: {
+      to,
+      subject: requestEmailSubject(lineService(line), line.service_date, status === 'requested'),
+      html: requestEmailHtml(built.message, built.url),
+    },
+  }
+}
+
 /** Email the request (or a reminder) now; the line becomes Requested once it has gone. */
 export async function emailRequest(
   db: SupabaseClient, actor: RequestActor, bookingId: string, line: RequestLine, status: ServiceBookingStatus,
@@ -194,15 +210,14 @@ export async function emailRequest(
   /** When an approved proposal names the address: it must still be the supplier's. */
   expectedTo?: string,
 ): Promise<{ ok: true; emailed: string; reminded: boolean; row?: unknown } | Failure> {
-  const to = await supplierEmail(db, actor.tenantId, line.supplier_id, line.contact_email)
-  if (!to) return failure(409, 'No email address for this supplier — add one on the supplier, or use WhatsApp')
+  const mail = await requestEmail(db, actor, line, status, built)
+  if (!mail.ok) return mail
+  const { to } = mail.email
   if (expectedTo !== undefined && to !== expectedTo) return failure(409, 'The supplier\'s email address changed after this was proposed')
   const reminder = status === 'requested'
   const { tenant } = built
   const sent = await sendMail({
-    to,
-    subject: requestEmailSubject(lineService(line), line.service_date, reminder),
-    html: requestEmailHtml(built.message, built.url),
+    ...mail.email,
     from: resolveSender(tenant ?? {}, process.env.RESEND_FROM_EMAIL || '').from,
     ...(tenant?.contact_email ? { replyTo: tenant.contact_email } : {}),
   })

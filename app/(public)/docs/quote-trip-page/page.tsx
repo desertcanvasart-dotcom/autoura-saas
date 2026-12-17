@@ -37,6 +37,9 @@ export default function QuoteTripPageDoc() {
           <li><strong>Both</strong></li>
         </ul>
         <p className="text-gray-600 mb-3">
+          For an email, <strong>Preview email</strong> shows the whole email as the client will get it, with your own wording. Nothing goes out until you press <strong>Send</strong>.
+        </p>
+        <p className="text-gray-600 mb-3">
           <strong>Preview the page</strong> shows what the customer will see. If a service has no price, Autoura warns you and asks before sending.
         </p>
         <p className="text-gray-600 mb-3">

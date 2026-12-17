@@ -1,6 +1,7 @@
 'use client'
 
 import { partDeposit } from '@/lib/bookings/deposit'
+import { previewBeforeSend } from '@/lib/email/show-preview'
 import { bookingPartyText } from '@/lib/quotes/quote-travellers'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
@@ -495,7 +496,9 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
 
   const handleSendConfirmation = async (sendVia: 'email' | 'whatsapp') => {
     try {
-      const response = await fetch(`/api/bookings/${resolvedParams.id}/send-confirmation`, {
+      const url = `/api/bookings/${resolvedParams.id}/send-confirmation`
+      if (sendVia === 'email' && !(await previewBeforeSend(url, { send_via: sendVia }))) return
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ send_via: sendVia })

@@ -1,5 +1,6 @@
 import { sendGuard } from '@/lib/send-guard'
 import { NextResponse } from 'next/server'
+import { previewResponse } from '@/lib/email/email-preview'
 import { generateEmailTemplate } from '@/lib/communication-utils'
 import { formatCurrency } from '@/lib/currency'
 import { currencyDecimals } from '@/lib/currency-totals'
@@ -16,9 +17,10 @@ import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { allowsIncomplete, describeGaps } from '@/lib/pricing/quote-completeness'
 
-export async function POST(request: Request) {
-  // Staff only, and a per-person and per-company ceiling (lib/send-guard).
-  const sendGate = await sendGuard('email')
+async function handle(request: Request, preview: boolean) {
+  // Staff only, and a per-person and per-company ceiling (lib/send-guard);
+  // a preview sends nothing, so it does not count.
+  const sendGate = preview ? null : await sendGuard('email')
   if (sendGate) return sendGate
   try {
     // Authenticated users only — this route sends mail through the company
@@ -153,10 +155,12 @@ export async function POST(request: Request) {
         appBase: appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url),
         sentBy: auth.user!.id,
         allowIncomplete: allowsIncomplete(allow_incomplete),
-        tripPdf: pdfBase64 ? { filename: pdfName, base64: pdfBase64, total: totalCost, currency } : null,
+        // The page makes the PDF when it sends; a preview only names it.
+        tripPdf: pdfBase64 || preview ? { filename: pdfName, base64: pdfBase64 || '', total: totalCost, currency } : null,
         copyCompany: true,
+        preview,
       })
-      if (!sent.ok) return NextResponse.json(sent.json, { status: sent.status })
+      if (!sent.ok || preview) return NextResponse.json(sent.json, { status: sent.status })
       return NextResponse.json({ ...sent.json, message: `Quote ${quote.quote_number} emailed with its page link and the PDF` })
     }
 
@@ -178,13 +182,18 @@ export async function POST(request: Request) {
       contractDepositPercent(contractSettingsFromTenant(tenant))
     )
 
+    const subject = `Your Tour Itinerary - ${tripName} (${itineraryCode})`
+    if (preview) {
+      return previewResponse({ to: clientEmail, bcc: tenant?.contact_email || undefined, subject, html: emailHtml, attachments: [pdfName] })
+    }
+
     const result = await sendMail({
       to: clientEmail,
       ...(tenant?.contact_email
         ? { bcc: tenant.contact_email, replyTo: tenant.contact_email }
         : {}),
       from: resolveSender(tenant, process.env.RESEND_FROM_EMAIL || '').from,
-      subject: `Your Tour Itinerary - ${tripName} (${itineraryCode})`,
+      subject,
       html: emailHtml,
       attachments: pdfBase64 ? [{
         filename: pdfName,
@@ -228,4 +237,13 @@ export async function POST(request: Request) {
       { status: 500 }
     )
   }
+}
+
+export async function POST(request: Request) {
+  return handle(request, false)
+}
+
+/** The same email, not sent (lib/email/email-preview). */
+export async function PUT(request: Request) {
+  return handle(request, true)
 }

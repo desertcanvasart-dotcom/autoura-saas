@@ -8,6 +8,7 @@
 // by the app; an optional note goes above it.
 
 import { useState } from 'react'
+import { previewBeforeSend } from '@/lib/email/show-preview'
 import { Copy, FileText, Globe, Loader2, Mail, MessageCircle, X } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 
@@ -62,6 +63,20 @@ export default function SendPlanDialog({ planId, contact, onClose, onSent }: {
     } finally {
       setBusy(false)
     }
+  }
+
+  const preview = async () => {
+    setBusy(true)
+    setError(null)
+    let go = false
+    try {
+      go = await previewBeforeSend(`/api/trip-plans/${planId}/send`, { channel, parts, to, note })
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+    if (go) await send()
   }
 
   const tab = (c: Channel, label: string, Icon: typeof Mail) => (
@@ -124,6 +139,9 @@ export default function SendPlanDialog({ planId, contact, onClose, onSent }: {
         </div>
         <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-200 bg-gray-50 rounded-b-xl">
           <button onClick={onClose} disabled={busy} className="px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white hover:bg-gray-50">Cancel</button>
+          {channel === 'email' && (
+            <button onClick={preview} disabled={busy || !to.trim()} className="px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50">Preview</button>
+          )}
           <button onClick={send} disabled={busy || (channel !== 'link' && !to.trim())}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50">
             {busy && <Loader2 className="w-4 h-4 animate-spin" />}{channel === 'link' ? 'Make and copy the link' : 'Send'}

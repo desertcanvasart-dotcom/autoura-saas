@@ -6,6 +6,7 @@ import { escapeHtml } from '@/lib/html-escape'
 import { requireAuth } from '@/lib/supabase-server'
 import { tenantToday } from '@/lib/tenant-today'
 import { sendMail } from '@/lib/email-send'
+import { previewResponse, type PreviewedEmail } from '@/lib/email/email-preview'
 import { resolveSender } from '@/lib/tenant-email-domain'
 import { emailIdentity, emailHeaderRow, emailFooterRow, emailSignOff } from '@/lib/email/letterhead-html'
 import { gateRole } from '@/lib/api-role-gate'
@@ -299,9 +300,10 @@ export async function GET(request: NextRequest) {
 }
 
 // POST: Process and send reminders
-export async function POST(request: NextRequest) {
-  // Staff only, and a per-person and per-company ceiling (lib/send-guard).
-  const sendGate = await sendGuard('email')
+async function handle(request: NextRequest, preview: boolean) {
+  // Staff only, and a per-person and per-company ceiling (lib/send-guard);
+  // a preview sends nothing, so it does not count.
+  const sendGate = preview ? null : await sendGuard('email')
   if (sendGate) return sendGate
   try {
     const roleGate = await gateRole('staff')
@@ -355,6 +357,7 @@ export async function POST(request: NextRequest) {
     if (error) throw error
 
     if (!invoices || invoices.length === 0) {
+      if (preview) return previewResponse()
       return NextResponse.json({
         success: true,
         message: 'No invoices to process',
@@ -373,6 +376,7 @@ export async function POST(request: NextRequest) {
     // invoice due tomorrow in Tokyo read "Payment Due Today".
     const companyToday = await tenantToday(supabase, tenant_id)
 
+    const previews: PreviewedEmail[] = []
     for (const invoice of invoices) {
       // The query filters client_email IS NOT NULL, but keep a row-level
       // guard so a null can never reach the send path.
@@ -412,6 +416,7 @@ export async function POST(request: NextRequest) {
       if (sendAll && !(invoiceIds && invoiceIds.length > 0)) {
         const recent = await recentReminderSentAt(supabase, invoice.id)
         if (recent) {
+          if (preview) continue
           await supabase.from('invoices').update({ next_reminder_date: nextReminderAfter(recent) }).eq('id', invoice.id)
           results.skipped++
           continue
@@ -419,6 +424,10 @@ export async function POST(request: NextRequest) {
       }
 
       const { subject, html } = generateReminderEmail(invoice, reminderType)
+      if (preview) {
+        previews.push({ to: clientEmail, subject, html })
+        continue
+      }
 
       // Send email
       const emailResult = await sendReminderEmail({
@@ -490,6 +499,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    if (preview) return previewResponse(...previews)
     return NextResponse.json({
       success: true,
       message: `Processed ${invoices.length} invoices`,
@@ -503,4 +513,13 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
+}
+
+export async function POST(request: NextRequest) {
+  return handle(request, false)
+}
+
+/** The same email, not sent (lib/email/email-preview). */
+export async function PUT(request: NextRequest) {
+  return handle(request, true)
 }

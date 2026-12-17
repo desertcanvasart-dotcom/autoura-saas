@@ -1,6 +1,7 @@
 import { sendGuard } from '@/lib/send-guard'
 import { attachmentNameParams, encodeEmailHeader } from '@/lib/email/mime-header'
 import { NextResponse } from 'next/server'
+import { previewResponse } from '@/lib/email/email-preview'
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { getGmailClient, refreshAccessToken } from '@/lib/gmail'
@@ -9,9 +10,10 @@ import { markSupplierDocumentSent } from '@/lib/documents/mark-sent'
 import { gateRole } from '@/lib/api-role-gate'
 
 // POST - Send supplier document via Gmail with PDF attachment
-export async function POST(request: Request) {
-  // Staff only, and a per-person and per-company ceiling (lib/send-guard).
-  const sendGate = await sendGuard('email')
+async function handle(request: Request, preview: boolean) {
+  // Staff only, and a per-person and per-company ceiling (lib/send-guard);
+  // a preview sends nothing, so it does not count.
+  const sendGate = preview ? null : await sendGuard('email')
   if (sendGate) return sendGate
   try {
     const roleGate = await gateRole('staff')
@@ -27,7 +29,7 @@ export async function POST(request: Request) {
     // PDF it rendered from that row.
     const { documentId, documentType: documentTitle, pdfBase64 } = body
 
-    if (!pdfBase64) return NextResponse.json({ success: false, error: 'PDF attachment is required' }, { status: 400 })
+    if (!pdfBase64 && !preview) return NextResponse.json({ success: false, error: 'PDF attachment is required' }, { status: 400 })
 
     // Only a voucher of the caller's own tenant (RLS on supplier_documents).
     const { data: ownDocument } = documentId
@@ -103,6 +105,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Gmail not connected. Connect in Settings > Email.' }, { status: 401 })
     }
 
+    const filename = `${(documentNumber || 'doc').replace(/\s+/g, '_')}_${(supplierName || 'supplier').replace(/\s+/g, '_')}.pdf`
+    if (preview) return previewResponse({ to: supplierEmail, subject: emailSubject, html: emailBody, attachments: [filename] })
+
     // Refresh token and get Gmail client
     let accessToken = tokenRecord.access_token
     try {
@@ -113,7 +118,6 @@ export async function POST(request: Request) {
     const gmail = getGmailClient(accessToken, tokenRecord.refresh_token)
 
     // Build MIME email with PDF attachment
-    const filename = `${(documentNumber || 'doc').replace(/\s+/g, '_')}_${(supplierName || 'supplier').replace(/\s+/g, '_')}.pdf`
     const rawEmail = buildEmailWithAttachment(supplierEmail, emailSubject, emailBody, filename, pdfBase64)
 
     const response = await gmail.users.messages.send({
@@ -134,6 +138,15 @@ export async function POST(request: Request) {
     console.error('Error sending supplier document email:', error)
     return NextResponse.json({ success: false, error: error.message || 'Failed to send email' }, { status: 500 })
   }
+}
+
+export async function POST(request: Request) {
+  return handle(request, false)
+}
+
+/** The same email, not sent (lib/email/email-preview). */
+export async function PUT(request: Request) {
+  return handle(request, true)
 }
 
 function buildEmailWithAttachment(to: string, subject: string, body: string, filename: string, attachmentBase64: string): string {

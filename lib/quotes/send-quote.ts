@@ -16,6 +16,7 @@ import { render } from '@react-email/render'
 import { createElement } from 'react'
 import { Resend } from 'resend'
 import { suppressedAmong } from '@/lib/email-suppression'
+import type { PreviewedEmail } from '@/lib/email/email-preview'
 import { formatMoney } from '@/lib/currency-totals'
 import { quoteSentUpdate } from '@/lib/quotes/quote-sent-update'
 import { loadDocumentIdentity } from '@/lib/document-identity'
@@ -83,6 +84,9 @@ export interface SendQuoteInput {
   tripPdf?: TripPdf | null
   /** Email: a blind copy to the company's own address. */
   copyCompany?: boolean
+  /** Email: answer with the email itself, and send nothing: no link is made,
+   *  no PDF is rendered, the quote stays as it is (lib/email/email-preview). */
+  preview?: boolean
 }
 
 export interface TripPdf { filename: string; base64: string; total: number; currency: string }
@@ -222,6 +226,10 @@ function partsFor(input: SendQuoteInput): { parts: SendParts } | SendQuoteResult
 
 /** A new link to the quote's page for this send; the one before stops working. Once booked, the same link (the trip's page). */
 async function pageLink(db: SupabaseClient, input: SendQuoteInput, quote: QuoteRow): Promise<{ url: string } | SendQuoteResult> {
+  if (input.preview) {
+    const base = await customerLinkBaseFor(db, input.tenantId, (input.appBase || process.env.NEXT_PUBLIC_APP_URL)!)
+    return { url: quotePageUrl(base, 'preview') }
+  }
   const made = await ensureQuoteLink(db, {
     tenantId: input.tenantId,
     quoteId: input.id,
@@ -443,9 +451,9 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
   let pdfBuffer: Buffer | null = null
   let pdfName = `${quote.quote_number}.pdf`
   if (includesPdf(parts) && input.tripPdf && tripPdfFits(input.tripPdf, quote)) {
-    pdfBuffer = Buffer.from(input.tripPdf.base64, 'base64')
+    if (!input.preview) pdfBuffer = Buffer.from(input.tripPdf.base64, 'base64')
     pdfName = input.tripPdf.filename
-  } else if (includesPdf(parts)) {
+  } else if (includesPdf(parts) && !input.preview) {
     const identity = await loadDocumentIdentity(tenantId)
     const pdfDoc = type === 'b2c'
       ? createElement(B2CQuotePDF, { quote, company: identity, ...(await b2cPdfProps(db, tenantId, quote as Record<string, unknown>)) })
@@ -495,7 +503,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
           notes: customerNotes(o.quote, L),
           url: o.url,
         })),
-        pdfAttached: !!pdfBuffer,
+        pdfAttached: includesPdf(parts),
         look: await quoteEmailLook(db, tenantId, quote, sender?.logo_url),
         company,
         opening: input.wording?.opening ?? null,
@@ -518,7 +526,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
         validUntil: quote.valid_until,
         season: quote.season,
         viewQuoteUrl,
-        pdfAttached: !!pdfBuffer,
+        pdfAttached: includesPdf(parts),
         look: await quoteEmailLook(db, tenantId, quote, sender?.logo_url),
         company,
       }))
@@ -531,6 +539,17 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
   // (migration 437): it is what gets the sending domain suspended.
   if ((await suppressedAmong([toEmail])).size > 0) {
     return answer(422, { success: false, error: `Not sent: ${toEmail} bounced or reported spam before. Check the address with the client.` })
+  }
+
+  if (input.preview) {
+    const email: PreviewedEmail = {
+      to: toEmail,
+      bcc: (input.copyCompany && sender?.contact_email) || undefined,
+      subject: emailSubject,
+      html: emailHtml,
+      attachments: includesPdf(parts) ? [pdfName] : [],
+    }
+    return answer(200, { success: true, preview: [email] })
   }
 
   const { data: emailData, error: emailError } = await getResend().emails.send({

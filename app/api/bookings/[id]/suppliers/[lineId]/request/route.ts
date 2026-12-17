@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { previewResponse } from '@/lib/email/email-preview'
 import { lineService, lineSupplier } from '@/lib/bookings/service-label'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -9,7 +10,7 @@ import { recordServiceBookingEvent } from '@/lib/bookings/service-booking-events
 import { sendMail } from '@/lib/email-send'
 import { resolveSender } from '@/lib/tenant-email-domain'
 import {
-  REQUEST_TENANT_SELECT, buildRequest, checkAskable, emailRequest, loadRequestLine, markRequestSent, supplierEmail, supplierPhone, waUrl,
+  REQUEST_TENANT_SELECT, buildRequest, checkAskable, emailRequest, loadRequestLine, markRequestSent, requestEmail, supplierEmail, supplierPhone, waUrl,
 } from '@/lib/bookings/supplier-request'
 
 // ============================================
@@ -31,7 +32,7 @@ type Ctx = { params: Promise<{ id: string; lineId: string }> }
 
 // The steps are shared with an approved agent proposal (lib/bookings/supplier-request).
 
-export async function POST(request: NextRequest, { params }: Ctx) {
+async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const denied = roleDenied(auth.role, 'manage')
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     if (status !== 'cancelled' || !line.requested_at) {
       return NextResponse.json({ success: false, error: 'Only a line that was asked and is now Not needed has a supplier to tell' }, { status: 409 })
     }
-    if (body.sent === true && body.channel !== 'email') {
+    if (body.sent === true && body.channel !== 'email' && !preview) {
       await recordServiceBookingEvent(supabase, {
         tenantId: tenant_id, bookingId: id, serviceBookingId: line.id, actor: 'operator', channel: 'whatsapp',
         actorUserId: user?.id ?? null, actorLabel: user?.email ?? null,
@@ -68,14 +69,18 @@ export async function POST(request: NextRequest, { params }: Ctx) {
       serviceDate: line.service_date as string | null,
       serviceTime: line.service_time as string | null,
     })
-    if (body.channel === 'email') {
+    if (body.channel === 'email' || preview) {
       // The same notice by email, sent now (the office pressed it).
       const to = await supplierEmail(supabase, tenant_id, line.supplier_id as string | null, line.contact_email as string | null)
       if (!to) return NextResponse.json({ success: false, error: 'No email address for this supplier — add one on the supplier, or use WhatsApp' }, { status: 409 })
-      const sent = await sendMail({
+      const mail = {
         to,
         subject: `No longer needed: ${lineService(line as { service_description: string | null; supplier_type: string | null })}`,
         html: messageEmailHtml(message),
+      }
+      if (preview) return previewResponse(mail)
+      const sent = await sendMail({
+        ...mail,
         from: resolveSender(tenant ?? {}, process.env.RESEND_FROM_EMAIL || '').from,
         ...(tenant?.contact_email ? { replyTo: tenant.contact_email as string } : {}),
       })
@@ -95,7 +100,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   if (!askable.ok) return NextResponse.json({ success: false, error: askable.error }, { status: askable.status })
   const actor = { tenantId: tenant_id, userId: user?.id ?? null, userLabel: user?.email ?? null }
 
-  if (body.sent === true) {
+  if (body.sent === true && !preview) {
     const marked = await markRequestSent(supabase, actor, id, line, askable.status)
     if (!marked.ok) return NextResponse.json({ success: false, error: marked.error }, { status: marked.status })
     return marked.reminded ? NextResponse.json({ success: true, reminded: true }) : NextResponse.json({ success: true, data: marked.row })
@@ -104,6 +109,10 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   const built = await buildRequest(supabase, actor, id, line, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
   if (!built.ok) return NextResponse.json({ success: false, error: built.error }, { status: built.status })
 
+  if (preview) {
+    const mail = await requestEmail(supabase, actor, line, askable.status, built)
+    return mail.ok ? previewResponse(mail.email) : NextResponse.json({ success: false, error: mail.error }, { status: mail.status })
+  }
   if (body.channel === 'email') {
     const sent = await emailRequest(supabase, actor, id, line, askable.status, built)
     if (!sent.ok) return NextResponse.json({ success: false, error: sent.error }, { status: sent.status })
@@ -138,4 +147,13 @@ export async function DELETE(_request: NextRequest, { params }: Ctx) {
     .eq('service_booking_id', lineId).eq('booking_id', id).is('revoked_at', null)
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   return NextResponse.json({ success: true })
+}
+
+export async function POST(request: NextRequest, ctx: Ctx) {
+  return handle(request, ctx, false)
+}
+
+/** The same email, not sent (lib/email/email-preview). */
+export async function PUT(request: NextRequest, ctx: Ctx) {
+  return handle(request, ctx, true)
 }
