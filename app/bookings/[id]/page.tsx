@@ -13,6 +13,7 @@ import {
   Download, AlertCircle, Star, X as XIcon
 } from 'lucide-react'
 import AssigneeSelect from '@/components/AssigneeSelect'
+import TripCheckCard from '@/components/booking/TripCheckCard'
 import BookingExtrasPanel from '@/components/BookingExtrasPanel'
 import BookingStatusControl, { type StatusOverride } from '@/components/booking/BookingStatusControl'
 import ReviewRequestDialog from '@/components/booking/ReviewRequestDialog'
@@ -668,6 +669,11 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
         {/* Overview Tab */}
         {activeTab === 'overview' && (
           <div className="space-y-4">
+            <TripCheckCard
+              key={`${booking.status}:${booking.balance_due}:${booking.start_date}`}
+              bookingId={resolvedParams.id}
+              onOpenTab={(tab, line) => { setActiveTab(tab); setFocusLineId(line); window.scrollTo({ top: 0 }) }}
+            />
             {/* Booking Info */}
             <div className="bg-white rounded-xl border border-gray-200 p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Booking Information</h3>

@@ -18,10 +18,7 @@ import { resolveCustomerLook } from '@/lib/customer-page/look'
 import { ASK_AFTER_DAYS, OFFER_UNTIL_DAYS } from '@/lib/bookings/review-request'
 import {
   buildAttentionItems,
-  HORIZON_DAYS,
-  BALANCE_SOON_DAYS,
   type AttentionBooking,
-  type AttentionPassenger,
   type AttentionChangeRequest,
   buildAwaitingReplyItems,
   buildReviewItems,
@@ -33,6 +30,7 @@ import {
   type AttentionDismissal,
   type AttentionItem,
 } from '@/lib/dashboard/attention'
+import { loadTripFacts } from '@/lib/trip-check/load'
 import { openSuggestions } from '@/lib/extras-chat/suggestions'
 
 /** Extras in a customer's messages that nobody has added (migration 534). */
@@ -49,7 +47,7 @@ async function chatExtras(
 }
 
 const BOOKING_COLS =
-  'id, booking_number, trip_name, client_id, start_date, status, itinerary_id, balance_due, payment_deadline'
+  'id, booking_number, trip_name, client_id, start_date, end_date, num_travelers, status, itinerary_id, balance_due, payment_deadline'
 
 // Days from the company's today (its timezone), set per request in GET.
 const dayFrom = (today: string, offset: number) => new Date(Date.parse(`${today}T00:00:00Z`) + offset * 864e5).toISOString().slice(0, 10)
@@ -131,37 +129,28 @@ export async function GET() {
     if (denied) return denied
 
     const today = await tenantToday(supabase, authResult.tenant_id)
-    const day = (offset: number) => dayFrom(today, offset)
     const dismissalsPromise = dismissalsFor(supabase)
     const reviewsPromise = reviewsToAsk(supabase, authResult.tenant_id, today)
     const chatExtrasPromise = chatExtras(supabase, authResult.tenant_id, today)
     const enquiriesPromise = unansweredEnquiries(supabase, authResult.tenant_id, today)
 
-    const [departing, balanceDue] = await Promise.all([
+    // Every trip that has not ended: a hotel is asked months ahead, and
+    // tomorrow's car still matters once the trip is running.
+    const upcoming = await fetchAllPages<AttentionBooking, { message?: string }>((from, to) =>
       supabase
         .from('bookings')
         .select(BOOKING_COLS)
         .neq('status', 'cancelled')
-        .gte('start_date', today)
-        .lte('start_date', day(HORIZON_DAYS))
-        .order('start_date', { ascending: true }),
-      supabase
-        .from('bookings')
-        .select(BOOKING_COLS)
-        .neq('status', 'cancelled')
-        .gte('start_date', today)
-        .gt('balance_due', 0)
-        .lte('payment_deadline', day(BALANCE_SOON_DAYS))
-        .order('payment_deadline', { ascending: true }),
-    ])
-    if (departing.error) {
-      console.error('attention: bookings read failed:', departing.error.message)
-      return NextResponse.json({ success: true, data: { items: [], scannedBookings: 0 } })
+        .gte('end_date', today)
+        .order('id')
+        .range(from, to))
+    if (upcoming.error) {
+      console.error('attention: bookings read failed:', upcoming.error.message)
+      return NextResponse.json({ success: false, error: 'Failed to build the attention list' }, { status: 500 })
     }
 
-    const rows = [...(departing.data ?? []), ...(balanceDue.data ?? [])] as AttentionBooking[]
-    const bookingIds = [...new Set(rows.map(b => b.id))]
-    const itineraryIds = [...new Set(rows.map(b => b.itinerary_id).filter((v): v is string => !!v))]
+    const rows = upcoming.data
+    const bookingIds = rows.map(b => b.id)
     const clientIds = [...new Set(rows.map(b => b.client_id).filter((v): v is string => !!v))]
 
     // Customers waiting on us — read whether or not there are bookings, since
@@ -191,24 +180,13 @@ export async function GET() {
       .eq('requested_via', 'portal')
       .in('booking_id', bookingIds)
       .then((r: { data: unknown; error: unknown }) => (r.error ? { data: [] } : r))
-    const [passengers, changeRequests, itineraries, clients, extraRequests] = await Promise.all([
-      // Every passenger: past 1,000 rows the read was cut short and a booking
-      // could look like it had passengers missing.
-      fetchAllPages<{ booking_id: string; passport_number: string | null; date_of_birth: string | null }, { message?: string }>((from, to) =>
-        supabase
-          .from('booking_passengers')
-          .select('id, booking_id, passport_number, date_of_birth')
-          .in('booking_id', bookingIds)
-          .order('id')
-          .range(from, to)),
+    const [{ facts }, changeRequests, clients, extraRequests] = await Promise.all([
+      loadTripFacts(supabase, rows, today),
       supabase
         .from('booking_change_requests')
         .select('booking_id, kind, requested_count, created_at')
         .eq('status', 'pending')
         .in('booking_id', bookingIds),
-      itineraryIds.length
-        ? supabase.from('itineraries').select('id, assigned_guide_id').in('id', itineraryIds)
-        : Promise.resolve({ data: [], error: null }),
       clientIds.length
         ? supabase.from('clients').select('id, full_name').in('id', clientIds)
         : Promise.resolve({ data: [], error: null }),
@@ -217,22 +195,16 @@ export async function GET() {
 
     // A signal whose table is absent (migration pending) contributes nothing
     // rather than sinking the whole list.
-    const guideByItinerary = new Map<string, string | null>()
-    for (const it of (itineraries.data ?? []) as Array<{ id: string; assigned_guide_id: string | null }>) {
-      guideByItinerary.set(it.id, it.assigned_guide_id)
-    }
     const clientNames = new Map<string, string>()
     for (const c of (clients.data ?? []) as Array<{ id: string; full_name: string | null }>) {
       if (c.full_name) clientNames.set(c.id, c.full_name)
     }
 
     const result = buildAttentionItems({
-      departing: (departing.data ?? []) as AttentionBooking[],
-      balanceDue: (balanceDue.data ?? []) as AttentionBooking[],
-      passengers: (passengers.data ?? []) as AttentionPassenger[],
+      bookings: rows,
+      facts,
       changeRequests: (changeRequests.data ?? []) as AttentionChangeRequest[],
       extraRequests: ((extraRequests as { data?: unknown }).data ?? []) as AttentionExtraRequest[],
-      guideByItinerary,
       clientNames,
       today,
     })
