@@ -14,11 +14,12 @@
 // Modelled on /api/whatsapp/voice-note: the same guard, conversation check
 // and clean-up on a failed send.
 
+import { assignOnReply } from '@/lib/inbox/who-replied'
 import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { sendGuard } from '@/lib/send-guard'
-import { requireAuth } from '@/lib/supabase-server'
+import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { MEDIA_BUCKET, outboundFilePath, uploadWhatsAppMedia } from '@/lib/whatsapp/voice-note-storage'
 import { checkSendable, safeFileName } from '@/lib/whatsapp/attachments'
@@ -113,8 +114,9 @@ export async function POST(request: NextRequest) {
       .select()
       .single()
     if (saveErr) throw saveErr
+    const assigned = await assignOnReply(createAdminClient() as never, { tenantId: tenant_id, userId: user.id, channel: 'whatsapp', conversationId: conv.id })
 
-    return NextResponse.json({ success: true, message: saved, message_id: sent.messageId })
+    return NextResponse.json({ success: true, message: saved, message_id: sent.messageId, assigned_to: assigned })
   } catch (error) {
     console.error('attachment send error:', error)
     return fail('Failed to send the file.', 500)

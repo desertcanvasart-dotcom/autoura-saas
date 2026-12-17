@@ -1,16 +1,23 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Loader2, AlertTriangle, Zap } from 'lucide-react'
+import { Loader2, AlertTriangle, Users, Zap } from 'lucide-react'
+import { DEFAULT_GROUP_TOURS_MESSAGE, MAX_GROUP_TOURS_MESSAGE_CHARS } from '@/lib/group-tours/reply'
 import { SaveBar, useUnsavedGuard } from '@/components/settings/SettingsUI'
 
 interface Features {
   copilot_pregenerate_enabled: boolean
   whatsapp_ai_enabled: boolean
   copilot_system_prompt: string
+  group_tours_reply_enabled: boolean
+  group_tours_url: string
+  group_tours_message: string
 }
 
-const KEYS: (keyof Features)[] = ['copilot_pregenerate_enabled', 'whatsapp_ai_enabled', 'copilot_system_prompt']
+const KEYS: (keyof Features)[] = [
+  'copilot_pregenerate_enabled', 'whatsapp_ai_enabled', 'copilot_system_prompt',
+  'group_tours_reply_enabled', 'group_tours_url', 'group_tours_message',
+]
 
 /** Same ceiling as the API (lib/copilot-suggest MAX_TENANT_SYSTEM_PROMPT_CHARS). */
 const MAX_PROMPT_CHARS = 20_000
@@ -110,6 +117,38 @@ export default function CopilotSettingsPage() {
             danger
           />
 
+          <SettingRow
+            icon={<Users className="w-5 h-5 text-primary-600" />}
+            title="Answer group day tour requests automatically"
+            description="When a customer asks on WhatsApp or by email to join a group day tour, the Copilot replies at once, in their language, and sends them to the website below. Nobody reviews it first. It answers once per conversation, stays quiet if your team wrote in the last two hours, and tells your team each time."
+            value={draft.group_tours_reply_enabled}
+            disabled={!isAdmin || saving}
+            onChange={(v) => setDraft(d => (d ? { ...d, group_tours_reply_enabled: v } : d))}
+          >
+            <label htmlFor="group-tours-url" className="block text-xs font-medium text-gray-700 mt-3 mb-1">Group tours website</label>
+            <input
+              id="group-tours-url"
+              type="url"
+              value={draft.group_tours_url}
+              onChange={(e) => setDraft(d => (d ? { ...d, group_tours_url: e.target.value } : d))}
+              disabled={!isAdmin || saving}
+              placeholder="https://"
+              className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm disabled:bg-gray-50"
+            />
+            <label htmlFor="group-tours-message" className="block text-xs font-medium text-gray-700 mt-3 mb-1">What to tell the customer</label>
+            <textarea
+              id="group-tours-message"
+              value={draft.group_tours_message}
+              onChange={(e) => setDraft(d => (d ? { ...d, group_tours_message: e.target.value } : d))}
+              disabled={!isAdmin || saving}
+              maxLength={MAX_GROUP_TOURS_MESSAGE_CHARS}
+              rows={4}
+              placeholder={DEFAULT_GROUP_TOURS_MESSAGE}
+              className="w-full rounded border border-gray-300 p-2 text-sm disabled:bg-gray-50"
+            />
+            <p className="mt-1 text-xs text-gray-500">Leave blank to use the text shown. The Copilot puts it in its own friendly words.</p>
+          </SettingRow>
+
           <div className="border border-gray-200 bg-white rounded-lg p-4">
             <label htmlFor="copilot-system-prompt" className="block text-sm font-medium text-gray-900 mb-0.5">
               Copilot system prompt (advanced)
@@ -140,7 +179,7 @@ export default function CopilotSettingsPage() {
 }
 
 function SettingRow({
-  icon, title, description, value, onChange, disabled, danger,
+  icon, title, description, value, onChange, disabled, danger, children,
 }: {
   icon: React.ReactNode
   title: string
@@ -149,6 +188,8 @@ function SettingRow({
   onChange: (v: boolean) => void
   disabled: boolean
   danger?: boolean
+  /** More settings of this switch, under its description. */
+  children?: React.ReactNode
 }) {
   return (
     <div className={`border rounded-lg p-4 flex items-start gap-4 ${danger && value ? 'border-red-300 bg-red-50/40' : 'border-gray-200 bg-white'}`}>
@@ -156,6 +197,7 @@ function SettingRow({
       <div className="flex-1 min-w-0">
         <h3 className="text-sm font-medium text-gray-900 mb-0.5">{title}</h3>
         <p className={`text-xs leading-relaxed ${danger ? 'text-red-700' : 'text-gray-500'}`}>{description}</p>
+        {children}
       </div>
       <div className="flex-shrink-0">
         <label className={`relative inline-flex items-center cursor-pointer ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}>

@@ -1,6 +1,7 @@
 import { sendGuard } from '@/lib/send-guard'
 import { NextRequest, NextResponse } from 'next/server'
-import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
+import { createAdminClient, createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
+import { assignOnReply, senderNames, COPILOT_SENDER } from '@/lib/inbox/who-replied'
 import { indexWhatsAppReply } from '@/lib/copilot-indexer'
 import { sendWhatsAppMessage, conversationPhoneNumber } from '@/lib/whatsapp'
 import { conversationPhoneKeys } from '@/lib/whatsapp-phone'
@@ -50,7 +51,21 @@ export async function GET(request: NextRequest) {
     // Return in chronological order for display
     const messages = (data || []).reverse()
 
-    return NextResponse.json({ messages })
+    // Who answered: the number is shared, the logins are not. Names are read
+    // with the service role, for the senders of rows RLS let this person see.
+    const tenantId = (messages[0] as { tenant_id?: string | null } | undefined)?.tenant_id
+    const names = tenantId
+      ? await senderNames(createAdminClient() as never, tenantId, messages.map(m => m.sent_by))
+      : new Map<string, string>()
+
+    return NextResponse.json({
+      messages: messages.map(m => ({
+        ...m,
+        sent_by_name: m.sent_by
+          ? names.get(m.sent_by) ?? null
+          : (m.metadata as { ai_generated?: boolean } | null)?.ai_generated ? COPILOT_SENDER : null,
+      })),
+    })
   } catch (error: any) {
     console.error('Error fetching messages:', error)
     return NextResponse.json({ error: error.message }, { status: 500 })
@@ -176,9 +191,18 @@ export async function POST(request: NextRequest) {
       }).catch(() => {})
     }
 
+    // A chat nobody holds becomes this person's.
+    const admin = createAdminClient() as never
+    const userId = authResult.user!.id
+    const [assigned, names] = await Promise.all([
+      assignOnReply(admin, { tenantId: tenant_id, userId, channel: 'whatsapp', conversationId: convId }),
+      tenant_id ? senderNames(admin, tenant_id, [userId]) : new Map<string, string>(),
+    ])
+
     return NextResponse.json({
       success: true,
-      message: savedMessage,
+      message: { ...savedMessage, sent_by_name: names.get(userId) ?? null },
+      assigned_to: assigned,
       // Provider message id (Twilio SID or Meta wamid). The twilio_sid key
       // is kept for existing UI callers.
       message_id: sendResult.messageId,

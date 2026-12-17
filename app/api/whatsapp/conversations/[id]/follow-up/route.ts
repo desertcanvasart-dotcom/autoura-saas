@@ -1,6 +1,7 @@
+import { assignOnReply } from '@/lib/inbox/who-replied'
 import { NextRequest, NextResponse } from 'next/server'
 import { sendGuard } from '@/lib/send-guard'
-import { requireAuth } from '@/lib/supabase-server'
+import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { sendWhatsAppTemplate } from '@/lib/whatsapp'
 import {
   FOLLOW_UP_LANGUAGES,
@@ -137,6 +138,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .from('whatsapp_conversations')
     .update({ last_message_at: new Date().toISOString(), updated_at: new Date().toISOString() })
     .eq('id', id)
+
+  await assignOnReply(createAdminClient() as never, { tenantId: tenant_id, userId: auth.user!.id, channel: 'whatsapp', conversationId: id })
 
   return NextResponse.json({ success: true, message: saved })
 }
