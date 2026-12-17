@@ -1,5 +1,6 @@
 'use client'
 
+import ChatBookingBar from '@/components/booking/ChatBookingBar'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useAuth } from '@/app/contexts/AuthContext'
 import UnifiedConversationComposer from '@/components/unified/UnifiedConversationComposer'
@@ -405,6 +406,15 @@ export default function ConversationsPage() {
                   </div>
                 </div>
               </div>
+
+              <ChatBookingBar
+                key={selectedConversation.id}
+                lookup={selectedConversation.client
+                  ? { client: selectedConversation.client.id }
+                  : { phone: selectedConversation.contact_phone, email: selectedConversation.contact_email }}
+                chat={{ channel: selectedConversation.whatsapp_conversation_id ? 'whatsapp' : 'email', conversation_id: selectedConversation.id }}
+                refreshKey={selectedConversation.messages?.length ?? 0}
+              />
 
               {/* Messages */}
               <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">

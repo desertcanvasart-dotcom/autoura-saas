@@ -32,6 +32,7 @@ import {
 } from '@/lib/whatsapp-cloud-api'
 import { generateDraftReplies } from '@/lib/copilot-suggest'
 import { answerGroupToursOnWhatsApp } from '@/lib/group-tours/auto-reply'
+import { noticeExtrasOnWhatsApp } from '@/lib/extras-chat/notice'
 import { transcribeMessage, transcriptionEnabled, VOICE_ROW_COLS, type VoiceRow } from '@/lib/whatsapp/transcribe'
 import { whatsappModel } from '@/lib/ai/models'
 import { notifyTeam, bellSnippet } from '@/lib/notifications'
@@ -744,6 +745,17 @@ async function processInboundWhatsAppMessage({
   if (body) after(async () => { await groupToursAnswered(body) })
 
   // ============================================
+  // STEP 3d: An extra asked for or agreed (migration 534)
+  // ============================================
+  // From a customer with a trip ahead: noticed on the booking until someone
+  // adds it (lib/extras-chat). Saves a suggestion; sends and charges nothing.
+  const noticeExtras = async (text: string) => {
+    if (!tenantId || !conversationId || msgError || !text.trim()) return
+    await noticeExtrasOnWhatsApp(supabase as never, { tenantId, conversationId, messageSid, text })
+  }
+  if (body) after(() => noticeExtras(body))
+
+  // ============================================
   // STEP 4: AI-Powered Auto-Response
   // ============================================
   // Only process if AI is globally enabled and we have a message body
@@ -882,6 +894,7 @@ async function processInboundWhatsAppMessage({
       const out = await transcribeMessage(admin as never, row as VoiceRow)
       if (!body && out.ok && out.transcript.status === 'done' && out.transcript.text) {
         await groupToursAnswered(out.transcript.text)
+        await noticeExtras(out.transcript.text)
         await pregenerateDrafts(out.transcript.text, true)
       }
     })

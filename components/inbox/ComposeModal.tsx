@@ -110,6 +110,7 @@ export default function ComposeModal({
   onScheduled,
   clients = [],
   inline = false,
+  startText = '',
 }: {
   onClose: () => void
   userId: string
@@ -129,7 +130,10 @@ export default function ComposeModal({
   /** Written below the open conversation instead of over it (a reply or
    *  forward in the Email tab). It can still pop out to the large window. */
   inline?: boolean
+  /** Plain text the message opens with, above the signature. */
+  startText?: string
 }) {
+  const startHtml = startText ? `<p>${startText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>` : ''
   const fileInputRef = useRef<HTMLInputElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
 
@@ -145,7 +149,7 @@ export default function ComposeModal({
   // What is typed. The email being answered or forwarded is kept apart
   // (`quote`), out of the editor, and sent exactly as it was
   // (lib/email/quote-block).
-  const [body, setBody] = useState('')
+  const [body, setBody] = useState(startHtml)
   const [quote, setQuote] = useState(initial.quote)
   const [showPreview, setShowPreview] = useState(false)
   const [threadId, setThreadId] = useState<string | null>(initial.threadId)
@@ -229,7 +233,7 @@ export default function ComposeModal({
         // default one.
         const defaultSig = sigData.signatures?.find((s: EmailSignature) => s.is_default)
         if (defaultSig && !openingDraft) {
-          setBody(`<p></p><br/>${defaultSig.content}`)
+          setBody(`${startHtml || '<p></p>'}<br/>${defaultSig.content}`)
         }
       } catch (err) {
         console.error('Error fetching signatures/templates:', err)

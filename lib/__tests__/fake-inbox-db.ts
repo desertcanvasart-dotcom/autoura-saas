@@ -34,7 +34,13 @@ export function fakeDb(tables: Record<string, any[]>, unique: Record<string, str
         eq: (c: string, v: any) => { where.push(r => r[c] === v); return q },
         in: (c: string, v: any[]) => { where.push(r => v.includes(r[c])); return q },
         is: (c: string, v: any) => { where.push(r => (r[c] ?? null) === v); return q },
-        not: (c: string, _op: string, v: any) => { where.push(r => (r[c] ?? null) !== v); return q },
+        not: (c: string, op: string, v: any) => {
+          const listed = op === 'in' ? String(v).replace(/[()]/g, '').split(',') : null
+          where.push(r => (listed ? !listed.includes(r[c]) : (r[c] ?? null) !== v))
+          return q
+        },
+        neq: (c: string, v: any) => { where.push(r => r[c] !== v); return q },
+        gte: (c: string, v: any) => { where.push(r => r[c] >= v); return q },
         gt: (c: string, v: any) => { where.push(r => r[c] > v); return q },
         ilike: (c: string, v: string) => { where.push(r => String(r[c] ?? '').toLowerCase() === v.replace(/\\(.)/g, '$1').toLowerCase()); return q },
         order: (col: string, o?: { ascending?: boolean }) => { order = { col, asc: o?.ascending !== false }; return q },

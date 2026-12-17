@@ -23,7 +23,7 @@ export const HORIZON_DAYS = 45
 export const BALANCE_SOON_DAYS = 14
 export const URGENT_DAYS = 7
 
-export type AttentionType = 'balance_due' | 'details_missing' | 'no_guide' | 'change_request' | 'extra_request' | 'awaiting_reply' | 'review_request'
+export type AttentionType = 'balance_due' | 'details_missing' | 'no_guide' | 'change_request' | 'extra_request' | 'chat_extra' | 'awaiting_reply' | 'review_request'
 export type Severity = 'urgent' | 'soon'
 
 export interface AttentionItem {
@@ -294,6 +294,41 @@ export function buildAwaitingReplyItems(
 }
 
 // ============================================
+// An extra in a chat that is not on the booking
+// ============================================
+// However far away the trip is: the customer believes it is arranged.
+
+export interface AttentionChatExtra {
+  id: string
+  booking_id: string
+  title: string
+  agreed: boolean
+}
+
+export function buildChatExtraItems(
+  suggestions: readonly AttentionChatExtra[],
+  bookings: readonly AttentionBooking[],
+  clientNames: Map<string, string> = new Map()
+): AttentionItem[] {
+  const byId = new Map(bookings.map(b => [b.id, b]))
+  return suggestions.flatMap((s): AttentionItem[] => {
+    const b = byId.get(s.booking_id)
+    if (!b || b.status === 'cancelled') return []
+    return [{
+      type: 'chat_extra',
+      severity: s.agreed ? 'urgent' : 'soon',
+      bookingId: b.id,
+      bookingNumber: b.booking_number ?? null,
+      tripName: b.trip_name ?? null,
+      clientName: (b.client_id && clientNames.get(b.client_id)) ?? null,
+      startDate: b.start_date ?? null,
+      detail: { suggestionId: s.id, title: s.title, agreed: s.agreed },
+      href: `/bookings/${b.id}#extras`,
+    }]
+  })
+}
+
+// ============================================
 // A trip that ended: ask for a review
 // ============================================
 
@@ -347,6 +382,7 @@ export function attentionKey(item: AttentionItem): string {
     parts.push(String(d.requestedAt ?? ''))
   }
   if (item.type === 'extra_request') parts.push(String(d.title ?? ''))
+  if (item.type === 'chat_extra') parts.push(String(d.suggestionId ?? ''))
   if (item.type === 'no_guide') parts.push(item.href)
   return parts.join(':').slice(0, 500)
 }

@@ -7,6 +7,7 @@ import { useTenant } from '@/app/contexts/TenantContext'
 import Link from 'next/link'
 import ComposeModal, { type ComposeMode } from '@/components/inbox/ComposeModal'
 import ThreadView from '@/components/inbox/ThreadView'
+import ChatBookingBar from '@/components/booking/ChatBookingBar'
 import ScheduledList from '@/components/inbox/ScheduledList'
 import { RenameFolderDialog, DeleteFolderDialog } from '@/components/inbox/FolderDialogs'
 import RulesPanel from '@/components/inbox/RulesPanel'
@@ -96,7 +97,7 @@ export default function InboxPage() {
   // The composer: a new message, a reply / reply all / forward of a message,
   // or a saved draft reopened from Drafts.
   const [compose, setCompose] = useState<{
-    mode: ComposeMode; source: Email | null; draftMessageId: string | null; draftGmailId?: string | null
+    mode: ComposeMode; source: Email | null; draftMessageId: string | null; draftGmailId?: string | null; startText?: string
   } | null>(null)
   const openCompose = (mode: ComposeMode, source: Email | null = null, draftMessageId: string | null = null) =>
     setCompose({ mode, source, draftMessageId })
@@ -960,6 +961,7 @@ ${bodyText}`
           source={compose.source}
           draftMessageId={compose.draftMessageId}
           draftGmailId={compose.draftGmailId ?? null}
+          startText={compose.startText}
           ownAddresses={connectedEmail ? [connectedEmail] : []}
           onScheduled={at => {
             setNotice({
@@ -1665,6 +1667,18 @@ ${bodyText}`
               {threadOwner && (
                 <p className="text-xs text-gray-500 mb-2">Handled by <span className="font-medium text-gray-700">{threadOwner.name}</span></p>
               )}
+              {/* The customer's trip, to add an extra they agreed to here. */}
+              <ChatBookingBar
+                key={selectedEmail.threadId}
+                className="mb-3 rounded-lg border"
+                lookup={{ email: customerOfThread(selectedEmail, thread, a => isOwnAddress(knownOwn(own), a))?.email ?? null }}
+                chat={{ channel: 'email', conversation_id: null }}
+                refreshKey={thread.length}
+                onOffer={compose ? undefined : text => {
+                  const theirs = [...thread].reverse().find(m => !isFromMe(m)) ?? selectedEmail
+                  setCompose({ mode: 'reply', source: theirs, draftMessageId: null, startText: text })
+                }}
+              />
               <ThreadView
                 key={selectedEmail.threadId + ':' + thread.length}
                 messages={thread.length ? thread : [selectedEmail]}
