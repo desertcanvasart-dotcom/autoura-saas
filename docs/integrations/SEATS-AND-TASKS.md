@@ -34,6 +34,7 @@ Missing: nobody **owns** a kind of work, so every generation asks again who does
 | `holder_member_id` | The person holding it (`team_members`), or |
 | `holder_agent_id` | the AI agent holding it (`agents`). At most one of the two; neither = vacant. |
 | `takes_trip_checks` | This seat gets one task per trip with something to chase (migration 537, docs/plans/TRIP-CHECKER.md). At most one per company. |
+| `takes_enquiries` | This seat gets a task for each request to answer or follow up (migration 538, docs/plans/ENQUIRY-AGENT.md). At most one per company. |
 | `takes_generated` | This seat receives the department's generated tasks. At most one per department. |
 | `sort_order`, `created_at`, `updated_at` | |
 

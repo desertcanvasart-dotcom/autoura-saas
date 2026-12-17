@@ -10568,6 +10568,7 @@ export interface Database {
           holder_agent_id: string | null
           takes_generated: boolean
           takes_trip_checks: boolean
+          takes_enquiries: boolean
           sort_order: number
           created_by: string | null
           created_at: string
@@ -10584,6 +10585,7 @@ export interface Database {
           holder_agent_id?: string | null
           takes_generated?: boolean
           takes_trip_checks?: boolean
+          takes_enquiries?: boolean
           sort_order?: number
           created_by?: string | null
           created_at?: string
@@ -10600,6 +10602,7 @@ export interface Database {
           holder_agent_id?: string | null
           takes_generated?: boolean
           takes_trip_checks?: boolean
+          takes_enquiries?: boolean
           sort_order?: number
           created_by?: string | null
           created_at?: string

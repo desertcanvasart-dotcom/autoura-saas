@@ -9,7 +9,7 @@
 // The pure rules live here (tests: lib/__tests__/seats.test.ts); the routes
 // under app/api/settings/seats only read, check and write.
 
-export const SEAT_COLS = 'id, tenant_id, department_id, name, description, holder_member_id, holder_agent_id, backup_member_id, takes_generated, takes_trip_checks, sort_order, created_at, updated_at'
+export const SEAT_COLS = 'id, tenant_id, department_id, name, description, holder_member_id, holder_agent_id, backup_member_id, takes_generated, takes_trip_checks, takes_enquiries, sort_order, created_at, updated_at'
 
 export interface SeatRow {
   id: string
@@ -24,6 +24,8 @@ export interface SeatRow {
   takes_generated: boolean
   /** Gets one task per trip with something to chase (537); one seat per company. */
   takes_trip_checks?: boolean
+  /** Gets a task for each request to answer or follow up (538); one seat per company. */
+  takes_enquiries?: boolean
   sort_order: number
 }
 
@@ -69,6 +71,7 @@ export interface SeatInput {
   backup_member_id?: string | null
   takes_generated?: boolean
   takes_trip_checks?: boolean
+  takes_enquiries?: boolean
   sort_order?: number
 }
 
@@ -110,6 +113,10 @@ export function validateSeat(body: unknown, create: boolean): { ok: true; value:
     if (typeof b.takes_trip_checks !== 'boolean') return { ok: false, error: 'takes_trip_checks is true or false.' }
     out.takes_trip_checks = b.takes_trip_checks
   }
+  if (b.takes_enquiries !== undefined) {
+    if (typeof b.takes_enquiries !== 'boolean') return { ok: false, error: 'takes_enquiries is true or false.' }
+    out.takes_enquiries = b.takes_enquiries
+  }
   if (b.sort_order !== undefined) {
     if (typeof b.sort_order !== 'number' || !Number.isInteger(b.sort_order) || b.sort_order < 0 || b.sort_order > 10_000) return { ok: false, error: 'sort_order is a whole number.' }
     out.sort_order = b.sort_order
@@ -122,6 +129,7 @@ export function seatWriteError(message: string): string {
   if (/seats_name_per_department/.test(message)) return 'That department already has a seat with this name.'
   if (/seats_one_generated_per_department/.test(message)) return 'Another seat in this department already takes its generated tasks.'
   if (/seats_one_trip_check_per_company/.test(message)) return 'Another seat already gets the trip checks.'
+  if (/seats_one_enquiry_per_company/.test(message)) return 'Another seat already follows up enquiries.'
   if (/another company|not an agent of this company/.test(message)) return 'That department, person or agent is not one of your company’s.'
   return message
 }

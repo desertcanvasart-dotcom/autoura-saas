@@ -24,6 +24,9 @@ import { ASKABLE_STATUSES, normalizeStatus } from '@/lib/bookings/service-bookin
 import { lineService, lineSupplier } from '@/lib/bookings/service-label'
 import { whatsappRecipient } from '@/lib/communication-utils'
 import { proposedRateTarget } from './rate-intents'
+import { adminDb } from '@/lib/supabase-server'
+import { followUpTarget } from '@/lib/whatsapp/follow-up'
+import { FOLLOW_UP_LANGUAGES, isFollowUpLanguage, type FollowUpLanguage } from '@/lib/whatsapp-templates'
 
 type Body = Record<string, unknown>
 
@@ -36,6 +39,8 @@ export const INTENT_KINDS = {
   'rate.reply': { scope: 'suppliers:propose', channels: ['email'] },
   'supplier.message': { scope: 'suppliers:propose', channels: ['email'] },
   'supplier.cancel': { scope: 'suppliers:propose', channels: ['email'] },
+  // The company's approved WhatsApp follow-up (docs/plans/ENQUIRY-AGENT.md, migration 538).
+  'whatsapp.follow_up': { scope: 'messages:draft', channels: ['whatsapp'] },
 } as const satisfies Record<string, { scope: AgentScope; channels: readonly string[] }>
 export type IntentKind = keyof typeof INTENT_KINDS
 export type IntentChannel = 'email' | 'whatsapp'
@@ -74,7 +79,7 @@ export function isIntentKind(v: unknown): v is IntentKind {
 
 /** What the approver is shown, and what will run. Pure, so the approval route can rebuild and compare. */
 export interface IntentTarget {
-  targetTable: 'b2c_quotes' | 'b2b_quotes' | 'booking_supplier_status' | 'accommodation_rates' | 'nile_cruises' | 'rate_requests'
+  targetTable: 'b2c_quotes' | 'b2b_quotes' | 'booking_supplier_status' | 'accommodation_rates' | 'nile_cruises' | 'rate_requests' | 'whatsapp_conversations'
   /** Which stay of which trip, when one record can be asked more than once (rate.request). */
   targetKey?: string
   payload: Record<string, unknown>
@@ -272,9 +277,9 @@ export async function loadLine(tx: PoolClient, tenantId: string, id: string): Pr
 
 const OUT = 'id, kind, target_table, target_id, task_id, status, preview, reason, decision_note, decided_at, executed_at, error, expires_at, created_at, updated_at'
 
-/** POST /api/v1/intents {kind, target_id, channel, reason?, task_id?, parts?, row_key?, message?, expects_answer?} */
+/** POST /api/v1/intents {kind, target_id, channel, reason?, task_id?, parts?, row_key?, message?, expects_answer?, language?} */
 export async function proposeIntent(tx: PoolClient, ctx: AgentContext, body: Body): Promise<HandlerResult> {
-  const extra = Object.keys(body).filter(k => !['kind', 'target_id', 'channel', 'reason', 'task_id', 'parts', 'row_key', 'message', 'expects_answer'].includes(k))
+  const extra = Object.keys(body).filter(k => !['kind', 'target_id', 'channel', 'reason', 'task_id', 'parts', 'row_key', 'message', 'expects_answer', 'language'].includes(k))
   if (extra.length) return fail(400, 'unknown_field', `Not something an agent can set here: ${extra.slice(0, 5).join(', ')}. The recipient is always the one on file.`)
   if (!isIntentKind(body.kind)) return fail(400, 'invalid', `kind is one of ${Object.keys(INTENT_KINDS).join(', ')}.`)
   const kind = body.kind
@@ -310,6 +315,10 @@ export async function proposeIntent(tx: PoolClient, ctx: AgentContext, body: Bod
     return fail(400, 'invalid', 'expects_answer is true or false, for rate.reply only.')
   }
 
+  if (kind === 'whatsapp.follow_up' ? !isFollowUpLanguage(body.language) : body.language !== undefined && body.language !== null) {
+    return fail(400, 'invalid', `language is for whatsapp.follow_up, and is one of ${FOLLOW_UP_LANGUAGES.join(', ')}.`)
+  }
+
   await tx.query('select public.action_intents_expire_due()')
 
   let built: BuiltTarget
@@ -317,6 +326,10 @@ export async function proposeIntent(tx: PoolClient, ctx: AgentContext, body: Bod
     const q = await loadQuote(tx, ctx.tenantId, body.target_id)
     if (!q) return fail(404, 'not_found', 'No such quote in this company.')
     built = quoteTarget(q, channel as IntentChannel)
+  } else if (kind === 'whatsapp.follow_up') {
+    const seen = (await tx.query('select 1 from public.whatsapp_conversations where id = $1 and tenant_id = $2', [body.target_id, ctx.tenantId])).rows[0]
+    if (!seen) return fail(404, 'not_found', 'No such WhatsApp conversation in this company.')
+    built = await followUpTarget(adminDb() as never, ctx.tenantId, body.target_id, body.language as FollowUpLanguage)
   } else if (isRateKind(kind)) {
     built = await proposedRateTarget(tx, ctx, kind, body, taskId, message)
   } else {

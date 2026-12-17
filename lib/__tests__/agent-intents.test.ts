@@ -53,7 +53,7 @@ describe('what can be proposed', () => {
   it('each kind is proposed with its own permission, and those are the routes\' permissions', () => {
     expect(INTENT_KINDS['quote.send'].scope).toBe('quotes:propose')
     expect(INTENT_KINDS['supplier.request'].scope).toBe('suppliers:propose')
-    expect([...PROPOSE_SCOPES].sort()).toEqual(['quotes:propose', 'suppliers:propose'])
+    expect([...PROPOSE_SCOPES].sort()).toEqual(['messages:draft', 'quotes:propose', 'suppliers:propose'])
   })
 })
 

@@ -63,9 +63,9 @@ export async function releaseGenerated(ctx: SeatAdmin, departmentId: string, exc
   return error ? error.message : null
 }
 
-/** One seat per company gets the trip checks: the others stop. */
-export async function releaseTripChecks(ctx: SeatAdmin, exceptId: string): Promise<string | null> {
-  const { error } = await ctx.db.from('seats').update({ takes_trip_checks: false }).eq('tenant_id', ctx.tenantId).eq('takes_trip_checks', true).neq('id', exceptId)
+/** One seat per company gets the trip checks, and one follows up enquiries: the others stop. */
+export async function releaseOthers(ctx: SeatAdmin, what: 'takes_trip_checks' | 'takes_enquiries', exceptId: string): Promise<string | null> {
+  const { error } = await ctx.db.from('seats').update(what === 'takes_enquiries' ? { takes_enquiries: false } : { takes_trip_checks: false }).eq('tenant_id', ctx.tenantId).eq(what, true).neq('id', exceptId)
   return error ? error.message : null
 }
 

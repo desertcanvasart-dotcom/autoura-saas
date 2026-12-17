@@ -202,6 +202,19 @@ export default function AiAgentsPage() {
           <li>A supplier who declined, a double booking, a passport that runs out and health or diet needs stay with your team. The agent sees how many travellers miss something, never passport numbers or health details.</li>
         </ol>
         <p className="text-gray-600 mb-3">A person can hold this seat too: they get the same tasks, and do the writing themselves.</p>
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">An Agent That Follows Up Enquiries</h3>
+        <p className="text-gray-600 mb-3">
+          Copilot drafts your first reply. This agent looks after the request from there until the booking. In <strong>Settings &rsaquo; Seats</strong>, tick <strong>Follows up enquiries</strong> on one seat, and give the seat to an agent with <strong>Read its tasks</strong>, <strong>Work its tasks</strong>, <strong>Read messages</strong> and <strong>Draft replies</strong>. Then:
+        </p>
+        <ol className="list-decimal list-inside space-y-2 text-gray-700 mb-3">
+          <li>A customer who has waited 8 working hours for your answer gets a task. If Copilot already has a draft, the agent tells your team; if not, it writes one.</li>
+          <li>A customer who has been silent for 3 days after you wrote gets one follow-up, and a second one 7 days later. There is never a third.</li>
+          <li>By email, and on WhatsApp within 24 hours of their last message, the agent drafts a message about their own request in <strong>Copilot</strong>. After 24 hours WhatsApp only takes an approved message, so the agent proposes yours in <strong>Approvals</strong>, in their language.</li>
+          <li>The task closes by itself when somebody writes, or when the request is booked or closed. If you handled it by phone, mark the task done.</li>
+        </ol>
+        <p className="text-gray-600 mb-3">
+          At most 10 new tasks a day are opened, only for requests active in the last 21 days. Customers who are blocked, booked, turned the quote down or were closed on the <Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales board</Link> are left alone, and the agent never moves a card, offers a discount or promises a date. A person can hold this seat too.
+        </p>
         <ScreenshotPlaceholder caption="The Approvals page: a proposal to send a quote, with its price, recipient, the agent's note, and Approve and Reject" />
       </section>
 
@@ -217,7 +230,7 @@ export default function AiAgentsPage() {
           <li>Give the agent a seat in <strong>Settings &rsaquo; Seats</strong>. Choose who hears about it when the agent hands a task back; with nobody chosen, your owners and admins do.</li>
         </ol>
         <p className="text-gray-600 mb-3">
-          <strong>When it runs.</strong> When a task lands on the agent, Autoura starts it within about a minute. It looks again once a day while the task is open (every three days for a trip check), and sooner when someone approves or rejects something it proposed for the task, or a hotel or cruise answers its rate request. You can also click <strong>Run now</strong> on the task. Other incoming messages don&apos;t start it.
+          <strong>When it runs.</strong> When a task lands on the agent, Autoura starts it within about a minute. It looks again once a day while the task is open (every three days for a trip check or an enquiry), and sooner when someone approves or rejects something it proposed for the task, or a hotel or cruise answers its rate request. You can also click <strong>Run now</strong> on the task. Other incoming messages don&apos;t start it.
         </p>
         <p className="text-gray-600 mb-3">
           <strong>What it does.</strong> It reads the task and what it links to, then works it with its permissions: drafts quotes and replies, proposes quote sends and supplier emails for Approvals, ticks checklist rows, and leaves a signed note. When the task is really finished it marks it done and attaches what it made. If it can&apos;t go on (a missing rate, a question only a person can answer), it <strong>hands the task back</strong>: the task shows <strong>Needs a person</strong> and the bell rings. A run stops after 30 steps.

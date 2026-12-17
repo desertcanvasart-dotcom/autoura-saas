@@ -24,7 +24,7 @@ export const AGENT_SCOPES = {
   'tasks:read': { phase: 2, label: 'Read its tasks', detail: 'Its own tasks: assigned to it, or nobody\'s task of a seat it holds. Never other people\'s.' },
   'messages:read': { phase: 3, label: 'Read messages', detail: 'WhatsApp and email conversations and their messages.' },
   // Phase 3 — writes. Every write needs an Idempotency-Key and is logged; none deletes anything.
-  'messages:draft': { phase: 3, label: 'Draft replies', detail: 'Put a reply in the Copilot queue, marked as drafted by this agent. A person approves and sends it.' },
+  'messages:draft': { phase: 3, label: 'Draft replies', detail: 'Put a reply in the Copilot queue, marked as drafted by this agent. A person approves and sends it. After 24 hours of silence on WhatsApp, propose your approved follow-up message instead; it waits in Approvals.' },
   'leads:write': { phase: 3, label: 'Change leads', detail: 'Create a lead, add a note, move a client between lead, active and inactive (never blocked).' },
   'clients:write': { phase: 3, label: 'Edit client details', detail: 'Contact details and preferences. Not notes, passports, birth dates or consent.' },
   'quotes:write': { phase: 3, label: 'Close quotes', detail: 'Mark a quote expired or rejected. Sending and accepting stay with people.' },

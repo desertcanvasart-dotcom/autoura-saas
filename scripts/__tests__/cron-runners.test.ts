@@ -456,6 +456,7 @@ describe('cron-mail-alerts', { timeout: 30_000 }, () => {
       '/api/cron/mail-alerts': { body: JSON.stringify({ success: true, mailboxes: 4, checked: 4, failed: 0, results: [] }) },
       '/api/cron/service-booking-deadlines': { body: JSON.stringify({ success: true, waiting: 0, nudged: 0, expired: 0, failures: [] }) },
       '/api/cron/rate-requests': { body: JSON.stringify({ success: true, waiting: 0, expired: 0, failures: [] }) },
+      '/api/cron/enquiries': { body: JSON.stringify({ success: true, companies: 1, opened: 0, closed: 0, failures: [] }) },
     })
     const res = await run(MAIL_ALERTS, { CRON_TARGET_URL: stub.url, CRON_SECRET: 's3cret' })
     expect(res.code).toBe(0)
@@ -473,6 +474,7 @@ describe('cron-mail-alerts', { timeout: 30_000 }, () => {
       },
       '/api/cron/service-booking-deadlines': { body: JSON.stringify({ success: true, waiting: 0, nudged: 0, expired: 0, failures: [] }) },
       '/api/cron/rate-requests': { body: JSON.stringify({ success: true, waiting: 0, expired: 0, failures: [] }) },
+      '/api/cron/enquiries': { body: JSON.stringify({ success: true, companies: 1, opened: 0, closed: 0, failures: [] }) },
     })
     const res = await run(MAIL_ALERTS, { CRON_TARGET_URL: stub.url, CRON_SECRET: 's3cret' })
     expect(res.code).toBe(1)
@@ -485,6 +487,7 @@ describe('cron-mail-alerts', { timeout: 30_000 }, () => {
       '/api/cron/mail-alerts': { body: JSON.stringify({ success: true, mailboxes: 1, checked: 1, failed: 0, results: [] }) },
       '/api/cron/service-booking-deadlines': { body: JSON.stringify({ success: false, waiting: 3, nudged: 1, expired: 1, failures: ['line-9: boom'] }) },
       '/api/cron/rate-requests': { body: JSON.stringify({ success: true, waiting: 0, expired: 0, failures: [] }) },
+      '/api/cron/enquiries': { body: JSON.stringify({ success: true, companies: 1, opened: 0, closed: 0, failures: [] }) },
     })
     const res = await run(MAIL_ALERTS, { CRON_TARGET_URL: stub.url, CRON_SECRET: 's3cret' })
     expect(stub.hits.some(h => h.startsWith('/api/cron/service-booking-deadlines'))).toBe(true)
@@ -498,6 +501,7 @@ describe('cron-mail-alerts', { timeout: 30_000 }, () => {
       '/api/cron/mail-alerts': { status: 500, body: JSON.stringify({ error: 'db down' }) },
       '/api/cron/service-booking-deadlines': { body: JSON.stringify({ success: true, waiting: 0, nudged: 0, expired: 0, failures: [] }) },
       '/api/cron/rate-requests': { body: JSON.stringify({ success: true, waiting: 0, expired: 0, failures: [] }) },
+      '/api/cron/enquiries': { body: JSON.stringify({ success: true, companies: 1, opened: 0, closed: 0, failures: [] }) },
     })
     const res = await run(MAIL_ALERTS, { CRON_TARGET_URL: stub.url, CRON_SECRET: 's3cret' })
     expect(stub.hits.some(h => h.startsWith('/api/cron/service-booking-deadlines'))).toBe(true)
@@ -509,11 +513,24 @@ describe('cron-mail-alerts', { timeout: 30_000 }, () => {
       '/api/cron/mail-alerts': { body: JSON.stringify({ success: true, mailboxes: 1, checked: 1, failed: 0, results: [] }) },
       '/api/cron/service-booking-deadlines': { body: JSON.stringify({ success: true, waiting: 0, nudged: 0, expired: 0, failures: [] }) },
       '/api/cron/rate-requests': { body: JSON.stringify({ success: false, waiting: 2, expired: 1, failures: ['rq-1: boom'] }) },
+      '/api/cron/enquiries': { body: JSON.stringify({ success: true, companies: 1, opened: 0, closed: 0, failures: [] }) },
     })
     const res = await run(MAIL_ALERTS, { CRON_TARGET_URL: stub.url, CRON_SECRET: 's3cret' })
     expect(stub.hits.some(h => h.startsWith('/api/cron/rate-requests'))).toBe(true)
     expect(res.stdout).toContain('2 past reply time, 1 marked No reply')
     expect(res.stderr).toContain('rq-1: boom')
+    expect(res.code).toBe(1)
+  })
+
+  it('also follows up enquiries, and exits 1 when that fails', async () => {
+    const fine = { body: JSON.stringify({ success: true, failures: [] }) }
+    const stub = await stubByPath({
+      '/api/cron/mail-alerts': fine, '/api/cron/service-booking-deadlines': fine, '/api/cron/rate-requests': fine,
+      '/api/cron/enquiries': { body: JSON.stringify({ success: false, companies: 1, opened: 2, closed: 1, failures: ['co-1: boom'] }) },
+    })
+    const res = await run(MAIL_ALERTS, { CRON_TARGET_URL: stub.url, CRON_SECRET: 's3cret' })
+    expect(res.stdout).toContain('1 company, 2 task(s) opened, 1 closed')
+    expect(res.stderr).toContain('co-1: boom')
     expect(res.code).toBe(1)
   })
 

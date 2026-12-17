@@ -61,6 +61,8 @@ export interface ApprovalStore {
   line(tenantId: string, id: string): Promise<LineSnapshot | null>
   /** A rate request, reminder or reply rebuilt from today's records (lib/agents/rate-intents). */
   rate(intent: IntentRow): Promise<BuiltTarget>
+  /** A WhatsApp follow-up rebuilt from the conversation as it is now (lib/whatsapp/follow-up). */
+  followUp(intent: IntentRow): Promise<BuiltTarget>
 }
 
 type Failed = { ok: false; status: number; error: string }
@@ -78,6 +80,8 @@ export interface Executors {
   markSupplierSent(input: { bookingId: string; lineId: string }): Promise<{ ok: true; detail: Record<string, unknown> } | { ok: false; status: number; error: string }>
   /** The hotel agent's emails: rate requests, reminders, replies, and notices about a booked service. */
   supplierMail(intent: IntentRow, payload: Record<string, unknown>): Promise<ReadyEmail | Failed>
+  /** The company's approved WhatsApp follow-up, sent now. */
+  sendFollowUp(payload: Record<string, unknown>): Promise<{ ok: true; detail: Record<string, unknown> } | Failed>
   /** The email a quote or a service request would send, not sent. */
   previewSend(kind: 'quote.send' | 'supplier.request', payload: Record<string, unknown>, opts: { allowIncomplete: boolean; parts: SendParts }): Promise<{ ok: true; emails: PreviewedEmail[] } | Failed>
 }
@@ -94,6 +98,8 @@ export function requiredRole(intent: Pick<IntentRow, 'kind' | 'payload'>): RoleL
   if (intent.kind === 'quote.send') return intent.payload.quote_type === 'b2b' ? 'manage' : 'staff'
   // As "Ask for rates" on the task: any staff member.
   if (isRateKind(intent.kind)) return 'staff'
+  // As the follow-up button in the inbox.
+  if (intent.kind === 'whatsapp.follow_up') return 'staff'
   return 'manage'
 }
 
@@ -120,6 +126,7 @@ export async function checkDecidable(store: ApprovalStore, person: Person, id: s
 /** Re-read the record and rebuild what would run, on a channel. */
 async function rebuild(store: ApprovalStore, intent: IntentRow, channel: IntentChannel): Promise<BuiltTarget> {
   if (isRateKind(intent.kind)) return store.rate(intent)
+  if (intent.kind === 'whatsapp.follow_up') return store.followUp(intent)
   if (intent.kind === 'quote.send') {
     const q = await store.quote(intent.tenant_id, intent.target_table as 'b2c_quotes' | 'b2b_quotes', intent.target_id)
     if (!q) return { ok: false, status: 409, code: 'gone', message: 'The quote is no longer there.' }
@@ -248,8 +255,8 @@ export async function approveIntent(store: ApprovalStore, run: Executors, person
       return out(200, { success: true, status: 'executed', result })
     }
     if (kind !== 'supplier.request') {
-      const ready = await run.supplierMail(intent, p)
-      const sent = ready.ok ? await ready.send() : ready
+      const ready = kind === 'whatsapp.follow_up' ? null : await run.supplierMail(intent, p)
+      const sent = ready === null ? await run.sendFollowUp(p) : ready.ok ? await ready.send() : ready
       if (!sent.ok) {
         await store.finish(person.tenantId, intent.id, 'approved', { status: 'failed', error: sent.error })
         return refuse(sent.status, 'not_sent', sent.error)
