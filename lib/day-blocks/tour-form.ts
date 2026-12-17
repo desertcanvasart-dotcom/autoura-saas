@@ -42,6 +42,8 @@ export interface TourDayFill {
   transportType: '' | 'flight'
   legFrom: string
   legTo: string
+  /** A day trip: the city it starts from and comes back to. '' = none. */
+  dayTripFrom: string
   length: '' | 'half_day' | 'day_tour' | 'long_day_tour'
   noSightseeing: boolean
   cruiseAssist: { embark?: boolean; disembark?: boolean }
@@ -117,6 +119,7 @@ export function blockToTourDay(block: GridBlock, fees: readonly FeeOption[], opt
     transportType: moves && flight ? 'flight' : '',
     legFrom: moves ? block.city ?? '' : '',
     legTo: moves ? block.to_city ?? '' : '',
+    dayTripFrom: block.day_out_from ?? '',
     length: blockLength(block.transport),
     noSightseeing: block.attractions.length + block.photo_stops.length === 0 && block.day_type !== 'tour',
     cruiseAssist,

@@ -93,6 +93,21 @@ describe('priced', () => {
     expect(r.holes.some(h => h.dayNumber === 2 && /No intercity day trip rate for Sedan Cairo → Alexandria/.test(h.message))).toBe(true)
   })
 
+  it('the guide of the place visited, when the starting city has none', async () => {
+    const t = fullRateTables()
+    const days = TRIP.map(d => d.day_trip_from ? { ...d, services: { ...d.services, guide_required: true } } : d)
+    t.tour_templates = [{ ...cairoTemplateRow, itinerary: days, duration_days: 4, tour_type: 'multi_day' }]
+    t.transportation_rates = route('intercity_day_trip', 'Cairo', 'Alexandria', 120)
+    const guide = (city: string, rate: number) => ({ id: `g-${city}`, guide_language: 'english', guide_type: 'egyptologist', guide_mode: 'spot', tour_duration: 'full_day', city, other_cities: [], other_languages: [], base_rate_eur: rate, base_rate_non_eur: rate, is_active: true })
+    const guideOn = async (rows: unknown[]) => {
+      t.guide_rates = rows; setMockTables(t)
+      const r = await calculateDayBasedPricing({ templateId: TEMPLATE_ID, tenantId: 'test-tenant', tier: 'standard', isEurPassport: true, language: 'English', marginPercent: 0 } as never)
+      return r.services.filter(s => s.dayNumber === 2 && s.serviceType === 'guide').map(s => s.unitCost)
+    }
+    expect(await guideOn([guide('Alexandria', 70)])).toEqual([70])
+    expect(await guideOn([guide('Alexandria', 70), guide('Cairo', 50)])).toEqual([50])
+  })
+
   it('the editor’s preview shows the same line', async () => {
     setMockTables({ transportation_rates: route('intercity_day_trip', 'Cairo', 'Alexandria', 120) })
     const p = await previewDayTransport({ tenantId: 'test-tenant' }, TRIP, { pax: 2 })

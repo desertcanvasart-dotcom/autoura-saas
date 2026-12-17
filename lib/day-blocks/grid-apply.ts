@@ -45,6 +45,9 @@ import { cruiseDayCar, carItems } from '@/app/pricing-grid/lib/cruise-day-car'
 export interface GridBlock extends DayBlock {
   /** From /api/day-blocks: each paid attraction and the fee(s) it lands on. */
   attraction_checks?: { name: string; ok: boolean; fees?: string[] }[]
+  /** From /api/day-blocks: dayOutFrom() of the block. The tour form reads it
+   *  here: importing this module would put the city tables in the Tours page. */
+  day_out_from?: string | null
 }
 
 export interface BlockApplied {
@@ -214,10 +217,22 @@ const words = (s: string | null | undefined) => norm(s).replace(/[^a-z0-9]+/g, '
 const names = (label: string | null | undefined, place: string | null | undefined) =>
   !!words(place) && ` ${words(label)} `.includes(` ${words(place)} `)
 
-/** The city a block's own transport line starts from: "road Aswan-Abu Simbel-Aswan, 12h" → Aswan. */
+/** The city a block's own transport line starts from: "road Aswan-Abu Simbel-Aswan, 12h",
+ *  "day trip Cairo-Alexandria-Cairo", "regular vehicle Cairo-Fayoum-Cairo". */
 export function transportStart(transport: string | null | undefined): string | null {
-  const m = String(transport ?? '').match(/^\s*(?:by\s+)?(?:road|car|drive|driving|coach|bus|van)?\s*[:,]?\s*([A-Za-z][A-Za-z .'’]*?)\s*(?:-|–|—|→|>|\bto\b)/i)
+  const m = String(transport ?? '').match(/^\s*(?:by\s+)?(?:(?:regular|private)\s+)?(?:road|car|drive|driving|coach|bus|van|vehicle|day trip)?\s*[:,]?\s*([A-Za-z][A-Za-z .'’]*?)\s*(?:-|–|—|→|>|\bto\b)/i)
   return m ? m[1].trim() || null : null
+}
+
+/**
+ * Where a day out of town starts and ends, when the block says it: the party
+ * leaves that city, sees the sights in another, and is back the same night.
+ * null = the day is in the block's own city, next door, or moves on.
+ */
+export function dayOutFrom(block: { transport: string | null; city: string | null; day_type: string; night: string }): string | null {
+  if (block.day_type !== 'tour' || block.night !== 'same') return null
+  const start = transportStart(block.transport)
+  return start && block.city && farApart(start, block.city) ? start : null
 }
 
 /** Journeys that take the party out of a city and back the same day. */
@@ -258,15 +273,16 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   const toPick: string[] = []
   const city = block.city ?? day.city
   // Where the day starts, when the block visits somewhere else (Abu Simbel
-  // from Aswan): the hotel's city tonight, else the day's own city before the
-  // block (a tour's day says Aswan), else the city the block's transport line
-  // starts from. Only a city the agency has rates in counts. When the place
+  // from Aswan): the hotel's city tonight, else the city the block goes out
+  // from and back to, else the day's own city before the block (a tour's day
+  // says Aswan), else whatever city the block's transport line starts from. Only a city the agency has rates in counts. When the place
   // visited has no guide, lunch or transport of its own, they come from here:
   // the guide, the restaurant and the car leave from where the party stays.
   const stayCity = block.night === 'same' ? hotelCity(day, rates) : null
   const rated = (c: string) => [...rates.guide, ...rates.meals].some(o => sameCity(o.city, c))
     || (rates.route as RouteOption[]).some(o => sameCity(o.origin_city ?? o.city, c))
-  const start = [stayCity, day.city, transportStart(block.transport)]
+  const outFrom = dayOutFrom(block)
+  const start = [stayCity, outFrom, day.city, transportStart(block.transport)]
     .find((c): c is string => !!c && !sameCity(c, city) && rated(c)) ?? null
   const slots = new Map<string, SlotValue>(day.slots.map(s => [s.slotId, { ...s, selectedItems: [...s.selectedItems] }]))
   const set = (slotId: string, items: SelectedItem[]) => {
@@ -423,7 +439,12 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     const dayTour = (o: RouteOption) => o.service_type === 'day_tour'
     const dayTrip = (o: RouteOption) => o.service_type === 'intercity_day_trip'
     const inCity = (o: RouteOption) => dayTour(o) && sameCity(o.origin_city ?? o.city, city) && (!norm(o.destination_city) || sameCity(o.destination_city, city))
-    const home = stayCity
+    // The hotel's city; with no hotel on the day (a day tour sold on its own),
+    // or one in the place visited, the city the block says it starts from.
+    // Without it a Luxor day from Hurghada took a car inside Luxor, at a third
+    // of the price (2026-12-16).
+    const stayAway = stayCity && !sameCity(stayCity, city) ? stayCity : null
+    const home = stayAway ?? outFrom ?? stayCity
     // The starting city's own out-and-back to the place: a route from there
     // naming it ("Hotel → Abu Simbel → Hotel (Same Day)"), the same-day one
     // first when the party sleeps where it started.
@@ -434,11 +455,13 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
       return (block.night === 'same' ? route(rates, pax, o => goes(o) && !/next day|overnight/i.test(o.name)) : null)
         ?? route(rates, pax, goes)
     }
-    const outAndBack = home && !sameCity(home, city)
-      ? route(rates, pax, o => dayTrip(o) && sameCity(o.origin_city ?? o.city, home) && sameCity(o.destination_city, city))
-        ?? route(rates, pax, o => dayTour(o) && sameCity(o.origin_city ?? o.city, home) && sameCity(o.destination_city, city))
-        ?? fromStart(home)
+    const thereAndBack = (from: string | null) => from && !sameCity(from, city)
+      ? route(rates, pax, o => dayTrip(o) && sameCity(o.origin_city ?? o.city, from) && sameCity(o.destination_city, city))
+        ?? route(rates, pax, o => dayTour(o) && sameCity(o.origin_city ?? o.city, from) && sameCity(o.destination_city, city))
+        ?? fromStart(from)
       : null
+    // A Giza hotel has no Alexandria car of its own: the Cairo one, next door.
+    const outAndBack = thereAndBack(home) ?? (nearby(home, outFrom) ? thereAndBack(outFrom) : null)
     if (outAndBack) {
       // The party sightsees in one city and sleeps in another — a day trip
       // out and back (Alexandria from a Cairo hotel): the agency's

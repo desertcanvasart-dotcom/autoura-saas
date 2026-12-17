@@ -1510,7 +1510,7 @@ export default function ViewItineraryPage() {
               </button>
               {expandedDays.has(day.day_number) && (
                 <div className="p-4">
-                  {day.description && <div className="mb-4"><p className="text-sm text-gray-700">{day.description}</p></div>}
+                  {day.description && <div className="mb-4"><p className="text-sm text-gray-700 whitespace-pre-line">{day.description}</p></div>}
                   {dayResources(coverage, day.day_number).some(r => r.state === 'missing') && (
                     <p className="mb-4 text-xs text-amber-800 bg-amber-50 border border-dashed border-amber-300 rounded px-2 py-1.5 flex items-center justify-between gap-2">
                       <span>{dayResources(coverage, day.day_number).filter(r => r.state === 'missing').map(r => r.label).join(', ')} still to assign for this day.</span>
