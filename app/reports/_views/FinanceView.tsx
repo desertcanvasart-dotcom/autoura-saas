@@ -48,6 +48,12 @@ export default function FinanceView() {
       </div>
 
       {report.state === 'off' && <p className="text-sm text-gray-600">The finance figures are for managers and admins.</p>}
+      {report.state === 'failed' && (
+        <p className="bg-white rounded-xl border border-gray-200 p-4 text-sm text-red-700">
+          The finance figures could not be loaded. <button type="button" onClick={report.retry} className="font-medium underline">Retry</button>
+        </p>
+      )}
+      {report.state !== 'failed' && report.state !== 'off' && <>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Tile label="Sold" report={report} value={f => money(f.sold.total)} note={f => <>{many(f.sold.trips, 'trip booked', 'trips booked')}{change(f.sold.total, f.sold.previous)}</>} />
@@ -123,7 +129,7 @@ export default function FinanceView() {
                 <tr className="text-left text-xs text-gray-500">
                   <th className="font-normal py-1.5 !px-1 sm:!px-2">Trip</th>
                   <th className="font-normal py-1.5 !px-1 sm:!px-2 text-right">Sold</th>
-                  <th className="font-normal py-1.5 !px-1 sm:!px-2 text-right">Costs</th>
+                  <th className="hidden sm:table-cell font-normal py-1.5 !px-1 sm:!px-2 text-right">Costs</th>
                   <th className="font-normal py-1.5 !px-1 sm:!px-2 text-right">Profit</th>
                   <th className="font-normal py-1.5 !px-1 sm:!px-2 text-right">Margin</th>
                 </tr>
@@ -138,8 +144,8 @@ export default function FinanceView() {
                       </Link>
                     </td>
                     <td className="py-2 !px-1 sm:!px-2 text-right tabular-nums">{money(t.sold)}</td>
-                    <td className="py-2 !px-1 sm:!px-2 text-right tabular-nums">{money(t.costs)}{t.estimated && <span className="block text-xs text-gray-500">estimate</span>}</td>
-                    <td className={`py-2 !px-1 sm:!px-2 text-right tabular-nums ${t.profit < 0 ? 'text-red-700' : ''}`}>{money(t.profit)}</td>
+                    <td className="hidden sm:table-cell py-2 !px-1 sm:!px-2 text-right tabular-nums">{money(t.costs)}{t.estimated && <span className="block text-xs text-gray-500">estimate</span>}</td>
+                    <td className={`py-2 !px-1 sm:!px-2 text-right tabular-nums ${t.profit < 0 ? 'text-red-700' : ''}`}>{money(t.profit)}{t.estimated && <span className="block sm:hidden text-xs text-gray-500">estimate</span>}</td>
                     <td className="py-2 !px-1 sm:!px-2 text-right tabular-nums">{t.margin === null ? '—' : `${Math.round(t.margin)}%`}</td>
                   </tr>
                 ))}
@@ -152,7 +158,7 @@ export default function FinanceView() {
                     <tr className="border-t border-gray-200 font-semibold">
                       <td className="py-2 !px-1 sm:!px-2">Total</td>
                       <td className="py-2 !px-1 sm:!px-2 text-right tabular-nums">{money(sold)}</td>
-                      <td className="py-2 !px-1 sm:!px-2 text-right tabular-nums">{money(sold - profit)}</td>
+                      <td className="hidden sm:table-cell py-2 !px-1 sm:!px-2 text-right tabular-nums">{money(sold - profit)}</td>
                       <td className="py-2 !px-1 sm:!px-2 text-right tabular-nums">{money(profit)}</td>
                       <td className="py-2 !px-1 sm:!px-2 text-right tabular-nums">{sold ? `${Math.round((profit / sold) * 100)}%` : '—'}</td>
                     </tr>
@@ -185,6 +191,7 @@ export default function FinanceView() {
           </Fold>
         </div>
       )}
+      </>}
     </div>
   )
 }
