@@ -63,6 +63,7 @@ export const V1_RESOURCES = {
     columns: [
       'id', 'quote_number', 'client_id', 'itinerary_id', 'num_travelers', 'tier', 'currency', 'selling_price',
       'price_per_person', 'child_prices', 'sale', 'status', 'valid_until', 'sent_via', 'sent_at', 'viewed_at', 'version', 'season_name',
+      'agent_id', 'agent_name',
       'created_at', 'updated_at',
     ],
     costColumns: ['total_cost', 'margin_percent', 'season_percent', 'season_premium', 'cost_breakdown'],

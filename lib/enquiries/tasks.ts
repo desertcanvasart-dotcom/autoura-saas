@@ -1,8 +1,8 @@
 // ============================================
 // One task per request, for the seat that follows up
 // ============================================
-// docs/plans/ENQUIRY-AGENT.md, stage A. Opened when a customer waited too
-// long or went silent; closed as soon as somebody wrote, or the request was
+// docs/plans/ENQUIRY-AGENT.md. Opened when a customer waited too long, went
+// silent, or asked for a tour that can be priced; closed as soon as somebody wrote, or the request was
 // booked or closed. A task a person closed is not opened again for the same
 // reason. The sales board's cards are never touched.
 
@@ -38,22 +38,24 @@ export function taskFields(e: Enquiry): Record<string, unknown> {
   const who = e.facts.client_name || 'a customer'
   const about = aboutLine(e)
   return {
-    title: (step.do === 'answer' ? `Answer ${who}` : `Follow up ${who}`).slice(0, 250),
+    title: `${step.do === 'answer' ? 'Answer' : step.do === 'quote' ? 'Quote' : 'Follow up'} ${who}`.slice(0, 250),
     description: [
       step.do === 'answer'
         ? `Waiting for our answer since ${day(step.since)}.`
-        : `We last wrote on ${day(step.since)} and they have not answered. This is ${step.number === 1 ? 'the first follow-up' : 'the second and last follow-up'}.`,
+        : step.do === 'quote' ? 'They asked for one of your day tours and gave the day and the number of travellers, so it can be priced.'
+          : `We last wrote on ${day(step.since)} and they have not answered. This is ${step.number === 1 ? 'the first follow-up' : 'the second and last follow-up'}.`,
       ...(about ? [`They asked about: ${about}.`] : []),
-      'Autoura closes this task when somebody writes, or when the request is booked or closed. If you handled it outside Autoura, mark it done.',
+      'Autoura closes this task when somebody writes, when a quote is made, or when the request is booked or closed. If you handled it outside Autoura, mark it done.',
     ].join('\n'),
-    priority: step.do === 'answer' ? 'high' : 'medium',
+    priority: step.do === 'follow_up' ? 'medium' : 'high',
     generation_snapshot: { enquiry: { case_id: e.facts.id, key: step.key } satisfies Snapshot },
   }
 }
 
 /** Those waiting for us first, then the most recent. */
 function firstThingsFirst(a: Enquiry, b: Enquiry): number {
-  if (a.step!.do !== b.step!.do) return a.step!.do === 'answer' ? -1 : 1
+  const later = (e: Enquiry) => Number(e.step!.do === 'follow_up')
+  if (later(a) !== later(b)) return later(a) - later(b)
   return Date.parse(b.step!.since) - Date.parse(a.step!.since)
 }
 
@@ -95,6 +97,7 @@ export async function syncEnquiryTasks(admin: Admin, tenantId: string, enquiries
     }
     const still = open.get(t.linked_id)
     const why = !still ? 'The request was booked or closed, so this task is closed.'
+      : snapshotOf(t).key?.startsWith('quote:') && still.facts.quotes.length ? 'The request has a quote now, so this task is closed.'
       : still.talk.ours.length ? 'A message went to the customer, so this task is closed.'
         : 'The customer wrote, or the request went quiet, so this task is closed.'
     if (await save(t.id, { status: 'done', needs_person: false, completed_at: now, notes: [t.notes, `Autoura (${now.slice(0, 16).replace('T', ' ')} UTC): ${why}`].filter(Boolean).join('\n\n') })) out.closed++
