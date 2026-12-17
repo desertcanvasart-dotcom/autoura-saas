@@ -1,15 +1,12 @@
-import { assignOnReply } from '@/lib/inbox/who-replied'
 import { NextRequest, NextResponse } from 'next/server'
 import { sendGuard } from '@/lib/send-guard'
-import { createAdminClient, requireAuth } from '@/lib/supabase-server'
-import { sendWhatsAppTemplate } from '@/lib/whatsapp'
+import { requireAuth } from '@/lib/supabase-server'
+import { sendFollowUp } from '@/lib/whatsapp/follow-up'
 import {
   FOLLOW_UP_LANGUAGES,
-  fillTemplate,
   followUpOrder,
   isFollowUpLanguage,
   readFollowUpTemplates,
-  templateVariables,
   windowState,
 } from '@/lib/whatsapp-templates'
 import { languageFromPreferred } from '@/lib/customer-language/languages'
@@ -84,62 +81,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: false, error: `Choose a language: ${FOLLOW_UP_LANGUAGES.join(', ')}` }, { status: 400 })
   }
 
-  const { data: conv } = await supabase
-    .from('whatsapp_conversations')
-    .select('id, phone_number, client_name')
-    .eq('id', id)
-    .maybeSingle()
-  if (!conv) return NextResponse.json({ success: false, error: 'Conversation not found' }, { status: 404 })
-
-  const { data: tenant } = await supabase.from('tenants').select('settings').eq('id', tenant_id).maybeSingle()
-  const template = readFollowUpTemplates(tenant?.settings)[body.language as keyof ReturnType<typeof readFollowUpTemplates>]
-  if (!template) {
-    return NextResponse.json({ success: false, error: 'No approved follow-up template for this language. Add one in Settings → WhatsApp.' }, { status: 400 })
-  }
-
-  const firstName = String((conv as { client_name?: string | null }).client_name ?? '').trim().split(/\s+/)[0] || null
-  const variables = templateVariables(template.body, { clientFirstName: firstName })
-  if (!variables) {
-    return NextResponse.json({ success: false, error: "This template needs the client's name. Add it to the conversation first." }, { status: 400 })
-  }
-  const text = fillTemplate(template.body, variables)
-  const to = String((conv as { phone_number: string }).phone_number)
-
-  const sent = await sendWhatsAppTemplate({
-    to: to.startsWith('+') ? to : `+${to}`,
-    template: { contentSid: template.contentSid, meta: template.meta },
-    variables,
-    text,
-    tenantId: tenant_id,
-    statusCallback: `${process.env.NEXT_PUBLIC_APP_URL || 'https://autoura.net'}/api/whatsapp/status-callback`,
-  })
-  if (!sent.success || !sent.messageId) {
-    return NextResponse.json({ success: false, error: sent.error || 'WhatsApp did not accept the template' }, { status: 502 })
-  }
-
-  const { data: saved, error } = await supabase
-    .from('whatsapp_messages')
-    .insert({
-      tenant_id,
-      conversation_id: id,
-      message_sid: sent.messageId,
-      direction: 'outbound',
-      message_body: text,
-      status: 'sent',
-      sent_at: new Date().toISOString(),
-      sent_by: auth.user!.id,
-      metadata: { template: 'follow_up', language: body.language, content_sid: template.contentSid ?? null, meta_template: template.meta?.name ?? null },
-    })
-    .select()
-    .single()
-  if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
-
-  await supabase
-    .from('whatsapp_conversations')
-    .update({ last_message_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-    .eq('id', id)
-
-  await assignOnReply(createAdminClient() as never, { tenantId: tenant_id, userId: auth.user!.id, channel: 'whatsapp', conversationId: id })
-
-  return NextResponse.json({ success: true, message: saved })
+  const sent = await sendFollowUp(supabase, { tenantId: tenant_id, userId: auth.user!.id, conversationId: id, language: body.language })
+  if (!sent.ok) return NextResponse.json({ success: false, error: sent.error }, { status: sent.status })
+  return NextResponse.json({ success: true, message: sent.message })
 }

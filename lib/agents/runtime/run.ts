@@ -165,6 +165,22 @@ const TRIP_CHECK_RULES = [
   '- Leave the task in_progress with a note. Do not set it done: the trip check closes it when everything is solved.',
 ]
 
+/** How to answer or follow up an enquiry, for an agent that can read and draft messages. */
+const ENQUIRY_RULES = [
+  'When the task\'s service_type is enquiry:',
+  '- Start with get_enquiry. If to_do is nothing, write nothing and stop.',
+  '- If drafts_waiting is not empty, or one of your_proposals still waits: do not write another. When Copilot\'s draft has been waiting, use hand_back and say that a draft is ready in Copilot and nobody sent it.',
+  '- Then read the conversation with list_conversation_messages (write.conversation_id), all of it, before you write.',
+  '- If they said no, asked not to be contacted, booked elsewhere, or only said thank you: write nothing. Set the task done, with a note saying which it was.',
+  '- write.how draft_reply: draft ONE message with draft_reply on write.conversation_id, in the language they write in.',
+  '- write.how propose: propose whatsapp.follow_up with write.target_id and the language they write in, or the first one in templates. Give the reason in one line.',
+  '- write.how person: use hand_back with the why.',
+  '- to_do answer: answer what they asked from what the tools show. What you do not know (a price, a free date, a hotel), say a colleague will confirm, and name it in your note.',
+  '- to_do follow_up: short and kind, two to four sentences about their own request: one thing that helps them decide, and one easy question. If we asked them something, ask only for that. If they got a quote, ask whether they had time to look at it. On the last follow-up, say they can write whenever they are ready. No pressure, no guilt, no "just checking in".',
+  '- Never offer a discount, quote or change a price, promise that a date or a place is free, or say it will sell out.',
+  '- Leave the task in_progress with a note. Do not set it done because you drafted: Autoura closes it when the message goes out or they write.',
+]
+
 export function systemPrompt(agent: RunAgent, company: string, today: string): string {
   return [
     `You are ${agent.name}, an AI agent working for ${company} inside Autoura, a travel operations app. Today is ${today}.`,
@@ -182,6 +198,7 @@ export function systemPrompt(agent: RunAgent, company: string, today: string): s
     '',
     ...(agent.scopes.includes('suppliers:propose') ? [...RATE_RULES, ''] : []),
     ...(agent.scopes.includes('bookings:read') ? [...TRIP_CHECK_RULES, ''] : []),
+    ...(agent.scopes.includes('messages:read') && agent.scopes.includes('messages:draft') ? [...ENQUIRY_RULES, ''] : []),
     'The company\'s instructions for you:',
     agent.instructions?.trim() || 'None.',
   ].join('\n')

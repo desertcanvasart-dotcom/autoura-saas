@@ -6,8 +6,9 @@
 //   * task.assigned: an open task of its with no run by it yet;
 //   * follow_up: an open task whose last run ended a day ago, or sooner once
 //     a proposal made for the task has been decided;
-//   * follow_up, for a trip check (lib/trip-check/tasks): when the morning job
-//     finds something new (tasks.woken_at), else every three days;
+//   * follow_up, for a trip check or an enquiry (lib/trip-check/tasks,
+//     lib/enquiries/tasks): when their job finds something new
+//     (tasks.woken_at), else every three days;
 //   * supplier.replied: a supplier answered a rate request this agent
 //     proposed, since its last run began (docs/plans/AGENT-RATE-REQUESTS.md).
 // Not for any other incoming message (decision 4). A task handed back (needs_person)
@@ -19,7 +20,7 @@ import { startRun, STALE_RUN_MINUTES, type RunTrigger, type StartedRun } from '.
 export const TICK_EVERY_MS = 15_000
 export const MAX_CONCURRENT_RUNS = 3
 export const FOLLOW_UP_HOURS = 24
-/** A trip check waits on suppliers and travellers for weeks: daily runs would only repeat "still waiting". */
+/** A trip check or an enquiry waits on other people: daily runs would only repeat "still waiting". */
 export const TRIP_CHECK_FOLLOW_UP_HOURS = 72
 /** Tasks tried per tick, so a refused one (say, a daily limit) can't make a tick slow. */
 export const MAX_TRIES_PER_TICK = 5
@@ -112,7 +113,7 @@ export async function agentsTick(db: Db, opts: { now?: Date; force?: boolean } =
   // Due first, then oldest.
   const due = tasks
     .map(t => ({ t, why: wakeReason(lastRun.get(t.id) ?? null, lastDecision.get(t.id) ?? null, now, lastReply.get(t.id) ?? null,
-      t.service_type === 'trip_check' ? { wokenAt: t.woken_at ?? null } : null) }))
+      t.service_type === 'trip_check' || t.service_type === 'enquiry' ? { wokenAt: t.woken_at ?? null } : null) }))
     .filter((x): x is { t: OpenTask; why: RunTrigger } => x.why !== null)
     .sort((a, b) => (a.t.due_date ?? '9999').localeCompare(b.t.due_date ?? '9999') || a.t.created_at.localeCompare(b.t.created_at))
 

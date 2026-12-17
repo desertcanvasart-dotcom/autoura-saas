@@ -17,6 +17,8 @@ import {
 } from '@/lib/bookings/supplier-request'
 import type { PreviewedEmail } from '@/lib/email/email-preview'
 import { rateFollowUpTarget, rateRequestTarget } from '@/lib/agents/rate-intents'
+import { followUpTarget, sendFollowUp } from '@/lib/whatsapp/follow-up'
+import type { FollowUpLanguage } from '@/lib/whatsapp-templates'
 import { supplierMail, type SigningUser } from './supplier-mail'
 
 const COLUMNS = 'id, tenant_id, agent_id, agent_name, kind, target_table, target_id, payload, preview, target_fingerprint, reason, status, expires_at, result, task_id'
@@ -101,6 +103,8 @@ export function approvalStore(admin: SupabaseClient): ApprovalStore {
       }
     },
 
+    followUp: intent => followUpTarget(admin, intent.tenant_id, intent.target_id, intent.payload.language as FollowUpLanguage),
+
     async rate(intent) {
       const p = intent.payload
       if (intent.kind === 'rate.request') {
@@ -159,6 +163,11 @@ export function approvalExecutors(admin: SupabaseClient, userDb: SupabaseClient,
       const marked = await markRequestSent(userDb, actor, bookingId, got.line, got.status)
       if (!marked.ok) return marked
       return { ok: true, detail: { reminded: marked.reminded } }
+    },
+
+    async sendFollowUp(p) {
+      const sent = await sendFollowUp(admin, { tenantId: actor.tenantId, userId: user.id, conversationId: p.conversation_id as string, language: p.language as FollowUpLanguage })
+      return sent.ok ? { ok: true, detail: { message_id: sent.message.id ?? null } } : sent
     },
 
     supplierMail: (intent, payload) => supplierMail({ admin, userDb, actor, user }, intent, payload),

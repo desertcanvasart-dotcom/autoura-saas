@@ -84,11 +84,13 @@ const day = (d: unknown) => {
 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
 
+/** The company's approved WhatsApp message to a customer who went silent. */
+const isFollowUp = (kind: string) => kind === 'whatsapp.follow_up'
 const isRate = (kind: string) => kind.startsWith('rate.')
 /** The agent worded it: the approver may change the words. */
 const isWorded = (kind: string) => kind === 'rate.reply' || kind === 'supplier.message'
-/** Kinds that go by email only. */
-const emailOnly = (kind: string) => isRate(kind) || kind === 'supplier.message' || kind === 'supplier.cancel'
+/** Kinds that go one way only. */
+const oneChannel = (kind: string) => isRate(kind) || isFollowUp(kind) || kind === 'supplier.message' || kind === 'supplier.cancel'
 /** Sent in the company's own wording, so a task's can be approved together. */
 const canGoTogether = (i: Intent) => i.status === 'proposed' && i.can_decide && !!i.task_id && (i.kind === 'rate.request' || i.kind === 'rate.remind')
 
@@ -100,6 +102,7 @@ function ChannelIcon({ channel }: { channel: unknown }) {
 function recordLink(i: Intent): string | null {
   if (i.kind === 'quote.send') return `/quotes/${i.payload.quote_type === 'b2b' ? 'b2b' : 'b2c'}/${i.target_id}`
   if (isRate(i.kind)) return '/tasks'
+  if (isFollowUp(i.kind)) return str(i.preview.inbox_id) ? `/inbox?id=${i.preview.inbox_id}` : null
   const booking = str(i.payload.booking_id) ?? str(i.preview.booking_id)
   return booking ? `/bookings/${booking}` : null
 }
@@ -112,6 +115,8 @@ function Details({ i }: { i: Intent }) {
         ['To', [str(p.recipient_name), str(p.recipient)].filter(Boolean).join(' — ') || null],
         ['Price', p.selling_price != null ? formatMoney(p.selling_price, p.currency) : null],
       ]
+    : isFollowUp(i.kind)
+    ? [['To', [str(p.recipient_name), str(p.recipient)].filter(Boolean).join(' · ') || null]]
     : isRate(i.kind)
     ? [
         [i.preview.is_alternative === true ? 'Alternative' : 'Supplier', str(p.supplier_name)],
@@ -277,7 +282,7 @@ export default function ApprovalsPage() {
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              {i.kind === 'quote.send' ? <FileText className="h-4 w-4 text-gray-400" /> : isRate(i.kind) ? <Building2 className="h-4 w-4 text-gray-400" /> : <Truck className="h-4 w-4 text-gray-400" />}
+              {i.kind === 'quote.send' ? <FileText className="h-4 w-4 text-gray-400" /> : isFollowUp(i.kind) ? <MessageCircle className="h-4 w-4 text-gray-400" /> : isRate(i.kind) ? <Building2 className="h-4 w-4 text-gray-400" /> : <Truck className="h-4 w-4 text-gray-400" />}
               <h3 className="text-sm font-semibold text-gray-900">{str(i.preview.what) ?? i.kind}</h3>
               <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${st.cls}`}>{st.label}</span>
               {incomplete && (
@@ -309,6 +314,12 @@ export default function ApprovalsPage() {
             ) : (
               <p className="mt-2 whitespace-pre-wrap text-xs text-gray-700">{i.edit_diff?.message?.to ?? str(i.payload.message)}</p>
             ))}
+            {isFollowUp(i.kind) && str(i.preview.message) && (
+              <div className="mt-2 text-xs text-gray-500">
+                Your approved follow-up message. Its words are fixed:
+                <p dir="auto" className="mt-1 whitespace-pre-wrap rounded-lg bg-gray-50 border border-gray-200 p-2 text-sm text-gray-800">{str(i.preview.message)}</p>
+              </div>
+            )}
             {i.reason && (
               <p className="mt-2 text-xs text-gray-600 border-l-2 border-gray-200 pl-2">
                 <span className="text-gray-400">The agent says: </span>“{i.reason}”
@@ -328,7 +339,7 @@ export default function ApprovalsPage() {
 
           {waiting && i.can_decide && (
             <div className="flex flex-col gap-2 sm:w-56 shrink-0">
-              {!emailOnly(i.kind) && <label className="text-xs text-gray-500">
+              {!oneChannel(i.kind) && <label className="text-xs text-gray-500">
                 Send by
                 <select
                   className="mt-1 block w-full rounded border-gray-300 text-sm"

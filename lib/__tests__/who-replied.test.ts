@@ -87,7 +87,7 @@ describe('an email from the shared mailbox', () => {
 describe('every way a person sends', () => {
   it('records or assigns', () => {
     const src = (p: string) => readFileSync(p, 'utf8')
-    for (const p of ['app/api/whatsapp/messages/route.ts', 'app/api/whatsapp/voice-note/route.ts', 'app/api/whatsapp/attachment/route.ts', 'app/api/whatsapp/conversations/[id]/follow-up/route.ts', 'lib/whatsapp-chat-record.ts']) {
+    for (const p of ['app/api/whatsapp/messages/route.ts', 'app/api/whatsapp/voice-note/route.ts', 'app/api/whatsapp/attachment/route.ts', 'lib/whatsapp/follow-up.ts', 'lib/whatsapp-chat-record.ts']) {
       expect(src(p), p).toContain('assignOnReply(')
     }
     for (const p of ['app/api/gmail/send/route.ts', 'app/api/cron/scheduled-send/route.ts']) expect(src(p), p).toContain('recordEmailSender(')

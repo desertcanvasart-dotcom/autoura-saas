@@ -38,6 +38,13 @@ describe('wakeReason: a trip check', () => {
   })
 })
 
+describe('an enquiry waits like a trip check', () => {
+  it('is in the tick', async () => {
+    const { readFileSync } = await import('node:fs')
+    expect(readFileSync('lib/agents/runtime/tick.ts', 'utf8')).toContain("t.service_type === 'enquiry'")
+  })
+})
+
 describe('wakeReason: a supplier answered', () => {
   const last = { status: 'finished', started_at: '2026-12-04T09:00:00Z', ended_at: '2026-12-04T09:02:00Z' }
   it('wakes the agent for an answer since its last run began, even one that came in during it', () => {

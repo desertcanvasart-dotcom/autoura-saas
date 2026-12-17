@@ -2,7 +2,7 @@
 // order) or remove it. Changing the holder moves the seat's open tasks to the
 // new holder unless `move_open_tasks: false`. Removing a seat keeps its tasks.
 import { NextResponse } from 'next/server'
-import { seatAdmin, notEnabled, bad, checkHolder, checkDepartment, releaseGenerated, releaseTripChecks, moveOpenTasks } from '@/lib/seats/admin'
+import { seatAdmin, notEnabled, bad, checkHolder, checkDepartment, releaseGenerated, releaseOthers, moveOpenTasks } from '@/lib/seats/admin'
 import { createNotification } from '@/lib/notifications'
 import { SEAT_COLS, validateSeat, holderColumns, holderOf, sameHolder, seatWriteError, type SeatRow } from '@/lib/seats/seats'
 
@@ -43,8 +43,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (e) return bad(e, 500)
   }
 
-  if (change.takes_trip_checks) {
-    const e = await releaseTripChecks(ctx, id)
+  for (const what of ['takes_trip_checks', 'takes_enquiries'] as const) {
+    if (!change[what]) continue
+    const e = await releaseOthers(ctx, what, id)
     if (e) return bad(e, 500)
   }
 
@@ -59,6 +60,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (change.department_id !== undefined) fields.department_id = change.department_id
   if (change.takes_generated !== undefined) fields.takes_generated = change.takes_generated
   if (change.takes_trip_checks !== undefined) fields.takes_trip_checks = change.takes_trip_checks
+  if (change.takes_enquiries !== undefined) fields.takes_enquiries = change.takes_enquiries
   if (change.sort_order !== undefined) fields.sort_order = change.sort_order
   if (change.backup_member_id !== undefined) fields.backup_member_id = change.backup_member_id
   if (holderChanged) Object.assign(fields, holderColumns(after))

@@ -15,7 +15,10 @@
  *
  * And GET /api/cron/rate-requests (docs/plans/AGENT-RATE-REQUESTS.md): a rate
  * request to a hotel or cruise unanswered at its reply time becomes No reply
- * and rings its sender's bell. All three are called even if one fails.
+ * and rings its sender's bell. 
+ * And GET /api/cron/enquiries (docs/plans/ENQUIRY-AGENT.md): tasks for requests
+ * nobody answered and customers who went silent. All four are called even if
+ * one fails.
  *
  * Exits 1 when any mailbox or any request failed, so Railway records a bad
  * run as bad (same rule as cron-gmail-sync.mjs).
@@ -76,4 +79,11 @@ const rates = await call('rate-requests', '/api/cron/rate-requests', (body) => {
   return failures.length === 0
 })
 
-process.exit(mail && deadlines && rates ? 0 : 1)
+const enquiries = await call('enquiries', '/api/cron/enquiries', (body) => {
+  const { companies = 0, opened = 0, closed = 0, failures = [] } = body
+  console.log(`[enquiries] ${companies} compan${companies === 1 ? 'y' : 'ies'}, ${opened} task(s) opened, ${closed} closed`)
+  for (const f of failures) console.error(`[enquiries]   ${f}`)
+  return failures.length === 0
+})
+
+process.exit(mail && deadlines && rates && enquiries ? 0 : 1)
