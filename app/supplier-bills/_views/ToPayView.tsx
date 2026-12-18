@@ -135,6 +135,7 @@ export default function ToPayView() {
       )}
       {data.noPrice > 0 && <p className="text-xs text-gray-500">{data.noPrice} line{data.noPrice === 1 ? ' has' : 's have'} no price yet and {data.noPrice === 1 ? 'is' : 'are'} not counted.</p>}
 
+      <SettleOld today={data.today} reload={load} />
       <Payments payments={data.payments} reload={load} />
       <CompanyTerms />
 
@@ -339,6 +340,82 @@ function PayDialog({ supplier, lines, onClose, onDone }: { supplier: ToPaySuppli
             {busy ? 'Saving…' : 'Record payment'}
           </button>
         </div>
+      </div>
+    </div>
+  )
+}
+
+/** Trips paid before payments were kept here: take their lines off the list at once. */
+function SettleOld({ today, reload }: { today: string; reload: () => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  const [before, setBefore] = useState(() => new Date(Date.parse(`${today}T00:00:00Z`) - 60 * 864e5).toISOString().slice(0, 10))
+  const [preview, setPreview] = useState<{ count: number; left: Money; ids: string[] } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [undoIds, setUndoIds] = useState<string[] | null>(null)
+  useEffect(() => {
+    if (!open || !before) return
+    let live = true
+    setPreview(null)
+    void fetch('/api/supplier-payments/settle-old', json('POST', { before, dry_run: true })).then(r => r.json()).then(b => {
+      if (live && b?.success) setPreview(b.data)
+    }).catch(() => {})
+    return () => { live = false }
+  }, [open, before])
+  const run = async () => {
+    setBusy(true)
+    try {
+      const res = await fetch('/api/supplier-payments/settle-old', json('POST', { before }))
+      const b = await res.json().catch(() => ({}))
+      if (!res.ok || !b?.success) { showToast('error', b?.error || 'It did not work. Try again.'); return }
+      setUndoIds(b.data.ids)
+      setOpen(false)
+      showToast('success', `${b.data.count} line${b.data.count === 1 ? '' : 's'} marked as already paid`)
+      await reload()
+    } finally { setBusy(false) }
+  }
+  const undo = async () => {
+    const r = await call('/api/supplier-payments/settle-old', json('DELETE', { ids: undoIds }))
+    if (!r.ok) { showToast('error', r.error!); return }
+    setUndoIds(null)
+    showToast('success', 'Undone: those lines are owed again')
+    await reload()
+  }
+  if (undoIds) {
+    return (
+      <p className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+        {undoIds.length} line{undoIds.length === 1 ? '' : 's'} marked as already paid.{' '}
+        <button type="button" onClick={() => void undo()} className="font-medium underline">Undo</button>
+      </p>
+    )
+  }
+  if (!open) {
+    return (
+      <p className="text-sm text-gray-600">
+        Old trips still showing as owed?{' '}
+        <button type="button" onClick={() => setOpen(true)} className="font-medium text-green-800 underline">Mark them as already paid</button>
+      </p>
+    )
+  }
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
+      <div>
+        <p className="text-sm font-medium text-gray-900">Already paid before you kept payments here</p>
+        <p className="text-xs text-gray-500">Every line still owed for a service before this day leaves the list as paid. No payment is recorded and trip costs do not change.</p>
+      </div>
+      <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
+        Services before
+        <input type="date" value={before} max={today} onChange={e => setBefore(e.target.value)} className="!w-44 rounded-lg border border-gray-300 px-2 py-1 text-sm" />
+      </label>
+      <p className="text-sm text-gray-700" role="status">
+        {!preview ? 'Counting…' : preview.count === 0 ? 'No open lines before that day.'
+          : <>{preview.count} line{preview.count === 1 ? '' : 's'}{preview.left.length ? `, ${several(preview.left)}` : ''}.</>}
+      </p>
+      <div className="flex gap-2">
+        <button type="button" disabled={busy || !preview?.count} onClick={() => void run()}
+          className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+          {busy ? 'Saving…' : `Mark ${preview?.count ?? ''} as already paid`}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-1.5 text-sm text-gray-600">Cancel</button>
       </div>
     </div>
   )

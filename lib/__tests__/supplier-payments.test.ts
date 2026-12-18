@@ -3,7 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import { PGlite } from '@electric-sql/pglite'
 import {
-  DEFAULT_TERMS, cleanTerm, isPayable, lineDue, lineStanding, splitPayment, termFor, termText, toPay,
+  DEFAULT_TERMS, cleanTerm, oldOpenLines, isPayable, lineDue, lineStanding, splitPayment, termFor, termText, toPay,
   type PayBooking, type PayLine,
 } from '@/lib/supplier-payments'
 
@@ -96,6 +96,26 @@ describe('the list to pay', () => {
     expect(r.suppliers[1].lines.map(l => [l.lineId, l.left, l.next?.on])).toEqual([['h1', 500, '2027-02-24'], ['h2', 300, '2027-04-17']])
     expect(r.totals).toEqual({ overdue: [{ currency: 'EGP', amount: 2400 }], week: [{ currency: 'EUR', amount: 500 }], month: [], later: [{ currency: 'EUR', amount: 300 }] })
     expect(r.noPrice).toBe(1)
+  })
+})
+
+describe('trips paid before Autoura', () => {
+  it('finds the open lines of services before the day, priced or not, not the paid ones', () => {
+    const r = oldOpenLines({
+      lines: [
+        line({ id: 'old', service_date: '2026-01-05' }),
+        line({ id: 'old-no-price', service_date: '2026-01-06', quoted_cost: null }),
+        line({ id: 'old-paid', service_date: '2026-01-07', quoted_cost: 100 }),
+        line({ id: 'old-part', service_date: '2026-01-08', cost_currency: 'EGP', quoted_cost: 1000 }),
+        line({ id: 'new', service_date: '2026-12-20' }),
+        line({ id: 'own', service_date: '2026-01-05', resource_kind: 'own' }),
+      ],
+      bookings: new Map([['b1', booking]]),
+      paidByLine: new Map([['old-paid', 100], ['old-part', 400]]),
+      supplierTerms: new Map(), companyTerms: null,
+    }, '2026-11-01', '2026-12-18')
+    expect(r.ids.sort()).toEqual(['old', 'old-no-price', 'old-part'])
+    expect(r.left).toEqual([{ currency: 'EUR', amount: 600 }, { currency: 'EGP', amount: 600 }])
   })
 })
 

@@ -293,3 +293,21 @@ export function splitPayment(amount: number, lines: Array<{ id: string; left: nu
   }
   return { ok: true, splits }
 }
+
+/**
+ * The lines still shown as owed (or with no price) for services before
+ * `before`: what "already paid before Autoura" would take off the list.
+ */
+export function oldOpenLines(data: Omit<Parameters<typeof toPay>[0], 'today' | 'withPaid'>, before: string, today: string):
+  { ids: string[]; count: number; left: Array<{ currency: string; amount: number }> } {
+  const ids: string[] = []
+  const left: Array<{ currency: string; amount: number }> = []
+  for (const g of toPay({ ...data, today }).suppliers) {
+    for (const l of g.lines) {
+      if (l.state === 'paid' || !l.serviceDate || l.serviceDate >= before) continue
+      ids.push(l.lineId)
+      if (l.left > 0) add(left, l.currency, l.left)
+    }
+  }
+  return { ids, count: ids.length, left }
+}

@@ -240,6 +240,7 @@ export default function InvoicesPaymentsPage() {
           <li><strong>A different date</strong>: <em>change</em> under a line sets its due date by hand; <em>Back to the term</em> undoes it.</li>
           <li><strong>Mark paid</strong>: tick the lines of one supplier (one currency) and record the amount, the day, how it was paid, a reference and, if you like, a photo or PDF of the transfer. One payment over several lines goes to the earliest due first. Paying less leaves the rest due, unless you tick <em>Nothing more to pay</em> (a discount).</li>
           <li>When a line is paid in full, its expense becomes paid, for the amount actually paid. A payment recorded by mistake can be undone from <em>Payments in the last 90 days</em>.</li>
+          <li><strong>Old trips paid before</strong>: <em>Mark them as already paid</em>, under the list, takes every line still owed for a service before a day you choose off the list at once (and off what Finance counts as owed). No payment is recorded and trip costs do not change; Undo brings them back.</li>
           <li>Your own cars and staff are left out, and so are lines declined or cancelled before anything was paid. What a guide pays from trip cash is not here either.</li>
         </ul>
         <p className="text-gray-600">
