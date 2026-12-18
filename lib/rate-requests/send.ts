@@ -94,13 +94,57 @@ export async function sendRateRequest(db: Db, input: SendInput, now = new Date()
   return { ok: true, id: row.id as string, reference, to: input.to }
 }
 
+/**
+ * A request a person sends on WhatsApp from their own phone (decision 3):
+ * nothing is sent by the app. It is recorded as Sent with its reference, so
+ * the person can mark it answered and paste the reply later.
+ */
+export async function recordWhatsAppRequest(
+  db: Db,
+  input: Omit<SendInput, 'to' | 'compose' | 'tenant' | 'replyTo' | 'reference' | 'agentId'> & { phone: string; compose: (reference: string) => string },
+  now = new Date(),
+): Promise<{ ok: true; id: string; reference: string; text: string } | { ok: false; error: string }> {
+  let reference = makeReference()
+  for (let i = 0; i < 4; i++) {
+    const { data } = await db.from('rate_requests').select('id').eq('tenant_id', input.tenantId).eq('reference', reference).maybeSingle()
+    if (!data) break
+    reference = makeReference()
+  }
+  const text = input.compose(reference)
+  const { data: row, error } = await db.from('rate_requests').insert({
+    tenant_id: input.tenantId,
+    task_id: input.taskId,
+    itinerary_id: input.itineraryId,
+    row_key: input.rowKey,
+    kind: input.kind,
+    rate_table: input.rateTable,
+    rate_id: input.rateId,
+    is_alternative: input.isAlternative,
+    supplier_id: input.supplierId,
+    supplier_name: input.supplierName,
+    channel: 'whatsapp',
+    recipient_email: null,
+    recipient_phone: input.phone,
+    reference,
+    details: input.details,
+    subject: `WhatsApp [${reference}]`,
+    body: text,
+    status: 'sent',
+    sent_at: now.toISOString(),
+    reply_due_at: replyDueAt(now, input.tripStart).toISOString(),
+    created_by: input.userId,
+  }).select('id').single()
+  if (error || !row) return { ok: false, error: `It could not be recorded: ${error?.message ?? 'unknown error'}` }
+  return { ok: true, id: row.id as string, reference, text }
+}
+
 /** The follow-up text above the original request. */
 export function reminderBody(original: string): string {
   return `Just following up on our request below. Could you let us know your availability and rate when you can?\n\n— Original request —\n${original}`
 }
 
 interface FollowUpRow {
-  id: string; status: string; recipient_email: string; subject: string; body: string; itinerary_id: string | null; replies: unknown; messages: unknown
+  id: string; status: string; recipient_email: string | null; subject: string; body: string; itinerary_id: string | null; replies: unknown; messages: unknown
 }
 type Refused = { ok: false; status: number; error: string }
 
@@ -118,6 +162,8 @@ export async function followUp(
     .eq('id', id).eq('tenant_id', tenantId).maybeSingle()
   const req = data as FollowUpRow | null
   if (!req) return { ok: false, status: 404, error: 'Rate request not found' }
+  if (!req.recipient_email) return { ok: false, status: 409, error: 'This one was asked on WhatsApp: write to them there' }
+  const to = req.recipient_email
   const answering = say.message !== undefined
   if (!answering && req.status !== 'sent' && req.status !== 'no_reply') {
     return { ok: false, status: 409, error: 'Only a request still waiting for an answer can be reminded' }
@@ -128,7 +174,7 @@ export async function followUp(
   const who = await senderFor(db, tenantId, user)
   const signOff = ['Kind regards,', who.sender.agent_name, who.sender.company_name, who.sender.company_phone].filter(Boolean).join('\n')
   const email = {
-    to: req.recipient_email,
+    to,
     subject: /^re:/i.test(req.subject) ? req.subject : `Re: ${req.subject}`,
     html: messageEmailHtml(answering ? `${say.message}\n\n${signOff}` : reminderBody(req.body)),
   }

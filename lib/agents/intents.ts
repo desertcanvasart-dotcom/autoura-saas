@@ -79,7 +79,7 @@ export function isIntentKind(v: unknown): v is IntentKind {
 
 /** What the approver is shown, and what will run. Pure, so the approval route can rebuild and compare. */
 export interface IntentTarget {
-  targetTable: 'b2c_quotes' | 'b2b_quotes' | 'booking_supplier_status' | 'accommodation_rates' | 'nile_cruises' | 'rate_requests' | 'whatsapp_conversations'
+  targetTable: 'b2c_quotes' | 'b2b_quotes' | 'booking_supplier_status' | 'accommodation_rates' | 'nile_cruises' | 'rate_requests' | 'whatsapp_conversations' | 'suppliers'
   /** Which stay of which trip, when one record can be asked more than once (rate.request). */
   targetKey?: string
   payload: Record<string, unknown>

@@ -183,6 +183,27 @@ ${SIGN_OFF}
 
   // ---------- Transport ----------
   {
+    name: 'Transport — rate and availability request',
+    description: 'Asks a transport company for availability and its rate for every transport line of a trip. Used by Ask for rates on a Transportation task. {{service_list}} is the lines; {{requirements}} the vehicle.',
+    category: 'supplier',
+    subcategory: 'transport_rate_request',
+    channel: 'email',
+    subject: 'Transport availability and rate request — {{check_in}}',
+    body: t`
+Dear {{supplier_name}},
+
+We'd like to check availability and your best rate for the following, for {{num_guests}} guests:
+
+{{service_list}}
+
+Vehicle: {{requirements}}
+
+Please confirm the vehicle you would use and your price for each line.
+
+${SIGN_OFF}
+`,
+  },
+  {
     name: 'Transport — booking request',
     description: 'Books a vehicle and driver for a transfer or a day of touring.',
     category: 'supplier',
@@ -240,6 +261,27 @@ ${SIGN_OFF}
   },
 
   // ---------- Guides ----------
+  {
+    name: 'Guide — availability and rate request',
+    description: 'Asks a guide whether they are free on a trip\'s days, and their rate. Used by Ask for rates on a Guides task. {{service_list}} is the days; {{requirements}} the language.',
+    category: 'supplier',
+    subcategory: 'guide_rate_request',
+    channel: 'email',
+    subject: 'Guide availability and rate request — {{check_in}}',
+    body: t`
+Dear {{supplier_name}},
+
+Are you available on the days below, for a group of {{num_guests}}?
+
+{{service_list}}
+
+Language: {{requirements}}
+
+Please let us know your availability and your rate for each day.
+
+${SIGN_OFF}
+`,
+  },
   {
     name: 'Guide — booking request',
     description: "Asks a guide for their availability on the client's dates.",

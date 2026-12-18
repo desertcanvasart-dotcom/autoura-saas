@@ -89,6 +89,20 @@ export default function TasksDeparturesPage() {
           <li><strong>Read into rates</strong> under a hotel&apos;s or cruise&apos;s reply opens the rate sheet reader with that reply and its supplier already chosen. If the prices are in an attached file, pick it there. Check the prices and save them; the request then shows <strong>Prices saved</strong>.</li>
           <li>An <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI agent</Link> that holds the task can propose these requests for you. They show here as waiting for approval until someone approves them in <strong>Approvals</strong>, and the agent adds a short summary of each answer.</li>
         </ul>
+
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Asking Transport Companies and Guides</h3>
+        <p className="text-gray-600 mb-3">
+          A trip&apos;s <strong>Transportation</strong> and <strong>Guides</strong> tasks have <strong>Ask for rates</strong> too. It works the same way, with these differences:
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
+          <li>Each transport company or guide gets <strong>one message for the whole trip</strong>, listing every line or day of theirs with its date and city. Lines with no supplier chosen are greyed out until you choose one on the trip.</li>
+          <li><strong>Details</strong> lets you change the number of guests and the vehicle (transport) or language (guides). The lines and dates come from the trip.</li>
+          <li><strong>Also ask</strong> adds up to three others: transport companies with a rate in the same city, or guides with a rate in the same city and language.</li>
+          <li>A supplier with an email is asked by email, with its RQ reference, and replies are matched as for hotels. One with only a phone number is asked <strong>on WhatsApp</strong>: Autoura sends nothing itself. It shows the message with its reference, and you send it from your own phone with <strong>Open WhatsApp</strong> or <strong>Copy</strong>. When both are on file, choose which.</li>
+          <li>When they answer on WhatsApp or by phone, click <strong>They answered</strong> and paste what they said, so it stays with the request.</li>
+          <li>Your own wording goes in the <strong>Transport Rate Request</strong> and <strong>Guide Rate Request</strong> templates. <code>{'{{service_list}}'}</code> is the lines or days, and <code>{'{{requirements}}'}</code> the vehicle or language.</li>
+          <li>There is no <strong>Read into rates</strong> here. Update the transport or guide price yourself from the answer.</li>
+        </ul>
       </section>
 
       {/* Departures */}

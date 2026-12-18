@@ -10269,7 +10269,9 @@ export interface Database {
           is_alternative: boolean
           supplier_id: string | null
           supplier_name: string
-          recipient_email: string
+          channel: string
+          recipient_email: string | null
+          recipient_phone: string | null
           reference: string
           details: Json
           subject: string
@@ -10302,7 +10304,9 @@ export interface Database {
           is_alternative?: boolean
           supplier_id?: string | null
           supplier_name: string
-          recipient_email: string
+          channel?: string
+          recipient_email?: string | null
+          recipient_phone?: string | null
           reference: string
           details?: Json
           subject: string
@@ -10335,7 +10339,9 @@ export interface Database {
           is_alternative?: boolean
           supplier_id?: string | null
           supplier_name?: string
-          recipient_email?: string
+          channel?: string
+          recipient_email?: string | null
+          recipient_phone?: string | null
           reference?: string
           details?: Json
           subject?: string

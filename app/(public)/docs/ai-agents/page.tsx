@@ -188,6 +188,7 @@ export default function AiAgentsPage() {
           <li>You approve them one by one or together, and they go out signed by you.</li>
           <li>When a hotel&apos;s reply is matched to its request, the agent starts again, reads it, and writes a short summary on the task: availability, price, how long they hold it, and the cancellation terms.</li>
           <li>If the hotel asked something, the agent proposes an answer. If nobody replied in time, it proposes one reminder.</li>
+          <li>An agent holding a trip&apos;s <strong>Transportation</strong> or <strong>Guides</strong> task does the same for its transport companies and guides: one email per supplier listing all their lines or days. It asks by email only; a supplier with only a phone is left in its note for a person to ask on WhatsApp.</li>
           <li>It never accepts a price, confirms a room, saves a rate or changes a quote. Those stay with you. To save the prices, use <strong>Read into rates</strong> on the task (see <Link href="/docs/tasks-departures" className="text-primary-600 hover:underline">Tasks &amp; Departures</Link>).</li>
         </ol>
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">An Agent That Chases the Trip Checks</h3>

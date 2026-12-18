@@ -6,7 +6,12 @@
 // dialog's preview and the server's send build the same email, and so the
 // reply matching and deadlines can be tested without a database.
 
-export type RateRequestKind = 'hotel' | 'cruise'
+export type RateRequestKind = 'hotel' | 'cruise' | 'transport' | 'guide'
+/** Where the supplier asked is recorded: a hotel or ship rate, or (transport and guides) the supplier itself. */
+export type RateTable = 'accommodation_rates' | 'nile_cruises' | 'suppliers'
+/** Transport and guides: one request per supplier per trip, listing their lines or days. */
+export const isServiceKind = (k: string): k is 'transport' | 'guide' => k === 'transport' || k === 'guide'
+export type RateChannel = 'email' | 'whatsapp'
 export type RateRequestStatus = 'sent' | 'answered' | 'no_reply' | 'declined' | 'cancelled'
 
 /** What is asked, filled from the itinerary and editable before sending. */
@@ -15,9 +20,18 @@ export interface RateRequestDetails {
   check_out: string | null
   nights: number | null
   guests: number | null
-  /** Rooms or cabins, in words: "2 double rooms". */
+  /** Rooms or cabins, in words: "2 double rooms". For transport, the vehicle; for a guide, the language. */
   room_details: string
   meal_plan: string
+  /** Transport and guides: each line or day asked about, rebuilt from the itinerary (never typed). */
+  services?: ServiceAsk[]
+}
+
+/** One transport line or guide day, as the supplier reads it. */
+export interface ServiceAsk {
+  date: string | null
+  city: string | null
+  what: string
 }
 
 /** One hotel stay or cruise on the itinerary, as the dialog lists it. */
@@ -27,9 +41,11 @@ export interface RateRow {
   /** As the itinerary names it ("Old Cataract (standard)"). */
   label: string
   city: string | null
-  rate_table: 'accommodation_rates' | 'nile_cruises' | null
+  rate_table: RateTable | null
   rate_id: string | null
   tier: string | null
+  /** A guide row's language, when the itinerary's rate says it: alternatives must speak it. */
+  language?: string | null
   details: RateRequestDetails
   /** The supplier asked: the rate's own. */
   target: RateTarget | null
@@ -37,12 +53,14 @@ export interface RateRow {
 
 /** A supplier that can be asked: a rate record with its address on file. */
 export interface RateTarget {
-  rate_table: 'accommodation_rates' | 'nile_cruises'
+  rate_table: RateTable
   rate_id: string
   supplier_id: string | null
   name: string
   /** The address on file, or null: shown greyed with "Add an email". */
   email: string | null
+  /** Transport and guides: a WhatsApp or phone number, for Copy for WhatsApp. */
+  phone?: string | null
   /** Where to add a missing email. */
   edit_link: string
   room_type: string | null
@@ -154,13 +172,62 @@ Please include what the rate covers (meals, sightseeing), your cancellation poli
 
 ${SIGN_OFF}`,
   },
+  transport: {
+    source: 'default',
+    subject: 'Transport availability and rate request — {{check_in}}',
+    body: `Dear {{supplier_name}},
+
+We'd like to check availability and your best rate for the following, for {{num_guests}} guests:
+
+{{service_list}}
+
+Vehicle: {{requirements}}
+
+Please confirm the vehicle you would use and your price for each line.
+
+${SIGN_OFF}`,
+  },
+  guide: {
+    source: 'default',
+    subject: 'Guide availability and rate request — {{check_in}}',
+    body: `Dear {{supplier_name}},
+
+Are you available on the days below, for a group of {{num_guests}}?
+
+{{service_list}}
+
+Language: {{requirements}}
+
+Please let us know your availability and your rate for each day.
+
+${SIGN_OFF}`,
+  },
 }
 
 /** The template subcategory a company's own wording is stored under, per kind. */
 export const TEMPLATE_SUBCATEGORY: Record<RateRequestKind, string> = {
   hotel: 'rate_request',
   cruise: 'cruise_rate_request',
+  transport: 'transport_rate_request',
+  guide: 'guide_rate_request',
 }
+
+/** Which requests a task asks: its category's kinds (lib/tasks/itinerary-tasks). */
+export function kindsForTask(serviceType: string | null | undefined): RateRequestKind[] {
+  if (serviceType === 'accommodation') return ['hotel', 'cruise']
+  if (serviceType === 'transportation') return ['transport']
+  if (serviceType === 'guide') return ['guide']
+  return []
+}
+
+/** The lines or days, one per line: "• Sat 14 Mar 2027, Luxor: Airport to hotel". */
+export function serviceList(items: readonly ServiceAsk[] | undefined): string {
+  return (items ?? []).map(i => {
+    const when = [shortDate(i.date), i.city].filter(Boolean).join(', ')
+    return `• ${when ? `${when}: ` : ''}${i.what}`
+  }).join('\n')
+}
+const shortDate = (iso: string | null) => longDate(iso)
 
 export interface Sender {
   agent_name: string
@@ -202,7 +269,9 @@ export function emailValues(supplierName: string, d: RateRequestDetails, sender:
     nights: d.nights ? String(d.nights) : '',
     num_guests: d.guests ? String(d.guests) : '',
     room_details: d.room_details.trim(),
+    requirements: d.room_details.trim(),
     meal_plan: d.meal_plan.trim(),
+    service_list: serviceList(d.services),
     agent_name: sender.agent_name,
     company_name: sender.company_name,
     company_phone: sender.company_phone,
@@ -219,8 +288,25 @@ export function buildEmail(template: EmailTemplate, supplierName: string, d: Rat
   }
 }
 
+/** The text to send on WhatsApp: the email's words, with the reference so the answer can be tied back. */
+export function buildWhatsApp(template: EmailTemplate, supplierName: string, d: RateRequestDetails, sender: Sender, reference: string): string {
+  return `${fillPlaceholders(template.body, emailValues(supplierName, d, sender))}\n\nRef: ${reference}`
+}
+
+/** A phone number as wa.me wants it (digits only), or null when it is too short to be one. */
+export function waNumber(phone: string | null | undefined): string | null {
+  const digits = (phone ?? '').replace(/^\s*00/, '').replace(/\D/g, '')
+  return digits.length >= 8 ? digits : null
+}
+
 /** What stops a request being sent, or null. */
 export function detailsProblem(d: RateRequestDetails): string | null {
+  if (d.services) {
+    if (!d.services.length) return 'There is nothing to ask about.'
+    if (d.services.some(x => !x.date)) return 'A line has no date.'
+    if (!d.guests || d.guests < 1) return 'Say how many guests.'
+    return null
+  }
   if (!d.check_in) return 'The arrival date is missing.'
   if (!d.check_out) return 'The departure date is missing.'
   if (d.check_out <= d.check_in) return 'The departure date must be after the arrival date.'
@@ -237,11 +323,16 @@ export function cleanDetails(raw: unknown, fallback: RateRequestDetails): RateRe
   const guests = Number(o.guests)
   const check_in = date(o.check_in, fallback.check_in)
   const check_out = date(o.check_out, fallback.check_out)
+  const cleanGuests = Number.isInteger(guests) && guests > 0 && guests <= 500 ? guests : fallback.guests
+  // Transport and guides: the lines and dates come from the itinerary only.
+  if (fallback.services) {
+    return { ...fallback, guests: cleanGuests, room_details: text(o.room_details, fallback.room_details) }
+  }
   return {
     check_in,
     check_out,
     nights: nightsBetween(check_in, check_out) ?? fallback.nights,
-    guests: Number.isInteger(guests) && guests > 0 && guests <= 500 ? guests : fallback.guests,
+    guests: cleanGuests,
     room_details: text(o.room_details, fallback.room_details),
     meal_plan: text(o.meal_plan, fallback.meal_plan),
   }
@@ -264,7 +355,7 @@ export function addDays(iso: string, days: number): string {
 export interface OpenRequest {
   id: string
   reference: string
-  recipient_email: string
+  recipient_email: string | null
   status: string
 }
 
@@ -287,7 +378,7 @@ export function matchReply(email: IncomingEmail, requests: readonly OpenRequest[
   const from = (email.fromEmail ?? '').trim().toLowerCase()
   if (!from) return null
   const waiting = requests.filter(r =>
-    (r.status === 'sent' || r.status === 'no_reply') && r.recipient_email.trim().toLowerCase() === from)
+    (r.status === 'sent' || r.status === 'no_reply') && (r.recipient_email ?? '').trim().toLowerCase() === from)
   return waiting.length === 1 ? { id: waiting[0].id, by: 'sender' } : null
 }
 
@@ -412,5 +503,69 @@ export function stayDetails(stay: Stay, guests: number | null, rate: { room_type
     guests,
     room_details: suggestRooms(guests, stay.kind, rate.room_type),
     meal_plan: mealPlanWords(rate.board),
+  }
+}
+
+// ---------- transport and guides ----------
+
+/** A transport or guide service line of the itinerary, with its day. */
+export interface ServiceLine {
+  kind: 'transport' | 'guide'
+  day_number: number
+  date: string | null
+  city: string | null
+  service_name: string
+  supplier_id: string | null
+  supplier_name: string | null
+  rate_table: string | null
+  rate_id: string | null
+}
+
+export interface ServiceGroup {
+  key: string
+  kind: 'transport' | 'guide'
+  /** The supplier's name as the itinerary has it, or what the lines are when none is chosen. */
+  label: string
+  supplier_id: string | null
+  city: string | null
+  lines: ServiceLine[]
+}
+
+/**
+ * One request per supplier per trip (decision 1): the lines grouped by their
+ * supplier, in day order. Lines with no supplier chosen make one group per
+ * kind, which can't be sent until a supplier is chosen on the trip.
+ */
+export function groupServices(lines: readonly ServiceLine[]): ServiceGroup[] {
+  const groups = new Map<string, ServiceGroup>()
+  for (const l of [...lines].sort((a, b) => a.day_number - b.day_number)) {
+    const who = l.supplier_id ? l.supplier_id : l.supplier_name?.trim() ? `name:${l.supplier_name.trim().toLowerCase()}` : 'none'
+    const key = `${l.kind}:${who}`
+    const g = groups.get(key)
+    if (g) { g.lines.push(l); continue }
+    groups.set(key, {
+      key, kind: l.kind, supplier_id: l.supplier_id, city: l.city, lines: [l],
+      label: l.supplier_name?.trim() || (who === 'none' ? (l.kind === 'transport' ? 'Transport: no supplier chosen' : 'Guide: no supplier chosen') : l.service_name),
+    })
+  }
+  return [...groups.values()]
+}
+
+/** What a service line is, for the supplier: the name without the app's own notes in brackets. */
+export function serviceWhat(name: string): string {
+  return name.replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+/** A supplier group's request details, before the person edits them. */
+export function serviceDetails(g: ServiceGroup, guests: number | null, language: string | null): RateRequestDetails {
+  const dates = g.lines.map(l => l.date).filter((d): d is string => !!d).sort()
+  return {
+    check_in: dates[0] ?? null,
+    check_out: dates[dates.length - 1] ?? null,
+    nights: null,
+    guests,
+    room_details: g.kind === 'guide' ? (language ?? '') : guests ? `A vehicle for ${guests} ${guests === 1 ? 'person' : 'people'} with luggage` : '',
+    meal_plan: '',
+    services: g.lines.map(l => ({ date: l.date, city: l.city, what: serviceWhat(l.service_name) })),
   }
 }

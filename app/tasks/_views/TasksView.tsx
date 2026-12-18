@@ -1540,8 +1540,8 @@ export default function TasksPage() {
                       setTasks(prev => prev.map(t => (t.id === updated.id ? { ...t, ...updated } : t)))
                     }}
                   />
-                  {/* Hotels and cruises: ask them for rates (docs/plans/AGENT-RATE-REQUESTS.md). */}
-                  {editingTask.service_type === 'accommodation' && editingTask.linked_type === 'itinerary' && editingTask.linked_id && (
+                  {/* Hotels, cruises, transport and guides: ask them for rates (docs/plans/AGENT-RATE-REQUESTS.md, RATE-REQUESTS-TRANSPORT-GUIDES.md). */}
+                  {['accommodation', 'transportation', 'guide'].includes(editingTask.service_type ?? '') && editingTask.linked_type === 'itinerary' && editingTask.linked_id && (
                     <div className="mt-4 pt-4 border-t border-gray-100">
                       <RateRequestsPanel taskId={editingTask.id} />
                     </div>
