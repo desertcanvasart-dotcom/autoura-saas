@@ -58,6 +58,8 @@ export interface FinLine {
   confirmed_cost: number | string | null
   cost_currency: string | null
   status: string | null
+  /** Marked "nothing more to pay" (Supplier bills › To pay, migration 541). */
+  pay_settled_at?: string | null
 }
 
 export interface FinExpense {
@@ -271,7 +273,8 @@ export function financeReport(input: FinanceInput): FinanceReport {
       const m = expenseDate(e)?.slice(0, 7)
       if (m) outByMonth.set(m, (outByMonth.get(m) ?? 0) + money(num(e.amount), cur(e.currency, c), expenseDate(e)))
     }
-    if (paid.length || price === null) continue
+    // Paid, or marked as settled (paid before Autoura, or a discount).
+    if (paid.length || price === null || l.pay_settled_at) continue
 
     // Still owed.
     const when = day(l.service_date) ?? day(b.start_date)

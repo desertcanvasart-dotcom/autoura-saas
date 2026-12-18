@@ -34,6 +34,13 @@ describe('the Finance page counts the money of the bookings', () => {
     expect(r.goingOut.map(w => w.key)).toEqual(['later'])
   })
 
+  it('a line marked settled (paid before Autoura) is no longer owed, but still costs the trip', () => {
+    const r = run({ lines: [line({ pay_settled_at: '2026-12-18T10:00:00Z' })] })
+    expect(r.owedToSuppliers.byCurrency).toEqual([])
+    expect(r.goingOut).toEqual([])
+    expect(r.trips[0].costs).toBe(140)
+  })
+
   it('a trip costs its supplier lines plus the services no line covers, never both', () => {
     const t = run().trips[0]
     // Hotel A's line (5,000 EGP = 100) stands for service s1; s2 (40) has no line.

@@ -90,12 +90,13 @@ describe('one writer of a service booking\'s status', () => {
       'app/api/bookings/[id]/suppliers/route.ts',
       'app/api/supplier-payments/[id]/route.ts',
       'app/api/supplier-payments/lines/[lineId]/route.ts',
+      'app/api/supplier-payments/settle-old/route.ts',
       'lib/bookings/service-booking-transition.ts',
       'lib/bookings/supplier-answer.ts',
       'lib/supplier-payments-server.ts',
     ])
     // Supplier payments (541) set only the due date and "nothing more to pay".
-    for (const f of ['app/api/supplier-payments/[id]/route.ts', 'app/api/supplier-payments/lines/[lineId]/route.ts', 'lib/supplier-payments-server.ts']) {
+    for (const f of ['app/api/supplier-payments/[id]/route.ts', 'app/api/supplier-payments/lines/[lineId]/route.ts', 'app/api/supplier-payments/settle-old/route.ts', 'lib/supplier-payments-server.ts']) {
       const src = fs.readFileSync(path.join(root, f), 'utf8')
       for (const m of src.matchAll(/from\('booking_supplier_status'\)\.update\(\{([^}]*)\}/g)) expect(m[1], f).toMatch(/^\s*pay_(due_on|settled_at)\b[^,]*$/)
     }

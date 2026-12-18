@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
         .select('booking_id, amount, currency, payment_type, status, payment_date')
         .eq('tenant_id', tenant_id).order('id').range(a, b)),
       all<FinLine>('supplier lines', (a, b) => supabase.from('booking_supplier_status')
-        .select('id, booking_id, itinerary_service_id, supplier_name, supplier_type, service_date, quoted_cost, confirmed_cost, cost_currency, status')
+        .select('id, booking_id, itinerary_service_id, supplier_name, supplier_type, service_date, quoted_cost, confirmed_cost, cost_currency, status, pay_settled_at')
         .eq('tenant_id', tenant_id).order('id').range(a, b)),
       all<FinInvoice>('invoices', (a, b) => supabase.from('invoices')
         .select('total_amount, tax_amount, currency, issue_date')
