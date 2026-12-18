@@ -16,7 +16,7 @@
 import { waitingSince } from '@/lib/email/automated-senders'
 import { isProblem, tripChecks, type TripBooking, type TripCheck, type TripCheckType, type TripFacts } from '@/lib/trip-check/rules'
 
-export type AttentionType = TripCheckType | 'change_request' | 'extra_request' | 'chat_extra' | 'awaiting_reply' | 'review_request' | 'trip_cash'
+export type AttentionType = TripCheckType | 'change_request' | 'extra_request' | 'chat_extra' | 'awaiting_reply' | 'review_request' | 'trip_cash' | 'supplier_payment'
 export type Severity = 'urgent' | 'soon'
 
 export interface AttentionItem {
@@ -303,6 +303,47 @@ export function buildTripCashItems(rows: readonly CashToSettle[], today: string)
       startDate: null,
       detail: { count: r.open.length, name: first.name, currency: first.currency, left: first.left, owed, endDate: r.endDate },
       href: `/bookings/${r.bookingId}?tab=cash`,
+    }
+  })
+}
+
+// ============================================
+// Supplier payments due (Supplier bills › To pay, migration 541)
+// ============================================
+// One row per booking whose supplier lines are overdue or due within the
+// next 3 days. Overdue is urgent.
+
+export interface DuePayLine {
+  bookingId: string
+  bookingNumber: string | null
+  tripName: string | null
+  supplierName: string
+  currency: string
+  next: { on: string; amount: number } | null
+  state: string
+}
+
+export function buildSupplierPayItems(lines: readonly DuePayLine[], today: string): AttentionItem[] {
+  const soon = new Date(Date.parse(`${today}T00:00:00Z`) + 3 * 864e5).toISOString().slice(0, 10)
+  const byBooking = new Map<string, DuePayLine[]>()
+  for (const l of lines) {
+    if (!l.next || l.next.on > soon || l.state === 'paid' || l.state === 'no_price') continue
+    byBooking.set(l.bookingId, [...(byBooking.get(l.bookingId) ?? []), l])
+  }
+  return [...byBooking.values()].map(ls => {
+    const sorted = [...ls].sort((a, z) => a.next!.on.localeCompare(z.next!.on))
+    const first = sorted[0]
+    const overdue = sorted.filter(l => l.next!.on < today).length
+    return {
+      type: 'supplier_payment' as const,
+      severity: overdue ? 'urgent' as const : 'soon' as const,
+      bookingId: first.bookingId,
+      bookingNumber: first.bookingNumber,
+      tripName: first.tripName,
+      clientName: null,
+      startDate: null,
+      detail: { count: sorted.length, overdue, name: first.supplierName, currency: first.currency, amount: first.next!.amount, due: first.next!.on },
+      href: `/bookings/${first.bookingId}?tab=suppliers`,
     }
   })
 }

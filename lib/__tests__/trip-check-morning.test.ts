@@ -49,6 +49,7 @@ function db() {
       Object.assign(q, {
         select: () => q, order: () => q, gte: (c: string, v: string) => keep(r => String(r[c]) >= v),
         in: (c: string, v: unknown[]) => keep(r => v.includes(r[c])), eq: (c: string, v: unknown) => keep(r => !(c in r) || r[c] === v), not: () => q,
+        is: (c: string, v: unknown) => keep(r => (r[c] ?? null) === v),
         maybeSingle: async () => ({ data: null, error: null }),
         range: async () => answer(),
         upsert: async (v: Row[]) => { tables[t] = v; return { error: null } },

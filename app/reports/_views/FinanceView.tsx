@@ -21,6 +21,10 @@ const RANGES = [{ key: 'ytd', label: 'This year' }, { key: '30d', label: 'Last 3
 const WINDOWS: Record<FinanceReport['goingOut'][number]['key'], string> = {
   past: 'Trip started or over', soon: 'Next 30 days', later: 'In 31 to 90 days', far: 'Later', undated: 'No date yet',
 }
+/** The same windows when they go by due date (supplier payment terms). */
+const DUE_WINDOWS: typeof WINDOWS = {
+  past: 'Overdue', soon: 'Due in the next 30 days', later: 'Due in 31 to 90 days', far: 'Due later', undated: 'No date yet',
+}
 const TYPES: Record<string, string> = {
   guide: 'Guide', driver: 'Driver', transport: 'Transport', hotel: 'Hotel', cruise: 'Cruise', flight: 'Flight',
   entrance: 'Entrance', restaurant: 'Restaurant', activity: 'Activity', other: 'Other',
@@ -93,13 +97,13 @@ export default function FinanceView() {
           )}
         </Section>
 
-        <Section id="going-out" title="Going out" note="Supplier costs not paid yet, by the date of the service, in the supplier’s currency." report={report}>
+        <Section id="going-out" title="Going out" note={report.data?.goingOutByDue ? "Supplier costs not paid yet, by when they are due (each supplier’s payment term), less part payments, in the supplier’s currency." : "Supplier costs not paid yet, by the date of the service, in the supplier’s currency."} report={report}>
           {f => f.goingOut.length === 0 ? <p className="text-sm text-gray-500">Nothing is owed to suppliers.</p> : (
             <>
               <ul className="divide-y divide-gray-100 text-sm">
                 {f.goingOut.map(w => (
                   <li key={w.key} className="flex items-baseline justify-between gap-3 py-2">
-                    <span className="text-gray-900">{WINDOWS[w.key]}<span className="block text-xs text-gray-500">{many(w.lines, 'service', 'services')}</span></span>
+                    <span className={f.goingOutByDue && w.key === 'past' ? 'text-red-700' : 'text-gray-900'}>{(f.goingOutByDue ? DUE_WINDOWS : WINDOWS)[w.key]}<span className="block text-xs text-gray-500">{many(w.lines, 'service', 'services')}</span></span>
                     <span className="text-right tabular-nums text-gray-900">{several(w.byCurrency)}</span>
                   </li>
                 ))}
@@ -109,7 +113,7 @@ export default function FinanceView() {
                   {f.suppliers.filter(s => s.lines).map(s => (
                     <li key={s.name} className="flex items-baseline justify-between gap-3 py-2">
                       <span className="min-w-0"><span className="block truncate text-gray-900">{s.name}</span>
-                        <span className="block text-xs text-gray-500">{TYPES[s.type] ?? s.type}{s.next ? ` · next ${shortDay(s.next)}` : ''}</span></span>
+                        <span className="block text-xs text-gray-500">{TYPES[s.type] ?? s.type}{s.next ? ` · ${f.goingOutByDue ? 'due' : 'next'} ${shortDay(s.next)}` : ''}</span></span>
                       <span className="text-right tabular-nums text-gray-900 shrink-0">{several(s.byCurrency)}</span>
                     </li>
                   ))}
