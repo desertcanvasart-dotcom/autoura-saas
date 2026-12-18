@@ -16,7 +16,7 @@
 import { waitingSince } from '@/lib/email/automated-senders'
 import { isProblem, tripChecks, type TripBooking, type TripCheck, type TripCheckType, type TripFacts } from '@/lib/trip-check/rules'
 
-export type AttentionType = TripCheckType | 'change_request' | 'extra_request' | 'chat_extra' | 'awaiting_reply' | 'review_request'
+export type AttentionType = TripCheckType | 'change_request' | 'extra_request' | 'chat_extra' | 'awaiting_reply' | 'review_request' | 'trip_cash'
 export type Severity = 'urgent' | 'soon'
 
 export interface AttentionItem {
@@ -270,6 +270,41 @@ export function buildReviewItems(bookings: readonly EndedBooking[]): AttentionIt
     detail: { endDate: b.end_date },
     href: `/bookings/${b.id}?review=1`,
   }))
+}
+
+// ============================================
+// Trip cash to settle (migration 540)
+// ============================================
+// A trip that ended with cash still out: someone has to bring the leftover
+// back, keep it for the next trip, or be paid what they spent over. Urgent
+// once a week has passed or someone is owed money.
+
+export interface CashToSettle {
+  bookingId: string
+  bookingNumber: string | null
+  tripName: string | null
+  endDate: string
+  /** Per person and currency: given − spent (negative: they are owed). */
+  open: Array<{ name: string; currency: string; left: number }>
+}
+
+export function buildTripCashItems(rows: readonly CashToSettle[], today: string): AttentionItem[] {
+  return rows.filter(r => r.open.length).map(r => {
+    const owed = r.open.some(o => o.left < 0)
+    const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${r.endDate}T00:00:00Z`)) / 864e5)
+    const first = r.open[0]
+    return {
+      type: 'trip_cash' as const,
+      severity: owed || days > 7 ? 'urgent' as const : 'soon' as const,
+      bookingId: r.bookingId,
+      bookingNumber: r.bookingNumber,
+      tripName: r.tripName,
+      clientName: null,
+      startDate: null,
+      detail: { count: r.open.length, name: first.name, currency: first.currency, left: first.left, owed, endDate: r.endDate },
+      href: `/bookings/${r.bookingId}?tab=cash`,
+    }
+  })
 }
 
 // ============================================

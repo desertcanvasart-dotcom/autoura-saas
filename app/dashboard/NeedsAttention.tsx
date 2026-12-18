@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, Users, HeartPulse, Plane, BedDouble, Car, Clock, CircleSlash, CalendarX, MessageSquare, PackagePlus, MailWarning, Star, UserPlus, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, Users, HeartPulse, Plane, BedDouble, Car, Clock, CircleSlash, CalendarX, MessageSquare, PackagePlus, MailWarning, Star, UserPlus, X, Banknote } from 'lucide-react'
 // The item and its kinds are the API's own. This panel used to keep a copy of
 // the list, typed out by hand — and the copy stopped at four while the API
 // went on to six ('extra_request' in #300, 'awaiting_reply' in #449). An item
@@ -54,6 +54,7 @@ const ICONS: Record<AttentionType, IconType> = {
   chat_extra: PackagePlus,
   awaiting_reply: MailWarning,
   review_request: Star,
+  trip_cash: Banknote,
 }
 
 /** The icon for an item. The fallback is for the one case the types cannot
@@ -92,6 +93,15 @@ export function describe(item: AttentionItem): string {
       return `Waiting ${waitedFor(d.hours)} for our reply`
     case 'review_request':
       return `Trip ended ${d.endDate}: ask for a review`
+    case 'trip_cash': {
+      const amount = `${d.currency} ${Math.abs(Number(d.left)).toLocaleString('en-GB')}`
+      const more = Number(d.count) > 1 ? ` (and ${Number(d.count) - 1} more)` : ''
+      return Number(d.left) < 0
+        ? `Trip cash: ${d.name} spent ${amount} more than given${more}`
+        : Number(d.left) > 0
+          ? `Trip cash not settled: ${d.name} has ${amount} left${more}`
+          : `Trip cash not settled: ${d.name}${more}`
+    }
     default:
       // Reached only by a kind this build has never heard of — see iconFor.
       return 'Needs a look'

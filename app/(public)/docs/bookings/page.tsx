@@ -70,7 +70,7 @@ export default function BookingsPage() {
       {/* Detail */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">The Booking Page</h2>
-        <p className="text-gray-600 mb-3">A booking has five tabs.</p>
+        <p className="text-gray-600 mb-3">A booking has six tabs.</p>
 
         <h3 className="text-lg font-medium text-gray-900 mt-4 mb-3">Overview</h3>
         <p className="text-gray-600">
@@ -117,6 +117,20 @@ export default function BookingsPage() {
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Payments</h3>
         <p className="text-gray-600">
           Every payment with its number, type, status, amount, method, date, reference and notes. <strong>Record Payment</strong> (managers and admins) asks for the amount, the type (Deposit, Installment, Balance, Full Payment), the method (Bank Transfer, Credit Card, Cash, PayPal), a reference and notes. The booking&apos;s status updates with each payment.
+        </p>
+
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Trip cash</h3>
+        <p className="text-gray-600 mb-3">
+          The cash the guide, the hotel or airport representative, or the driver of your own car carries to pay on the spot: entrance tickets, tips, water, check-in help, fuel and tolls. Each person has their own amount per currency; Egyptian pounds and dollars are kept apart and never converted into each other.
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
+          <li><strong>Suggested from this trip</strong> &mdash; the services no supplier is booked for, added up per person in the currency they are priced in. Type the name and click <strong>Add</strong>; change the amount afterwards if you like.</li>
+          <li><strong>Hand over</strong> records that the cash was given. <strong>Copy for WhatsApp</strong> or <strong>Print</strong> gives the person a cash sheet: what they got and what it is for.</li>
+          <li><strong>Add a payment</strong> &mdash; what was paid, the amount, the day, and the receipt photo. Above a set amount (EGP 1,000 or USD 20) the photo is required. Choose the service it pays for: the payment then replaces that service&rsquo;s estimate in the trip&rsquo;s profit instead of adding to it. Every payment is a paid expense of the trip.</li>
+          <li><strong>Settle</strong> after the trip: the leftover came back, or is kept for the person&rsquo;s next trip (recorded either way), or they spent more and were paid the difference.</li>
+        </ul>
+        <p className="text-gray-600 mb-3">
+          A trip that has ended with cash not settled is listed on the dashboard under <strong>Needs attention</strong>, urgent once a week has passed or when someone is owed money. Reports &rarr; Money shows all the cash still out, under <strong>Trip cash with guides and representatives</strong>.
         </p>
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Documents</h3>

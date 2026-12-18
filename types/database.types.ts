@@ -2272,6 +2272,174 @@ export interface Database {
           },
         ]
       }
+      trip_cash_floats: {
+        Row: {
+          id: string
+          tenant_id: string
+          booking_id: string
+          holder_role: string
+          holder_name: string
+          holder_phone: string | null
+          currency: string
+          planned: number
+          given: number
+          given_on: string | null
+          given_by: string | null
+          settle_how: string | null
+          settle_amount: number | null
+          settled_at: string | null
+          settled_by: string | null
+          note: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          booking_id: string
+          holder_role: string
+          holder_name: string
+          holder_phone?: string | null
+          currency: string
+          planned?: number
+          given?: number
+          given_on?: string | null
+          given_by?: string | null
+          settle_how?: string | null
+          settle_amount?: number | null
+          settled_at?: string | null
+          settled_by?: string | null
+          note?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          booking_id?: string
+          holder_role?: string
+          holder_name?: string
+          holder_phone?: string | null
+          currency?: string
+          planned?: number
+          given?: number
+          given_on?: string | null
+          given_by?: string | null
+          settle_how?: string | null
+          settle_amount?: number | null
+          settled_at?: string | null
+          settled_by?: string | null
+          note?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_cash_floats_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_cash_floats_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trip_cash_spends: {
+        Row: {
+          id: string
+          tenant_id: string
+          float_id: string
+          booking_id: string
+          spent_on: string
+          description: string
+          amount: number
+          itinerary_service_id: string | null
+          receipt_path: string | null
+          receipt_type: string | null
+          expense_id: string | null
+          entered_via: string
+          status: string
+          entered_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          float_id: string
+          booking_id: string
+          spent_on: string
+          description: string
+          amount: number
+          itinerary_service_id?: string | null
+          receipt_path?: string | null
+          receipt_type?: string | null
+          expense_id?: string | null
+          entered_via?: string
+          status?: string
+          entered_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          float_id?: string
+          booking_id?: string
+          spent_on?: string
+          description?: string
+          amount?: number
+          itinerary_service_id?: string | null
+          receipt_path?: string | null
+          receipt_type?: string | null
+          expense_id?: string | null
+          entered_via?: string
+          status?: string
+          entered_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_cash_spends_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_cash_spends_float_id_fkey"
+            columns: ["float_id"]
+            isOneToOne: false
+            referencedRelation: "trip_cash_floats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_cash_spends_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_cash_spends_itinerary_service_id_fkey"
+            columns: ["itinerary_service_id"]
+            isOneToOne: false
+            referencedRelation: "itinerary_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_cash_spends_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_check_states: {
         Row: {
           booking_id: string
@@ -5846,6 +6014,7 @@ export interface Database {
       }
       expenses: {
         Row: {
+          itinerary_service_id: string | null
           id: string
           tenant_id: string
           expense_number: string
@@ -5870,6 +6039,7 @@ export interface Database {
           booking_supplier_status_id: string | null
         }
         Insert: {
+          itinerary_service_id?: string | null
           id?: string
           tenant_id: string
           expense_number: string
@@ -5894,6 +6064,7 @@ export interface Database {
           booking_supplier_status_id?: string | null
         }
         Update: {
+          itinerary_service_id?: string | null
           id?: string
           tenant_id?: string
           expense_number?: string
@@ -12967,6 +13138,7 @@ export interface Database {
       }
       tenants: {
         Row: {
+          trip_cash_receipt_over: Json
           child_rules: Json | null
           id: string
           company_name: string
@@ -13025,6 +13197,7 @@ export interface Database {
           public_rate_excludes_flights: boolean
         }
         Insert: {
+          trip_cash_receipt_over?: Json
           child_rules?: Json | null
           id?: string
           company_name: string
@@ -13083,6 +13256,7 @@ export interface Database {
           public_rate_excludes_flights?: boolean
         }
         Update: {
+          trip_cash_receipt_over?: Json
           child_rules?: Json | null
           id?: string
           company_name?: string

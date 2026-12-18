@@ -5,12 +5,13 @@
 // trip's profit. Built from bookings (lib/reports/finance.ts); office costs
 // are not part of it.
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { AlertCircle, ChevronDown, Download } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatMoney } from '@/lib/currency-totals'
 import type { FinanceReport, Money } from '@/lib/reports/finance'
+import { ROLE_LABELS, type CashOutRow, type HolderRole } from '@/lib/trip-cash'
 import { Section, shortDay } from './parts'
 import { useReport, type Report } from './useReport'
 
@@ -181,6 +182,9 @@ export default function FinanceView() {
 
       {d && (
         <div className="bg-white rounded-xl border border-gray-200 px-4 sm:px-5">
+          <Fold title="Trip cash with guides and representatives" flat>
+            <CashOut />
+          </Fold>
           <Fold title="Guides, drivers and transport" flat>
             <TeamList suppliers={d.suppliers.filter(s => ['guide', 'driver', 'transport'].includes(s.type))} money={money} several={several} />
           </Fold>
@@ -229,6 +233,45 @@ function Fold({ title, flat, children }: { title: string; flat?: boolean; childr
         <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {open && children}
+    </div>
+  )
+}
+
+/** The cash still out on trips (migration 540): loads when the fold opens. */
+function CashOut() {
+  const [data, setData] = useState<{ rows: CashOutRow[]; totals: Array<{ currency: string; out: number; owed: number }> } | null | 'failed'>(null)
+  useEffect(() => {
+    let live = true
+    fetch('/api/trip-cash', { cache: 'no-store' })
+      .then(r => r.json().then(b => (r.ok && b?.success ? b.data : Promise.reject())))
+      .then(d => { if (live) setData(d) }, () => { if (live) setData('failed') })
+    return () => { live = false }
+  }, [])
+  const m = (n: number, c: string) => `${c} ${Math.round(n).toLocaleString('en-GB')}`
+  if (data === null) return <p className="text-sm text-gray-500 pb-3" role="status">Loading…</p>
+  if (data === 'failed') return <p className="text-sm text-red-700 pb-3">The trip cash could not be loaded.</p>
+  if (!data.rows.length) return <p className="text-sm text-gray-500 pb-3">Nobody is carrying trip cash. Hand it over on a booking&apos;s Trip cash tab.</p>
+  return (
+    <div className="pb-2">
+      <p className="text-sm text-gray-700 pb-2">
+        {data.totals.map(t => `${m(t.out, t.currency)} out${t.owed ? `, ${m(t.owed, t.currency)} owed to them` : ''}`).join(' · ')}
+      </p>
+      <ul className="divide-y divide-gray-100 text-sm">
+        {data.rows.map(r => (
+          <li key={r.floatId}>
+            <Link href={`/bookings/${r.bookingId}?tab=cash`} className="flex items-baseline justify-between gap-3 py-2 hover:bg-gray-50">
+              <span className="min-w-0">
+                <span className="block truncate text-gray-900">{r.name}</span>
+                <span className="block text-xs text-gray-500">{ROLE_LABELS[r.role as HolderRole] ?? r.role} · {r.bookingNumber}{r.state === 'to_settle' ? ' · trip ended, to settle' : ''}</span>
+              </span>
+              <span className={`text-right tabular-nums shrink-0 ${r.left < 0 ? 'text-red-700' : 'text-gray-900'}`}>
+                {r.left < 0 ? `${m(-r.left, r.currency)} owed to them` : `${m(r.left, r.currency)} left`}
+                <span className="block text-xs text-gray-500">{m(r.spent, r.currency)} of {m(r.given, r.currency)} spent</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

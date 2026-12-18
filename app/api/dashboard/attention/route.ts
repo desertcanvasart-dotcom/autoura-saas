@@ -23,6 +23,8 @@ import {
   buildAwaitingReplyItems,
   buildReviewItems,
   buildChatExtraItems,
+  buildTripCashItems,
+  type CashToSettle,
   type EndedBooking,
   type AwaitingConversation,
   AttentionExtraRequest,
@@ -32,6 +34,43 @@ import {
 } from '@/lib/dashboard/attention'
 import { loadTripFacts } from '@/lib/trip-check/load'
 import { openSuggestions } from '@/lib/extras-chat/suggestions'
+import { floatBalance, type FloatRow, type SpendRow } from '@/lib/trip-cash'
+
+/** Trips that ended with cash still out (migration 540). Absent tables or a
+ *  failed read contribute nothing. */
+async function cashToSettle(
+  supabase: NonNullable<Awaited<ReturnType<typeof requireAuth>>['supabase']>, today: string
+): Promise<AttentionItem[]> {
+  try {
+    const floats = await supabase.from('trip_cash_floats')
+      .select('id, booking_id, holder_role, holder_name, currency, planned, given, given_on, settle_how, settle_amount, settled_at, bookings!inner ( booking_number, trip_name, end_date, status )')
+      .is('settled_at', null)
+      .lt('bookings.end_date', today)
+      .neq('bookings.status', 'cancelled')
+      .limit(500)
+    if (floats.error) return []
+    type Row = FloatRow & { booking_id: string; bookings: { booking_number: string | null; trip_name: string | null; end_date: string } | null }
+    const rows = (floats.data ?? []) as unknown as Row[]
+    if (!rows.length) return []
+    const spends = await supabase.from('trip_cash_spends').select('float_id, amount, status').in('float_id', rows.map(r => r.id))
+    if (spends.error) return []
+    const byBooking = new Map<string, CashToSettle>()
+    for (const f of rows) {
+      if (!f.bookings) continue
+      const bal = floatBalance(f, (spends.data ?? []) as SpendRow[], f.bookings.end_date, today)
+      if (bal.state !== 'to_settle') continue
+      const entry = byBooking.get(f.booking_id) ?? { bookingId: f.booking_id, bookingNumber: f.bookings.booking_number, tripName: f.bookings.trip_name, endDate: f.bookings.end_date, open: [] }
+      entry.open.push({ name: f.holder_name, currency: f.currency, left: bal.left })
+      byBooking.set(f.booking_id, entry)
+    }
+    // The ones owed money first.
+    for (const e of byBooking.values()) e.open.sort((a, b) => a.left - b.left)
+    return buildTripCashItems([...byBooking.values()], today)
+  } catch (e) {
+    console.error('attention: trip cash failed:', (e as Error).message)
+    return []
+  }
+}
 
 /** Extras in a customer's messages that nobody has added (migration 534). */
 async function chatExtras(
@@ -133,6 +172,7 @@ export async function GET() {
     const reviewsPromise = reviewsToAsk(supabase, authResult.tenant_id, today)
     const chatExtrasPromise = chatExtras(supabase, authResult.tenant_id, today)
     const enquiriesPromise = unansweredEnquiries(supabase, authResult.tenant_id, today)
+    const cashPromise = cashToSettle(supabase, today)
 
     // Every trip that has not ended: a hotel is asked months ahead, and
     // tomorrow's car still matters once the trip is running.
@@ -167,7 +207,7 @@ export async function GET() {
     )
 
     if (bookingIds.length === 0) {
-      return respond([...(await chatExtrasPromise), ...awaitingItems, ...(await reviewsPromise)], 0, await dismissalsPromise, await enquiriesPromise)
+      return respond([...(await chatExtrasPromise), ...awaitingItems, ...(await cashPromise), ...(await reviewsPromise)], 0, await dismissalsPromise, await enquiriesPromise)
     }
 
     // Portal extras waiting on the office (migration 321). The ids came from
@@ -209,7 +249,7 @@ export async function GET() {
       today,
     })
 
-    return respond([...(await chatExtrasPromise), ...awaitingItems, ...result.items, ...(await reviewsPromise)], result.scannedBookings, await dismissalsPromise, await enquiriesPromise)
+    return respond([...(await chatExtrasPromise), ...awaitingItems, ...result.items, ...(await cashPromise), ...(await reviewsPromise)], result.scannedBookings, await dismissalsPromise, await enquiriesPromise)
   } catch (error) {
     console.error('Error building attention list:', error)
     return NextResponse.json({ success: false, error: 'Failed to build the attention list' }, { status: 500 })

@@ -19,6 +19,7 @@ import BookingExtrasPanel from '@/components/BookingExtrasPanel'
 import BookingStatusControl, { type StatusOverride } from '@/components/booking/BookingStatusControl'
 import ReviewRequestDialog from '@/components/booking/ReviewRequestDialog'
 import BookingSuppliersPanel from '@/components/booking/BookingSuppliersPanel'
+import TripCashPanel from '@/components/booking/TripCashPanel'
 import { useRole } from '@/hooks/useRole'
 import { BackLink, TripBreadcrumb } from '@/components/nav/TripNav'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
@@ -142,7 +143,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
     const tab = q.get('tab')
-    if (tab && ['overview', 'suppliers', 'passengers', 'payments', 'documents'].includes(tab)) setActiveTab(tab)
+    if (tab && ['overview', 'suppliers', 'passengers', 'payments', 'cash', 'documents'].includes(tab)) setActiveTab(tab)
     setFocusLineId(q.get('line'))
   }, [])
   const { isAdmin, isManager, isViewer } = useRole()
@@ -637,7 +638,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
 
           {/* Tabs */}
           <div className="flex gap-1 overflow-x-auto border-b border-gray-200">
-            {['overview', 'suppliers', 'passengers', 'payments', 'documents'].map((tab) => (
+            {['overview', 'suppliers', 'passengers', 'payments', 'cash', 'documents'].map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -647,7 +648,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                     : 'text-gray-600 hover:text-gray-900'
                 }`}
               >
-                {tab}
+                {tab === 'cash' ? 'Trip cash' : tab}
               </button>
             ))}
           </div>
@@ -828,6 +829,8 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
             ))}
           </div>
         )}
+
+        {activeTab === 'cash' && <TripCashPanel bookingId={booking.id} notify={showToast} />}
 
         {activeTab === 'suppliers' && (
           <BookingSuppliersPanel
