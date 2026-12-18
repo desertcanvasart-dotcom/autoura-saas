@@ -137,7 +137,7 @@ export const RUN_TOOLS: readonly RunTool[] = [
       'Propose an action a person approves in Approvals. Always give the task_id and a one-line reason. Kinds:',
       'quote.send (target_id = quote id; channel email or whatsapp).',
       'supplier.request (target_id = booking service line id; channel email or whatsapp): ask, or remind, the supplier of a booked service.',
-      'rate.request (target_id = a rate_id and row_key = the stay, both from get_rate_requests): ask that hotel or ship for its rate. The app writes the email.',
+      'rate.request (target_id = a rate_id and row_key = the stay or supplier row, both from get_rate_requests): ask that hotel, ship, transport company or guide for its rate and availability. The app writes the email.',
       'rate.remind (target_id = rate request id): follow up one whose status is no_reply.',
       'rate.reply (target_id = rate request id; message = your words; expects_answer false for a thank-you): answer a supplier that replied.',
       'supplier.message (target_id = booking service line id; message = your words): write to the supplier of a booked service, e.g. about a change.',
@@ -150,7 +150,7 @@ export const RUN_TOOLS: readonly RunTool[] = [
       type: 'object',
       properties: {
         kind: { type: 'string', enum: Object.keys(INTENT_KINDS) }, target_id: id('What it is about, see the kind'), channel: str('email or whatsapp'),
-        reason: str('Why, in one line'), task_id: id('The task this is for'), row_key: str('rate.request: the stay'),
+        reason: str('Why, in one line'), task_id: id('The task this is for'), row_key: str('rate.request: the stay, or the transport or guide row'),
         message: str('rate.reply and supplier.message: the text, up to 3000 characters'), expects_answer: { type: 'boolean', description: 'rate.reply: false when no answer is needed' },
         language: str('whatsapp.follow_up: one of the languages in templates'),
       },
@@ -166,7 +166,7 @@ export const RUN_TOOLS: readonly RunTool[] = [
   },
   {
     name: 'get_rate_requests',
-    description: 'For a task made from a trip: its hotel and cruise stays (row_key, dates, guests, rooms), the supplier of each and the alternatives you may also propose to ask (same city and tier), whether an email is on file, the rate requests already sent with their status, and what still waits for approval.',
+    description: 'For a task made from a trip: what it asks about, by the task\'s kind. Accommodation: its hotel and cruise stays (row_key, dates, guests, rooms). Transportation or Guides: one row per transport company or guide, with every line or day of theirs in asks_for.services. With each, the supplier and the alternatives you may also propose to ask (same city and tier; for transport the same city; for guides the same city and language), whether an email is on file, the rate requests already sent with their status, and what still waits for approval.',
     scopes: ['suppliers:propose'], method: 'GET', path: i => ({ path: `/tasks/${enc(i.task_id)}/rate-requests`, params: { id: String(i.task_id) } }),
     input_schema: { type: 'object', properties: { task_id: id('Task id') }, required: ['task_id'] },
     load: () => import('@/app/api/v1/tasks/[id]/rate-requests/route'),

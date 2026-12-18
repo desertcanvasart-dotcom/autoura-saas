@@ -1,9 +1,12 @@
 'use client'
 
 // ============================================
-// RATE REQUESTS on an itinerary's Accommodation task
+// RATE REQUESTS on an itinerary's Accommodation, Transportation or Guides task
 // ============================================
-// docs/plans/AGENT-RATE-REQUESTS.md, stage A. "Ask for rates" lists the
+// docs/plans/AGENT-RATE-REQUESTS.md, stage A, and for transport and guides
+// docs/plans/RATE-REQUESTS-TRANSPORT-GUIDES.md (one row per supplier with all
+// its lines; a supplier with only a phone is asked on WhatsApp by a person,
+// from their own phone). "Ask for rates" lists the
 // trip's hotel and cruise stays with each one's supplier; a person ticks
 // them (and up to three alternatives of the same city and tier), checks the
 // dates, guests and rooms, and sends. Below: every request sent for this
@@ -12,9 +15,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { previewBeforeSend } from '@/lib/email/show-preview'
 import Link from 'next/link'
-import { Loader2, Mail, Send, ChevronDown, ChevronUp, AlertTriangle, Bell, Check, X } from 'lucide-react'
+import { Loader2, Mail, Send, ChevronDown, ChevronUp, AlertTriangle, Bell, Check, X, Copy, MessageCircle } from 'lucide-react'
 import {
-  buildEmail, detailsProblem, nightsBetween, longDate, STATUS_LABEL,
+  buildEmail, buildWhatsApp, detailsProblem, isServiceKind, nightsBetween, longDate, serviceList, waNumber, STATUS_LABEL,
   type EmailTemplate, type RateRequestDetails, type RateRequestKind, type RateRequestStatus, type RateRow, type RateTarget, type Sender,
 } from '@/lib/rate-requests/core'
 
@@ -25,7 +28,9 @@ interface SentRequest {
   row_key: string
   kind: RateRequestKind
   supplier_name: string
-  recipient_email: string
+  channel?: 'email' | 'whatsapp'
+  recipient_email: string | null
+  recipient_phone?: string | null
   reference: string
   details: RateRequestDetails
   subject: string
@@ -47,7 +52,8 @@ interface SentRequest {
 interface PanelData {
   itinerary: { id: string; code: string | null; start_date: string | null }
   rows: Row[]
-  templates: Record<RateRequestKind, EmailTemplate>
+  kinds?: RateRequestKind[]
+  templates: Partial<Record<RateRequestKind, EmailTemplate>>
   sender: Sender
   reply_to: string | null
   mailbox_connected: boolean
@@ -66,11 +72,35 @@ const STATUS_STYLE: Record<RateRequestStatus, string> = {
   cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
 }
 
+const TEMPLATE_NAME: Record<RateRequestKind, string> = { hotel: 'Rate Request', cruise: 'Cruise Rate Request', transport: 'Transport Rate Request', guide: 'Guide Rate Request' }
+
+function sendSummary(vias: Via[]): string {
+  const e = vias.filter(v => v === 'email').length
+  const w = vias.length - e
+  return [
+    e ? `${e} email${e === 1 ? '' : 's'} will go out now` : null,
+    w ? `${w} to send on WhatsApp from your phone` : null,
+  ].filter(Boolean).join(', ') + '.'
+}
+
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
 
 /** The rows the person ticked: the stay's own supplier and/or alternatives. */
-type Picks = Record<string, { own: boolean; alts: string[]; details: RateRequestDetails; open: boolean; preview: boolean }>
+type Via = 'email' | 'whatsapp'
+type Picks = Record<string, { own: boolean; via: Via; alts: string[]; details: RateRequestDetails; open: boolean; preview: boolean }>
+
+const KIND_ICON: Record<RateRequestKind, string> = { hotel: '🏨 ', cruise: '🛳 ', transport: '🚐 ', guide: '🧑‍🏫 ' }
+
+/** How a supplier can be asked: by email when there is one; transport and guides on WhatsApp when there is only a phone. */
+function reachOf(kind: RateRequestKind, t: RateTarget | null | undefined): Via | null {
+  if (!t) return null
+  if (t.email) return 'email'
+  return isServiceKind(kind) && waNumber(t.phone) ? 'whatsapp' : null
+}
+
+/** What was sent on WhatsApp and still has to go from the person's phone. */
+interface ToWhatsApp { id: string; supplier: string; text: string; wa: string }
 
 export default function RateRequestsPanel({ taskId }: { taskId: string }) {
   const [data, setData] = useState<PanelData | null>(null)
@@ -81,6 +111,8 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
   const [sendErrors, setSendErrors] = useState<string[]>([])
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [whatsApps, setWhatsApps] = useState<ToWhatsApp[]>([])
+  const [answering, setAnswering] = useState<{ id: string; text: string } | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -101,9 +133,11 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
     const waiting = new Set(data.requests.filter(r => r.status === 'sent').map(r => r.row_key))
     const next: Picks = {}
     for (const row of data.rows) {
+      const via = reachOf(row.kind, row.target)
       next[row.key] = {
         // Ticked to start with when it can be sent and isn't already waiting for an answer.
-        own: !!row.target?.email && !waiting.has(row.key),
+        own: !!via && !waiting.has(row.key),
+        via: via ?? 'email',
         alts: [],
         details: { ...row.details },
         open: false,
@@ -125,15 +159,16 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
     })
 
   const toSend = useMemo(() => {
-    if (!data) return [] as Array<{ row: Row; target: RateTarget }>
-    const out: Array<{ row: Row; target: RateTarget }> = []
+    if (!data) return [] as Array<{ row: Row; target: RateTarget; via: Via }>
+    const out: Array<{ row: Row; target: RateTarget; via: Via }> = []
     for (const row of data.rows) {
       const p = picks[row.key]
       if (!p) continue
-      if (p.own && row.target?.email) out.push({ row, target: row.target })
+      if (p.own && row.target && reachOf(row.kind, row.target)) out.push({ row, target: row.target, via: p.via })
       for (const id of p.alts) {
         const t = row.alternatives.find(a => a.rate_id === id)
-        if (t?.email) out.push({ row, target: t })
+        const via = reachOf(row.kind, t)
+        if (t && via) out.push({ row, target: t, via })
       }
     }
     return out
@@ -152,15 +187,21 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          items: toSend.map(({ row, target }) => ({ row_key: row.key, rate_table: target.rate_table, rate_id: target.rate_id, details: picks[row.key].details })),
+          items: toSend.map(({ row, target, via }) => ({ row_key: row.key, rate_table: target.rate_table, rate_id: target.rate_id, details: picks[row.key].details, channel: via })),
         }),
       })
       const json = await res.json()
       const failed = (json.results ?? []).filter((r: { ok: boolean }) => !r.ok) as Array<{ supplier?: string; error: string }>
       setSendErrors(failed.map(f => (f.supplier ? `${f.supplier}: ${f.error}` : f.error)))
       if (!json.results && json.error) setSendErrors([json.error])
+      const phoned = (json.results ?? []).filter((r: { ok: boolean; channel?: string }) => r.ok && r.channel === 'whatsapp') as Array<{ id: string; supplier: string; text: string; wa: string }>
+      if (phoned.length) setWhatsApps(w => [...phoned.map(x => ({ id: x.id, supplier: x.supplier, text: x.text, wa: x.wa })), ...w])
       if (json.sent > 0) {
-        setNotice(`${json.sent} rate request${json.sent === 1 ? '' : 's'} sent.`)
+        const emailed = json.sent - phoned.length
+        setNotice([
+          emailed ? `${emailed} rate request${emailed === 1 ? '' : 's'} sent by email.` : null,
+          phoned.length ? `${phoned.length} to send on WhatsApp from your phone, below.` : null,
+        ].filter(Boolean).join(' '))
         if (!failed.length) setAsking(false)
         await load()
       }
@@ -168,6 +209,26 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
       setSendErrors([e instanceof Error ? e.message : 'Sending failed'])
     } finally {
       setSending(false)
+    }
+  }
+
+  const copyText = async (text: string) => {
+    try { await navigator.clipboard.writeText(text); setNotice('Copied: paste it in WhatsApp.') } catch { setNotice('It could not be copied: select the text instead.') }
+  }
+
+  const saveAnswer = async () => {
+    if (!answering) return
+    setBusy(`${answering.id}:answered`)
+    try {
+      const res = await fetch(`/api/rate-requests/${answering.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'answered', reply_text: answering.text }) })
+      const json = await res.json()
+      if (!res.ok || !json.success) throw new Error(json.error || 'Failed')
+      setAnswering(null)
+      await load()
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Failed')
+    } finally {
+      setBusy(null)
     }
   }
 
@@ -197,20 +258,27 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
   }
 
   const rowLabel = (key: string) => data.rows.find(r => r.key === key)?.label
+  const kinds = data.kinds ?? ['hotel', 'cruise']
+  const services = kinds.some(isServiceKind)
+  const whom = kinds.includes('transport') ? 'transport companies' : kinds.includes('guide') ? 'guides' : 'hotels and cruises'
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-sm font-medium text-gray-700">Rate requests</p>
-          <p className="text-xs text-gray-500">Ask the hotels and cruises in this trip for their rate and availability by email.</p>
+          <p className="text-xs text-gray-500">
+            {services
+              ? `Ask the ${whom} in this trip for their availability and rates, by email or on WhatsApp.`
+              : 'Ask the hotels and cruises in this trip for their rate and availability by email.'}
+          </p>
         </div>
         {!asking && (
           <button
             type="button"
             onClick={openAsk}
             disabled={data.rows.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-700 bg-white border border-primary-300 rounded-lg shadow-sm hover:bg-primary-50 disabled:opacity-50"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-sm font-medium text-primary-700 bg-white border border-primary-300 rounded-lg shadow-sm hover:bg-primary-50 disabled:opacity-50"
           >
             <Mail className="w-4 h-4" />
             Ask for rates
@@ -219,9 +287,31 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
       </div>
 
       {data.rows.length === 0 && (
-        <p className="text-xs text-gray-500">This trip has no priced hotel or cruise yet.</p>
+        <p className="text-xs text-gray-500">{services ? `This trip has no ${kinds.includes('transport') ? 'transport' : 'guide'} lines yet.` : 'This trip has no priced hotel or cruise yet.'}</p>
       )}
       {notice && <p className="text-xs text-green-700">{notice}</p>}
+      {whatsApps.length > 0 && (
+        <div className="space-y-2">
+          {whatsApps.map(w => (
+            <div key={w.id} className="border border-green-200 bg-green-50/50 rounded-lg p-2.5 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-gray-900">Send to {w.supplier} on WhatsApp</p>
+                <button type="button" onClick={() => setWhatsApps(x => x.filter(y => y.id !== w.id))} aria-label="Done" className="text-xs text-gray-500 hover:underline">Done</button>
+              </div>
+              <pre className="whitespace-pre-wrap font-sans text-xs text-gray-700 bg-white border border-gray-100 rounded p-2 max-h-40 overflow-y-auto">{w.text}</pre>
+              <div className="flex flex-wrap gap-2">
+                <a href={`https://wa.me/${w.wa}?text=${encodeURIComponent(w.text)}`} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-white bg-green-700 rounded-lg hover:bg-green-800">
+                  <MessageCircle className="h-3.5 w-3.5" /> Open WhatsApp
+                </a>
+                <button type="button" onClick={() => void copyText(w.text)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
+                  <Copy className="h-3.5 w-3.5" /> Copy
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {data.waiting_approval > 0 && (
         <p className="text-xs text-amber-800">
           {data.waiting_approval === 1 ? '1 email from your AI agent waits' : `${data.waiting_approval} emails from your AI agent wait`} for approval. <Link href="/settings/approvals" className="font-medium underline">Open Approvals</Link>
@@ -248,21 +338,36 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
                     type="checkbox"
                     className="mt-1"
                     checked={p.own}
-                    disabled={!t?.email}
+                    disabled={!reachOf(row.kind, t)}
                     onChange={e => setPick(row.key, { own: e.target.checked })}
                     aria-label={`Ask ${t?.name ?? row.label}`}
                   />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-900">
-                      {row.kind === 'cruise' ? '🛳 ' : '🏨 '}{t?.name ?? row.label}
+                      {KIND_ICON[row.kind]}{t?.name ?? row.label}
                     </p>
-                    <p className="text-xs text-gray-500">
-                      {[row.city, `${longDate(p.details.check_in)} → ${longDate(p.details.check_out)}`, p.details.nights ? `${p.details.nights} night${p.details.nights === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')}
-                    </p>
-                    {t?.email ? (
+                    {p.details.services ? (
+                      <ul className="text-xs text-gray-600">
+                        {p.details.services.map((x, i) => <li key={i} className="break-words">{serviceList([x])}</li>)}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-gray-500">
+                        {[row.city, `${longDate(p.details.check_in)} → ${longDate(p.details.check_out)}`, p.details.nights ? `${p.details.nights} night${p.details.nights === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                    {t?.email && t.phone && isServiceKind(row.kind) && waNumber(t.phone) ? (
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600">
+                        <label className="inline-flex items-center gap-1"><input type="radio" name={`via-${row.key}`} checked={p.via === 'email'} onChange={() => setPick(row.key, { via: 'email' })} />Email {t.email}</label>
+                        <label className="inline-flex items-center gap-1"><input type="radio" name={`via-${row.key}`} checked={p.via === 'whatsapp'} onChange={() => setPick(row.key, { via: 'whatsapp' })} />WhatsApp {t.phone}</label>
+                      </div>
+                    ) : t?.email ? (
                       <p className="text-xs text-gray-500">To {t.email}</p>
+                    ) : t && reachOf(row.kind, t) === 'whatsapp' ? (
+                      <p className="text-xs text-gray-500">On WhatsApp, {t.phone} · you send it from your phone</p>
                     ) : t ? (
-                      <p className="text-xs text-gray-400">No email on file · <Link href={t.edit_link} className="text-primary-600 hover:underline">Add an email</Link></p>
+                      <p className="text-xs text-gray-400">No email{isServiceKind(row.kind) ? ' or phone' : ''} on file · <Link href={t.edit_link} className="text-primary-600 hover:underline">Add {isServiceKind(row.kind) ? 'one' : 'an email'}</Link></p>
+                    ) : isServiceKind(row.kind) ? (
+                      <p className="text-xs text-gray-400">No supplier chosen for these lines. Choose one on the trip first.</p>
                     ) : (
                       <p className="text-xs text-gray-400">Not priced from your rates, so there is no supplier on file to ask.</p>
                     )}
@@ -270,13 +375,26 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
                       <p className="text-xs text-blue-700">Already asked: {waiting.map(w => w.supplier_name).join(', ')}, waiting for an answer</p>
                     )}
                   </div>
-                  <button type="button" onClick={() => setPick(row.key, { open: !p.open })} className="text-xs text-primary-600 hover:underline inline-flex items-center gap-0.5">
-                    {p.open ? 'Less' : 'Details'}{p.open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                  </button>
+                  {(t || !isServiceKind(row.kind)) && (
+                    <button type="button" onClick={() => setPick(row.key, { open: !p.open })} className="shrink-0 text-xs text-primary-600 hover:underline inline-flex items-center gap-0.5">
+                      {p.open ? 'Less' : 'Details'}{p.open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                    </button>
+                  )}
                 </div>
 
+                {p.open && isServiceKind(row.kind) && (
+                  <div className="pl-6 grid grid-cols-1 sm:grid-cols-[6rem_1fr] gap-2">
+                    <label className="text-xs text-gray-600">Guests
+                      <input type="number" min={1} value={p.details.guests ?? ''} onChange={e => setDetail(row.key, { guests: Number(e.target.value) || null })} className="mt-0.5 !w-24 px-2 py-1 text-sm border border-gray-200 rounded" />
+                    </label>
+                    <label className="text-xs text-gray-600">{row.kind === 'guide' ? 'Language' : 'Vehicle'}
+                      <input type="text" value={p.details.room_details} onChange={e => setDetail(row.key, { room_details: e.target.value })} placeholder={row.kind === 'guide' ? 'English' : 'Minivan for 6 with luggage'} className="mt-0.5 w-full px-2 py-1 text-sm border border-gray-200 rounded" />
+                    </label>
+                  </div>
+                )}
                 {p.open && (
                   <div className="pl-6 space-y-2">
+                    {!isServiceKind(row.kind) && <>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <label className="text-xs text-gray-600">{row.kind === 'cruise' ? 'Embarkation' : 'Check-in'}
                         <input type="date" value={p.details.check_in ?? ''} onChange={e => setDetail(row.key, { check_in: e.target.value || null })} className="mt-0.5 w-full px-2 py-1 text-sm border border-gray-200 rounded" />
@@ -296,23 +414,25 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
                     <label className="block text-xs text-gray-600">{row.kind === 'cruise' ? 'Cabins' : 'Rooms'}
                       <input type="text" value={p.details.room_details} onChange={e => setDetail(row.key, { room_details: e.target.value })} className="mt-0.5 w-full px-2 py-1 text-sm border border-gray-200 rounded" />
                     </label>
+                    </>}
 
                     {row.alternatives.length > 0 && (
                       <div>
-                        <p className="text-xs font-medium text-gray-600">Also ask (same {row.kind === 'cruise' ? 'tier and length' : 'city and tier'}, up to {data.max_alternatives})</p>
+                        <p className="text-xs font-medium text-gray-600">Also ask (same {row.kind === 'cruise' ? 'tier and length' : row.kind === 'transport' ? 'city' : row.kind === 'guide' ? `city${row.language ? ' and language' : ''}` : 'city and tier'}, up to {data.max_alternatives})</p>
                         <div className="mt-1 grid sm:grid-cols-2 gap-1">
                           {row.alternatives.map(a => {
                             const on = p.alts.includes(a.rate_id)
                             const full = !on && p.alts.length >= data.max_alternatives
+                            const via = reachOf(row.kind, a)
                             return (
-                              <label key={a.rate_id} className={`flex items-center gap-1.5 text-xs ${a.email ? 'text-gray-700' : 'text-gray-400'}`}>
+                              <label key={a.rate_id} className={`flex items-center gap-1.5 text-xs ${via ? 'text-gray-700' : 'text-gray-400'}`}>
                                 <input
                                   type="checkbox"
                                   checked={on}
-                                  disabled={!a.email || full}
+                                  disabled={!via || full}
                                   onChange={e => setPick(row.key, { alts: e.target.checked ? [...p.alts, a.rate_id] : p.alts.filter(x => x !== a.rate_id) })}
                                 />
-                                {a.name}{!a.email && ' (no email)'}
+                                {a.name}{via === 'whatsapp' ? ' (WhatsApp)' : !via && (isServiceKind(row.kind) ? ' (no email or phone)' : ' (no email)')}
                               </label>
                             )
                           })}
@@ -321,16 +441,20 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
                     )}
 
                     <button type="button" onClick={() => setPick(row.key, { preview: !p.preview })} className="text-xs text-primary-600 hover:underline">
-                      {p.preview ? 'Hide the email' : 'See the email'}
+                      {p.preview ? 'Hide the message' : 'See the message'}
                     </button>
-                    {p.preview && (() => {
-                      const email = buildEmail(data.templates[row.kind], t?.name ?? row.label, p.details, data.sender, 'RQ-·····')
+                    {p.preview && data.templates[row.kind] && (() => {
+                      const template = data.templates[row.kind]!
+                      const whatsapp = p.via === 'whatsapp' && reachOf(row.kind, t) !== null
+                      const email = whatsapp
+                        ? { subject: 'On WhatsApp', body: buildWhatsApp(template, t?.name ?? row.label, p.details, data.sender, 'RQ-·····') }
+                        : buildEmail(template, t?.name ?? row.label, p.details, data.sender, 'RQ-·····')
                       return (
                         <div className="border border-gray-200 rounded bg-gray-50 p-2 text-xs text-gray-700">
                           <p className="font-medium">{email.subject}</p>
                           <pre className="mt-1 whitespace-pre-wrap font-sans">{email.body}</pre>
-                          {data.templates[row.kind].source === 'default' && (
-                            <p className="mt-1 text-gray-400">Autoura&apos;s wording. To use your own, add a {row.kind === 'cruise' ? 'Cruise Rate Request' : 'Rate Request'} template in Settings › Message templates.</p>
+                          {template.source === 'default' && (
+                            <p className="mt-1 text-gray-400">Autoura&apos;s wording. To use your own, add a {TEMPLATE_NAME[row.kind]} template in Settings › Message templates.</p>
                           )}
                         </div>
                       )
@@ -346,7 +470,7 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
 
           <div className="flex items-center justify-between gap-2 pt-1">
             <p className="text-xs text-gray-500">
-              {toSend.length ? `${toSend.length} email${toSend.length === 1 ? '' : 's'} will go out now.` : 'Tick a hotel or cruise to ask.'}
+              {toSend.length ? sendSummary(toSend.map(x => x.via)) : services ? 'Tick a supplier to ask.' : 'Tick a hotel or cruise to ask.'}
             </p>
             <div className="flex gap-2">
               <button type="button" onClick={() => setAsking(false)} className="px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900">Cancel</button>
@@ -376,8 +500,8 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
               </div>
               <p className="text-xs text-gray-500">
                 {[rowLabel(r.row_key) && rowLabel(r.row_key) !== r.supplier_name ? `For ${rowLabel(r.row_key)}` : null,
-                  `${longDate(r.details?.check_in)} → ${longDate(r.details?.check_out)}`,
-                  `sent ${when(r.sent_at)} to ${r.recipient_email}`,
+                  r.details?.services ? `${r.details.services.length} ${r.kind === 'guide' ? 'day' : 'line'}${r.details.services.length === 1 ? '' : 's'} from ${longDate(r.details.check_in)}` : `${longDate(r.details?.check_in)} → ${longDate(r.details?.check_out)}`,
+                  r.channel === 'whatsapp' ? `on WhatsApp ${when(r.sent_at)} to ${r.recipient_phone ?? ''}` : `sent ${when(r.sent_at)} to ${r.recipient_email}`,
                   r.reminded_at ? `reminded ${when(r.reminded_at)}` : null,
                   r.status === 'sent' ? `answer due ${when(r.reply_due_at)}` : null].filter(Boolean).join(' · ')}
               </p>
@@ -385,11 +509,13 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
                 <div className="space-y-1">
                   {r.replies.map(rep => (
                     <div key={rep.message_id} className="text-xs bg-green-50/60 border border-green-100 rounded p-2">
-                      <p className="text-gray-500">{when(rep.received_at)} · {rep.from}</p>
+                      <p className="text-gray-500">{when(rep.received_at)} · {rep.matched_by === 'by_hand' ? 'Noted by hand' : rep.from}</p>
                       <p className="text-gray-800">{rep.snippet || rep.subject}</p>
                       <div className="flex flex-wrap gap-3">
-                        <Link href="/inbox" className="text-primary-600 hover:underline">Open in Inbox</Link>
-                        <Link href={`/rates/${r.kind}s/read-sheet?request=${r.id}&message=${encodeURIComponent(rep.message_id)}`} className="text-primary-600 hover:underline">Read into rates</Link>
+                        {rep.matched_by !== 'by_hand' && <Link href="/inbox" className="text-primary-600 hover:underline">Open in Inbox</Link>}
+                        {!isServiceKind(r.kind) && rep.matched_by !== 'by_hand' && (
+                          <Link href={`/rates/${r.kind}s/read-sheet?request=${r.id}&message=${encodeURIComponent(rep.message_id)}`} className="text-primary-600 hover:underline">Read into rates</Link>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -413,10 +539,17 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
               {r.rates_saved_at && <p className="text-xs text-green-700">Prices saved into your rates {when(r.rates_saved_at)}</p>}
               {(r.status === 'sent' || r.status === 'no_reply') && (
                 <div className="flex flex-wrap gap-3 pt-0.5">
-                  <button type="button" disabled={!!busy} onClick={() => act(r, 'remind')} className="inline-flex items-center gap-1 text-xs text-primary-600 hover:underline disabled:opacity-50">
-                    {busy === `${r.id}:remind` ? <Loader2 className="h-3 w-3 animate-spin" /> : <Bell className="h-3 w-3" />} Remind
-                  </button>
-                  <button type="button" disabled={!!busy} onClick={() => act(r, 'answered')} className="inline-flex items-center gap-1 text-xs text-gray-600 hover:underline disabled:opacity-50">
+                  {r.channel !== 'whatsapp' && (
+                    <button type="button" disabled={!!busy} onClick={() => act(r, 'remind')} className="inline-flex items-center gap-1 text-xs text-primary-600 hover:underline disabled:opacity-50">
+                      {busy === `${r.id}:remind` ? <Loader2 className="h-3 w-3 animate-spin" /> : <Bell className="h-3 w-3" />} Remind
+                    </button>
+                  )}
+                  {r.channel === 'whatsapp' && (
+                    <button type="button" onClick={() => void copyText(r.body)} className="inline-flex items-center gap-1 text-xs text-primary-600 hover:underline">
+                      <Copy className="h-3 w-3" /> Copy the message
+                    </button>
+                  )}
+                  <button type="button" disabled={!!busy} onClick={() => (r.channel === 'whatsapp' ? setAnswering({ id: r.id, text: '' }) : act(r, 'answered'))} className="inline-flex items-center gap-1 text-xs text-gray-600 hover:underline disabled:opacity-50">
                     <Check className="h-3 w-3" /> They answered
                   </button>
                   <button type="button" disabled={!!busy} onClick={() => act(r, 'declined')} className="inline-flex items-center gap-1 text-xs text-gray-600 hover:underline disabled:opacity-50">
@@ -425,6 +558,17 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
                   <button type="button" disabled={!!busy} onClick={() => act(r, 'cancelled')} className="text-xs text-gray-400 hover:underline disabled:opacity-50">
                     Cancel
                   </button>
+                </div>
+              )}
+              {answering?.id === r.id && (
+                <div className="space-y-1.5 pt-1">
+                  <label className="block text-xs text-gray-600">What they said (paste their answer)
+                    <textarea value={answering.text} onChange={e => setAnswering({ id: r.id, text: e.target.value })} rows={3} className="mt-0.5 w-full px-2 py-1 text-sm border border-gray-200 rounded" />
+                  </label>
+                  <div className="flex gap-2">
+                    <button type="button" disabled={!!busy} onClick={() => void saveAnswer()} className="px-2.5 py-1 text-xs font-medium text-white bg-primary-600 rounded-lg disabled:opacity-50">Save answer</button>
+                    <button type="button" onClick={() => setAnswering(null)} className="px-2.5 py-1 text-xs text-gray-600">Cancel</button>
+                  </div>
                 </div>
               )}
             </li>

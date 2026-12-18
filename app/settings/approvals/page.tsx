@@ -121,7 +121,8 @@ function Details({ i }: { i: Intent }) {
     ? [
         [i.preview.is_alternative === true ? 'Alternative' : 'Supplier', str(p.supplier_name)],
         ['For', [str(p.trip), str(p.stay)].filter(Boolean).join(' · ') || null],
-        ['Dates', p.check_in ? `${day(p.check_in)} to ${day(p.check_out)}` : null],
+        ['Dates', p.check_in ? (p.check_out && p.check_out !== p.check_in ? `${day(p.check_in)} to ${day(p.check_out)}` : day(p.check_in)) : null],
+        ['Lines', str(p.lines)],
         ['Guests', p.guests != null ? [`${p.guests}`, str(p.room_details), str(p.meal_plan)].filter(Boolean).join(' · ') : null],
         ['To', str(p.recipient)],
       ]
@@ -135,7 +136,7 @@ function Details({ i }: { i: Intent }) {
       {rows.filter(([, v]) => v).map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="text-gray-500">{k}</dt>
-          <dd className="text-gray-800 break-words">{v}</dd>
+          <dd className="text-gray-800 break-words whitespace-pre-line">{v}</dd>
         </div>
       ))}
     </dl>

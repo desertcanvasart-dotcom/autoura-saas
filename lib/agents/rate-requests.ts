@@ -17,20 +17,22 @@ import { isUuid } from './queries'
 import { adminDb } from '@/lib/supabase-server'
 import { latestReplyText } from '@/lib/email/translate-email'
 import { alternativesFor, loadRateRows } from '@/lib/rate-requests/server'
-import { MAX_ALTERNATIVES, shownStatus } from '@/lib/rate-requests/core'
+import { MAX_ALTERNATIVES, kindsForTask, shownStatus } from '@/lib/rate-requests/core'
 
 const REPLY_CHARS = 5_000
 
 /** GET /api/v1/tasks/<id>/rate-requests */
 export async function taskRateRequests(tx: PoolClient, ctx: AgentContext, taskId: string, now = new Date()): Promise<HandlerResult> {
   if (!isUuid(taskId)) return fail(400, 'bad_id', 'The task id is a UUID.')
-  const task = (await tx.query<{ linked_type: string | null; linked_id: string | null }>(
-    'select linked_type, linked_id from public.tasks where id = $1 and tenant_id = $2', [taskId, ctx.tenantId])).rows[0]
+  const task = (await tx.query<{ linked_type: string | null; linked_id: string | null; service_type: string | null }>(
+    'select linked_type, linked_id, service_type from public.tasks where id = $1 and tenant_id = $2', [taskId, ctx.tenantId])).rows[0]
   if (!task) return fail(404, 'not_found', 'No such task among this agent\'s tasks.')
   if (task.linked_type !== 'itinerary' || !task.linked_id) return fail(409, 'no_trip', 'Only a task made from a trip has stays to ask about.')
+  const kinds = kindsForTask(task.service_type)
+  if (!kinds.length) return fail(409, 'no_rates', 'Rates are asked from an Accommodation, Transportation or Guides task.')
 
   const db = adminDb() as unknown as SupabaseClient
-  const loaded = await loadRateRows(db, ctx.tenantId, task.linked_id)
+  const loaded = await loadRateRows(db, ctx.tenantId, task.linked_id, kinds)
   if (!loaded) return fail(404, 'not_found', 'The task\'s trip is no longer there.')
   const alternatives = await Promise.all(loaded.rows.map(r => alternativesFor(db, ctx.tenantId, r)))
   const { rows: requests } = await tx.query(
@@ -51,6 +53,7 @@ export async function taskRateRequests(tx: PoolClient, ctx: AgentContext, taskId
         stays: loaded.rows.map((r, i) => ({
           row_key: r.key, kind: r.kind, name: r.label, city: r.city, asks_for: r.details,
           // Only whether an address is on file: the app fills it in.
+          // Transport and guides: one row per supplier, asks_for.services lists their lines.
           supplier: r.target ? { rate_id: r.target.rate_id, name: r.target.name, has_email: !!r.target.email } : null,
           alternatives: alternatives[i].map(t => ({ rate_id: t.rate_id, name: t.name, has_email: !!t.email })),
         })),

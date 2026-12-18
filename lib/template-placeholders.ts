@@ -271,6 +271,9 @@ export const PLACEHOLDER_REFERENCE = [
   { key: 'check_out', label: 'Check-out / Disembarkation', example: 'January 18, 2025' },
   { key: 'room_details', label: 'Rooms / Cabins', example: '1 double, sea view' },
   { key: 'meal_plan', label: 'Meal Plan', example: 'Half board' },
+  // Rate requests to transport companies and guides (Ask for rates)
+  { key: 'service_list', label: 'Lines or days asked about', example: '• Sun 14 Mar 2027, Luxor: Airport to hotel' },
+  { key: 'requirements', label: 'Vehicle or language asked for', example: 'A vehicle for 4 people with luggage' },
   { key: 'nights', label: 'Nights', example: '4' },
   { key: 'service_date', label: 'Service Date', example: 'January 16, 2025' },
   { key: 'pickup_time', label: 'Pickup Time', example: '08:00' },

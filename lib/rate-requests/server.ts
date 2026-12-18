@@ -9,7 +9,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { taskCategoryOf, isSleeperTrain, NOT_PRICED } from '@/lib/tasks/itinerary-tasks'
 import {
   DEFAULT_TEMPLATES, TEMPLATE_SUBCATEGORY, MAX_ALTERNATIVES, groupStays, nameParts, stayDetails,
-  type EmailTemplate, type RateRequestKind, type RateRow, type RateTarget, type Sender, type Stay, type StayLine,
+  groupServices, serviceDetails, isServiceKind,
+  type EmailTemplate, type RateRequestKind, type RateRow, type RateTarget, type Sender, type ServiceLine, type Stay, type StayLine,
 } from './core'
 
 type Db = SupabaseClient
@@ -23,8 +24,14 @@ export interface TripForRates {
   guests: number | null
 }
 
-/** The itinerary's hotel and cruise stays, with the supplier asked for each. */
-export async function loadRateRows(db: Db, tenantId: string, itineraryId: string): Promise<{ trip: TripForRates; rows: RateRow[] } | null> {
+const ALL_KINDS: readonly RateRequestKind[] = ['hotel', 'cruise', 'transport', 'guide']
+
+/**
+ * The itinerary's hotel and cruise stays, with the supplier asked for each,
+ * and its transport companies and guides (one row per supplier). `kinds`
+ * keeps only some: a task asks about its own kind of service.
+ */
+export async function loadRateRows(db: Db, tenantId: string, itineraryId: string, kinds: readonly RateRequestKind[] = ALL_KINDS): Promise<{ trip: TripForRates; rows: RateRow[] } | null> {
   const { data: it } = await db.from('itineraries')
     .select('id, itinerary_code, start_date, num_adults, num_children, num_infants')
     .eq('id', itineraryId).eq('tenant_id', tenantId).maybeSingle()
@@ -43,6 +50,7 @@ export async function loadRateRows(db: Db, tenantId: string, itineraryId: string
     .in('itinerary_day_id', [...dayById.keys()])
 
   const lines: StayLine[] = []
+  const serviceLines: ServiceLine[] = []
   for (const s of services ?? []) {
     const day = dayById.get((s.itinerary_day_id ?? s.day_id) as string)
     if (!day || !s.service_name) continue
@@ -52,8 +60,17 @@ export async function loadRateRows(db: Db, tenantId: string, itineraryId: string
       service_name: s.service_name as string, description: s.description as string | null,
       quantity: s.quantity as number | null, supplier_name: s.supplier_name as string | null, notes: s.notes as string | null,
     }
-    if (taskCategoryOf(forTask) !== 'accommodation' || isSleeperTrain(forTask)) continue
+    const category = taskCategoryOf(forTask)
     if (String(s.service_name).includes(NOT_PRICED)) continue
+    if ((category === 'transportation' && !isSleeperTrain(forTask)) || category === 'guide') {
+      serviceLines.push({
+        kind: category === 'guide' ? 'guide' : 'transport', day_number: forTask.day_number, date: forTask.date, city: forTask.city,
+        service_name: forTask.service_name, supplier_id: s.supplier_id as string | null, supplier_name: forTask.supplier_name,
+        rate_table: s.rate_table as string | null, rate_id: s.rate_id as string | null,
+      })
+      continue
+    }
+    if (category !== 'accommodation' || isSleeperTrain(forTask)) continue
     lines.push({
       day_number: forTask.day_number, date: forTask.date, city: forTask.overnight_city || forTask.city,
       service_name: forTask.service_name, rate_table: s.rate_table as string | null, rate_id: s.rate_id as string | null,
@@ -61,7 +78,7 @@ export async function loadRateRows(db: Db, tenantId: string, itineraryId: string
     })
   }
 
-  const stays = groupStays(lines)
+  const stays = groupStays(lines).filter(s => kinds.includes(s.kind))
   const hotelIds = stays.filter(s => s.rate_table === 'accommodation_rates' && s.rate_id).map(s => s.rate_id!)
   const cruiseIds = stays.filter(s => s.rate_table === 'nile_cruises' && s.rate_id).map(s => s.rate_id!)
   const [hotels, cruises] = await Promise.all([
@@ -89,8 +106,92 @@ export async function loadRateRows(db: Db, tenantId: string, itineraryId: string
       target: found?.target ?? null,
     }
   })
+  const wanted = serviceLines.filter(l => kinds.includes(l.kind))
+  if (wanted.length) rows.push(...await serviceRows(db, tenantId, wanted, guests))
   return { trip, rows }
 }
+
+/** Transport companies and guides: one row per supplier, with every line of theirs on the trip. */
+async function serviceRows(db: Db, tenantId: string, lines: ServiceLine[], guests: number | null): Promise<RateRow[]> {
+  const groups = groupServices(lines)
+  const suppliers = await supplierTargets(db, tenantId, groups.map(g => g.supplier_id))
+  // A guide's language, from the guide rate the itinerary priced it with.
+  const guideRateIds = [...new Set(lines.filter(l => l.kind === 'guide' && l.rate_table === 'guide_rates' && l.rate_id).map(l => l.rate_id!))]
+  const languages = new Map<string, string>()
+  if (guideRateIds.length) {
+    const { data } = await db.from('guide_rates').select('id, guide_language').eq('tenant_id', tenantId).in('id', guideRateIds)
+    for (const g of data ?? []) { const l = clean(g.guide_language); if (l) languages.set(g.id as string, l) }
+  }
+  return groups.map(g => {
+    const target = g.supplier_id ? suppliers.get(g.supplier_id) ?? null : null
+    const language = g.kind === 'guide' ? g.lines.map(l => (l.rate_id ? languages.get(l.rate_id) : undefined)).find(Boolean) ?? null : null
+    return {
+      key: g.key,
+      kind: g.kind,
+      label: target?.name ?? g.label,
+      city: g.city,
+      rate_table: target ? 'suppliers' as const : null,
+      rate_id: target?.rate_id ?? null,
+      tier: null,
+      language,
+      details: serviceDetails(g, guests, language),
+      target,
+    }
+  })
+}
+
+const supplierName = (s: { company_name?: unknown; name?: unknown }) => clean(s.company_name) ?? clean(s.name) ?? 'Supplier'
+
+/** Suppliers as targets: their email, and a WhatsApp or phone number. */
+async function supplierTargets(db: Db, tenantId: string, ids: Array<string | null>): Promise<Map<string, RateTarget>> {
+  const unique = [...new Set(ids.filter((x): x is string => !!x))]
+  if (!unique.length) return new Map()
+  const { data } = await db.from('suppliers')
+    .select('id, company_name, name, email, contact_email, whatsapp, phone, contact_phone')
+    .eq('tenant_id', tenantId).in('id', unique)
+  return new Map((data ?? []).map(s => [s.id as string, supplierTarget(s)]))
+}
+
+function supplierTarget(s: Record<string, unknown>): RateTarget {
+  return {
+    rate_table: 'suppliers', rate_id: s.id as string, supplier_id: s.id as string, name: supplierName(s),
+    email: clean(s.email) ?? clean(s.contact_email),
+    phone: clean(s.whatsapp) ?? clean(s.phone) ?? clean(s.contact_phone),
+    edit_link: `/suppliers/${s.id as string}`, room_type: null, board: null,
+  }
+}
+
+/**
+ * Other transport companies or guides a person may also ask (decision 4):
+ * suppliers with an active rate in the row's city, and for a guide in its
+ * language when the row has one. Never the row's own supplier.
+ */
+async function serviceAlternatives(db: Db, tenantId: string, row: RateRow): Promise<RateTarget[]> {
+  if (!row.city) return []
+  const city = row.city.trim()
+  const ids = new Set<string>()
+  if (row.kind === 'transport') {
+    const { data } = await db.from('transportation_rates').select('supplier_id, city, origin_city, is_active')
+      .eq('tenant_id', tenantId).not('supplier_id', 'is', null).or(`city.ilike.${pgText(city)},origin_city.ilike.${pgText(city)}`).limit(300)
+    for (const r of data ?? []) if (r.is_active !== false && r.supplier_id) ids.add(r.supplier_id as string)
+  } else {
+    const { data } = await db.from('guide_rates').select('supplier_id, city, other_cities, guide_language, other_languages, is_active')
+      .eq('tenant_id', tenantId).not('supplier_id', 'is', null).limit(500)
+    const same = (a: unknown, b: string) => typeof a === 'string' && a.trim().toLowerCase() === b.toLowerCase()
+    for (const r of data ?? []) {
+      if (r.is_active === false || !r.supplier_id) continue
+      const inCity = same(r.city, city) || (Array.isArray(r.other_cities) && r.other_cities.some(c => same(c, city)))
+      const speaks = !row.language || same(r.guide_language, row.language) || (Array.isArray(r.other_languages) && r.other_languages.some(l => same(l, row.language!)))
+      if (inCity && speaks) ids.add(r.supplier_id as string)
+    }
+  }
+  if (row.target) ids.delete(row.target.rate_id)
+  const found = await supplierTargets(db, tenantId, [...ids])
+  return [...found.values()].sort((a, b) => Number(!!b.email) - Number(!!a.email) || a.name.localeCompare(b.name)).slice(0, 12)
+}
+
+/** A value inside a PostgREST or() filter: quoted, so commas and brackets in a city name stay text. */
+const pgText = (v: string) => `"${v.replace(/["\\]/g, '')}"`
 
 interface FoundTarget { target: RateTarget; city: string | null; tier: string | null; nights: number | null }
 
@@ -154,6 +255,7 @@ async function emailsOfSuppliers(db: Db, tenantId: string, ids: Array<string | n
 
 /** Other hotels or ships a person may also ask for a row: same city and tier (or same tier and length for a cruise), one per name. */
 export async function alternativesFor(db: Db, tenantId: string, row: RateRow): Promise<RateTarget[]> {
+  if (isServiceKind(row.kind)) return serviceAlternatives(db, tenantId, row)
   if (!row.tier || !row.target) return []
   const found = row.kind === 'hotel'
     ? (row.city ? await hotelTargets(db, tenantId, { city: row.city, tier: row.tier, excludeName: row.target.name }) : [])
@@ -172,6 +274,7 @@ export async function alternativesFor(db: Db, tenantId: string, row: RateRow): P
 export async function targetById(db: Db, tenantId: string, table: string, id: string): Promise<RateTarget | null> {
   if (table === 'accommodation_rates') return (await hotelTargets(db, tenantId, { ids: [id] }))[0]?.target ?? null
   if (table === 'nile_cruises') return (await cruiseTargets(db, tenantId, { ids: [id] }))[0]?.target ?? null
+  if (table === 'suppliers') return (await supplierTargets(db, tenantId, [id])).get(id) ?? null
   return null
 }
 

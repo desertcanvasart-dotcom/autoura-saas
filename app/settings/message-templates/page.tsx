@@ -132,6 +132,8 @@ const SUBCATEGORY_LABELS: Record<string, string> = {
   transport_voucher: 'Transport Voucher',
   rate_request: 'Rate Request',
   cruise_rate_request: 'Cruise Rate Request',
+  transport_rate_request: 'Transport Rate Request',
+  guide_rate_request: 'Guide Rate Request',
   booking_request: 'Booking Request',
   cruise_hold: 'Cruise Hold',
   transport_booking: 'Transport Booking',
@@ -156,8 +158,10 @@ const SUBCATEGORY_TO_SUPPLIER_TYPE: Record<string, string> = {
   cruise_hold: 'cruise',
   cruise_rate_request: 'cruise',
   transport_voucher: 'transport',
+  transport_rate_request: 'transport',
   transport_booking: 'transport',
   guide_voucher: 'guide',
+  guide_rate_request: 'guide',
   guide_booking: 'guide',
 }
 

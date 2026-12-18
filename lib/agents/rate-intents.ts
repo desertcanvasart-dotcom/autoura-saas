@@ -16,7 +16,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AgentContext } from './db'
 import { adminDb } from '@/lib/supabase-server'
 import { loadRateRows, alternativesFor } from '@/lib/rate-requests/server'
-import { MAX_ALTERNATIVES, detailsProblem, longDate, makeReference, shownStatus, type RateRequestDetails } from '@/lib/rate-requests/core'
+import { MAX_ALTERNATIVES, detailsProblem, longDate, makeReference, serviceList, shownStatus, type RateRequestDetails } from '@/lib/rate-requests/core'
 import type { BuiltTarget, RateIntentKind } from './intents'
 
 const no = (status: number, code: string, message: string): BuiltTarget => ({ ok: false, status, code, message })
@@ -24,7 +24,7 @@ const no = (status: number, code: string, message: string): BuiltTarget => ({ ok
 /** The proposals' target key: one open request per hotel, per stay, per trip. */
 export const stayKey = (itineraryId: string, rowKey: string) => `${itineraryId}|${rowKey}`.slice(0, 400)
 
-const detailsPrint = (d: RateRequestDetails) => [d.check_in, d.check_out, d.nights, d.guests, d.room_details, d.meal_plan].map(v => String(v ?? '')).join('~')
+const detailsPrint = (d: RateRequestDetails) => [d.check_in, d.check_out, d.nights, d.guests, d.room_details, d.meal_plan, serviceList(d.services)].map(v => String(v ?? '')).join('~')
 
 /** Ask one hotel or ship for its rate for one stay of a trip. */
 export async function rateRequestTarget(
@@ -61,9 +61,12 @@ export async function rateRequestTarget(
         reference: ask.reference ?? makeReference(),
       },
       preview: {
-        what: `Ask ${target.name} for its rate, ${longDate(d.check_in)} to ${longDate(d.check_out)}`,
+        what: d.services
+          ? `Ask ${target.name} for availability and rates, ${d.services.length} ${row.kind === 'guide' ? 'day' : 'line'}${d.services.length === 1 ? '' : 's'} from ${longDate(d.check_in)}`
+          : `Ask ${target.name} for its rate, ${longDate(d.check_in)} to ${longDate(d.check_out)}`,
         supplier_name: target.name, recipient: target.email, channel: 'email', trip: loaded.trip.itinerary_code, stay: row.label,
         is_alternative: !own, check_in: d.check_in, check_out: d.check_out, nights: d.nights, guests: d.guests, room_details: d.room_details, meal_plan: d.meal_plan,
+        ...(d.services ? { lines: serviceList(d.services) } : {}),
       },
       fingerprint: ['rate', ask.itineraryId, row.key, target.rate_table, target.rate_id, target.name, target.email, detailsPrint(d)].join('|'),
     },

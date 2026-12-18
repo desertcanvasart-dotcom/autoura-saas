@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
+import { randomUUID } from 'node:crypto'
 
 // PATCH /api/rate-requests/[id] — a person marks a rate request by hand:
-// Answered (they replied by phone or WhatsApp), Declined, or Cancelled.
+// Answered (they replied by phone or WhatsApp; `reply_text` keeps what they
+// said), Declined, or Cancelled.
 // { rates_saved: true } notes that prices from a reply were checked and saved
 // into the rates (the rate sheet reader says so once it has saved some).
 
@@ -24,8 +26,22 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   const db = adminDb()
   const now = new Date().toISOString()
+  // "They answered" may carry what they said (a WhatsApp or phone answer), kept with the request like an email reply.
+  const said = status === 'answered' && typeof body.reply_text === 'string' ? body.reply_text.trim().slice(0, 3000) : ''
+  let replies: unknown[] | null = null
+  if (said) {
+    const { data: had } = await db.from('rate_requests').select('replies, supplier_name').eq('id', id).eq('tenant_id', tenant_id).maybeSingle()
+    if (!had) return NextResponse.json({ success: false, error: 'Rate request not found' }, { status: 404 })
+    replies = [...(Array.isArray(had.replies) ? had.replies : []), {
+      message_id: `by-hand:${randomUUID()}`, thread_id: null, from: had.supplier_name, subject: null,
+      snippet: said, received_at: now, matched_by: 'by_hand',
+    }]
+  }
   const { data, error } = await db.from('rate_requests')
-    .update(ratesSaved ? { rates_saved_at: now, updated_at: now } : { status, updated_at: now, ...(status === 'answered' ? { answered_at: now } : {}) })
+    .update(ratesSaved ? { rates_saved_at: now, updated_at: now } : {
+      status, updated_at: now, ...(status === 'answered' ? { answered_at: now } : {}),
+      ...(replies ? { replies, last_reply_at: now } : {}),
+    })
     .eq('id', id).eq('tenant_id', tenant_id)
     .select('id, status').maybeSingle()
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })

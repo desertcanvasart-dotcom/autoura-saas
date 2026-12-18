@@ -139,11 +139,12 @@ export function clip(s: string, n: number): string {
   return s.length > n ? `${s.slice(0, n)}… [cut: ${s.length - n} more characters]` : s
 }
 
-/** How to work a trip's hotels and Nile cruises, for an agent that may propose supplier emails. */
+/** How to work a trip's hotels, Nile cruises, transport and guides, for an agent that may propose supplier emails. */
 const RATE_RULES = [
-  'When the task is about a trip\'s hotels or Nile cruises:',
+  'When the task is about a trip\'s hotels, Nile cruises, transport or guides:',
   '- Start with get_rate_requests. For each stay with a supplier that has an email and was not asked, propose rate.request, all in one run. Add alternatives only when your instructions or the task ask for them, or when the stay\'s own supplier answered that it is full.',
-  '- A supplier with no email on file can\'t be asked: name it in your note, so a person adds the address.',
+  '- Transport and guides: each row is one supplier with all its lines or days on the trip; one rate.request asks about all of them.',
+  '- A supplier with no email on file can\'t be asked: name it in your note, so a person adds the address or asks them on WhatsApp. A row with no supplier chosen can\'t be asked either: say so in your note.',
   '- When a supplier has answered, read it with read_rate_answers and record it with summarise_rate_answer. State prices exactly as the supplier wrote them; never convert, add up or judge them.',
   '- If the supplier asked something you can answer from the trip\'s own details (dates, guests, rooms, meal plan), propose rate.reply. If it made an offer to decide on, asks about money, or says anything about payment or bank details, do not answer it: leave it to a person in your note.',
   '- Never accept a price, confirm a booking, promise a payment or agree to terms in an email. Never give the client\'s name or contact details with a rate request.',
