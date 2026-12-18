@@ -2587,6 +2587,8 @@ export interface Database {
       }
       booking_passengers: {
         Row: {
+          room_no: number | null
+          room_kind: string | null
           id: string
           tenant_id: string
           booking_id: string
@@ -2617,6 +2619,8 @@ export interface Database {
           updated_at: string
         }
         Insert: {
+          room_no?: number | null
+          room_kind?: string | null
           id?: string
           tenant_id: string
           booking_id: string
@@ -2647,6 +2651,8 @@ export interface Database {
           updated_at?: string
         }
         Update: {
+          room_no?: number | null
+          room_kind?: string | null
           id?: string
           tenant_id?: string
           booking_id?: string
@@ -2856,6 +2862,8 @@ export interface Database {
       }
       booking_supplier_status: {
         Row: {
+          rooming_sent_at: string | null
+          rooming_sent_hash: string | null
           pay_settled_at: string | null
           pay_due_on: string | null
           id: string
@@ -2895,6 +2903,8 @@ export interface Database {
           driver_note: string | null
         }
         Insert: {
+          rooming_sent_at?: string | null
+          rooming_sent_hash?: string | null
           pay_settled_at?: string | null
           pay_due_on?: string | null
           id?: string
@@ -2934,6 +2944,8 @@ export interface Database {
           driver_note?: string | null
         }
         Update: {
+          rooming_sent_at?: string | null
+          rooming_sent_hash?: string | null
           pay_settled_at?: string | null
           pay_due_on?: string | null
           id?: string

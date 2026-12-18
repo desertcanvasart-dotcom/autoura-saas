@@ -19,6 +19,7 @@ import BookingExtrasPanel from '@/components/BookingExtrasPanel'
 import BookingStatusControl, { type StatusOverride } from '@/components/booking/BookingStatusControl'
 import ReviewRequestDialog from '@/components/booking/ReviewRequestDialog'
 import BookingSuppliersPanel from '@/components/booking/BookingSuppliersPanel'
+import RoomingPanel from '@/components/booking/RoomingPanel'
 import TripCashPanel from '@/components/booking/TripCashPanel'
 import { useRole } from '@/hooks/useRole'
 import { BackLink, TripBreadcrumb } from '@/components/nav/TripNav'
@@ -842,6 +843,9 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
             focusLineId={focusLineId}
           />
         )}
+        {activeTab === 'suppliers' && (
+          <div className="mt-4"><RoomingPanel bookingId={booking.id} part="lists" canEdit={!isViewer} notify={showToast} /></div>
+        )}
 
         {activeTab === 'passengers' && (
           <div className="space-y-4">
@@ -1002,6 +1006,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                 ))
               )}
             </div>
+            <RoomingPanel key={passengers.map(p => p.id).join(',')} bookingId={booking.id} part="rooms" canEdit={!isViewer} notify={showToast} />
           </div>
         )}
 
