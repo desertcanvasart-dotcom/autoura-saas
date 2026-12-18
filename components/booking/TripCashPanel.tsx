@@ -382,7 +382,7 @@ function FloatBlock({ f, data, today, busy, run }: { f: Float; data: CashData; t
           )}
         </div>
       ) : data.canEdit && (Number(f.given) > 0 || bal.spent > 0) && bal.state !== 'to_settle' && !settleEarly ? (
-        <button type="button" onClick={() => setSettleEarly(true)} className="text-xs text-gray-500 underline">
+        <button type="button" onClick={() => setSettleEarly(true)} className="block text-xs text-gray-500 underline">
           Settle now (before the trip ends)
         </button>
       ) : data.canEdit && (Number(f.given) > 0 || bal.spent > 0) && (
