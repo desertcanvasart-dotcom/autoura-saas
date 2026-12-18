@@ -3463,6 +3463,11 @@ export interface Database {
       }
       clients: {
         Row: {
+          do_not_contact: boolean
+          do_not_contact_at: string | null
+          last_trip_ended_on: string | null
+          last_trip_note: string | null
+          past_client_written_at: string | null
           id: string
           client_code: string | null
           full_name: string | null
@@ -3520,6 +3525,11 @@ export interface Database {
           internal_notes: string | null
         }
         Insert: {
+          do_not_contact?: boolean
+          do_not_contact_at?: string | null
+          last_trip_ended_on?: string | null
+          last_trip_note?: string | null
+          past_client_written_at?: string | null
           id?: string
           client_code?: string | null
           full_name?: string | null
@@ -3577,6 +3587,11 @@ export interface Database {
           internal_notes?: string | null
         }
         Update: {
+          do_not_contact?: boolean
+          do_not_contact_at?: string | null
+          last_trip_ended_on?: string | null
+          last_trip_note?: string | null
+          past_client_written_at?: string | null
           id?: string
           client_code?: string | null
           full_name?: string | null

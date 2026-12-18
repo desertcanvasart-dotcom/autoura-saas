@@ -392,6 +392,13 @@ export default function ClientsPage() {
                 Manage your clients, track communications, and monitor relationships
               </p>
             </div>
+            <div className="flex flex-wrap gap-2">
+            <Link
+              href="/clients/past"
+              className="inline-flex items-center gap-2 px-4 py-2.5 border border-gray-300 bg-white text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors"
+            >
+              Past clients
+            </Link>
             <Link
               href="/clients/new"
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors shadow-sm"
@@ -399,6 +406,7 @@ export default function ClientsPage() {
               <UserPlus className="w-4 h-4" />
               New Client
             </Link>
+            </div>
           </div>
         </div>
       </div>
