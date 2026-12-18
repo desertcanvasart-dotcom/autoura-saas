@@ -35,6 +35,7 @@ interface Client {
   preferred_contact_method?: string | null
   client_type: string | null
   vip_status: boolean | null
+  do_not_contact?: boolean | null
   status: string | null
   total_bookings_count: number | null
   total_revenue_generated: number | null
@@ -393,6 +394,7 @@ export default function ClientProfilePage() {
                   <span className="px-2 py-0.5 text-xs text-gray-600 bg-gray-100 rounded-full">
                     {client.client_code}
                   </span>
+                  <DoNotContact client={client} onChange={v => setClient(c => (c ? { ...c, do_not_contact: v } : c))} />
                 </div>
                 <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
                   <div className="flex items-center gap-2 text-gray-600">
@@ -1100,5 +1102,35 @@ export default function ClientProfilePage() {
 
     </div>
     </>
+  )
+}
+
+/** "Don't contact again" (docs/plans/PAST-CLIENT-AGENT.md): never suggested for a new trip. */
+function DoNotContact({ client, onChange }: { client: { id: string; do_not_contact?: boolean | null }; onChange: (v: boolean) => void }) {
+  const [saving, setSaving] = useState(false)
+  const on = client.do_not_contact === true
+  const set = async (v: boolean) => {
+    setSaving(true)
+    try {
+      const res = await fetch(`/api/clients/${client.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do_not_contact: v }) })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || json.success === false) throw new Error(json.error || 'Could not save')
+      onChange(v)
+      showToast('success', v ? 'Will not be contacted again about new trips' : 'May be contacted again')
+    } catch (e) {
+      showToast('error', e instanceof Error ? e.message : 'Could not save')
+    } finally {
+      setSaving(false)
+    }
+  }
+  return on ? (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-full bg-red-50 text-red-700">
+      Don&apos;t contact again
+      <button type="button" disabled={saving} onClick={() => void set(false)} className="font-normal underline disabled:opacity-50">undo</button>
+    </span>
+  ) : (
+    <button type="button" disabled={saving} onClick={() => void set(true)} className="px-2 py-0.5 text-xs text-gray-500 rounded-full border border-gray-200 hover:text-red-700 disabled:opacity-50">
+      Don&apos;t contact again
+    </button>
   )
 }

@@ -147,7 +147,7 @@ export const CATEGORIES: DocCategory[] = [
   {
     label: 'Contacts',
     items: [
-      { href: '/docs/clients', icon: Users, title: 'Clients (CRM)', description: 'Your travellers: leads and customers, the New Client wizard, the profile with its trips, notes, follow-ups and communication log, and who may edit or delete.' },
+      { href: '/docs/clients', icon: Users, title: 'Clients (CRM)', description: 'Your travellers: leads and customers, the New Client wizard, the profile with its trips, notes, follow-ups and communication log, past clients to write to again, and who may edit or delete.' },
       { href: '/docs/partners', icon: Handshake, title: 'Partners', description: 'The tour operators and agencies you sell to: a code, a currency and a default margin each, which the B2B Calculator and Quote Builder apply.' },
       { href: '/docs/team-members', icon: UserCog, title: 'Staff Directory', description: 'The Team link: the guides, drivers and office staff trips, tasks and chats are assigned to. Not logins.' },
     ],

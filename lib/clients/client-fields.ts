@@ -48,7 +48,7 @@ const TEXT = [
   'company_name', 'job_title', 'internal_notes', 'notes',
 ] as const
 const LISTS = ['dietary_restrictions', 'accessibility_needs', 'special_interests', 'tags'] as const
-const FLAGS = ['vip_status', 'is_travel_agent', 'marketing_consent', 'newsletter_subscribed', 'sms_consent'] as const
+const FLAGS = ['vip_status', 'is_travel_agent', 'marketing_consent', 'newsletter_subscribed', 'sms_consent', 'do_not_contact'] as const
 
 export type ClientWrite = TablesUpdate<'clients'>
 
@@ -95,6 +95,8 @@ export function parseClientWrite(body: unknown, mode: 'create' | 'update'): { da
     if (typeof b[k] !== 'boolean') return { error: `${k.replace(/_/g, ' ')} is true or false` }
     data[k] = b[k] as boolean
   }
+  // "Don't contact again" remembers when (docs/plans/PAST-CLIENT-AGENT.md).
+  if (typeof data.do_not_contact === 'boolean') data.do_not_contact_at = data.do_not_contact ? new Date().toISOString() : null
 
   if (b.date_of_birth !== undefined) {
     const d = text(b.date_of_birth)
