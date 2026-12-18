@@ -88,9 +88,17 @@ describe('one writer of a service booking\'s status', () => {
     expect(writers.sort()).toEqual([
       'app/api/bookings/[id]/suppliers/[lineId]/cover/route.ts',
       'app/api/bookings/[id]/suppliers/route.ts',
+      'app/api/supplier-payments/[id]/route.ts',
+      'app/api/supplier-payments/lines/[lineId]/route.ts',
       'lib/bookings/service-booking-transition.ts',
       'lib/bookings/supplier-answer.ts',
+      'lib/supplier-payments-server.ts',
     ])
+    // Supplier payments (541) set only the due date and "nothing more to pay".
+    for (const f of ['app/api/supplier-payments/[id]/route.ts', 'app/api/supplier-payments/lines/[lineId]/route.ts', 'lib/supplier-payments-server.ts']) {
+      const src = fs.readFileSync(path.join(root, f), 'utf8')
+      for (const m of src.matchAll(/from\('booking_supplier_status'\)\.update\(\{([^}]*)\}/g)) expect(m[1], f).toMatch(/^\s*pay_(due_on|settled_at)\b[^,]*$/)
+    }
     const route = fs.readFileSync(path.join(root, 'app/api/bookings/[id]/suppliers/route.ts'), 'utf8')
     expect(route).not.toMatch(/updates\.status\s*=/)
     // Who covers a line changes the supplier or the assignment; the status only through the transition.

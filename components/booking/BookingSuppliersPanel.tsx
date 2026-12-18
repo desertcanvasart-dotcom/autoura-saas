@@ -48,6 +48,8 @@ interface SupplierRow {
   seen?: string | null
   confirmation_number: string | null
   expense: { id: string; expense_number: string; status: string } | null
+  /** When it is due and what is paid (Supplier bills › To pay); null: not owed or unknown. */
+  pay?: { state: string; left: number; paid: number; next: { on: string; amount: number; kind: string } | null; currency: string; estimate: boolean } | null
 }
 
 // The line's status, then only the moves it may make (service-booking-states).
@@ -329,6 +331,7 @@ export default function BookingSuppliersPanel({
                         </span>
                       </Link>
                     ) : <span className="text-gray-300">—</span>}
+                    <PayNote pay={r.pay} />
                   </td>
                 </tr>
               ))}
@@ -337,5 +340,23 @@ export default function BookingSuppliersPanel({
         </div>
       )}
     </div>
+  )
+}
+
+const shortDay = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+/** Under the expense: when the supplier is to be paid, or that it is paid. */
+function PayNote({ pay }: { pay: SupplierRow['pay'] }) {
+  if (!pay || pay.state === 'no_price') return null
+  const m = (n: number) => `${pay.currency} ${Math.round(n).toLocaleString('en-GB')}`
+  if (pay.state === 'paid') return <p className="mt-1 text-xs text-green-700">Paid {pay.paid > 0 ? m(pay.paid) : ''}</p>
+  if (!pay.next) return null
+  return (
+    <p className={`mt-1 text-xs ${pay.state === 'overdue' ? 'text-red-700 font-medium' : 'text-gray-600'}`}>
+      <Link href="/supplier-bills?tab=to-pay" className="hover:underline">
+        {pay.next.kind === 'deposit' ? 'Deposit' : 'Pay'} {m(pay.next.amount)} by {shortDay(pay.next.on)}{pay.state === 'overdue' ? ' (overdue)' : ''}
+      </Link>
+      {pay.paid > 0 && <span className="text-green-700"> · {m(pay.paid)} paid</span>}
+    </p>
   )
 }
