@@ -24,6 +24,7 @@ import {
   buildReviewItems,
   buildChatExtraItems,
   buildTripCashItems,
+  buildSupplierPayItems,
   type CashToSettle,
   type EndedBooking,
   type AwaitingConversation,
@@ -35,9 +36,33 @@ import {
 import { loadTripFacts } from '@/lib/trip-check/load'
 import { openSuggestions } from '@/lib/extras-chat/suggestions'
 import { floatBalance, type FloatRow, type SpendRow } from '@/lib/trip-cash'
+import { loadPayData } from '@/lib/supplier-payments-server'
+import { toPay } from '@/lib/supplier-payments'
 
 /** Trips that ended with cash still out (migration 540). Absent tables or a
  *  failed read contribute nothing. */
+/** Supplier payments overdue or due within 3 days (migration 541). Managers
+ *  and admins see every booking; others only the bookings they look after. */
+async function supplierPaymentsDue(supabase: NonNullable<Awaited<ReturnType<typeof requireAuth>>['supabase']>, tenantId: string, userId: string, role: string | null | undefined, today: string): Promise<AttentionItem[]> {
+  try {
+    const data = await loadPayData(supabase as never, tenantId)
+    let mine: Set<string> | null = null
+    if (roleDenied(role, 'manage')) {
+      const me = await supabase.from('team_members').select('id').eq('tenant_id', tenantId).eq('user_id', userId)
+      const ids = (me.data ?? []).map((m: { id: string }) => m.id)
+      const own = ids.length ? await supabase.from('bookings').select('id').eq('tenant_id', tenantId).in('assigned_to', ids) : { data: [] }
+      mine = new Set((own.data ?? []).map((b: { id: string }) => b.id))
+    }
+    const lines = toPay({ ...data, today }).suppliers.flatMap(g => g.lines)
+      .filter(l => !mine || mine.has(l.bookingId))
+      .map(l => ({ bookingId: l.bookingId, bookingNumber: l.bookingNumber, tripName: l.tripName, supplierName: l.supplierName, currency: l.currency, next: l.next, state: l.state }))
+    return buildSupplierPayItems(lines, today)
+  } catch (e) {
+    console.error('attention: supplier payments failed:', (e as Error).message)
+    return []
+  }
+}
+
 async function cashToSettle(
   supabase: NonNullable<Awaited<ReturnType<typeof requireAuth>>['supabase']>, today: string
 ): Promise<AttentionItem[]> {
@@ -173,6 +198,7 @@ export async function GET() {
     const chatExtrasPromise = chatExtras(supabase, authResult.tenant_id, today)
     const enquiriesPromise = unansweredEnquiries(supabase, authResult.tenant_id, today)
     const cashPromise = cashToSettle(supabase, today)
+    const payPromise = supplierPaymentsDue(supabase, authResult.tenant_id, authResult.user.id, authResult.role, today)
 
     // Every trip that has not ended: a hotel is asked months ahead, and
     // tomorrow's car still matters once the trip is running.
@@ -207,7 +233,7 @@ export async function GET() {
     )
 
     if (bookingIds.length === 0) {
-      return respond([...(await chatExtrasPromise), ...awaitingItems, ...(await cashPromise), ...(await reviewsPromise)], 0, await dismissalsPromise, await enquiriesPromise)
+      return respond([...(await chatExtrasPromise), ...awaitingItems, ...(await cashPromise), ...(await payPromise), ...(await reviewsPromise)], 0, await dismissalsPromise, await enquiriesPromise)
     }
 
     // Portal extras waiting on the office (migration 321). The ids came from
@@ -249,7 +275,7 @@ export async function GET() {
       today,
     })
 
-    return respond([...(await chatExtrasPromise), ...awaitingItems, ...result.items, ...(await cashPromise), ...(await reviewsPromise)], result.scannedBookings, await dismissalsPromise, await enquiriesPromise)
+    return respond([...(await chatExtrasPromise), ...awaitingItems, ...result.items, ...(await cashPromise), ...(await payPromise), ...(await reviewsPromise)], result.scannedBookings, await dismissalsPromise, await enquiriesPromise)
   } catch (error) {
     console.error('Error building attention list:', error)
     return NextResponse.json({ success: false, error: 'Failed to build the attention list' }, { status: 500 })

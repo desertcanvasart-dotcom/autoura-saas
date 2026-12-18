@@ -11,6 +11,9 @@ import { loadTripFacts, TRIP_BOOKING_COLS } from '@/lib/trip-check/load'
 import { morningBell, newsSince, problemsOf, type SeenProblems, type TripNews } from '@/lib/trip-check/morning'
 import { syncTripTasks } from '@/lib/trip-check/tasks'
 import { tripPeople } from '@/lib/trip-check/people'
+import { loadPayData } from '@/lib/supplier-payments-server'
+import { toPay } from '@/lib/supplier-payments'
+import { supplierPayBell, type BellLine } from '@/lib/supplier-payments-morning'
 
 // ============================================
 // Trip check, every morning
@@ -21,6 +24,7 @@ import { tripPeople } from '@/lib/trip-check/people'
 // The seat that chases (Settings > Seats) gets one task per trip, kept up to
 // date here and closed when its problems are solved (lib/trip-check/tasks).
 // What was marked "Not needed" is left out. Nothing is sent to anyone outside.
+// Supplier payments due ride along (lib/supplier-payments-morning).
 
 const CRON_SECRET = process.env.CRON_SECRET
 type Row = TripBooking & { tenant_id: string; booking_number: string | null; trip_name: string | null; assigned_to: string | null }
@@ -74,6 +78,36 @@ async function checkCompany(admin: Admin, tenantId: string, all: Row[]): Promise
   return bells.size
 }
 
+/** Supplier payments due (migration 541): managers and admins hear about all
+ *  of them, the person looking after a booking about its own. */
+async function payBells(admin: Admin, tenantId: string): Promise<number> {
+  const today = await tenantToday(admin, tenantId)
+  const data = await loadPayData(admin, tenantId)
+  const lines = toPay({ ...data, today }).suppliers.flatMap(g => g.lines)
+  if (!lines.length) return 0
+  const [people, owners] = await Promise.all([
+    tripPeople(admin, tenantId),
+    fetchAllPages<{ id: string; assigned_to: string | null }, { message: string }>((from, to) =>
+      admin.from('bookings').select('id, assigned_to').eq('tenant_id', tenantId).not('assigned_to', 'is', null).order('id').range(from, to)),
+  ])
+  if (owners.error) throw new Error(owners.error.message)
+  const ownerOf = new Map(owners.data.map(b => [b.id, b.assigned_to]))
+  const managers = people(null)
+  const each = new Map<string, BellLine[]>()
+  for (const l of lines) {
+    const to = new Set([...managers, ...people(ownerOf.get(l.bookingId) ?? null)])
+    for (const u of to) each.set(u, [...(each.get(u) ?? []), l])
+  }
+  let told = 0
+  for (const [user_id, mine] of each) {
+    const bell = supplierPayBell(mine, today)
+    if (!bell) continue
+    await notifyUserOnce({ user_id, dedupe_key: `supplier-pay:${tenantId}:${today}`, type: 'supplier_payment', ...bell })
+    told++
+  }
+  return told
+}
+
 async function getHandler(request: NextRequest) {
   if (!bearerMatches(request.headers.get('authorization'), CRON_SECRET)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -100,6 +134,17 @@ async function getHandler(request: NextRequest) {
       told += await checkCompany(admin, tenantId, rows)
     } catch (e) {
       failures.push(`${tenantId}: ${e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e)}`)
+    }
+  }
+  // Supplier payments: every company with a line not yet settled, trip over or not.
+  const { data: owing, error: owingError } = await fetchAllPages<{ tenant_id: string }, { message: string }>((from, to) =>
+    admin.from('booking_supplier_status').select('tenant_id').is('pay_settled_at', null).order('id').range(from, to) as never)
+  if (owingError) failures.push(`supplier payments: ${owingError.message}`)
+  for (const tenantId of new Set((owing ?? []).map(r => r.tenant_id))) {
+    try {
+      told += await payBells(admin, tenantId)
+    } catch (e) {
+      failures.push(`${tenantId} supplier payments: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
   return NextResponse.json({ success: failures.length === 0, trips: data.length, told, failures, message: `${data.length} trip(s) checked, ${told} person(s) told` })

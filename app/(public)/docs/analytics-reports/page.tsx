@@ -75,7 +75,7 @@ export default function AnalyticsReportsPage() {
           <li><strong>Sold</strong> &mdash; the bookings made in the period, cancelled ones left out, against the same stretch before</li>
           <li><strong>Received</strong> &mdash; the deposits and payments recorded on bookings</li>
           <li><strong>Customers still owe</strong> &mdash; what each booking still has to pay; <strong>Coming in</strong> lists them by the date they are due, late ones in red</li>
-          <li><strong>You owe suppliers</strong> &mdash; the supplier costs on bookings not paid yet, in each supplier&rsquo;s own currency; <strong>Going out</strong> groups them by the date of the service and by supplier</li>
+          <li><strong>You owe suppliers</strong> &mdash; the supplier costs on bookings not paid yet, in each supplier&rsquo;s own currency; <strong>Going out</strong> groups them by when they are due (each supplier&rsquo;s payment term, less part payments already made: overdue, next 30 days, 31 to 90 days, later) and by supplier</li>
           <li><strong>Profit by trip</strong> &mdash; each trip booked in the period: what it sold for, what it costs and what is left. A cost is what you paid the supplier, else their confirmed price, else the price in the quote (marked <em>estimate</em>). Services with no supplier on the booking, such as entrance tickets, count at their price in the quote</li>
           <li><strong>Money in and out by month</strong> &mdash; six months back and three ahead; pale bars are what is still due</li>
         </ul>

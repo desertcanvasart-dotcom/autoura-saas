@@ -5,7 +5,7 @@ import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { loadFxContext, normalizeCurrencyCode } from '@/lib/fx-report'
 import { convertOnDate } from '@/lib/fx-conversion'
 import {
-  financeReport, financePeriod,
+  financeReport, type FinPay, financePeriod,
   type FinBooking, type FinPayment, type FinLine, type FinExpense,
   type FinService, type FinCommission, type FinInvoice,
 } from '@/lib/reports/finance'
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const [tenant, rawBookings, payments, lines, invoices] = await Promise.all([
-      supabase.from('tenants').select('default_currency').eq('id', tenant_id).maybeSingle(),
+      supabase.from('tenants').select('default_currency, supplier_pay_terms').eq('id', tenant_id).maybeSingle(),
       all<Omit<FinBooking, 'client_name'>>('bookings', (a, b) => supabase.from('bookings')
         .select('id, booking_number, itinerary_id, trip_name, booking_date, created_at, start_date, status, total_amount, currency, deposit_amount, total_paid, payment_deadline')
         .eq('tenant_id', tenant_id).order('id').range(a, b)),
@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
         .select('booking_id, amount, currency, payment_type, status, payment_date')
         .eq('tenant_id', tenant_id).order('id').range(a, b)),
       all<FinLine>('supplier lines', (a, b) => supabase.from('booking_supplier_status')
-        .select('id, booking_id, itinerary_service_id, supplier_name, supplier_type, service_date, quoted_cost, confirmed_cost, cost_currency, status, pay_settled_at')
+        .select('id, booking_id, itinerary_service_id, supplier_name, supplier_type, service_date, quoted_cost, confirmed_cost, cost_currency, status, pay_settled_at, supplier_id, resource_kind, confirmed_at, requested_at, pay_due_on')
         .eq('tenant_id', tenant_id).order('id').range(a, b)),
       all<FinInvoice>('invoices', (a, b) => supabase.from('invoices')
         .select('total_amount, tax_amount, currency, issue_date')
@@ -80,6 +80,20 @@ export async function GET(request: NextRequest) {
         .eq('tenant_id', tenant_id).in('itinerary_id', ids).order('id').range(a, b)),
     ])
 
+    // Supplier payments (migration 541): what goes out is dated by when it is due.
+    const supplierIds = [...new Set(lines.map(l => l.supplier_id).filter((x): x is string => !!x))]
+    const [terms, linePayments] = await Promise.all([
+      byIds<{ id: string; pay_terms: unknown }>('supplier terms', supplierIds, (ids, a, b) => supabase.from('suppliers')
+        .select('id, pay_terms').eq('tenant_id', tenant_id).in('id', ids).not('pay_terms', 'is', null).order('id').range(a, b)),
+      all<{ line_id: string; amount: number | string; supplier_payments: { paid_on: string } | null }>('supplier payments', (a, b) => supabase.from('supplier_payment_lines')
+        .select('line_id, amount, supplier_payments ( paid_on )').eq('tenant_id', tenant_id).order('line_id').range(a, b)),
+    ])
+    const pay: FinPay = {
+      supplierTerms: new Map(terms.map(t => [t.id, t.pay_terms])),
+      companyTerms: (tenant.data as { supplier_pay_terms?: unknown } | null)?.supplier_pay_terms ?? null,
+      payments: linePayments.filter(p => p.supplier_payments?.paid_on).map(p => ({ line_id: p.line_id, amount: p.amount, paid_on: p.supplier_payments!.paid_on })),
+    }
+
     const clientOf = new Map(trips.map(t => [t.id, t.client_name]))
     const bookings: FinBooking[] = rawBookings.map(b => ({ ...b, client_name: b.itinerary_id ? clientOf.get(b.itinerary_id) ?? null : null }))
 
@@ -94,7 +108,7 @@ export async function GET(request: NextRequest) {
 
     const data = financeReport({
       currency, from, to: today, previousFrom, previousTo, today,
-      bookings, payments, lines, expenses, services, commissions, invoices,
+      bookings, payments, lines, expenses, services, commissions, invoices, pay,
       convert: (amount, c, date) => convertOnDate(fx.fxIndex, amount, c, currency, date, fx.liveRate).amount,
     })
     return NextResponse.json({ success: true, data: { ...data, range, from } })

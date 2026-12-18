@@ -41,6 +41,21 @@ describe('the Finance page counts the money of the bookings', () => {
     expect(r.trips[0].costs).toBe(140)
   })
 
+  it('with payment terms, what goes out is dated by when it is due, less part payments', () => {
+    // Hotel term: 14 days before the service (1 Mar 2027) -> 15 Feb 2027.
+    const pay = { supplierTerms: new Map(), companyTerms: null, payments: [{ line_id: 'l1', amount: 1000, paid_on: '2026-12-15' }] }
+    const r = run({ pay, lines: [line(), line({ id: 'l2', service_date: '2026-12-01', quoted_cost: 500, resource_kind: 'own' })] })
+    expect(r.goingOutByDue).toBe(true)
+    expect(r.goingOut).toEqual([{ key: 'later', byCurrency: [{ currency: 'EGP', amount: 4000 }], approx: 80, lines: 1 }])
+    expect(r.suppliers[0]).toMatchObject({ next: '2027-02-15', paid: 20, byCurrency: [{ currency: 'EGP', amount: 4000 }] })
+    // The part payment left in December; the rest is still owed.
+    expect(r.owedToSuppliers.byCurrency).toEqual([{ currency: 'EGP', amount: 4000 }])
+    // An overdue line goes in 'past'.
+    const late = run({ pay: { ...pay, payments: [] }, lines: [line({ service_date: '2026-12-20' })] })
+    expect(late.goingOut.map(w => w.key)).toEqual(['past'])
+    expect(run().goingOutByDue).toBe(false)
+  })
+
   it('a trip costs its supplier lines plus the services no line covers, never both', () => {
     const t = run().trips[0]
     // Hotel A's line (5,000 EGP = 100) stands for service s1; s2 (40) has no line.

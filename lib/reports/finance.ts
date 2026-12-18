@@ -21,6 +21,19 @@
 // Pure: the route gathers the rows and passes a converter, the tests pass
 // their own.
 
+import { lineDue, lineStanding, termFor, type PayBooking, type PayLine } from '@/lib/supplier-payments'
+
+const payLine = (l: FinLine): PayLine => ({
+  id: l.id, booking_id: l.booking_id, supplier_id: l.supplier_id ?? null, supplier_name: l.supplier_name, supplier_type: l.supplier_type,
+  service_description: null, service_date: l.service_date, status: l.status, resource_kind: l.resource_kind ?? null,
+  quoted_cost: l.quoted_cost, confirmed_cost: l.confirmed_cost, cost_currency: l.cost_currency, confirmed_at: l.confirmed_at ?? null,
+  requested_at: l.requested_at ?? null, pay_due_on: l.pay_due_on ?? null, pay_settled_at: l.pay_settled_at ?? null,
+})
+const payBooking = (b: FinBooking): PayBooking => ({
+  id: b.id, booking_number: b.booking_number, trip_name: b.trip_name, currency: b.currency, start_date: b.start_date,
+  booking_date: b.booking_date, created_at: b.created_at, status: b.status,
+})
+
 export interface FinBooking {
   id: string
   booking_number: string | null
@@ -60,6 +73,19 @@ export interface FinLine {
   status: string | null
   /** Marked "nothing more to pay" (Supplier bills › To pay, migration 541). */
   pay_settled_at?: string | null
+  /** For the due date (541): when read, what is owed goes by when it must be paid. */
+  supplier_id?: string | null
+  resource_kind?: string | null
+  confirmed_at?: string | null
+  requested_at?: string | null
+  pay_due_on?: string | null
+}
+
+/** Supplier payments (migration 541): terms, and what was paid on each line. */
+export interface FinPay {
+  supplierTerms: Map<string, unknown>
+  companyTerms: unknown
+  payments: Array<{ line_id: string; amount: number | string; paid_on: string }>
 }
 
 export interface FinExpense {
@@ -111,6 +137,8 @@ export interface FinanceReport {
     kind: 'deposit' | 'balance'; amount: number; original: Money
     due: string | null; late: boolean
   }>
+  /** True: goingOut is by due date ('past' = overdue); false: by service date. */
+  goingOutByDue: boolean
   goingOut: Array<{ key: 'past' | 'soon' | 'later' | 'far' | 'undated'; byCurrency: Money[]; approx: number; lines: number }>
   suppliers: Array<{ name: string; type: string; byCurrency: Money[]; approx: number; lines: number; next: string | null; paid: number }>
   trips: Array<{
@@ -165,6 +193,8 @@ export interface FinanceInput {
   commissions: FinCommission[]
   invoices: FinInvoice[]
   convert: Convert
+  /** When given, supplier money goes by its due date, less part payments. */
+  pay?: FinPay
 }
 
 export function financeReport(input: FinanceInput): FinanceReport {
@@ -245,6 +275,11 @@ export function financeReport(input: FinanceInput): FinanceReport {
   const laterEnd = addDays(today, 90)
   const outByMonth = new Map<string, number>()
 
+  const paidOn = new Map<string, Array<{ amount: number; on: string }>>()
+  for (const p of input.pay?.payments ?? []) {
+    paidOn.set(p.line_id, [...(paidOn.get(p.line_id) ?? []), { amount: num(p.amount), on: p.paid_on.slice(0, 10) }])
+  }
+
   for (const l of input.lines) {
     const b = byId.get(l.booking_id)
     if (!b || DROPPED_LINE.has((l.status || '').toLowerCase())) continue
@@ -273,19 +308,36 @@ export function financeReport(input: FinanceInput): FinanceReport {
       const m = expenseDate(e)?.slice(0, 7)
       if (m) outByMonth.set(m, (outByMonth.get(m) ?? 0) + money(num(e.amount), cur(e.currency, c), expenseDate(e)))
     }
+    // Part payments (Supplier bills › To pay) leave before the expense is paid.
+    const parts = paid.length ? [] : paidOn.get(l.id) ?? []
+    for (const p of parts) {
+      s.paid = round(s.paid + money(p.amount, c, p.on))
+      const m = p.on.slice(0, 7)
+      outByMonth.set(m, (outByMonth.get(m) ?? 0) + money(p.amount, c, p.on))
+    }
     // Paid, or marked as settled (paid before Autoura, or a discount).
     if (paid.length || price === null || l.pay_settled_at) continue
 
-    // Still owed.
-    const when = day(l.service_date) ?? day(b.start_date)
+    // Still owed: by when it must be paid when the terms are known, else by the service.
+    let when = day(l.service_date) ?? day(b.start_date)
+    let owed = price
+    if (input.pay) {
+      if (l.resource_kind === 'own') continue
+      const term = termFor(l.supplier_type, l.supplier_id ? input.pay.supplierTerms.get(l.supplier_id) : null, input.pay.companyTerms)
+      const due = lineDue(payLine(l), payBooking(b), term)
+      const st = lineStanding(due, parts.reduce((t, p) => t + p.amount, 0), false, today)
+      if (!st.next || st.left <= 0) continue
+      when = st.next.on
+      owed = st.left
+    }
     const key: FinanceReport['goingOut'][number]['key'] = !when ? 'undated' : when < today ? 'past' : when <= soonEnd ? 'soon' : when <= laterEnd ? 'later' : 'far'
     const w = goingOut.get(key) ?? { key, byCurrency: [], approx: 0, lines: 0 }
     goingOut.set(key, w)
-    const approx = money(price, c, null)
-    addTo(w.byCurrency, c, price); w.approx = round(w.approx + approx); w.lines++
-    addTo(s.byCurrency, c, price); s.approx = round(s.approx + approx); s.lines++
-    if (when && when >= today && (!s.next || when < s.next)) s.next = when
-    addTo(owedTotal, c, price); owedApprox += approx; owedLines++
+    const approx = money(owed, c, null)
+    addTo(w.byCurrency, c, owed); w.approx = round(w.approx + approx); w.lines++
+    addTo(s.byCurrency, c, owed); s.approx = round(s.approx + approx); s.lines++
+    if (when && (input.pay || when >= today) && (!s.next || when < s.next)) s.next = when
+    addTo(owedTotal, c, owed); owedApprox += approx; owedLines++
     const m = (when && when >= today ? when : today).slice(0, 7)
     outByMonth.set(`~${m}`, (outByMonth.get(`~${m}`) ?? 0) + approx)
   }
@@ -382,6 +434,7 @@ export function financeReport(input: FinanceInput): FinanceReport {
     owedByCustomers: { total: round(owedByCustomers), bookings: comingIn.length, late: comingIn.filter(c => c.late).length },
     owedToSuppliers: { approx: round(owedApprox), byCurrency: sortMoney(owedTotal), lines: owedLines },
     comingIn,
+    goingOutByDue: !!input.pay,
     goingOut: (['past', 'soon', 'later', 'far', 'undated'] as const)
       .map(k => goingOut.get(k)).filter((w): w is NonNullable<typeof w> => !!w)
       .map(w => ({ ...w, byCurrency: sortMoney(w.byCurrency) })),

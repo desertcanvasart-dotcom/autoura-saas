@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, Users, HeartPulse, Plane, BedDouble, Car, Clock, CircleSlash, CalendarX, MessageSquare, PackagePlus, MailWarning, Star, UserPlus, X, Banknote } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Wallet, IdCard, UserRound, Users, HeartPulse, Plane, BedDouble, Car, Clock, CircleSlash, CalendarX, MessageSquare, PackagePlus, MailWarning, Star, UserPlus, X, Banknote, HandCoins } from 'lucide-react'
 // The item and its kinds are the API's own. This panel used to keep a copy of
 // the list, typed out by hand — and the copy stopped at four while the API
 // went on to six ('extra_request' in #300, 'awaiting_reply' in #449). An item
@@ -55,6 +55,7 @@ const ICONS: Record<AttentionType, IconType> = {
   awaiting_reply: MailWarning,
   review_request: Star,
   trip_cash: Banknote,
+  supplier_payment: HandCoins,
 }
 
 /** The icon for an item. The fallback is for the one case the types cannot
@@ -101,6 +102,14 @@ export function describe(item: AttentionItem): string {
         : Number(d.left) > 0
           ? `Trip cash not settled: ${d.name} has ${amount} left${more}`
           : `Trip cash not settled: ${d.name}${more}`
+    }
+    case 'supplier_payment': {
+      const amount = `${d.currency} ${Math.round(Number(d.amount)).toLocaleString('en-GB')}`
+      const more = Number(d.count) > 1 ? ` (and ${Number(d.count) - 1} more)` : ''
+      const due = new Date(`${String(d.due)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+      return Number(d.overdue) > 0
+        ? `Supplier payment overdue: ${d.name}, ${amount} since ${due}${more}`
+        : `Supplier payment due ${due}: ${d.name}, ${amount}${more}`
     }
     default:
       // Reached only by a kind this build has never heard of — see iconFor.
