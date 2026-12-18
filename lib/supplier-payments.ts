@@ -199,6 +199,8 @@ export interface ToPayLine {
 }
 export interface ToPaySupplier {
   key: string; name: string; supplierId: string | null; type: string
+  /** False for the lines of a type that have no supplier chosen yet. */
+  chosen: boolean
   lines: ToPayLine[]
   /** Still to pay, per currency. */
   left: Array<{ currency: string; amount: number }>
@@ -232,9 +234,11 @@ export function toPay(input: {
     const st = lineStanding(due, paid, !!l.pay_settled_at, input.today)
     if (st.state === 'no_price') noPrice++
     if (st.state === 'paid' && !input.withPaid) continue
-    const name = (l.supplier_name || '').trim() || 'Supplier not named'
-    const key = l.supplier_id || `name:${name.toLowerCase()}`
-    const g = groups.get(key) ?? { key, name, supplierId: l.supplier_id, type: l.supplier_type || 'other', lines: [], left: [], state: 'paid' as PayState, next: null }
+    // Lines with no supplier chosen yet are grouped by type, not in one heap.
+    const named = (l.supplier_name || '').trim()
+    const name = named || `${PAY_TYPE_LABEL[payTypeOf(l.supplier_type)]}: no supplier chosen`
+    const key = l.supplier_id || (named ? `name:${named.toLowerCase()}` : `none:${payTypeOf(l.supplier_type)}`)
+    const g = groups.get(key) ?? { key, name, supplierId: l.supplier_id, type: l.supplier_type || 'other', chosen: !!named || !!l.supplier_id, lines: [], left: [], state: 'paid' as PayState, next: null }
     groups.set(key, g)
     g.lines.push({
       lineId: l.id, bookingId: b.id, bookingNumber: b.booking_number, tripName: b.trip_name,

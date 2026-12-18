@@ -10,12 +10,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ChevronDown, Loader2, Paperclip, Undo2 } from 'lucide-react'
+import { ChevronDown, Loader2, Paperclip, Pencil, Search, Undo2 } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
 import {
-  METHOD_LABEL, PAY_METHODS, PAY_RULES, PAY_TYPES, PAY_TYPE_LABEL, STATE_LABEL, termText,
-  type PayState, type PayTerm, type PayType, type ToPayLine, type ToPaySupplier,
+  METHOD_LABEL, PAY_METHODS, PAY_RULES, PAY_TYPES, PAY_TYPE_LABEL, termText,
+  type PayTerm, type PayType, type ToPayLine, type ToPaySupplier,
 } from '@/lib/supplier-payments'
 import { todayLocal } from '@/lib/today'
 
@@ -35,10 +35,6 @@ interface Data {
 const money = (n: number, c: string) => `${c} ${Math.round(n).toLocaleString('en-GB')}`
 const several = (list: Money) => list.map(m => money(m.amount, m.currency)).join(' + ') || 'Nothing'
 const day = (iso: string | null | undefined) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '')
-const STATE_STYLE: Record<PayState, string> = {
-  overdue: 'bg-red-50 text-red-700', week: 'bg-amber-50 text-amber-800', month: 'bg-blue-50 text-blue-700',
-  later: 'bg-gray-100 text-gray-700', paid: 'bg-green-50 text-green-700', no_price: 'bg-gray-100 text-gray-500',
-}
 const RULE_LABEL: Record<PayTerm['rule'], string> = {
   before: 'Days before the service', on_day: 'On the day', after: 'Days after the service', monthly: 'Monthly, by day', when_booked: 'When confirmed',
 }
@@ -58,6 +54,7 @@ export default function ToPayView() {
   const [data, setData] = useState<Data | null>(null)
   const [failed, setFailed] = useState<'error' | 'off' | null>(null)
   const [filter, setFilter] = useState<'all' | 'overdue' | 'week' | 'month'>('all')
+  const [query, setQuery] = useState('')
   const [paying, setPaying] = useState<{ supplier: ToPaySupplier; lines: ToPayLine[] } | null>(null)
 
   const load = useCallback(async () => {
@@ -84,43 +81,59 @@ export default function ToPayView() {
   }
   if (!data) return <p className="flex items-center gap-2 text-sm text-gray-500 p-2" role="status"><Loader2 className="w-4 h-4 animate-spin" />Loading…</p>
 
-  const shown = data.suppliers.filter(s => filter === 'all' ? true
+  const q = query.trim().toLowerCase()
+  const matches = (s: ToPaySupplier) => !q || s.name.toLowerCase().includes(q)
+    || s.lines.some(l => [l.bookingNumber, l.tripName, l.service].some(v => (v ?? '').toLowerCase().includes(q)))
+  const shown = data.suppliers.filter(s => matches(s) && (filter === 'all' ? true
     : filter === 'overdue' ? s.state === 'overdue'
     : filter === 'week' ? s.state === 'overdue' || s.state === 'week'
-    : s.state !== 'later' && s.state !== 'no_price')
+    : s.state !== 'later' && s.state !== 'no_price'))
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-600">
-        What you owe each supplier and by when, from the bookings and each supplier&apos;s payment term. Each currency is shown on its own.
-      </p>
-
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {([['overdue', 'Overdue'], ['week', 'Next 7 days'], ['month', 'Next 30 days'], ['later', 'Later']] as const).map(([k, label]) => (
-          <div key={k} className="bg-white rounded-xl border border-gray-200 p-4 min-w-0">
-            <p className="text-sm text-gray-600">{label}</p>
-            <p className={`text-lg font-semibold tabular-nums mt-1 break-words ${k === 'overdue' && data.totals.overdue.length ? 'text-red-700' : 'text-gray-900'}`}>{several(data.totals[k])}</p>
+          <div key={k} className="bg-white rounded-xl border border-gray-200 px-4 py-3 min-w-0">
+            <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</p>
+            <p className={`text-base font-semibold tabular-nums mt-1 break-words ${k === 'overdue' && data.totals.overdue.length ? 'text-red-700' : 'text-gray-900'}`}>{several(data.totals[k])}</p>
           </div>
         ))}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {([['all', 'All'], ['overdue', 'Overdue'], ['week', 'Due this week'], ['month', 'Due this month']] as const).map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setFilter(k)} aria-pressed={filter === k}
-            className={`rounded-full px-3 py-1 text-sm border ${filter === k ? 'bg-green-700 border-green-700 text-white' : 'bg-white border-gray-300 text-gray-700'}`}>
-            {label}
-          </button>
-        ))}
-        {data.noPrice > 0 && <span className="text-xs text-gray-500">{data.noPrice} line{data.noPrice === 1 ? '' : 's'} with no price yet</span>}
+        <div className="flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1">
+          {([['all', 'All'], ['overdue', 'Overdue'], ['week', 'This week'], ['month', 'This month']] as const).map(([k, label]) => (
+            <button key={k} type="button" onClick={() => setFilter(k)} aria-pressed={filter === k}
+              className={`rounded-md px-3 py-1 text-sm ${filter === k ? 'bg-white text-gray-900 shadow-sm font-medium' : 'text-gray-600 hover:text-gray-900'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="relative flex-1 min-w-[12rem] sm:max-w-xs sm:ml-auto">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden />
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Supplier, booking or service" aria-label="Search"
+            className="w-full rounded-lg border border-gray-300 bg-white py-1.5 pl-8 pr-2 text-sm" />
+        </div>
       </div>
 
-      {shown.length === 0 && (
+      {shown.length === 0 ? (
         <p className="bg-white rounded-xl border border-gray-200 p-4 text-sm text-gray-600">
           {data.suppliers.length ? 'Nothing in this view.' : 'Nothing is owed to suppliers. Supplier lines appear here once a booking has them.'}
         </p>
+      ) : (
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <div className="hidden sm:grid grid-cols-[1fr_7rem_9rem_10rem] gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-gray-500">
+            <span>Supplier</span><span>Lines</span><span>Next due</span><span className="text-right">Left to pay</span>
+          </div>
+          <ul className="divide-y divide-gray-100">
+            {shown.map(s => (
+              <SupplierRow key={s.key} s={s} reload={load} startOpen={!!q && shown.length <= 3}
+                onPay={lines => setPaying({ supplier: s, lines })} />
+            ))}
+          </ul>
+        </div>
       )}
-
-      {shown.map(s => <SupplierCard key={s.key} s={s} reload={load} onPay={lines => setPaying({ supplier: s, lines })} />)}
+      {data.noPrice > 0 && <p className="text-xs text-gray-500">{data.noPrice} line{data.noPrice === 1 ? ' has' : 's have'} no price yet and {data.noPrice === 1 ? 'is' : 'are'} not counted.</p>}
 
       <Payments payments={data.payments} reload={load} />
       <CompanyTerms />
@@ -130,51 +143,72 @@ export default function ToPayView() {
   )
 }
 
-function SupplierCard({ s, reload, onPay }: { s: ToPaySupplier; reload: () => Promise<void>; onPay: (lines: ToPayLine[]) => void }) {
-  const open = s.lines.filter(l => l.left > 0)
+/** One supplier on one row; its lines open below it. */
+function SupplierRow({ s, reload, onPay, startOpen }: { s: ToPaySupplier; reload: () => Promise<void>; onPay: (lines: ToPayLine[]) => void; startOpen: boolean }) {
+  const [open, setOpen] = useState(startOpen)
+  useEffect(() => { if (startOpen) setOpen(true) }, [startOpen])
+  const payable = s.lines.filter(l => l.left > 0)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [editingTerm, setEditingTerm] = useState(false)
-  const chosen = open.filter(l => picked.has(l.lineId))
+  const chosen = payable.filter(l => picked.has(l.lineId))
   const currencies = new Set(chosen.map(l => l.currency))
   const toggle = (id: string) => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const allPicked = payable.length > 0 && chosen.length === payable.length
+  const overdue = s.state === 'overdue'
   return (
-    <div className="bg-white rounded-xl border border-gray-200">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-gray-100 px-4 py-3">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-900">
-            {s.name}
-            <span className={`rounded-full px-2 py-0.5 text-xs font-normal ${STATE_STYLE[s.state]}`}>{STATE_LABEL[s.state]}</span>
-          </p>
-          <p className="text-xs text-gray-500">
-            {s.lines[0]?.term}
-            {s.supplierId && <button type="button" onClick={() => setEditingTerm(e => !e)} className="ml-2 underline">Change for this supplier</button>}
-          </p>
-        </div>
-        {s.left.length > 0 && (
-          <div className="text-right">
-            <p className="text-sm font-semibold tabular-nums text-gray-900">{several(s.left)}</p>
-            <p className="text-xs text-gray-500">left to pay</p>
+    <li>
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+        className="w-full grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_7rem_9rem_10rem] items-center gap-x-3 gap-y-0.5 px-4 py-3 text-left hover:bg-gray-50">
+        <span className="flex items-center gap-2 min-w-0">
+          <ChevronDown className={`w-4 h-4 shrink-0 text-gray-400 transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden />
+          <span className={`min-w-0 truncate text-sm font-medium ${s.chosen ? 'text-gray-900' : 'text-gray-600 italic'}`}>{s.name}</span>
+          {overdue && <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700">Overdue</span>}
+          {s.state === 'no_price' && <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">No price</span>}
+        </span>
+        <span className="hidden sm:block text-sm text-gray-600">{s.lines.length} line{s.lines.length === 1 ? '' : 's'}</span>
+        <span className={`hidden sm:block text-sm ${overdue ? 'text-red-700' : 'text-gray-700'}`}>{s.next ? day(s.next) : '—'}</span>
+        <span className="text-right text-sm font-semibold tabular-nums text-gray-900">{s.left.length ? several(s.left) : '—'}</span>
+        <span className={`sm:hidden col-span-2 pl-6 text-xs ${overdue ? 'text-red-700' : 'text-gray-500'}`}>
+          {s.lines.length} line{s.lines.length === 1 ? '' : 's'}{s.next ? ` · next due ${day(s.next)}` : ''}
+        </span>
+      </button>
+      {open && (
+        <div className="border-t border-gray-100 bg-gray-50/60 px-4 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs text-gray-500">
+            <span>
+              Term: {s.lines[0]?.term}
+              {s.supplierId && <button type="button" onClick={() => setEditingTerm(e => !e)} className="ml-2 text-gray-700 underline">change</button>}
+            </span>
+            {payable.length > 1 && (
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(payable.map(l => l.lineId)))} className="h-3.5 w-3.5 rounded border-gray-300" />
+                Select all
+              </label>
+            )}
           </div>
-        )}
-      </div>
-      {editingTerm && s.supplierId && <SupplierTerm supplierId={s.supplierId} onDone={() => { setEditingTerm(false); void reload() }} />}
-      <ul className="divide-y divide-gray-100">
-        {s.lines.map(l => <LineRow key={l.lineId} l={l} picked={picked.has(l.lineId)} toggle={() => toggle(l.lineId)} reload={reload} />)}
-      </ul>
-      {open.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-4 py-3">
-          <button type="button" disabled={!chosen.length || currencies.size > 1} onClick={() => onPay(chosen)}
-            className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
-            Mark paid{chosen.length ? ` (${chosen.length})` : ''}
-          </button>
-          {chosen.length === 0 && <span className="text-xs text-gray-500">Tick the lines this payment is for.</span>}
-          {currencies.size > 1 && <span className="text-xs text-amber-800">One payment is in one currency: tick lines of one currency.</span>}
+          {editingTerm && s.supplierId && <SupplierTerm supplierId={s.supplierId} onDone={() => { setEditingTerm(false); void reload() }} />}
+          <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
+            {s.lines.map(l => <LineRow key={l.lineId} l={l} picked={picked.has(l.lineId)} toggle={() => toggle(l.lineId)} reload={reload} />)}
+          </ul>
+          {chosen.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button type="button" disabled={currencies.size > 1} onClick={() => onPay(chosen)}
+                className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+                Mark paid ({chosen.length})
+              </button>
+              {currencies.size > 1
+                ? <span className="text-xs text-amber-800">One payment is in one currency: tick lines of one currency.</span>
+                : <span className="text-xs text-gray-600">{several([...currencies].map(c => ({ currency: c, amount: chosen.reduce((t, l) => t + l.left, 0) })))} selected</span>}
+            </div>
+          )}
+          {chosen.length === 0 && payable.length > 0 && <p className="mt-2 text-xs text-gray-500">Tick the lines a payment is for, then Mark paid.</p>}
         </div>
       )}
-    </div>
+    </li>
   )
 }
 
+/** One line on one row: what, which booking, due when, how much. */
 function LineRow({ l, picked, toggle, reload }: { l: ToPayLine; picked: boolean; toggle: () => void; reload: () => Promise<void> }) {
   const [editing, setEditing] = useState(false)
   const [due, setDue] = useState(l.next?.on ?? '')
@@ -184,41 +218,46 @@ function LineRow({ l, picked, toggle, reload }: { l: ToPayLine; picked: boolean;
     setEditing(false)
     await reload()
   }
+  const part = l.next && l.next.amount < l.left - 0.005
   return (
-    <li className="flex items-start gap-3 px-4 py-3 text-sm">
+    <li className="grid grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_1fr_9rem_8rem] items-start gap-x-3 px-3 py-2 text-sm">
       {l.left > 0
-        ? <input type="checkbox" checked={picked} onChange={toggle} aria-label={`Pay ${l.service}, ${l.bookingNumber ?? ''}`} className="mt-1 h-4 w-4 rounded border-gray-300" />
+        ? <input type="checkbox" checked={picked} onChange={toggle} aria-label={`Pay ${l.service}, ${l.bookingNumber ?? ''}`} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
         : <span className="w-4" />}
-      <div className="min-w-0 flex-1">
-        <p className="text-gray-900 break-words">{l.service}</p>
-        <p className="text-xs text-gray-500">
+      <div className="min-w-0">
+        <p className="truncate text-gray-900" title={l.service}>{l.service}</p>
+        <p className="truncate text-xs text-gray-500" title={l.tripName ?? undefined}>
           <Link href={`/bookings/${l.bookingId}?tab=suppliers`} className="hover:underline">{l.bookingNumber ?? 'Booking'}</Link>
-          {l.tripName ? ` · ${l.tripName}` : ''}{l.serviceDate ? ` · service ${day(l.serviceDate)}` : ''}
+          {l.serviceDate ? ` · ${day(l.serviceDate)}` : ''}
         </p>
+      </div>
+      <div className="row-start-2 col-start-2 sm:row-start-auto sm:col-start-auto text-xs sm:text-sm">
         {editing ? (
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <input type="date" value={due} onChange={e => setDue(e.target.value)} aria-label="Due date" className="rounded border border-gray-300 px-2 py-1 text-xs" />
-            <button type="button" disabled={!due} onClick={() => void save(due)} className="rounded bg-green-700 px-2 py-1 text-xs text-white">Save</button>
-            {l.byHand && <button type="button" onClick={() => void save(null)} className="text-xs underline text-gray-600">Back to the term</button>}
+          <div className="flex flex-wrap items-center gap-1.5 py-0.5">
+            <input type="date" value={due} onChange={e => setDue(e.target.value)} aria-label="Due date" className="rounded border border-gray-300 px-1.5 py-0.5 text-xs" />
+            <button type="button" disabled={!due} onClick={() => void save(due)} className="rounded bg-green-700 px-2 py-0.5 text-xs text-white">Save</button>
+            {l.byHand && <button type="button" onClick={() => void save(null)} className="text-xs underline text-gray-600">Use the term</button>}
             <button type="button" onClick={() => setEditing(false)} className="text-xs text-gray-600">Cancel</button>
           </div>
         ) : l.next ? (
-          <p className="text-xs mt-0.5">
+          <span className="inline-flex items-center gap-1">
             <span className={l.state === 'overdue' ? 'text-red-700 font-medium' : 'text-gray-700'}>
-              {l.next.kind === 'deposit' ? 'Deposit due' : 'Due'} {day(l.next.on)}
+              {l.next.kind === 'deposit' ? 'Deposit ' : ''}{day(l.next.on)}
             </span>
-            {l.byHand && <span className="text-gray-500"> (set by hand)</span>}
-            <button type="button" onClick={() => setEditing(true)} className="ml-2 text-gray-500 underline">change</button>
-          </p>
-        ) : l.state === 'no_price' ? <p className="text-xs text-gray-500 mt-0.5">No price yet</p> : null}
+            {l.byHand && <span className="text-xs text-gray-400" title="Set by hand">•</span>}
+            <button type="button" onClick={() => setEditing(true)} aria-label="Change the due date" title="Change the due date" className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
+              <Pencil className="w-3 h-3" />
+            </button>
+          </span>
+        ) : l.state === 'no_price' ? <span className="text-gray-400">No price yet</span> : null}
       </div>
-      <div className="shrink-0 text-right tabular-nums">
+      <div className="text-right tabular-nums">
         {l.left > 0 ? (
           <>
             <p className="text-gray-900">{money(l.left, l.currency)}</p>
-            {l.next && l.next.amount < l.left - 0.005 && <p className="text-xs text-gray-500">{money(l.next.amount, l.currency)} now</p>}
-            {l.paid > 0 && <p className="text-xs text-green-700">{money(l.paid, l.currency)} paid</p>}
-            {l.estimate && <p className="text-xs text-gray-500">estimate</p>}
+            <p className="text-xs text-gray-500">
+              {[part ? `${money(l.next!.amount, l.currency)} now` : '', l.paid > 0 ? `${money(l.paid, l.currency)} paid` : '', l.estimate ? 'estimate' : ''].filter(Boolean).join(' · ')}
+            </p>
           </>
         ) : l.state === 'paid' ? <p className="text-xs text-green-700">Paid</p> : null}
       </div>
