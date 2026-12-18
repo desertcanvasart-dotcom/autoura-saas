@@ -81,3 +81,11 @@ describe('the Finance page counts the money of the bookings', () => {
     expect(r.sold.previous).toBe(500)
   })
 })
+
+describe('trip cash on the Finance page', () => {
+  it('a ticket paid from trip cash replaces its price in the quote', () => {
+    const t = run({ expenses: [{ itinerary_id: 't1', amount: 1500, currency: 'EGP', status: 'paid', payment_date: '2026-12-12', expense_date: null, booking_supplier_status_id: null, itinerary_service_id: 's2' }] }).trips[0]
+    // s2 was 40 in the quote; 1,500 EGP paid = 30.
+    expect(t.costs).toBe(130)
+  })
+})

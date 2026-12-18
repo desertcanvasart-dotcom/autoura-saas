@@ -85,7 +85,7 @@ export async function loadTripPnls(
       readForTrips<PnlInvoice>(supabase, 'invoices',
         'itinerary_id, invoice_number, total_amount, tax_amount, invoice_type, amount_paid, currency, status, issue_date, paid_at', itineraryIds),
       readForTrips<PnlExpense>(supabase, 'expenses',
-        'itinerary_id, expense_number, amount, currency, category, status, expense_date, payment_date, booking_supplier_status_id', itineraryIds),
+        'itinerary_id, expense_number, amount, currency, category, status, expense_date, payment_date, booking_supplier_status_id, itinerary_service_id', itineraryIds),
       readForTrips<PnlCommission>(supabase, 'commissions',
         'itinerary_id, description, source_name, commission_amount, currency, commission_type, category, status, transaction_date, paid_date, due_date', itineraryIds),
     ])

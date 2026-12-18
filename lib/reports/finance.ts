@@ -68,6 +68,8 @@ export interface FinExpense {
   payment_date: string | null
   expense_date: string | null
   booking_supplier_status_id: string | null
+  /** The priced service it pays for (a ticket paid from trip cash, migration 540). */
+  itinerary_service_id?: string | null
 }
 
 export interface FinService {
@@ -212,10 +214,13 @@ export function financeReport(input: FinanceInput): FinanceReport {
   comingIn.sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))
 
   // ---------- Supplier lines: cost, and whether still owed ----------
+  const covered = new Set<string>()
   const expensesOf = new Map<string, FinExpense[]>()
   const loose = new Map<string, FinExpense[]>()
   for (const e of input.expenses) {
     if ((e.status || '').toLowerCase() === 'rejected') continue
+    // What was paid for a service replaces its price in the quote.
+    if (e.itinerary_service_id) covered.add(e.itinerary_service_id)
     if (e.booking_supplier_status_id) {
       const l = expensesOf.get(e.booking_supplier_status_id) ?? []
       l.push(e); expensesOf.set(e.booking_supplier_status_id, l)
@@ -231,7 +236,6 @@ export function financeReport(input: FinanceInput): FinanceReport {
   const lineCost = new Map<string, number>() // booking id -> costs in report currency
   const estimated = new Set<string>()
   const unpriced = new Map<string, number>()
-  const covered = new Set<string>()
   const owedTotal: Money[] = []
   let owedApprox = 0
   let owedLines = 0

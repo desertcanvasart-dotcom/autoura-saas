@@ -102,6 +102,8 @@ export interface PnlExpense {
   payment_date?: string | null
   /** Set when the expense is a booking supplier's confirmed cost (migration 396). */
   booking_supplier_status_id?: string | null
+  /** Set when it pays for a priced service, e.g. a ticket paid from trip cash (migration 540). */
+  itinerary_service_id?: string | null
 }
 
 export interface PnlCommission {
@@ -357,7 +359,8 @@ export function computeTripPnL(input: ComputeTripPnLInput): TripPnL {
     totalExpenses += converted.amount
     if (status === 'paid') expensesPaid += converted.amount
     else expensesPending += converted.amount
-    if (!expense.booking_supplier_status_id) otherExpenses += converted.amount
+    // Paid for a supplier line or a priced service: already in the quote's cost.
+    if (!expense.booking_supplier_status_id && !expense.itinerary_service_id) otherExpenses += converted.amount
 
     const category = expense.category || 'other'
     expenseBreakdown[category] = roundMoney((expenseBreakdown[category] || 0) + converted.amount)

@@ -1,0 +1,492 @@
+'use client'
+
+// ============================================
+// Trip cash on a booking (docs/plans/TRIP-CASH.md, stage A)
+// ============================================
+// The cash the guide, the hotel and airport representatives, and the driver
+// of the company's own car carry to pay on the spot. Autoura suggests the
+// amounts from the services no supplier is booked for; the office hands the
+// cash over, enters what was paid (with the receipt photo) and settles it
+// after the trip. Pounds and dollars are kept apart, never converted.
+// Every payment is a paid cost of the trip, in place of the quote's estimate.
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Banknote, ChevronDown, ChevronRight, Copy, Loader2, Paperclip, Printer, Trash2, AlertTriangle } from 'lucide-react'
+import { useConfirmDialog } from '@/components/ConfirmDialog'
+import {
+  CASH_CURRENCIES, HOLDER_ROLES, ROLE_LABELS, cashSheet, floatBalance, needsReceipt, settleChoices,
+  type FloatRow, type HolderRole, type Suggestion,
+} from '@/lib/trip-cash'
+import { todayLocal } from '@/lib/today'
+
+interface Float extends FloatRow { holder_phone: string | null; note: string | null }
+interface Spend {
+  id: string; float_id: string; spent_on: string; description: string; amount: number | string
+  itinerary_service_id: string | null; receipt_path: string | null; status: string
+}
+interface CashData {
+  booking: { booking_number: string | null; trip_name: string | null; start_date: string | null; end_date: string | null }
+  floats: Float[]
+  spends: Spend[]
+  receiptOver: Record<string, number>
+  suggestion: { suggestions: Suggestion[]; unpriced: string[] }
+  people: Array<{ role: HolderRole; name: string; phone: string | null }>
+  services: Array<{ id: string; name: string | null; date: string | null; type: string | null }>
+  canEdit: boolean
+}
+
+type Notify = (type: 'success' | 'error' | 'info', message: string) => void
+
+const money = (n: number | string, c: string) => `${c} ${Math.round(Number(n)).toLocaleString('en-GB')}`
+const day = (iso: string | null) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '')
+
+const SETTLE_LABEL = {
+  returned: 'Money came back',
+  kept: 'Kept for their next trip',
+  paid: 'Paid them the difference',
+  even: 'Settle: nothing left',
+} as const
+
+const STATE_STYLE = {
+  planned: ['Planned', 'bg-gray-100 text-gray-700'],
+  carrying: ['Carrying', 'bg-blue-50 text-blue-700'],
+  to_settle: ['To settle', 'bg-amber-50 text-amber-800'],
+  settled: ['Settled', 'bg-green-50 text-green-700'],
+} as const
+
+async function send(url: string, init: RequestInit): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(url, init)
+    const data = await res.json().catch(() => ({}))
+    return res.ok && data?.success ? { ok: true } : { ok: false, error: data?.error || 'It did not work. Try again.' }
+  } catch {
+    return { ok: false, error: 'No connection. Try again.' }
+  }
+}
+const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+export default function TripCashPanel({ bookingId, notify }: { bookingId: string; notify: Notify }) {
+  const [data, setData] = useState<CashData | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  const today = todayLocal()
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/bookings/${bookingId}/trip-cash`, { cache: 'no-store' })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok || !body?.success) throw new Error(body?.error)
+      setData(body.data)
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    }
+  }, [bookingId])
+  useEffect(() => { void load() }, [load])
+
+  const run = async (key: string, url: string, init: RequestInit, done?: string) => {
+    setBusy(key)
+    const r = await send(url, init)
+    setBusy(null)
+    if (!r.ok) { notify('error', r.error!); return false }
+    if (done) notify('success', done)
+    await load()
+    return true
+  }
+
+  if (failed) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 flex items-center justify-between gap-3">
+        The trip cash could not be loaded.
+        <button onClick={() => void load()} className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm">Retry</button>
+      </div>
+    )
+  }
+  if (!data) return <div className="flex items-center gap-2 text-sm text-gray-500 p-4"><Loader2 className="w-4 h-4 animate-spin" />Loading trip cash…</div>
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-gray-200 bg-white p-4">
+        <div className="flex items-start gap-3">
+          <Banknote className="w-5 h-5 text-green-700 mt-0.5 shrink-0" />
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-gray-900">Trip cash</h2>
+            <p className="text-sm text-gray-600">
+              Cash the guide, a representative or your own driver carries to pay on the spot. Pounds and dollars are kept apart.
+              What they pay becomes a cost of the trip, in place of the quote&apos;s estimate.
+            </p>
+          </div>
+        </div>
+        <Totals floats={data.floats} spends={data.spends} />
+      </div>
+
+      {data.canEdit && <Suggestions data={data} busy={busy} run={run} bookingId={bookingId} />}
+
+      {data.floats.length === 0 && !data.suggestion.suggestions.length && (
+        <p className="text-sm text-gray-500 px-1">Nothing on this trip is paid on the spot. Add someone below if they carry cash anyway.</p>
+      )}
+
+      {groupByPerson(data.floats).map(group => (
+        <PersonCard key={group.key} group={group} data={data} today={today} busy={busy} run={run} notify={notify} />
+      ))}
+
+      {data.canEdit && <AddPerson data={data} busy={busy} run={run} bookingId={bookingId} />}
+    </div>
+  )
+}
+
+function Totals({ floats, spends }: { floats: Float[]; spends: Spend[] }) {
+  const sums = new Map<string, { given: number; spent: number }>()
+  for (const f of floats) {
+    const b = floatBalance(f, spends, null, '9999-12-31')
+    const s = sums.get(f.currency) ?? { given: 0, spent: 0 }
+    s.given += Number(f.given)
+    s.spent += b.spent
+    sums.set(f.currency, s)
+  }
+  if (!sums.size) return null
+  return (
+    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      {[...sums].map(([c, s]) => (
+        <div key={c} className="rounded-lg bg-gray-50 px-3 py-2 text-sm">
+          <span className="font-medium text-gray-900">{c}</span>
+          <span className="text-gray-600"> · given {money(s.given, c)} · spent {money(s.spent, c)} · </span>
+          <span className={s.given - s.spent < 0 ? 'text-red-700 font-medium' : 'text-gray-900 font-medium'}>
+            {s.given - s.spent < 0 ? `owed ${money(s.spent - s.given, c)}` : `left ${money(s.given - s.spent, c)}`}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+type Run = (key: string, url: string, init: RequestInit, done?: string) => Promise<boolean>
+
+/** The suggestion, for the people and currencies nobody has cash for yet. */
+function Suggestions({ data, busy, run, bookingId }: { data: CashData; busy: string | null; run: Run; bookingId: string }) {
+  const has = (s: Suggestion) => data.floats.some(f => f.holder_role === s.role && f.currency === s.currency)
+  const open = data.suggestion.suggestions.filter(s => !has(s))
+  const [names, setNames] = useState<Record<string, string>>({})
+  const [shown, setShown] = useState<string | null>(null)
+  if (!open.length && !data.suggestion.unpriced.length) return null
+  const nameFor = (s: Suggestion) => names[`${s.role}|${s.currency}`]
+    ?? data.floats.find(f => f.holder_role === s.role)?.holder_name
+    ?? data.people.find(p => p.role === s.role)?.name ?? ''
+  return (
+    <div className="rounded-xl border border-green-200 bg-green-50/50 p-4">
+      <h3 className="text-sm font-semibold text-gray-900">Suggested from this trip</h3>
+      <p className="text-xs text-gray-600 mb-3">From the services no supplier is booked for. Change the amount after adding it.</p>
+      <ul className="space-y-2">
+        {open.map(s => {
+          const key = `${s.role}|${s.currency}`
+          const name = nameFor(s)
+          return (
+            <li key={key} className="rounded-lg bg-white border border-gray-200 p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => setShown(shown === key ? null : key)} className="flex items-center gap-1 text-sm font-medium text-gray-900">
+                  {shown === key ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                  {ROLE_LABELS[s.role]}: {money(s.amount, s.currency)}
+                </button>
+                <span className="text-xs text-gray-500">{s.items.length} item{s.items.length === 1 ? '' : 's'}</span>
+                <div className="flex flex-1 min-w-[220px] items-center gap-2 sm:justify-end">
+                  <input
+                    value={name} onChange={e => setNames({ ...names, [key]: e.target.value })}
+                    placeholder={`${ROLE_LABELS[s.role]}'s name`} aria-label={`${ROLE_LABELS[s.role]}'s name`}
+                    className="min-w-0 flex-1 sm:flex-none sm:w-48 rounded-lg border border-gray-300 px-2 py-1.5 text-sm"
+                  />
+                  <button
+                    type="button" disabled={!name.trim() || busy === key}
+                    onClick={() => void run(key, `/api/bookings/${bookingId}/trip-cash`, json('POST', { holder_role: s.role, holder_name: name, currency: s.currency, planned: s.amount }), 'Added')}
+                    className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                  >
+                    Add
+                  </button>
+                </div>
+              </div>
+              {shown === key && (
+                <ul className="mt-2 space-y-0.5 text-xs text-gray-600">
+                  {s.items.map(i => <li key={i.serviceId}>{i.date ? `${day(i.date)}: ` : ''}{i.name}, {money(i.amount, i.currency)}</li>)}
+                </ul>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {data.suggestion.unpriced.length > 0 && (
+        <p className="mt-3 flex items-start gap-2 text-xs text-amber-800">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          Left out, no rate to turn it into pounds: {data.suggestion.unpriced.join(', ')}.
+        </p>
+      )}
+    </div>
+  )
+}
+
+interface PersonGroup { key: string; role: HolderRole; name: string; floats: Float[] }
+function groupByPerson(floats: Float[]): PersonGroup[] {
+  const out = new Map<string, PersonGroup>()
+  for (const f of floats) {
+    const key = `${f.holder_role}|${f.holder_name.trim().toLowerCase()}`
+    const g = out.get(key) ?? { key, role: f.holder_role as HolderRole, name: f.holder_name, floats: [] }
+    g.floats.push(f)
+    out.set(key, g)
+  }
+  return [...out.values()]
+}
+
+function PersonCard({ group, data, today, busy, run, notify }: {
+  group: PersonGroup; data: CashData; today: string; busy: string | null; run: Run; notify: Notify
+}) {
+  const sheet = () => cashSheet({
+    bookingNumber: data.booking.booking_number ?? '', tripName: data.booking.trip_name ?? '',
+    holder: group.name, role: group.role,
+    given: group.floats.map(f => ({ currency: f.currency, amount: Number(f.given) || Number(f.planned) })),
+    items: data.suggestion.suggestions.filter(s => s.role === group.role && group.floats.some(f => f.currency === s.currency)).flatMap(s => s.items),
+    dayLabel: day,
+  })
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(sheet()); notify('success', 'Copied. Paste it in WhatsApp.') } catch { notify('error', 'Could not copy') }
+  }
+  const print = () => {
+    const w = window.open('', '_blank', 'width=600,height=700')
+    if (!w) return
+    const pre = w.document.createElement('pre')
+    pre.style.cssText = 'font: 14px/1.5 system-ui, sans-serif; white-space: pre-wrap; padding: 24px'
+    pre.textContent = sheet()
+    w.document.body.appendChild(pre)
+    w.document.title = `Trip cash, ${group.name}`
+    w.print()
+  }
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-gray-900 truncate">{group.name}</p>
+          <p className="text-xs text-gray-500">{ROLE_LABELS[group.role]}</p>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => void copy()} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs text-gray-700 hover:bg-gray-50">
+            <Copy className="w-3.5 h-3.5" />Copy for WhatsApp
+          </button>
+          <button type="button" onClick={print} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs text-gray-700 hover:bg-gray-50">
+            <Printer className="w-3.5 h-3.5" />Print
+          </button>
+        </div>
+      </div>
+      <div className="divide-y divide-gray-100">
+        {group.floats.map(f => <FloatBlock key={f.id} f={f} data={data} today={today} busy={busy} run={run} />)}
+      </div>
+    </div>
+  )
+}
+
+function FloatBlock({ f, data, today, busy, run }: { f: Float; data: CashData; today: string; busy: string | null; run: Run }) {
+  const { confirm } = useConfirmDialog()
+  const spends = data.spends.filter(s => s.float_id === f.id)
+  const bal = floatBalance(f, data.spends, data.booking.end_date, today)
+  const [label, style] = STATE_STYLE[bal.state]
+  const [planned, setPlanned] = useState(String(Number(f.planned)))
+  const [given, setGiven] = useState(String(Number(f.given) || ''))
+  useEffect(() => { setPlanned(String(Number(f.planned))); setGiven(String(Number(f.given) || '')) }, [f.planned, f.given])
+  const locked = !!f.settled_at || !data.canEdit
+  const url = `/api/trip-cash/${f.id}`
+
+  const settle = async (how: keyof typeof SETTLE_LABEL) => {
+    const amount = money(Math.abs(bal.left), f.currency)
+    const message = how === 'returned' ? `${f.holder_name} gave back ${amount}.`
+      : how === 'kept' ? `${f.holder_name} keeps ${amount} for their next trip. It is recorded here.`
+      : how === 'paid' ? `${f.holder_name} was paid ${amount} they spent over.`
+      : `Nothing is left either way.`
+    if (!(await confirm({ title: SETTLE_LABEL[how], message, confirmText: 'Settle' }))) return
+    await run(`settle-${f.id}`, url, json('PATCH', { settle: how }), 'Settled')
+  }
+
+  return (
+    <div className="px-4 py-3 space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-semibold text-gray-900">{f.currency}</span>
+        <span className={`rounded-full px-2 py-0.5 text-xs ${style}`}>{label}</span>
+        {bal.over && !f.settled_at && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700">Spent more than planned</span>}
+        {!locked && spends.length === 0 && (
+          <button
+            type="button" aria-label={`Remove ${f.currency} cash`} disabled={busy === `del-${f.id}`}
+            onClick={async () => { if (await confirm({ title: 'Remove this cash?', message: `${f.holder_name}, ${f.currency}.`, confirmText: 'Remove', variant: 'danger' })) void run(`del-${f.id}`, url, { method: 'DELETE' }) }}
+            className="ml-auto text-gray-400 hover:text-red-600"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Field label="Planned">
+          {locked ? <span>{money(f.planned, f.currency)}</span> : (
+            <input inputMode="decimal" value={planned} onChange={e => setPlanned(e.target.value)} aria-label="Planned"
+              onBlur={() => { if (Number(planned) !== Number(f.planned)) void run(`plan-${f.id}`, url, json('PATCH', { planned: Number(planned) || 0 })) }}
+              className="w-full rounded-lg border border-gray-300 px-2 py-1 text-sm" />
+          )}
+        </Field>
+        <Field label={f.given_on ? `Given ${day(f.given_on)}` : 'Given'}>
+          {locked ? <span>{money(f.given, f.currency)}</span> : (
+            <div className="flex gap-1">
+              <input inputMode="decimal" value={given} onChange={e => setGiven(e.target.value)} placeholder="0" aria-label="Given"
+                className="w-full min-w-0 rounded-lg border border-gray-300 px-2 py-1 text-sm" />
+              {Number(given || 0) !== Number(f.given) ? (
+                <button type="button" disabled={busy === `give-${f.id}`} onClick={() => void run(`give-${f.id}`, url, json('PATCH', { given: Number(given) || 0 }), 'Saved')}
+                  className="rounded-lg bg-green-700 px-2 text-xs font-medium text-white">Save</button>
+              ) : Number(f.given) === 0 && Number(f.planned) > 0 ? (
+                <button type="button" disabled={busy === `give-${f.id}`} onClick={() => void run(`give-${f.id}`, url, json('PATCH', { given: Number(f.planned) }), 'Handed over')}
+                  className="whitespace-nowrap rounded-lg border border-green-700 px-2 text-xs font-medium text-green-700">Hand over</button>
+              ) : null}
+            </div>
+          )}
+        </Field>
+        <Field label="Spent"><span>{money(bal.spent, f.currency)}</span></Field>
+        <Field label={bal.left < 0 ? 'Owed to them' : 'Left'}>
+          <span className={bal.left < 0 ? 'font-medium text-red-700' : 'font-medium text-gray-900'}>{money(Math.abs(bal.left), f.currency)}</span>
+        </Field>
+      </div>
+
+      {spends.length > 0 && (
+        <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100">
+          {spends.map(s => (
+            <li key={s.id} className="flex items-start gap-2 px-3 py-2 text-sm">
+              <span className="w-14 shrink-0 text-xs text-gray-500">{day(s.spent_on)}</span>
+              <span className="min-w-0 flex-1 break-words text-gray-800">{s.description}</span>
+              {s.receipt_path ? (
+                <a href={`/api/trip-cash/spends/${s.id}/receipt`} target="_blank" rel="noreferrer" aria-label="Open the receipt" className="text-blue-700"><Paperclip className="w-4 h-4" /></a>
+              ) : needsReceipt(Number(s.amount), f.currency, data.receiptOver) ? (
+                <span className="text-xs text-amber-700">no receipt</span>
+              ) : null}
+              <span className="shrink-0 tabular-nums text-gray-900">{money(s.amount, f.currency)}</span>
+              {!locked && (
+                <button type="button" aria-label={`Remove ${s.description}`} disabled={busy === `rm-${s.id}`}
+                  onClick={async () => { if (await confirm({ title: 'Remove this payment?', message: `${s.description}, ${money(s.amount, f.currency)}. Its cost and receipt are removed too.`, confirmText: 'Remove', variant: 'danger' })) void run(`rm-${s.id}`, `/api/trip-cash/spends/${s.id}`, { method: 'DELETE' }, 'Removed') }}
+                  className="text-gray-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {!locked && <AddSpend f={f} data={data} today={today} busy={busy} run={run} />}
+
+      {f.settled_at ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-green-800">
+          Settled {day(f.settled_at)}: {SETTLE_LABEL[f.settle_how as keyof typeof SETTLE_LABEL] ?? f.settle_how}
+          {Number(f.settle_amount) > 0 && `, ${money(Number(f.settle_amount), f.currency)}`}
+          {data.canEdit && (
+            <button type="button" onClick={() => void run(`unsettle-${f.id}`, url, json('PATCH', { unsettle: true }), 'Opened again')} className="text-xs text-gray-600 underline">Open again</button>
+          )}
+        </div>
+      ) : data.canEdit && (Number(f.given) > 0 || bal.spent > 0) && (
+        <div className="flex flex-wrap gap-2">
+          {settleChoices(bal.left).map(how => (
+            <button key={how} type="button" disabled={busy === `settle-${f.id}`} onClick={() => void settle(how)}
+              className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-800 hover:bg-gray-50">
+              {SETTLE_LABEL[how]}{how !== 'even' ? `: ${money(Math.abs(bal.left), f.currency)}` : ''}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-xs text-gray-500">{label}</p>
+      <div className="text-sm text-gray-900">{children}</div>
+    </div>
+  )
+}
+
+function AddSpend({ f, data, today, busy, run }: { f: Float; data: CashData; today: string; busy: string | null; run: Run }) {
+  const [open, setOpen] = useState(false)
+  const [what, setWhat] = useState('')
+  const [amount, setAmount] = useState('')
+  const [on, setOn] = useState(today)
+  const [service, setService] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const key = `spend-${f.id}`
+  const receiptNeeded = needsReceipt(Number(amount), f.currency, data.receiptOver) && !file
+  const pick = (id: string) => {
+    setService(id)
+    const s = data.services.find(x => x.id === id)
+    if (s && !what) setWhat(s.name ?? '')
+    if (s?.date && on === today) setOn(s.date.slice(0, 10))
+  }
+  if (!open) {
+    return <button type="button" onClick={() => setOpen(true)} className="text-sm font-medium text-green-700 hover:underline">+ Add a payment</button>
+  }
+  const save = async () => {
+    const form = new FormData()
+    form.set('description', what)
+    form.set('amount', amount)
+    form.set('spent_on', on)
+    if (service) form.set('service_id', service)
+    if (file) form.set('receipt', file)
+    if (await run(key, `/api/trip-cash/${f.id}/spends`, { method: 'POST', body: form }, 'Payment added')) {
+      setWhat(''); setAmount(''); setService(''); setFile(null); setOpen(false)
+    }
+  }
+  return (
+    <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 space-y-2">
+      <div className="grid gap-2 sm:grid-cols-[1fr_8rem_9rem]">
+        <select value={service} onChange={e => pick(e.target.value)} aria-label="Pays for" className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm sm:col-span-3">
+          <option value="">Pays for: something not in the quote</option>
+          {data.services.map(s => <option key={s.id} value={s.id}>{s.date ? `${day(s.date)}: ` : ''}{s.name}</option>)}
+        </select>
+        <input value={what} onChange={e => setWhat(e.target.value)} placeholder="What was paid" aria-label="What was paid" className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm" />
+        <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" placeholder={`Amount, ${f.currency}`} aria-label="Amount" className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm" />
+        <input type="date" value={on} onChange={e => setOn(e.target.value)} aria-label="Day paid" className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm" />
+      </div>
+      <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
+        <Paperclip className="w-4 h-4" />
+        <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setFile(e.target.files?.[0] ?? null)} className="text-xs" />
+        {receiptNeeded && <span className="text-xs text-amber-800">A receipt photo is needed above {money(data.receiptOver[f.currency], f.currency)}</span>}
+      </label>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => void save()} disabled={!what.trim() || !(Number(amount) > 0) || receiptNeeded || busy === key}
+          className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+          {busy === key ? 'Saving…' : 'Add payment'}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-1.5 text-sm text-gray-600">Cancel</button>
+      </div>
+    </div>
+  )
+}
+
+function AddPerson({ data, busy, run, bookingId }: { data: CashData; busy: string | null; run: Run; bookingId: string }) {
+  const [open, setOpen] = useState(false)
+  const [role, setRole] = useState<HolderRole>('guide')
+  const [name, setName] = useState('')
+  const [currency, setCurrency] = useState<string>('EGP')
+  const [planned, setPlanned] = useState('')
+  const known = useMemo(() => data.people.filter(p => p.role === role), [data.people, role])
+  if (!open) {
+    return <button type="button" onClick={() => setOpen(true)} className="text-sm font-medium text-green-700 hover:underline">+ Give cash to someone</button>
+  }
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-2">
+      <div className="grid gap-2 sm:grid-cols-4">
+        <select value={role} onChange={e => setRole(e.target.value as HolderRole)} aria-label="Who" className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm">
+          {HOLDER_ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+        </select>
+        <input list={`people-${role}`} value={name} onChange={e => setName(e.target.value)} placeholder="Name" aria-label="Name" className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm" />
+        <datalist id={`people-${role}`}>{known.map(p => <option key={p.name} value={p.name} />)}</datalist>
+        <select value={currency} onChange={e => setCurrency(e.target.value)} aria-label="Currency" className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm">
+          {CASH_CURRENCIES.map(c => <option key={c}>{c}</option>)}
+        </select>
+        <input value={planned} onChange={e => setPlanned(e.target.value)} inputMode="decimal" placeholder="Amount" aria-label="Amount" className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm" />
+      </div>
+      <div className="flex gap-2">
+        <button type="button" disabled={!name.trim() || busy === 'add'}
+          onClick={async () => { if (await run('add', `/api/bookings/${bookingId}/trip-cash`, json('POST', { holder_role: role, holder_name: name, currency, planned: Number(planned) || 0 }), 'Added')) { setName(''); setPlanned(''); setOpen(false) } }}
+          className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">Add</button>
+        <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-1.5 text-sm text-gray-600">Cancel</button>
+      </div>
+    </div>
+  )
+}

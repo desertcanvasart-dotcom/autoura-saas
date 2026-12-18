@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
         .select('id, itinerary_id, total_cost').eq('tenant_id', tenant_id).in('itinerary_id', ids).order('id').range(a, b)),
       // Only expenses of these trips: an office cost is not read at all.
       byIds<FinExpense>('expenses', tripIds, (ids, a, b) => supabase.from('expenses')
-        .select('itinerary_id, amount, currency, status, payment_date, expense_date, booking_supplier_status_id')
+        .select('itinerary_id, amount, currency, status, payment_date, expense_date, booking_supplier_status_id, itinerary_service_id')
         .eq('tenant_id', tenant_id).in('itinerary_id', ids).order('id').range(a, b)),
       byIds<FinCommission>('commissions', tripIds, (ids, a, b) => supabase.from('commissions')
         .select('itinerary_id, commission_amount, currency, commission_type, status')
