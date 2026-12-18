@@ -289,6 +289,8 @@ function FloatBlock({ f, data, today, busy, run }: { f: Float; data: CashData; t
   const [given, setGiven] = useState(String(Number(f.given) || ''))
   useEffect(() => { setPlanned(String(Number(f.planned))); setGiven(String(Number(f.given) || '')) }, [f.planned, f.given])
   const locked = !!f.settled_at || !data.canEdit
+  // Settling is for after the trip; before it ends, only on purpose.
+  const [settleEarly, setSettleEarly] = useState(false)
   const url = `/api/trip-cash/${f.id}`
 
   const settle = async (how: keyof typeof SETTLE_LABEL) => {
@@ -379,8 +381,13 @@ function FloatBlock({ f, data, today, busy, run }: { f: Float; data: CashData; t
             <button type="button" onClick={() => void run(`unsettle-${f.id}`, url, json('PATCH', { unsettle: true }), 'Opened again')} className="text-xs text-gray-600 underline">Open again</button>
           )}
         </div>
+      ) : data.canEdit && (Number(f.given) > 0 || bal.spent > 0) && bal.state !== 'to_settle' && !settleEarly ? (
+        <button type="button" onClick={() => setSettleEarly(true)} className="text-xs text-gray-500 underline">
+          Settle now (before the trip ends)
+        </button>
       ) : data.canEdit && (Number(f.given) > 0 || bal.spent > 0) && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {bal.state === 'to_settle' && <span className="text-xs text-amber-800">The trip has ended: settle the cash.</span>}
           {settleChoices(bal.left).map(how => (
             <button key={how} type="button" disabled={busy === `settle-${f.id}`} onClick={() => void settle(how)}
               className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-800 hover:bg-gray-50">
@@ -418,7 +425,7 @@ function AddSpend({ f, data, today, busy, run }: { f: Float; data: CashData; tod
     if (s?.date && on === today) setOn(s.date.slice(0, 10))
   }
   if (!open) {
-    return <button type="button" onClick={() => setOpen(true)} className="text-sm font-medium text-green-700 hover:underline">+ Add a payment</button>
+    return <button type="button" onClick={() => setOpen(true)} className="text-sm font-medium text-green-700 hover:underline">+ Add what they spent</button>
   }
   const save = async () => {
     const form = new FormData()
@@ -450,7 +457,7 @@ function AddSpend({ f, data, today, busy, run }: { f: Float; data: CashData; tod
       <div className="flex gap-2">
         <button type="button" onClick={() => void save()} disabled={!what.trim() || !(Number(amount) > 0) || receiptNeeded || busy === key}
           className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
-          {busy === key ? 'Saving…' : 'Add payment'}
+          {busy === key ? 'Saving…' : 'Add'}
         </button>
         <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-1.5 text-sm text-gray-600">Cancel</button>
       </div>
