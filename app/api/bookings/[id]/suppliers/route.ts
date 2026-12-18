@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/supabase-server'
+import { requireAuth, adminDb } from '@/lib/supabase-server'
+import { loadPayData } from '@/lib/supplier-payments-server'
+import { toPay } from '@/lib/supplier-payments'
+import { tenantToday } from '@/lib/tenant-today'
 import { syncSupplierExpense, type SupplierExpenseResult } from '@/lib/bookings/supplier-expense'
 import { roleDenied } from '@/lib/api-role-gate'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
@@ -79,9 +82,25 @@ export async function GET(
     const pageOpened = new Map<string, string | null>()
     for (const p of pages.data || []) pageOpened.set(p.supplier_id as string, (p.last_opened_at as string | null) ?? null)
 
+    // When each line is due and what is paid (migration 541). Extra
+    // information: the list still loads if it cannot be worked out.
+    const payByLine = new Map<string, unknown>()
+    if (ids.length) {
+      try {
+        const payData = await loadPayData(adminDb(), authResult.tenant_id, ids)
+        const today = await tenantToday(supabase, authResult.tenant_id)
+        for (const g of toPay({ ...payData, today, withPaid: true }).suppliers) {
+          for (const l of g.lines) payByLine.set(l.lineId, { state: l.state, left: l.left, paid: l.paid, next: l.next, currency: l.currency, estimate: l.estimate })
+        }
+      } catch (e) {
+        console.error('Supplier lines: what is due could not be worked out:', (e as Error).message)
+      }
+    }
+
     return NextResponse.json({
       success: true,
       data: rows.map(r => ({
+        pay: payByLine.get(r.id as string) ?? null,
         ...r,
         // The later of the request link and their page being opened; null = sent, not opened; absent = no link.
         seen: seenAt(linkOpened, pageOpened, r.id as string, r.supplier_id as string | null),

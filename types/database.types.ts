@@ -2440,6 +2440,115 @@ export interface Database {
           },
         ]
       }
+      supplier_payments: {
+        Row: {
+          id: string
+          tenant_id: string
+          supplier_id: string | null
+          supplier_name: string
+          currency: string
+          amount: number
+          paid_on: string
+          method: string
+          reference: string | null
+          note: string | null
+          proof_path: string | null
+          proof_type: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          supplier_id?: string | null
+          supplier_name: string
+          currency: string
+          amount: number
+          paid_on: string
+          method: string
+          reference?: string | null
+          note?: string | null
+          proof_path?: string | null
+          proof_type?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          supplier_id?: string | null
+          supplier_name?: string
+          currency?: string
+          amount?: number
+          paid_on?: string
+          method?: string
+          reference?: string | null
+          note?: string | null
+          proof_path?: string | null
+          proof_type?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_payments_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_payments_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      supplier_payment_lines: {
+        Row: {
+          payment_id: string
+          line_id: string
+          tenant_id: string
+          amount: number
+        }
+        Insert: {
+          payment_id: string
+          line_id: string
+          tenant_id: string
+          amount: number
+        }
+        Update: {
+          payment_id?: string
+          line_id?: string
+          tenant_id?: string
+          amount?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_payment_lines_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_payment_lines_line_id_fkey"
+            columns: ["line_id"]
+            isOneToOne: false
+            referencedRelation: "booking_supplier_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_payment_lines_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_check_states: {
         Row: {
           booking_id: string
@@ -2747,6 +2856,8 @@ export interface Database {
       }
       booking_supplier_status: {
         Row: {
+          pay_settled_at: string | null
+          pay_due_on: string | null
           id: string
           tenant_id: string
           booking_id: string
@@ -2784,6 +2895,8 @@ export interface Database {
           driver_note: string | null
         }
         Insert: {
+          pay_settled_at?: string | null
+          pay_due_on?: string | null
           id?: string
           tenant_id: string
           booking_id: string
@@ -2821,6 +2934,8 @@ export interface Database {
           driver_note?: string | null
         }
         Update: {
+          pay_settled_at?: string | null
+          pay_due_on?: string | null
           id?: string
           tenant_id?: string
           booking_id?: string
@@ -12089,6 +12204,7 @@ export interface Database {
       }
       suppliers: {
         Row: {
+          pay_terms: Json | null
           id: string
           supplier_code: string | null
           company_name: string
@@ -12131,6 +12247,7 @@ export interface Database {
           works_all_cities: boolean
         }
         Insert: {
+          pay_terms?: Json | null
           id?: string
           supplier_code?: string | null
           company_name: string
@@ -12173,6 +12290,7 @@ export interface Database {
           works_all_cities?: boolean
         }
         Update: {
+          pay_terms?: Json | null
           id?: string
           supplier_code?: string | null
           company_name?: string
@@ -13138,6 +13256,7 @@ export interface Database {
       }
       tenants: {
         Row: {
+          supplier_pay_terms: Json
           trip_cash_receipt_over: Json
           child_rules: Json | null
           id: string
@@ -13197,6 +13316,7 @@ export interface Database {
           public_rate_excludes_flights: boolean
         }
         Insert: {
+          supplier_pay_terms?: Json
           trip_cash_receipt_over?: Json
           child_rules?: Json | null
           id?: string
@@ -13256,6 +13376,7 @@ export interface Database {
           public_rate_excludes_flights?: boolean
         }
         Update: {
+          supplier_pay_terms?: Json
           trip_cash_receipt_over?: Json
           child_rules?: Json | null
           id?: string

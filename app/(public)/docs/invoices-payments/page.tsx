@@ -59,7 +59,7 @@ export default function InvoicesPaymentsPage() {
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Supplier bills</td>
-                <td className="px-4 py-2.5"><strong>Bills</strong> (Supplier bills) &middot; <strong>Payables</strong> (Payables) &mdash; managers and admins</td>
+                <td className="px-4 py-2.5"><strong>To pay</strong> &middot; <strong>Bills</strong> (Supplier bills) &middot; <strong>Payables</strong> (Payables) &mdash; managers and admins</td>
               </tr>
             </tbody>
           </table>
@@ -227,6 +227,24 @@ export default function InvoicesPaymentsPage() {
           <li><strong>Send Reminder</strong> opens a reminder email in your own mail program (the app&rsquo;s own reminders are on the Payment Reminders page).</li>
         </ul>
         <DocScreenshot src="/docs/invoices-payments/accounts-receivable.webp" alt="Invoices, Unpaid tab: the receivables aging report with aging buckets" />
+      </section>
+
+      {/* To pay */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">To pay</h2>
+        <p className="text-gray-600 mb-3">
+          The first tab of Supplier bills: what you owe each supplier on your bookings, and by when. Every supplier line of a booking (hotel, cruise, guide, car, restaurant, flight) is owed on the supplier&rsquo;s payment term, at its confirmed cost, or its quoted cost marked <em>estimate</em>, in the line&rsquo;s own currency. The totals at the top show what is overdue, due in the next 7 days, in the next 30 days and later, each currency on its own.
+        </p>
+        <ul className="list-disc pl-5 space-y-1.5 text-gray-600 mb-3">
+          <li><strong>Payment terms</strong>: open <em>Payment terms by type of service</em> at the bottom. The starting terms: hotels 14 days before arrival; Nile cruises 25% when confirmed and the rest 30 days before sailing; guides by the 5th of the next month; transport 7 days after the service; restaurants, activities and tickets on the day; flights when confirmed. Admins change them. <em>Change for this supplier</em> gives one supplier a term of its own.</li>
+          <li><strong>A different date</strong>: <em>change</em> under a line sets its due date by hand; <em>Back to the term</em> undoes it.</li>
+          <li><strong>Mark paid</strong>: tick the lines of one supplier (one currency) and record the amount, the day, how it was paid, a reference and, if you like, a photo or PDF of the transfer. One payment over several lines goes to the earliest due first. Paying less leaves the rest due, unless you tick <em>Nothing more to pay</em> (a discount).</li>
+          <li>When a line is paid in full, its expense becomes paid, for the amount actually paid. A payment recorded by mistake can be undone from <em>Payments in the last 90 days</em>.</li>
+          <li>Your own cars and staff are left out, and so are lines declined or cancelled before anything was paid. What a guide pays from trip cash is not here either.</li>
+        </ul>
+        <p className="text-gray-600">
+          The booking&rsquo;s <strong>Suppliers</strong> tab shows the same under each line: what to pay and by when, or that it is paid. Autoura records payments; it does not send money.
+        </p>
       </section>
 
       {/* Payables */}
