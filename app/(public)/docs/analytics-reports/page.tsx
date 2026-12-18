@@ -26,7 +26,7 @@ export default function AnalyticsReportsPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">The Three Tabs</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Analytics</strong> &mdash; what was booked, what needs attention, and how requests become bookings. It is the tab Reports opens on.</li>
-          <li><strong>Finance</strong> &mdash; the yearly financial reports with CSV export (what used to be the separate Financial Reports page)</li>
+          <li><strong>Finance</strong> &mdash; the money of your trips: sold, received, owed both ways, and profit by trip</li>
           <li><strong>Copilot</strong> &mdash; drafts reviewed, sent and edited by the Copilot (see <Link href="/docs/copilot" className="text-primary-600 hover:underline">AI Copilot</Link>)</li>
         </ul>
         <p className="text-gray-600 mt-3">
@@ -65,26 +65,26 @@ export default function AnalyticsReportsPage() {
         </p>
       </section>
 
-      {/* Financial Reports */}
+      {/* Finance */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Finance</h2>
         <p className="text-gray-600 mb-3">
-          Open <strong>Reports</strong> and choose the <strong>Finance</strong> tab (admins and managers only). Still headed <strong>Financial Reports</strong>, it has a year selector and five tabs of its own:
+          Open <strong>Reports</strong> and choose the <strong>Finance</strong> tab (admins and managers only). It shows the money of your trips, taken from your bookings, for the period you pick (this year, the last 30 or 90 days, or the last 12 months):
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Overview</strong> &mdash; Summary cards including profit margin, collection rate, and average trip value, plus Quarterly Performance and Monthly Revenue vs Expenses</li>
-          <li><strong>Revenue</strong> &mdash; A monthly revenue table</li>
-          <li><strong>Cash Flow</strong> &mdash; Inflows, Outflows, Net, Pending Receivables, Pending Payables, and Projected Cash, with a monthly table</li>
-          <li><strong>Tax Summary</strong> &mdash; Taxable income, VAT collected (the tax on your invoices) and an expense breakdown by category. VAT you paid is not tracked, so it is shown as not tracked rather than estimated</li>
-          <li><strong>Commissions</strong> &mdash; Totals, breakdown by type, and a per-recipient table</li>
+          <li><strong>Sold</strong> &mdash; the bookings made in the period, cancelled ones left out, against the same stretch before</li>
+          <li><strong>Received</strong> &mdash; the deposits and payments recorded on bookings</li>
+          <li><strong>Customers still owe</strong> &mdash; what each booking still has to pay; <strong>Coming in</strong> lists them by the date they are due, late ones in red</li>
+          <li><strong>You owe suppliers</strong> &mdash; the supplier costs on bookings not paid yet, in each supplier&rsquo;s own currency; <strong>Going out</strong> groups them by the date of the service and by supplier</li>
+          <li><strong>Profit by trip</strong> &mdash; each trip booked in the period: what it sold for, what it costs and what is left. A cost is what you paid the supplier, else their confirmed price, else the price in the quote (marked <em>estimate</em>). Services with no supplier on the booking, such as entrance tickets, count at their price in the quote</li>
+          <li><strong>Money in and out by month</strong> &mdash; six months back and three ahead; pale bars are what is still due</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          Every table exports to CSV, and an amber note appears here too when a rate was missing, so you always know how currencies were converted.
+          Folded at the bottom: what your guides, drivers and transport are owed and were paid, and the VAT on invoices you sent. <strong>Download</strong> gives your accountant profit by trip and both lists as one CSV file. Only trip money is counted: an expense that belongs to no trip is not part of these figures. Everything is shown in your company&rsquo;s currency; an amber note says when an amount had no exchange rate and was left out.
         </p>
-        <DocScreenshot src="/docs/analytics-reports/financial-reports-overview.webp" alt="Reports, Finance tab: the year, its five tabs, and Overview with summary cards, quarters and monthly revenue against expenses" />
-        <DocScreenshot src="/docs/analytics-reports/financial-reports-cashflow.webp" alt="Reports, Finance tab, Cash Flow showing Inflows, Outflows, Net, Pending Receivables, Pending Payables, Projected Cash, and the monthly table" />
+        <DocScreenshot src="/docs/analytics-reports/finance-overview.webp" alt="Reports, Finance tab: Sold, Received, Customers still owe and You owe suppliers, then Coming in, Going out and Profit by trip" />
         <Tip>
-          <strong>Looking for per-trip numbers?</strong> The <Link href="/docs/profit-loss" className="text-primary-600 hover:underline">Profit &amp; Loss</Link> page breaks down revenue, supplier costs, commissions, and margin for each individual trip. Keep <Link href="/docs/expenses-commissions" className="text-primary-600 hover:underline">Expenses &amp; Commissions</Link> up to date so the reports here stay accurate.
+          <strong>One trip in detail?</strong> Click a trip under Profit by trip to open its <Link href="/docs/profit-loss" className="text-primary-600 hover:underline">Profit &amp; Loss</Link>.
         </Tip>
       </section>
 
