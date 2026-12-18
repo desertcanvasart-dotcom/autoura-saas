@@ -150,10 +150,12 @@ function SupplierCard({ s, reload, onPay }: { s: ToPaySupplier; reload: () => Pr
             {s.supplierId && <button type="button" onClick={() => setEditingTerm(e => !e)} className="ml-2 underline">Change for this supplier</button>}
           </p>
         </div>
-        <div className="text-right">
-          <p className="text-sm font-semibold tabular-nums text-gray-900">{several(s.left)}</p>
-          <p className="text-xs text-gray-500">left to pay</p>
-        </div>
+        {s.left.length > 0 && (
+          <div className="text-right">
+            <p className="text-sm font-semibold tabular-nums text-gray-900">{several(s.left)}</p>
+            <p className="text-xs text-gray-500">left to pay</p>
+          </div>
+        )}
       </div>
       {editingTerm && s.supplierId && <SupplierTerm supplierId={s.supplierId} onDone={() => { setEditingTerm(false); void reload() }} />}
       <ul className="divide-y divide-gray-100">

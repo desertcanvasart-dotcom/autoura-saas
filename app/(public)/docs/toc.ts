@@ -155,7 +155,7 @@ export const CATEGORIES: DocCategory[] = [
   {
     label: 'Finance',
     items: [
-      { href: '/docs/invoices-payments', icon: FileText, title: 'Invoices & Payments', description: 'Invoices (All, Unpaid), Payments (Payments, Receipts) and Supplier bills (Bills, Payables) — statuses, what clients owe, what you owe suppliers, and bills read by AI, matched to expenses, approved and paid.' },
+      { href: '/docs/invoices-payments', icon: FileText, title: 'Invoices & Payments', description: 'Invoices (All, Unpaid), Payments (Payments, Receipts) and Supplier bills (To pay, Bills, Payables) — statuses, what clients owe, what you owe each supplier and by when, and bills read by AI, matched to expenses, approved and paid.' },
       { href: '/docs/expenses-commissions', icon: Wallet, title: 'Expenses & Commissions', description: 'Trip and office expenses, approvals and CSV export; commissions generated from a trip or added by hand; and the yearly Finance reports.' },
       { href: '/docs/profit-loss', icon: TrendingUp, title: 'Profit & Loss', description: 'What each trip earned (invoices net of tax, or the quote), cost and paid in commission — trip by trip and in your agency’s currency.' },
     ],
