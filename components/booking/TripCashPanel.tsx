@@ -350,9 +350,9 @@ function FloatBlock({ f, data, today, busy, run }: { f: Float; data: CashData; t
       {spends.length > 0 && (
         <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100">
           {spends.map(s => (
-            <li key={s.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+            <li key={s.id} className="flex items-start gap-2 px-3 py-2 text-sm">
               <span className="w-14 shrink-0 text-xs text-gray-500">{day(s.spent_on)}</span>
-              <span className="min-w-0 flex-1 truncate text-gray-800">{s.description}</span>
+              <span className="min-w-0 flex-1 break-words text-gray-800">{s.description}</span>
               {s.receipt_path ? (
                 <a href={`/api/trip-cash/spends/${s.id}/receipt`} target="_blank" rel="noreferrer" aria-label="Open the receipt" className="text-blue-700"><Paperclip className="w-4 h-4" /></a>
               ) : needsReceipt(Number(s.amount), f.currency, data.receiptOver) ? (
