@@ -86,6 +86,7 @@ describe('one writer of a service booking\'s status', () => {
     }).map(f => path.relative(root, f))
     // The route updates only cost / confirmation number; the status goes through the transition.
     expect(writers.sort()).toEqual([
+      'app/api/bookings/[id]/rooming/send/route.ts',
       'app/api/bookings/[id]/suppliers/[lineId]/cover/route.ts',
       'app/api/bookings/[id]/suppliers/route.ts',
       'app/api/supplier-payments/[id]/route.ts',
@@ -100,6 +101,11 @@ describe('one writer of a service booking\'s status', () => {
       const src = fs.readFileSync(path.join(root, f), 'utf8')
       for (const m of src.matchAll(/from\('booking_supplier_status'\)\.update\(\{([^}]*)\}/g)) expect(m[1], f).toMatch(/^\s*pay_(due_on|settled_at)\b[^,]*$/)
     }
+    // Rooming lists (543) note only when a stay's list was sent, and what it said.
+    const rooming = fs.readFileSync(path.join(root, 'app/api/bookings/[id]/rooming/send/route.ts'), 'utf8')
+    const roomingUpdates = [...rooming.matchAll(/from\('booking_supplier_status'\)\s*\.update\(\{([^}]*)\}/g)]
+    expect(roomingUpdates).toHaveLength(1)
+    expect(roomingUpdates[0][1].trim()).toMatch(/^rooming_sent_at: [^,]+, rooming_sent_hash: [^,]+$/)
     const route = fs.readFileSync(path.join(root, 'app/api/bookings/[id]/suppliers/route.ts'), 'utf8')
     expect(route).not.toMatch(/updates\.status\s*=/)
     // Who covers a line changes the supplier or the assignment; the status only through the transition.

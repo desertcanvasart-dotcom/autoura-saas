@@ -114,6 +114,18 @@ export default function BookingsPage() {
         </p>
         <ScreenshotPlaceholder caption="Passengers tab with the passenger list, Add Passenger and Portal link" />
 
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Rooms and rooming lists</h3>
+        <p className="text-gray-600 mb-3">
+          Under the travellers, <strong>Rooms</strong> says who sleeps with whom, for the whole trip.
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
+          <li><strong>Suggest rooms</strong> makes a first plan: couples sharing a last name together, the others in pairs, one single when the number is odd, and children with a parent. Change any room or type (double, twin, single, triple, family), then <strong>Save rooms</strong>. Travellers added later appear under <strong>Not in a room yet</strong>.</li>
+          <li><strong>Rooming lists</strong> (here and on the Suppliers tab) has one list for each hotel and Nile cruise, with its own check-in and check-out dates, the rooms, the guests and their requests (meals, mobility, anything asked). Medical details are never included.</li>
+          <li>Passport numbers, nationality and dates of birth go in only when you tick <strong>Include passports</strong>.</li>
+          <li><strong>Print</strong>, <strong>Copy for WhatsApp</strong>, or <strong>Email it</strong> to the hotel&apos;s address on file, after you see the email. The list remembers when it was sent. If a name, a room or a date changes afterwards, it shows <strong>Changed since sent</strong> and offers <strong>Send again</strong>.</li>
+          <li>A traveller without a name yet shows as &ldquo;Guest 3 (name to come)&rdquo;, so a list can go early. You&apos;re warned, but you can still send it.</li>
+        </ul>
+
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Payments</h3>
         <p className="text-gray-600">
           Every payment with its number, type, status, amount, method, date, reference and notes. <strong>Record Payment</strong> (managers and admins) asks for the amount, the type (Deposit, Installment, Balance, Full Payment), the method (Bank Transfer, Credit Card, Cash, PayPal), a reference and notes. The booking&apos;s status updates with each payment.
