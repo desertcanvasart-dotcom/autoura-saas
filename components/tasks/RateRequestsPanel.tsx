@@ -278,7 +278,7 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
             type="button"
             onClick={openAsk}
             disabled={data.rows.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-700 bg-white border border-primary-300 rounded-lg shadow-sm hover:bg-primary-50 disabled:opacity-50"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-sm font-medium text-primary-700 bg-white border border-primary-300 rounded-lg shadow-sm hover:bg-primary-50 disabled:opacity-50"
           >
             <Mail className="w-4 h-4" />
             Ask for rates
@@ -375,9 +375,11 @@ export default function RateRequestsPanel({ taskId }: { taskId: string }) {
                       <p className="text-xs text-blue-700">Already asked: {waiting.map(w => w.supplier_name).join(', ')}, waiting for an answer</p>
                     )}
                   </div>
-                  <button type="button" onClick={() => setPick(row.key, { open: !p.open })} className="text-xs text-primary-600 hover:underline inline-flex items-center gap-0.5">
-                    {p.open ? 'Less' : 'Details'}{p.open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                  </button>
+                  {(t || !isServiceKind(row.kind)) && (
+                    <button type="button" onClick={() => setPick(row.key, { open: !p.open })} className="shrink-0 text-xs text-primary-600 hover:underline inline-flex items-center gap-0.5">
+                      {p.open ? 'Less' : 'Details'}{p.open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                    </button>
+                  )}
                 </div>
 
                 {p.open && isServiceKind(row.kind) && (
