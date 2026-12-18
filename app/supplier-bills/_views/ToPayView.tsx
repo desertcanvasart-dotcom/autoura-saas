@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ChevronDown, Loader2, Paperclip, Pencil, Search, Undo2 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Loader2, Paperclip, Pencil, Printer, Search, Undo2, X } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
 import {
@@ -18,6 +18,7 @@ import {
   type PayTerm, type PayType, type ToPayLine, type ToPaySupplier,
 } from '@/lib/supplier-payments'
 import { todayLocal } from '@/lib/today'
+import { monthLabel, shiftMonth, type Statement } from '@/lib/supplier-statement'
 
 type Money = Array<{ currency: string; amount: number }>
 interface Payment {
@@ -55,11 +56,13 @@ export default function ToPayView() {
   const [failed, setFailed] = useState<'error' | 'off' | null>(null)
   const [filter, setFilter] = useState<'all' | 'overdue' | 'week' | 'month'>('all')
   const [query, setQuery] = useState('')
+  const [picking, setPicking] = useState(false)
+  const [statementFor, setStatementFor] = useState<{ key: string; name: string } | null>(null)
   const [paying, setPaying] = useState<{ supplier: ToPaySupplier; lines: ToPayLine[] } | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/supplier-payments', { cache: 'no-store' })
+      const res = await fetch('/api/supplier-payments?paid=1', { cache: 'no-store' })
       if (res.status === 403) { setFailed('off'); return }
       const body = await res.json().catch(() => ({}))
       if (!res.ok || !body?.success) throw new Error()
@@ -84,7 +87,10 @@ export default function ToPayView() {
   const q = query.trim().toLowerCase()
   const matches = (s: ToPaySupplier) => !q || s.name.toLowerCase().includes(q)
     || s.lines.some(l => [l.bookingNumber, l.tripName, l.service].some(v => (v ?? '').toLowerCase().includes(q)))
-  const shown = data.suppliers.filter(s => matches(s) && (filter === 'all' ? true
+  // Paid lines come too, for statements; the list shows what is still owed.
+  const owing = data.suppliers.filter(s => s.state !== 'paid').map(s => ({ ...s, lines: s.lines.filter(l => l.state !== 'paid') }))
+  const named = data.suppliers.filter(s => s.chosen).sort((a, z) => a.name.localeCompare(z.name))
+  const shown = owing.filter(s => matches(s) && (filter === 'all' ? true
     : filter === 'overdue' ? s.state === 'overdue'
     : filter === 'week' ? s.state === 'overdue' || s.state === 'week'
     : s.state !== 'later' && s.state !== 'no_price'))
@@ -109,7 +115,12 @@ export default function ToPayView() {
             </button>
           ))}
         </div>
-        <div className="relative flex-1 min-w-[12rem] sm:max-w-xs sm:ml-auto">
+        {named.length > 0 && (
+          <button type="button" onClick={() => setPicking(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 sm:ml-auto">
+            <FileText className="w-4 h-4" aria-hidden />Statement
+          </button>
+        )}
+        <div className="relative flex-1 min-w-[12rem] sm:max-w-xs">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden />
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Supplier, booking or service" aria-label="Search"
             className="w-full rounded-lg border border-gray-300 bg-white py-1.5 pl-8 pr-2 text-sm" />
@@ -118,7 +129,7 @@ export default function ToPayView() {
 
       {shown.length === 0 ? (
         <p className="bg-white rounded-xl border border-gray-200 p-4 text-sm text-gray-600">
-          {data.suppliers.length ? 'Nothing in this view.' : 'Nothing is owed to suppliers. Supplier lines appear here once a booking has them.'}
+          {owing.length ? 'Nothing in this view.' : 'Nothing is owed to suppliers. Supplier lines appear here once a booking has them.'}
         </p>
       ) : (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
@@ -139,6 +150,22 @@ export default function ToPayView() {
       <Payments payments={data.payments} reload={load} />
       <CompanyTerms />
 
+      {picking && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Statement for a supplier">
+          <div className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white p-5 space-y-3">
+            <h2 className="text-base font-semibold text-gray-900">Statement for a month</h2>
+            <label className="block text-sm text-gray-700">Supplier
+              <select defaultValue="" onChange={e => { const g = named.find(n => n.key === e.target.value); if (g) { setStatementFor({ key: g.key, name: g.name }); setPicking(false) } }}
+                className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm">
+                <option value="" disabled>Choose…</option>
+                {named.map(n => <option key={n.key} value={n.key}>{n.name}</option>)}
+              </select>
+            </label>
+            <div className="flex justify-end"><button type="button" onClick={() => setPicking(false)} className="rounded-lg px-3 py-1.5 text-sm text-gray-600">Cancel</button></div>
+          </div>
+        </div>
+      )}
+      {statementFor && <StatementDialog supplierKey={statementFor.key} name={statementFor.name} onClose={() => setStatementFor(null)} />}
       {paying && <PayDialog supplier={paying.supplier} lines={paying.lines} onClose={() => setPaying(null)} onDone={() => { setPaying(null); void load() }} />}
     </div>
   )
@@ -151,6 +178,7 @@ function SupplierRow({ s, reload, onPay, startOpen }: { s: ToPaySupplier; reload
   const payable = s.lines.filter(l => l.left > 0)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [editingTerm, setEditingTerm] = useState(false)
+  const [statement, setStatement] = useState(false)
   const chosen = payable.filter(l => picked.has(l.lineId))
   const currencies = new Set(chosen.map(l => l.currency))
   const toggle = (id: string) => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
@@ -180,6 +208,11 @@ function SupplierRow({ s, reload, onPay, startOpen }: { s: ToPaySupplier; reload
               Term: {s.lines[0]?.term}
               {s.supplierId && <button type="button" onClick={() => setEditingTerm(e => !e)} className="ml-2 text-gray-700 underline">change</button>}
             </span>
+            {s.chosen && (
+              <button type="button" onClick={() => setStatement(true)} className="inline-flex items-center gap-1 text-gray-700 underline">
+                <FileText className="w-3.5 h-3.5" aria-hidden />Statement
+              </button>
+            )}
             {payable.length > 1 && (
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(payable.map(l => l.lineId)))} className="h-3.5 w-3.5 rounded border-gray-300" />
@@ -187,6 +220,7 @@ function SupplierRow({ s, reload, onPay, startOpen }: { s: ToPaySupplier; reload
               </label>
             )}
           </div>
+          {statement && <StatementDialog supplierKey={s.key} name={s.name} onClose={() => setStatement(false)} />}
           {editingTerm && s.supplierId && <SupplierTerm supplierId={s.supplierId} onDone={() => { setEditingTerm(false); void reload() }} />}
           <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
             {s.lines.map(l => <LineRow key={l.lineId} l={l} picked={picked.has(l.lineId)} toggle={() => toggle(l.lineId)} reload={reload} />)}
@@ -264,6 +298,115 @@ function LineRow({ l, picked, toggle, reload }: { l: ToPayLine; picked: boolean;
       </div>
     </li>
   )
+}
+
+/** A supplier's month: every service, paid and left, to print or send on WhatsApp. */
+function StatementDialog({ supplierKey, name, onClose }: { supplierKey: string; name: string; onClose: () => void }) {
+  const [month, setMonth] = useState(() => shiftMonth(todayLocal().slice(0, 7), -1))
+  const [data, setData] = useState<{ statement: Statement; text: string } | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let live = true
+    setData(null); setFailed(false)
+    void fetch(`/api/supplier-payments/statement?key=${encodeURIComponent(supplierKey)}&month=${month}`, { cache: 'no-store' })
+      .then(r => r.json()).then(b => { if (!live) return; if (b?.success) setData(b.data); else setFailed(true) })
+      .catch(() => { if (live) setFailed(true) })
+    return () => { live = false }
+  }, [supplierKey, month])
+  const copy = async () => {
+    if (!data) return
+    try { await navigator.clipboard.writeText(data.text); showToast('success', 'Copied: paste it in WhatsApp') } catch { showToast('error', 'It could not be copied.') }
+  }
+  const print = () => {
+    if (!data) return
+    const w = window.open('', '_blank', 'width=800,height=900')
+    if (!w) { showToast('error', 'Allow pop-ups to print.'); return }
+    w.document.write(printable(data.statement))
+    w.document.close()
+    w.focus()
+    w.print()
+  }
+  const st = data?.statement
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={`Statement for ${name}`}>
+      <div className="w-full sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-gray-900 break-words">Statement: {name}</h2>
+            <div className="mt-1 flex items-center gap-1 text-sm text-gray-700">
+              <button type="button" onClick={() => setMonth(m => shiftMonth(m, -1))} aria-label="Month before" className="rounded p-1 hover:bg-gray-100"><ChevronLeft className="w-4 h-4" /></button>
+              <span className="min-w-[8.5rem] text-center font-medium">{monthLabel(month)}</span>
+              <button type="button" onClick={() => setMonth(m => shiftMonth(m, 1))} aria-label="Month after" className="rounded p-1 hover:bg-gray-100"><ChevronRight className="w-4 h-4" /></button>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-gray-500 hover:bg-gray-100"><X className="w-5 h-5" /></button>
+        </div>
+        {failed ? <p className="text-sm text-red-700">The statement could not be made. Try again.</p>
+          : !st ? <p className="flex items-center gap-2 text-sm text-gray-500"><Loader2 className="w-4 h-4 animate-spin" />Loading…</p>
+          : (
+            <>
+              {st.lines.length === 0 ? <p className="text-sm text-gray-600">No services this month.</p> : (
+                <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm">
+                  {st.lines.map((l, i) => (
+                    <li key={i} className="grid grid-cols-[4.5rem_1fr_auto] gap-x-3 px-3 py-2">
+                      <span className="text-gray-500">{day(l.date)?.replace(/ \d{4}$/, '') || '—'}</span>
+                      <span className="min-w-0"><span className="block truncate text-gray-900" title={l.service}>{l.service}</span>
+                        <span className="block text-xs text-gray-500">{l.bookingNumber ?? ''}</span></span>
+                      <span className="text-right tabular-nums">
+                        {l.total === null ? <span className="text-gray-400">No price</span> : <>
+                          <span className="block text-gray-900">{money(l.total, l.currency)}</span>
+                          <span className={`block text-xs ${l.left <= 0 ? 'text-green-700' : 'text-gray-500'}`}>
+                            {l.left <= 0 ? 'Paid' : l.paid > 0 ? `${money(l.paid, l.currency)} paid` : l.estimate ? 'estimate' : 'not paid'}
+                          </span></>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {st.totals.length > 0 && (
+                <div className="rounded-lg bg-gray-50 px-3 py-2 text-sm">
+                  {st.totals.map(t => (
+                    <p key={t.currency} className="flex flex-wrap justify-between gap-x-4 tabular-nums">
+                      <span className="text-gray-900 font-medium">Total {money(t.total, t.currency)}</span>
+                      <span className="text-gray-600">paid {money(t.paid, t.currency)} · <span className={t.left > 0 ? 'text-gray-900 font-medium' : ''}>left {money(t.left, t.currency)}</span></span>
+                    </p>
+                  ))}
+                  {st.noPrice > 0 && <p className="text-xs text-gray-500">{st.noPrice} service{st.noPrice === 1 ? '' : 's'} with no price yet, not counted.</p>}
+                </div>
+              )}
+              {st.payments.length > 0 && (
+                <div className="text-sm">
+                  <p className="font-medium text-gray-900">Paid this month</p>
+                  <ul className="text-gray-700">
+                    {st.payments.map((p, i) => <li key={i}>{day(p.date)}: {money(p.amount, p.currency)} ({p.how}{p.reference ? ` ${p.reference}` : ''})</li>)}
+                  </ul>
+                </div>
+              )}
+              <div className="flex flex-wrap justify-end gap-2 pt-1">
+                <button type="button" onClick={() => void copy()} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-800 hover:bg-gray-50"><Copy className="w-4 h-4" />Copy for WhatsApp</button>
+                <button type="button" onClick={print} className="inline-flex items-center gap-1.5 rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white"><Printer className="w-4 h-4" />Print</button>
+              </div>
+            </>
+          )}
+      </div>
+    </div>
+  )
+}
+
+const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+
+/** The statement as a page of its own, to print. */
+function printable(st: Statement): string {
+  const rows = st.lines.map(l => `<tr><td>${esc(day(l.date) || '')}</td><td>${esc(l.bookingNumber ?? '')}</td><td>${esc(l.service)}</td><td class="n">${l.total === null ? 'No price' : esc(money(l.total, l.currency)) + (l.estimate ? ' *' : '')}</td><td class="n">${l.total === null ? '' : esc(money(l.paid, l.currency))}</td><td class="n">${l.total === null ? '' : esc(money(l.left, l.currency))}</td></tr>`).join('')
+  const totals = st.totals.map(t => `<tr class="t"><td colspan="3">Total ${esc(t.currency)}</td><td class="n">${esc(money(t.total, t.currency))}</td><td class="n">${esc(money(t.paid, t.currency))}</td><td class="n">${esc(money(t.left, t.currency))}</td></tr>`).join('')
+  const pays = st.payments.length ? `<h2>Paid this month</h2><ul>${st.payments.map(p => `<li>${esc(day(p.date) || '')}: ${esc(money(p.amount, p.currency))} (${esc(p.how)}${p.reference ? ' ' + esc(p.reference) : ''})</li>`).join('')}</ul>` : ''
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(st.supplierName)}: ${esc(st.monthLabel)}</title><style>
+body{font-family:system-ui,sans-serif;color:#111;margin:32px}h1{font-size:20px;margin:0 0 4px}p.m{color:#555;margin:0 0 20px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #ddd}th{color:#555;font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}tr.t td{font-weight:600;border-top:2px solid #111}h2{font-size:15px;margin:24px 0 6px}small{color:#666}
+</style></head><body><h1>${esc(st.supplierName)}</h1><p class="m">Statement for ${esc(st.monthLabel)}</p>
+${st.lines.length ? `<table><thead><tr><th>Date</th><th>Booking</th><th>Service</th><th class="n">Amount</th><th class="n">Paid</th><th class="n">Left</th></tr></thead><tbody>${rows}${totals}</tbody></table>${st.lines.some(l => l.estimate) ? '<small>* estimate</small>' : ''}` : '<p>No services this month.</p>'}
+${pays}</body></html>`
 }
 
 function PayDialog({ supplier, lines, onClose, onDone }: { supplier: ToPaySupplier; lines: ToPayLine[]; onClose: () => void; onDone: () => void }) {
