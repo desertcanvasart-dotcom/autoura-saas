@@ -20,13 +20,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const booking = await bookingOf(db, auth.tenant_id, id)
     if (!booking) return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
-    const [floats, spends, tenant, ctx] = await Promise.all([
+    const [floats, spends, tenant, ctx, links] = await Promise.all([
       db.from('trip_cash_floats').select(FLOAT_COLS).eq('booking_id', id).eq('tenant_id', auth.tenant_id).order('created_at'),
       db.from('trip_cash_spends').select(SPEND_COLS).eq('booking_id', id).eq('tenant_id', auth.tenant_id).order('spent_on').order('created_at'),
       db.from('tenants').select('trip_cash_receipt_over').eq('id', auth.tenant_id).maybeSingle(),
       tripContext(db, auth.tenant_id, booking),
+      db.from('trip_cash_links').select('holder_role, holder_name').eq('booking_id', id).eq('tenant_id', auth.tenant_id).is('revoked_at', null),
     ])
-    for (const r of [floats, spends, tenant]) if (r.error) throw new Error(r.error.message)
+    for (const r of [floats, spends, tenant, links]) if (r.error) throw new Error(r.error.message)
     const suggestion = await suggestionFor(db, booking, ctx)
     return NextResponse.json({
       success: true,
@@ -40,6 +41,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         ownCar: ctx.ownCar,
         // What a payment can be for: the services paid on the spot.
         services: ctx.services.filter(s => !ctx.covered.has(s.id)).map(s => ({ id: s.id, name: s.service_name, date: s.service_date, type: s.service_type })),
+        // Who has their own link to add what they paid (stage B).
+        links: (links.data ?? []).map(l => ({ role: l.holder_role, name: l.holder_name })),
         canEdit: !roleDenied(auth.role, 'staff'),
       },
     })

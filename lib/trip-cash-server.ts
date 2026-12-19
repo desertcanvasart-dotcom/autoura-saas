@@ -11,7 +11,7 @@ import { convertOnDate } from '@/lib/fx-conversion'
 import { nextDocumentNumber, insertWithUniqueRetry } from '@/lib/document-numbering'
 import { checkContractUpload } from '@/lib/supplier-contracts'
 import { safeKeySegment } from '@/lib/storage-key'
-import { expenseCategory, suggestCash, type CashService, type FloatRow, type HolderRole } from '@/lib/trip-cash'
+import { expenseCategory, needsReceipt, suggestCash, type CashService, type FloatRow, type HolderRole } from '@/lib/trip-cash'
 
 export const RECEIPTS_BUCKET = 'trip-cash-receipts'
 export const MAX_RECEIPT_BYTES = 10 * 1024 * 1024
@@ -143,4 +143,132 @@ export async function fileExpense(db: SupabaseClient, tenantId: string, args: {
   })
   if (error || !data) throw new Error(`could not file the cost: ${(error as { message?: string } | null)?.message ?? 'no row'}`)
   return (data as { id: string }).id
+}
+
+// ---------- One payment, from the office or from the holder's link ----------
+
+export interface SpendInput { description: string; amount: number; spentOn: string; serviceId: string | null; file: File | null }
+export type SpendOutcome = { ok: true; row: Record<string, unknown> } | { ok: false; error: string; status: number }
+
+const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))
+
+/** Read a payment from a form: what, amount, day, service?, receipt?. */
+export function spendFromForm(form: FormData): SpendInput | { error: string } {
+  const description = String(form.get('description') ?? '').trim().slice(0, 200)
+  const amount = Math.round(Number(form.get('amount')) * 100) / 100
+  const spentOn = String(form.get('spent_on') ?? '')
+  const serviceId = String(form.get('service_id') ?? '') || null
+  const receipt = form.get('receipt')
+  const file = receipt instanceof File && receipt.size > 0 ? receipt : null
+  if (!description) return { error: 'Say what it was for.' }
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e8) return { error: 'Give the amount paid.' }
+  if (!isDay(spentOn)) return { error: 'Give the day it was paid.' }
+  return { description, amount, spentOn, serviceId, file }
+}
+
+/** The service a payment is for must be on this trip; its type files the cost. */
+export async function serviceOnTrip(db: SupabaseClient, tenantId: string, booking: CashBooking, serviceId: string | null): Promise<{ ok: true; type: string | null } | { ok: false }> {
+  if (!serviceId) return { ok: true, type: null }
+  const { data: s, error } = await db.from('itinerary_services').select('id, service_type')
+    .eq('id', serviceId).eq('itinerary_id', booking.itinerary_id ?? '').eq('tenant_id', tenantId).maybeSingle()
+  if (error) throw new Error(error.message)
+  return s ? { ok: true, type: (s as { service_type: string | null }).service_type } : { ok: false }
+}
+
+export async function receiptOver(db: SupabaseClient, tenantId: string): Promise<Record<string, number>> {
+  const { data } = await db.from('tenants').select('trip_cash_receipt_over').eq('id', tenantId).maybeSingle()
+  return (data as { trip_cash_receipt_over?: Record<string, number> } | null)?.trip_cash_receipt_over ?? {}
+}
+
+/**
+ * Save a payment. From the office it is accepted at once and filed as a paid
+ * cost of the trip; from the holder's link it waits for the office and is
+ * filed only when accepted (acceptSpend).
+ */
+export async function addSpend(db: SupabaseClient, tenantId: string, f: FloatRow & { booking_id: string }, booking: CashBooking, input: SpendInput,
+  by: { via: 'office'; userId: string } | { via: 'holder' }): Promise<SpendOutcome> {
+  if (f.settled_at) return { ok: false, error: 'This cash is settled. Open it again to add a payment.', status: 400 }
+  const service = await serviceOnTrip(db, tenantId, booking, input.serviceId)
+  if (!service.ok) return { ok: false, error: 'That service is not on this trip.', status: 400 }
+  const over = await receiptOver(db, tenantId)
+  if (!input.file && needsReceipt(input.amount, f.currency, over)) {
+    return { ok: false, error: `A receipt photo is needed above ${f.currency} ${Number(over[f.currency]).toLocaleString('en-GB')}.`, status: 400 }
+  }
+
+  let stored: { path: string; type: string } | null = null
+  if (input.file) {
+    const r = await storeReceipt(db, tenantId, booking.id, input.file)
+    if (!r.ok) return { ok: false, error: r.error, status: r.status }
+    stored = r
+  }
+
+  const spendId = crypto.randomUUID()
+  let expenseId: string | null = null
+  if (by.via === 'office') {
+    try {
+      expenseId = await fileExpense(db, tenantId, {
+        booking, holderName: f.holder_name, currency: f.currency, amount: input.amount, spentOn: input.spentOn, description: input.description,
+        serviceId: input.serviceId, serviceType: service.type, spendId, hasReceipt: !!stored,
+      })
+    } catch (e) {
+      if (stored) await db.storage.from(RECEIPTS_BUCKET).remove([stored.path])
+      throw e
+    }
+  }
+  const { data, error } = await db.from('trip_cash_spends').insert({
+    id: spendId, tenant_id: tenantId, float_id: f.id, booking_id: booking.id, spent_on: input.spentOn,
+    description: input.description, amount: input.amount, itinerary_service_id: input.serviceId, receipt_path: stored?.path ?? null,
+    receipt_type: stored?.type ?? null, expense_id: expenseId,
+    entered_via: by.via, status: by.via === 'office' ? 'accepted' : 'waiting', entered_by: by.via === 'office' ? by.userId : null,
+  }).select(SPEND_COLS).single()
+  if (error) {
+    // Never leave a cost behind without its payment.
+    if (expenseId) {
+      const undo = await db.from('expenses').delete().eq('id', expenseId).eq('tenant_id', tenantId)
+      if (undo.error) console.error('trip cash: a cost stayed without its payment:', expenseId, undo.error.message)
+    }
+    if (stored) await db.storage.from(RECEIPTS_BUCKET).remove([stored.path])
+    throw new Error(error.message)
+  }
+  return { ok: true, row: data as Record<string, unknown> }
+}
+
+/**
+ * The office accepts a payment the holder sent: it counts in their cash from
+ * now and becomes a paid cost of the trip (for the service picked, if any).
+ * Claimed first, so two people pressing at once file one cost.
+ */
+export async function acceptSpend(db: SupabaseClient, tenantId: string, spendId: string, serviceId: string | null, userId: string): Promise<SpendOutcome> {
+  const { data: s, error } = await db.from('trip_cash_spends').select('id, float_id, booking_id, spent_on, description, amount, itinerary_service_id, receipt_path, status')
+    .eq('id', spendId).eq('tenant_id', tenantId).maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!s) return { ok: false, error: 'Not found', status: 404 }
+  const spend = s as { id: string; float_id: string; booking_id: string; spent_on: string; description: string; amount: number | string; itinerary_service_id: string | null; receipt_path: string | null; status: string }
+  if (spend.status !== 'waiting') return { ok: false, error: 'This payment was already decided.', status: 409 }
+  const f = await floatOf(db, tenantId, spend.float_id)
+  if (!f) return { ok: false, error: 'Not found', status: 404 }
+  if (f.settled_at) return { ok: false, error: 'This cash is settled. Open it again first.', status: 409 }
+  const booking = await bookingOf(db, tenantId, spend.booking_id)
+  if (!booking) return { ok: false, error: 'Booking not found', status: 404 }
+  const chosen = serviceId ?? spend.itinerary_service_id
+  const service = await serviceOnTrip(db, tenantId, booking, chosen)
+  if (!service.ok) return { ok: false, error: 'That service is not on this trip.', status: 400 }
+
+  const claim = await db.from('trip_cash_spends').update({ status: 'accepted', entered_by: userId, itinerary_service_id: chosen })
+    .eq('id', spendId).eq('tenant_id', tenantId).eq('status', 'waiting').select('id')
+  if (claim.error) throw new Error(claim.error.message)
+  if (!claim.data?.length) return { ok: false, error: 'This payment was already decided.', status: 409 }
+  let expenseId: string
+  try {
+    expenseId = await fileExpense(db, tenantId, {
+      booking, holderName: f.holder_name, currency: f.currency, amount: Number(spend.amount), spentOn: spend.spent_on, description: spend.description,
+      serviceId: chosen, serviceType: service.type, spendId, hasReceipt: !!spend.receipt_path,
+    })
+  } catch (e) {
+    await db.from('trip_cash_spends').update({ status: 'waiting', entered_by: null }).eq('id', spendId).eq('tenant_id', tenantId)
+    throw e
+  }
+  const { data, error: linkErr } = await db.from('trip_cash_spends').update({ expense_id: expenseId }).eq('id', spendId).eq('tenant_id', tenantId).select(SPEND_COLS).single()
+  if (linkErr) throw new Error(linkErr.message)
+  return { ok: true, row: data as Record<string, unknown> }
 }

@@ -38,6 +38,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     } else if (typeof body.settle === 'string') {
       const { data: spends, error } = await db.from('trip_cash_spends').select('float_id, amount, status').eq('float_id', floatId)
       if (error) throw new Error(error.message)
+      // A payment the holder sent and nobody decided would change what is left.
+      if ((spends ?? []).some(x => x.status === 'waiting')) {
+        return NextResponse.json({ success: false, error: 'Accept or reject the payments they sent first.' }, { status: 409 })
+      }
       const today = new Date().toISOString().slice(0, 10)
       const { left } = floatBalance(f, spends ?? [], null, today)
       const allowed: string[] = settleChoices(left)

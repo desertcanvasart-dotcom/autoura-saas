@@ -55,6 +55,7 @@ const ICONS: Record<AttentionType, IconType> = {
   awaiting_reply: MailWarning,
   review_request: Star,
   trip_cash: Banknote,
+  trip_cash_waiting: Banknote,
   supplier_payment: HandCoins,
 }
 
@@ -103,6 +104,10 @@ export function describe(item: AttentionItem): string {
           ? `Trip cash not settled: ${d.name} has ${amount} left${more}`
           : `Trip cash not settled: ${d.name}${more}`
     }
+    case 'trip_cash_waiting':
+      return Number(d.count) > 1
+        ? `Trip cash: ${Number(d.count)} payments sent by ${d.name} to accept`
+        : `Trip cash: a payment sent by ${d.name} to accept`
     case 'supplier_payment': {
       const amount = `${d.currency} ${Math.round(Number(d.amount)).toLocaleString('en-GB')}`
       const more = Number(d.count) > 1 ? ` (and ${Number(d.count) - 1} more)` : ''

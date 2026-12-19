@@ -2272,6 +2272,42 @@ export interface Database {
           },
         ]
       }
+      trip_cash_links: {
+        Row: {
+          booking_id: string
+          created_at: string
+          created_by: string | null
+          holder_name: string
+          holder_role: string
+          id: string
+          revoked_at: string | null
+          tenant_id: string
+          token: string
+        }
+        Insert: {
+          booking_id: string
+          created_at?: string
+          created_by?: string | null
+          holder_name: string
+          holder_role: string
+          id?: string
+          revoked_at?: string | null
+          tenant_id: string
+          token: string
+        }
+        Update: {
+          booking_id?: string
+          created_at?: string
+          created_by?: string | null
+          holder_name?: string
+          holder_role?: string
+          id?: string
+          revoked_at?: string | null
+          tenant_id?: string
+          token?: string
+        }
+        Relationships: []
+      }
       trip_cash_floats: {
         Row: {
           id: string
