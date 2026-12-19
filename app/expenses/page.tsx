@@ -995,7 +995,9 @@ export default function ExpensesPage() {
                     className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white"
                   >
                     <option value="">Select Category</option>
-                    {CATEGORIES.map(cat => (
+                    {/* Trip costs only: Autoura keeps no office expenses (owner, 2026-12-18).
+                        An old office entry being edited keeps its own category. */}
+                    {CATEGORIES.filter(cat => !cat.overhead || cat.value === formData.category).map(cat => (
                       <option key={cat.value} value={cat.value}>{cat.label}</option>
                     ))}
                   </select>

@@ -24,7 +24,7 @@ export default function AiAgentsPage() {
         Two ways to connect your own systems to Autoura:
       </p>
       <ul className="list-disc list-inside space-y-2 text-gray-700 mb-8">
-        <li><strong>AI agents</strong> &mdash; give your own AI agent (or any program you run) a seat in your company. It reads your leads, quotes, bookings and messages through the Autoura API and, with the permissions you choose, adds leads and notes, drafts replies, moves bookings on and records payments. A person still sends every message.</li>
+        <li><strong>AI agents</strong> &mdash; give your own AI agent (or any program you run) a seat in your company. It reads your leads, quotes, bookings and messages through the Autoura API and, with the permissions you choose, adds leads and notes, drafts replies and quotes, moves bookings on and records payments. An agent can also run inside Autoura and work the tasks of its seat: ask hotels, cruises, transport and guides for rates, chase each trip&apos;s check, follow up customers who went silent, and write to past clients. Anything it wants to send waits in <strong>Approvals</strong>, and a person approves it.</li>
         <li><strong>Webhooks</strong> &mdash; Autoura tells your system the moment something happens: a new lead, a quote, a booking, a payment, a message in or out, a supplier&apos;s answer.</li>
       </ul>
       <p className="text-gray-600 mb-8">
@@ -102,7 +102,7 @@ export default function AiAgentsPage() {
             <tbody className="text-gray-700">
               <tr className="border-b border-gray-100">
                 <td className={`${td} font-medium whitespace-nowrap`}>Draft replies</td>
-                <td className={td}>Put a reply in the Copilot queue. A person approves, edits or rejects it, and sends it (see below).</td>
+                <td className={td}>Put a reply in the Copilot queue. A person approves, edits or rejects it, and sends it (see below). It also lets the agent propose a WhatsApp follow-up to a silent customer and an email to a past client; both wait in <strong>Approvals</strong>.</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className={`${td} font-medium whitespace-nowrap`}>Change leads</td>
@@ -118,7 +118,7 @@ export default function AiAgentsPage() {
               </tr>
               <tr className="border-b border-gray-100">
                 <td className={`${td} font-medium whitespace-nowrap`}>Make draft quotes</td>
-                <td className={td}>Price one of your tours for a group and date with your own rates &mdash; the same pricing as the <Link href="/docs/b2b-pricing" className="text-primary-600 hover:underline">B2B Calculator</Link> &mdash; and save it as a draft quote. The margin is always yours (your default, or the partner&apos;s own); the agent cannot set it. A price with a service that has no rate is not saved unless the agent says to keep it for a person to finish. The quote shows <strong>Drafted by &lt;agent name&gt; (AI agent)</strong> in Quotes; a person checks it and sends it.</td>
+                <td className={td}>Price one of your tours for a group and date with your own rates &mdash; the same pricing as the <Link href="/docs/b2b-pricing" className="text-primary-600 hover:underline">B2B Calculator</Link> &mdash; and save it as a draft quote: a partner quote, or a client quote with its trip on the customer&apos;s sales card. The margin is always yours (your default, or the partner&apos;s own); the agent cannot set it. A price with a service that has no rate is not saved unless the agent says to keep it for a person to finish. The quote shows <strong>Drafted by &lt;agent name&gt; (AI agent)</strong> in Quotes; a person checks it and sends it.</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className={`${td} font-medium whitespace-nowrap`}>Propose sending quotes</td>
@@ -126,7 +126,7 @@ export default function AiAgentsPage() {
               </tr>
               <tr className="border-b border-gray-100">
                 <td className={`${td} font-medium whitespace-nowrap`}>Propose supplier emails</td>
-                <td className={td}>Ask a booking&apos;s supplier to confirm a service (or remind them), ask a trip&apos;s hotels and Nile cruises for rates, answer their replies, or tell a supplier a service has changed or is no longer needed. Every one waits in <strong>Approvals</strong>.</td>
+                <td className={td}>Ask a booking&apos;s supplier to confirm a service (or remind them), ask a trip&apos;s hotels, Nile cruises, transport companies and guides for rates, answer their replies, or tell a supplier a service has changed or is no longer needed. Every one waits in <strong>Approvals</strong>.</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className={`${td} font-medium whitespace-nowrap`}>Run operations</td>
@@ -164,7 +164,7 @@ export default function AiAgentsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Approvals</h2>
         <p className="text-gray-600 mb-3">
-          An agent with a <strong>Propose</strong> permission can ask for a quote to be sent or a supplier to be asked. Nothing goes out: the proposal waits on the <strong>Approvals</strong> page (<strong>Settings &rsaquo; Team &amp; My Company &rsaquo; Approvals</strong>). The <strong>Settings</strong> link in the sidebar shows how many are waiting, and the bell tells your team when one arrives. Agents&apos; reply drafts are listed there too, with a link to Copilot.
+          An agent with a <strong>Propose</strong> permission can ask for a quote to be sent or a supplier to be asked; with <strong>Draft replies</strong> it can also propose a WhatsApp follow-up or an email to a past client. Nothing goes out: the proposal waits on the <strong>Approvals</strong> page (<strong>Settings &rsaquo; Team &amp; My Company &rsaquo; Approvals</strong>). The <strong>Settings</strong> link in the sidebar shows how many are waiting, and the bell tells your team when one arrives. Agents&apos; reply drafts are listed there too, with a link to Copilot.
         </p>
         <p className="text-gray-600 mb-3">
           Each proposal shows what would be sent, to whom (always the client, partner or supplier on file &mdash; an agent cannot choose), the price, and the agent&apos;s note. You can:
@@ -177,9 +177,9 @@ export default function AiAgentsPage() {
           <li><strong>Reject</strong>, with a note the agent can read.</li>
         </ul>
         <p className="text-gray-600 mb-3">
-          Only someone who could do it themselves can approve it: any staff member for a client quote or a rate request, a manager or admin for a partner quote or a message about a booking. If the quote or line changed after the agent proposed it &mdash; a new price, another address, a supplier already answered &mdash; nothing is sent and the proposal is marked <strong>Failed</strong>; the agent can propose again. A proposal nobody answers expires after 7 days. <strong>History</strong> shows every decision, by whom and when.
+          Only someone who could do it themselves can approve it: any staff member for a client quote, a rate request, a WhatsApp follow-up or an email to a past client; a manager or admin for a partner quote or a message about a booking. If the quote or line changed after the agent proposed it &mdash; a new price, another address, a supplier already answered &mdash; nothing is sent and the proposal is marked <strong>Failed</strong>; the agent can propose again. A proposal nobody answers expires after 7 days. <strong>History</strong> shows every decision, by whom and when.
         </p>
-        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">An Agent for Hotel Reservations</h3>
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">An Agent for Hotel, Transport and Guide Rates</h3>
         <p className="text-gray-600 mb-3">
           Give an agent the seat that takes your <strong>Accommodation</strong> tasks, with <strong>Work its tasks</strong> and <strong>Propose supplier emails</strong>, and switch on <strong>Runs in Autoura</strong>. Then, for each trip:
         </p>
@@ -243,10 +243,10 @@ export default function AiAgentsPage() {
           <li>Give the agent a seat in <strong>Settings &rsaquo; Seats</strong>. Choose who hears about it when the agent hands a task back; with nobody chosen, your owners and admins do.</li>
         </ol>
         <p className="text-gray-600 mb-3">
-          <strong>When it runs.</strong> When a task lands on the agent, Autoura starts it within about a minute. It looks again once a day while the task is open (every three days for a trip check or an enquiry), and sooner when someone approves or rejects something it proposed for the task, or a hotel or cruise answers its rate request. You can also click <strong>Run now</strong> on the task. Other incoming messages don&apos;t start it.
+          <strong>When it runs.</strong> When a task lands on the agent, Autoura starts it within about a minute. It looks again once a day while the task is open (every three days for a trip check, an enquiry or a past client), and sooner when someone approves or rejects something it proposed for the task, or a hotel or cruise answers its rate request. You can also click <strong>Run now</strong> on the task. Other incoming messages don&apos;t start it.
         </p>
         <p className="text-gray-600 mb-3">
-          <strong>What it does.</strong> It reads the task and what it links to, then works it with its permissions: drafts quotes and replies, proposes quote sends and supplier emails for Approvals, ticks checklist rows, and leaves a signed note. When the task is really finished it marks it done and attaches what it made. If it can&apos;t go on (a missing rate, a question only a person can answer), it <strong>hands the task back</strong>: the task shows <strong>Needs a person</strong> and the bell rings. A run stops after 30 steps.
+          <strong>What it does.</strong> It reads the task and what it links to, then works it with its permissions: drafts quotes and replies, proposes quote sends, supplier emails, WhatsApp follow-ups and past-client emails for Approvals, ticks checklist rows, and leaves a signed note. When the task is really finished it marks it done and attaches what it made. If it can&apos;t go on (a missing rate, a question only a person can answer), it <strong>hands the task back</strong>: the task shows <strong>Needs a person</strong> and the bell rings. A run stops after 30 steps.
         </p>
         <p className="text-gray-600 mb-3">
           <strong>Seeing what it did.</strong> <strong>Runs</strong> on the agent lists each run: when, which task, why it started, how it ended, its steps and the AI tokens it used. The company&apos;s use this month, and its monthly allowance, show under <strong>Run agents in Autoura</strong>; runs stop when the allowance is used.

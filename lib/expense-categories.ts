@@ -41,7 +41,7 @@ export interface ExpenseCategory {
   /** Line icon (lucide-react) shown beside the category. */
   icon: LucideIcon
   supplierTypes: string[]
-  /** Only on the general Expenses page (not tied to a trip). */
+  /** An office cost. Kept only so old entries still show; no form offers it (no office expenses in Autoura, owner 2026-12-18). */
   overhead?: boolean
 }
 

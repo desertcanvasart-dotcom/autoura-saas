@@ -224,8 +224,10 @@ export default function SuppliersPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Suppliers and money</h2>
         <p className="text-gray-600">
-          What suppliers bill you is recorded on the <strong>Bills</strong> tab of <strong>Supplier bills</strong> and what you owe
-          on its <strong>Payables</strong> tab (both in the sidebar&rsquo;s Finance section) &mdash; see{' '}
+          What you owe each supplier for booked trips, and by when, is on the <strong>To pay</strong> tab of <strong>Supplier bills</strong>,
+          with reminders and a monthly statement to send them. The date comes from the terms set there (<strong>Change for this supplier</strong>),
+          not from the free-text payment terms on the supplier&rsquo;s form. Their bills are on the <strong>Bills</strong> tab and what you owe
+          from expenses on <strong>Payables</strong> (all in the sidebar&rsquo;s Finance section) &mdash; see{' '}
           <Link href="/docs/invoices-payments" className="text-primary-600 hover:underline">Invoices &amp; Payments</Link>.
           Their rates are on the rate pages of this group &mdash; see{' '}
           <Link href="/docs/tours-rates" className="text-primary-600 hover:underline">Tours &amp; Rates</Link>.

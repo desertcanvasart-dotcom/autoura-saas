@@ -36,7 +36,7 @@ export default function InvoicesPaymentsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Where things are</h2>
         <p className="text-gray-600 mb-3">
-          Three pages, each with two tabs. Every tab also has its own link in the Finance section, and its own address,
+          Three pages with their tabs. Every tab also has its own link in the Finance section, and its own address,
           so a bookmark opens the right one; old links to Accounts Receivable, Receipts, Supplier Invoices and Accounts
           Payable open the matching tab.
         </p>
@@ -59,7 +59,7 @@ export default function InvoicesPaymentsPage() {
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Supplier bills</td>
-                <td className="px-4 py-2.5"><strong>To pay</strong> &middot; <strong>Bills</strong> (Supplier bills) &middot; <strong>Payables</strong> (Payables) &mdash; managers and admins</td>
+                <td className="px-4 py-2.5"><strong>To pay</strong> (Supplier bills opens here) &middot; <strong>Bills</strong> &middot; <strong>Payables</strong> (Payables) &mdash; managers and admins</td>
               </tr>
             </tbody>
           </table>

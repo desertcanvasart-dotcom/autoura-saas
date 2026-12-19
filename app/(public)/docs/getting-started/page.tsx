@@ -113,7 +113,7 @@ export default function GettingStartedPage() {
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Sell</td>
-                <td className="px-4 py-2.5"><Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales board</Link> &middot; Quote Builder &middot; Quotes &middot; Itineraries &middot; Bookings &middot; Calendar</td>
+                <td className="px-4 py-2.5"><Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales board</Link> &middot; Trip plans &middot; Quote Builder &middot; Quotes &middot; Itineraries &middot; Bookings &middot; Calendar</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium text-gray-900 whitespace-nowrap">Operate</td>
@@ -179,7 +179,7 @@ export default function GettingStartedPage() {
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-3 font-medium text-gray-900">Member</td>
-                <td className="px-4 py-3 text-gray-600">Day-to-day selling and service: the Inbox (Email and WhatsApp), Leads, Copilot, Message templates, the Quote Builder, B2C quotes, Bookings, the Calendar, Tasks (their own and unassigned ones) and Follow-ups, Clients, the Analytics tab of Reports, and Invoices, Payments, Receipts and Expenses (adding and editing, not deleting). Itineraries open from the links in their work (a quote, a booking, a notification) but are not in their sidebar. No Rates, Suppliers, Tours, B2B quotes, Partners, Team, Departures, Documents, Receivables, Supplier bills, Payables, Commissions or P&amp;L; in Settings, the Account group (profile, email &amp; signature, notifications), Approvals, Message templates and Publish</td>
+                <td className="px-4 py-3 text-gray-600">Day-to-day selling and service: the Inbox (Email and WhatsApp), Leads, Copilot, Message templates, Trip plans, the Quote Builder, B2C quotes, Bookings, the Calendar, Tasks (their own and unassigned ones) and Follow-ups, Clients, the Analytics tab of Reports, and Invoices, Payments, Receipts and Expenses (adding and editing, not deleting). Itineraries open from the links in their work (a quote, a booking, a notification) but are not in their sidebar. No Rates, Suppliers, Tours, B2B quotes, Partners, Team, Departures, Documents, Receivables, Supplier bills, Payables, Commissions or P&amp;L; in Settings, the Account group (profile, email &amp; signature, notifications), Approvals, Message templates and Publish</td>
               </tr>
               <tr>
                 <td className="px-4 py-3 font-medium text-gray-900">Viewer</td>

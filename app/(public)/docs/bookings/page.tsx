@@ -53,7 +53,7 @@ export default function BookingsPage() {
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Statuses</h3>
         <p className="text-gray-600 mb-3">Three follow the payments by themselves:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Pending Deposit</strong> &mdash; Less than the deposit has been paid. When part of it is in, the booking reads <strong>Deposit part paid</strong> and shows what is missing. If you agreed to a smaller deposit, a manager clicks <strong>Accept as deposit</strong> on the booking: it is confirmed and the rest stays in the balance</li>
+          <li><strong>Pending Deposit</strong> &mdash; Less than the deposit has been paid. When part of it is in, the booking reads <strong>Deposit part paid</strong> and shows what is missing. If you agreed to a smaller deposit, an owner, admin or manager clicks <strong>Accept as deposit</strong> on the booking: it is confirmed and the rest stays in the balance</li>
           <li><strong>Confirmed</strong> &mdash; The deposit is paid (or any payment, when there is no deposit). A refund on a fully paid booking brings it back here.</li>
           <li><strong>Paid in Full</strong> &mdash; Everything is paid</li>
         </ul>
@@ -145,7 +145,7 @@ export default function BookingsPage() {
           <li><strong>Settle</strong> after the trip (the buttons appear once it has ended; <strong>Settle now</strong> is there for an early close): the leftover came back, or is kept for the person&rsquo;s next trip (recorded either way), or they spent more and were paid the difference.</li>
         </ul>
         <p className="text-gray-600 mb-3">
-          Payments a person sent from their link are listed under <strong>Needs attention</strong> until you decide. A trip that has ended with cash not settled is listed on the dashboard under <strong>Needs attention</strong>, urgent once a week has passed or when someone is owed money. Reports &rarr; Money shows all the cash still out, under <strong>Trip cash with guides and representatives</strong>.
+          Payments a person sent from their link are listed under <strong>Needs attention</strong> until you decide. A trip that has ended with cash not settled is listed on the dashboard under <strong>Needs attention</strong>, urgent once a week has passed or when someone is owed money. Reports &rarr; Finance shows all the cash still out, under <strong>Trip cash with guides and representatives</strong>.
         </p>
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Documents</h3>
@@ -178,7 +178,7 @@ export default function BookingsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Sending the Confirmation</h2>
         <p className="text-gray-600">
-          On a B2C or direct booking, <strong>Send Email</strong> and <strong>WhatsApp</strong> in the header send the client their booking confirmation (managers and admins). Each appears when there is somewhere to send it &mdash; the client&apos;s email, or their WhatsApp number or phone, from the client record or the itinerary. A B2B booking is confirmed to the partner instead.
+          On a B2C or direct booking, <strong>Send Email</strong> and <strong>WhatsApp</strong> in the header send the client their booking confirmation (managers and admins); the email opens as a preview first. Each appears when there is somewhere to send it &mdash; the client&apos;s email, or their WhatsApp number or phone, from the client record or the itinerary. A B2B booking is confirmed to the partner instead.
         </p>
       </section>
 

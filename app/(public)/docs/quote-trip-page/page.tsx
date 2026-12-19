@@ -49,7 +49,7 @@ export default function QuoteTripPageDoc() {
           From an itinerary, <strong>Send &rsaquo; Create share link</strong> gives the same quote page when the trip has a client quote. Partner (B2B) quotes do not have a web page.
         </p>
         <Tip>
-          Sending the web page again makes a new link and closes the old one, including a link you copied before. Once the trip is booked, the link stays the same.
+          Sending the web page again from the quote makes a new link and closes the old one, including a link you copied before. <strong>Send via Email</strong> on the itinerary uses the link <strong>Share</strong> copies while it is still valid, so a link already sent keeps working. Once the trip is booked, the link stays the same.
         </Tip>
         <h3 className="text-lg font-medium text-gray-900 mb-3 mt-5">For a Partner: the Link Without Price</h3>
         <p className="text-gray-600 mb-3">

@@ -9,7 +9,7 @@ export const metadata = docMetadata('/docs/expenses-commissions')
 const CATEGORIES = [
   'Tour Guide', 'Driver', 'Hotel/Accommodation', 'Nile Cruise', 'Transportation', 'Flights', 'Entrance Fees', 'Meals',
   'Activities & Tours', 'Airport Staff', 'Hotel Staff', 'Ground Handler', 'Tipping', 'Permits/Permissions', 'Toll Fees',
-  'Parking', 'Fuel', 'Office Expenses', 'Marketing', 'Software/Subscriptions', 'Other',
+  'Parking', 'Fuel', 'Other',
 ]
 
 export default function ExpensesCommissionsPage() {
@@ -24,7 +24,7 @@ export default function ExpensesCommissionsPage() {
 
       <h1 className="text-3xl font-bold text-gray-900 mb-4">Expenses &amp; Commissions</h1>
       <p className="text-gray-600 mb-8">
-        What a trip costs you, and the commissions you earn or owe on it. Both feed each trip&rsquo;s{' '}
+        What a trip costs you, and the commissions you earn or owe on it. Autoura keeps trip money only: office costs such as rent, salaries or software belong in your accounting. Both feed each trip&rsquo;s{' '}
         <Link href="/docs/profit-loss" className="text-primary-600 hover:underline">Profit &amp; Loss</Link>.
       </p>
 
@@ -41,7 +41,7 @@ export default function ExpensesCommissionsPage() {
           <li><strong>Amount</strong> (above 0) and <strong>currency</strong> &mdash; every supported currency, starting from your agency&rsquo;s.</li>
           <li><strong>Expense date</strong>, <strong>description</strong> and <strong>notes</strong>.</li>
           <li><strong>Trip</strong> &mdash; optional; link it so the cost counts in that trip&rsquo;s P&amp;L.</li>
-          <li><strong>Receipt link</strong> &mdash; a web link (http or https) to the receipt, e.g. in Google Drive. Receipts are not uploaded into the app.</li>
+          <li><strong>Receipt link</strong> &mdash; a web link (http or https) to the receipt, e.g. in Google Drive. This form takes a link, not a file. (Receipts for <Link href="/docs/bookings" className="text-primary-600 hover:underline">trip cash</Link> and proofs of supplier payments are uploaded into the app.)</li>
           <li><strong>Status</strong> &mdash; Pending, Approved, Paid or Rejected. Once Approved or Paid, the payment method (Cash, Bank Transfer, Credit Card, PayPal, Company Card), date and reference appear. A Paid expense with no payment date gets today&rsquo;s.</li>
         </ul>
         <p className="text-gray-600 mt-3">Click <strong>Add Expense</strong> (or <strong>Update Expense</strong> when editing).</p>
@@ -62,7 +62,9 @@ export default function ExpensesCommissionsPage() {
           When a supplier accepts a service on a booking&rsquo;s <strong>Suppliers</strong> tab, its expense is added for you, in the
           currency that supplier is paid in &mdash; its own when its itinerary line was priced in it (EGP for a guide,
           USD for a Nile cruise), otherwise the trip&rsquo;s. While Pending it follows the supplier&rsquo;s cost, currency
-          and date; once Approved, Paid or Rejected it is left alone.
+          and date; once Approved, Paid or Rejected it is left alone. <strong>Mark paid</strong> on the To pay tab of Supplier bills marks it Paid,
+          and <strong>Undo</strong> there turns it back. What a guide or representative paid from <strong>trip cash</strong> becomes a paid expense of
+          the trip once it is accepted.
         </p>
       </section>
 
@@ -75,7 +77,7 @@ export default function ExpensesCommissionsPage() {
           <li><strong>Viewers</strong> see neither.</li>
         </ul>
         <Tip>
-          Link every trip cost to its trip: an unlinked expense is in your totals, but in no trip&rsquo;s P&amp;L.
+          Link every trip cost to its trip: an expense with no trip counts in no trip&rsquo;s P&amp;L and in none of the Finance figures.
         </Tip>
       </section>
 

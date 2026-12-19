@@ -96,7 +96,7 @@ const activeIntegrations = [
   },
   {
     name: "Gmail",
-    description: "Connect your own Gmail to read and answer client email in the Autoura inbox, with your signatures and templates. Quotes are emailed from Autoura's own sending service, with the PDF attached, so they go out even without a connected mailbox.",
+    description: "Connect your own Gmail to read and answer client email in the Autoura inbox, with your signatures and templates. Quotes are emailed from Autoura's own sending service in your company's look, with a link to the quote page and/or the PDF, so they go out even without a connected mailbox.",
     icon: Mail,
     color: "from-red-500 to-red-600",
     bgColor: "bg-red-50",
@@ -106,13 +106,13 @@ const activeIntegrations = [
       "Read and reply to client email in the inbox",
       "Your own email signatures",
       "Custom email templates",
-      "Quotes emailed with their PDF",
+      "Quotes emailed in your own look, with the page link and/or the PDF",
       "Conversation history per client"
     ]
   },
   {
     name: "Your own AI agent",
-    description: "Give your own AI agent a seat in your company. It works through the Autoura API with a token carrying only the permissions you choose: it reads leads, quotes, bookings and messages, and can add leads and notes, draft replies, move bookings on and record payments. A person sends every message, and every call is logged.",
+    description: "Give your own AI agent a seat in your company. It works through the Autoura API with a token carrying only the permissions you choose: it reads leads, quotes, bookings and messages, and can add leads and notes, draft replies and quotes, move bookings on and record payments. It can also run inside Autoura on its seat's tasks: rate requests to suppliers, trip checks, enquiry follow-ups and past clients. A person approves every message before it is sent, and every call is logged.",
     icon: Bot,
     color: "from-[#647C47] to-[#4f6338]",
     bgColor: "bg-lime-50",
@@ -121,7 +121,7 @@ const activeIntegrations = [
     features: [
       "Two agents per company, free, outside your user seats",
       "Ready-made permission sets: Customer Experience, Tour Operations, Finance (read)",
-      "Drafts wait in Copilot, marked with the agent's name",
+      "Reply drafts wait in Copilot, and anything it wants to send waits in Approvals, marked with the agent's name",
       "Never sends a message, never deletes anything",
       "Retries are safe: nothing happens twice",
       "Every call logged in the agent's Activity"

@@ -78,7 +78,7 @@ export default function B2BQuotesPage() {
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Actions</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Quote PDF</strong> &mdash; Downloads the <strong>Partner rate sheet</strong>: your branding, partner information, trip details, the multi-pax table with the single supplement, validity, and your terms if set</li>
-          <li><strong>Send Email</strong> &mdash; Emails it to the partner with the PDF attached (needs the partner&apos;s email)</li>
+          <li><strong>Send Email</strong> &mdash; Emails it to the partner in your company&apos;s look, with the PDF attached (needs the partner&apos;s email). It opens as a preview first.</li>
           <li><strong>WhatsApp</strong> &mdash; Sends the partner a link to the PDF</li>
           <li><strong>Convert to Booking</strong> &mdash; Once the quote is <strong>Accepted</strong>; a quote converts once, then the button becomes <strong>View booking</strong></li>
           <li><strong>Edit</strong> &mdash; Tier, currency, tour leader, the cost components, status, validity, notes and terms. Saving these does not change the partner&apos;s price table: to change partner prices, price the trip again. The currency is shown, not changed &mdash; a quote in another currency is priced again.</li>

@@ -198,7 +198,7 @@ const featureGroups = [
   },
   {
     icon: BarChart3, title: 'Money',
-    bullets: ['Invoices, deposits and receipts', 'Payment reminders', 'Supplier bills, expenses and commissions', 'Profit for each trip and cash flow for the year'],
+    bullets: ['Invoices, deposits and receipts', 'Payment reminders', 'Supplier bills, expenses and commissions', 'Profit for each trip, and money in and out by month'],
   },
   {
     icon: Globe, title: 'Your website',

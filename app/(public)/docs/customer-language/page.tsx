@@ -79,7 +79,7 @@ export default function CustomerLanguageDocPage() {
         </ul>
         <DocScreenshot src="/docs/customer-language/quote-page.webp" alt="The quote page in Spanish, with Read in English at the top" />
         <p className="text-gray-600 mb-3">
-          If you change the quote or the trip after approving, the changed sentences are new and need approving again. Until
+          If you change the quote or the trip after approving, or approve or take down the trip page story, the changed sentences are new and need approving again. Approving a list that changed meanwhile tells you how many sentences are no longer on the quote and shows the current ones. Until
           then the customer sees English, never an old translation.
         </p>
       </section>

@@ -53,6 +53,7 @@ export default function DashboardPage() {
           <li>a change request or extra from the traveller portal still pending;</li>
           <li>a conversation where the client has waited more than 24 hours for a reply (urgent after 48).</li>
         </ul>
+        <p className="text-gray-600 mt-3">Money rows sit beside them: a <strong>supplier payment</strong> overdue or due within 3 days (see <Link href="/docs/invoices-payments" className="text-primary-600 hover:underline">To pay</Link>); <strong>trip cash</strong> not settled after the trip, or spent beyond what was given; and payments a guide or representative sent from their link, <strong>waiting for you to accept</strong> (see <Link href="/docs/bookings" className="text-primary-600 hover:underline">Bookings</Link>).</p>
         <p className="text-gray-600 mt-3">
           <strong>Dismiss</strong> hides an item for the whole team until something about it changes; <strong>Undo</strong> brings it back.
         </p>

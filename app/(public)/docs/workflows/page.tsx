@@ -26,7 +26,7 @@ export default function WorkflowsPage() {
         </p>
         <ol className="list-decimal list-inside space-y-3 text-gray-700">
           <li><strong>Receive inquiry</strong> &mdash; The client messages on WhatsApp. The conversation appears on the Inbox&apos;s <strong>WhatsApp</strong> tab.</li>
-          <li><strong>Parse</strong> &mdash; Open the conversation and click <strong>Parse</strong>. The <strong>Quote Builder</strong> opens with the chat loaded, reads the trip from it and prices every day from your rates.</li>
+          <li><strong>Parse</strong> &mdash; Open the conversation and click <strong>Parse</strong>, then <strong>Price now</strong>. The <strong>Quote Builder</strong> opens with the chat loaded, reads the trip from it and prices every day from your rates. To agree the days before any price, choose <strong>Plan first</strong> and send a <Link href="/docs/itinerary-creation" className="text-primary-600 hover:underline">trip plan</Link> instead.</li>
           <li><strong>Review and adjust</strong> &mdash; Check the days, services, hotels and margin in the grid.</li>
           <li><strong>Save</strong> &mdash; <strong>Save as Itinerary</strong> creates the itinerary and its B2C quote; for a partner, <strong>Save as B2B Quote</strong>.</li>
           <li><strong>Send to client</strong> &mdash; Send the quote by WhatsApp or email, as a web page, a PDF or both. On the page the client can accept, ask a question or decline.</li>
@@ -81,7 +81,7 @@ export default function WorkflowsPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Replying Faster with Copilot</h2>
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
           <li>Open <strong>Copilot</strong> in the sidebar (Communicate) to see AI-drafted replies to incoming messages</li>
-          <li>Review each draft, edit if needed, then send &mdash; nothing is sent without your approval, unless an admin has switched on WhatsApp AI auto-reply</li>
+          <li>Review each draft, edit if needed, then send &mdash; nothing is sent without your approval, unless an admin has switched on WhatsApp AI auto-reply or the automatic answer to group day tour requests</li>
           <li>In the Inbox, Copilot suggestions also appear right above the message box, for WhatsApp and email</li>
           <li>Improve future drafts by adding facts to <strong>Copilot knowledge</strong> (Settings &rsaquo; AI &amp; content, admins and managers); admins tune <strong>Copilot settings</strong></li>
         </ol>
@@ -97,7 +97,7 @@ export default function WorkflowsPage() {
           <li>Open <strong>Documents</strong> &rarr; <strong>Itinerary PDF</strong> to download it, or <strong>Send</strong> &rarr; <strong>Send quote</strong> to send it to the client</li>
         </ol>
         <Tip>
-          <strong>New Quote</strong> on the Dashboard opens the new-itinerary form. Most quotes start in the <strong>Quote Builder</strong> (Sell section): <strong>Parse</strong> a WhatsApp or email straight into it and it prices every day from your rates.
+          <strong>New Quote</strong> on the Dashboard opens the new-itinerary form. Most quotes start in the <strong>Quote Builder</strong> (Sell section): <strong>Parse</strong> a WhatsApp or email into it and it prices every day from your rates, or choose <strong>Plan first</strong> to agree the days with the customer before pricing.
         </Tip>
       </section>
 

@@ -51,9 +51,9 @@ export default function CommunicationPage() {
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Filter</strong> by channel (All Channels, WhatsApp Only, Email Only, Trip Chat Only) and by status (Active, Archived, All), or <strong>search</strong> conversations</li>
-          <li><strong>Star</strong> the ones to come back to; unread conversations carry a badge</li>
+          <li><strong>Star</strong> the ones to come back to; unread conversations carry a badge. Read, starred and deleted email follow Gmail both ways, and opening a conversation marks its email read in the shared mailbox for everyone</li>
           <li><strong>Sync Emails</strong> pulls in the latest mail from your connected Gmail</li>
-          <li><strong>Reply</strong> from the composer at the bottom: on WhatsApp, text with line breaks and <strong>Polish</strong> (below), with files sent from the WhatsApp tab; on email a rich-text editor with your signatures and attachments. Both offer Copilot&apos;s suggested reply.</li>
+          <li><strong>Reply</strong> from the composer at the bottom: on WhatsApp, text with line breaks and <strong>Polish</strong> (below), with files sent from the WhatsApp tab; on email a rich-text editor with your signatures and attachments, and <strong>Preview</strong> to see the email before it goes. Both offer Copilot&apos;s suggested reply.</li>
           <li><strong>View Client</strong> opens the linked client&apos;s profile</li>
         </ul>
         <Tip>
@@ -131,12 +131,12 @@ export default function CommunicationPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Parse a Request into the Quote Builder</h2>
         <p className="text-gray-600 mb-4">
-          A client&apos;s request can go straight to the <strong>Quote Builder</strong> (the pricing grid), which reads it, lays out the trip day by day and prices every day from your rates.
+          A client&apos;s request can go to the <strong>Quote Builder</strong> (the pricing grid), which reads it, lays out the trip day by day and prices every day from your rates. Or it can become a <Link href="/docs/itinerary-creation" className="text-primary-600 hover:underline">trip plan</Link> first: the days with no price, for the customer to agree before you price them.
         </p>
 
         <h3 className="text-lg font-medium text-gray-900 mb-3">How to Use It</h3>
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
-          <li>In a WhatsApp conversation, click <strong>Parse</strong>. On the Inbox&apos;s Email tab, click the purple sparkles icon on the email (<strong>Parse and price in the Pricing Grid</strong>).</li>
+          <li>In a WhatsApp conversation, click <strong>Parse</strong>. On the Inbox&apos;s Email tab, click the purple sparkles icon on the email. Then choose <strong>Price now</strong>; <strong>Plan first</strong> makes a trip plan instead.</li>
           <li>The Quote Builder opens and reads the request: the days and their cities, the number of travellers, start date, nationality, tour name and client name are filled in for you</li>
           <li>From an email, the client&apos;s address is filled in too, even when the email came from you: a website form sent from your own address, or a request a colleague forwarded to another of your mailboxes. Your company&apos;s own addresses are never used. If the email names no client, the box stays empty for you to fill in.</li>
           <li>Review each day, adjust services, tier and margin, then <strong>Save</strong></li>
@@ -170,15 +170,16 @@ export default function CommunicationPage() {
           <li><strong>Who answered</strong> &mdash; when the team shares one mailbox, an open conversation shows the name of the person who sent each reply, and <strong>Handled by</strong> names the first person to answer it. A reply written in Gmail itself, outside Autoura, has no name: only Autoura knows who is signed in.</li>
           <li><strong>Folders</strong> &mdash; Inbox, Sent and Drafts, plus your own folders (your Gmail labels). <strong>New Folder</strong> creates one; <strong>Move to folder</strong> files an email.</li>
           <li><strong>Filters</strong> &mdash; <strong>Business</strong> (the default: leaves out Gmail&apos;s Promotions, Social and Forums and automatic senders such as no-reply addresses &mdash; mail from your clients, partners and suppliers always shows), <strong>Everything</strong>, <strong>Unread</strong> and <strong>Starred</strong>; or <strong>Search emails</strong></li>
-          <li><strong>Actions</strong> &mdash; Archive, Delete (moves the email to Gmail&apos;s Trash), mark read or unread, and star</li>
-          <li><strong>Compose</strong>, <strong>Reply</strong> and <strong>Forward</strong> in a rich-text editor (formatting, links, images)</li>
+          <li><strong>Actions</strong> &mdash; Archive, Delete (moves the email to Gmail&apos;s Trash), mark read or unread, and star. These follow Gmail both ways: what you do in Gmail shows here at the next sync. Deleted email is hidden, not removed.</li>
+          <li><strong>Compose</strong>, <strong>Reply</strong> and <strong>Forward</strong> in a rich-text editor (formatting, links, images). The email you answer or forward is kept apart, under the box, and sent as it was: <strong>Edit</strong> moves it into the editor, <strong>Remove</strong> sends without it. A forwarded email shows its full text, and pictures inside an email are shown.</li>
+          <li><strong>Preview</strong> &mdash; shows the email exactly as it will arrive; <strong>Send</strong> sends it, <strong>Back</strong> returns to the editor</li>
           <li><strong>AI Copilot</strong> &mdash; when you reply, <strong>Suggest Reply</strong> writes a draft; <strong>Use</strong> puts it in the email for you to edit and send</li>
           <li><strong>Polish</strong> &mdash; rewrites what you typed as a finished email, in the language of the client&apos;s last email. Your signature and the quoted email stay as they are.</li>
           <li><strong>Translate</strong> &mdash; shows an email you received in the language you choose</li>
           <li><strong>Links</strong> &mdash; web addresses, email addresses and international phone numbers in an email can be clicked, here, in its translation and on the All tab</li>
           <li><strong>Templates</strong> &mdash; Insert a message template while composing; its placeholders are filled from the client, partner or itinerary</li>
           <li><strong>Signatures</strong> &mdash; Your default signature is added automatically; pick another from the Signatures menu</li>
-          <li><strong>Attachments</strong> &mdash; Download what a client sent</li>
+          <li><strong>Attachments</strong> &mdash; Download what a client sent; on the All tab, PDFs, pictures and text files also open in the browser</li>
           <li><strong>Link to Client</strong> &mdash; Attach the email to a client record</li>
         </ul>
         <DocScreenshot src="/docs/communication/email-inbox.webp" alt="Inbox, Email tab, showing the message list with sender, subject, and preview for each email" />

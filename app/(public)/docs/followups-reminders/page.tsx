@@ -18,7 +18,7 @@ export default function FollowupsRemindersPage() {
 
       <h1 className="text-3xl font-bold text-gray-900 mb-4">Follow-ups &amp; Reminders</h1>
       <p className="text-gray-600 mb-8">
-        Two separate tools keep you on schedule: <strong>Follow-ups</strong> are your own commitments to a client (a call, a quote, a feedback request), and <strong>Payment Reminders</strong> are the emails that chase unpaid invoices.
+        Two separate tools keep you on schedule: <strong>Follow-ups</strong> are your own commitments to a client (a call, a quote, a feedback request), and <strong>Payment Reminders</strong> are the emails that chase unpaid invoices. Customers who wait too long for an answer or go silent before booking can also be followed up by an <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI agent</Link>, through Approvals.
       </p>
 
       {/* Creating */}
