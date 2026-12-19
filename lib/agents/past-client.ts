@@ -21,6 +21,8 @@ import type { PastClient } from '@/lib/past-clients'
 
 export const MAX_SUBJECT = 120
 
+const longDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+
 export function cleanSubject(v: unknown): { ok: true; subject: string } | { ok: false; message: string } {
   const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : ''
   if (!s) return { ok: false, message: 'subject is the email\'s subject line.' }
@@ -42,7 +44,7 @@ export function pastClientTarget(c: PastClient | null, subject: string, message:
       preview: {
         what: `Email ${c.name} about a new trip`,
         client_name: c.name, recipient: c.email, channel: 'email',
-        why: c.reason === 'trip' ? `Their last trip ended on ${c.since}.` : `Their enquiry was closed on ${c.since}: not the right time.`,
+        why: c.reason === 'trip' ? `Their last trip ended on ${longDay(c.since)}.` : `Their enquiry was closed on ${longDay(c.since)}: not the right time.`,
         subject, message,
       },
       fingerprint: ['past', c.id, c.email, c.due_on, c.written_at ?? ''].join('|'),

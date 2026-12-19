@@ -52,6 +52,7 @@ describe('the proposal', () => {
     expect(pastClientTarget(pc({ due: false, due_on: '2027-03-01' }), 'S', 'M', null)).toMatchObject({ ok: false, code: 'not_due' })
     expect(pastClientTarget(pc({ email: null }), 'S', 'M', null)).toMatchObject({ ok: false, code: 'no_recipient' })
     const ok = pastClientTarget(pc(), 'A new trip?', 'Dear Anna', 'task-1')
+    expect(ok).toMatchObject({ ok: true, target: { preview: { why: 'Their last trip ended on 10 January 2026.' } } })
     expect(ok).toMatchObject({ ok: true, target: { targetTable: 'clients', payload: { client_id: ID, recipient: 'anna@example.com', subject: 'A new trip?', message: 'Dear Anna', task_id: 'task-1' } } })
   })
 
