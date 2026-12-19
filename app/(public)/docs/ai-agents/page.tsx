@@ -21,6 +21,11 @@ export default function AiAgentsPage() {
 
       <h1 className="text-3xl font-bold text-gray-900 mb-4">AI Agents &amp; Webhooks</h1>
       <p className="text-gray-600 mb-4">
+        This page is the reference: tokens, permissions, the API and webhooks. For what agents do day to day &mdash; seats, their
+        jobs and Approvals &mdash; start with{' '}
+        <Link href="/docs/ai-team" className="text-primary-600 hover:underline">AI Team</Link>.
+      </p>
+      <p className="text-gray-600 mb-4">
         Two ways to connect your own systems to Autoura:
       </p>
       <ul className="list-disc list-inside space-y-2 text-gray-700 mb-8">
@@ -181,28 +186,18 @@ export default function AiAgentsPage() {
         </p>
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">An Agent for Hotel, Transport and Guide Rates</h3>
         <p className="text-gray-600 mb-3">
-          Give an agent the seat that takes your <strong>Accommodation</strong> tasks, with <strong>Work its tasks</strong> and <strong>Propose supplier emails</strong>, and switch on <strong>Runs in Autoura</strong>. Then, for each trip:
+          An agent holding a trip&apos;s <strong>Accommodation</strong>, <strong>Transportation</strong> or <strong>Guides</strong> task
+          proposes the rate requests and reminders in Approvals, reads each answer and writes a short summary. It never accepts a
+          price, confirms a room or saves a rate. See{' '}
+          <Link href="/docs/supplier-rates" className="text-primary-600 hover:underline">Asking Suppliers for Rates</Link>.
         </p>
-        <ol className="list-decimal list-inside space-y-2 text-gray-700 mb-3">
-          <li>It proposes one rate request for each hotel stay and Nile cruise, and up to three alternatives of the same city and tier. The address, dates, guests and rooms come from your records; the agent can&apos;t set them. The client&apos;s name is never in the email.</li>
-          <li>You approve them one by one or together, and they go out signed by you.</li>
-          <li>When a hotel&apos;s reply is matched to its request, the agent starts again, reads it, and writes a short summary on the task: availability, price, how long they hold it, and the cancellation terms.</li>
-          <li>If the hotel asked something, the agent proposes an answer. If nobody replied in time, it proposes one reminder.</li>
-          <li>An agent holding a trip&apos;s <strong>Transportation</strong> or <strong>Guides</strong> task does the same for its transport companies and guides: one email per supplier listing all their lines or days. It asks by email only; a supplier with only a phone is left in its note for a person to ask on WhatsApp.</li>
-          <li>It never accepts a price, confirms a room, saves a rate or changes a quote. Those stay with you. To save the prices, use <strong>Read into rates</strong> on the task (see <Link href="/docs/tasks-departures" className="text-primary-600 hover:underline">Tasks &amp; Departures</Link>).</li>
-        </ol>
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">An Agent That Chases the Trip Checks</h3>
         <p className="text-gray-600 mb-3">
-          The <strong>Trip check</strong> on each booking finds what is still missing (see <Link href="/docs/bookings" className="text-primary-600 hover:underline">Bookings</Link>). In <strong>Settings &rsaquo; Seats</strong>, tick <strong>Chases the trip checks</strong> on one seat and give the seat to an agent with <strong>Read bookings</strong>, <strong>Work its tasks</strong>, <strong>Propose supplier emails</strong>, <strong>Read messages</strong> and <strong>Draft replies</strong>. Then:
+          Tick <strong>Chases the trip checks</strong> on one seat in Settings &rsaquo; Seats. Each confirmed trip with something to
+          chase gets one task: the agent proposes supplier messages in Approvals and drafts client messages in Copilot. A person can
+          hold this seat too. See{' '}
+          <Link href="/docs/trip-check" className="text-primary-600 hover:underline">Trip Check</Link>.
         </p>
-        <ol className="list-decimal list-inside space-y-2 text-gray-700 mb-3">
-          <li>Each morning, a confirmed trip with a supplier or traveller to write to gets one task. The task is kept up to date, and closes by itself when everything on it is solved.</li>
-          <li>For a hotel, cruise, guide or car that was not asked or has not confirmed, the agent proposes the request or a reminder in <strong>Approvals</strong>.</li>
-          <li>For missing travellers, details, flights or a balance, it drafts one message to the client in <strong>Copilot</strong>, in their language, with their trip page link when there is one.</li>
-          <li>It looks again every three days, and sooner when something new is found or you decide on a proposal.</li>
-          <li>A supplier who declined, a double booking, a passport that runs out and health or diet needs stay with your team. The agent sees how many travellers miss something, never passport numbers or health details.</li>
-        </ol>
-        <p className="text-gray-600 mb-3">A person can hold this seat too: they get the same tasks, and do the writing themselves.</p>
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">An Agent That Follows Up Enquiries</h3>
         <p className="text-gray-600 mb-3">
           Copilot drafts your first reply. This agent looks after the request from there until the booking. In <strong>Settings &rsaquo; Seats</strong>, tick <strong>Follows up enquiries</strong> on one seat, and give the seat to an agent with <strong>Read its tasks</strong>, <strong>Work its tasks</strong>, <strong>Read messages</strong> and <strong>Draft replies</strong>. Then:

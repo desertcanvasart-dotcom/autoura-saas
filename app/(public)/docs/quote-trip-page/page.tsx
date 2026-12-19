@@ -168,6 +168,31 @@ export default function QuoteTripPageDoc() {
       </section>
 
       <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Hotel Names Until the Deposit</h2>
+        <p className="text-gray-600 mb-3">
+          An admin can tick <strong>Show hotel and Nile cruise names only after the deposit is paid</strong>, under <strong>Hotel names</strong> in <strong>Settings &rsaquo; Company &amp; brand &rsaquo; Customer pages</strong>. It is off until you tick it.
+        </p>
+        <p className="text-gray-600 mb-3">
+          Until the deposit is paid, the customer sees the category instead of the name: &ldquo;4-star hotel in Cairo&rdquo;, &ldquo;your 5-star Nile cruise&rdquo;. The stars come from the level of each rate:
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-4">
+          <li><strong>Budget</strong> &mdash; 3-star</li>
+          <li><strong>Standard</strong> &mdash; 4-star</li>
+          <li><strong>Deluxe</strong> &mdash; 5-star</li>
+          <li><strong>Luxury</strong> &mdash; 5-star luxury</li>
+        </ul>
+        <p className="text-gray-600 mb-3">
+          The category is used on the quote page, the share page, the quote PDF, the itinerary PDF and in Copilot reply drafts. This covers the day text, the trip name and the written story, and hotel pins are left off the map. Your team&apos;s own screens always show the names. Invoices and your documents to suppliers are not changed.
+        </p>
+        <p className="text-gray-600 mb-3">
+          To show the names on one trip, tick <strong>Show hotel names on this trip</strong> when you send it. If the day text names a hotel or ship that is not in your rates, you are warned: it cannot be swapped for a category, so check the text.
+        </p>
+        <p className="text-gray-600">
+          Once the deposit is paid, the customer sees the names everywhere, with no step from you.
+        </p>
+      </section>
+
+      <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Who Can Do What</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-4">
           <li>Everyone on the team can send quotes, write and approve the story, and answer the chat. Viewers cannot open quotes</li>

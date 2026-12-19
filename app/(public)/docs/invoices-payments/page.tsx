@@ -232,21 +232,10 @@ export default function InvoicesPaymentsPage() {
       {/* To pay */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">To pay</h2>
-        <p className="text-gray-600 mb-3">
-          The first tab of Supplier bills: what you owe each supplier on your bookings, and by when. Every supplier line of a booking (hotel, cruise, guide, car, restaurant, flight) is owed on the supplier&rsquo;s payment term, at its confirmed cost, or its quoted cost marked <em>estimate</em>, in the line&rsquo;s own currency. The totals at the top show what is overdue, due in the next 7 days, in the next 30 days and later, each currency on its own.
-        </p>
-        <ul className="list-disc pl-5 space-y-1.5 text-gray-600 mb-3">
-          <li><strong>Payment terms</strong>: open <em>Payment terms by type of service</em> at the bottom. The starting terms: hotels 14 days before arrival; Nile cruises 25% when confirmed and the rest 30 days before sailing; guides by the 5th of the next month; transport 7 days after the service; restaurants, activities and tickets on the day; flights when confirmed. Admins change them. <em>Change for this supplier</em> gives one supplier a term of its own.</li>
-          <li><strong>A different date</strong>: <em>change</em> under a line sets its due date by hand; <em>Back to the term</em> undoes it.</li>
-          <li><strong>Mark paid</strong>: tick the lines of one supplier (one currency) and record the amount, the day, how it was paid, a reference and, if you like, a photo or PDF of the transfer. One payment over several lines goes to the earliest due first. Paying less leaves the rest due, unless you tick <em>Nothing more to pay</em> (a discount).</li>
-          <li>When a line is paid in full, its expense becomes paid, for the amount actually paid. A payment recorded by mistake can be undone from <em>Payments in the last 90 days</em>.</li>
-          <li><strong>Old trips paid before</strong>: <em>Mark them as already paid</em>, under the list, takes every line still owed for a service before a day you choose off the list at once (and off what Finance counts as owed). No payment is recorded and trip costs do not change; Undo brings them back.</li>
-          <li><strong>Monthly statement</strong>: <em>Statement</em> (next to the search, or inside a supplier) shows everything a guide, driver or any supplier did for you in a month: each service, what it costs, what is paid and what is left, and the payments made that month. Move between months with the arrows, then <em>Copy for WhatsApp</em> or <em>Print</em>.</li>
-          <li><strong>Reminders</strong>: <em>Needs attention</em> on the dashboard lists each booking with a supplier payment overdue or due in the next 3 days. Every Monday morning the bell says what is due that week and what is overdue; on other days it rings only when a payment has just become overdue. Managers and admins hear about all of them, the person looking after a booking about its own.</li>
-          <li>Your own cars and staff are left out, and so are lines declined or cancelled before anything was paid. What a guide pays from trip cash is not here either.</li>
-        </ul>
         <p className="text-gray-600">
-          The booking&rsquo;s <strong>Suppliers</strong> tab shows the same under each line: what to pay and by when, or that it is paid. Autoura records payments; it does not send money.
+          The first tab of Supplier bills: what you owe each supplier on your bookings, and by when, with reminders and a monthly
+          statement to send them. Payment terms, recording payments and old trips are explained in{' '}
+          <Link href="/docs/supplier-payments" className="text-primary-600 hover:underline">Supplier Payments</Link>.
         </p>
       </section>
 

@@ -21,6 +21,13 @@
 // page directories on disk, in both directions.
 
 import {
+  Banknote,
+  HandCoins,
+  ListChecks,
+  Mail,
+  MailQuestion,
+  Route,
+  UsersRound,
   Activity,
   BarChart3,
   Bell,
@@ -100,12 +107,14 @@ export const CATEGORIES: DocCategory[] = [
       { href: '/docs/concierge-leads', icon: ConciergeBell, title: 'Leads', description: 'One list of everyone who enquired — AI Concierge briefs and new email, WhatsApp and website enquiries, your own site’s form included — by source and by stage (Lead or Customer); triage briefs and turn them into itineraries.' },
       { href: '/docs/copilot', icon: Sparkles, title: 'AI Copilot', description: 'Review and send AI-drafted replies from the sidebar, your knowledge base and writing rules, the automatic answer to group day tour requests, and Copilot in Reports.' },
       { href: '/docs/message-templates', icon: MailPlus, title: 'Message Templates', description: 'Create and send pre-designed messages via WhatsApp, email, and SMS with placeholder auto-fill.' },
+      { href: '/docs/emails', icon: Mail, title: 'Emails You Send', description: 'Every email Autoura sends to customers, partners and suppliers: which mailbox sends it, the preview before it goes, the few that send by themselves, and the email in your company’s look.' },
     ],
   },
   {
     label: 'Sell',
     items: [
       { href: '/docs/sales-board', icon: Kanban, title: 'Sales Board', description: 'Every trip request on one board, from the first message to the finished trip: who is waiting, which quotes are out, and why requests are lost.' },
+      { href: '/docs/trip-plans', icon: Route, title: 'Trip Plans', description: 'Agree the days before the price: a plan with no price, up to three options, sent as a web page or PDF; the customer answers, and you price the one they choose.' },
       { href: '/docs/itinerary-creation', icon: Wand2, title: 'Itinerary Creation', description: 'Plan the days first with no price, or build and price trips in the Quote Builder: paste a request, upload a file, or load an itinerary.' },
       { href: '/docs/itineraries', icon: Map, title: 'Itineraries', description: 'Build and edit priced trips day by day, with drag-and-drop reordering, shareable client links, and PDF export.' },
       { href: '/docs/b2c-pricing', icon: Calculator, title: 'B2C Pricing', description: 'How the Quote Builder prices a trip from your rates and markup, the B2C quotes it makes, and the trip’s costs as an Excel sheet or in Google Drive.' },
@@ -122,9 +131,11 @@ export const CATEGORIES: DocCategory[] = [
     label: 'Operate',
     items: [
       { href: '/docs/tasks-departures', icon: CheckSquare, title: 'Tasks, Departures & Capacity', description: 'Tasks and its Follow-ups tab, who sees which tasks, operations tasks from a trip, asking hotels, transport and guides for rates, and Departures with its List and Capacity views.' },
+      { href: '/docs/trip-check', icon: ListChecks, title: 'Trip Check', description: 'One list per trip of what still has to be done (payments, travellers, flights, suppliers), the morning bell, and an agent or a person to chase it.' },
       { href: '/docs/followups-reminders', icon: Bell, title: 'Follow-ups & Reminders', description: 'Follow-ups scheduled on a client and assigned to a teammate, the Follow-ups tab of Tasks, the weekly payment reminder emails for unpaid invoices, and where the AI agent’s enquiry follow-ups fit.' },
       { href: '/docs/resources-documents', icon: FolderOpen, title: 'Resources & Documents', description: 'Assign guides, drivers, vehicles and hotels to a trip, and generate and send vouchers and service orders.' },
       { href: '/docs/on-the-ground', icon: Radio, title: 'On the Ground', description: 'Live trip operations: staff links for guides and drivers, every trip running today on the dashboard and the ops view, and the traveller\u2019s live updates, chat and Report a problem.' },
+      { href: '/docs/trip-cash', icon: Banknote, title: 'Trip Cash', description: 'The cash a guide, representative or driver carries: what they were given, what they spent with receipts, their own link, receipt photos on WhatsApp, and settling after the trip.' },
       { href: '/docs/supplier-answers', icon: MailCheck, title: 'Supplier Answers', description: 'Ask a driver, guide or hotel to confirm with a link. They accept, decline or name the car on their phone, and you see what is covered.' },
     ],
   },
@@ -140,6 +151,7 @@ export const CATEGORIES: DocCategory[] = [
     label: 'Suppliers & Rates',
     items: [
       { href: '/docs/suppliers', icon: Building2, title: 'Suppliers', description: 'Your supplier directory and the shared Autoura network: several roles per supplier, a SUP-#### code each, their hotels, ships and trains, contracts, and import / export that updates by code.' },
+      { href: '/docs/supplier-rates', icon: MailQuestion, title: 'Asking Suppliers for Rates', description: 'Ask hotels, Nile cruises, transport companies and guides for rates and availability from a trip, with replies matched, reminders, and an AI agent that can do it for you.' },
       { href: '/docs/tours-rates', icon: Globe, title: 'Tours & Rates', description: 'The fifteen rate sheets — land packages included — and the Rates overview: what each rate holds, transport by the hotel’s area and the sights a card covers, which card a quote uses, its currency, EU and non-EU prices, and CSV import.' },
       { href: '/docs/bulk-csv', icon: Upload, title: 'Bulk Import (CSV)', description: 'Sample, export, import — and how the supplier, property and rate sheets each match rows, treat blank cells and refuse what they cannot read.' },
     ],
@@ -156,6 +168,7 @@ export const CATEGORIES: DocCategory[] = [
     label: 'Finance',
     items: [
       { href: '/docs/invoices-payments', icon: FileText, title: 'Invoices & Payments', description: 'Invoices (All, Unpaid), Payments (Payments, Receipts) and Supplier bills (To pay, Bills, Payables) — statuses, what clients owe, what you owe each supplier and by when, and bills read by AI, matched to expenses, approved and paid.' },
+      { href: '/docs/supplier-payments', icon: HandCoins, title: 'Supplier Payments', description: 'What you owe each supplier and by when: due dates from their terms, Mark paid with proof, reminders, and a monthly statement to send them.' },
       { href: '/docs/expenses-commissions', icon: Wallet, title: 'Expenses & Commissions', description: 'Trip expenses, approvals and CSV export; commissions generated from a trip or added by hand. Trip money only, no office costs.' },
       { href: '/docs/profit-loss', icon: TrendingUp, title: 'Profit & Loss', description: 'What each trip earned (invoices net of tax, or the quote), cost and paid in commission — trip by trip and in your agency’s currency.' },
     ],
@@ -169,6 +182,7 @@ export const CATEGORIES: DocCategory[] = [
       { href: '/docs/sales-coupons', icon: Tag, title: 'Sales and Coupons', description: 'Take money off chosen tours for a while, or give customers a code: never below your cost, never on peak dates, and never on partner prices.' },
       { href: '/docs/content-library', icon: Library, title: 'Content Library', description: 'Settings › AI & content: reusable destination content, AI prompts, and house writing rules for generated itineraries.' },
       { href: '/docs/activity-summary', icon: Activity, title: 'Team Activity', description: 'Optional, transparent activity summaries: last seen, focused time, and work counts per member.' },
+      { href: '/docs/ai-team', icon: UsersRound, title: 'AI Team: Seats, Jobs & Approvals', navLabel: 'AI Team', description: 'Seats held by people or AI agents, the jobs an agent can do (supplier rates, trip checks, enquiry follow-ups, past clients), and Approvals, where a person says yes before anything is sent.' },
       { href: '/docs/ai-agents', icon: Bot, title: 'AI Agents & Webhooks', navLabel: 'AI Agents', description: 'Give your own AI agent a seat: a token with the permissions you choose to read leads, quotes, bookings and messages, add leads and notes, draft replies and quotes, move bookings on and record payments, every call logged. Agents in Autoura ask suppliers for rates, chase trip checks, follow up enquiries and write to past clients, through Approvals. And webhooks that tell your systems when a lead, quote, booking or payment changes.' },
       { href: '/integrations', icon: Link2, title: 'Integrations', description: 'WhatsApp (on Autoura’s account) and your own Gmail for the inbox, your own AI agents through the API or working inside Autoura, and webhooks, all live today. Google Drive for cost sheets on request. Accounting sync (QuickBooks, Xero) is planned for the first quarter of 2027.' },
     ],

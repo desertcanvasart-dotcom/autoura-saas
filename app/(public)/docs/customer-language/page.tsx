@@ -82,6 +82,9 @@ export default function CustomerLanguageDocPage() {
           If you change the quote or the trip after approving, or approve or take down the trip page story, the changed sentences are new and need approving again. Approving a list that changed meanwhile tells you how many sentences are no longer on the quote and shows the current ones. Until
           then the customer sees English, never an old translation.
         </p>
+        <p className="text-gray-600 mb-3">
+          If you show <Link href="/docs/quote-trip-page" className="text-primary-600 hover:underline">hotel categories until the deposit</Link>, you approve the sentences with the categories. Once the deposit is paid, the sentences that now name the hotels are new and need approving again.
+        </p>
       </section>
 
       <section className="mb-10">
