@@ -3,6 +3,7 @@ import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { FLOAT_COLS, SPEND_COLS, bookingOf, suggestionFor, tripContext } from '@/lib/trip-cash-server'
 import { CASH_CURRENCIES, isHolderRole } from '@/lib/trip-cash'
+import { knownPhone } from '@/lib/trip-cash-link'
 
 // ============================================
 // /api/bookings/[id]/trip-cash
@@ -70,7 +71,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     const booking = await bookingOf(db, auth.tenant_id, id)
     if (!booking) return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
-    const phone = typeof body?.holder_phone === 'string' ? body.holder_phone.trim().slice(0, 40) || null : null
+    let phone = typeof body?.holder_phone === 'string' ? body.holder_phone.trim().slice(0, 40) || null : null
+    if (!phone) {
+      // None typed: their other cash on this booking, else their record on the trip.
+      const [others, ctx] = await Promise.all([
+        db.from('trip_cash_floats').select('holder_role, holder_name, holder_phone').eq('tenant_id', auth.tenant_id).eq('booking_id', id),
+        tripContext(db, auth.tenant_id, booking),
+      ])
+      phone = knownPhone(role, name, (others.data ?? []) as never, ctx.people)?.slice(0, 40) ?? null
+    }
     const { data, error } = await db.from('trip_cash_floats').insert({
       tenant_id: auth.tenant_id, booking_id: id, holder_role: role, holder_name: name, holder_phone: phone,
       currency, planned: Math.round(planned * 100) / 100,

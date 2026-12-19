@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { whatsappRecipient } from '@/lib/communication-utils'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { appRedirectBase } from '@/lib/oauth-config'
@@ -57,7 +58,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (!token) throw new Error('the link was not kept')
     }
     const base = appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url)
-    return NextResponse.json({ success: true, data: { url: cashLinkUrl(base, token), phone: theirs.find(f => f.holder_phone)?.holder_phone ?? null } })
+    // As wa.me wants it: a local number (010…) takes the company's country code.
+    const { data: tenant } = await db.from('tenants').select('operating_country').eq('id', auth.tenant_id).maybeSingle()
+    const { phone } = whatsappRecipient(theirs.find(f => f.holder_phone)?.holder_phone ?? null, (tenant?.operating_country as string | null) ?? null)
+    return NextResponse.json({ success: true, data: { url: cashLinkUrl(base, token), phone } })
   } catch (e) {
     console.error('trip cash link POST:', e)
     return NextResponse.json({ success: false, error: 'The link could not be made.' }, { status: 500 })

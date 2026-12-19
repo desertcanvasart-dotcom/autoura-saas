@@ -266,6 +266,7 @@ function PersonCard({ group, data, today, busy, run, notify, bookingId, reload }
         <div className="min-w-0">
           <p className="text-sm font-semibold text-gray-900 truncate">{group.name}</p>
           <p className="text-xs text-gray-500">{ROLE_LABELS[group.role]}</p>
+          <HolderPhone group={group} canEdit={data.canEdit} busy={busy} run={run} />
         </div>
         <div className="flex flex-wrap gap-2">
           {data.canEdit && <HolderLink group={group} data={data} bookingId={bookingId} notify={notify} reload={reload} />}
@@ -428,6 +429,50 @@ function Decide({ s, data, busy, run }: { s: Spend; data: CashData; busy: string
         className="rounded-lg bg-green-700 px-2.5 py-1 text-xs font-medium text-white">Accept</button>
       <button type="button" disabled={busy === `no-${s.id}`} onClick={() => void run(`no-${s.id}`, url, json('PATCH', { decide: 'reject' }), 'Rejected')}
         className="rounded-lg border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700">Reject</button>
+    </div>
+  )
+}
+
+/**
+ * Their WhatsApp number, saved on all their cash. A receipt photo sent from
+ * it is read into a payment (stage C), and their link opens in WhatsApp.
+ */
+function HolderPhone({ group, canEdit, busy, run }: { group: PersonGroup; canEdit: boolean; busy: string | null; run: Run }) {
+  const saved = group.floats.find(f => f.holder_phone)?.holder_phone ?? ''
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(saved)
+  const key = `phone|${group.key}`
+  const save = async () => {
+    let ok = true
+    // Settled cash is closed; only open cash is matched to their photos.
+    const open = group.floats.filter(f => !f.settled_at)
+    for (const f of open) {
+      ok = (await run(key, `/api/trip-cash/${f.id}`, json('PATCH', { holder_phone: value.trim() }), f === open[open.length - 1] ? 'Number saved' : undefined)) && ok
+      if (!ok) break
+    }
+    if (ok) setEditing(false)
+  }
+  if (!editing) {
+    if (!saved && (!canEdit || group.floats.every(f => f.settled_at))) return null
+    return (
+      <p className="text-xs text-gray-500 mt-0.5">
+        {saved ? <>WhatsApp {saved}</> : <span className="text-amber-700">No WhatsApp number: their receipt photos can&rsquo;t be read</span>}
+        {canEdit && group.floats.some(f => !f.settled_at) && (
+          <button type="button" onClick={() => { setValue(saved); setEditing(true) }} className="ml-2 text-green-700 hover:underline">
+            {saved ? 'change' : 'Add number'}
+          </button>
+        )}
+      </p>
+    )
+  }
+  return (
+    <div className="mt-1 flex items-center gap-2">
+      <input
+        value={value} onChange={e => setValue(e.target.value)} inputMode="tel" placeholder="+20 100 123 4567" aria-label="Their WhatsApp number"
+        className="w-44 rounded-lg border border-gray-300 px-2 py-1 text-xs"
+      />
+      <button type="button" disabled={busy === key} onClick={() => void save()} className="rounded-lg bg-green-700 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-50">Save</button>
+      <button type="button" onClick={() => setEditing(false)} className="text-xs text-gray-600">Cancel</button>
     </div>
   )
 }

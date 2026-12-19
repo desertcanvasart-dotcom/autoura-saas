@@ -75,3 +75,21 @@ export async function holderView(db: SupabaseClient, c: HolderCash) {
   }
 }
 export type HolderView = Awaited<ReturnType<typeof holderView>>
+
+/**
+ * The number to save on new cash when none was typed: the same person's
+ * other cash on the booking first, else their record on the trip (a guide's
+ * phone on the supplier line). WhatsApp receipt photos (stage C) and the
+ * link's WhatsApp button need it.
+ */
+export function knownPhone(
+  role: string, name: string,
+  floats: ReadonlyArray<{ holder_role: string; holder_name: string; holder_phone: string | null }>,
+  people: ReadonlyArray<{ role: string; name: string; phone: string | null }>,
+): string | null {
+  const key = holderKey(role, name)
+  const own = floats.find(f => holderKey(f.holder_role, f.holder_name) === key && f.holder_phone?.trim())
+  if (own) return own.holder_phone!.trim()
+  const rec = people.find(p => holderKey(p.role, p.name) === key && p.phone?.trim())
+  return rec ? rec.phone!.trim() : null
+}
