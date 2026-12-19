@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import { PayDeposit } from './PayDeposit'
+import { restAfterDeposit, showPayBox } from '@/lib/quotes/deposit-pay'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { cookies } from 'next/headers'
@@ -217,6 +219,33 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
 
   const L = await quotePageLanguage(adminDb(), data, { booked: !!booked, noPrice, english: lang === 'en' })
   const { w, tw, tx, money, locale, text } = L
+  // The deposit after Accept (migration 548): when the rest is paid, and the box.
+  const { balance } = data.pay
+  const restLine = (rest: number | null, currency: string) => {
+    const amount = rest != null && rest > 0 ? ` (${money(rest, currency)})` : ''
+    return balance.due === 'on_arrival' ? fill(w.restArrival, { rest: amount })
+      : balance.due === 'before_trip' && balance.daysBefore ? fill(w.restBefore, { rest: amount, days: balance.daysBefore })
+      : null
+  }
+  const quoteRest = restLine(restAfterDeposit(quote.totalPrice, deposit?.amount ?? null), quote.currency)
+  const depositAmount = deposit?.amount != null ? ` (${money(deposit.amount, quote.currency)})` : ''
+  const payWords = {
+    title: w.payTitle, button: w.payButton, coming: w.payComing, paidNote: w.payPaidNote,
+    text: deposit?.percent != null ? fill(w.payText, { percent: deposit.percent, amount: depositAmount }) : w.payTextPlain,
+  }
+  // Booked: the box stays until the deposit is paid, and only with a link to pay.
+  const bookedPay = booked && phase !== 'after' && data.pay.link && showPayBox({ accepted: true, booking: booked.booking })
+    ? (() => {
+        const dep = Number(booked.booking.deposit_amount)
+        const cur = booked.booking.currency || quote.currency
+        const amount = Number.isFinite(dep) && dep > 0 ? ` (${money(dep, cur)})` : ''
+        return {
+          ...payWords,
+          text: deposit?.percent != null ? fill(w.payText, { percent: deposit.percent, amount }) : w.payTextPlain,
+          rest: restLine(restAfterDeposit(Number(booked.booking.total_amount), Number.isFinite(dep) ? dep : null), cur),
+        }
+      })()
+    : null
   const showPrice = state === 'open' || state === 'accepted' || state === 'closed'
   const canAccept = state === 'open' && !noPrice
   const wa = waDigits(look.whatsapp ?? look.phone)
@@ -472,6 +501,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
           <div className={t.priceInner}>
             <p className={s.eyebrow}>{tw.yourTrip}</p>
             <h2 className={t.priceTitle}>{tw.bookingTitle}</h2>
+            {bookedPay && <PayDeposit link={data.pay.link} {...bookedPay} />}
             {!booked.portalToken ? (
               <p className={s.notice} style={{ marginTop: 34 }}>
                 {tw.noLongerShown}
@@ -549,7 +579,10 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
               {deposit && (state === 'open' || state === 'accepted') && (
                 <div className={t.priceValid}>
                   {deposit.percent != null
-                    ? fill(w.depositPercent, { percent: deposit.percent, amount: deposit.amount != null ? ` (${money(deposit.amount, quote.currency)})` : '' })
+                    ? quoteRest
+                      // When the rest is paid is set (548): the deposit, then the rest with its amount.
+                      ? `${fill(w.depositShort, { percent: deposit.percent, amount: depositAmount })} ${quoteRest}`
+                      : fill(w.depositPercent, { percent: deposit.percent, amount: depositAmount })
                     : w.depositAgreed}
                 </div>
               )}
@@ -564,6 +597,10 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
               <p className={s.notice}>
                 {fill(link.accepted_name ? w.acceptedName : w.accepted, { name: link.accepted_name ?? '', date: day(link.accepted_at, undefined, locale) ?? '' })}
               </p>
+            )}
+            {/* Accepted: the deposit to pay, at once (owner's rule, 2026-12-19). */}
+            {state === 'accepted' && (
+              <PayDeposit link={data.pay.link} {...payWords} rest={quoteRest} />
             )}
             {state === 'closed' && <p className={s.notice}>{w.closed}</p>}
             <QuoteActions

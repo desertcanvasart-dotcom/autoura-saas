@@ -1,5 +1,6 @@
 'use client'
 
+import type { SendPurpose } from '@/lib/quotes/send-quote'
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { previewBeforeSend } from '@/lib/email/show-preview'
 import { use, useState, useEffect, useCallback } from 'react'
@@ -220,29 +221,29 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
   const notInQuote = openItems(savedChecklist(quote?.itineraries?.request_checklist))
 
   // The standard wording, in the customer's language, for the Send dialog to edit.
-  const loadWording = useCallback(async (parts: SendParts, withVersions: string[]): Promise<WordingPreview> => {
+  const loadWording = useCallback(async (parts: SendParts, withVersions: string[], purpose: SendPurpose): Promise<WordingPreview> => {
     const res = await fetch(`/api/quotes/b2c/${params.id}/message-preview`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ channel: sendChannel, parts, ...(withVersions.length ? { with_versions: withVersions } : {}) }),
+      body: JSON.stringify({ channel: sendChannel, parts, purpose, ...(withVersions.length ? { with_versions: withVersions } : {}) }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok || !data.success) throw new Error(data.error || 'The message could not be prepared')
     return data as WordingPreview
   }, [params.id, sendChannel])
 
-  const doSend = async (method: SendChannel, parts: SendParts, withVersions: string[], wording: SendWording = {}) => {
+  const doSend = async (method: SendChannel, parts: SendParts, withVersions: string[], wording: SendWording = {}, purpose: SendPurpose = 'quote') => {
     if (!quote) return
     try {
       setSending(true)
       // Unpriced services: ask, then send anyway only if confirmed.
       const url = method === 'email' ? `/api/quotes/b2c/${quote.id}/send` : `/api/quotes/b2c/${quote.id}/send-whatsapp`
-      const sent = await postQuoteSend(url, (message) => dialog.confirm({ message }), { parts, ...(withVersions.length ? { with_versions: withVersions } : {}), ...wording })
+      const sent = await postQuoteSend(url, (message) => dialog.confirm({ message }), { parts, purpose, ...(withVersions.length ? { with_versions: withVersions } : {}), ...wording })
       if (sent.cancelled) return
       const { response, data } = sent
       if (!response.ok) throw new Error(data.error || 'Failed to send quote')
 
       setSendChannel(null)
-      const what = `${SEND_PARTS_LABEL[parts]}${withVersions.length ? `, with ${withVersions.length + 1} prices` : ''}`
+      const what = purpose === 'confirm' ? 'accept to confirm, same page link' : `${SEND_PARTS_LABEL[parts]}${withVersions.length ? `, with ${withVersions.length + 1} prices` : ''}`
       showToast('success', method === 'email'
         ? `Quote sent by email to ${data.email} (${what}).`
         : `Quote sent by WhatsApp to ${data.phone} (${what}).${data.warning ? '\n\nNote: ' + data.warning : ''}`)
@@ -256,9 +257,9 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
   }
 
   /** The whole email as it would go. Services with no price are asked about when it is sent. */
-  const previewEmail = async (parts: SendParts, withVersions: string[], wording: SendWording) => {
+  const previewEmail = async (parts: SendParts, withVersions: string[], wording: SendWording, purpose: SendPurpose) => {
     try {
-      return await previewBeforeSend(`/api/quotes/b2c/${params.id}/send`, { parts, ...(withVersions.length ? { with_versions: withVersions } : {}), ...wording, allow_incomplete: true })
+      return await previewBeforeSend(`/api/quotes/b2c/${params.id}/send`, { parts, purpose, ...(withVersions.length ? { with_versions: withVersions } : {}), ...wording, allow_incomplete: true })
     } catch (e) {
       showToast('error', (e as Error).message)
       return false
@@ -339,7 +340,8 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           onPreviewEmail={previewEmail}
           busy={sending}
           otherPrices={otherPrices}
-          onSend={(parts, both, wording) => doSend(sendChannel, parts, both, wording)}
+          onSend={(parts, both, wording, purpose) => doSend(sendChannel, parts, both, wording, purpose)}
+          canConfirm={!!quote.sent_at}
           loadWording={loadWording}
           onClose={() => setSendChannel(null)}
         />

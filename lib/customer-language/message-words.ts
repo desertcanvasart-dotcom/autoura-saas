@@ -65,6 +65,13 @@ export const MESSAGE_WORDS_EN = {
   waReply: 'Reply to this message.',
   waLookForward: 'We look forward to creating unforgettable memories with you!',
   regards: 'Best regards,',
+  // "They said yes: accept to confirm" (migration 548). TO CHECK in every language but English (drafted 2026-12-19).
+  confirmSubject: 'Your trip: accept to confirm ({number})',
+  confirmThanks: 'Thank you for choosing to travel with us. To confirm, please accept the offer on your trip page.',
+  confirmPay: 'As soon as you accept, the link to pay the {percent}% deposit{amount} appears there.',
+  confirmPayPlain: 'As soon as you accept, the link to pay the deposit appears there.',
+  confirmRestArrival: 'The rest{rest} is paid on arrival.',
+  confirmRestBefore: 'The rest{rest} is paid {days} days before your trip.',
   team: '{company} Team',
 }
 
@@ -123,6 +130,12 @@ const ES: MessageWords = {
   waReply: 'Responda a este mensaje.',
   waLookForward: '¡Será un placer crear con usted recuerdos inolvidables!',
   regards: 'Un cordial saludo,',
+  confirmSubject: 'Su viaje: acepte para confirmar ({number})',
+  confirmThanks: 'Gracias por elegir viajar con nosotros. Para confirmar, acepte la oferta en la página de su viaje.',
+  confirmPay: 'En cuanto acepte, allí aparecerá el enlace para pagar el depósito del {percent}%{amount}.',
+  confirmPayPlain: 'En cuanto acepte, allí aparecerá el enlace para pagar el depósito.',
+  confirmRestArrival: 'El resto{rest} se paga a la llegada.',
+  confirmRestBefore: 'El resto{rest} se paga {days} días antes del viaje.',
   team: 'El equipo de {company}',
 }
 
@@ -179,6 +192,12 @@ const FR: MessageWords = {
   waReply: 'Répondez à ce message.',
   waLookForward: 'Nous serons ravis de vous offrir des souvenirs inoubliables !',
   regards: 'Bien cordialement,',
+  confirmSubject: 'Votre voyage : acceptez pour confirmer ({number})',
+  confirmThanks: 'Merci d’avoir choisi de voyager avec nous. Pour confirmer, veuillez accepter l’offre sur la page de votre voyage.',
+  confirmPay: 'Dès que vous acceptez, le lien pour régler l’acompte de {percent} %{amount} y apparaît.',
+  confirmPayPlain: 'Dès que vous acceptez, le lien pour régler l’acompte y apparaît.',
+  confirmRestArrival: 'Le solde{rest} se règle à l’arrivée.',
+  confirmRestBefore: 'Le solde{rest} se règle {days} jours avant votre voyage.',
   team: 'L’équipe {company}',
 }
 
@@ -235,6 +254,12 @@ const DE: MessageWords = {
   waReply: 'Antworten Sie auf diese Nachricht.',
   waLookForward: 'Wir freuen uns darauf, unvergessliche Erinnerungen mit Ihnen zu schaffen!',
   regards: 'Mit freundlichen Grüßen',
+  confirmSubject: 'Ihre Reise: zur Bestätigung annehmen ({number})',
+  confirmThanks: 'Vielen Dank, dass Sie mit uns reisen möchten. Zur Bestätigung nehmen Sie bitte das Angebot auf Ihrer Reiseseite an.',
+  confirmPay: 'Sobald Sie annehmen, erscheint dort der Link zur Anzahlung von {percent} %{amount}.',
+  confirmPayPlain: 'Sobald Sie annehmen, erscheint dort der Link zur Anzahlung.',
+  confirmRestArrival: 'Der Restbetrag{rest} wird bei Ankunft bezahlt.',
+  confirmRestBefore: 'Der Restbetrag{rest} wird {days} Tage vor Ihrer Reise bezahlt.',
   team: 'Ihr {company}-Team',
 }
 
@@ -291,6 +316,12 @@ const IT: MessageWords = {
   waReply: 'Risponda a questo messaggio.',
   waLookForward: 'Saremo felici di regalarle ricordi indimenticabili!',
   regards: 'Cordiali saluti,',
+  confirmSubject: 'Il suo viaggio: accetti per confermare ({number})',
+  confirmThanks: 'Grazie per aver scelto di viaggiare con noi. Per confermare, accetti l’offerta sulla pagina del suo viaggio.',
+  confirmPay: 'Appena accetta, lì appare il link per pagare l’acconto del {percent}%{amount}.',
+  confirmPayPlain: 'Appena accetta, lì appare il link per pagare l’acconto.',
+  confirmRestArrival: 'Il saldo{rest} si paga all’arrivo.',
+  confirmRestBefore: 'Il saldo{rest} si paga {days} giorni prima del viaggio.',
   team: 'Il team di {company}',
 }
 
@@ -347,6 +378,12 @@ const JA: MessageWords = {
   waReply: 'このメッセージにご返信ください。',
   waLookForward: '忘れられない旅の思い出づくりをお手伝いできることを楽しみにしております。',
   regards: '敬具',
+  confirmSubject: 'ご旅行：ご承諾で確定となります（{number}）',
+  confirmThanks: '弊社とのご旅行をお選びいただき、ありがとうございます。ご予約確定のため、旅行ページでお見積もりをご承諾ください。',
+  confirmPay: 'ご承諾いただくと、{percent}%のデポジット{amount}のお支払いリンクがすぐに表示されます。',
+  confirmPayPlain: 'ご承諾いただくと、デポジットのお支払いリンクがすぐに表示されます。',
+  confirmRestArrival: '残額{rest}は現地到着時にお支払いください。',
+  confirmRestBefore: '残額{rest}はご出発の{days}日前までにお支払いください。',
   team: '{company} スタッフ一同',
 }
 
@@ -406,6 +443,12 @@ const PT: MessageWords = {
   waReply: 'Responda a esta mensagem.',
   waLookForward: 'Será um prazer criar com você lembranças inesquecíveis!',
   regards: 'Atenciosamente,',
+  confirmSubject: 'Sua viagem: aceite para confirmar ({number})',
+  confirmThanks: 'Obrigado por escolher viajar conosco. Para confirmar, aceite a oferta na página da sua viagem.',
+  confirmPay: 'Assim que aceitar, o link para pagar o sinal de {percent}%{amount} aparecerá lá.',
+  confirmPayPlain: 'Assim que aceitar, o link para pagar o sinal aparecerá lá.',
+  confirmRestArrival: 'O restante{rest} é pago na chegada.',
+  confirmRestBefore: 'O restante{rest} é pago {days} dias antes da viagem.',
   team: 'Equipe {company}',
 }
 
@@ -465,6 +508,12 @@ const NL: MessageWords = {
   waReply: 'Beantwoord dit bericht.',
   waLookForward: 'Wij kijken ernaar uit om samen met u onvergetelijke herinneringen te maken!',
   regards: 'Met vriendelijke groet,',
+  confirmSubject: 'Uw reis: accepteer om te bevestigen ({number})',
+  confirmThanks: 'Dank u dat u met ons wilt reizen. Accepteer ter bevestiging het aanbod op de pagina van uw reis.',
+  confirmPay: 'Zodra u accepteert, verschijnt daar de link om de aanbetaling van {percent}%{amount} te betalen.',
+  confirmPayPlain: 'Zodra u accepteert, verschijnt daar de link om de aanbetaling te betalen.',
+  confirmRestArrival: 'Het restant{rest} betaalt u bij aankomst.',
+  confirmRestBefore: 'Het restant{rest} betaalt u {days} dagen voor uw reis.',
   team: 'Team {company}',
 }
 
@@ -524,6 +573,12 @@ const RU: MessageWords = {
   waReply: 'Ответьте на это сообщение.',
   waLookForward: 'Будем рады подарить Вам незабываемые впечатления!',
   regards: 'С уважением,',
+  confirmSubject: 'Ваша поездка: примите предложение для подтверждения ({number})',
+  confirmThanks: 'Спасибо, что выбрали путешествие с нами. Для подтверждения примите предложение на странице вашей поездки.',
+  confirmPay: 'Как только вы примете его, там появится ссылка для оплаты предоплаты {percent}%{amount}.',
+  confirmPayPlain: 'Как только вы примете его, там появится ссылка для оплаты предоплаты.',
+  confirmRestArrival: 'Остаток{rest} оплачивается по прибытии.',
+  confirmRestBefore: 'Остаток{rest} оплачивается за {days} дн. до поездки.',
   team: 'Команда {company}',
 }
 
@@ -583,6 +638,12 @@ const ZH: MessageWords = {
   waReply: '请回复此消息。',
   waLookForward: '期待与您一起创造难忘的旅行回忆！',
   regards: '此致敬礼',
+  confirmSubject: '您的行程：接受报价即可确认（{number}）',
+  confirmThanks: '感谢您选择与我们同行。请在您的行程页面上接受报价以确认预订。',
+  confirmPay: '接受后，页面上会立即显示支付{percent}%定金{amount}的链接。',
+  confirmPayPlain: '接受后，页面上会立即显示支付定金的链接。',
+  confirmRestArrival: '余款{rest}于抵达时支付。',
+  confirmRestBefore: '余款{rest}须在出发前{days}天支付。',
   team: '{company}团队',
 }
 
@@ -642,6 +703,12 @@ const KO: MessageWords = {
   waReply: '이 메시지에 회신해 주십시오.',
   waLookForward: '고객님과 함께 잊지 못할 추억을 만들어 갈 날을 기대합니다!',
   regards: '감사합니다.',
+  confirmSubject: '여행: 수락하시면 확정됩니다 ({number})',
+  confirmThanks: '저희와 함께 여행하기로 해 주셔서 감사합니다. 확정을 위해 여행 페이지에서 제안을 수락해 주세요.',
+  confirmPay: '수락하시면 바로 {percent}% 예약금{amount} 결제 링크가 표시됩니다.',
+  confirmPayPlain: '수락하시면 바로 예약금 결제 링크가 표시됩니다.',
+  confirmRestArrival: '잔금{rest}은 도착 시 지불합니다.',
+  confirmRestBefore: '잔금{rest}은 여행 {days}일 전까지 지불합니다.',
   team: '{company} 팀 드림',
 }
 

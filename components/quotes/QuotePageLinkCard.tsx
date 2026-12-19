@@ -9,7 +9,7 @@
 // show their own customers: the trip without the price, Accept, PDF or chat.
 
 import { useCallback, useEffect, useState } from 'react'
-import { Globe, Copy, Eye, CheckCircle2, XCircle, ExternalLink, EyeOff } from 'lucide-react'
+import { Globe, Copy, Eye, CheckCircle2, XCircle, ExternalLink, EyeOff, CreditCard } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 
 export interface PageLinkInfo {
@@ -63,6 +63,43 @@ export default function QuotePageLinkCard({ quoteId, refreshKey, onLink }: {
   }, [quoteId, onLink])
 
   useEffect(() => { void load() }, [load, refreshKey])
+
+  // The deposit link shown after Accept (migration 548): this customer's own,
+  // else the company's general one.
+  const [payLink, setPayLink] = useState('')
+  const [savedPayLink, setSavedPayLink] = useState<string | null>(null)
+  const [companyPayLink, setCompanyPayLink] = useState<string | null>(null)
+  const [savingPay, setSavingPay] = useState(false)
+  useEffect(() => {
+    let live = true
+    fetch(`/api/quotes/b2c/${quoteId}/deposit-link`).then(r => r.json()).then(d => {
+      if (!live || !d.success) return
+      setSavedPayLink(d.link ?? null)
+      setPayLink(d.link ?? '')
+      setCompanyPayLink(d.companyLink ?? null)
+    }).catch(() => { /* the card works without it */ })
+    return () => { live = false }
+  }, [quoteId, refreshKey])
+
+  const savePayLink = async () => {
+    setSavingPay(true)
+    try {
+      const res = await fetch(`/api/quotes/b2c/${quoteId}/deposit-link`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link: payLink }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) throw new Error(data.error || 'The link could not be saved')
+      setSavedPayLink(data.link ?? null)
+      setPayLink(data.link ?? '')
+      showToast('success', data.link
+        ? 'Deposit link saved. They see it on the page as soon as they accept.'
+        : 'Deposit link removed.')
+    } catch (e) {
+      showToast('error', (e as Error).message)
+    } finally {
+      setSavingPay(false)
+    }
+  }
 
   const copy = async () => {
     setBusy(true)
@@ -134,6 +171,32 @@ export default function QuotePageLinkCard({ quoteId, refreshKey, onLink }: {
       <button onClick={copy} disabled={busy} className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
         <Copy className="h-3.5 w-3.5" />{busy ? 'Making the link…' : 'Copy link'}
       </button>
+
+      <div className="mt-4 border-t border-gray-100 pt-3">
+        <label htmlFor={`pay-link-${quoteId}`} className="flex items-center gap-1.5 text-xs font-semibold text-gray-800">
+          <CreditCard className="h-3.5 w-3.5 text-gray-500" />Deposit payment link
+        </label>
+        <p className="mt-1 text-xs text-gray-500">
+          Shown with &ldquo;Pay the deposit&rdquo; as soon as they accept on the page.
+        </p>
+        <div className="mt-1.5 flex gap-1.5">
+          <input id={`pay-link-${quoteId}`} type="url" value={payLink} onChange={e => setPayLink(e.target.value)} placeholder="https://"
+            className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-sm" />
+          <button onClick={savePayLink} disabled={savingPay || payLink.trim() === (savedPayLink ?? '')}
+            className="rounded-md border border-gray-300 px-2.5 py-1 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+            {savingPay ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+        {!savedPayLink && (
+          <p className={`mt-1 text-xs ${companyPayLink ? 'text-gray-500' : link?.accepted_at ? 'text-amber-700' : 'text-gray-500'}`}>
+            {companyPayLink
+              ? 'None for this customer: your general payment link is shown.'
+              : link?.accepted_at
+                ? 'They accepted and are waiting: add their link so they can pay.'
+                : 'None yet: until you add one, the page says their link is coming.'}
+          </p>
+        )}
+      </div>
 
       <div className="mt-4 border-t border-gray-100 pt-3">
         <div className="flex items-center justify-between gap-2">

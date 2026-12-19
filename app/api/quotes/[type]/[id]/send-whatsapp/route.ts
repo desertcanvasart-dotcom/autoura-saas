@@ -65,6 +65,8 @@ export async function POST(
       sentBy: user.id,
       allowIncomplete: allowsIncomplete(body.allow_incomplete),
       ...(type === 'b2c' ? { wording: worded.wording } : {}),
+      // "They said yes: accept to confirm" (migration 548): the same link, the page only.
+      ...(type === 'b2c' && body.purpose === 'confirm' ? { purpose: 'confirm' as const } : {}),
     })
     return NextResponse.json(result.json, { status: result.status })
   } catch (error: unknown) {
