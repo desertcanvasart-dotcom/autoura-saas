@@ -8,17 +8,21 @@
 // line or several of one supplier, part payments, an optional proof); the
 // trip's cost follows. Nothing is paid by Autoura.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Loader2, Paperclip, Pencil, Printer, Search, Undo2, X } from 'lucide-react'
+import {
+  AlertTriangle, BedDouble, Bus, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Loader2, Package, Paperclip, Pencil, Plane, Printer,
+  Search, Ship, Sparkles, Ticket, Undo2, UserRound, Utensils, X, type LucideIcon,
+} from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
 import {
-  METHOD_LABEL, PAY_METHODS, PAY_RULES, PAY_TYPES, PAY_TYPE_LABEL, termText,
+  METHOD_LABEL, PAY_METHODS, PAY_RULES, PAY_TYPES, PAY_TYPE_LABEL, payTypeOf, termText,
   type PayTerm, type PayType, type ToPayLine, type ToPaySupplier,
 } from '@/lib/supplier-payments'
 import { todayLocal } from '@/lib/today'
 import { monthLabel, shiftMonth, type Statement } from '@/lib/supplier-statement'
+import { BUCKETS, BUCKET_LABEL, bucketCounts, dueHint, inBucket, oldOwed, sumMoney, type Bucket } from '@/lib/supplier-payments-view'
 
 type Money = Array<{ currency: string; amount: number }>
 interface Payment {
@@ -54,7 +58,7 @@ const json = (method: string, body: unknown): RequestInit => ({ method, headers:
 export default function ToPayView() {
   const [data, setData] = useState<Data | null>(null)
   const [failed, setFailed] = useState<'error' | 'off' | null>(null)
-  const [filter, setFilter] = useState<'all' | 'overdue' | 'week' | 'month'>('all')
+  const [bucket, setBucket] = useState<Bucket | null>(null)
   const [query, setQuery] = useState('')
   const [picking, setPicking] = useState(false)
   const [statementFor, setStatementFor] = useState<{ key: string; name: string } | null>(null)
@@ -90,55 +94,67 @@ export default function ToPayView() {
   // Paid lines come too, for statements; the list shows what is still owed.
   const owing = data.suppliers.filter(s => s.state !== 'paid').map(s => ({ ...s, lines: s.lines.filter(l => l.state !== 'paid') }))
   const named = data.suppliers.filter(s => s.chosen).sort((a, z) => a.name.localeCompare(z.name))
-  const shown = owing.filter(s => matches(s) && (filter === 'all' ? true
-    : filter === 'overdue' ? s.state === 'overdue'
-    : filter === 'week' ? s.state === 'overdue' || s.state === 'week'
-    : s.state !== 'later' && s.state !== 'no_price'))
+  const counts = bucketCounts(owing)
+  const inView = owing.filter(matches).map(s => inBucket(s, bucket)).filter((s): s is ToPaySupplier => !!s)
+  const shown = inView.filter(s => s.chosen)
+  const unchosen = inView.filter(s => !s.chosen)
+  const old = oldOwed(owing, data.today)
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {([['overdue', 'Overdue'], ['week', 'Next 7 days'], ['month', 'Next 30 days'], ['later', 'Later']] as const).map(([k, label]) => (
-          <div key={k} className="bg-white rounded-xl border border-gray-200 px-4 py-3 min-w-0">
-            <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</p>
-            <p className={`text-base font-semibold tabular-nums mt-1 break-words ${k === 'overdue' && data.totals.overdue.length ? 'text-red-700' : 'text-gray-900'}`}>{several(data.totals[k])}</p>
-          </div>
-        ))}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" role="group" aria-label="Show what is due">
+        {BUCKETS.map(k => {
+          const on = bucket === k
+          const total = data.totals[k]
+          const late = k === 'overdue' && total.length > 0
+          return (
+            <button key={k} type="button" onClick={() => setBucket(on ? null : k)} aria-pressed={on}
+              className={`rounded-xl border px-4 py-3 min-w-0 text-left transition ${late ? 'bg-red-50/70 border-red-200 hover:border-red-300' : 'bg-white border-gray-200 hover:border-gray-300'} ${on ? `ring-2 ring-offset-2 ring-offset-gray-50 ${late ? 'ring-red-500' : 'ring-gray-800'}` : bucket ? 'opacity-60 hover:opacity-100' : ''}`}>
+              <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <span className={`text-xs font-medium uppercase tracking-wide whitespace-nowrap ${late ? 'text-red-700' : 'text-gray-500'}`}>{BUCKET_LABEL[k]}</span>
+                {counts[k] > 0 && <span className="text-xs text-gray-500 whitespace-nowrap">{counts[k]} supplier{counts[k] === 1 ? '' : 's'}</span>}
+              </span>
+              <Amounts list={total} className={`mt-1 text-base font-semibold ${late ? 'text-red-700' : 'text-gray-900'}`} empty={<span className="text-gray-300">—</span>} />
+            </button>
+          )
+        })}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1">
-          {([['all', 'All'], ['overdue', 'Overdue'], ['week', 'This week'], ['month', 'This month']] as const).map(([k, label]) => (
-            <button key={k} type="button" onClick={() => setFilter(k)} aria-pressed={filter === k}
-              className={`rounded-md px-3 py-1 text-sm ${filter === k ? 'bg-white text-gray-900 shadow-sm font-medium' : 'text-gray-600 hover:text-gray-900'}`}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <p className="text-sm text-gray-600 mr-auto" role="status">
+          {bucket
+            ? <>Showing <span className="font-medium text-gray-900">{BUCKET_LABEL[bucket].toLowerCase()}</span> only. <button type="button" onClick={() => setBucket(null)} className="underline">Show all</button></>
+            : 'Everything still owed. Click a box above to see only that.'}
+        </p>
         {named.length > 0 && (
-          <button type="button" onClick={() => setPicking(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 sm:ml-auto">
+          <button type="button" onClick={() => setPicking(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
             <FileText className="w-4 h-4" aria-hidden />Statement
           </button>
         )}
-        <div className="relative flex-1 min-w-[12rem] sm:max-w-xs">
+        <div className="relative flex-1 min-w-[12rem] sm:flex-none sm:w-72">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden />
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Supplier, booking or service" aria-label="Search"
             className="w-full rounded-lg border border-gray-300 bg-white py-1.5 pl-8 pr-2 text-sm" />
         </div>
       </div>
 
+      {/* One place, so its Undo survives the list changing under it. */}
+      <SettleOld today={data.today} reload={load} old={old} />
+
+      {unchosen.length > 0 && <Unassigned groups={unchosen} reload={load} today={data.today} onPay={(s, lines) => setPaying({ supplier: s, lines })} />}
+
       {shown.length === 0 ? (
         <p className="bg-white rounded-xl border border-gray-200 p-4 text-sm text-gray-600">
-          {owing.length ? 'Nothing in this view.' : 'Nothing is owed to suppliers. Supplier lines appear here once a booking has them.'}
+          {owing.length ? (unchosen.length ? 'Nothing else in this view.' : 'Nothing in this view.') : 'Nothing is owed to suppliers. Supplier lines appear here once a booking has them.'}
         </p>
       ) : (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          <div className="hidden sm:grid grid-cols-[1fr_7rem_9rem_10rem] gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-gray-500">
-            <span>Supplier</span><span>Lines</span><span>Next due</span><span className="text-right">Left to pay</span>
+          <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_15rem_10rem] gap-4 border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-gray-500">
+            <span>Supplier</span><span>Next due</span><span className="text-right">Left to pay</span>
           </div>
           <ul className="divide-y divide-gray-100">
             {shown.map(s => (
-              <SupplierRow key={s.key} s={s} reload={load} startOpen={!!q && shown.length <= 3}
+              <SupplierRow key={s.key} s={s} reload={load} today={data.today} startOpen={!!q && shown.length <= 3}
                 onPay={lines => setPaying({ supplier: s, lines })} />
             ))}
           </ul>
@@ -146,9 +162,11 @@ export default function ToPayView() {
       )}
       {data.noPrice > 0 && <p className="text-xs text-gray-500">{data.noPrice} line{data.noPrice === 1 ? ' has' : 's have'} no price yet and {data.noPrice === 1 ? 'is' : 'are'} not counted.</p>}
 
-      <SettleOld today={data.today} reload={load} />
-      <Payments payments={data.payments} reload={load} />
-      <CompanyTerms />
+      <div className="space-y-2 pt-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Records and settings</p>
+        <Payments payments={data.payments} reload={load} />
+        <CompanyTerms />
+      </div>
 
       {picking && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Statement for a supplier">
@@ -171,8 +189,50 @@ export default function ToPayView() {
   )
 }
 
+/** Amounts, one currency per line. */
+function Amounts({ list, className = '', empty = '—' }: { list: Money; className?: string; empty?: ReactNode }) {
+  if (!list.length) return <span className={`block ${className}`}>{empty}</span>
+  return <span className={`block tabular-nums ${className}`}>{list.map(m => <span key={m.currency} className="block whitespace-nowrap">{money(m.amount, m.currency)}</span>)}</span>
+}
+
+const TYPE_ICON: Record<PayType, LucideIcon> = {
+  hotel: BedDouble, cruise: Ship, guide: UserRound, transport: Bus, restaurant: Utensils,
+  activity: Sparkles, entrance: Ticket, flight: Plane, other: Package,
+}
+function TypeIcon({ type, className = '' }: { type: string; className?: string }) {
+  const t = payTypeOf(type)
+  const Icon = TYPE_ICON[t]
+  return <span title={PAY_TYPE_LABEL[t]} className={`inline-flex shrink-0 items-center justify-center rounded-md bg-gray-100 text-gray-500 w-7 h-7 ${className}`}><Icon className="w-4 h-4" aria-hidden /></span>
+}
+
+/** Lines whose supplier is not chosen yet: a to-do, not a supplier. */
+function Unassigned({ groups, reload, today, onPay }: { groups: ToPaySupplier[]; reload: () => Promise<void>; today: string; onPay: (s: ToPaySupplier, lines: ToPayLine[]) => void }) {
+  const [open, setOpen] = useState(false)
+  const n = groups.reduce((t, g) => t + g.lines.length, 0)
+  const total = sumMoney(groups.flatMap(g => g.lines))
+  const kinds = groups.map(g => PAY_TYPE_LABEL[payTypeOf(g.type)].toLowerCase())
+  return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50/70">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+        <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" aria-hidden />
+        <p className="min-w-0 flex-1 basis-60 text-sm text-amber-900">
+          <span className="font-medium">{n} {kinds.length === 1 ? kinds[0] : 'service'} line{n === 1 ? ' has' : 's have'} no supplier chosen</span>
+          {total.length > 0 && <> ({total.map(m => money(m.amount, m.currency)).join(' + ')})</>}. Choose one on each booking so they can be paid.
+        </p>
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100">
+          {open ? 'Hide' : 'Choose suppliers'}<ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+        </button>
+      </div>
+      {open && (
+        <ul className="divide-y divide-amber-100 border-t border-amber-200 bg-white rounded-b-xl">
+          {groups.map(g => <SupplierRow key={g.key} s={g} reload={reload} today={today} startOpen onPay={lines => onPay(g, lines)} />)}
+        </ul>
+      )}
+    </div>
+  )
+}
 /** One supplier on one row; its lines open below it. */
-function SupplierRow({ s, reload, onPay, startOpen }: { s: ToPaySupplier; reload: () => Promise<void>; onPay: (lines: ToPayLine[]) => void; startOpen: boolean }) {
+function SupplierRow({ s, reload, onPay, startOpen, today }: { s: ToPaySupplier; reload: () => Promise<void>; onPay: (lines: ToPayLine[]) => void; startOpen: boolean; today: string }) {
   const [open, setOpen] = useState(startOpen)
   useEffect(() => { if (startOpen) setOpen(true) }, [startOpen])
   const payable = s.lines.filter(l => l.left > 0)
@@ -184,22 +244,33 @@ function SupplierRow({ s, reload, onPay, startOpen }: { s: ToPaySupplier; reload
   const toggle = (id: string) => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const allPicked = payable.length > 0 && chosen.length === payable.length
   const overdue = s.state === 'overdue'
+  const soon = s.state === 'week'
+  const lineCount = `${s.lines.length} line${s.lines.length === 1 ? '' : 's'}`
   return (
-    <li>
+    <li className={overdue ? 'shadow-[inset_3px_0_0_#ef4444]' : undefined}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-        className="w-full grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_7rem_9rem_10rem] items-center gap-x-3 gap-y-0.5 px-4 py-3 text-left hover:bg-gray-50">
-        <span className="flex items-center gap-2 min-w-0">
+        className="w-full grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_15rem_10rem] items-center gap-x-4 gap-y-0.5 px-4 py-3 text-left hover:bg-gray-50">
+        <span className="flex items-center gap-3 min-w-0">
           <ChevronDown className={`w-4 h-4 shrink-0 text-gray-400 transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden />
-          <span className={`min-w-0 truncate text-sm font-medium ${s.chosen ? 'text-gray-900' : 'text-gray-600 italic'}`}>{s.name}</span>
-          {overdue && <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700">Overdue</span>}
-          {s.state === 'no_price' && <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">No price</span>}
+          <TypeIcon type={s.type} />
+          <span className="min-w-0">
+            <span className={`block truncate text-sm font-medium ${s.chosen ? 'text-gray-900' : 'text-gray-600 italic'}`}>{s.name}</span>
+            <span className="block text-xs text-gray-500">
+              {lineCount}
+              {s.state === 'no_price' && <span className="ml-1.5 rounded-full bg-gray-100 px-1.5 py-px text-gray-500">No price yet</span>}
+              {s.next && <span className={`sm:hidden ${overdue ? 'text-red-700' : ''}`}> · due {day(s.next)} ({dueHint(s.next, today)})</span>}
+            </span>
+          </span>
         </span>
-        <span className="hidden sm:block text-sm text-gray-600">{s.lines.length} line{s.lines.length === 1 ? '' : 's'}</span>
-        <span className={`hidden sm:block text-sm ${overdue ? 'text-red-700' : 'text-gray-700'}`}>{s.next ? day(s.next) : '—'}</span>
-        <span className="text-right text-sm font-semibold tabular-nums text-gray-900">{s.left.length ? several(s.left) : '—'}</span>
-        <span className={`sm:hidden col-span-2 pl-6 text-xs ${overdue ? 'text-red-700' : 'text-gray-500'}`}>
-          {s.lines.length} line{s.lines.length === 1 ? '' : 's'}{s.next ? ` · next due ${day(s.next)}` : ''}
+        <span className="hidden sm:block text-sm">
+          {s.next ? (
+            <>
+              <span className={`block ${overdue ? 'text-red-700 font-medium' : 'text-gray-800'}`}>{day(s.next)}</span>
+              <span className={`block text-xs ${overdue ? 'text-red-600' : soon ? 'text-amber-700' : 'text-gray-500'}`}>{dueHint(s.next, today)}</span>
+            </>
+          ) : <span className="text-gray-400">—</span>}
         </span>
+        <Amounts list={s.left} className="text-right text-sm font-semibold text-gray-900" />
       </button>
       {open && (
         <div className="border-t border-gray-100 bg-gray-50/60 px-4 pb-3">
@@ -489,7 +560,7 @@ function PayDialog({ supplier, lines, onClose, onDone }: { supplier: ToPaySuppli
 }
 
 /** Trips paid before payments were kept here: take their lines off the list at once. */
-function SettleOld({ today, reload }: { today: string; reload: () => Promise<void> }) {
+function SettleOld({ today, reload, old }: { today: string; reload: () => Promise<void>; old: number }) {
   const [open, setOpen] = useState(false)
   const [before, setBefore] = useState(() => new Date(Date.parse(`${today}T00:00:00Z`) - 60 * 864e5).toISOString().slice(0, 10))
   const [preview, setPreview] = useState<{ count: number; left: Money; ids: string[] } | null>(null)
@@ -529,6 +600,17 @@ function SettleOld({ today, reload }: { today: string; reload: () => Promise<voi
         {undoIds.length} line{undoIds.length === 1 ? '' : 's'} marked as already paid.{' '}
         <button type="button" onClick={() => void undo()} className="font-medium underline">Undo</button>
       </p>
+    )
+  }
+  if (!open && old > 0) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-red-200 bg-white px-4 py-3">
+        <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" aria-hidden />
+        <p className="min-w-0 flex-1 basis-60 text-sm text-gray-800">
+          <span className="font-medium">{old} line{old === 1 ? ' is' : 's are'} for services more than 2 months ago</span> and still show as owed. Paid before you kept payments here?
+        </p>
+        <button type="button" onClick={() => setOpen(true)} className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-sm font-medium text-gray-800 hover:bg-gray-50">Mark them as already paid</button>
+      </div>
     )
   }
   if (!open) {
