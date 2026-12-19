@@ -58,6 +58,7 @@ export default function AnalyticsReportsPage() {
           <li><strong>Booked per week</strong> &mdash; weeks start on Monday (UTC)</li>
           <li><strong>Reply speed</strong> &mdash; by source; open <strong>Week by week</strong> for the trend</li>
           <li><strong>When customers go silent</strong> &mdash; what happened when you wrote again, and when nobody did</li>
+          <li><strong>Past clients written to</strong> &mdash; of the past clients you wrote to about a new trip, how many answered within 30 days, asked for a trip or booked, and how the emails an AI agent drafted did</li>
           <li><strong>Most requested cities</strong> &mdash; from the days of the trips started in the period, quotes and drafts included</li>
         </ul>
         <p className="text-gray-600 mt-3">
