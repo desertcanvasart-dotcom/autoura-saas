@@ -18,7 +18,7 @@ export default function AnalyticsReportsPage() {
 
       <h1 className="text-3xl font-bold text-gray-900 mb-4">Reports</h1>
       <p className="text-gray-600 mb-8">
-        Your numbers live on one page: <strong>Reports</strong>, at the top of the sidebar just under Dashboard. It has three tabs &mdash; <strong>Analytics</strong> for business performance at a glance (everyone, viewers included), <strong>Finance</strong> for detailed financial reporting and <strong>Copilot</strong> for how the AI Copilot is doing (both for admins and managers). Each tab consolidates revenue into a single reporting currency.
+        Your numbers live on one page: <strong>Reports</strong>, at the top of the sidebar just under Dashboard. It has three tabs &mdash; <strong>Analytics</strong> for business performance at a glance (everyone, viewers included), <strong>Finance</strong> for detailed financial reporting and <strong>Copilot</strong> for how the AI Copilot is doing (both for admins and managers). Amounts are shown in your company&rsquo;s currency, except what you owe suppliers, which stays in each supplier&rsquo;s own currency.
       </p>
 
       {/* Tabs */}
@@ -81,7 +81,7 @@ export default function AnalyticsReportsPage() {
           <li><strong>Money in and out by month</strong> &mdash; six months back and three ahead; pale bars are what is still due</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          Folded at the bottom: what your guides, drivers and transport are owed and were paid, and the VAT on invoices you sent. <strong>Download</strong> gives your accountant profit by trip and both lists as one CSV file. Only trip money is counted: an expense that belongs to no trip is not part of these figures. Everything is shown in your company&rsquo;s currency; an amber note says when an amount had no exchange rate and was left out.
+          Folded at the bottom: what your guides, drivers and transport are owed and were paid, the <strong>trip cash</strong> still with guides and representatives, and the VAT on invoices you sent. <strong>Download</strong> gives your accountant profit by trip and both lists as one CSV file. Only trip money is counted: an expense that belongs to no trip is not part of these figures. Totals are in your company&rsquo;s currency (supplier amounts above stay in their own); an amber note says when an amount had no exchange rate and was left out.
         </p>
         <DocScreenshot src="/docs/analytics-reports/finance-overview.webp" alt="Reports, Finance tab: Sold, Received, Customers still owe and You owe suppliers, then Coming in, Going out and Profit by trip" />
         <Tip>

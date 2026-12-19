@@ -40,28 +40,11 @@ export default function ItineraryCreationPage() {
       {/* Trip plans */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Trip Plans: the Days First, the Price Later</h2>
-        <p className="text-gray-600 mb-3">
-          Many travellers change the first programme, or don&apos;t yet know what they want. A <strong>trip plan</strong> is the programme alone: the days, the cities, where they sleep, what they see, the meals, how they travel and the hotel level. It has no suppliers and no price, so it is quick to write and to change. Price it once the customer agrees.
+        <p className="text-gray-600">
+          A <strong>trip plan</strong> is the programme alone, with the days and no price, so you can agree it with the customer
+          first and price it once with <strong>Price this plan</strong>. See{' '}
+          <Link href="/docs/trip-plans" className="text-primary-600 hover:underline">Trip Plans</Link>.
         </p>
-        <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Parse &rsaquo; Plan first</strong> on a WhatsApp conversation or an email: the AI reads the days, and the plan opens with the client, the arrival date, the travellers and the request beside it. No rates are looked up</li>
-          <li><strong>Plan first</strong> in the Quote Builder, beside <strong>Parse &amp; Generate Quote</strong> for pasted text and beside <strong>Extract &amp; Generate Quote</strong> for an uploaded photo, PDF or Word file: the same, with the client already chosen in the Quote Builder</li>
-          <li><strong>Sell &rsaquo; Trip plans &rsaquo; New plan</strong>: paste a conversation, or add a photo, PDF or Word file, and <strong>Write the plan</strong> has the AI read the days. <strong>Start an empty plan</strong> opens one to write yourself</li>
-          <li>In the plan, change any day, move days up or down, <strong>Add a day</strong>, or <strong>Add from day blocks</strong>. The hotel level is one of your tiers, or <strong>No hotels</strong></li>
-          <li><strong>The plan as text</strong> gives the days ready to paste into WhatsApp</li>
-          <li><strong>Price this plan</strong> saves it and opens the Quote Builder with every day filled in and matched to your day blocks, for the plan&apos;s client, date and travellers. When you save the trip, the plan shows <strong>Priced</strong> and links to it. You can still change the plan and price it again</li>
-          <li><strong>Save for reuse</strong> keeps a copy with no customer and no dates under <strong>Trip plans &rsaquo; Saved plans</strong>. <strong>Start a plan from it</strong> copies it for a new customer, and the list shows how often each was used. A new plan offers the saved plans with the same cities and about the same length</li>
-          <li><strong>Send plan</strong> sends it by WhatsApp or email as a <strong>web page</strong>, a <strong>PDF</strong> or both, in your company&apos;s look and with no price anywhere. <strong>Copy link</strong> only makes the page link. You can add a note above the message, and <strong>See the PDF</strong> shows it first</li>
-          <li>On the web page the customer answers <strong>This works for us</strong> or <strong>I&apos;d like changes</strong>, with what to change. Your team gets a bell, and the plan shows <strong>Agreed</strong> or <strong>Changes asked</strong></li>
-          <li><strong>Sent to the customer</strong>, on the plan, lists every sending: how, to whom, whether it was opened, and the answer. Each keeps the plan as it was sent; sending again closes the earlier link</li>
-          <li><strong>Add an option</strong> gives the plan up to 3 ways of doing the trip, such as &ldquo;Nile cruise&rdquo; and &ldquo;Hotels and train&rdquo;. Each starts as a copy of the one on screen; name it and change its days. The customer sees every option and picks one, and only that one is priced: <strong>Price this plan</strong> prices the option on screen</li>
-          <li>When a customer asks for changes on the plan page, their note is remembered. The AI&apos;s next first drafts take your customers&apos; most common changes into account (more nights somewhere, flying instead of driving, a slower pace), but what the request says always wins. Only your own company&apos;s notes are used, without emails, phone numbers or links</li>
-          <li>On the <strong>Sales board</strong>, a request whose plan was sent sits in <strong>Plan sent</strong> until a quote goes</li>
-          <li><strong>Archive</strong> puts away a plan the customer did not take</li>
-        </ul>
-        <Tip>
-          Change the plan and send it again as often as you need: nothing is priced until you click Price this plan.
-        </Tip>
       </section>
 
       {/* Settings */}
@@ -112,7 +95,7 @@ export default function ItineraryCreationPage() {
           <li><strong>Per person</strong> &mdash; Accommodation, Entrance fees, Flights, Activities, Meals, Water, Nile cruise, Other (PP)</li>
         </ul>
         <p className="text-gray-600 mt-3 mb-3">
-          Empty services are hidden: <strong>Add service</strong> brings one in, <strong>Show all services</strong> shows them all. Pick a rate from the list (filtered to the day&apos;s city), or remove it; <strong>Other (Group)</strong> and <strong>Other (PP)</strong> take a typed amount. Picking a hotel adds its meals by its board basis. On a day in two cities, <strong>Add a second guide</strong> gives each city its own guide.
+          Empty services are hidden: <strong>Add service</strong> brings one in, <strong>Show all services</strong> shows them all. Pick a rate from the list (filtered to the day&apos;s city; on a day you change hotel or board or leave a ship, hotel services offer both cities; with nothing in the city, <strong>choose from all</strong>), or remove it. Tips are added for you by occasion and city, from your tip sheet, and your own changes are kept; <strong>Other (Group)</strong> and <strong>Other (PP)</strong> take a typed amount. Picking a hotel adds its meals by its board basis. On a day in two cities, <strong>Add a second guide</strong> gives each city its own guide.
         </p>
         <p className="text-gray-600">
           Each day has a type &mdash; arrival, sightseeing, travel, cruise, free or departure &mdash; and can be saved as a day block to reuse. <strong>Expand All</strong> / <strong>Collapse All</strong> and the day bar move you around the trip.

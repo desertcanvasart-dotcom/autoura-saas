@@ -108,7 +108,7 @@ export default function ItinerariesPage() {
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium">Documents</td>
-                <td className="px-4 py-2.5"><strong>Itinerary PDF</strong> (a preview to download, print or email, with or without the price breakdown), <strong>Contract</strong>, and <strong>Create invoice</strong> &mdash; then the invoice itself</td>
+                <td className="px-4 py-2.5"><strong>Itinerary PDF</strong> (a preview to download, print or email; it opens on <strong>Total only</strong>, with <strong>Detailed</strong> for the price breakdown. Emailing a trip that has a client quote sends the quote email with its <strong>View your quote</strong> button), <strong>Contract</strong>, and <strong>Create invoice</strong> &mdash; then the invoice itself</td>
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium">Supplier docs</td>

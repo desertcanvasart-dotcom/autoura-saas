@@ -65,7 +65,7 @@ export default function TeamSettingsPage() {
               </tr>
               <tr className="border-b border-gray-100">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">Messaging &amp; integrations</td>
-                <td className="px-4 py-2.5">Message templates &middot; WhatsApp (admins) &middot; Webhooks (admins)</td>
+                <td className="px-4 py-2.5">Message templates &middot; WhatsApp (admins) &middot; Webhooks (admins) &middot; Google Drive (admins)</td>
               </tr>
               <tr className="border-b border-gray-100 bg-gray-50/50">
                 <td className="px-4 py-2.5 font-medium whitespace-nowrap">AI &amp; content</td>
@@ -202,7 +202,7 @@ export default function TeamSettingsPage() {
 
         <h3 className="text-lg font-medium text-gray-900 mb-3">Seats (My Company)</h3>
         <p className="text-gray-600 mb-4">
-          (Admins, where Autoura has switched My Company on for your company.) A seat is a named job inside a department &mdash; &ldquo;Reservations desk&rdquo; &mdash; held by one person, one <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI agent</Link>, or nobody. One seat per department can <strong>get generated tasks</strong>: its holder gets the department&apos;s tasks from a trip unless someone else is picked. Changing a seat&apos;s holder offers to move its open tasks along; a person who takes a seat is told about them once. On a seat an AI agent holds, choose who hears about it when the agent hands a task back; with nobody chosen, the owners and admins do. With My Company on, <strong>Approvals</strong> and (for admins) <strong>Seats</strong> and <strong>AI agents</strong> are in Settings, in the <strong>Team &amp; My Company</strong> group.
+          (Admins, where Autoura has switched My Company on for your company.) A seat is a named job inside a department &mdash; &ldquo;Reservations desk&rdquo; &mdash; held by one person, one <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI agent</Link>, or nobody. One seat per department can <strong>get generated tasks</strong>: its holder gets the department&apos;s tasks from a trip unless someone else is picked. Three more jobs have one seat each for the whole company: <strong>Chases the trip checks</strong> (a task for each booked trip with a supplier or traveller to write to), <strong>Follows up enquiries</strong> (customers who wait too long or go silent before booking) and <strong>Writes to past clients</strong> (those due a message about a new trip, at most 5 a day). Changing a seat&apos;s holder offers to move its open tasks along; a person who takes a seat is told about them once. On a seat an AI agent holds, choose who hears about it when the agent hands a task back; with nobody chosen, the owners and admins do. With My Company on, <strong>Approvals</strong> and (for admins) <strong>Seats</strong> and <strong>AI agents</strong> are in Settings, in the <strong>Team &amp; My Company</strong> group.
         </p>
 
         <h3 className="text-lg font-medium text-gray-900 mb-3">Supplier network</h3>

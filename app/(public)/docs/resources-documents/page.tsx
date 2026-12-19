@@ -92,7 +92,7 @@ export default function ResourcesDocumentsPage() {
           Open a document for its branded preview, with <strong>Edit</strong>, <strong>Download PDF</strong>, <strong>Print</strong>, <strong>Email</strong>, <strong>WhatsApp</strong> and, once sent, <strong>Mark Confirmed</strong>:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
-          <li><strong>Email</strong> sends the PDF to the supplier from your connected Gmail (Settings &rsaquo; Account &rsaquo; Email &amp; signature) and marks it Sent</li>
+          <li><strong>Email</strong> sends the PDF to the supplier from your connected Gmail (Settings &rsaquo; Account &rsaquo; Email &amp; signature) and marks it Sent. It opens as a preview first.</li>
           <li><strong>WhatsApp</strong> opens a chat with the supplier with the details as a message &mdash; attach the PDF yourself &mdash; then asks whether to mark it Sent</li>
           <li>Each appears when the document has the supplier&apos;s email or phone</li>
         </ul>

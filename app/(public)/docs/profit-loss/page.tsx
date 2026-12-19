@@ -40,7 +40,7 @@ export default function ProfitLossPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">What it cost, and its commissions</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Expenses</strong> linked to the trip, paid or not. Rejected expenses are left out.</li>
-          <li><strong>Extras sold</strong> on the trip&rsquo;s booking: what they cost from the supplier counts as a cost.</li>
+          <li><strong>Extras sold</strong> on the trip&rsquo;s booking: until their supplier confirms, their supplier cost counts as a cost; once confirmed, the supplier&rsquo;s expense replaces it, so it is never counted twice.</li>
           <li><strong>Commissions</strong> on the trip: receivable ones add to profit, payable ones take from it. A disputed receivable is left out (money you may never see); a disputed payable is still counted (you will probably pay it). Cancelled commissions are left out.</li>
         </ul>
         <p className="text-gray-600 mt-3">
@@ -53,7 +53,7 @@ export default function ProfitLossPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">The P&amp;L page</h2>
         <p className="text-gray-600 mb-3">Eight cards at the top:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Total Trips</strong>, <strong>Total Revenue</strong>, <strong>Total Expenses</strong> (extras&rsquo; supplier cost included)</li>
+          <li><strong>Total Trips</strong>, <strong>Total Revenue</strong>, <strong>Total Expenses</strong> (including the supplier cost of extras not yet confirmed by their supplier)</li>
           <li><strong>Net Commission</strong> &mdash; with the commission in and out beneath it</li>
           <li><strong>Gross Profit</strong> and <strong>Avg Margin</strong> &mdash; profit over revenue across the trips shown</li>
           <li><strong>Profitable</strong> and <strong>Loss-Making</strong> &mdash; how many trips are in the black and the red</li>
@@ -75,7 +75,7 @@ export default function ProfitLossPage() {
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Revenue</strong> &mdash; as above, marked when it is the quote; what has been paid beneath it.</li>
-          <li><strong>Expenses</strong> &mdash; with what is still pending, and the extras&rsquo; supplier cost when there is one.</li>
+          <li><strong>Expenses</strong> &mdash; with what is still pending, and the supplier cost of extras not yet confirmed by their supplier.</li>
           <li><strong>Commission</strong> &mdash; the net, with in and out beneath it.</li>
         </ul>
         <p className="mt-3 text-gray-600">
@@ -108,9 +108,10 @@ export default function ProfitLossPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Reports</h2>
         <p className="text-gray-600">
-          The yearly financial dashboard &mdash; Overview, Revenue, Cash Flow, Tax Summary and Commissions, each with CSV
-          export &mdash; is <strong>Reports</strong>, described in{' '}
-          <Link href="/docs/expenses-commissions" className="text-primary-600 hover:underline">Expenses &amp; Commissions</Link>.
+          All your trips together &mdash; what was sold and received, what customers and suppliers still owe, profit by trip and
+          money in and out by month, for the period you choose, with a CSV for your accountant &mdash; are on the
+          <strong> Finance</strong> tab of <strong>Reports</strong>, described in{' '}
+          <Link href="/docs/analytics-reports" className="text-primary-600 hover:underline">Analytics &amp; Reports</Link>.
         </p>
       </section>
 

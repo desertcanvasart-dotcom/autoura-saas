@@ -95,6 +95,7 @@ const steps: Step[] = [
       'Type rough notes, and Polish turns them into a finished message in the client\u2019s language',
       'Read foreign messages in your own language',
       'Client voice notes arrive already written out',
+      'See every email exactly as it will arrive before it goes, and who on your team answered',
     ],
     screen: { src: '/screens/inbox-copilot.webp', alt: 'The Autoura WhatsApp inbox with a customer conversation and a reply drafted by Copilot, ready to use', w: 1600, h: 1110 },
   },
@@ -112,12 +113,14 @@ const steps: Step[] = [
   {
     label: 'Quote correctly',
     title: 'Prices come from your own rates, not from memory',
-    text: 'Paste a conversation and AI lays out the days. The Quote Builder then prices each one from your hotels, cruises, guides, transport and entrance fees, for the right season and group size.',
+    text: 'Paste a conversation and AI lays out the days. Agree them with the customer first if you like, then the Quote Builder prices each one from your hotels, cruises, guides, transport and entrance fees, for the right season and group size.',
     points: [
       'A missing rate is flagged, never guessed',
       'Warnings for a night with no hotel, a wrong hotel name or a very long drive',
       'Your cost, markup and selling price on one screen',
       'Child prices by age, and a markup for each type of service',
+      'Agree the days first: a plan with no price and up to three options, and only the one they choose is priced',
+      'The trip\u2019s costs as a spreadsheet, or saved to your Google Drive',
     ],
     screen: { src: '/screens/quote-builder.webp', alt: 'The Autoura Quote Builder pricing a day in Cairo, with transport, guide, hotel and entrance fees', w: 1600, h: 1290 },
   },
@@ -130,7 +133,8 @@ const steps: Step[] = [
       'You see when they open it',
       'Up to three other versions to choose from: other hotels, without hotels, or a guide in another language',
       'In their own language: 11 languages, every sentence checked against your English and approved by you',
-      'A PDF is there too, for those who prefer it',
+      'A PDF is there too, for those who prefer it, and the quote email comes in your look as well',
+      'Hotel names can stay hidden until the deposit is paid: they see \u201cyour 4-star hotel in Cairo\u201d',
     ],
     screen: { src: '/screens/quote-page.webp', alt: 'A customer\u2019s quote page in the agency\u2019s own colours, titled Cairo, Aswan and the Nile', w: 1600, h: 1075 },
     phones: [{ src: '/screens/quote-page-price.webp', alt: 'The price and the Accept this quote button on a phone', ...PHONE }],
@@ -140,7 +144,9 @@ const steps: Step[] = [
     title: 'Suppliers confirm online, and customers see their trip on one page',
     text: 'Send a supplier a link. They accept, decline or name the car and guide, with no login and no app. After booking, the customer\u2019s quote link becomes their trip page.',
     points: [
+      'Ask hotels, cruises, transport and guides for rates in one click, with their answers matched to the trip',
       'Reply deadlines, and who could cover when someone says no',
+      'One list per trip of what is still missing, with a bell each morning',
       'Payments, guide and driver contacts, live updates and chat for the traveller',
       'Tasks, departures and daily limits for your own team',
     ],
@@ -154,7 +160,7 @@ const steps: Step[] = [
     title: 'Know what each trip makes, then ask for the review',
     text: 'Invoices, payments, supplier bills and expenses belong to the trip, so its profit is there before departure and after. When the trip is over, Autoura reminds you to ask for a review, with the message ready.',
     points: [
-      'See who owes you, and whom you owe',
+      'See who owes you, and what each supplier is owed and by when, with a monthly statement to send them',
       'Upload a supplier\u2019s bill, and AI fills in the fields',
       'Work in several currencies',
     ],
@@ -165,12 +171,12 @@ const steps: Step[] = [
 // Live trip operations: the office, the field and the traveller on one live picture (docs/on-the-ground).
 const groundPoints = [
   { title: 'In the office', screen: { src: '/screens/ground-office.webp', alt: 'The ops view on a phone: three trips running today, each with its latest update and unread messages', ...PHONE }, text: 'See every trip running today, live, from your desk or your phone. A tap from the field reaches your phone at once, and the traveller\u2019s messages wait in one place.' },
-  { title: 'In the field', screen: { src: '/screens/ground-field.webp', alt: 'A guide\u2019s staff link on a phone, with buttons for Departed, Arrived, Picked up, Running late and more', ...PHONE }, text: 'Guides, drivers, airport and hotel staff get a private link, with no app and no login. One tap says \u201cpicked up\u201d, \u201carrived\u201d or \u201crunning late\u201d.' },
+  { title: 'In the field', screen: { src: '/screens/ground-field.webp', alt: 'A guide\u2019s staff link on a phone, with buttons for Departed, Arrived, Picked up, Running late and more', ...PHONE }, text: 'Guides, drivers, airport and hotel staff get a private link, with no app and no login. One tap says \u201cpicked up\u201d, \u201carrived\u201d or \u201crunning late\u201d. What they pay from the trip cash they send from the same phone, or as a receipt photo on WhatsApp.' },
   { title: 'With the traveller', screen: { src: '/screens/ground-traveller.webp', alt: 'The traveller\u2019s trip page on a phone: their guide and driver, with you today, and the live updates', ...PHONE }, text: 'Their trip page shows who is with them today and the latest updates, with a chat to your office and a button to report a problem.' },
 ]
 
 const agentPoints = [
-  { title: 'They prepare', text: 'An agent works through its own tasks: a draft quote, a reply, a booking that needs a next step.' },
+  { title: 'They prepare', text: 'Each agent has a job: ask suppliers for rates, chase what each trip still needs, follow up customers who went quiet, or write to past clients about a new trip.' },
   { title: 'You approve', text: 'What it wants to send waits for a person. Approve it, and the app sends exactly that.' },
   { title: 'You stay in control', text: 'You choose what each agent may see and do, and its work is recorded.' },
 ]
@@ -178,7 +184,7 @@ const agentPoints = [
 const featureGroups = [
   {
     icon: MessageSquare, title: 'Messages',
-    bullets: ['WhatsApp with photos, files and voice notes', 'Gmail with signatures, templates and scheduled sending', 'Alerts on your phone and computer', 'One list of leads from WhatsApp, email and your website', 'A report of how fast each enquiry is answered'],
+    bullets: ['WhatsApp with photos, files and voice notes', 'Gmail with signatures, templates and scheduled sending', 'Alerts on your phone and computer', 'One list of leads from WhatsApp, email and your website', 'A report of how fast each enquiry is answered', 'Past clients to write to again, and who came back'],
   },
   {
     icon: DollarSign, title: 'Rates and pricing',
@@ -194,11 +200,11 @@ const featureGroups = [
   },
   {
     icon: Truck, title: 'Operations',
-    bullets: ['A calendar of every trip, guide and vehicle', 'Supplier vouchers, ready to send', 'Tasks created from the trip', 'Daily limits that prevent overbooking', 'Passport and traveller details from the customer'],
+    bullets: ['A calendar of every trip, guide and vehicle', 'Supplier vouchers, ready to send', 'Tasks created from the trip', 'Daily limits that prevent overbooking', 'Passport and traveller details from the customer', 'Rooming lists for each hotel and cruise', 'Trip cash for guides and representatives, with receipts'],
   },
   {
     icon: BarChart3, title: 'Money',
-    bullets: ['Invoices, deposits and receipts', 'Payment reminders', 'Supplier bills, expenses and commissions', 'Profit for each trip and cash flow for the year'],
+    bullets: ['Invoices, deposits, discounts and receipts', 'Payment reminders', 'Supplier payments by due date, bills and commissions', 'Profit for each trip, and money in and out by month'],
   },
   {
     icon: Globe, title: 'Your website',

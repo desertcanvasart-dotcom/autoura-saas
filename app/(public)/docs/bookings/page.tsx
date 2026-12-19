@@ -53,7 +53,7 @@ export default function BookingsPage() {
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Statuses</h3>
         <p className="text-gray-600 mb-3">Three follow the payments by themselves:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Pending Deposit</strong> &mdash; Less than the deposit has been paid. When part of it is in, the booking reads <strong>Deposit part paid</strong> and shows what is missing. If you agreed to a smaller deposit, a manager clicks <strong>Accept as deposit</strong> on the booking: it is confirmed and the rest stays in the balance</li>
+          <li><strong>Pending Deposit</strong> &mdash; Less than the deposit has been paid. When part of it is in, the booking reads <strong>Deposit part paid</strong> and shows what is missing. If you agreed to a smaller deposit, an owner, admin or manager clicks <strong>Accept as deposit</strong> on the booking: it is confirmed and the rest stays in the balance</li>
           <li><strong>Confirmed</strong> &mdash; The deposit is paid (or any payment, when there is no deposit). A refund on a fully paid booking brings it back here.</li>
           <li><strong>Paid in Full</strong> &mdash; Everything is paid</li>
         </ul>
@@ -77,23 +77,10 @@ export default function BookingsPage() {
           <strong>Booking Information</strong> (client, trip, dates, quote type) and the <strong>Payment Summary</strong> &mdash; total, paid, balance due and a bar with the share paid. Choose who on the team looks after the booking, and sell add-ons and upgrades in <strong>Extras and upgrades</strong> (see <Link href="/docs/extras" className="text-primary-600 hover:underline">Extras &amp; Upgrades</Link>).
         </p>
         <p className="text-gray-600 mt-3 mb-3">
-          <strong>Trip check</strong>, at the top, lists what still has to be done before the trip: each line is <strong>Due</strong> or <strong>Late</strong>, and <strong>Open</strong> takes you to the place to fix it. It looks at:
-        </p>
-        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
-          <li><strong>Money</strong> &mdash; a deposit or balance still to pay</li>
-          <li><strong>Travellers</strong> &mdash; everyone entered, passport numbers and birth dates, passports that run out less than 6 months after the trip, and diet, mobility or medical needs to pass on</li>
-          <li><strong>Flights</strong> &mdash; the arrival and departure flight, with number, date and time: due from 30 days before the trip, late from 7</li>
-          <li><strong>Suppliers</strong> &mdash; hotels, cruises, guides and cars not asked or not confirmed, a supplier who declined or never replied, and cars with no time or pickup place</li>
-          <li><strong>Double bookings</strong> &mdash; a guide, driver or car on two trips the same day</li>
-        </ul>
-        <p className="text-gray-600 mb-3">
-          If a line does not apply, click <strong>Not needed</strong>: it is put aside with your name, and comes back if the situation changes. The same list for every upcoming trip is on the dashboard, under <strong>Needs attention</strong>. While a trip waits for its deposit, only the deposit is listed.
-        </p>
-        <p className="text-gray-600 mb-3">
-          Each morning, the person looking after the trip gets one notification about what is new or has become late on their trips. When nobody looks after a trip, the managers get it. If nothing changed, there is no notification.
-        </p>
-        <p className="text-gray-600 mb-3">
-          <strong>Flights</strong> holds the group&rsquo;s arrival and departure: flight number, airport, date and local time. Fill them in yourself, or let the traveller do it on their trip page; when they add or change one, the same person is told. If someone flies separately, put it in the note.
+          <strong>Trip check</strong>, at the top, lists what still has to be done before the trip: money, travellers, flights and
+          suppliers, each <strong>Due</strong> or <strong>Late</strong>, with <strong>Open</strong> to fix it and <strong>Not needed</strong> to
+          put it aside. <strong>Flights</strong> holds the group&rsquo;s arrival and departure, which the traveller can fill in too. See{' '}
+          <Link href="/docs/trip-check" className="text-primary-600 hover:underline">Trip Check</Link> for every rule and the morning bell.
         </p>
         <ScreenshotPlaceholder caption="Booking Overview: Booking Information, the Payment Summary bar, and Extras and upgrades" />
 
@@ -133,19 +120,10 @@ export default function BookingsPage() {
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Trip cash</h3>
         <p className="text-gray-600 mb-3">
-          The cash the guide, the hotel or airport representative, or the driver of your own car carries to pay on the spot: entrance tickets, tips, water, check-in help, fuel and tolls. Each person has their own amount per currency; Egyptian pounds and dollars are kept apart and never converted into each other.
-        </p>
-        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
-          <li><strong>Suggested from this trip</strong> &mdash; the services no supplier is booked for, added up per person in the currency they are priced in. Type the name and click <strong>Add</strong>; change the amount afterwards if you like.</li>
-          <li><strong>Hand over</strong> records that the cash was given. <strong>Copy for WhatsApp</strong> or <strong>Print</strong> gives the person a cash sheet: what they got and what it is for.</li>
-          <li><strong>Add what they spent</strong> &mdash; what the person paid out of the cash, the amount, the day, and the receipt photo. Above a set amount (EGP 1,000 or USD 20) the photo is required. Choose the service it pays for: the payment then replaces that service&rsquo;s estimate in the trip&rsquo;s profit instead of adding to it. Every payment is a paid expense of the trip.</li>
-          <li><strong>Send them their link</strong> &mdash; the person adds what they pay from their own phone, with a photo of the receipt, without a login. The link opens their cash on this trip only: what they were given, what they spent and what is left. It is copied for you, and WhatsApp opens with it when you have their number; Autoura never sends it. <strong>Stop link</strong> turns it off (a new one can be made).</li>
-          <li>What they send waits, marked <strong>not counted yet</strong>, until you <strong>Accept</strong> it (choosing the service it pays for, if any) or <strong>Reject</strong> it. Only accepted payments count in their cash and become costs of the trip. They can take back a payment while it waits. Cash is settled once nothing is waiting.</li>
-          <li><strong>Receipt photos on WhatsApp</strong> &mdash; when someone carrying cash sends a photo of a receipt to your WhatsApp number, from the day before the trip to 3 days after it, AI reads it: what was paid, the total, the currency and the day. It becomes a payment marked <strong>Read from their WhatsApp photo</strong>, with the photo as its receipt, and waits for you like one from their link. Check the amount before you accept it. This needs their number saved on their cash. Nothing is read when the photo is not a receipt, the total is not clear, the currency is one they don&rsquo;t carry, or the number carries cash on two trips at once. Nothing is sent back to them.</li>
-          <li><strong>Settle</strong> after the trip (the buttons appear once it has ended; <strong>Settle now</strong> is there for an early close): the leftover came back, or is kept for the person&rsquo;s next trip (recorded either way), or they spent more and were paid the difference.</li>
-        </ul>
-        <p className="text-gray-600 mb-3">
-          Payments a person sent from their link are listed under <strong>Needs attention</strong> until you decide. A trip that has ended with cash not settled is listed on the dashboard under <strong>Needs attention</strong>, urgent once a week has passed or when someone is owed money. Reports &rarr; Money shows all the cash still out, under <strong>Trip cash with guides and representatives</strong>.
+          The <strong>Trip cash</strong> tab records the cash a guide, a representative or your own driver carries on the trip: what you
+          gave, what they spent (entered by you, from their own link, or read from a receipt photo they send on WhatsApp), and what came
+          back. See{' '}
+          <Link href="/docs/trip-cash" className="text-primary-600 hover:underline">Trip Cash</Link>.
         </p>
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Documents</h3>
@@ -178,7 +156,7 @@ export default function BookingsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Sending the Confirmation</h2>
         <p className="text-gray-600">
-          On a B2C or direct booking, <strong>Send Email</strong> and <strong>WhatsApp</strong> in the header send the client their booking confirmation (managers and admins). Each appears when there is somewhere to send it &mdash; the client&apos;s email, or their WhatsApp number or phone, from the client record or the itinerary. A B2B booking is confirmed to the partner instead.
+          On a B2C or direct booking, <strong>Send Email</strong> and <strong>WhatsApp</strong> in the header send the client their booking confirmation (managers and admins); the email opens as a preview first. Each appears when there is somewhere to send it &mdash; the client&apos;s email, or their WhatsApp number or phone, from the client record or the itinerary. A B2B booking is confirmed to the partner instead.
         </p>
       </section>
 
