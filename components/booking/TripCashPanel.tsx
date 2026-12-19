@@ -361,7 +361,7 @@ function FloatBlock({ f, data, today, busy, run }: { f: Float; data: CashData; t
               <span className="w-14 shrink-0 text-xs text-gray-500">{day(s.spent_on)}</span>
               <span className={`min-w-0 flex-1 break-words ${s.status === 'rejected' ? 'text-gray-400 line-through' : 'text-gray-800'}`}>
                 {s.description}
-                {s.status === 'waiting' && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Sent by {f.holder_name}: not counted yet</span>}
+                {s.status === 'waiting' && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">{s.entered_via === 'whatsapp' ? 'Read from their WhatsApp photo: check the amount' : `Sent by ${f.holder_name}`}: not counted yet</span>}
                 {s.status === 'rejected' && <span className="ml-2 text-xs text-red-700 no-underline">rejected</span>}
               </span>
               {s.receipt_path ? (

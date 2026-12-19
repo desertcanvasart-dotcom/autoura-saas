@@ -58,6 +58,11 @@ WhatsApp and on paper.
   wait (not counted) until accepted, then become trip costs; settling waits
   for every decision; waiting lines show in Needs attention.
 - **C:** a receipt photo sent on WhatsApp is read by AI into a spending line
-  for the office to accept.
+  for the office to accept. *Built 2026-12-19 (migration 547), choices as recommended:*
+  automatic, for photos from the number saved on someone's cash, from the
+  day before their trip to 3 days after it, on one trip only; one waiting
+  payment for the total, the photo kept as its receipt; nothing when it is
+  not a receipt, the total is unclear or the currency is not one they carry;
+  no reply sent.
 
 Nothing here sends money or messages by itself.

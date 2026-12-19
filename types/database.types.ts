@@ -2388,6 +2388,7 @@ export interface Database {
       }
       trip_cash_spends: {
         Row: {
+          whatsapp_message_id: string | null
           id: string
           tenant_id: string
           float_id: string
@@ -2405,6 +2406,7 @@ export interface Database {
           created_at: string
         }
         Insert: {
+          whatsapp_message_id?: string | null
           id?: string
           tenant_id: string
           float_id: string
@@ -2422,6 +2424,7 @@ export interface Database {
           created_at?: string
         }
         Update: {
+          whatsapp_message_id?: string | null
           id?: string
           tenant_id?: string
           float_id?: string

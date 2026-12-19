@@ -182,11 +182,12 @@ export async function receiptOver(db: SupabaseClient, tenantId: string): Promise
 
 /**
  * Save a payment. From the office it is accepted at once and filed as a paid
- * cost of the trip; from the holder's link it waits for the office and is
- * filed only when accepted (acceptSpend).
+ * cost of the trip; from the holder's link, or read from a WhatsApp receipt
+ * photo (547), it waits for the office and is filed only when accepted
+ * (acceptSpend).
  */
 export async function addSpend(db: SupabaseClient, tenantId: string, f: FloatRow & { booking_id: string }, booking: CashBooking, input: SpendInput,
-  by: { via: 'office'; userId: string } | { via: 'holder' }): Promise<SpendOutcome> {
+  by: { via: 'office'; userId: string } | { via: 'holder' } | { via: 'whatsapp'; messageId: string }): Promise<SpendOutcome> {
   if (f.settled_at) return { ok: false, error: 'This cash is settled. Open it again to add a payment.', status: 400 }
   const service = await serviceOnTrip(db, tenantId, booking, input.serviceId)
   if (!service.ok) return { ok: false, error: 'That service is not on this trip.', status: 400 }
@@ -220,6 +221,7 @@ export async function addSpend(db: SupabaseClient, tenantId: string, f: FloatRow
     description: input.description, amount: input.amount, itinerary_service_id: input.serviceId, receipt_path: stored?.path ?? null,
     receipt_type: stored?.type ?? null, expense_id: expenseId,
     entered_via: by.via, status: by.via === 'office' ? 'accepted' : 'waiting', entered_by: by.via === 'office' ? by.userId : null,
+    ...(by.via === 'whatsapp' ? { whatsapp_message_id: by.messageId } : {}),
   }).select(SPEND_COLS).single()
   if (error) {
     // Never leave a cost behind without its payment.

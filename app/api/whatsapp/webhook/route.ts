@@ -34,6 +34,7 @@ import { generateDraftReplies } from '@/lib/copilot-suggest'
 import { answerGroupToursOnWhatsApp } from '@/lib/group-tours/auto-reply'
 import { noticeExtrasOnWhatsApp } from '@/lib/extras-chat/notice'
 import { transcribeMessage, transcriptionEnabled, VOICE_ROW_COLS, type VoiceRow } from '@/lib/whatsapp/transcribe'
+import { readCashReceiptPhoto } from '@/lib/trip-cash-receipt-server'
 import { whatsappModel } from '@/lib/ai/models'
 import { notifyTeam, bellSnippet } from '@/lib/notifications'
 import { pickInboundClient, type InboundClientMatch } from '@/lib/whatsapp-inbound-client'
@@ -896,6 +897,29 @@ async function processInboundWhatsAppMessage({
         await groupToursAnswered(out.transcript.text)
         await noticeExtras(out.transcript.text)
         await pregenerateDrafts(out.transcript.text, true)
+      }
+    })
+  }
+
+  // ============================================
+  // STEP 7: A receipt photo from someone carrying trip cash (547)
+  // ============================================
+  // When the sender's number is saved on cash for one trip running now, the
+  // photo is read by AI (lib/trip-cash-receipt-server). A receipt with a clear
+  // total becomes a payment that waits for the office. Nothing is sent back.
+  if (tenantId && conversationId && !msgError && (mediaType || '').startsWith('image/')) {
+    after(async () => {
+      const admin = getServiceClient()
+      if (!admin) return
+      try {
+        const { data: row } = await admin.from('whatsapp_messages').select(VOICE_ROW_COLS)
+          .eq('tenant_id', tenantId).eq('message_sid', messageSid).maybeSingle()
+        if (!row) return
+        const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
+        const out = await readCashReceiptPhoto(admin as never, row as VoiceRow, phoneNumber, today)
+        if (out.made) console.log('trip cash: a receipt photo became a waiting payment', out.spendId)
+      } catch (e) {
+        console.error('trip cash: reading a receipt photo failed:', e instanceof Error ? e.message : e)
       }
     })
   }
