@@ -16,9 +16,10 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   const body = await request.json().catch(() => ({}))
   const ready = await checkDecidable(s.store, s.person, id)
   if (!ready.ok) return respond(ready.outcome)
-  // A quote goes out from the company's own email or WhatsApp: the same
-  // per-person and per-company limits as the Send buttons.
-  if (ready.intent.kind === 'quote.send' || ready.intent.kind === 'whatsapp.follow_up') {
+  // A quote, a follow-up or a past client's email goes to a customer from the
+  // company's own email or WhatsApp: the same per-person and per-company
+  // limits as the Send buttons.
+  if (ready.intent.kind === 'quote.send' || ready.intent.kind === 'whatsapp.follow_up' || ready.intent.kind === 'client.past_trip') {
     const channel = ready.intent.kind === 'quote.send' && (body.channel === 'whatsapp' || body.channel === 'email') ? body.channel : channelOf(ready.intent)
     const limited = await sendGuard(channel === 'email' ? 'email' : 'messaging')
     if (limited) return limited

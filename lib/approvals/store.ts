@@ -20,6 +20,8 @@ import { rateFollowUpTarget, rateRequestTarget } from '@/lib/agents/rate-intents
 import { followUpTarget, sendFollowUp } from '@/lib/whatsapp/follow-up'
 import type { FollowUpLanguage } from '@/lib/whatsapp-templates'
 import { supplierMail, type SigningUser } from './supplier-mail'
+import { pastClientTarget } from '@/lib/agents/past-client'
+import { cairoToday, loadPastClient } from '@/lib/past-clients-server'
 
 const COLUMNS = 'id, tenant_id, agent_id, agent_name, kind, target_table, target_id, payload, preview, target_fingerprint, reason, status, expires_at, result, task_id'
 
@@ -105,6 +107,12 @@ export function approvalStore(admin: SupabaseClient): ApprovalStore {
 
     followUp: intent => followUpTarget(admin, intent.tenant_id, intent.target_id, intent.payload.language as FollowUpLanguage),
 
+    async pastClient(intent) {
+      const p = intent.payload
+      const c = await loadPastClient(admin, intent.tenant_id, intent.target_id, cairoToday())
+      return pastClientTarget(c, String(p.subject ?? ''), String(p.message ?? ''), (p.task_id as string | undefined) ?? null)
+    },
+
     async rate(intent) {
       const p = intent.payload
       if (intent.kind === 'rate.request') {
@@ -170,7 +178,7 @@ export function approvalExecutors(admin: SupabaseClient, userDb: SupabaseClient,
       return sent.ok ? { ok: true, detail: { message_id: sent.message.id ?? null } } : sent
     },
 
-    supplierMail: (intent, payload) => supplierMail({ admin, userDb, actor, user }, intent, payload),
+    supplierMail: (intent, payload) => supplierMail({ admin, userDb, actor, user, appBase }, intent, payload),
 
     async previewSend(kind, p, opts) {
       if (kind === 'quote.send') {

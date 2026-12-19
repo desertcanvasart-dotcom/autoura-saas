@@ -340,6 +340,10 @@ export async function middleware(request: NextRequest) {
     // A traveller's trips with one company (520): signs in by code and checks
     // the traveller session cookie itself (app/my-trips/MyTrips.tsx).
     '/my-trips',
+    // "Don't write to me again" from a past-client email (545): a signed
+    // link; opening changes nothing, the page's button does
+    // (app/stop/[token]/page.tsx).
+    '/stop',
   ]
   // Exact match or a true sub-path ('/contact/foo'), never a shared prefix
   // (a protected route must NOT match public '/contact' just because it

@@ -19,7 +19,7 @@ interface Seat {
   id: string; department_id: string; name: string; description: string | null
   holder_member_id: string | null; holder_agent_id: string | null
   backup_member_id?: string | null
-  takes_generated: boolean; takes_trip_checks?: boolean; takes_enquiries?: boolean; sort_order: number; open_tasks: number
+  takes_generated: boolean; takes_trip_checks?: boolean; takes_enquiries?: boolean; takes_past_clients?: boolean; sort_order: number; open_tasks: number
 }
 interface Notice { kind: 'success' | 'error'; text: string }
 type HolderValue = string // '' = vacant, 'p:<id>' = person, 'a:<id>' = agent
@@ -121,7 +121,7 @@ export default function SeatsPage() {
     if (r.ok) load()
   }
 
-  const setCompanyJob = async (seat: Seat, what: 'takes_trip_checks' | 'takes_enquiries', on: boolean) => {
+  const setCompanyJob = async (seat: Seat, what: 'takes_trip_checks' | 'takes_enquiries' | 'takes_past_clients', on: boolean) => {
     const r = await send(seat.id, `/api/settings/seats/${seat.id}`, 'PATCH', { [what]: on })
     if (r.ok) load()
   }
@@ -278,6 +278,10 @@ export default function SeatsPage() {
                     <label className="flex items-start gap-2 text-xs text-gray-700">
                       <input type="checkbox" className="mt-0.5" checked={!!s.takes_enquiries} disabled={busy === s.id} onChange={e => setCompanyJob(s, 'takes_enquiries', e.target.checked)} />
                       <span>Follows up enquiries: a task for each customer who waits too long or goes silent before booking. One seat for the whole company.</span>
+                    </label>
+                    <label className="flex items-start gap-2 text-xs text-gray-700">
+                      <input type="checkbox" className="mt-0.5" checked={!!s.takes_past_clients} disabled={busy === s.id} onChange={e => setCompanyJob(s, 'takes_past_clients', e.target.checked)} />
+                      <span>Writes to past clients: a task for each one due a message about a new trip (Clients → Past clients), at most 5 a day. One seat for the whole company.</span>
                     </label>
                     {s.holder_agent_id && (
                       <label className="flex flex-wrap items-center gap-2 text-xs text-gray-700">

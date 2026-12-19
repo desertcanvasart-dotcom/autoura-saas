@@ -1,6 +1,6 @@
 # Past-client agent: who to write to again for a new trip
 
-Status (2026-12-18): all 10 choices settled by the owner as recommended. Stage A built (migration 544): Clients → Past clients, the upload, "Don't contact again".
+Status (2026-12-18): all 10 choices settled by the owner as recommended. Stage A built (migration 544): Clients → Past clients, the upload, "Don't contact again". Stage B built (migration 545): the seat tick "Writes to past clients", 5 tasks a day, the agent drafts one email per client into Approvals (kind client.past_trip), a signed "stop these emails" link (/stop/<token>, the page's button changes it, not opening it). The email names no price: tours have no shown "from" price, and the engine needs dates and travellers.
 
 ## 1. What exists, and what is missing
 

@@ -217,6 +217,17 @@ export default function AiAgentsPage() {
         <p className="text-gray-600 mb-3">
           At most 10 new tasks a day are opened, only for requests active in the last 21 days. Customers who are blocked, booked, turned the quote down or were closed on the <Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales board</Link> are left alone, and the agent never moves a card, offers a discount or promises a date. Trips longer than a day, children, a tour with a missing rate and a customer who already has a quote are left to your team. A person can hold this seat too.
         </p>
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">An Agent That Writes to Past Clients</h3>
+        <p className="text-gray-600 mb-3">
+          In <strong>Settings &rsaquo; Seats</strong>, tick <strong>Writes to past clients</strong> on one seat, and give it to an agent with <strong>Read its tasks</strong>, <strong>Work its tasks</strong>, <strong>Read messages</strong> and <strong>Draft replies</strong> (the enquiry agent can hold both seats). Then:
+        </p>
+        <ol className="list-decimal list-inside space-y-2 text-gray-700 mb-3">
+          <li>Each client due on <strong>Clients &rsaquo; Past clients</strong> who has an email address gets a task: at most 5 new a day, longest waiting first.</li>
+          <li>The agent writes one short, personal email in their language: it remembers their trip and suggests one or two of your tours they have not done. It names a sale only if one is on now, and never a price or another discount.</li>
+          <li>The email waits in <strong>Approvals</strong>. Anyone on your team can change the words and send it; your name and company are added at the end, with a link to stop these emails.</li>
+          <li>Once it is sent, the client leaves the list for 12 months. Nothing more goes if they don&apos;t answer.</li>
+          <li>The task closes by itself if somebody writes to them, they write or book, or they ask not to be contacted.</li>
+        </ol>
         <ScreenshotPlaceholder caption="The Approvals page: a proposal to send a quote, with its price, recipient, the agent's note, and Approve and Reject" />
       </section>
 

@@ -27,6 +27,7 @@ import { proposedRateTarget } from './rate-intents'
 import { adminDb } from '@/lib/supabase-server'
 import { followUpTarget } from '@/lib/whatsapp/follow-up'
 import { FOLLOW_UP_LANGUAGES, isFollowUpLanguage, type FollowUpLanguage } from '@/lib/whatsapp-templates'
+import { proposedPastClientTarget } from './past-client'
 
 type Body = Record<string, unknown>
 
@@ -41,6 +42,8 @@ export const INTENT_KINDS = {
   'supplier.cancel': { scope: 'suppliers:propose', channels: ['email'] },
   // The company's approved WhatsApp follow-up (docs/plans/ENQUIRY-AGENT.md, migration 538).
   'whatsapp.follow_up': { scope: 'messages:draft', channels: ['whatsapp'] },
+  // One personal email to a past client, in the agent's words (docs/plans/PAST-CLIENT-AGENT.md, migration 545).
+  'client.past_trip': { scope: 'messages:draft', channels: ['email'] },
 } as const satisfies Record<string, { scope: AgentScope; channels: readonly string[] }>
 export type IntentKind = keyof typeof INTENT_KINDS
 export type IntentChannel = 'email' | 'whatsapp'
@@ -50,7 +53,7 @@ export type LineNoticeKind = 'supplier.message' | 'supplier.cancel'
 export const isRateKind = (k: string): k is RateIntentKind => k === 'rate.request' || k === 'rate.remind' || k === 'rate.reply'
 export const isLineNotice = (k: string): k is LineNoticeKind => k === 'supplier.message' || k === 'supplier.cancel'
 /** The agent wrote the words: the approver may change them before they go. */
-export const hasMessage = (k: string): boolean => k === 'rate.reply' || k === 'supplier.message'
+export const hasMessage = (k: string): boolean => k === 'rate.reply' || k === 'supplier.message' || k === 'client.past_trip'
 
 /** What building a proposal gives: the target, or why it can't be proposed (or approved). */
 export type BuiltTarget = { ok: true; target: IntentTarget } | { ok: false; status: number; code: string; message: string }
@@ -79,7 +82,7 @@ export function isIntentKind(v: unknown): v is IntentKind {
 
 /** What the approver is shown, and what will run. Pure, so the approval route can rebuild and compare. */
 export interface IntentTarget {
-  targetTable: 'b2c_quotes' | 'b2b_quotes' | 'booking_supplier_status' | 'accommodation_rates' | 'nile_cruises' | 'rate_requests' | 'whatsapp_conversations' | 'suppliers'
+  targetTable: 'b2c_quotes' | 'b2b_quotes' | 'booking_supplier_status' | 'accommodation_rates' | 'nile_cruises' | 'rate_requests' | 'whatsapp_conversations' | 'suppliers' | 'clients'
   /** Which stay of which trip, when one record can be asked more than once (rate.request). */
   targetKey?: string
   payload: Record<string, unknown>
@@ -277,9 +280,9 @@ export async function loadLine(tx: PoolClient, tenantId: string, id: string): Pr
 
 const OUT = 'id, kind, target_table, target_id, task_id, status, preview, reason, decision_note, decided_at, executed_at, error, expires_at, created_at, updated_at'
 
-/** POST /api/v1/intents {kind, target_id, channel, reason?, task_id?, parts?, row_key?, message?, expects_answer?, language?} */
+/** POST /api/v1/intents {kind, target_id, channel, reason?, task_id?, parts?, row_key?, message?, subject?, expects_answer?, language?} */
 export async function proposeIntent(tx: PoolClient, ctx: AgentContext, body: Body): Promise<HandlerResult> {
-  const extra = Object.keys(body).filter(k => !['kind', 'target_id', 'channel', 'reason', 'task_id', 'parts', 'row_key', 'message', 'expects_answer', 'language'].includes(k))
+  const extra = Object.keys(body).filter(k => !['kind', 'target_id', 'channel', 'reason', 'task_id', 'parts', 'row_key', 'message', 'subject', 'expects_answer', 'language'].includes(k))
   if (extra.length) return fail(400, 'unknown_field', `Not something an agent can set here: ${extra.slice(0, 5).join(', ')}. The recipient is always the one on file.`)
   if (!isIntentKind(body.kind)) return fail(400, 'invalid', `kind is one of ${Object.keys(INTENT_KINDS).join(', ')}.`)
   const kind = body.kind
@@ -308,8 +311,9 @@ export async function proposeIntent(tx: PoolClient, ctx: AgentContext, body: Bod
     if (!m.ok) return fail(400, 'invalid', m.message)
     message = m.message
   } else if (body.message !== undefined && body.message !== null) {
-    return fail(400, 'invalid', `${kind} uses the company's own wording: message is for rate.reply and supplier.message.`)
+    return fail(400, 'invalid', `${kind} uses the company's own wording: message is for rate.reply, supplier.message and client.past_trip.`)
   }
+  if (kind !== 'client.past_trip' && body.subject !== undefined && body.subject !== null) return fail(400, 'invalid', 'subject is for client.past_trip only.')
   if (kind !== 'rate.request' && body.row_key !== undefined && body.row_key !== null) return fail(400, 'invalid', 'row_key is for rate.request only.')
   if (body.expects_answer !== undefined && body.expects_answer !== null && (kind !== 'rate.reply' || typeof body.expects_answer !== 'boolean')) {
     return fail(400, 'invalid', 'expects_answer is true or false, for rate.reply only.')
@@ -330,6 +334,8 @@ export async function proposeIntent(tx: PoolClient, ctx: AgentContext, body: Bod
     const seen = (await tx.query('select 1 from public.whatsapp_conversations where id = $1 and tenant_id = $2', [body.target_id, ctx.tenantId])).rows[0]
     if (!seen) return fail(404, 'not_found', 'No such WhatsApp conversation in this company.')
     built = await followUpTarget(adminDb() as never, ctx.tenantId, body.target_id, body.language as FollowUpLanguage)
+  } else if (kind === 'client.past_trip') {
+    built = await proposedPastClientTarget(tx, ctx, body.target_id, body.subject, message as string, taskId)
   } else if (isRateKind(kind)) {
     built = await proposedRateTarget(tx, ctx, kind, body, taskId, message)
   } else {

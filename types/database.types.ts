@@ -10884,6 +10884,7 @@ export interface Database {
       }
       seats: {
         Row: {
+          takes_past_clients: boolean
           id: string
           tenant_id: string
           department_id: string
@@ -10901,6 +10902,7 @@ export interface Database {
           backup_member_id: string | null
         }
         Insert: {
+          takes_past_clients?: boolean
           id?: string
           tenant_id: string
           department_id: string
@@ -10918,6 +10920,7 @@ export interface Database {
           backup_member_id?: string | null
         }
         Update: {
+          takes_past_clients?: boolean
           id?: string
           tenant_id?: string
           department_id?: string
