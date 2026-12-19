@@ -357,45 +357,49 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
           /* Multi-select */
           <div className="space-y-0.5">
             {value.selectedItems.length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {value.selectedItems.map((item, i) => (
-                  <span
-                    key={`${item.rateId}-${i}`}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs bg-blue-50 text-blue-700 rounded cursor-pointer hover:bg-red-50 hover:text-red-600 transition-colors"
-                    onClick={() => onChange({ ...value, selectedItems: value.selectedItems.filter((_, n) => n !== i) })}
-                    title={`${item.name} — click to remove`}
-                  >
-                    {(() => {
-                      const shown = isRoute ? routeLabel(item.name) : item.name
-                      return shown.length > 48 ? shown.substring(0, 48) + '…' : shown
-                    })()}
-                    {' '}{money(item[rateKey])}
-                    {item.pricingBasis === 'per_person' && <span className="opacity-70">/person</span>}
-                    {item.pricingBasis === 'per_unit' && (
-                      <span className="opacity-70">/unit{item.unitCapacity ? ` of ${item.unitCapacity}` : ''}</span>
-                    )}
-                    {guideMealDefault !== undefined && (() => {
-                      // The guide's portion of this meal, for a restaurant
-                      // that does not feed the guide (guide-meals.ts).
-                      const on = item.guideMeal ?? guideMealDefault
-                      return (
-                        <button
-                          type="button"
-                          aria-pressed={on}
+              // Each pick is a tag; only its × takes it off (a click on the
+              // name took meals off by mistake, 2026-12-19). Meals put the
+              // guide's meal on a line of its own under the tag (guide-meals.ts).
+              <div className={guideMealDefault !== undefined ? 'flex flex-col items-start gap-1' : 'flex flex-wrap gap-1'}>
+                {value.selectedItems.map((item, i) => {
+                  const remove = () => onChange({ ...value, selectedItems: value.selectedItems.filter((_, n) => n !== i) })
+                  const tag = (
+                    <span className="inline-flex max-w-full items-center gap-1 px-1.5 py-0.5 text-xs bg-blue-50 text-blue-700 rounded" title={item.name}>
+                      <span className="truncate">
+                        {(() => {
+                          const shown = isRoute ? routeLabel(item.name) : item.name
+                          return shown.length > 48 ? shown.substring(0, 48) + '…' : shown
+                        })()}
+                        {' '}{money(item[rateKey])}
+                        {item.pricingBasis === 'per_person' && <span className="opacity-70">/person</span>}
+                        {item.pricingBasis === 'per_unit' && (
+                          <span className="opacity-70">/unit{item.unitCapacity ? ` of ${item.unitCapacity}` : ''}</span>
+                        )}
+                      </span>
+                      <button type="button" onClick={remove} aria-label={`Remove ${item.name}`} title="Remove"
+                        className="shrink-0 rounded px-0.5 font-bold text-xs hover:bg-red-100 hover:text-red-600">×</button>
+                    </span>
+                  )
+                  if (guideMealDefault === undefined) return <span key={`${item.rateId}-${i}`} className="max-w-full">{tag}</span>
+                  // The guide's portion of this meal, for a restaurant that
+                  // does not feed the guide.
+                  const on = item.guideMeal ?? guideMealDefault
+                  const toggle = () => onChange({ ...value, selectedItems: value.selectedItems.map((it, n) => n === i ? { ...it, guideMeal: !on } : it) })
+                  return (
+                    <div key={`${item.rateId}-${i}`} className="max-w-full">
+                      {tag}
+                      <div className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap pl-1.5 text-[11px] text-gray-500">
+                        <span>Guide&rsquo;s meal:</span>
+                        <button type="button" aria-pressed={on} onClick={toggle}
                           title={on ? 'The guide\u2019s meal is paid: click to take it off' : 'This restaurant does not feed the guide: pay the guide\u2019s meal'}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            onChange({ ...value, selectedItems: value.selectedItems.map((it, n) => n === i ? { ...it, guideMeal: !on } : it) })
-                          }}
-                          className={`ml-0.5 px-1 rounded border text-[11px] leading-4 ${on ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-blue-200 text-blue-600 hover:border-blue-400'}`}
-                        >
-                          {on ? '\u2713 guide' : '+ guide'}
+                          className={`shrink-0 whitespace-nowrap rounded border px-1.5 leading-4 ${on ? 'border-green-600 bg-green-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:border-blue-400 hover:text-blue-700'}`}>
+                          {on ? '\u2713 Added' : '+ Add'}
                         </button>
-                      )
-                    })()}
-                    <span className="font-bold ml-0.5 text-xs">×</span>
-                  </span>
-                ))}
+                        {!on && <span className="hidden text-gray-400 sm:inline">when the restaurant does not feed the guide</span>}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             )}
 

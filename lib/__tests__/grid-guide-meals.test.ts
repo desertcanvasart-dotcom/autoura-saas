@@ -107,9 +107,13 @@ describe('Giza hotels and restaurants on a Cairo day; hotels of every tier', () 
     expect(pool.map(o => o.id)).toEqual(['h1', 'sp'])
   })
 
-  it('the meal chip has the "+ guide" tick', () => {
+  it('each meal has a "Guide\u2019s meal" line, and only the \u00d7 takes a pick off', () => {
     const src = readFileSync('app/pricing-grid/components/SlotRow.tsx', 'utf8')
     expect(src).toContain('guideMeal: !on')
+    expect(src).toContain('Guide&rsquo;s meal:')
+    // The tag itself no longer removes on click: only its × button does.
+    expect(src).not.toMatch(/<span[^>]*onClick=\{\(\) => onChange\(\{ \.\.\.value, selectedItems: value\.selectedItems\.filter/)
+    expect(src).toMatch(/<button type="button" onClick=\{remove\} aria-label=/)
     expect(readFileSync('app/pricing-grid/components/DayRow.tsx', 'utf8')).toContain("guideMealDefault={def.slotId === 'meals'")
   })
 })
