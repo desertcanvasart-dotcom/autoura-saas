@@ -1,10 +1,41 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
-import { RECEIPTS_BUCKET, floatOf } from '@/lib/trip-cash-server'
+import { RECEIPTS_BUCKET, acceptSpend, floatOf } from '@/lib/trip-cash-server'
 
 // DELETE /api/trip-cash/spends/[spendId] — remove a payment, its trip cost
 // and its receipt. Not on settled cash.
+// PATCH  { decide: 'accept', service_id? } or { decide: 'reject' } — a
+// payment the holder sent from their link (stage B). Accepted, it counts in
+// their cash and becomes a paid cost of the trip; rejected, it counts nowhere
+// and stays on the list as rejected.
+
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ spendId: string }> }) {
+  const auth = await requireAuth()
+  if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+  const denied = roleDenied(auth.role, 'staff')
+  if (denied) return denied
+  const { spendId } = await params
+  const body = await request.json().catch(() => null) as { decide?: unknown; service_id?: unknown } | null
+  const serviceId = typeof body?.service_id === 'string' && body.service_id ? body.service_id : null
+  const db = adminDb()
+  try {
+    if (body?.decide === 'accept') {
+      const r = await acceptSpend(db, auth.tenant_id, spendId, serviceId, auth.user.id)
+      if (!r.ok) return NextResponse.json({ success: false, error: r.error }, { status: r.status })
+      return NextResponse.json({ success: true, data: r.row })
+    }
+    if (body?.decide !== 'reject') return NextResponse.json({ success: false, error: 'Accept or reject.' }, { status: 400 })
+    const { data, error } = await db.from('trip_cash_spends').update({ status: 'rejected', entered_by: auth.user.id })
+      .eq('id', spendId).eq('tenant_id', auth.tenant_id).eq('status', 'waiting').select('id')
+    if (error) throw new Error(error.message)
+    if (!data?.length) return NextResponse.json({ success: false, error: 'This payment was already decided.' }, { status: 409 })
+    return NextResponse.json({ success: true })
+  } catch (e) {
+    console.error('trip cash spend PATCH:', e)
+    return NextResponse.json({ success: false, error: 'It could not be saved.' }, { status: 500 })
+  }
+}
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ spendId: string }> }) {
   const auth = await requireAuth()

@@ -24,6 +24,8 @@ import {
   buildReviewItems,
   buildChatExtraItems,
   buildTripCashItems,
+  buildCashWaitingItems,
+  type CashWaiting,
   buildSupplierPayItems,
   type CashToSettle,
   type EndedBooking,
@@ -93,6 +95,29 @@ async function cashToSettle(
     return buildTripCashItems([...byBooking.values()], today)
   } catch (e) {
     console.error('attention: trip cash failed:', (e as Error).message)
+    return []
+  }
+}
+
+/** Payments cash holders sent from their own link, waiting for the office (546). */
+async function cashWaiting(
+  supabase: NonNullable<Awaited<ReturnType<typeof requireAuth>>['supabase']>, today: string
+): Promise<AttentionItem[]> {
+  try {
+    const { data, error } = await supabase.from('trip_cash_spends')
+      .select('booking_id, created_at, trip_cash_floats!inner ( holder_name ), bookings!inner ( booking_number, trip_name, status )')
+      .eq('status', 'waiting').neq('bookings.status', 'cancelled').order('created_at').limit(500)
+    if (error) return []
+    type Row = { booking_id: string; created_at: string; trip_cash_floats: { holder_name: string } | null; bookings: { booking_number: string | null; trip_name: string | null } | null }
+    const byBooking = new Map<string, CashWaiting>()
+    for (const r of (data ?? []) as unknown as Row[]) {
+      const e = byBooking.get(r.booking_id) ?? { bookingId: r.booking_id, bookingNumber: r.bookings?.booking_number ?? null, tripName: r.bookings?.trip_name ?? null, lines: 0, name: r.trip_cash_floats?.holder_name ?? '', since: r.created_at }
+      e.lines++
+      byBooking.set(r.booking_id, e)
+    }
+    return buildCashWaitingItems([...byBooking.values()], today)
+  } catch (e) {
+    console.error('attention: trip cash waiting failed:', (e as Error).message)
     return []
   }
 }
@@ -197,7 +222,7 @@ export async function GET() {
     const reviewsPromise = reviewsToAsk(supabase, authResult.tenant_id, today)
     const chatExtrasPromise = chatExtras(supabase, authResult.tenant_id, today)
     const enquiriesPromise = unansweredEnquiries(supabase, authResult.tenant_id, today)
-    const cashPromise = cashToSettle(supabase, today)
+    const cashPromise = Promise.all([cashToSettle(supabase, today), cashWaiting(supabase, today)]).then(([a, b]) => [...a, ...b])
     const payPromise = supplierPaymentsDue(supabase, authResult.tenant_id, authResult.user.id, authResult.role, today)
 
     // Every trip that has not ended: a hotel is asked months ahead, and

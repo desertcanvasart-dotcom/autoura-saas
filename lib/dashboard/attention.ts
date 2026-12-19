@@ -16,7 +16,7 @@
 import { waitingSince } from '@/lib/email/automated-senders'
 import { isProblem, tripChecks, type TripBooking, type TripCheck, type TripCheckType, type TripFacts } from '@/lib/trip-check/rules'
 
-export type AttentionType = TripCheckType | 'change_request' | 'extra_request' | 'chat_extra' | 'awaiting_reply' | 'review_request' | 'trip_cash' | 'supplier_payment'
+export type AttentionType = TripCheckType | 'change_request' | 'extra_request' | 'chat_extra' | 'awaiting_reply' | 'review_request' | 'trip_cash' | 'trip_cash_waiting' | 'supplier_payment'
 export type Severity = 'urgent' | 'soon'
 
 export interface AttentionItem {
@@ -305,6 +305,24 @@ export function buildTripCashItems(rows: readonly CashToSettle[], today: string)
       href: `/bookings/${r.bookingId}?tab=cash`,
     }
   })
+}
+
+/** Payments a cash holder sent from their link that nobody accepted yet (546). */
+export interface CashWaiting { bookingId: string; bookingNumber: string | null; tripName: string | null; lines: number; name: string; since: string }
+
+export function buildCashWaitingItems(rows: readonly CashWaiting[], today: string): AttentionItem[] {
+  return rows.filter(r => r.lines > 0).map(r => ({
+    type: 'trip_cash_waiting' as const,
+    // A day is enough: the holder sees "waiting" on their phone.
+    severity: Date.parse(`${today}T00:00:00Z`) - Date.parse(r.since) > 2 * 864e5 ? 'urgent' as const : 'soon' as const,
+    bookingId: r.bookingId,
+    bookingNumber: r.bookingNumber,
+    tripName: r.tripName,
+    clientName: null,
+    startDate: null,
+    detail: { count: r.lines, name: r.name },
+    href: `/bookings/${r.bookingId}?tab=cash`,
+  }))
 }
 
 // ============================================

@@ -30,6 +30,9 @@ export const SELF_AUTH_API_PREFIXES = [
   // Supplier page endpoints (449): same shape — the unrevoked supplier-page
   // token in the path IS the auth; the line must be that supplier's.
   '/api/supplier-page/',
+  // A trip cash holder's own link (546): the unrevoked token in the path IS
+  // the auth; the route 404s anything else and the holder's lines wait.
+  '/api/cash/',
   // Supplier sign-in (450): open by design — a phone + emailed code, or the
   // supplier session cookie checked by hash; suppliers have no app login.
   '/api/supplier-auth/',
@@ -344,6 +347,9 @@ export async function middleware(request: NextRequest) {
     // link; opening changes nothing, the page's button does
     // (app/stop/[token]/page.tsx).
     '/stop',
+    // A trip cash holder's own page (546): the token is the credential
+    // (app/cash/[token]/page.tsx).
+    '/cash',
   ]
   // Exact match or a true sub-path ('/contact/foo'), never a shared prefix
   // (a protected route must NOT match public '/contact' just because it

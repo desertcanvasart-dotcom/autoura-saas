@@ -87,6 +87,9 @@ const SELF_AUTH_PROOF: Record<string, string[] | null> = {
   // unrevoked, unexpired), pinned by supplier-network-tidy.test.ts.
   '/api/reply/': ['isValidReplyToken', 'revoked_at', 'isLinkLive', 'resolveReplyLink'],
   '/api/supplier-page/': ['isValidSupplierPageToken', 'revoked_at', 'supplier_id', 'resolvePortalLink'],
+  // A trip cash holder's own link (546): cashOfLink checks the token's shape
+  // and that it is unrevoked (lib/trip-cash-link), pinned by trip-cash-link.test.ts.
+  '/api/cash/': ['cashOfLink'],
   '/api/supplier-auth/': ['normalizeLoginPhone', 'hashSessionToken'],
   '/api/supplier-account/': ['supplierFromToken'],
   // Traveller sign-in (520): a code to the traveller's own email or number for

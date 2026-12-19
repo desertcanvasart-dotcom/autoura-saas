@@ -53,7 +53,10 @@ WhatsApp and on paper.
 - **A:** plan, hand over, spending entered by the office, settle, costs into
   the trip. On the booking page, with a "Trip cash" list across bookings.
 - **B:** the holder enters spending with a receipt photo on their own link;
-  the office accepts.
+  the office accepts. *Built 2026-12-19 (migration 546, trip_cash_links):*
+  `/cash/<token>`, one link per person per booking, stoppable; their lines
+  wait (not counted) until accepted, then become trip costs; settling waits
+  for every decision; waiting lines show in Needs attention.
 - **C:** a receipt photo sent on WhatsApp is read by AI into a spending line
   for the office to accept.
 
