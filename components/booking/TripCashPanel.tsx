@@ -11,7 +11,8 @@
 // Every payment is a paid cost of the trip, in place of the quote's estimate.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Banknote, ChevronDown, ChevronRight, Copy, Loader2, Paperclip, Printer, Trash2, AlertTriangle } from 'lucide-react'
+import { Banknote, ChevronDown, ChevronRight, Copy, Link2, Loader2, Paperclip, Printer, Trash2, AlertTriangle } from 'lucide-react'
+import { generateWhatsAppLink } from '@/lib/communication-utils'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import {
   CASH_CURRENCIES, HOLDER_ROLES, ROLE_LABELS, cashSheet, floatBalance, needsReceipt, settleChoices,
@@ -22,7 +23,7 @@ import { todayLocal } from '@/lib/today'
 interface Float extends FloatRow { holder_phone: string | null; note: string | null }
 interface Spend {
   id: string; float_id: string; spent_on: string; description: string; amount: number | string
-  itinerary_service_id: string | null; receipt_path: string | null; status: string
+  itinerary_service_id: string | null; receipt_path: string | null; status: string; entered_via?: string
 }
 interface CashData {
   booking: { booking_number: string | null; trip_name: string | null; start_date: string | null; end_date: string | null }
@@ -32,6 +33,8 @@ interface CashData {
   suggestion: { suggestions: Suggestion[]; unpriced: string[] }
   people: Array<{ role: HolderRole; name: string; phone: string | null }>
   services: Array<{ id: string; name: string | null; date: string | null; type: string | null }>
+  /** People with their own link to add what they paid (stage B). */
+  links?: Array<{ role: string; name: string }>
   canEdit: boolean
 }
 
@@ -127,7 +130,7 @@ export default function TripCashPanel({ bookingId, notify }: { bookingId: string
       )}
 
       {groupByPerson(data.floats).map(group => (
-        <PersonCard key={group.key} group={group} data={data} today={today} busy={busy} run={run} notify={notify} />
+        <PersonCard key={group.key} group={group} data={data} today={today} busy={busy} run={run} notify={notify} bookingId={bookingId} reload={load} />
       ))}
 
       {data.canEdit && <AddPerson data={data} busy={busy} run={run} bookingId={bookingId} />}
@@ -234,8 +237,8 @@ function groupByPerson(floats: Float[]): PersonGroup[] {
   return [...out.values()]
 }
 
-function PersonCard({ group, data, today, busy, run, notify }: {
-  group: PersonGroup; data: CashData; today: string; busy: string | null; run: Run; notify: Notify
+function PersonCard({ group, data, today, busy, run, notify, bookingId, reload }: {
+  group: PersonGroup; data: CashData; today: string; busy: string | null; run: Run; notify: Notify; bookingId: string; reload: () => Promise<void>
 }) {
   const sheet = () => cashSheet({
     bookingNumber: data.booking.booking_number ?? '', tripName: data.booking.trip_name ?? '',
@@ -264,7 +267,8 @@ function PersonCard({ group, data, today, busy, run, notify }: {
           <p className="text-sm font-semibold text-gray-900 truncate">{group.name}</p>
           <p className="text-xs text-gray-500">{ROLE_LABELS[group.role]}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {data.canEdit && <HolderLink group={group} data={data} bookingId={bookingId} notify={notify} reload={reload} />}
           <button type="button" onClick={() => void copy()} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs text-gray-700 hover:bg-gray-50">
             <Copy className="w-3.5 h-3.5" />Copy for WhatsApp
           </button>
@@ -283,6 +287,7 @@ function PersonCard({ group, data, today, busy, run, notify }: {
 function FloatBlock({ f, data, today, busy, run }: { f: Float; data: CashData; today: string; busy: string | null; run: Run }) {
   const { confirm } = useConfirmDialog()
   const spends = data.spends.filter(s => s.float_id === f.id)
+  const waiting = spends.filter(s => s.status === 'waiting').length
   const bal = floatBalance(f, data.spends, data.booking.end_date, today)
   const [label, style] = STATE_STYLE[bal.state]
   const [planned, setPlanned] = useState(String(Number(f.planned)))
@@ -352,15 +357,20 @@ function FloatBlock({ f, data, today, busy, run }: { f: Float; data: CashData; t
       {spends.length > 0 && (
         <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100">
           {spends.map(s => (
-            <li key={s.id} className="flex items-start gap-2 px-3 py-2 text-sm">
+            <li key={s.id} className="flex flex-wrap items-start gap-2 px-3 py-2 text-sm">
               <span className="w-14 shrink-0 text-xs text-gray-500">{day(s.spent_on)}</span>
-              <span className="min-w-0 flex-1 break-words text-gray-800">{s.description}</span>
+              <span className={`min-w-0 flex-1 break-words ${s.status === 'rejected' ? 'text-gray-400 line-through' : 'text-gray-800'}`}>
+                {s.description}
+                {s.status === 'waiting' && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Sent by {f.holder_name}: not counted yet</span>}
+                {s.status === 'rejected' && <span className="ml-2 text-xs text-red-700 no-underline">rejected</span>}
+              </span>
               {s.receipt_path ? (
                 <a href={`/api/trip-cash/spends/${s.id}/receipt`} target="_blank" rel="noreferrer" aria-label="Open the receipt" className="text-blue-700"><Paperclip className="w-4 h-4" /></a>
               ) : needsReceipt(Number(s.amount), f.currency, data.receiptOver) ? (
                 <span className="text-xs text-amber-700">no receipt</span>
               ) : null}
               <span className="shrink-0 tabular-nums text-gray-900">{money(s.amount, f.currency)}</span>
+              {!locked && s.status === 'waiting' && <Decide s={s} data={data} busy={busy} run={run} />}
               {!locked && (
                 <button type="button" aria-label={`Remove ${s.description}`} disabled={busy === `rm-${s.id}`}
                   onClick={async () => { if (await confirm({ title: 'Remove this payment?', message: `${s.description}, ${money(s.amount, f.currency)}. Its cost and receipt are removed too.`, confirmText: 'Remove', variant: 'danger' })) void run(`rm-${s.id}`, `/api/trip-cash/spends/${s.id}`, { method: 'DELETE' }, 'Removed') }}
@@ -381,6 +391,8 @@ function FloatBlock({ f, data, today, busy, run }: { f: Float; data: CashData; t
             <button type="button" onClick={() => void run(`unsettle-${f.id}`, url, json('PATCH', { unsettle: true }), 'Opened again')} className="text-xs text-gray-600 underline">Open again</button>
           )}
         </div>
+      ) : data.canEdit && waiting > 0 ? (
+        <p className="text-xs text-amber-800">Accept or reject what {f.holder_name} sent before settling.</p>
       ) : data.canEdit && (Number(f.given) > 0 || bal.spent > 0) && bal.state !== 'to_settle' && !settleEarly ? (
         <button type="button" onClick={() => setSettleEarly(true)} className="block text-xs text-gray-500 underline">
           Settle now (before the trip ends)
@@ -397,6 +409,70 @@ function FloatBlock({ f, data, today, busy, run }: { f: Float; data: CashData; t
         </div>
       )}
     </div>
+  )
+}
+
+/** Accept a payment the holder sent (optionally for a priced service), or reject it. */
+function Decide({ s, data, busy, run }: { s: Spend; data: CashData; busy: string | null; run: Run }) {
+  const [service, setService] = useState(s.itinerary_service_id ?? '')
+  const url = `/api/trip-cash/spends/${s.id}`
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2 pl-16">
+      {data.services.length > 0 && (
+        <select aria-label="What it paid for" value={service} onChange={e => setService(e.target.value)} className="max-w-full rounded-lg border border-gray-300 px-2 py-1 text-xs">
+          <option value="">Not a priced service</option>
+          {data.services.map(x => <option key={x.id} value={x.id}>{[day(x.date), x.name].filter(Boolean).join(' · ')}</option>)}
+        </select>
+      )}
+      <button type="button" disabled={busy === `ok-${s.id}`} onClick={() => void run(`ok-${s.id}`, url, json('PATCH', { decide: 'accept', service_id: service || null }), 'Accepted: it is a cost of the trip now')}
+        className="rounded-lg bg-green-700 px-2.5 py-1 text-xs font-medium text-white">Accept</button>
+      <button type="button" disabled={busy === `no-${s.id}`} onClick={() => void run(`no-${s.id}`, url, json('PATCH', { decide: 'reject' }), 'Rejected')}
+        className="rounded-lg border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700">Reject</button>
+    </div>
+  )
+}
+
+/** The person's own link, to add what they paid from their phone (stage B). */
+function HolderLink({ group, data, bookingId, notify, reload }: { group: PersonGroup; data: CashData; bookingId: string; notify: Notify; reload: () => Promise<void> }) {
+  const { confirm } = useConfirmDialog()
+  const [busy, setBusy] = useState(false)
+  const has = (data.links ?? []).some(l => l.role === group.role && l.name.trim().toLowerCase() === group.name.trim().toLowerCase())
+  const body = JSON.stringify({ holder_role: group.role, holder_name: group.name })
+  const url = `/api/bookings/${bookingId}/trip-cash/link`
+
+  const share = async () => {
+    setBusy(true)
+    try {
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+      const out = await res.json().catch(() => ({}))
+      if (!res.ok || !out.success) throw new Error(out.error || 'The link could not be made.')
+      const text = `${group.name}, this is your trip cash for ${data.booking.trip_name || data.booking.booking_number || 'the trip'}. Add what you pay here, with a photo of the receipt:\n${out.data.url}`
+      try { await navigator.clipboard.writeText(text) } catch { /* the WhatsApp window still carries it */ }
+      if (out.data.phone) window.open(generateWhatsAppLink(out.data.phone, text), '_blank', 'noopener')
+      notify('success', out.data.phone ? 'Link copied. WhatsApp opened with it.' : 'Link copied. Paste it in WhatsApp.')
+      await reload()
+    } catch (e) {
+      notify('error', e instanceof Error ? e.message : 'The link could not be made.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const stop = async () => {
+    if (!(await confirm({ title: 'Stop their link?', message: `${group.name}'s link stops working. You can make a new one.`, confirmText: 'Stop it', variant: 'danger' }))) return
+    setBusy(true)
+    const res = await fetch(url, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body }).catch(() => null)
+    setBusy(false)
+    if (!res?.ok) { notify('error', 'The link could not be stopped.'); return }
+    notify('success', 'Link stopped')
+    await reload()
+  }
+  return (
+    <>
+      <button type="button" disabled={busy} onClick={() => void share()} className="inline-flex items-center gap-1 rounded-lg border border-green-700 px-2.5 py-1.5 text-xs font-medium text-green-700 hover:bg-green-50">
+        <Link2 className="w-3.5 h-3.5" />{has ? 'Send their link again' : 'Send them their link'}
+      </button>
+      {has && <button type="button" disabled={busy} onClick={() => void stop()} className="text-xs text-gray-500 underline">Stop link</button>}
+    </>
   )
 }
 
