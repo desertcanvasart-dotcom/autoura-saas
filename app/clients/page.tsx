@@ -17,6 +17,8 @@ import { useTenant } from '@/app/contexts/TenantContext'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { LEAD_SOURCES, clientLeadSource, orSearchTerm } from '@/lib/clients/client-fields'
 import { formatCurrency } from '@/lib/currency'
+import { ClientCards, ClientCompact, PageBar, ViewSwitch } from '@/components/clients/ClientListViews'
+import { DEFAULT_PREFS, PREFS_KEY, pageOf, readPrefs, type ListPrefs } from '@/lib/clients/list-paging'
 
 interface ClientSummary {
   id: string
@@ -96,8 +98,28 @@ export default function ClientsPage() {
     return () => clearTimeout(timer)
   }, [filters.search])
 
-  // Fetch clients when filters change (but use debounced search)
+  // A page at a time, in the view chosen (lib/clients/list-paging): the view
+  // and the page size are remembered on this browser.
+  const [prefs, setPrefs] = useState<ListPrefs>(DEFAULT_PREFS)
+  const [page, setPage] = useState(1)
   useEffect(() => {
+    try { setPrefs(readPrefs(localStorage.getItem(PREFS_KEY))) } catch { /* private mode: the defaults */ }
+  }, [])
+  const choose = (next: Partial<ListPrefs>) => {
+    const saved = { ...prefs, ...next }
+    setPrefs(saved)
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(saved)) } catch { /* not remembered */ }
+  }
+  const shown = pageOf(clients, page, prefs.pageSize)
+  const goToPage = (p: number) => {
+    setPage(p)
+    if (typeof window !== 'undefined') document.getElementById('clients-list')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }
+
+  // Fetch clients when filters change (but use debounced search); a new
+  // search, filter or sort starts again at page 1.
+  useEffect(() => {
+    setPage(1)
     fetchClients()
   }, [debouncedSearch, filters.status, filters.clientType, filters.leadSource, filters.vipOnly, filters.sortBy, filters.dateFrom, filters.dateTo])
 
@@ -514,6 +536,7 @@ export default function ClientsPage() {
                   Clear
                 </button>
               )}
+              <ViewSwitch view={prefs.view} onChange={view => choose({ view })} />
             </div>
           </div>
 
@@ -642,8 +665,8 @@ export default function ClientsPage() {
           )}
         </div>
 
-        {/* Clients Table */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+        {/* Clients: table, cards or compact, a page at a time */}
+        <div id="clients-list" className="scroll-mt-4 bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           {loading ? (
             <div className="p-8 text-center">
               <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
@@ -678,6 +701,11 @@ export default function ClientsPage() {
                 </Link>
               )}
             </div>
+          ) : prefs.view === 'cards' ? (
+            <ClientCards clients={shown.rows} currency={agencyCurrency} sourceOf={c => getLeadSourceConfig(clientLeadSource(c as ClientSummary))}
+              onDelete={c => openDeleteModal(c.id, c.full_name ?? '')} />
+          ) : prefs.view === 'compact' ? (
+            <ClientCompact clients={shown.rows} currency={agencyCurrency} />
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
@@ -707,7 +735,7 @@ export default function ClientsPage() {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {clients.map((client) => {
+                  {shown.rows.map((client) => {
                     const leadSourceConfig = getLeadSourceConfig(clientLeadSource(client))
                     return (
                       <tr key={client.id} className="hover:bg-gray-50 transition-colors">
@@ -801,14 +829,16 @@ export default function ClientsPage() {
               </table>
             </div>
           )}
+
+          {!loading && !loadError && clients.length > 0 && (
+            <PageBar page={shown.page} pages={shown.pages} first={shown.first} last={shown.last} total={shown.total}
+              pageSize={prefs.pageSize} onPage={goToPage} onPageSize={pageSize => { choose({ pageSize }); setPage(1) }} />
+          )}
         </div>
 
         {/* Results Count */}
-        {!loading && clients.length > 0 && (
-          <div className="mt-3 text-center text-xs text-gray-600">
-            Showing {clients.length} client{clients.length !== 1 ? 's' : ''}
-            {hasActiveFilters && ' (filtered)'}
-          </div>
+        {!loading && clients.length > 0 && hasActiveFilters && (
+          <div className="mt-3 text-center text-xs text-gray-600">Filtered: {clients.length} client{clients.length !== 1 ? 's' : ''} match</div>
         )}
       </div>
     </div>
