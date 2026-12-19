@@ -10,6 +10,8 @@
 // HTTP status, so the routes stay a thin wrapper. An unexpected failure
 // (the quote can't be read) throws, as it did inside the routes.
 
+import { balanceRule, restAfterDeposit } from '@/lib/quotes/deposit-pay'
+import { quoteDeposit } from '@/lib/quotes/quote-page-data'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { render } from '@react-email/render'
@@ -84,9 +86,47 @@ export interface SendQuoteInput {
   tripPdf?: TripPdf | null
   /** Email: a blind copy to the company's own address. */
   copyCompany?: boolean
+  /** 'confirm': the customer said yes; ask them to accept on the page, where
+   *  the deposit link then shows (migration 548). The same link, the page
+   *  only, no other versions; the wording says so. */
+  purpose?: SendPurpose
   /** Email: answer with the email itself, and send nothing: no link is made,
    *  no PDF is rendered, the quote stays as it is (lib/email/email-preview). */
   preview?: boolean
+}
+
+export type SendPurpose = 'quote' | 'confirm'
+
+/** "They said yes": the page alone, the link they already hold, one price. */
+function asSent(input: SendQuoteInput): SendQuoteInput {
+  return input.purpose === 'confirm' ? { ...input, parts: 'page', withVersions: [], keepLink: true } : input
+}
+
+/**
+ * The "accept to confirm" paragraphs (after the greeting): thanks, the
+ * deposit link that shows once they accept, and when the rest is paid —
+ * from the company's deposit settings, as the page says it.
+ */
+async function confirmBody(db: SupabaseClient, tenantId: string, quote: QuoteRow, L: MessageLanguage): Promise<string> {
+  const [{ data: tenant }, { data: itin }] = await Promise.all([
+    db.from('tenants').select('deposit_percent, day_tour_deposit_percent, balance_due, balance_days_before').eq('id', tenantId).maybeSingle(),
+    quote.itinerary_id
+      ? db.from('itineraries').select('package_type').eq('id', quote.itinerary_id).eq('tenant_id', tenantId).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ])
+  const total = Number(quote.selling_price)
+  const deposit = quoteDeposit(tenant as Record<string, unknown> | null, Number.isFinite(total) ? total : null,
+    (itin as { package_type?: unknown } | null)?.package_type === 'day-trips')
+  const { w, money } = L
+  const amount = deposit?.amount != null ? ` (${money(deposit.amount, quote.currency)})` : ''
+  const pay = deposit?.percent != null ? fill(w.confirmPay, { percent: deposit.percent, amount }) : w.confirmPayPlain
+  const rule = balanceRule(tenant as Record<string, unknown> | null)
+  const left = restAfterDeposit(Number.isFinite(total) ? total : null, deposit?.amount ?? null)
+  const rest = left != null && left > 0 ? ` (${money(left, quote.currency)})` : ''
+  const restLine = rule.due === 'on_arrival' ? fill(w.confirmRestArrival, { rest })
+    : rule.due === 'before_trip' && rule.daysBefore ? fill(w.confirmRestBefore, { rest, days: rule.daysBefore })
+    : ''
+  return `${w.confirmThanks}\n\n${pay}${restLine ? ` ${restLine}` : ''}`
 }
 
 export interface TripPdf { filename: string; base64: string; total: number; currency: string }
@@ -194,7 +234,7 @@ function priceGates(quote: QuoteRow, type: QuoteType, allowIncomplete: boolean):
 /** A draft becomes sent (lib/quotes/quote-sent-update). A failure here doesn't undo a send that went. */
 async function markSent(
   db: SupabaseClient, tenantId: string, type: QuoteType, id: string, status: string, via: 'email' | 'whatsapp',
-  parts: SendParts, lastChoices: unknown,
+  parts: SendParts, lastChoices: unknown, keepChoice = false,
 ) {
   const base = quoteSentUpdate(type, status, via)
   // B2C: what went, and the choice the Send dialog starts on next time for
@@ -203,7 +243,7 @@ async function markSent(
     ? {
         ...(base ?? {}),
         sent_parts: parts,
-        send_parts: { ...(lastChoices && typeof lastChoices === 'object' ? lastChoices as Record<string, unknown> : {}), [via]: parts },
+        send_parts: { ...(lastChoices && typeof lastChoices === 'object' ? lastChoices as Record<string, unknown> : {}), ...(keepChoice ? {} : { [via]: parts }) },
       }
     : base
   if (!updateData) return
@@ -215,6 +255,9 @@ async function markSent(
  *  (owner decision 1), and needs the app's address for its link. */
 function partsFor(input: SendQuoteInput): { parts: SendParts } | SendQuoteResult {
   const parts = input.parts ?? 'pdf'
+  if (input.purpose === 'confirm' && input.type !== 'b2c') {
+    return answer(400, { success: false, error: '"Accept to confirm" is for client quotes only.' })
+  }
   if (includesPage(parts) && input.type !== 'b2c') {
     return answer(400, { success: false, error: 'The quote web page is for client quotes only. Send the PDF.' })
   }
@@ -385,6 +428,15 @@ function b2cWhatsAppText(a: {
     (businessName ? `${w.regards}\n${fill(w.team, { company: businessName })}` : w.regards)
 }
 
+/** "They said yes" on WhatsApp: the greeting, the confirm paragraphs, the page link. */
+function confirmWhatsAppText(a: { L: MessageLanguage; recipientName: string; businessName: string; body: string; pageUrl: string | null }): string {
+  const { w } = a.L
+  return (a.businessName ? `🌟 *${a.businessName}* 🌟\n\n` : '') +
+    `${fill(w.dear, { name: a.recipientName })}\n\n${a.body}\n\n` +
+    (a.pageUrl ? `✨ ${a.pageUrl}\n\n` : '') +
+    (a.businessName ? `${w.regards}\n${fill(w.team, { company: a.businessName })}` : w.regards)
+}
+
 /** "8 November 2026", never toLocaleDateString()'s bare "11/8/2026". */
 function waDay(d: string | null | undefined, L: MessageLanguage): string | null {
   const t = d ? new Date(d) : null
@@ -410,7 +462,8 @@ async function quoteEmailLook(db: SupabaseClient, tenantId: string, quote: Quote
 }
 
 /** Email the quote — its page, its PDF or both — from the company's sender. */
-export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
+export async function sendQuoteEmail(db: SupabaseClient, sent: SendQuoteInput): Promise<SendQuoteResult> {
+  const input = asSent(sent)
   const { tenantId, type, id } = input
   const loaded = await loadQuote(db, tenantId, type, id, input.toName)
   if ('json' in loaded) return loaded
@@ -506,7 +559,8 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
         pdfAttached: includesPdf(parts),
         look: await quoteEmailLook(db, tenantId, quote, sender?.logo_url),
         company,
-        opening: input.wording?.opening ?? null,
+        opening: input.wording?.opening
+          ?? (input.purpose === 'confirm' ? `${fill(L.w.dear, { name: recipientName })}\n\n${await confirmBody(db, tenantId, quote, L)}` : null),
         w: L.w,
         money: L.money,
         locale: L.locale,
@@ -532,7 +586,7 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
       }))
 
   const emailSubject = type === 'b2c'
-    ? input.wording?.subject ?? fill(L.w.subject, { number: quote.quote_number })
+    ? input.wording?.subject ?? fill(input.purpose === 'confirm' ? L.w.confirmSubject : L.w.subject, { number: quote.quote_number })
     : `Partner rate sheet - ${quote.quote_number} - ${tripName}`
 
   // An address that bounced or complained before is not mailed again
@@ -568,13 +622,15 @@ export async function sendQuoteEmail(db: SupabaseClient, input: SendQuoteInput):
     throw new Error(`Failed to send email: ${emailError.message}`)
   }
 
-  await markSent(db, tenantId, type, id, quote.status, 'email', parts, quote.send_parts)
+  // A "they said yes" send leaves the Send window's usual choice as it was.
+  await markSent(db, tenantId, type, id, quote.status, 'email', input.purpose === 'confirm' ? (quote.sent_parts ?? parts) : parts, quote.send_parts, input.purpose === 'confirm')
   for (const { quote: other } of others) await markSent(db, tenantId, type, other.id, other.status, 'email', 'page', other.send_parts)
   return answer(200, { success: true, message: 'Quote sent successfully', email: toEmail, emailId: emailData?.id, parts, pageUrl: viewQuoteUrl ?? null })
 }
 
 /** WhatsApp the quote — its page, a fresh PDF or both — from the company's number. */
-export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInput): Promise<SendQuoteResult> {
+export async function sendQuoteWhatsApp(db: SupabaseClient, sent: SendQuoteInput): Promise<SendQuoteResult> {
+  const input = asSent(sent)
   const { tenantId, type, id } = input
   const loaded = await loadQuote(db, tenantId, type, id, input.toName)
   if ('json' in loaded) return loaded
@@ -631,7 +687,9 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
     // The sender's own text when they edited it, the page link where they put it.
     message = input.wording?.text
       ? withLink(input.wording.text, pageUrl)
-      : b2cWhatsAppText({ quote, L, recipientName, businessName, businessEmail, pageUrl, pdf: !!mediaUrl, mainLabel, others })
+      : input.purpose === 'confirm'
+        ? confirmWhatsAppText({ L, recipientName, businessName, body: await confirmBody(db, tenantId, quote, L), pageUrl })
+        : b2cWhatsAppText({ quote, L, recipientName, businessName, businessEmail, pageUrl, pdf: !!mediaUrl, mainLabel, others })
   } else {
     const paxCounts = Object.keys(quote.pricing_table).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b)
     const minPax = paxCounts[0]
@@ -667,7 +725,8 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, input: SendQuoteInpu
   })
   if (!result.success) return answer(500, { success: false, error: result.error || 'Failed to send WhatsApp message' })
 
-  await markSent(db, tenantId, type, id, quote.status, 'whatsapp', parts, quote.send_parts)
+  // A "they said yes" send leaves the Send window's usual choice as it was.
+  await markSent(db, tenantId, type, id, quote.status, 'whatsapp', input.purpose === 'confirm' ? (quote.sent_parts ?? parts) : parts, quote.send_parts, input.purpose === 'confirm')
   for (const { quote: other } of others) await markSent(db, tenantId, type, other.id, other.status, 'whatsapp', 'page', other.send_parts)
   return answer(200, {
     success: true,
@@ -700,8 +759,9 @@ export interface MessagePreview {
  */
 export async function previewQuoteMessage(
   db: SupabaseClient,
-  input: Pick<SendQuoteInput, 'tenantId' | 'id' | 'parts' | 'withVersions' | 'toName'> & { channel: SendChannel },
+  asked: Pick<SendQuoteInput, 'tenantId' | 'id' | 'parts' | 'withVersions' | 'toName' | 'purpose'> & { channel: SendChannel },
 ): Promise<{ preview: MessagePreview } | SendQuoteResult> {
+  const input = asked.purpose === 'confirm' ? { ...asked, parts: 'page' as const, withVersions: [] } : asked
   const { tenantId, id, channel } = input
   const loaded = await loadQuote(db, tenantId, 'b2c', id, input.toName)
   if ('json' in loaded) return loaded
@@ -715,6 +775,14 @@ export async function previewQuoteMessage(
   const others = otherQuotes.map((q, i) => ({ quote: q, label: labels[i], url: LINK_MARK }))
   const L = await messageLanguage(db, tenantId, quote, { mainLabel, others })
   const base = { language: L.language, languageName: LANGUAGE_INFO[L.language].name, blocked }
+  if (input.purpose === 'confirm') {
+    const body = await confirmBody(db, tenantId, quote, L)
+    if (channel === 'email') {
+      return { preview: { ...base, subject: fill(L.w.confirmSubject, { number: quote.quote_number }), opening: `${fill(L.w.dear, { name: recipientName })}\n\n${body}` } }
+    }
+    const sender = await loadSenderTenant(tenantId)
+    return { preview: { ...base, text: confirmWhatsAppText({ L, recipientName, businessName: sender?.company_name || '', body, pageUrl: LINK_MARK }) } }
+  }
   if (channel === 'email') {
     return { preview: { ...base, subject: fill(L.w.subject, { number: quote.quote_number }), opening: `${fill(L.w.dear, { name: recipientName })}\n\n${L.w.thanks}` } }
   }

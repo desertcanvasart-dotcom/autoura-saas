@@ -6,6 +6,7 @@
 // fires quote.viewed / quote.accepted / quote.rejected to the company's
 // webhooks with no new event code. The team hears through the bell.
 
+import { depositPayLink } from './deposit-pay'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { notifyTeam } from '@/lib/notifications'
 import { quotePageState, VISIT_GAP_MS, type QuoteLinkRow } from './quote-link'
@@ -33,6 +34,15 @@ async function bell(tenantId: string, quoteId: string, kind: string, title: stri
   } catch (e) {
     console.error('quote page alert failed:', (e as Error).message)
   }
+}
+
+/** Whether the page has a deposit link to show: the quote's own, else the company's. */
+async function payLinkFor(admin: SupabaseClient, tenantId: string, quoteId: string): Promise<boolean> {
+  const [quote, tenant] = await Promise.all([
+    admin.from('b2c_quotes').select('deposit_pay_link').eq('id', quoteId).eq('tenant_id', tenantId).maybeSingle(),
+    admin.from('tenants').select('deposit_pay_link').eq('id', tenantId).maybeSingle(),
+  ])
+  return depositPayLink((quote.data as { deposit_pay_link?: unknown } | null)?.deposit_pay_link, (tenant.data as { deposit_pay_link?: unknown } | null)?.deposit_pay_link) != null
 }
 
 /** A page view, counted from the browser (ViewPing). Best-effort. */
@@ -105,8 +115,13 @@ export async function acceptQuote(admin: SupabaseClient, link: QuoteLinkRow, nam
   }
 
   const { number } = quoteLabel(row)
+  // The page shows "Pay the deposit" at once (migration 548); without a link
+  // it says one is coming, so the team is asked to add it.
+  const hasPayLink = await payLinkFor(admin, link.tenant_id, link.quote_id).catch(() => true)
   await bell(link.tenant_id, link.quote_id, 'accepted', `${name} accepted quote ${number}`,
-    'Accepted on the quote page. Confirm availability and convert it to a booking.')
+    hasPayLink
+      ? 'Accepted on the quote page; their deposit link is showing there. Confirm availability and convert it to a booking.'
+      : 'Accepted on the quote page. Add their deposit payment link on the quote (Quote web page card): the page tells them it is coming. Then confirm availability and convert it to a booking.')
   return { ok: true }
 }
 

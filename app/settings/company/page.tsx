@@ -1,4 +1,5 @@
 'use client'
+import { cleanPayLink } from '@/lib/quotes/deposit-pay'
 import CompanyDataCard from '@/components/account/CompanyDataCard'
 
 import { TIMEZONES } from '@/lib/timezones'
@@ -43,7 +44,7 @@ const blankIfNull = (v: number | null | undefined) => (v === null || v === undef
  * sticky save bar compares against, and what Discard puts back.
  */
 function formFromTenant(tenant: TenantRow) {
-  const t = tenant as { deposit_percent?: number | null; deposit_due_days?: number | null; day_tour_deposit_percent?: number | null; rates_currency?: string | null }
+  const t = tenant as { deposit_percent?: number | null; deposit_due_days?: number | null; day_tour_deposit_percent?: number | null; rates_currency?: string | null; balance_due?: string | null; balance_days_before?: number | null; deposit_pay_link?: string | null }
   return {
     companyName: tenant.company_name,
     contactEmail: tenant.contact_email || '',
@@ -62,6 +63,9 @@ function formFromTenant(tenant: TenantRow) {
     depositPercent: blankIfNull(t.deposit_percent),
     depositDueDays: blankIfNull(t.deposit_due_days),
     dayTourDepositPercent: blankIfNull(t.day_tour_deposit_percent),
+    balanceDue: t.balance_due || '',
+    balanceDaysBefore: blankIfNull(t.balance_days_before),
+    depositPayLink: t.deposit_pay_link || '',
     ratesCurrency: t.rates_currency || '',
     agencyCurrency: tenant.default_currency || '',
     operatingCountry: tenant.operating_country || '',
@@ -127,6 +131,11 @@ export default function TenantSettingsPage() {
   const [depositDueDays, setDepositDueDays] = useState('')
   // A day tour's own deposit (mig 505): blank = the deposit above.
   const [dayTourDepositPercent, setDayTourDepositPercent] = useState('')
+  // When the rest is paid, and a general payment link (mig 548): shown on
+  // the quote page after Accept (lib/quotes/deposit-pay).
+  const [balanceDue, setBalanceDue] = useState('')
+  const [balanceDaysBefore, setBalanceDaysBefore] = useState('')
+  const [depositPayLink, setDepositPayLink] = useState('')
   // What travel contracts name (mig 403): '' = no country / the operator's
   // own country's law (lib/contract-terms.ts).
   const [operatingCountry, setOperatingCountry] = useState('')
@@ -169,6 +178,9 @@ export default function TenantSettingsPage() {
     setDepositPercent(f.depositPercent)
     setDepositDueDays(f.depositDueDays)
     setDayTourDepositPercent(f.dayTourDepositPercent)
+    setBalanceDue(f.balanceDue)
+    setBalanceDaysBefore(f.balanceDaysBefore)
+    setDepositPayLink(f.depositPayLink)
     setRatesCurrency(f.ratesCurrency)
     setAgencyCurrency(f.agencyCurrency)
     setOperatingCountry(f.operatingCountry)
@@ -194,7 +206,7 @@ export default function TenantSettingsPage() {
     const draft: CompanyForm = {
       companyName, contactEmail, tagline, companyPhone, companyWebsite, companyAddress, licenseNumber,
       taxNumber, footerText, primaryColor, secondaryColor, defaultMargin, minMargin, depositPercent,
-      depositDueDays, dayTourDepositPercent, ratesCurrency, agencyCurrency, operatingCountry, companyTimezone, governingLaw,
+      depositDueDays, dayTourDepositPercent, balanceDue, balanceDaysBefore, depositPayLink, ratesCurrency, agencyCurrency, operatingCountry, companyTimezone, governingLaw,
     }
     const fields = (Object.keys(stored) as (keyof CompanyForm)[]).filter(k => stored[k] !== draft[k]).length
     const logoChanged = logoFile !== null || logoUrl !== (tenant.logo_url || null)
@@ -202,7 +214,7 @@ export default function TenantSettingsPage() {
   }, [
     tenant, companyName, contactEmail, tagline, companyPhone, companyWebsite, companyAddress, licenseNumber,
     taxNumber, footerText, primaryColor, secondaryColor, defaultMargin, minMargin, depositPercent,
-    depositDueDays, dayTourDepositPercent, ratesCurrency, agencyCurrency, operatingCountry, companyTimezone, governingLaw, logoFile, logoUrl,
+    depositDueDays, dayTourDepositPercent, balanceDue, balanceDaysBefore, depositPayLink, ratesCurrency, agencyCurrency, operatingCountry, companyTimezone, governingLaw, logoFile, logoUrl,
   ])
   useUnsavedGuard(isAdmin && changes > 0)
 
@@ -334,6 +346,9 @@ export default function TenantSettingsPage() {
     if (!pct(dayTourDepositPercent)) problems.push('Day tour deposit is a percentage from 0 to 100')
     const due = num(depositDueDays)
     if (due !== null && !(Number.isInteger(due) && due >= 0 && due <= 365)) problems.push('Deposit due days is a whole number from 0 to 365')
+    const before = num(balanceDaysBefore)
+    if (balanceDue === 'before_trip' && !(before !== null && Number.isInteger(before) && before >= 1 && before <= 365)) problems.push('Days before the trip is a whole number from 1 to 365')
+    if (depositPayLink.trim() && !cleanPayLink(depositPayLink)) problems.push('The payment link must start with https://')
     for (const [label, c] of [['Primary colour', primaryColor], ['Secondary colour', secondaryColor]] as const) {
       if (c && !/^#[0-9a-fA-F]{6}$/.test(c)) problems.push(`${label} must be a hex colour like #647C47`)
     }
@@ -392,6 +407,9 @@ export default function TenantSettingsPage() {
         deposit_percent: depositPercent.trim() === '' ? null : Number(depositPercent),
         deposit_due_days: depositDueDays.trim() === '' ? null : Number(depositDueDays),
         day_tour_deposit_percent: dayTourDepositPercent.trim() === '' ? null : Number(dayTourDepositPercent),
+        balance_due: balanceDue || null,
+        balance_days_before: balanceDue === 'before_trip' && balanceDaysBefore.trim() !== '' ? Number(balanceDaysBefore) : null,
+        deposit_pay_link: cleanPayLink(depositPayLink),
         // Blank -> NULL -> UTC (lib/tenant-today).
         timezone: companyTimezone || null,
         ...(ratesCurrency || (tenant as { rates_currency?: string | null }).rates_currency
@@ -689,6 +707,58 @@ export default function TenantSettingsPage() {
               />
               <p className="mt-1 text-xs text-gray-400">
                 Shown on a day tour&rsquo;s quote page and used for its booking. With Deposit % blank, a package&rsquo;s page says the deposit is as agreed.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1" htmlFor="balance-due">
+                The rest is paid
+              </label>
+              <div className="flex gap-2">
+                <select
+                  id="balance-due"
+                  value={balanceDue}
+                  onChange={(e) => setBalanceDue(e.target.value)}
+                  className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
+                >
+                  <option value="">As agreed (not set)</option>
+                  <option value="on_arrival">On arrival</option>
+                  <option value="before_trip">Before the trip</option>
+                </select>
+                {balanceDue === 'before_trip' && (
+                  <input
+                    type="number"
+                    min="1"
+                    max="365"
+                    step="1"
+                    value={balanceDaysBefore}
+                    onChange={(e) => setBalanceDaysBefore(e.target.value)}
+                    aria-label="Days before the trip"
+                    className="w-24 px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
+                    placeholder="Days"
+                  />
+                )}
+              </div>
+              <p className="mt-1 text-xs text-gray-400">
+                Said on the quote page and in the &ldquo;accept to confirm&rdquo; message, with the amount left after the deposit.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1" htmlFor="deposit-pay-link">
+                General payment link
+                <span className="ml-1.5 text-xs text-gray-400 font-normal">(Optional)</span>
+              </label>
+              <input
+                id="deposit-pay-link"
+                type="url"
+                value={depositPayLink}
+                onChange={(e) => setDepositPayLink(e.target.value)}
+                className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
+                placeholder="https://"
+              />
+              <p className="mt-1 text-xs text-gray-400">
+                Shown with &ldquo;Pay the deposit&rdquo; after a customer accepts, when the quote has no link of its own. Leave blank if you make a link for each customer.
               </p>
             </div>
           </div>

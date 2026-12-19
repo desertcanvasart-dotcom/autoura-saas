@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 import HotelNamesToggle from '@/components/quotes/HotelNamesToggle'
 import { Globe, FileText, Layers, X, Mail, MessageCircle, ExternalLink, Languages, RotateCcw } from 'lucide-react'
 import type { SendChannel, SendParts } from '@/lib/quotes/send-parts'
+import type { SendPurpose } from '@/lib/quotes/send-quote'
 import { LINK_MARK, WORDING_LIMITS, type SendWording } from '@/lib/quotes/send-wording'
 
 /** The standard wording for this send (POST …/message-preview). */
@@ -42,7 +43,7 @@ function whatTheyGet(channel: SendChannel, parts: SendParts): string[] {
 }
 
 export default function SendQuoteDialog({
-  open, channel, recipientName, recipient, initialParts, pagePreviewUrl, busy, onSend, onClose, onPreviewPage, otherPrices = [], loadWording, itineraryId, onPreviewEmail,
+  open, channel, recipientName, recipient, initialParts, pagePreviewUrl, busy, onSend, onClose, onPreviewPage, otherPrices = [], loadWording, itineraryId, onPreviewEmail, canConfirm = false,
 }: {
   open: boolean
   channel: SendChannel
@@ -53,9 +54,9 @@ export default function SendQuoteDialog({
   pagePreviewUrl?: string | null
   busy: boolean
   /** The sender's wording goes with the send only when they changed it. */
-  onSend: (parts: SendParts, withVersions: string[], wording: SendWording) => void
+  onSend: (parts: SendParts, withVersions: string[], wording: SendWording, purpose: SendPurpose) => void
   /** Fetches the standard wording to edit; without it the message is not shown. */
-  loadWording?: (parts: SendParts, withVersions: string[]) => Promise<WordingPreview>
+  loadWording?: (parts: SendParts, withVersions: string[], purpose: SendPurpose) => Promise<WordingPreview>
   onClose: () => void
   /** Makes (or reuses) the link when there is none yet to preview. */
   onPreviewPage?: () => void
@@ -64,14 +65,22 @@ export default function SendQuoteDialog({
   /** The trip the quote prices: its "Show hotel names on this trip" (docs/plans/HOTEL-CATEGORIES.md). */
   itineraryId?: string | null
   /** Shows the whole email as it would go; true when Send was pressed there. */
-  onPreviewEmail?: (parts: SendParts, withVersions: string[], wording: SendWording) => Promise<boolean>
+  onPreviewEmail?: (parts: SendParts, withVersions: string[], wording: SendWording, purpose: SendPurpose) => Promise<boolean>
+  /** Offer "They said yes: ask them to accept and pay the deposit" (migration 548): a quote already sent. */
+  canConfirm?: boolean
 }) {
+  // Why it goes (owner's rule 2026-12-19): the quote, or "they said yes" — the
+  // same page link, asking them to accept there, where the deposit link shows.
+  const [purpose, setPurpose] = useState<SendPurpose>('quote')
+  useEffect(() => { if (open) setPurpose('quote') }, [open])
+  const confirming = canConfirm && purpose === 'confirm'
   const [wanted, setWanted] = useState<string[]>([])
-  const [parts, setParts] = useState<SendParts>(initialParts)
+  const [chosenParts, setParts] = useState<SendParts>(initialParts)
   useEffect(() => { if (open) setParts(initialParts) }, [open, initialParts])
+  const parts: SendParts = confirming ? 'page' : chosenParts
 
   // Each price has its own page link, so the PDF alone cannot carry several.
-  const withVersions = parts === 'pdf' ? [] : otherPrices.filter(o => !o.outOfDate && wanted.includes(o.id))
+  const withVersions = parts === 'pdf' || confirming ? [] : otherPrices.filter(o => !o.outOfDate && wanted.includes(o.id))
   const versionKey = withVersions.map(o => o.id).join(',')
 
   // The message, in the customer's language, for the sender to change.
@@ -86,12 +95,12 @@ export default function SendQuoteDialog({
     let live = true
     setLoading(true)
     setLoadError(null)
-    loadWording(parts, versionKey ? versionKey.split(',') : [])
-      .then(p => { if (live) setStandard(p) })
+    loadWording(parts, versionKey ? versionKey.split(',') : [], confirming ? 'confirm' : 'quote')
+      .then(p => { if (live) { setStandard(p); setDraft({}) } })
       .catch(e => { if (live) setLoadError(e instanceof Error ? e.message : 'The message could not be prepared') })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
-  }, [open, loadWording, parts, versionKey])
+  }, [open, loadWording, parts, versionKey, confirming])
   if (!open) return null
 
   const value = (k: keyof SendWording) => draft[k] ?? standard?.[k] ?? ''
@@ -116,7 +125,27 @@ export default function SendQuoteDialog({
           <button onClick={onClose} disabled={busy} className="rounded p-1 text-gray-400 hover:bg-gray-100" aria-label="Close"><X className="h-4 w-4" /></button>
         </div>
 
-        <fieldset className="px-5 pt-4">
+        {canConfirm && (
+          <fieldset className="px-5 pt-4">
+            <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Why you are sending</legend>
+            <div className="space-y-2">
+              {([
+                ['quote', 'Send the quote', 'The price and the trip, to read and accept.'],
+                ['confirm', 'They said yes: ask them to accept and pay the deposit', 'Thanks them and asks them to accept on the page they already have. Once they accept, their deposit link shows there.'],
+              ] as const).map(([value, label, hint]) => (
+                <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 ${purpose === value ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:bg-gray-50'}`}>
+                  <input type="radio" name="send-purpose" value={value} checked={purpose === value} onChange={() => setPurpose(value)} className="mt-1" />
+                  <span>
+                    <span className="block text-sm font-medium text-gray-900">{label}</span>
+                    <span className="block text-xs text-gray-500">{hint}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        {!confirming && <fieldset className="px-5 pt-4">
           <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">What to send</legend>
           <div className="space-y-2">
             {OPTIONS.map(({ value, label, hint, Icon }) => (
@@ -130,9 +159,9 @@ export default function SendQuoteDialog({
               </label>
             ))}
           </div>
-        </fieldset>
+        </fieldset>}
 
-        {otherPrices.length > 0 && (
+        {otherPrices.length > 0 && !confirming && (
           <fieldset className="mx-5 mt-4">
             <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Also give these prices</legend>
             <div className="space-y-1.5">
@@ -213,7 +242,9 @@ export default function SendQuoteDialog({
         <div className="mx-5 mt-4 rounded-md bg-gray-50 px-3 py-2.5">
           <p className="text-xs font-medium text-gray-600">What {recipientName.split(' ')[0] || 'they'} will get</p>
           <ul className="mt-1 list-disc pl-4 text-xs text-gray-600">
-            {[...whatTheyGet(channel, parts), ...withVersions.map(o => `The price “${o.label}”, which they can switch to on the page.`)].map(l => <li key={l}>{l}</li>)}
+            {[...(confirming
+              ? ['A short thank-you asking them to accept on their page: the same link they already have.', 'Once they accept, the deposit and its payment link show on the page.']
+              : whatTheyGet(channel, parts)), ...withVersions.map(o => `The price “${o.label}”, which they can switch to on the page.`)].map(l => <li key={l}>{l}</li>)}
           </ul>
           {parts !== 'pdf' && (pagePreviewUrl
             ? <a href={pagePreviewUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:underline"><ExternalLink className="h-3 w-3" />Preview the page</a>
@@ -223,10 +254,10 @@ export default function SendQuoteDialog({
         <div className="flex justify-end gap-2 px-5 py-4">
           <button onClick={onClose} disabled={busy} className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">Cancel</button>
           {channel === 'email' && onPreviewEmail && (
-            <button onClick={async () => { if (await onPreviewEmail(parts, withVersions.map(o => o.id), wording)) onSend(parts, withVersions.map(o => o.id), wording) }}
+            <button onClick={async () => { if (await onPreviewEmail(parts, withVersions.map(o => o.id), wording, purpose)) onSend(parts, withVersions.map(o => o.id), wording, purpose) }}
               disabled={busy || tooLong || blank || !!standard?.blocked} className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">Preview email</button>
           )}
-          <button onClick={() => onSend(parts, withVersions.map(o => o.id), wording)} disabled={busy || tooLong || blank || !!standard?.blocked} className="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
+          <button onClick={() => onSend(parts, withVersions.map(o => o.id), wording, confirming ? 'confirm' : 'quote')} disabled={busy || tooLong || blank || !!standard?.blocked} className="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
             {busy ? 'Sending…' : 'Send'}
           </button>
         </div>

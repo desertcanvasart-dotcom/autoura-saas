@@ -28,7 +28,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!parts) return NextResponse.json({ success: false, error: 'parts must be page, pdf or both' }, { status: 400 })
     const withVersions = otherVersionIds(body) ?? []
 
-    const result = await previewQuoteMessage(createAdminClient(), { tenantId: tenant_id, id, channel, parts, withVersions })
+    const result = await previewQuoteMessage(createAdminClient(), { tenantId: tenant_id, id, channel, parts, withVersions, purpose: body.purpose === 'confirm' ? 'confirm' : 'quote' })
     if ('json' in result) return NextResponse.json(result.json, { status: result.status })
     return NextResponse.json({ success: true, ...result.preview })
   } catch (error: unknown) {

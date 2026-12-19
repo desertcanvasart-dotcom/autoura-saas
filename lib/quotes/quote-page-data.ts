@@ -6,6 +6,7 @@
 // (lib/itinerary-share.ts). The quote row's cost base, margin, season figures
 // and internal notes are not even selected.
 
+import { balanceRule, depositPayLink, type BalanceRule } from './deposit-pay'
 import { daySitePhotos, type DaySitePhoto, type SitePhotoRow } from '@/lib/maps/site-photos'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { toClientItinerary, type ClientDay } from '@/lib/itinerary-share'
@@ -33,7 +34,7 @@ import {
 
 /** The quote columns the page reads — and the price fingerprint needs. */
 export const QUOTE_PAGE_COLUMNS =
-  'id, tenant_id, quote_number, customer_language, num_travelers, tier, selling_price, price_per_person, child_prices, sale, currency, valid_until, client_notes, cost_breakdown, status, itinerary_id, variant_choices, clients ( full_name ), itineraries ( trip_name, start_date, end_date, total_days )'
+  'id, tenant_id, quote_number, customer_language, num_travelers, tier, selling_price, price_per_person, child_prices, sale, currency, valid_until, client_notes, cost_breakdown, status, itinerary_id, variant_choices, deposit_pay_link, clients ( full_name ), itineraries ( trip_name, start_date, end_date, total_days )'
 
 export interface QuotePageData {
   link: QuoteLinkRow
@@ -68,6 +69,8 @@ export interface QuotePageData {
   writing: NarrativeBundle | null
   /** The deposit the company asks to confirm, when it has set one (Settings → Company). */
   deposit: QuoteDeposit | null
+  /** After Accept (migration 548): the link to pay the deposit — this quote's, else the company's — and when the rest is paid. */
+  pay: { link: string | null; balance: BalanceRule }
   /** Each day's site photos, by day number (migration 503): the company's own photos of the sites the day's tickets name. */
   sitePhotos: Record<number, DaySitePhoto[]>
   /** The route map; null for a trip that stays in one place. */
@@ -189,7 +192,7 @@ export async function loadQuotePageFor(admin: SupabaseClient, link: QuoteLinkRow
     itineraryId
       ? admin.from('trip_page_writing').select('approved').eq('itinerary_id', itineraryId).eq('tenant_id', link.tenant_id).maybeSingle()
       : Promise.resolve({ data: null }),
-    admin.from('tenants').select('deposit_percent, day_tour_deposit_percent, customer_page').eq('id', link.tenant_id).maybeSingle(),
+    admin.from('tenants').select('deposit_percent, day_tour_deposit_percent, customer_page, balance_due, balance_days_before, deposit_pay_link').eq('id', link.tenant_id).maybeSingle(),
     admin.from('site_photos').select('match_key, name, city, image_url').eq('tenant_id', link.tenant_id),
     admin.from('destination_cities').select('name, aliases, lat, lng').eq('is_active', true).not('lat', 'is', null),
     itineraryId ? loadTripPins(admin, link.tenant_id, itineraryId).catch(() => []) : Promise.resolve([] as MapPin[]),
@@ -243,6 +246,10 @@ export async function loadQuotePageFor(admin: SupabaseClient, link: QuoteLinkRow
     itineraryId,
     writing: ((writingResult.data as { approved?: unknown } | null)?.approved ?? null) as NarrativeBundle | null,
     deposit: quoteDeposit(tenantResult.data as { deposit_percent?: unknown; day_tour_deposit_percent?: unknown } | null, quote.totalPrice, itin?.package_type === 'day-trips'),
+    pay: {
+      link: depositPayLink((row as { deposit_pay_link?: unknown }).deposit_pay_link, (tenantResult.data as { deposit_pay_link?: unknown } | null)?.deposit_pay_link),
+      balance: balanceRule(tenantResult.data as { balance_due?: unknown; balance_days_before?: unknown } | null),
+    },
     map: quoteMap(dayRows, serviceRows, (citiesResult.data ?? []) as MapCity[], pins, nameRule),
     customerLanguage: typeof row.customer_language === 'string' ? row.customer_language : 'en',
     sitePhotos: Object.fromEntries(daySitePhotos(

@@ -1598,6 +1598,7 @@ export interface Database {
           selling_price: number
           price_per_person: number
           currency: string
+          deposit_pay_link: string | null
           cost_breakdown: Json | null
           status: string
           valid_until: string | null
@@ -1642,6 +1643,7 @@ export interface Database {
           selling_price: number
           price_per_person: number
           currency?: string
+          deposit_pay_link?: string | null
           cost_breakdown?: Json | null
           status?: string
           valid_until?: string | null
@@ -1686,6 +1688,7 @@ export interface Database {
           selling_price?: number
           price_per_person?: number
           currency?: string
+          deposit_pay_link?: string | null
           cost_breakdown?: Json | null
           status?: string
           valid_until?: string | null
@@ -13364,6 +13367,9 @@ export interface Database {
           rates_currency: string | null
           deposit_percent: number | null
           day_tour_deposit_percent: number | null
+          balance_due: string | null
+          balance_days_before: number | null
+          deposit_pay_link: string | null
           deposit_due_days: number | null
           office_email_addresses: string[]
           company_address: string | null
@@ -13424,6 +13430,9 @@ export interface Database {
           rates_currency?: string | null
           deposit_percent?: number | null
           day_tour_deposit_percent?: number | null
+          balance_due?: string | null
+          balance_days_before?: number | null
+          deposit_pay_link?: string | null
           deposit_due_days?: number | null
           office_email_addresses?: string[]
           company_address?: string | null
@@ -13484,6 +13493,9 @@ export interface Database {
           rates_currency?: string | null
           deposit_percent?: number | null
           day_tour_deposit_percent?: number | null
+          balance_due?: string | null
+          balance_days_before?: number | null
+          deposit_pay_link?: string | null
           deposit_due_days?: number | null
           office_email_addresses?: string[]
           company_address?: string | null
