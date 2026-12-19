@@ -27,11 +27,14 @@ interface SlotRowProps {
   onApplyToAllDays?: () => void
   /** Group size: the transport list shows each route at the vehicle that seats it. */
   pax?: number
+  /** Meals only: whether a meal buys the guide's portion when nobody ticked
+   *  it (guide-meals.ts) — shows the "+ guide" tick on each meal. */
+  guideMealDefault?: boolean
   /** Guide only: the cities the day touches, for a second guide (two-guides.ts). */
   guideCities?: string[]
 }
 
-export default function SlotRow({ definition, value, options, allOptions, passport, onChange, hidden, onApplyToAllDays, pax = 2, guideCities }: SlotRowProps) {
+export default function SlotRow({ definition, value, options, allOptions, passport, onChange, hidden, onApplyToAllDays, pax = 2, guideCities, guideMealDefault }: SlotRowProps) {
   const [search, setSearch] = useState('')
   const [cityFilter, setCityFilter] = useState('')
   const [facetFilters, setFacetFilters] = useState<Partial<Record<FacetField, string>>>({})
@@ -156,6 +159,11 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                     className="flex-1 min-w-[8rem] px-1.5 py-0.5 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-300"
                   />
                 </div>
+                {definition.slotId === 'accommodation' && !search && cityFilter === '' && (
+                  <div className="px-2 py-1 text-xs text-gray-400 border-b border-gray-50">
+                    Hotels of this trip&rsquo;s level. Search to find any hotel, at any level.
+                  </div>
+                )}
                 {isRoute && (
                   <div className="px-2 py-1 text-xs text-gray-400 border-b border-gray-50">
                     Each route once, at the vehicle for {pax} pax — the vehicle follows the group size.
@@ -366,6 +374,25 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                     {item.pricingBasis === 'per_unit' && (
                       <span className="opacity-70">/unit{item.unitCapacity ? ` of ${item.unitCapacity}` : ''}</span>
                     )}
+                    {guideMealDefault !== undefined && (() => {
+                      // The guide's portion of this meal, for a restaurant
+                      // that does not feed the guide (guide-meals.ts).
+                      const on = item.guideMeal ?? guideMealDefault
+                      return (
+                        <button
+                          type="button"
+                          aria-pressed={on}
+                          title={on ? 'The guide\u2019s meal is paid: click to take it off' : 'This restaurant does not feed the guide: pay the guide\u2019s meal'}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onChange({ ...value, selectedItems: value.selectedItems.map((it, n) => n === i ? { ...it, guideMeal: !on } : it) })
+                          }}
+                          className={`ml-0.5 px-1 rounded border text-[11px] leading-4 ${on ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-blue-200 text-blue-600 hover:border-blue-400'}`}
+                        >
+                          {on ? '\u2713 guide' : '+ guide'}
+                        </button>
+                      )
+                    })()}
                     <span className="font-bold ml-0.5 text-xs">×</span>
                   </span>
                 ))}

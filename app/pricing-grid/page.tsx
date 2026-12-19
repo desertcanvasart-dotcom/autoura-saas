@@ -9,6 +9,7 @@ import { SLOT_DEFINITIONS } from './types'
 import { calculateGrandTotals, calculateDay, convertAmount, buildTransportTierIndex } from './lib/calculator'
 import { getCurrencySymbol } from '@/lib/currency'
 import { buildGuideRateIndex, computeThroughoutGuideExtras } from './lib/throughout-guide'
+import { DAY_GUIDE_MEAL } from './lib/guide-meals'
 import { mapServicesToSlots } from './lib/slot-mapping'
 import { parsedDaysToGrid } from './lib/parsed-days'
 import { hydrateDayRates } from './lib/hydrate-rates'
@@ -1354,7 +1355,11 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       const allServices = (savedDays as Array<{ services?: Array<{ description?: string | null }> }>).flatMap(d => d.services || [])
       if (allServices.length > 0) {
         const hasGuide = loadedDays.some(d => d.slots.some(sl => sl.slotId === 'guide' && (sl.selectedItems.length > 0 || sl.customAmount > 0)))
-        const throughout = allServices.some(sv => String(sv.description ?? '').includes('[pricing-grid:throughout_guide]'))
+        // (A day guide's meal carries the same tag, told apart: guide-meals.ts.)
+        const throughout = allServices.some(sv => {
+          const d = String(sv.description ?? '')
+          return d.includes('[pricing-grid:throughout_guide]') && !d.includes(DAY_GUIDE_MEAL)
+        })
         setConfig(prev => ({ ...prev, withGuide: hasGuide || throughout, guideMode: throughout ? 'throughout' : 'spot' }))
       }
       setDays(variant?.days ?? ready)

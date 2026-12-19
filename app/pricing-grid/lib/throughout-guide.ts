@@ -5,7 +5,8 @@
 // the calculator. The guide's BED comes from the chosen hotel/cruise
 // option's first-period guide rate (exposed on the option payload by the
 // rates route — the same period the headline PP-Double mirrors); his MEALS
-// when the party is ≤ 3 are one extra portion of the day's meal picks; one
+// are one extra portion of each meal ticked "+ guide" (guide-meals.ts: on
+// by default when the party is ≤ 3) — a day guide's too; one
 // SEAT per flight pick at the option's guide fare else the customer fare;
 // the rate sheet sizes vehicles at pax+1. A night whose chosen property
 // has no guide rate is an AMBER count above the summary — never a silent
@@ -13,8 +14,9 @@
 
 import type { GridDay, GridConfig, RateOption, SelectedItem } from '../types'
 import { optionsOfEveryTier } from './rate-options'
+import { DAY_GUIDE_MEAL, guideMealOn, guidePortions } from './guide-meals'
 
-export const GRID_GUIDE_MEALS_MAX_PAX = 3
+export { GRID_GUIDE_MEALS_MAX_PAX } from './guide-meals'
 
 /** rateId → the option's guide rate. Distinguishes "no entry" (absent from
  *  the map) from an explicit null (option known, no guide rate) and from a
@@ -43,6 +45,8 @@ export interface ThroughoutExtra {
   label: string
   /** Group cost (charged once — one guide). */
   amountEur: number
+  /** A meal bought for a day guide, not the travelling one (guide-meals.ts). */
+  dayGuide?: boolean
 }
 
 export interface ThroughoutGuideResult {
@@ -61,42 +65,48 @@ export function computeThroughoutGuideExtras(
   index: GuideRateIndex
 ): ThroughoutGuideResult {
   const result: ThroughoutGuideResult = { extras: [], unpricedBedDays: [], totalEur: 0 }
-  if (config.guideMode !== 'throughout') return result
+  const throughout = config.guideMode === 'throughout'
 
   for (const day of days) {
-    // ---- BED: the night's chosen property's guide rate ----
-    const stay =
-      day.slots.find(s => s.slotId === 'accommodation')?.selectedItems[0] ??
-      day.slots.find(s => s.slotId === 'cruise')?.selectedItems[0] ??
-      // The customer books their own hotel; the guide still needs the room.
-      (day.ownHotel ? { rateId: day.ownHotel.rateId ?? '', name: 'own-hotel night' } : undefined)
-    if (stay) {
-      const bedRate = index.get(stay.rateId)
-      if (typeof bedRate === 'number' && bedRate > 0) {
-        result.extras.push({
-          dayNumber: day.dayNumber,
-          kind: 'bed',
-          label: `Throughout Guide — bed (${stay.name})`,
-          amountEur: bedRate,
-        })
-      } else {
-        // No concession on file — amber, never a silent zero bed.
-        result.unpricedBedDays.push(day.dayNumber)
+    if (throughout) {
+      // ---- BED: the night's chosen property's guide rate ----
+      const stay =
+        day.slots.find(s => s.slotId === 'accommodation')?.selectedItems[0] ??
+        day.slots.find(s => s.slotId === 'cruise')?.selectedItems[0] ??
+        // The customer books their own hotel; the guide still needs the room.
+        (day.ownHotel ? { rateId: day.ownHotel.rateId ?? '', name: 'own-hotel night' } : undefined)
+      if (stay) {
+        const bedRate = index.get(stay.rateId)
+        if (typeof bedRate === 'number' && bedRate > 0) {
+          result.extras.push({
+            dayNumber: day.dayNumber,
+            kind: 'bed',
+            label: `Throughout Guide — bed (${stay.name})`,
+            amountEur: bedRate,
+          })
+        } else {
+          // No concession on file — amber, never a silent zero bed.
+          result.unpricedBedDays.push(day.dayNumber)
+        }
       }
     }
 
-    // ---- MEALS: one extra portion of the day's picks when the party is small ----
-    if (config.pax <= GRID_GUIDE_MEALS_MAX_PAX) {
-      const meals = day.slots.find(s => s.slotId === 'meals')
-      for (const item of meals?.selectedItems ?? []) {
-        result.extras.push({
-          dayNumber: day.dayNumber,
-          kind: 'meal',
-          label: `Throughout Guide — meal (${item.name})`,
-          amountEur: passportRate(item, config.passport),
-        })
-      }
+    // ---- MEALS: the guide's portion of each meal ticked "+ guide" ----
+    // Any guide, any group size (restaurants that don't feed the guide,
+    // 2026-12-19); untouched, on for a travelling guide and ≤ 3 guests.
+    const meals = day.slots.find(s => s.slotId === 'meals')
+    const portions = guidePortions(day, config)
+    for (const item of meals?.selectedItems ?? []) {
+      if (!guideMealOn(item, config)) continue
+      result.extras.push({
+        dayNumber: day.dayNumber,
+        kind: 'meal',
+        label: `${throughout ? 'Throughout Guide' : 'Guide'} — meal${portions > 1 ? ` ×${portions}` : ''} (${item.name})`,
+        amountEur: passportRate(item, config.passport) * portions,
+        ...(throughout ? {} : { dayGuide: true }),
+      })
     }
+    if (!throughout) continue
 
     // ---- FLIGHT SEAT: the option's guide fare, else the customer fare ----
     const flights = day.slots.find(s => s.slotId === 'flights')
