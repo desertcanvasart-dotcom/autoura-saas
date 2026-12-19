@@ -116,3 +116,24 @@ describe('the office decides', () => {
     expect(sql).toContain('REVOKE INSERT, UPDATE, DELETE ON public.trip_cash_links FROM anon, authenticated')
   })
 })
+
+describe('the number saved on new cash (stage C needs it)', () => {
+  it('their other cash first, then their record on the trip; none when unknown', async () => {
+    const { knownPhone } = await import('@/lib/trip-cash-link')
+    const floats = [{ holder_role: 'guide', holder_name: 'Omar Demo ', holder_phone: '+201001234567' }]
+    const people = [{ role: 'guide', name: 'Sara Demo', phone: '0100 765 4321' }]
+    expect(knownPhone('guide', 'omar demo', floats, people)).toBe('+201001234567')
+    expect(knownPhone('guide', 'Sara Demo', floats, people)).toBe('0100 765 4321')
+    expect(knownPhone('hotel_rep', 'Omar Demo', floats, people)).toBeNull()
+    expect(knownPhone('guide', 'Nobody', [{ ...floats[0], holder_phone: null }], [])).toBeNull()
+  })
+  it('the panel lets the office add or change it, and adding cash fills it in', () => {
+    const panel = fs.readFileSync('components/booking/TripCashPanel.tsx', 'utf8')
+    expect(panel).toContain('function HolderPhone(')
+    expect(panel).toContain("json('PATCH', { holder_phone: value.trim() })")
+    const route = fs.readFileSync('app/api/bookings/[id]/trip-cash/route.ts', 'utf8')
+    expect(route).toContain('knownPhone(role, name,')
+    const link = fs.readFileSync('app/api/bookings/[id]/trip-cash/link/route.ts', 'utf8')
+    expect(link).toContain('whatsappRecipient(')
+  })
+})
