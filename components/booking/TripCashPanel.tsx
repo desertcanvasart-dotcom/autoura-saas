@@ -370,12 +370,12 @@ function FloatBlock({ f, data, today, busy, run }: { f: Float; data: CashData; t
                 <span className="text-xs text-amber-700">no receipt</span>
               ) : null}
               <span className="shrink-0 tabular-nums text-gray-900">{money(s.amount, f.currency)}</span>
-              {!locked && s.status === 'waiting' && <Decide s={s} data={data} busy={busy} run={run} />}
               {!locked && (
                 <button type="button" aria-label={`Remove ${s.description}`} disabled={busy === `rm-${s.id}`}
                   onClick={async () => { if (await confirm({ title: 'Remove this payment?', message: `${s.description}, ${money(s.amount, f.currency)}. Its cost and receipt are removed too.`, confirmText: 'Remove', variant: 'danger' })) void run(`rm-${s.id}`, `/api/trip-cash/spends/${s.id}`, { method: 'DELETE' }, 'Removed') }}
                   className="text-gray-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
               )}
+              {!locked && s.status === 'waiting' && <Decide s={s} data={data} busy={busy} run={run} />}
             </li>
           ))}
         </ul>
