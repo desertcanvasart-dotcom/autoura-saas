@@ -216,6 +216,9 @@ export interface SelectedItem {
   /** What each child costs for this item, where staff typed it (by the
    *  child's place in GridConfig.childAges; null = the rules). */
   childAmounts?: Array<number | null>
+  /** Meals only: the guide's portion is bought too (lib/guide-meals.ts).
+   *  Absent = the default (a travelling guide with a party of 3 or fewer). */
+  guideMeal?: boolean
 }
 
 export interface SlotValue {

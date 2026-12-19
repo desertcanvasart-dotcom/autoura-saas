@@ -49,6 +49,7 @@ import { repickVehicles } from '@/app/pricing-grid/lib/option-filters'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { recordSupplierCurrency, type CurrencySources } from '@/lib/pricing/line-supplier-currency'
 import { buildGuideRateIndex, computeThroughoutGuideExtras } from '@/app/pricing-grid/lib/throughout-guide'
+import { DAY_GUIDE_MEAL, guideMealNote } from '@/app/pricing-grid/lib/guide-meals'
 import type { GridConfig, GridDay, RateOption } from '@/app/pricing-grid/types'
 import type { Json, TablesInsert } from '@/types/database.types'
 
@@ -67,6 +68,8 @@ interface SavedGridItem {
   tipRole?: string | null
   /** Entrance fees: the ticket's child discount; and what staff typed per child. */
   childDiscountPercent?: number | null; childAmounts?: Array<number | null>
+  /** Meals: the guide's portion is bought too (guide-meals.ts). */
+  guideMeal?: boolean
 }
 
 // Group slots are charged once for the whole group; per-person slots scale by pax.
@@ -446,7 +449,7 @@ export async function POST(request: NextRequest) {
           const line: Record<string, unknown> = {
             service_type: serviceType,
             service_name: item.name || slot.slotId.replace(/_/g, ' '),
-            description: `[pricing-grid:${slot.slotId}] ${item.name || ''}${idNote}`,
+            description: `[pricing-grid:${slot.slotId}] ${item.name || ''}${slot.slotId === 'meals' ? guideMealNote(item) : ''}${idNote}`,
             quantity: byBasis ? byBasis.quantity : isGroup ? 1 : pax,
             unit_cost: rate,
             ...((byBasis ? byBasis.basis === 'per_person' : !isGroup)
@@ -476,7 +479,9 @@ export async function POST(request: NextRequest) {
         services.push({
           service_type: kind === 'bed' ? 'accommodation' : kind === 'meal' ? 'meal' : 'flight',
           service_name: String(extra.label || 'Throughout Guide'),
-          description: `[pricing-grid:throughout_guide] ${kind}`,
+          // A day guide's meal is told apart: the plain tag tells the reload
+          // the trip had a guide throughout (pricing-grid/page.tsx).
+          description: `[pricing-grid:throughout_guide] ${(extra as { dayGuide?: boolean }).dayGuide ? DAY_GUIDE_MEAL : kind}`,
           quantity: 1,
           unit_cost: Number(extra.amountEur) || 0,
           total_cost: Number(extra.amountEur) || 0,

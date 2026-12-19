@@ -2,6 +2,7 @@
 // Bidirectional mapping: Grid Slots ↔ Itinerary Services
 // ============================================
 
+import { readGuideMealNote } from './guide-meals'
 import type { GridDay, GridConfig, SlotValue, SelectedItem } from '../types'
 import { SLOT_DEFINITIONS } from '../types'
 import { typedChildAmounts } from '@/lib/pricing/child-price'
@@ -198,12 +199,15 @@ export function mapServicesToSlots(
     // Water's one option has a fixed id; match it so the row shows it selected.
     if (slotId === 'water' && !svc.rate_id && !rateMatch) rateId = 'water-standard'
 
+    // The meal's "+ guide" tick, as saved (guide-meals.ts).
+    const guideMeal = slotId === 'meals' ? readGuideMealNote(metaSource) : undefined
     slot.selectedItems.push({
       rateId,
       name: svc.service_name,
       rateEur,
       rateNonEur,
       ...(typed ? { childAmounts: typed } : {}),
+      ...(guideMeal !== undefined ? { guideMeal } : {}),
     })
   }
 

@@ -16,6 +16,7 @@ import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { getCurrencySymbol } from '@/lib/currency'
 import { optionCities } from '../lib/option-filters'
 import { optionsOfEveryTier } from '../lib/rate-options'
+import { guideMealByDefault } from '../lib/guide-meals'
 import { guideCitiesOfDay } from '../lib/two-guides'
 import { longDriveMessage, type DayDrive } from '@/lib/maps/day-drives'
 import { formatDriveTime } from '@/lib/maps/road-times'
@@ -189,9 +190,12 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
       // Hide meals on cruise sailing days (all meals on board)
       // But show on embarkation (user might want to adjust) and disembarkation (need outside meals)
       if (isCruiseDay && !/embark|disembark|east bank|west bank/i.test(day.title || '')) return []
-      const mealCity = overnightCity || city
-      if (!mealCity) return []
-      return allOptions.filter(o => o.city?.toLowerCase().trim() === mealCity)
+      // The day's town and where it sleeps (lunch in Luxor on the day the
+      // party boards a ship), Giza counted as Cairo: the pyramid restaurants
+      // were never offered on a Cairo day (ITN-S-2026-9396, 2026-12-19).
+      const places = [city, overnightCity].filter((c): c is string => !!c)
+      if (places.length === 0) return []
+      return allOptions.filter(o => places.some(p => samePlace(p, o.city)))
     }
 
     // Activities and boat rides of the day's town — on a cruise day too: the
@@ -206,7 +210,9 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
       if (isCruiseDay) return []
       const accCity = overnightCity || city
       if (!accCity) return []
-      return allOptions.filter(o => o.city?.toLowerCase().trim() === accCity)
+      // Giza is Cairo: the pyramid hotels were missing from Cairo nights
+      // (Steigenberger Pyramids, ITN-S-2026-9396, 2026-12-19).
+      return allOptions.filter(o => samePlace(accCity, o.city))
     }
 
     // Transport (route): all transport types — day tours, airport, intercity
@@ -336,8 +342,10 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
   // another tier could not be found at all (M/S A SARA, Budget — 2026-12-05).
   const getAllOptions = (slotId: string) =>
     slotId === 'cruise' ? [...getSlotOptions(slotId), ...(rates.cruise_other_tiers ?? [])]
-      // Another version of a quote: its nights can be at either level.
-      : slotId === 'accommodation' && config.variantOf ? optionsOfEveryTier(rates, slotId)
+      // The hotel search too, the trip's own tier first: a hotel of another
+      // tier could not be found at all (Steigenberger Pyramids, deluxe, on a
+      // standard trip — 2026-12-19). Its tier is in its name.
+      : slotId === 'accommodation' ? optionsOfEveryTier(rates, slotId)
       : getSlotOptions(slotId)
 
   // The cruise picked on this day, when its rate already includes the
@@ -356,6 +364,7 @@ export default function DayRow({ day, allDays, config, rates, onToggleExpand, on
       passport={config.passport}
       pax={config.pax}
       guideCities={def.slotId === 'guide' ? guideCitiesOfDay(allDays, day.id) : undefined}
+      guideMealDefault={def.slotId === 'meals' && config.withGuide !== false ? guideMealByDefault(config) : undefined}
       onChange={(val) => onUpdateSlot(def.slotId, val)}
       onApplyToAllDays={onApplyToAllDays && APPLY_TO_ALL_SLOTS.has(def.slotId) && allDays.length > 1
         ? () => onApplyToAllDays(def.slotId, getSlotValue(def.slotId))
