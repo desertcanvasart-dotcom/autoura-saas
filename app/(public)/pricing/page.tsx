@@ -61,11 +61,18 @@ const ALWAYS_INCLUDED = [
   'Child prices by age, and a markup for each type of service',
   'Up to three versions of one quote, such as without hotels, for the client to choose',
   'Sales and coupon codes on chosen tours, never below your cost or on peak dates',
+  'Trip plans with no price and up to three options, for the client to agree before you price',
+  'Hotel names hidden until the deposit is paid, if you choose',
+  'Every email shown before it is sent, in your own look',
+  'What each supplier is owed and by when, with reminders and monthly statements',
+  'Trip cash for guides and representatives, with receipts from their phone',
+  'Rooming lists, and one list per trip of what is still missing',
 ]
 
 /** Switched on by Autoura for the company that asks, on any plan. */
 const ON_REQUEST = [
-  'AI agents that prepare work for your team. A person approves before anything is sent',
+  'AI agents that prepare work for your team: supplier rates, trip checks, enquiry follow-ups and past clients. A person approves before anything is sent',
+  'Trip cost sheets saved to your Google Drive',
   'The Autoura API, to connect your own systems or your own AI agent',
   'Customer pages on your own web address, such as trips.youragency.com',
 ]

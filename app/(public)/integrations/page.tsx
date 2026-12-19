@@ -16,7 +16,8 @@ import {
   Menu,
   X as XIcon,
   Bot,
-  Webhook as WebhookIcon
+  Webhook as WebhookIcon,
+  HardDrive as HardDriveIcon
 } from 'lucide-react'
 
 // Animation hook for scroll reveal
@@ -90,6 +91,7 @@ const activeIntegrations = [
       "Block unwanted numbers per company",
       "AI-powered conversation parsing",
       "Send quotes and invoices on WhatsApp",
+      "Receipt photos from guides read into their trip cash",
       "Team assignment and notifications",
       "Full conversation history per client"
     ]
@@ -140,6 +142,21 @@ const activeIntegrations = [
       "Signed, so your system knows it came from Autoura",
       "Failed deliveries retried for about two days",
       "Test, pause, resend and rotate the secret yourself"
+    ]
+  },
+  {
+    name: "Google Drive",
+    description: "Save a trip's cost sheet to your company's Google Drive, with its formulas, and see when the saved sheet is out of date. The sheets show your net costs, so share the folder with care. Autoura can only see the files it made.",
+    icon: HardDriveIcon,
+    color: "from-yellow-500 to-amber-600",
+    bgColor: "bg-amber-50",
+    borderColor: "border-amber-200",
+    status: "On request",
+    features: [
+      "A folder per trip, under the year it starts; each save adds a new dated sheet",
+      "An admin connects it once for the company",
+      "Autoura sees only the files it saved",
+      "Told when the trip changed after the sheet was saved"
     ]
   }
 ]
