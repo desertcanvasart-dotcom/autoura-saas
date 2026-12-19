@@ -11,6 +11,8 @@ import type { AnalyticsSummary } from '@/lib/reports/analytics'
 import { formatWait, type ReplySummary } from '@/lib/reports/reply-times'
 import BookedChart from './BookedChart'
 import FollowUps, { type Silent } from './FollowUps'
+import PastClients from './PastClients'
+import type { PastClientResults } from '@/lib/past-clients-results'
 import NeedsAttention, { type ToDo } from './NeedsAttention'
 import { BarRow, Section, shortDay } from './parts'
 import ReplyTimes, { sourceLabel } from './ReplyTimes'
@@ -60,6 +62,7 @@ export default function AnalyticsView() {
   const replies = useReport<ReplySummary>('/api/analytics/reply-times', range)
   const sales = useReport<Sales>('/api/analytics/sales', range)
   const silent = useReport<Silent>('/api/analytics/follow-ups', range)
+  const past = useReport<PastClientResults>('/api/analytics/past-clients', range)
 
   const cur = main.data?.currency.reporting_currency ?? ''
   // Whole units: headline figures. Cents are on the trip.
@@ -114,6 +117,7 @@ export default function AnalyticsView() {
         </Section>
         <ReplyTimes report={replies} />
         <FollowUps report={silent} />
+        <div className="lg:col-span-2"><PastClients report={past} /></div>
         <div className="lg:col-span-2">
         <Section id="cities" title="Most requested cities" report={main} note="Trips started in this period that visit each city.">
           {d => d.cities.length === 0 ? <p className="text-sm text-gray-500">No trips with cities in this period.</p> : (

@@ -126,6 +126,7 @@ export default function ClientsPage() {
           <li>A request closed as lost with the reason <em>Not travelling now</em> or <em>Dates not available</em> is due 10 months after it was closed. Requests lost on price or to another company are left out.</li>
           <li>Nobody is suggested more than once in 12 months. Also left out: anyone marked <strong>Don&apos;t contact again</strong>, anyone blocked, partners, anyone with an open request or a trip not yet over.</li>
           <li><strong>Bring in past clients</strong> takes a CSV file of the travellers you had before Autoura: first and last name, email, phone, country, language, the day their last trip ended, and a few words on it. <strong>Sample file</strong> gives the columns. You see what it would add before saving. Someone already in Autoura (same email or phone) is not added twice; only their last trip is filled in. Managers and admins can upload.</li>
+          <li><strong>Reports &rsaquo; Analytics</strong> shows what followed: who answered, asked for a trip or booked.</li>
           <li>An email the agent drafted ends with a link to stop these emails. A client who uses it is marked <strong>Don&apos;t contact again</strong>.</li>
           <li><strong>Don&apos;t contact again</strong> is on the list and on each client&apos;s profile, next to their stage, with <strong>undo</strong>.</li>
         </ul>
