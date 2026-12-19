@@ -63,6 +63,8 @@ export interface ApprovalStore {
   rate(intent: IntentRow): Promise<BuiltTarget>
   /** A WhatsApp follow-up rebuilt from the conversation as it is now (lib/whatsapp/follow-up). */
   followUp(intent: IntentRow): Promise<BuiltTarget>
+  /** An email to a past client rebuilt from the client as they are now (lib/agents/past-client). */
+  pastClient(intent: IntentRow): Promise<BuiltTarget>
 }
 
 type Failed = { ok: false; status: number; error: string }
@@ -78,7 +80,7 @@ export interface Executors {
   prepareSupplierWhatsApp(input: { bookingId: string; lineId: string; to: string }): Promise<{ ok: true; whatsapp_url: string; message: string } | { ok: false; status: number; error: string }>
   /** The person sent it from their WhatsApp: Requested (or a reminder noted). */
   markSupplierSent(input: { bookingId: string; lineId: string }): Promise<{ ok: true; detail: Record<string, unknown> } | { ok: false; status: number; error: string }>
-  /** The hotel agent's emails: rate requests, reminders, replies, and notices about a booked service. */
+  /** The agents' own emails: rate requests, reminders, replies, notices about a booked service, and a past client's email. */
   supplierMail(intent: IntentRow, payload: Record<string, unknown>): Promise<ReadyEmail | Failed>
   /** The company's approved WhatsApp follow-up, sent now. */
   sendFollowUp(payload: Record<string, unknown>): Promise<{ ok: true; detail: Record<string, unknown> } | Failed>
@@ -100,6 +102,8 @@ export function requiredRole(intent: Pick<IntentRow, 'kind' | 'payload'>): RoleL
   if (isRateKind(intent.kind)) return 'staff'
   // As the follow-up button in the inbox.
   if (intent.kind === 'whatsapp.follow_up') return 'staff'
+  // As writing to a client from the Past clients list.
+  if (intent.kind === 'client.past_trip') return 'staff'
   return 'manage'
 }
 
@@ -127,6 +131,7 @@ export async function checkDecidable(store: ApprovalStore, person: Person, id: s
 async function rebuild(store: ApprovalStore, intent: IntentRow, channel: IntentChannel): Promise<BuiltTarget> {
   if (isRateKind(intent.kind)) return store.rate(intent)
   if (intent.kind === 'whatsapp.follow_up') return store.followUp(intent)
+  if (intent.kind === 'client.past_trip') return store.pastClient(intent)
   if (intent.kind === 'quote.send') {
     const q = await store.quote(intent.tenant_id, intent.target_table as 'b2c_quotes' | 'b2b_quotes', intent.target_id)
     if (!q) return { ok: false, status: 409, code: 'gone', message: 'The quote is no longer there.' }

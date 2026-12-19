@@ -11,12 +11,15 @@ import { buildEmail, type RateRequestDetails, type RateRequestKind } from '@/lib
 import { senderFor, templateFor } from '@/lib/rate-requests/server'
 import { followUp, sendRateRequest } from '@/lib/rate-requests/send'
 import { messageEmailHtml } from '@/lib/supplier-reply-link'
+import { sendMail } from '@/lib/email-send'
+import { resolveSender } from '@/lib/tenant-email-domain'
+import { stopUrl } from '@/lib/past-clients-link'
 
 export type SigningUser = NonNullable<Parameters<typeof senderFor>[2]>
 type Refused = { ok: false; status: number; error: string }
 
 export async function supplierMail(
-  who: { admin: SupabaseClient; userDb: SupabaseClient; actor: RequestActor; user: SigningUser }, intent: IntentRow, p: Record<string, unknown>,
+  who: { admin: SupabaseClient; userDb: SupabaseClient; actor: RequestActor; user: SigningUser; appBase?: string }, intent: IntentRow, p: Record<string, unknown>,
 ): Promise<ReadyEmail | Refused> {
   const { admin, userDb, actor, user } = who
   const { tenantId } = actor
@@ -40,6 +43,34 @@ export async function supplierMail(
           tenant: signing.tenant, replyTo: signing.replyTo, userId: actor.userId, reference, agentId: intent.agent_id,
         })
         return sent.ok ? { ok: true, detail: { emailed: to, request_id: sent.id, reference: sent.reference } } : { ok: false, status: 502, error: sent.error }
+      },
+    }
+  }
+
+  // A past client (docs/plans/PAST-CLIENT-AGENT.md): the agent's words, signed
+  // by the approver, with a way to say no more. Replies go to the mailbox
+  // Autoura syncs, so an answer lands in the Inbox as a new enquiry.
+  if (intent.kind === 'client.past_trip') {
+    const { sender, replyTo, tenant } = await senderFor(admin, tenantId, user)
+    const signOff = ['Kind regards,', sender.agent_name, sender.company_name, sender.company_phone].filter(Boolean).join('\n')
+    const clientId = p.client_id as string
+    const base = who.appBase || process.env.NEXT_PUBLIC_APP_URL || ''
+    const footer = base ? `\n\n—\nIf you would rather not hear from us about new trips, tell us here: ${stopUrl(base, clientId)}` : ''
+    const email = { to, subject: p.subject as string, html: messageEmailHtml(`${p.message as string}\n\n${signOff}${footer}`) }
+    return {
+      ok: true,
+      email,
+      async send() {
+        const sent = await sendMail({
+          ...email,
+          from: resolveSender((tenant ?? {}) as Parameters<typeof resolveSender>[0], process.env.RESEND_FROM_EMAIL || '').from,
+          ...(replyTo ? { replyTo } : {}),
+        })
+        if (!sent.success) return { ok: false, status: 502, error: sent.suppressed ? 'That address bounced before: check it on the client.' : `Email not sent: ${sent.error ?? 'unknown error'}` }
+        const at = new Date().toISOString()
+        const { error } = await admin.from('clients').update({ past_client_written_at: at, last_contacted_at: at, updated_at: at }).eq('id', clientId).eq('tenant_id', tenantId)
+        if (error) console.error('past client: emailed, but not noted:', error.message)
+        return { ok: true, detail: { emailed: to } }
       },
     }
   }

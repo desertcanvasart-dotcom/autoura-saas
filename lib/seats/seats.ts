@@ -9,7 +9,7 @@
 // The pure rules live here (tests: lib/__tests__/seats.test.ts); the routes
 // under app/api/settings/seats only read, check and write.
 
-export const SEAT_COLS = 'id, tenant_id, department_id, name, description, holder_member_id, holder_agent_id, backup_member_id, takes_generated, takes_trip_checks, takes_enquiries, sort_order, created_at, updated_at'
+export const SEAT_COLS = 'id, tenant_id, department_id, name, description, holder_member_id, holder_agent_id, backup_member_id, takes_generated, takes_trip_checks, takes_enquiries, takes_past_clients, sort_order, created_at, updated_at'
 
 export interface SeatRow {
   id: string
@@ -26,6 +26,8 @@ export interface SeatRow {
   takes_trip_checks?: boolean
   /** Gets a task for each request to answer or follow up (538); one seat per company. */
   takes_enquiries?: boolean
+  /** Gets a task for each past client due a message about a new trip (545); one seat per company. */
+  takes_past_clients?: boolean
   sort_order: number
 }
 
@@ -72,6 +74,7 @@ export interface SeatInput {
   takes_generated?: boolean
   takes_trip_checks?: boolean
   takes_enquiries?: boolean
+  takes_past_clients?: boolean
   sort_order?: number
 }
 
@@ -116,6 +119,10 @@ export function validateSeat(body: unknown, create: boolean): { ok: true; value:
   if (b.takes_enquiries !== undefined) {
     if (typeof b.takes_enquiries !== 'boolean') return { ok: false, error: 'takes_enquiries is true or false.' }
     out.takes_enquiries = b.takes_enquiries
+  }
+  if (b.takes_past_clients !== undefined) {
+    if (typeof b.takes_past_clients !== 'boolean') return { ok: false, error: 'takes_past_clients is true or false.' }
+    out.takes_past_clients = b.takes_past_clients
   }
   if (b.sort_order !== undefined) {
     if (typeof b.sort_order !== 'number' || !Number.isInteger(b.sort_order) || b.sort_order < 0 || b.sort_order > 10_000) return { ok: false, error: 'sort_order is a whole number.' }

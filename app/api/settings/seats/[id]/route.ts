@@ -43,7 +43,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (e) return bad(e, 500)
   }
 
-  for (const what of ['takes_trip_checks', 'takes_enquiries'] as const) {
+  for (const what of ['takes_trip_checks', 'takes_enquiries', 'takes_past_clients'] as const) {
     if (!change[what]) continue
     const e = await releaseOthers(ctx, what, id)
     if (e) return bad(e, 500)
@@ -61,6 +61,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (change.takes_generated !== undefined) fields.takes_generated = change.takes_generated
   if (change.takes_trip_checks !== undefined) fields.takes_trip_checks = change.takes_trip_checks
   if (change.takes_enquiries !== undefined) fields.takes_enquiries = change.takes_enquiries
+  if (change.takes_past_clients !== undefined) fields.takes_past_clients = change.takes_past_clients
   if (change.sort_order !== undefined) fields.sort_order = change.sort_order
   if (change.backup_member_id !== undefined) fields.backup_member_id = change.backup_member_id
   if (holderChanged) Object.assign(fields, holderColumns(after))

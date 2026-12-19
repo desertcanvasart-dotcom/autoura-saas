@@ -87,10 +87,12 @@ const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
 /** The company's approved WhatsApp message to a customer who went silent. */
 const isFollowUp = (kind: string) => kind === 'whatsapp.follow_up'
 const isRate = (kind: string) => kind.startsWith('rate.')
+/** One personal email to a past client (docs/plans/PAST-CLIENT-AGENT.md). */
+const isPastClient = (kind: string) => kind === 'client.past_trip'
 /** The agent worded it: the approver may change the words. */
-const isWorded = (kind: string) => kind === 'rate.reply' || kind === 'supplier.message'
+const isWorded = (kind: string) => kind === 'rate.reply' || kind === 'supplier.message' || isPastClient(kind)
 /** Kinds that go one way only. */
-const oneChannel = (kind: string) => isRate(kind) || isFollowUp(kind) || kind === 'supplier.message' || kind === 'supplier.cancel'
+const oneChannel = (kind: string) => isRate(kind) || isFollowUp(kind) || isPastClient(kind) || kind === 'supplier.message' || kind === 'supplier.cancel'
 /** Sent in the company's own wording, so a task's can be approved together. */
 const canGoTogether = (i: Intent) => i.status === 'proposed' && i.can_decide && !!i.task_id && (i.kind === 'rate.request' || i.kind === 'rate.remind')
 
@@ -102,6 +104,7 @@ function ChannelIcon({ channel }: { channel: unknown }) {
 function recordLink(i: Intent): string | null {
   if (i.kind === 'quote.send') return `/quotes/${i.payload.quote_type === 'b2b' ? 'b2b' : 'b2c'}/${i.target_id}`
   if (isRate(i.kind)) return '/tasks'
+  if (isPastClient(i.kind)) return `/clients/${i.target_id}`
   if (isFollowUp(i.kind)) return str(i.preview.inbox_id) ? `/inbox?id=${i.preview.inbox_id}` : null
   const booking = str(i.payload.booking_id) ?? str(i.preview.booking_id)
   return booking ? `/bookings/${booking}` : null
@@ -114,6 +117,12 @@ function Details({ i }: { i: Intent }) {
         ['Quote', [str(p.quote_number), str(p.trip_name)].filter(Boolean).join(' · ') || null],
         ['To', [str(p.recipient_name), str(p.recipient)].filter(Boolean).join(' — ') || null],
         ['Price', p.selling_price != null ? formatMoney(p.selling_price, p.currency) : null],
+      ]
+    : isPastClient(i.kind)
+    ? [
+        ['To', [str(p.client_name), str(p.recipient)].filter(Boolean).join(' — ') || null],
+        ['Why', str(p.why)],
+        ['Subject', str(p.subject)],
       ]
     : isFollowUp(i.kind)
     ? [['To', [str(p.recipient_name), str(p.recipient)].filter(Boolean).join(' · ') || null]]
@@ -283,7 +292,7 @@ export default function ApprovalsPage() {
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              {i.kind === 'quote.send' ? <FileText className="h-4 w-4 text-gray-400" /> : isFollowUp(i.kind) ? <MessageCircle className="h-4 w-4 text-gray-400" /> : isRate(i.kind) ? <Building2 className="h-4 w-4 text-gray-400" /> : <Truck className="h-4 w-4 text-gray-400" />}
+              {i.kind === 'quote.send' ? <FileText className="h-4 w-4 text-gray-400" /> : isFollowUp(i.kind) ? <MessageCircle className="h-4 w-4 text-gray-400" /> : isRate(i.kind) ? <Building2 className="h-4 w-4 text-gray-400" /> : isPastClient(i.kind) ? <Mail className="h-4 w-4 text-gray-400" /> : <Truck className="h-4 w-4 text-gray-400" />}
               <h3 className="text-sm font-semibold text-gray-900">{str(i.preview.what) ?? i.kind}</h3>
               <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${st.cls}`}>{st.label}</span>
               {incomplete && (

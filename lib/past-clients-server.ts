@@ -18,7 +18,13 @@ function must<T>(what: string, r: { data: T[] | null; error: unknown }): T[] {
   return r.data ?? []
 }
 
-export async function loadPastClients(db: SupabaseClient, tenantId: string, today: string): Promise<PastClient[]> {
+/** One client's place on the list (or null), read fresh: for a task or a proposal about them. */
+export async function loadPastClient(db: SupabaseClient, tenantId: string, clientId: string, today: string): Promise<PastClient | null> {
+  return (await loadPastClients(db, tenantId, today, [clientId]))[0] ?? null
+}
+
+export async function loadPastClients(db: SupabaseClient, tenantId: string, today: string, only?: string[]): Promise<PastClient[]> {
+  if (only) return pastClientList(await factsFor(db, tenantId, only), today)
   const [bk, cs, up] = await Promise.all([
     fetchAllPages<{ client_id: string | null }>((a, b) => db.from('bookings').select('client_id').eq('tenant_id', tenantId).not('client_id', 'is', null).range(a, b)),
     fetchAllPages<{ client_id: string | null }>((a, b) => db.from('sales_cases').select('client_id').eq('tenant_id', tenantId).eq('closed_as', 'lost').not('client_id', 'is', null).range(a, b)),
@@ -30,7 +36,10 @@ export async function loadPastClients(db: SupabaseClient, tenantId: string, toda
     ...must('clients', up).map(r => r.id),
   ])]
   if (!ids.length) return []
+  return pastClientList(await factsFor(db, tenantId, ids), today)
+}
 
+async function factsFor(db: SupabaseClient, tenantId: string, ids: string[]): Promise<PastClientFacts[]> {
   const clients: Array<Record<string, unknown>> = []
   const bookings: Array<{ client_id: string; end_date: string | null; status: string | null }> = []
   const cases: Array<{ client_id: string; closed_as: string | null; closed_at: string | null; lost_reason: string | null }> = []
@@ -64,7 +73,7 @@ export async function loadPastClients(db: SupabaseClient, tenantId: string, toda
       blocked: [s('phone'), s('whatsapp')].some(p => !!p && !!findBlocked(blocked as Array<{ phone_number: string }>, p)),
     }
   })
-  return pastClientList(facts, today)
+  return facts
 }
 
 /** Today in Cairo, as the company's day. */

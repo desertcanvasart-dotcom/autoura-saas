@@ -20,7 +20,7 @@ import { startRun, STALE_RUN_MINUTES, type RunTrigger, type StartedRun } from '.
 export const TICK_EVERY_MS = 15_000
 export const MAX_CONCURRENT_RUNS = 3
 export const FOLLOW_UP_HOURS = 24
-/** A trip check or an enquiry waits on other people: daily runs would only repeat "still waiting". */
+/** A trip check, an enquiry or a past client waits on other people: daily runs would only repeat "still waiting". */
 export const TRIP_CHECK_FOLLOW_UP_HOURS = 72
 /** Tasks tried per tick, so a refused one (say, a daily limit) can't make a tick slow. */
 export const MAX_TRIES_PER_TICK = 5
@@ -113,7 +113,7 @@ export async function agentsTick(db: Db, opts: { now?: Date; force?: boolean } =
   // Due first, then oldest.
   const due = tasks
     .map(t => ({ t, why: wakeReason(lastRun.get(t.id) ?? null, lastDecision.get(t.id) ?? null, now, lastReply.get(t.id) ?? null,
-      t.service_type === 'trip_check' || t.service_type === 'enquiry' ? { wokenAt: t.woken_at ?? null } : null) }))
+      t.service_type === 'trip_check' || t.service_type === 'enquiry' || t.service_type === 'past_client' ? { wokenAt: t.woken_at ?? null } : null) }))
     .filter((x): x is { t: OpenTask; why: RunTrigger } => x.why !== null)
     .sort((a, b) => (a.t.due_date ?? '9999').localeCompare(b.t.due_date ?? '9999') || a.t.created_at.localeCompare(b.t.created_at))
 

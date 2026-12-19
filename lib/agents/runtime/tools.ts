@@ -143,6 +143,7 @@ export const RUN_TOOLS: readonly RunTool[] = [
       'supplier.message (target_id = booking service line id; message = your words): write to the supplier of a booked service, e.g. about a change.',
       'supplier.cancel (target_id = booking service line id): tell a supplier that was asked that a line your team cancelled is no longer needed.',
       'whatsapp.follow_up (target_id and language from get_enquiry): send the company\'s approved WhatsApp follow-up, when 24 hours passed since the customer wrote. No message of your own.',
+      'client.past_trip (target_id from get_past_client; subject and message = your words): one personal email to a past client about a new trip. The app adds the sign-off and a way to say no more.',
       'The rate and supplier kinds, except supplier.request, go by email only. In message write plain text with a greeting; the app adds the sign-off.',
     ].join('\n'),
     scopes: PROPOSE_SCOPES, method: 'POST', path: () => ({ path: '/intents', params: {} }),
@@ -151,7 +152,7 @@ export const RUN_TOOLS: readonly RunTool[] = [
       properties: {
         kind: { type: 'string', enum: Object.keys(INTENT_KINDS) }, target_id: id('What it is about, see the kind'), channel: str('email or whatsapp'),
         reason: str('Why, in one line'), task_id: id('The task this is for'), row_key: str('rate.request: the stay, or the transport or guide row'),
-        message: str('rate.reply and supplier.message: the text, up to 3000 characters'), expects_answer: { type: 'boolean', description: 'rate.reply: false when no answer is needed' },
+        message: str('rate.reply, supplier.message and client.past_trip: the text, up to 3000 characters'), subject: str('client.past_trip: the subject line, up to 120 characters'), expects_answer: { type: 'boolean', description: 'rate.reply: false when no answer is needed' },
         language: str('whatsapp.follow_up: one of the languages in templates'),
       },
       required: ['kind', 'target_id'],
@@ -184,6 +185,13 @@ export const RUN_TOOLS: readonly RunTool[] = [
     scopes: ['messages:read'], method: 'GET', path: i => ({ path: `/tasks/${enc(i.task_id)}/enquiry`, params: { id: String(i.task_id) } }),
     input_schema: { type: 'object', properties: { task_id: id('Task id') }, required: ['task_id'] },
     load: () => import('@/app/api/v1/tasks/[id]/enquiry/route'),
+  },
+  {
+    name: 'get_past_client',
+    description: 'For a task with service_type past_client: why they are due a message (to_do), who they are and their language, their trips with the company, a lost enquiry\'s reason, notes, the company\'s active tours, sales on now, and how to write (write).',
+    scopes: ['messages:read'], method: 'GET', path: i => ({ path: `/tasks/${enc(i.task_id)}/past-client`, params: { id: String(i.task_id) } }),
+    input_schema: { type: 'object', properties: { task_id: id('Task id') }, required: ['task_id'] },
+    load: () => import('@/app/api/v1/tasks/[id]/past-client/route'),
   },
   {
     name: 'create_enquiry_quote',

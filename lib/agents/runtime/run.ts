@@ -193,6 +193,19 @@ const ENQUIRY_QUOTE_RULES = [
   '- With a quote proposed, draft no other message about the price.',
 ]
 
+/** One email to a past client, for an agent that can read and draft messages. */
+const PAST_CLIENT_RULES = [
+  'When the task\'s service_type is past_client:',
+  '- Start with get_past_client. If to_do is nothing, write nothing and stop.',
+  '- If your_proposals has one waiting or approved, write nothing more: leave the task in_progress with a note.',
+  '- If their notes or trips show a complaint, a refund, a bad review or anything sad, write nothing: use hand_back and say why.',
+  '- Propose ONE email with propose, kind client.past_trip, target_id from write, the task_id, a subject and a message, in the client\'s language.',
+  '- The message: four to seven short sentences. Greet them by first name. Remember their trip in one warm, specific line (from trips or trip_before_autoura; never invent a detail). Suggest one, at most two, of the tours they have not done, by name, with one line on why it fits them. End with one easy question, such as whether they are thinking of travelling this year or next.',
+  '- For a lost enquiry: say you remember they were thinking of a trip, and ask whether now is a better time. Do not remind them of the reason it did not happen.',
+  '- No price in the email, and never a discount: only a sale from sales_on_now, exactly as written there, when it fits a tour you suggest. No pressure, no "limited time", no "just checking in". No sign-off: the app adds it.',
+  '- Leave the task in_progress with a note. Do not set it done: Autoura closes it when the email goes or they write.',
+]
+
 export function systemPrompt(agent: RunAgent, company: string, today: string): string {
   return [
     `You are ${agent.name}, an AI agent working for ${company} inside Autoura, a travel operations app. Today is ${today}.`,
@@ -210,7 +223,7 @@ export function systemPrompt(agent: RunAgent, company: string, today: string): s
     '',
     ...(agent.scopes.includes('suppliers:propose') ? [...RATE_RULES, ''] : []),
     ...(agent.scopes.includes('bookings:read') ? [...TRIP_CHECK_RULES, ''] : []),
-    ...(agent.scopes.includes('messages:read') && agent.scopes.includes('messages:draft') ? [...ENQUIRY_RULES, ...(agent.scopes.includes('quotes:create') ? ENQUIRY_QUOTE_RULES : []), ''] : []),
+    ...(agent.scopes.includes('messages:read') && agent.scopes.includes('messages:draft') ? [...ENQUIRY_RULES, ...(agent.scopes.includes('quotes:create') ? ENQUIRY_QUOTE_RULES : []), '', ...PAST_CLIENT_RULES, ''] : []),
     'The company\'s instructions for you:',
     agent.instructions?.trim() || 'None.',
   ].join('\n')
