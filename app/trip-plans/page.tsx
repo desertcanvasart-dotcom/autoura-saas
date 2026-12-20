@@ -10,14 +10,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Archive, BookmarkCheck, CalendarDays, LayoutGrid, List, Loader2, Map, Plus, Search, Table2, Users } from 'lucide-react'
+import { Archive, BookmarkCheck, CalendarDays, LayoutGrid, List, Loader2, Map, Plus, Search, Table2, Trash2, Users } from 'lucide-react'
 import NewPlanDialog from '@/components/trip-plans/NewPlanDialog'
 import LoadError from '@/components/LoadError'
 import { useRole } from '@/hooks/useRole'
 import { useVocabulary } from '@/hooks/useVocabulary'
 import { showToast } from '@/app/contexts/ToastContext'
 import { cleanDays, planCities, planMatches, planPax, shortDate, type PlanRow } from '@/lib/trip-plans/core'
-import { PLAN_VIEW_KEY, readPlanView, type PlanView } from '@/lib/trip-plans/list-view'
+import { PLAN_PAGE_SIZE_KEY, PLAN_VIEW_KEY, readPlanPageSize, readPlanView, type PlanView } from '@/lib/trip-plans/list-view'
+import { pageOf } from '@/lib/clients/list-paging'
+import { PageBar } from '@/components/clients/ClientListViews'
+import { useConfirmDialog } from '@/components/ConfirmDialog'
 
 type Tab = 'plan' | 'saved'
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -42,7 +45,16 @@ export default function TripPlansPage() {
   const [starting, setStarting] = useState(false)
   const [reload, setReload] = useState(0)
   const [view, setView] = useState<PlanView>('cards')
-  useEffect(() => { try { setView(readPlanView(localStorage.getItem(PLAN_VIEW_KEY))) } catch { /* private mode */ } }, [])
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
+  const dialog = useConfirmDialog()
+  useEffect(() => {
+    try {
+      setView(readPlanView(localStorage.getItem(PLAN_VIEW_KEY)))
+      setPageSize(readPlanPageSize(localStorage.getItem(PLAN_PAGE_SIZE_KEY)))
+    } catch { /* private mode */ }
+  }, [])
+  const choosePageSize = (n: number) => { setPageSize(n); setPage(1); try { localStorage.setItem(PLAN_PAGE_SIZE_KEY, String(n)) } catch { /* private mode */ } }
   const chooseView = (v: PlanView) => { setView(v); try { localStorage.setItem(PLAN_VIEW_KEY, v) } catch { /* private mode */ } }
 
   useEffect(() => {
@@ -61,7 +73,40 @@ export default function TripPlansPage() {
     return () => { live = false }
   }, [tab, archived, reload])
 
-  const shown = useMemo(() => (rows ?? []).filter(r => planMatches(r, query)), [rows, query])
+  const matching = useMemo(() => (rows ?? []).filter(r => planMatches(r, query)), [rows, query])
+  useEffect(() => { setPage(1) }, [tab, archived, query])
+  const paged = pageOf(matching, page, pageSize)
+  const shown = paged.rows
+
+  // Delete from the list, as the plan's own page does (same question, same words).
+  const remove = async (r: PlanRow) => {
+    const saved = tab === 'saved'
+    if (!(await dialog.confirm({
+      title: saved ? `Delete the saved plan “${r.name || 'Untitled plan'}”?` : `Delete “${r.name || 'Untitled plan'}”?`,
+      message: saved ? 'Plans already started from it keep their days.' : 'This cannot be undone. A trip already priced from it stays.',
+      confirmText: 'Delete',
+      variant: 'danger',
+    }))) return
+    setBusy(`del:${r.id}`)
+    try {
+      const res = await fetch(`/api/trip-plans/${r.id}`, { method: 'DELETE' })
+      const j = await res.json().catch(() => null)
+      if (!res.ok || !j?.success) throw new Error(j?.error || 'Could not delete the plan')
+      setRows(list => (list ?? []).filter(x => x.id !== r.id))
+      showToast('success', 'Plan deleted')
+    } catch (e) {
+      showToast('error', (e as Error).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+  const DeleteButton = ({ r, small }: { r: PlanRow; small?: boolean }) => (isViewer ? null : (
+    <button type="button" onClick={e => { e.preventDefault(); e.stopPropagation(); void remove(r) }} disabled={busy !== null}
+      title="Delete" aria-label={`Delete ${r.name || 'Untitled plan'}`}
+      className={`shrink-0 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-40 ${small ? 'p-1' : 'p-1.5'}`}>
+      {busy === `del:${r.id}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+    </button>
+  ))
 
   const create = async (body: Record<string, unknown>, key: string) => {
     setBusy(key)
@@ -120,7 +165,7 @@ export default function TripPlansPage() {
 
       {error && <LoadError what="the plans" onRetry={() => setReload(n => n + 1)} />}
       {!error && rows === null && <div className="py-16 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-gray-400" /></div>}
-      {!error && rows !== null && shown.length === 0 && (
+      {!error && rows !== null && matching.length === 0 && (
         <div className="py-16 text-center text-sm text-gray-500 bg-white border border-dashed border-gray-200 rounded-xl">
           {query.trim() ? 'No plan matches your search.' : tab === 'plan'
             ? 'No trip plans yet. Click New plan and paste a conversation, or use Parse › Plan first in the inbox.'
@@ -142,7 +187,7 @@ export default function TripPlansPage() {
                 <th className="text-right px-3 py-2.5">Travellers</th>
                 <th className="text-left px-3 py-2.5">Hotels</th>
                 {tab === 'saved' && <th className="text-right px-3 py-2.5">Used</th>}
-                {tab === 'saved' && !isViewer && <th className="px-4 py-2.5"><span className="sr-only">Start a plan</span></th>}
+                {!isViewer && <th className="px-4 py-2.5"><span className="sr-only">Actions</span></th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -164,12 +209,13 @@ export default function TripPlansPage() {
                     <td className="px-3 py-2.5 text-right tabular-nums text-gray-700">{planPax(r.adults, r.child_ages) || <span className="text-gray-400">—</span>}</td>
                     <td className="px-3 py-2.5 text-gray-700">{r.hotel_level ? tier.labelFor(r.hotel_level) : <span className="text-gray-400">—</span>}</td>
                     {tab === 'saved' && <td className="px-3 py-2.5 text-right whitespace-nowrap text-gray-700">{r.times_used} time{r.times_used === 1 ? '' : 's'}</td>}
-                    {tab === 'saved' && !isViewer && (
-                      <td className="px-4 py-2 text-right">
-                        <button onClick={e => { e.stopPropagation(); void create({ from_saved_id: r.id, source: 'manual' }, r.id) }} disabled={busy !== null}
+                    {!isViewer && (
+                      <td className="px-4 py-2 text-right whitespace-nowrap">
+                        {tab === 'saved' && <button onClick={e => { e.stopPropagation(); void create({ from_saved_id: r.id, source: 'manual' }, r.id) }} disabled={busy !== null}
                           className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-xs font-medium border border-gray-300 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50">
                           {busy === r.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Start a plan from it
-                        </button>
+                        </button>}
+                        <span className="inline-block align-middle ml-1"><DeleteButton r={r} small /></span>
                       </td>
                     )}
                   </tr>
@@ -200,6 +246,7 @@ export default function TripPlansPage() {
                     {busy === r.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}<span className="hidden sm:inline">Start a plan</span>
                   </button>
                 )}
+                <DeleteButton r={r} small />
               </li>
             )
           })}
@@ -230,17 +277,29 @@ export default function TripPlansPage() {
                     {r.status === 'archived' && <span className="inline-flex items-center gap-1"><Archive className="w-3.5 h-3.5" />Archived</span>}
                   </div>
                 </Link>
-                {tab === 'saved' && !isViewer && (
-                  <button onClick={() => create({ from_saved_id: r.id, source: 'manual' }, r.id)} disabled={busy !== null}
-                    className="mt-3 self-start inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50">
-                    {busy === r.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Start a plan from it
-                  </button>
+                {!isViewer && (
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    {tab === 'saved' ? (
+                      <button onClick={() => create({ from_saved_id: r.id, source: 'manual' }, r.id)} disabled={busy !== null}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50">
+                        {busy === r.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Start a plan from it
+                      </button>
+                    ) : <span />}
+                    <DeleteButton r={r} />
+                  </div>
                 )}
               </div>
             )
           })}
         </div>
       )}
+      {matching.length > 0 && (
+        <div className="mt-3 bg-white border border-gray-200 rounded-xl">
+          <PageBar page={paged.page} pages={paged.pages} first={paged.first} last={paged.last} total={paged.total} pageSize={pageSize}
+            onPage={setPage} onPageSize={choosePageSize} what="Plans" frame="" />
+        </div>
+      )}
+
       {starting && (
         <NewPlanDialog startingEmpty={busy === 'new'} onEmpty={() => create({ source: 'manual' }, 'new')} onClose={() => setStarting(false)} />
       )}
