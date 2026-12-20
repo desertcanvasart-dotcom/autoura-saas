@@ -11,7 +11,7 @@ import StatusManager from '@/components/quotes/StatusManager'
 import {
   FileText, User, Mail, Phone, Calendar, DollarSign, Percent,
   ArrowLeft, Edit, Download, Send, Eye, CheckCircle, XCircle,
-  Clock, AlertCircle, Loader2, MapPin, Users, MessageCircle
+  Clock, AlertCircle, Loader2, MapPin, Users, MessageCircle, Calculator
 } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
@@ -508,13 +508,19 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
                     <MapPin className="w-5 h-5 text-blue-600" />
                     Linked Itinerary
                   </h2>
-                  <Link
-                    href={`/itineraries/${quote.itineraries.id}`}
-                    className="text-sm text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1"
-                  >
-                    View Full Itinerary
-                    <ArrowLeft className="w-4 h-4 rotate-180" />
-                  </Link>
+                  <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+                    <Link href={`/pricing-grid?itinerary=${quote.itineraries.id}`} className="text-sm text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1">
+                      <Calculator className="w-4 h-4" aria-hidden />
+                      Open in Quote Builder
+                    </Link>
+                    <Link
+                      href={`/itineraries/${quote.itineraries.id}`}
+                      className="text-sm text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1"
+                    >
+                      View Full Itinerary
+                      <ArrowLeft className="w-4 h-4 rotate-180" />
+                    </Link>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
