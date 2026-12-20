@@ -234,6 +234,18 @@ describe('another version of a quote', () => {
     expect(quote(made[1].quoteId)).toMatchObject({ variant_of: null, variant_choices: { guide: { language: 'Spanish' } } })
   })
 
+  it('on another date: the date saved is the version, the same date with nothing else is refused', async () => {
+    // The mock reads no joins: the main quote's trip, as the select names it.
+    quote('q1').itineraries = { start_date: '2026-11-01' }
+    const later = { ...of, choices: { dates: { start: '2026-11-08', main: '2026-11-01' } } }
+    const same = await save({ variantOf: later, startDate: '2026-11-01' })
+    expect(same).toMatchObject({ status: 409, error: expect.stringContaining('same day as Q-2') })
+    // Changed again in the Quote Builder before the save: that date is the version's.
+    const body = await save({ variantOf: later, startDate: '2026-11-15' })
+    expect(quote(body.quoteId).variant_choices).toEqual({ dates: { start: '2026-11-15', main: '2026-11-01' } })
+    expect(tables.itineraries.find(i => i.id === body.itineraryId)!.start_date).toBe('2026-11-15')
+  })
+
   describe('in another guide language', () => {
     const es = { ...of, choices: { guide: { language: 'Spanish', main: 'English' } } }
     const withGuides = (...guideIds: string[]) => guideIds.map((rateId, i) => ({

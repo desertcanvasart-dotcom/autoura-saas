@@ -8,7 +8,7 @@ import type { RateOption } from '@/app/pricing-grid/types'
 import { ownHotelsNote, readOwnHotels } from '@/lib/quotes/own-hotels'
 import { priceFingerprint } from '@/lib/quotes/quote-link'
 import { otherVersionBooking, toGroup } from '@/lib/quotes/quote-variants'
-import { mainTripName, readVariantChoices, variantGuideNote, variantKey, variantLabels, variantName, variantNightsNote, variantNotes, variantTripName, type VariantChoices } from '@/lib/quotes/variant-choices'
+import { mainTripName, readVariantChoices, variantGuideNote, variantKey, variantLabels, variantName, variantNightsNote, variantNotes, variantTripName, withStart, type VariantChoices } from '@/lib/quotes/variant-choices'
 import { holdGuideExtras, holdMainPrices, readMainLines } from '@/lib/pricing/main-prices'
 import { repriceGridDays } from '@/lib/pricing/grid-reprice'
 import { placesToFree } from '@/lib/pricing/variant-save'
@@ -114,7 +114,7 @@ describe('what the customer reads', () => {
 const guide = (id: string, language: string, cities: string[], rate: number) =>
   ({ id, name: `${language} (egyptologist)`, language, cities, category: 'egyptologist', rateEur: rate, rateNonEur: rate }) as RateOption
 const guides = [guide('en', 'English', ['Cairo', 'Fayoum'], 50), guide('es', 'Spanish', ['Cairo', 'Luxor'], 70), guide('en-asw', 'English', ['Aswan'], 50), guide('nl', 'Dutch', ['Siwa'], 60)]
-const NOTHING: VariantAsk = { hotels: false, level: null, ship: false, guide: null, restaurants: false }
+const NOTHING: VariantAsk = { hotels: false, level: null, ship: false, guide: null, restaurants: false, start: null }
 const rates = { guides, hotels: [], ships: [] }
 const ES: VariantChoices = { guide: { language: 'Spanish', main: 'English', except: [] } }
 
@@ -316,6 +316,57 @@ describe('what each version is called', () => {
   })
 })
 
+describe('the same trip on another date', () => {
+  const MAR12: VariantChoices = { dates: { start: '2027-03-12', main: '2027-03-05' } }
+  const make = (ask: Partial<VariantAsk>, mainStart: string | null = '2027-03-05') =>
+    makeVariant([day(1, { guide: [item('en', 'English (egyptologist)', 50)] })], { ...NOTHING, ...ask }, { guides, hotels: [], ships: [], properties: hotels, levels: [] }, mainStart)
+
+  it('the date alone is a version; its lines are left as they were priced for it', () => {
+    const m = make({ start: '2027-03-12' })
+    if (!m.ok) throw new Error(m.error)
+    expect(m.choices).toEqual(MAR12)
+    expect(m.days.map(ids)).toEqual([['en']])
+    expect(m.notes.join(' ')).toMatch(/starts on 12 March 2027: every line is at that date's rates/)
+    const both = make({ start: '2027-03-12', guide: 'Spanish' })
+    expect(both.ok && variantName(both.choices)).toBe('Spanish guide, starting 12 March 2027')
+  })
+  it('the same date as the main quote is not a version', () => {
+    const m = make({ start: '2027-03-05' })
+    expect(!m.ok && m.error).toMatch(/already starts on 5 March 2027/)
+  })
+  it('the date travels in the address, and a bad one is dropped', () => {
+    const ask = { ...NOTHING, start: '2027-03-12', guide: 'Spanish' }
+    expect(readVariantAsk(new URL(`http://x${variantAddress('m', ask)}`).searchParams)).toEqual(ask)
+    expect(readVariantAsk(new URLSearchParams('start=12/03/2027')).start).toBeNull()
+    expect(askOf(MAR12)).toEqual({ ...NOTHING, start: '2027-03-12' })
+  })
+  it('each price says when it starts, the main quote too', () => {
+    expect(variantLabels([null, MAR12])).toEqual(['Starts 5 March 2027', 'Starts 12 March 2027'])
+    expect(variantLabels([null, { ...MAR12, hotels: 'without' }, ES])).toEqual([
+      'With hotels, English guide, starts 5 March 2027',
+      'Without hotels, English guide, starts 12 March 2027',
+      'With hotels, Spanish guide, starts 5 March 2027',
+    ])
+  })
+  it('the date is read from the trip at each save', () => {
+    expect(withStart(MAR12, '2027-03-19', '2027-03-05')).toEqual({ dates: { start: '2027-03-19', main: '2027-03-05' } })
+    expect(withStart(ES, '2027-03-19', '2027-03-05')).toEqual({ ...ES, dates: { start: '2027-03-19', main: '2027-03-05' } })
+    expect(withStart({ ...ES, ...MAR12 }, '2027-03-05', '2027-03-05')).toEqual(ES)
+    expect(withStart(MAR12, '2027-03-05', '2027-03-05')).toBeNull()
+    expect(withStart(MAR12, null, '2027-03-05')).toBe(MAR12)
+    // A main quote with no date has nothing to compare with.
+    expect(withStart(ES, '2027-03-19', null)).toBe(ES)
+  })
+  it('stored and named: the trip name leaves the date out, so it may change', () => {
+    expect(readVariantChoices({ dates: { start: '2027-03-12', main: '2027-03-05' } })).toEqual(MAR12)
+    expect(readVariantChoices({ dates: { start: '2027-13-40' } })).toBeNull()
+    expect(variantKey(MAR12)).not.toBe(variantKey({ dates: { start: '2027-03-19', main: '2027-03-05' } }))
+    expect(variantTripName('Nile', MAR12)).toBe('Nile (another date)')
+    expect(mainTripName('Nile (Spanish guide)', { ...ES, dates: { start: '2027-04-01', main: null } })).toBe('Nile')
+    expect(mainTripName(variantTripName('Nile', MAR12), { dates: { start: '2027-03-19', main: null } })).toBe('Nile')
+  })
+})
+
 describe('a line the version shares keeps the main quote’s price', () => {
   const mainDays = [{ id: 'x1', day_number: 1 }]
   const saved = (slot: string, rate_id: string, unit_cost: number, over: object = {}) =>
@@ -351,6 +402,7 @@ describe('the group', () => {
     expect(stale({ valid_until: '2027-03-01' })).toEqual([false, false])
     expect(stale({ selling_price: 1100 })).toEqual([true, false])
     expect(stale({ itineraries: { ...main.itineraries, start_date: '2027-02-02' } })).toEqual([true, false])
+    expect(toGroup(main, [w]).main.start).toBe('2027-02-01')
   })
   it('only an open customer quote can have one', () => {
     expect(toGroup(main, []).canMake).toBe(true)

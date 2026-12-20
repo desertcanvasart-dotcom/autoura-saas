@@ -12,17 +12,17 @@ import { AlertTriangle, Layers } from 'lucide-react'
 import { askOf, variantAddress, type VariantAsk } from '@/app/pricing-grid/lib/make-variant'
 import { formatMoney } from '@/lib/currency-totals'
 import type { QuoteGroup, Variant } from '@/lib/quotes/quote-variants'
-import { hotelLevel, MAX_VARIANTS } from '@/lib/quotes/variant-choices'
+import { dayText, hotelLevel, MAX_VARIANTS } from '@/lib/quotes/variant-choices'
 
 /** A level of the company's, and whether its rates have hotels or ships at it. */
 export interface OfferedLevel { key: string; label: string; hotels: boolean; ships: boolean }
 
-const NOTHING: VariantAsk = { hotels: false, level: null, ship: false, guide: null, restaurants: false }
+const NOTHING: VariantAsk = { hotels: false, level: null, ship: false, guide: null, restaurants: false, start: null }
 /** The version that has these differences already. A trip with only a ship, or
  *  none, stores one of the two levels, so they are compared as they were asked. */
 const sameAsk = (a: VariantAsk, b: VariantAsk) =>
   a.hotels === b.hotels && a.level === b.level && a.ship === b.ship && a.restaurants === b.restaurants
-  && (a.guide ?? '').toLowerCase() === (b.guide ?? '').toLowerCase()
+  && (a.guide ?? '').toLowerCase() === (b.guide ?? '').toLowerCase() && a.start === b.start
 
 /** "+120.00", in its currency, beside the main quote's price; nothing across currencies. */
 function difference(v: Variant, group: QuoteGroup): string | null {
@@ -46,13 +46,13 @@ export default function QuoteVariantsCard({ quoteId, group, languages, levels, o
   const accepted = [main, ...variants].find(q => q.status === 'accepted')
   const same = variants.find(v => sameAsk(askOf(v.choices), ask))
   const offered = levels.filter(l => (l.hotels || l.ships) && l.key !== main.tier)
-  const chosen = ask.hotels || !!ask.level || !!ask.guide || ask.restaurants
+  const chosen = ask.hotels || !!ask.level || !!ask.guide || ask.restaurants || !!ask.start
 
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
       <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Layers className="h-4 w-4 text-gray-500" />Versions of this trip</h3>
       {variants.length === 0 ? (
-        <p className="mt-2 text-xs text-gray-600">Give the customer the same trip at other prices: with hotels of another level or without hotels, with a guide in another language, or without restaurants. They accept one.</p>
+        <p className="mt-2 text-xs text-gray-600">Give the customer the same trip at other prices: with hotels of another level or without hotels, with a guide in another language, without restaurants, or on another date. They accept one.</p>
       ) : (
         <ul className="mt-2 space-y-2 text-sm">
           {[main, ...variants].map(q => {
@@ -140,6 +140,20 @@ export default function QuoteVariantsCard({ quoteId, group, languages, levels, o
               <option value="">Same as the main quote</option>
               {languages.map(l => <option key={l} value={l}>{l}</option>)}
             </select>
+          </label>
+          <label className="block">
+            <span className="mb-1 block">Start date</span>
+            <input
+              type="date"
+              value={ask.start ?? ''}
+              onChange={e => setAsk({ ...ask, start: e.target.value && e.target.value !== main.start ? e.target.value : null })}
+              className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+            />
+            <span className="mt-1 block text-xs text-gray-500">
+              {ask.start
+                ? `Every line is priced at the rates of ${dayText(ask.start)}.`
+                : main.start ? `Empty: the same as the main quote, ${dayText(main.start)}.` : 'Empty: the same as the main quote.'}
+            </span>
           </label>
           {same && <p className="text-xs text-gray-600">{same.number} is already this version. It will be made again from the main quote.</p>}
           <div className="flex gap-2 pt-1">
