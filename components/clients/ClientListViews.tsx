@@ -111,18 +111,21 @@ export function ClientCompact({ clients, currency }: { clients: ListClient[]; cu
   )
 }
 
-export function PageBar({ page, pages, first, last, total, pageSize, onPage, onPageSize }: {
+export function PageBar({ page, pages, first, last, total, pageSize, onPage, onPageSize, what = 'Clients', frame = 'border-t border-gray-200' }: {
   page: number; pages: number; first: number; last: number; total: number; pageSize: number
   onPage: (p: number) => void; onPageSize: (n: number) => void
+  /** For the page-size label: "Clients per page". */
+  what?: string
+  frame?: string
 }) {
   const btn = 'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2 text-sm disabled:opacity-40 disabled:cursor-default'
   return (
-    <div className="flex flex-col items-center justify-between gap-3 border-t border-gray-200 px-4 py-3 sm:flex-row">
+    <div className={`flex flex-col items-center justify-between gap-3 px-4 py-3 sm:flex-row ${frame}`}>
       <div className="flex items-center gap-2 text-sm text-gray-600">
         <span>Showing {first}–{last} of {total}</span>
         <span className="text-gray-300">·</span>
         <label className="flex items-center gap-1.5">
-          <select value={pageSize} onChange={e => onPageSize(Number(e.target.value))} aria-label="Clients per page"
+          <select value={pageSize} onChange={e => onPageSize(Number(e.target.value))} aria-label={`${what} per page`}
             className="rounded-md border border-gray-300 px-1.5 py-1 text-sm">
             {PAGE_SIZES.map(n => <option key={n} value={n}>{n}</option>)}
           </select>
