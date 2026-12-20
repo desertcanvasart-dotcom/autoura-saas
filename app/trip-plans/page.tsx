@@ -10,13 +10,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Archive, BookmarkCheck, CalendarDays, Loader2, Map, Plus, Search, Users } from 'lucide-react'
+import { Archive, BookmarkCheck, CalendarDays, LayoutGrid, List, Loader2, Map, Plus, Search, Table2, Users } from 'lucide-react'
 import NewPlanDialog from '@/components/trip-plans/NewPlanDialog'
 import LoadError from '@/components/LoadError'
 import { useRole } from '@/hooks/useRole'
 import { useVocabulary } from '@/hooks/useVocabulary'
 import { showToast } from '@/app/contexts/ToastContext'
 import { cleanDays, planCities, planMatches, planPax, shortDate, type PlanRow } from '@/lib/trip-plans/core'
+import { PLAN_VIEW_KEY, readPlanView, type PlanView } from '@/lib/trip-plans/list-view'
 
 type Tab = 'plan' | 'saved'
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -40,6 +41,9 @@ export default function TripPlansPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [reload, setReload] = useState(0)
+  const [view, setView] = useState<PlanView>('cards')
+  useEffect(() => { try { setView(readPlanView(localStorage.getItem(PLAN_VIEW_KEY))) } catch { /* private mode */ } }, [])
+  const chooseView = (v: PlanView) => { setView(v); try { localStorage.setItem(PLAN_VIEW_KEY, v) } catch { /* private mode */ } }
 
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get('tab')
@@ -104,6 +108,14 @@ export default function TripPlansPage() {
             <input type="checkbox" checked={archived} onChange={e => setArchived(e.target.checked)} /> Show archived
           </label>
         )}
+        <div className="inline-flex shrink-0 rounded-lg border border-gray-200 bg-white p-0.5 sm:ml-auto" role="group" aria-label="How plans are shown">
+          {([['cards', 'Cards', LayoutGrid], ['table', 'Table', Table2], ['compact', 'Compact', List]] as const).map(([v, label, Icon]) => (
+            <button key={v} type="button" onClick={() => chooseView(v)} aria-pressed={view === v} title={label}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm ${view === v ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-600 hover:bg-gray-50'}`}>
+              <Icon className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">{label}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {error && <LoadError what="the plans" onRetry={() => setReload(n => n + 1)} />}
@@ -116,7 +128,85 @@ export default function TripPlansPage() {
         </div>
       )}
 
-      {shown.length > 0 && (
+      {shown.length > 0 && view === 'table' && (
+        <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead className="bg-gray-50 text-xs font-medium uppercase tracking-wide text-gray-500">
+              <tr>
+                <th className="text-left px-4 py-2.5">Name</th>
+                {tab === 'plan' && <th className="text-left px-3 py-2.5">Customer</th>}
+                {tab === 'plan' && <th className="text-left px-3 py-2.5">Status</th>}
+                <th className="text-left px-3 py-2.5">Cities</th>
+                <th className="text-right px-3 py-2.5">Days</th>
+                {tab === 'plan' && <th className="text-left px-3 py-2.5">Start</th>}
+                <th className="text-right px-3 py-2.5">Travellers</th>
+                <th className="text-left px-3 py-2.5">Hotels</th>
+                {tab === 'saved' && <th className="text-right px-3 py-2.5">Used</th>}
+                {tab === 'saved' && !isViewer && <th className="px-4 py-2.5"><span className="sr-only">Start a plan</span></th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {shown.map(r => {
+                const days = cleanDays(r.days)
+                const st = STATUS[r.status] ?? STATUS.draft
+                const open = () => router.push(`/trip-plans/${r.id}`)
+                return (
+                  <tr key={r.id} onClick={open} className="cursor-pointer hover:bg-gray-50">
+                    <td className="px-4 py-2.5 font-medium text-gray-900">
+                      <Link href={`/trip-plans/${r.id}`} onClick={e => e.stopPropagation()} className="hover:text-primary-700">{r.name || 'Untitled plan'}</Link>
+                      {r.status === 'archived' && <Archive className="inline w-3.5 h-3.5 ml-1.5 text-gray-400" aria-label="Archived" />}
+                    </td>
+                    {tab === 'plan' && <td className="px-3 py-2.5 text-gray-700">{r.client_name || <span className="text-gray-400">—</span>}</td>}
+                    {tab === 'plan' && <td className="px-3 py-2.5"><span className={`whitespace-nowrap text-[11px] font-medium border rounded px-1.5 py-0.5 ${st.cls}`}>{st.label}</span></td>}
+                    <td className="px-3 py-2.5 text-gray-700">{planCities(days).join(', ') || <span className="text-gray-400">No cities yet</span>}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-gray-700">{days.length}</td>
+                    {tab === 'plan' && <td className="px-3 py-2.5 whitespace-nowrap text-gray-700">{r.start_date ? shortDate(r.start_date) : <span className="text-gray-400">—</span>}</td>}
+                    <td className="px-3 py-2.5 text-right tabular-nums text-gray-700">{planPax(r.adults, r.child_ages) || <span className="text-gray-400">—</span>}</td>
+                    <td className="px-3 py-2.5 text-gray-700">{r.hotel_level ? tier.labelFor(r.hotel_level) : <span className="text-gray-400">—</span>}</td>
+                    {tab === 'saved' && <td className="px-3 py-2.5 text-right whitespace-nowrap text-gray-700">{r.times_used} time{r.times_used === 1 ? '' : 's'}</td>}
+                    {tab === 'saved' && !isViewer && (
+                      <td className="px-4 py-2 text-right">
+                        <button onClick={e => { e.stopPropagation(); void create({ from_saved_id: r.id, source: 'manual' }, r.id) }} disabled={busy !== null}
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-xs font-medium border border-gray-300 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50">
+                          {busy === r.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Start a plan from it
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {shown.length > 0 && view === 'compact' && (
+        <ul className="bg-white border border-gray-200 rounded-xl divide-y divide-gray-100">
+          {shown.map(r => {
+            const days = cleanDays(r.days)
+            const st = STATUS[r.status] ?? STATUS.draft
+            const facts = [planCities(days).join(', ') || 'No cities yet', `${days.length} day${days.length === 1 ? '' : 's'}`, r.start_date ? shortDate(r.start_date) : '', tab === 'saved' ? `used ${r.times_used}×` : ''].filter(Boolean).join(' · ')
+            return (
+              <li key={r.id} className="flex items-center gap-3 px-4 py-2">
+                <Link href={`/trip-plans/${r.id}`} className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2 group">
+                  <span className="font-medium text-sm text-gray-900 group-hover:text-primary-700 truncate max-w-full">{r.name || 'Untitled plan'}</span>
+                  {tab === 'plan' && r.client_name && <span className="text-sm text-gray-600 truncate">{r.client_name}</span>}
+                  <span className="text-xs text-gray-500 truncate">{facts}</span>
+                </Link>
+                {tab === 'plan' && <span className={`shrink-0 text-[11px] font-medium border rounded px-1.5 py-0.5 ${st.cls}`}>{st.label}</span>}
+                {tab === 'saved' && !isViewer && (
+                  <button onClick={() => create({ from_saved_id: r.id, source: 'manual' }, r.id)} disabled={busy !== null} title="Start a plan from it" aria-label={`Start a plan from ${r.name}`}
+                    className="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-xs font-medium border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50">
+                    {busy === r.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}<span className="hidden sm:inline">Start a plan</span>
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {shown.length > 0 && view === 'cards' && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map(r => {
             const days = cleanDays(r.days)
