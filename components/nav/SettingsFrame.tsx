@@ -139,16 +139,18 @@ export default function SettingsFrame({ children }: { children: React.ReactNode 
                 type="button"
                 onClick={() => toggle(group.key)}
                 aria-expanded={isOpen}
-                className="flex items-center w-full px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-gray-500 hover:text-gray-700"
+                className="flex items-center w-full gap-1 px-3 pb-1 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 hover:text-gray-700"
               >
-                {group.title}
+                {/* A title that wraps ("Messaging & integrations") starts at the
+                    left like the others: a button centres its text by default. */}
+                <span className="min-w-0">{group.title}</span>
                 {!isOpen && waiting !== null && group.items.some(i => i.badge === 'approvals') && (
-                  <span className="ml-2 w-2 h-2 rounded-full bg-primary-700" title="Something new inside" />
+                  <span className="ml-1 shrink-0 w-2 h-2 rounded-full bg-primary-700" title="Something new inside" />
                 )}
                 <ChevronDown
                   size={14}
                   strokeWidth={1.7}
-                  className={`ml-auto transition-transform ${isOpen ? '' : '-rotate-90'}`}
+                  className={`ml-auto shrink-0 transition-transform ${isOpen ? '' : '-rotate-90'}`}
                   aria-hidden
                 />
               </button>
