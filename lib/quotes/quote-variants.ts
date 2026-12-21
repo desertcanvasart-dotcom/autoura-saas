@@ -27,6 +27,8 @@ export interface GroupQuote {
   itineraryId: string | null
   itineraryCode: string | null
   tier: string | null
+  /** The trip's first day (YYYY-MM-DD). */
+  start: string | null
   /** What it is beside the others: "With hotels, Spanish guide". */
   label: string
 }
@@ -66,6 +68,7 @@ const shape = (q: Row, label: string): GroupQuote => {
     itineraryId: (q.itinerary_id as string | null) ?? null,
     itineraryCode: (trip?.itinerary_code as string | null) ?? null,
     tier: (q.tier as string | null) ?? null,
+    start: (trip?.start_date as string | null) ?? null,
     label,
   }
 }

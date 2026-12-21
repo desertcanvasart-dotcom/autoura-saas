@@ -23,7 +23,7 @@ import type { Level } from './lib/night-level'
 import { optionsOfEveryTier } from './lib/rate-options'
 import { fetchTrip } from './lib/fetch-trip'
 import { Loader2 } from 'lucide-react'
-import { variantKey, variantName, variantTripName } from '@/lib/quotes/variant-choices'
+import { variantKey, variantName, variantTripName, withStart } from '@/lib/quotes/variant-choices'
 import type { QuoteGroup } from '@/lib/quotes/quote-variants'
 import { formatMoney } from '@/lib/currency-totals'
 import { airportChoice, packageConfig, packageSold, packageTypeOf, DEFAULT_PACKAGE, type AirportChoice, type PackageType } from '@/lib/package-types'
@@ -1262,17 +1262,20 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       let properties = nightProperties
       // Another version picks from the rates of the trip's own date: the page
       // may still have those of the trip before it.
+      // Another start date: that date's rates, for every line.
+      const start: string | null = from?.ask.start || itn.start_date || null
       if (from) {
         const params = new URLSearchParams({ tier: from.ask.level || itn.tier || 'standard' })
-        if (itn.start_date) params.set('date', itn.start_date)
+        if (start) params.set('date', start)
         const list = await fetch(`/api/pricing-grid/rates?${params}`).then(r => r.json())
         if (!list?.success) throw new Error(list?.error || 'Could not load the rates')
         rateList = list.data as AllRates
         if (Array.isArray(list.nightProperties)) properties = list.nightProperties
       }
-      const ready = withOwnHotels(rateList ? hydrateDayRates(loadedDays, rateList, 'missing').days : loadedDays, itn.own_hotels)
+      const otherDate = !!from?.ask.start && from.ask.start !== itn.start_date
+      const ready = withOwnHotels(rateList ? hydrateDayRates(loadedDays, rateList, otherDate ? 'all' : 'missing').days : loadedDays, itn.own_hotels)
       const main = from?.group.main
-      const made = from ? makeVariant(ready, from.ask, { ...variantRates(rateList), properties, levels: from.levels }) : null
+      const made = from ? makeVariant(ready, from.ask, { ...variantRates(rateList), properties, levels: from.levels }, itn.start_date ?? null) : null
       if (main && made && !made.ok) {
         showToast('warning', `${main.number}: ${made.error}`)
         router.push(`/quotes/b2c/${main.id}`)
@@ -1288,7 +1291,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       const tier = (variant && !from?.ask.hotels && from?.ask.level) || itn.tier || 'standard'
       prevTierRef.current = tier
       // Nor is its date a change: its lines keep the prices they were saved at.
-      if (itn.start_date) prevStartRef.current = itn.start_date
+      const opensOn = (variant && start) || itn.start_date
+      if (opensOn) prevStartRef.current = opensOn
 
       // Update config from itinerary
       takesLateDefaults.current = false
@@ -1343,7 +1347,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           itineraryCode: again?.itineraryCode ?? null,
           serverUpdatedAt: null,
           guideLanguage: variant.choices.guide?.language ?? '',
-          variantOf: { quoteId: main.id, number: main.number, fingerprint: from!.group.fingerprint, total: main.total, currency: main.currency, choices: variant.choices },
+          ...(variant.choices.dates ? { startDate: variant.choices.dates.start } : {}),
+          variantOf: { quoteId: main.id, number: main.number, fingerprint: from!.group.fingerprint, total: main.total, currency: main.currency, mainStart: itn.start_date ?? null, choices: variant.choices },
         } : {}),
       }))
       setSavedSellingTotal(variant ? again?.total ?? null : typeof itn.total_cost === 'number' ? itn.total_cost : Number(itn.total_cost) || null)
@@ -1426,6 +1431,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   // Viewers see no costs (docs: Tours & rates), so they get no cost sheet.
   const { isViewer } = useRole()
   const canSeeCosts = !isViewer
+  // The version being made, with the start date as it is now (it may be changed here).
+  const variantNow = config.variantOf ? withStart(config.variantOf.choices, config.startDate, config.variantOf.mainStart) : null
   // "Save to Google Drive" shows once an admin has connected the company's Drive.
   const [driveConnected, setDriveConnected] = useState(false)
   const [driveSheet, setDriveSheet] = useState<SavedSheet | null>(null)
@@ -1913,7 +1920,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           )}
           {config.variantOf && (
             <div role="status" className="mb-2 px-3 py-2 text-xs bg-[#556B2F]/5 border border-[#556B2F]/20 rounded-lg text-gray-800">
-              <span className="font-medium">Another version of <Link href={`/quotes/b2c/${config.variantOf.quoteId}`} className="underline">{config.variantOf.number}</Link>: {variantName(config.variantOf.choices)}.</span>{' '}
+              <span className="font-medium">Another version of <Link href={`/quotes/b2c/${config.variantOf.quoteId}`} className="underline">{config.variantOf.number}</Link>: {variantNow ? `${variantName(variantNow)}.` : 'the same start date, and nothing else different. Choose another date before you save.'}</span>{' '}
               The main quote is {formatMoney(config.variantOf.total, config.variantOf.currency)}. Nothing is saved or sent yet.
             </div>
           )}

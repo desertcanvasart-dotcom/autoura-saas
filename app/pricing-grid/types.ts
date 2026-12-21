@@ -86,6 +86,8 @@ export interface GridConfig {
    *  (lib/quotes/quote-variants). */
   variantOf?: {
     quoteId: string; number: string; fingerprint: string; total: number | null; currency: string
+    /** The main quote's start date: another one here is a difference. */
+    mainStart?: string | null
     choices: import('@/lib/quotes/variant-choices').VariantChoices
   } | null
   // Where the request came in (inbox hand-off); stamped on a new Lead.

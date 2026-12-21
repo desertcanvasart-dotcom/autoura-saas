@@ -8,7 +8,7 @@
 // Pure: the Quote Builder, the save route and the tests share it.
 
 import type { NightProperty } from '@/lib/pricing/night-text'
-import { hotelLevel, type LevelChoice, type VariantChoices } from '@/lib/quotes/variant-choices'
+import { dayText, hotelLevel, type LevelChoice, type VariantChoices } from '@/lib/quotes/variant-choices'
 import type { GridDay, RateOption, SelectedItem } from '../types'
 import { dayList } from './grid-completeness'
 import { optionsOfEveryTier } from './rate-options'
@@ -25,7 +25,11 @@ export interface VariantAsk {
   ship: boolean
   guide: string | null
   restaurants: boolean
+  /** Another start date (YYYY-MM-DD). */
+  start: string | null
 }
+
+const isoDay = (v: string | null | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? v.trim() : null)
 
 /** The ask in the Quote Builder's address, and back. */
 export function variantAddress(mainId: string, ask: VariantAsk): string {
@@ -35,6 +39,7 @@ export function variantAddress(mainId: string, ask: VariantAsk): string {
   if (ask.level && ask.ship) q.set('ship', 'too')
   if (ask.guide) q.set('guide', ask.guide)
   if (ask.restaurants) q.set('restaurants', 'without')
+  if (ask.start) q.set('start', ask.start)
   return `/pricing-grid?${q}`
 }
 export const readVariantAsk = (q: { get(key: string): string | null }): VariantAsk => ({
@@ -43,9 +48,10 @@ export const readVariantAsk = (q: { get(key: string): string | null }): VariantA
   ship: q.get('ship') === 'too',
   guide: q.get('guide')?.trim() || null,
   restaurants: q.get('restaurants') === 'without',
+  start: isoDay(q.get('start')),
 })
 export const askOf = (c: VariantChoices): VariantAsk =>
-  ({ hotels: c.hotels === 'without', level: hotelLevel(c)?.level ?? c.ship?.level ?? null, ship: !!c.ship, guide: c.guide?.language ?? null, restaurants: !!c.restaurants })
+  ({ hotels: c.hotels === 'without', level: hotelLevel(c)?.level ?? c.ship?.level ?? null, ship: !!c.ship, guide: c.guide?.language ?? null, restaurants: !!c.restaurants, start: c.dates?.start ?? null })
 
 // Breakfast stays: it belongs to the night, not to a restaurant.
 const isBreakfast = (i: SelectedItem) => /\bbreakfast\b/i.test(i.name) && !/\b(lunch|dinner)\b/i.test(i.name)
@@ -118,12 +124,22 @@ export type MadeVariant =
   | { ok: true; days: GridDay[]; choices: VariantChoices; notes: string[] }
   | { ok: false; error: string }
 
-/** The main quote's days with the ticked changes made, and what to check. */
-export function makeVariant(main: GridDay[], ask: VariantAsk, rates: VariantRates & { properties: readonly NightProperty[]; levels: readonly Level[] }): MadeVariant {
-  if (!ask.hotels && !ask.level && !ask.guide && !ask.restaurants) return { ok: false, error: 'Nothing was chosen to be different.' }
+/**
+ * The main quote's days with the ticked changes made, and what to check.
+ * Another start date changes no line here: the Quote Builder opens on that
+ * date, with every line at its rates (`days` should be priced for it).
+ */
+export function makeVariant(main: GridDay[], ask: VariantAsk, rates: VariantRates & { properties: readonly NightProperty[]; levels: readonly Level[] }, mainStart: string | null = null): MadeVariant {
+  if (!ask.hotels && !ask.level && !ask.guide && !ask.restaurants && !ask.start) return { ok: false, error: 'Nothing was chosen to be different.' }
   let days = main
   const choices: VariantChoices = {}
   const notes: string[] = []
+
+  if (ask.start) {
+    if (ask.start === mainStart) return { ok: false, error: `It already starts on ${dayText(ask.start)}.` }
+    choices.dates = { start: ask.start, main: mainStart }
+    notes.push(`The trip starts on ${dayText(ask.start)}: every line is at that date's rates. Check the hotels and the ship have a price on these dates.`)
+  }
 
   if (ask.hotels) {
     const without = removeHotels(days, rates.properties)

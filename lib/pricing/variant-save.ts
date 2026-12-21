@@ -7,7 +7,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadQuoteGroup, type QuoteGroup, type Variant } from '@/lib/quotes/quote-variants'
-import { isOpenQuote, MAX_VARIANTS, readVariantChoices, variantKey, variantName, type VariantChoices } from '@/lib/quotes/variant-choices'
+import { isOpenQuote, MAX_VARIANTS, readVariantChoices, variantKey, variantName, withStart, type VariantChoices } from '@/lib/quotes/variant-choices'
 import { findOpenGridQuote } from './grid-quote-sync'
 import { readMainLines, type MainLines } from './main-prices'
 
@@ -27,7 +27,7 @@ export interface VariantSave {
 const SERVICE_COLUMNS =
   'id, itinerary_day_id, service_type, service_name, description, notes, quantity, unit_cost, total_cost, rate_eur, rate_non_eur, rate_id, child_costs, supplier_currency, supplier_cost_original, exchange_rate_used'
 
-type Config = Record<string, unknown> & { clientType?: string; itineraryId?: string | null }
+type Config = Record<string, unknown> & { clientType?: string; itineraryId?: string | null; startDate?: string | null }
 export type VariantSaveResult = { variant: VariantSave | null } | { refuse: string }
 
 /** Which closed versions make way for a new one; null = the group is full of open ones. */
@@ -47,14 +47,16 @@ export async function variantForSave(db: SupabaseClient, tenantId: string, confi
 
   if (asked) {
     if (config.clientType !== 'b2c') return { refuse: 'Other versions are for customer quotes only.' }
-    const choices = readVariantChoices(asked.choices)
-    if (!choices) return { refuse: 'This version does not say what is different from the main quote.' }
+    if (!readVariantChoices(asked.choices)) return { refuse: 'This version does not say what is different from the main quote.' }
     const mainId = String(asked.quoteId ?? '')
     const group = await loadQuoteGroup(db, tenantId, mainId)
     if (!group || group.main.id !== mainId || !group.canMake) {
       return { refuse: 'The main quote is closed or no longer there, so another version cannot be made from it.' }
     }
     const { number } = group.main
+    // The start date as it is saved now, against the main quote's.
+    const choices = withStart(readVariantChoices(asked.choices), config.startDate, group.main.start)
+    if (!choices) return { refuse: `This version starts on the same day as ${number}, and nothing else is different. Choose another date, or what else is different.` }
     const same = group.variants.find(v => variantKey(v.choices) === variantKey(choices)) ?? null
     // Made meanwhile by somebody else, or this tab would write over another trip.
     if ((same?.itineraryId ?? null) !== (config.itineraryId ?? null)) {
@@ -75,7 +77,9 @@ export async function variantForSave(db: SupabaseClient, tenantId: string, confi
   const group = open ? await loadQuoteGroup(db, tenantId, open.id) : null
   const mine = group?.variants.find(v => v.id === open!.id)
   if (!group || !mine) return { variant: null }
-  return { variant: { main: group.main, choices: mine.choices, fingerprint: '', making: false, unlink: [], inStep: !mine.outOfDate } }
+  const choices = withStart(mine.choices, config.startDate, group.main.start)
+  if (!choices) return { refuse: `${mine.number} would start on the same day as ${group.main.number}, with nothing else different. Choose another date.` }
+  return { variant: { main: group.main, choices, fingerprint: '', making: false, unlink: [], inStep: !mine.outOfDate } }
 }
 
 /** The main trip's lines, whose prices this version keeps where nothing

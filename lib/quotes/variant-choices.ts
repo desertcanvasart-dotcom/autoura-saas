@@ -23,6 +23,8 @@ export interface VariantChoices {
   guide?: { language: string; main: string | null; except: number[] }
   /** Lunches and dinners taken out. `except`: the days that still have one. */
   restaurants?: { except: number[] }
+  /** Another start date. `main`: the main quote's, when this version was saved. */
+  dates?: { start: string; main: string | null }
 }
 
 /** Other versions a main quote can have (517 holds the same number). */
@@ -32,6 +34,7 @@ export const MAX_VARIANTS = 3
 export const isOpenQuote = (status: unknown) => ['draft', 'sent', 'viewed'].includes(String(status))
 
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 60) : null)
+const isoDate = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : null)
 const dayNumbers = (v: unknown) =>
   (Array.isArray(v) ? [...new Set(v.map(Number))].filter(n => Number.isInteger(n) && n > 0).sort((a, b) => a - b) : [])
 
@@ -51,29 +54,55 @@ export function readVariantChoices(raw: unknown): VariantChoices | null {
   const language = text(guide?.language)
   const hotels = r.hotels === 'without' ? 'without' as const : readLevel(r.hotels)
   const ship = readLevel(r.ship)
+  const dates = (r.dates ?? null) as Record<string, unknown> | null
+  const start = isoDate(dates?.start)
   const out: VariantChoices = {
     ...(hotels ? { hotels } : {}),
     ...(ship ? { ship } : {}),
     ...(language ? { guide: { language, main: text(guide?.main), except: dayNumbers(guide?.except) } } : {}),
     ...(restaurants && typeof restaurants === 'object' ? { restaurants: { except: dayNumbers(restaurants.except) } } : {}),
+    ...(start ? { dates: { start, main: isoDate(dates?.main) } } : {}),
   }
+  return Object.keys(out).length ? out : null
+}
+
+/** "12 March 2027" */
+export const dayText = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+/**
+ * The choices with the trip's start date as it is saved: another date than the
+ * main quote's is a difference, the same one is not. Read at each save, so a
+ * date changed in the Quote Builder is the version's. Null when nothing is
+ * different. Either date unknown: as they were.
+ */
+export function withStart(c: VariantChoices | null, start: string | null | undefined, mainStart: string | null | undefined): VariantChoices | null {
+  const day = isoDate(start)
+  const mainDay = isoDate(mainStart)
+  if (!day || !mainDay) return c
+  const { dates: _old, ...rest } = c ?? {}
+  void _old
+  const out: VariantChoices = day === mainDay ? rest : { ...rest, dates: { start: day, main: mainDay } }
   return Object.keys(out).length ? out : null
 }
 
 /** Two versions with the same key are the same offer: one is made again, not added. */
 export const variantKey = (c: VariantChoices): string =>
-  [c.hotels === 'without' ? 'without' : c.hotels ? `level ${c.hotels.level}` : '', c.ship?.level ?? '', c.guide?.language.toLowerCase() ?? '', c.restaurants ? 'without' : ''].join('|')
+  [c.hotels === 'without' ? 'without' : c.hotels ? `level ${c.hotels.level}` : '', c.ship?.level ?? '', c.guide?.language.toLowerCase() ?? '', c.restaurants ? 'without' : '', c.dates?.start ?? ''].join('|')
 
 /** "Deluxe hotels, Spanish guide, without restaurants" */
 export const variantName = (c: VariantChoices): string =>
-  [c.hotels && (c.hotels === 'without' ? 'without hotels' : `${c.hotels.name} hotels`), c.ship && `${c.ship.name} ship`, c.guide && `${c.guide.language} guide`, c.restaurants && 'without restaurants'].filter(Boolean).join(', ')
+  [c.hotels && (c.hotels === 'without' ? 'without hotels' : `${c.hotels.name} hotels`), c.ship && `${c.ship.name} ship`, c.guide && `${c.guide.language} guide`, c.restaurants && 'without restaurants', c.dates && `starting ${dayText(c.dates.start)}`].filter(Boolean).join(', ')
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
+/** What the trip's name says: not the date, which the trip has of its own
+ *  and staff may change in the Quote Builder. */
+const tripSuffix = (c: VariantChoices) => variantName({ ...c, dates: undefined }) || 'another date'
 /** The version's trip name, and the main trip's when it is taken off again. */
-export const variantTripName = (name: string, c: VariantChoices) => `${name} (${variantName(c)})`
+export const variantTripName = (name: string, c: VariantChoices) => `${name} (${tripSuffix(c)})`
 export const mainTripName = (name: string, c: VariantChoices | null) => {
-  const suffix = c ? ` (${variantName(c)})` : ''
+  const suffix = c ? ` (${tripSuffix(c)})` : ''
   return suffix && name.endsWith(suffix) ? name.slice(0, -suffix.length) : name
 }
 
@@ -87,6 +116,8 @@ export function variantLabels(list: ReadonlyArray<VariantChoices | null>): strin
   const guide = list.some(c => c?.guide)
   const restaurants = list.some(c => c?.restaurants)
   const ship = list.some(c => c?.ship)
+  const dates = list.some(c => c?.dates)
+  const mainStart = list.find(c => c?.dates?.main)?.dates?.main ?? null
   const mainHotels = list.map(c => hotelLevel(c)?.main).find(Boolean) ?? null
   const mainShip = list.find(c => c?.ship?.main)?.ship?.main ?? null
   // With no level in the list, only whether the hotels are included.
@@ -99,6 +130,7 @@ export function variantLabels(list: ReadonlyArray<VariantChoices | null>): strin
       ship && (c?.ship ? `${c.ship.name} ship` : mainShip ? `${mainShip} ship` : 'ship as in the main quote'),
       guide && (language ? `${language} guide` : 'guide as in the main quote'),
       restaurants && (c?.restaurants ? 'without restaurants' : 'with restaurants'),
+      dates && (c?.dates ? `starts ${dayText(c.dates.start)}` : mainStart ? `starts ${dayText(mainStart)}` : 'dates as in the main quote'),
     ].filter(Boolean)
     return capital(parts.join(', ')) || 'This trip'
   })
