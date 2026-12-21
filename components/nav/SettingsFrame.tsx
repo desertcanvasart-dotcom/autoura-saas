@@ -130,11 +130,12 @@ export default function SettingsFrame({ children }: { children: React.ReactNode 
           <ChevronLeft size={16} strokeWidth={1.7} aria-hidden /> Back to app
         </Link>
         <p className="px-3 pt-3 pb-2 text-lg font-semibold text-gray-900">Settings</p>
-        <div className="space-y-3">
+        {/* A thin line between groups, inset to the items' edges. */}
+        <div className="divide-y divide-gray-100">
           {groups.map(group => {
             const isOpen = group.key === currentGroup || !collapsed.includes(group.key)
             return (
-            <div key={group.key}>
+            <div key={group.key} className="py-2.5 first:pt-0 last:pb-0">
               <button
                 type="button"
                 onClick={() => toggle(group.key)}
