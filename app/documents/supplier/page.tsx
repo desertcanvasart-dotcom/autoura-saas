@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { withReturnTo, safeReturnPath, FROM_PARAM } from '@/lib/nav/return-to'
 import { BackLink } from '@/components/nav/TripNav'
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
+import { refreshDrafts, refreshedNote } from '@/lib/documents/refresh-drafts'
 
 interface SupplierDocument {
   id: string
@@ -92,6 +93,9 @@ export default function SupplierDocumentsPage() {
   // retire (no longer needed). Theirs to change, so one button does it.
   type DocRef = { id: string; document_number: string | null; supplier_name: string | null }
   const [outdated, setOutdated] = useState<DocRef[]>([])
+  // Untouched drafts are brought in step once per trip opened (lib/documents/refresh-drafts).
+  const refreshedFor = useRef<string | null>(null)
+  const [refreshed, setRefreshed] = useState<string | null>(null)
   const [retire, setRetire] = useState<DocRef[]>([])
   // What no document can show: nights with no hotel, sightseeing with no
   // vehicle — and the lines that go on no document on purpose, and why.
@@ -127,7 +131,17 @@ export default function SupplierDocumentsPage() {
     if (!id) { apply(null); return }
     try {
       const response = await fetch(`/api/itineraries/${encodeURIComponent(id)}/generate-documents`)
-      apply(response.ok ? await response.json() : null)
+      const result = response.ok ? await response.json() : null
+      if (list(result?.outdated).length > 0 && refreshedFor.current !== id) {
+        refreshedFor.current = id
+        const done = await refreshDrafts(id)
+        if (done.updated > 0) {
+          setRefreshed(refreshedNote(done))
+          fetchDocuments()
+          return fetchMissing(id)
+        }
+      }
+      apply(result)
     } catch {
       apply(null)
     }
@@ -339,6 +353,9 @@ export default function SupplierDocumentsPage() {
         {/* What Sync would change: services no document carries yet, and
             Generate's own untouched drafts that are out of step or no
             longer needed. */}
+        {itineraryFilter && refreshed && (
+          <p role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800">{refreshed}</p>
+        )}
         {itineraryFilter && (missing.length + outdated.length + retire.length) > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex gap-3">

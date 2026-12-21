@@ -15,7 +15,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { checkAmountDeliverable } from '@/lib/pricing-guards'
 import { requestedDocTypes } from '@/lib/documents/group-services'
 import { parseManualAssignee } from '@/lib/notify/assignment-message'
-import { syncSupplierDocuments, coverageWarnings, excludedLines, type PlanDay, type PlanGuide } from '@/lib/documents/plan-supplier-documents'
+import { syncSupplierDocuments, updatesOnly, coverageWarnings, excludedLines, type PlanDay, type PlanGuide } from '@/lib/documents/plan-supplier-documents'
 import { gateRole } from '@/lib/api-role-gate'
 
 type Admin = ReturnType<typeof createAdminClient>
@@ -189,6 +189,10 @@ export async function POST(
     if (roleGate) return roleGate
     const body = await request.json().catch(() => ({}))
     const document_types = requestedDocTypes(body)
+    // only: 'outdated' — bring Generate's untouched drafts in step and do
+    // nothing else (the Documents pages, on opening): no document is
+    // created or cancelled without a person's click.
+    const onlyOutdated = (body as { only?: unknown })?.only === 'outdated'
 
 
 
@@ -207,7 +211,8 @@ export async function POST(
       )
     }
 
-    const plan = await planForItinerary(supabase, itinerary, days, authResult.tenant_id, document_types)
+    const planned = await planForItinerary(supabase, itinerary, days, authResult.tenant_id, document_types)
+    const plan = onlyOutdated ? updatesOnly(planned) : planned
 
     let created: unknown[] = []
     if (plan.create.length > 0) {
@@ -228,6 +233,7 @@ export async function POST(
     // Each change is held to a draft: a document sent between the plan and
     // now is left be.
     let updated = 0
+    const updatedNumbers: string[] = []
     for (const u of plan.update) {
       const { data, error } = await supabase
         .from('supplier_documents')
@@ -241,6 +247,7 @@ export async function POST(
         return NextResponse.json({ error: error.message }, { status: 500 })
       }
       updated += data?.length ?? 0
+      if (data?.length) updatedNumbers.push(u.document_number || u.supplier_name || '')
     }
 
     let retired = 0
@@ -271,6 +278,7 @@ export async function POST(
         : 'The documents already match the trip. Nothing to change.',
       count: created.length,
       updated,
+      updatedNumbers,
       retired,
       documents: created,
       // Edited or sent documents that no longer match: a person decides.
