@@ -75,3 +75,23 @@ export function evaluateDeleteGuard(
  * Owner, 12 Dec 2026.
  */
 export const DELETABLE_QUOTE_STATUSES = ['draft', 'expired', 'rejected'] as const
+
+/**
+ * A trip's supplier documents when the trip is deleted (owner, 21 Dec 2026).
+ * The link is ON DELETE SET NULL, so a deleted trip used to leave its
+ * documents behind under "Not linked to an itinerary", Confirmed ones too.
+ * Now: drafts were never sent, so they go with the trip; anything a supplier
+ * has seen (sent, confirmed, completed, cancelled) stops the delete until the
+ * team deletes it from Documents.
+ */
+export function splitTripDocuments(
+  rows: ReadonlyArray<{ id: string; status: string | null }>
+): { draftIds: string[]; keptCount: number } {
+  const draftIds: string[] = []
+  let keptCount = 0
+  for (const r of rows) {
+    if ((r.status ?? 'draft').toLowerCase() === 'draft') draftIds.push(r.id)
+    else keptCount++
+  }
+  return { draftIds, keptCount }
+}

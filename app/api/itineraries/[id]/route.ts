@@ -1,7 +1,7 @@
 import { ratesForTenant } from '@/lib/currency'
 import { NextResponse } from 'next/server'
 import { roleAllows } from '@/lib/api-role-gate'
-import { evaluateDeleteGuard, DELETABLE_QUOTE_STATUSES } from '@/lib/delete-guard'
+import { evaluateDeleteGuard, DELETABLE_QUOTE_STATUSES, splitTripDocuments } from '@/lib/delete-guard'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { validateAssignee, notifyTripAssignment } from '@/lib/trip-assignee'
 import { buildFrozenFx } from '@/lib/itinerary-fx'
@@ -335,7 +335,7 @@ export async function DELETE(
     // single atomic statement. Nothing is destroyed unless everything can be.
     // ────────────────────────────────────────────────────────────────────
 
-    const [bookings, invoices, payments, commissions, quotes, expenses, supplierInvoices] = await Promise.all([
+    const [bookings, invoices, payments, commissions, quotes, expenses, supplierInvoices, documents] = await Promise.all([
       supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('itinerary_id', id),
       supabase.from('invoices').select('id', { count: 'exact', head: true }).eq('itinerary_id', id),
       supabase.from('payments').select('id', { count: 'exact', head: true }).eq('itinerary_id', id),
@@ -350,7 +350,11 @@ export async function DELETE(
       // Costs too: they were set to null and dropped out of the trip's P&L.
       supabase.from('expenses').select('id', { count: 'exact', head: true }).eq('itinerary_id', id),
       supabase.from('supplier_invoices').select('id', { count: 'exact', head: true }).eq('itinerary_id', id),
+      // Supplier documents: SET NULL left them behind, unlinked (owner, 21 Dec
+      // 2026). Drafts go with the trip; a sent or confirmed one blocks.
+      supabase.from('supplier_documents').select('id, status').eq('itinerary_id', id),
     ])
+    const tripDocs = splitTripDocuments(documents.data ?? [])
 
     const guard = evaluateDeleteGuard('itinerary', [
       { label: `${bookings.count} booking(s)`, count: bookings.count, error: bookings.error },
@@ -360,6 +364,7 @@ export async function DELETE(
       { label: `${quotes.count} live quote(s) — mark the quote Expired or Rejected first`, count: quotes.count, error: quotes.error },
       { label: `${expenses.count} expense(s)`, count: expenses.count, error: expenses.error },
       { label: `${supplierInvoices.count} supplier invoice(s)`, count: supplierInvoices.count, error: supplierInvoices.error },
+      { label: `${tripDocs.keptCount} sent or confirmed supplier document(s) — delete them from Documents first`, count: tripDocs.keptCount, error: documents.error },
     ])
     if (!guard.ok) {
       if (guard.kind === 'error') console.error('❌ Itinerary delete pre-check failed:', guard.label)
@@ -383,6 +388,21 @@ export async function DELETE(
         }, { status: 409 })
       }
       throw error
+    }
+
+    // The trip is gone and its draft documents are now unlinked: remove them
+    // by id. Done after the trip delete so a refused trip delete never loses
+    // a draft; a failure here is reported, not hidden.
+    if (tripDocs.draftIds.length > 0) {
+      const { error: docsError } = await supabase
+        .from('supplier_documents').delete().in('id', tripDocs.draftIds)
+      if (docsError) {
+        console.error('❌ Trip deleted but its draft documents were not:', docsError)
+        return NextResponse.json({
+          success: true,
+          message: 'Itinerary deleted, but its draft supplier documents could not be removed. Delete them from Documents.',
+        })
+      }
     }
 
     return NextResponse.json({
