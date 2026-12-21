@@ -16,6 +16,7 @@ import { BackLink, TripBreadcrumb } from '@/components/nav/TripNav'
 import { withReturnTo, safeReturnPath, FROM_PARAM } from '@/lib/nav/return-to'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { VOUCHER_VEHICLE_TYPES } from '@/lib/documents/vehicle-types'
+import { refreshDrafts } from '@/lib/documents/refresh-drafts'
 
 interface SupplierDocument {
   id: string
@@ -112,9 +113,16 @@ export default function SupplierDocumentViewPage() {
 
   const fetchDocument = async () => {
     try {
-      const response = await fetch(`/api/supplier-documents/${params.id}`)
-      const result = await response.json()
-      
+      const read = async () => (await fetch(`/api/supplier-documents/${params.id}`)).json()
+      let result = await read()
+      // A draft Generate made and nobody edited: brought in step with its
+      // trip first (lib/documents/refresh-drafts), so it never shows old figures.
+      const d = result?.data as { status?: string; sync_key?: string | null; itinerary_id?: string | null } | undefined
+      if (result.success && d?.status === 'draft' && d.sync_key && d.itinerary_id) {
+        const done = await refreshDrafts(d.itinerary_id)
+        if (done.updated > 0) result = await read()
+      }
+
       if (result.success) {
         setDocument(result.data)
       } else {

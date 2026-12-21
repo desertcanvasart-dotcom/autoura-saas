@@ -502,6 +502,9 @@ export interface SyncPlan {
   stale: ReturnType<typeof staleSupplierDocuments>
 }
 
+/** The plan with only its updates to untouched drafts: nothing created or cancelled. */
+export const updatesOnly = (plan: SyncPlan): SyncPlan => ({ ...plan, create: [], retire: [] })
+
 export function syncSupplierDocuments(input: PlanInput): SyncPlan {
   const ours = input.existing.filter(isUntouchedDraft)
   const kept = input.existing.filter(d => !isUntouchedDraft(d))
