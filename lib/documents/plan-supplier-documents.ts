@@ -53,6 +53,7 @@ import type { Database, Json } from '@/types/database.types'
 import { transportCrew } from './transport-crew'
 import { docMappingFor, noDocumentReason, serviceCity, PlaceNames, entranceLineName, unassignedDocKey, type ServiceMapping } from './group-services'
 import { propertyFromService, propertyKey } from '@/lib/itineraries/overnight-property'
+import { supplierOwnMoney } from '@/lib/supplier-own-currency'
 
 /** Supplier type → the document its services go on. */
 export const SUPPLIER_TO_DOC_TYPE: Record<string, string> = {
@@ -385,6 +386,10 @@ export function planSupplierDocuments(input: PlanInput): SupplierDocumentInsert[
 
     const supplier = group.supplierId ? suppliers[group.supplierId] : null
     const nightly = NIGHTLY.has(group.docType)
+    // What the supplier is paid, in the currency they charge (EGP for a Cairo
+    // guide on a EUR quote): the quote's one currency is for the customer
+    // only (lib/supplier-own-currency, as a booking's supplier rows).
+    const money = supplierOwnMoney(group.services, itinerary.currency || 'EUR')
     rows.push({
       tenant_id: tenantId,
       itinerary_id: itinerary.id,
@@ -404,7 +409,7 @@ export function planSupplierDocuments(input: PlanInput): SupplierDocumentInsert[
       client_nationality: itinerary.nationality,
       num_adults: itinerary.num_adults || 1,
       num_children: itinerary.num_children || 0,
-      services: group.services.map(s => ({
+      services: group.services.map((s, i) => ({
         service_type: s.service_type,
         service_name: s.service_name,
         quantity: s.quantity,
@@ -412,7 +417,7 @@ export function planSupplierDocuments(input: PlanInput): SupplierDocumentInsert[
         day_number: s.day_number,
         city: s.city,
         notes: notesWithFacts(s.notes as string | null | undefined, factsOf(s)),
-        total_cost: s.total_cost,
+        total_cost: money.lineAmounts[i],
       })) as Json,
       city: supplier || group.guide ? Array.from(group.cities).join(', ') : group.city,
       // What the guide needs beyond the lines: the languages to guide in.
@@ -421,8 +426,8 @@ export function planSupplierDocuments(input: PlanInput): SupplierDocumentInsert[
       check_in: nightly ? group.dates.min || null : null,
       // The morning after the last night.
       check_out: nightly ? dayAfter(group.dates.max) : null,
-      currency: itinerary.currency || 'EUR',
-      total_cost: group.services.reduce((sum, s) => sum + (parseFloat(String(s.total_cost)) || 0), 0),
+      currency: money.currency,
+      total_cost: money.total,
       payment_terms: supplier ? (supplier.payment_terms || 'commission') : 'pay_direct',
       status: 'draft',
       sync_key: key,

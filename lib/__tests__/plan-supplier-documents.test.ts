@@ -255,3 +255,33 @@ describe('dayAfter', () => {
     expect(dayAfter('')).toBeNull()
   })
 })
+
+// The quote has one currency, for the customer; a supplier is paid in theirs.
+// A Cairo guide on a EUR quote was printed "EUR 121.06" for EGP 7,000.
+describe('each document in the currency the supplier charges', () => {
+  const egp = (service_type: string, service_name: string, slot: string, quantity: number, original: number) => ({
+    ...line(service_type, service_name, slot), quantity, supplier_currency: 'EGP', supplier_cost_original: original,
+    exchange_rate_used: 0.017293, total_cost: Math.round(original * 0.017293 * quantity * 100) / 100,
+  })
+  const days: PlanDay[] = [
+    { day_number: 1, date: '2027-01-02', city: 'Cairo', overnight_city: 'Cairo', services: [egp('guide', 'Spanish (egyptologist)', 'guide', 1, 3500)] },
+    { day_number: 2, date: '2027-01-03', city: 'Cairo', overnight_city: null, services: [
+      egp('guide', 'Spanish (egyptologist)', 'guide', 1, 3500),
+      egp('entrance_fee', 'Saqqara', 'entrance_fees', 5, 600),
+      egp('entrance_fee', 'Memphis', 'entrance_fees', 5, 220),
+    ] },
+  ]
+  const rows = (d = days) => planSupplierDocuments({ tenantId: 't1', itinerary: ITINERARY, days: d, suppliers: {}, existing: [], documentTypes: null })
+  const of = (type: string, d?: PlanDay[]) => rows(d).find(r => r.document_type === type)!
+
+  it('lines and total in EGP, not in the quote’s EUR', () => {
+    expect(of('guide_assignment')).toMatchObject({ currency: 'EGP', total_cost: 7000 })
+    const fees = of('service_order')
+    expect(fees).toMatchObject({ currency: 'EGP', total_cost: 4100 })
+    expect((fees.services as Array<{ total_cost: number }>).map(s => s.total_cost)).toEqual([3000, 1100])
+  })
+  it('a line with no rate known stays in the quote’s currency, as before', () => {
+    const mixed: PlanDay[] = [{ ...days[1], services: [...days[1].services!.slice(1), line('entrance_fee', 'Giza Plateau', 'entrance_fees')] }]
+    expect(of('service_order', mixed)).toMatchObject({ currency: 'EUR' })
+  })
+})
