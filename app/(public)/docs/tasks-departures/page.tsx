@@ -33,7 +33,7 @@ export default function TasksDeparturesPage() {
           <li><strong>Members</strong> (staff) see the Tasks tab too, but only the tasks assigned to them, the ones nobody is assigned to yet, and the tasks of a seat they hold. On the Follow-ups tab they see the follow-ups assigned to them, the ones they created, and the unassigned ones.</li>
         </ul>
         <p className="text-gray-600 mb-3">
-          The tab opens on <strong>My tasks</strong>: the tasks assigned to you, and the unassigned tasks of any seat you hold. <strong>All tasks</strong>, next to it, shows everything you may see; the cards count whichever you are on. If your login has no entry in the Staff directory, it opens on All tasks.
+          The tab opens on <strong>My tasks</strong>: the tasks assigned to you, and every task nobody has yet (no person and no AI agent), so nothing is left out of sight. <strong>All tasks</strong>, next to it, shows everything you may see; the cards count whichever you are on. If your login has no entry in the Staff directory, it opens on All tasks.
         </p>
         <p className="text-gray-600 mb-3">
           Where your company uses seats (<strong>Settings &rsaquo; Seats</strong>), each task shows its seat. A task an AI agent works carries the agent&apos;s violet badge, and what the agent produced &mdash; a quote, a booking, a proposal waiting in Approvals &mdash; is listed on it as links. A task an agent finished says so. If Autoura runs the agent, <strong>Run now</strong> on the task starts it straight away and shows how the run ended; a task it handed back shows <strong>Needs a person</strong>. See <Link href="/docs/ai-agents" className="text-primary-600 hover:underline">AI Agents</Link>.

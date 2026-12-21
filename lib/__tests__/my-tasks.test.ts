@@ -10,17 +10,19 @@ const SEAT = '00000000-0000-4000-8000-0000000005a1'
 const me = { team_member_id: TM, seat_ids: [SEAT] }
 
 describe('My tasks', () => {
-  it('mine, and nobody\'s tasks of my seats; not an agent\'s or a colleague\'s on my seat', () => {
+  it('mine, and every task nobody has; not an agent\'s or a colleague\'s', () => {
     expect(isMine({ assigned_to: TM }, me)).toBe(true)
     expect(isMine({ assigned_to: null, seat_id: SEAT }, me)).toBe(true)
+    // Unassigned, with no seat or another person's seat: still in sight.
+    expect(isMine({ assigned_to: null, seat_id: null }, me)).toBe(true)
+    expect(isMine({ assigned_to: null, seat_id: 'other-seat' }, { team_member_id: TM, seat_ids: [] })).toBe(true)
     expect(isMine({ assigned_to: null, assigned_agent_id: 'a', seat_id: SEAT }, me)).toBe(false)
     expect(isMine({ assigned_to: 'other', seat_id: SEAT }, me)).toBe(false)
-    expect(isMine({ assigned_to: null, seat_id: null }, me)).toBe(false)
   })
 
   it('the database filter says the same', () => {
-    expect(mineFilter(me)).toBe(`assigned_to.eq.${TM},and(assigned_to.is.null,assigned_agent_id.is.null,seat_id.in.(${SEAT}))`)
-    expect(mineFilter({ team_member_id: TM, seat_ids: [] })).toBe(`assigned_to.eq.${TM}`)
+    expect(mineFilter(me)).toBe(`assigned_to.eq.${TM},and(assigned_to.is.null,assigned_agent_id.is.null)`)
+    expect(mineFilter({ team_member_id: TM, seat_ids: [] })).toBe(mineFilter(me))
   })
 
   it('deliverables open where they live; junk is dropped', () => {

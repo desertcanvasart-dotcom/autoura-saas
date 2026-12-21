@@ -161,7 +161,7 @@ export default function TasksPage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [priorityFilter, setPriorityFilter] = useState('')
   const [assigneeFilter, setAssigneeFilter] = useState('')
-  // Opens on My tasks (mine + nobody's tasks of my seats); All for whoever
+  // Opens on My tasks (mine + every task nobody has); All for whoever
   // has no staff-directory row (then there is nothing to call "mine").
   const [scope, setScope] = useState<'mine' | 'all'>('mine')
   const [hasMe, setHasMe] = useState(true)
