@@ -90,6 +90,8 @@ describe('on the generated voucher', () => {
 
   it('the documents route reads the service lines for this company only', () => {
     const src = readFileSync('app/api/itineraries/[id]/generate-documents/route.ts', 'utf8')
-    expect(src).toContain(".from('booking_supplier_status').select(SERVICE_LINE_FACT_COLUMNS).in('itinerary_service_id', serviceIds).eq('tenant_id', tenantId)")
+    // The trip's booking, then its lines: both for this company only.
+    expect(src).toContain(".from('bookings').select('id, start_date').eq('itinerary_id', itinerary.id).eq('tenant_id', tenantId)")
+    expect(src).toContain(".from('booking_supplier_status').select(BOOKING_LINE_COLUMNS).eq('booking_id', booking.id).eq('tenant_id', tenantId)")
   })
 })

@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
-import { refreshDrafts, refreshedNote } from '@/lib/documents/refresh-drafts'
+import { refreshDrafts, refreshedNote, formatMoney } from '@/lib/documents/refresh-drafts'
 
 interface SupplierDocument {
   id: string
@@ -97,6 +97,10 @@ export default function SupplierDocumentsPage() {
   const refreshedFor = useRef<string | null>(null)
   const [refreshed, setRefreshed] = useState<string | null>(null)
   const [retire, setRetire] = useState<DocRef[]>([])
+  // Edited or sent documents whose amount the booking has changed since (a
+  // confirmed cost entered on the booking): never changed, said.
+  type Money = { currency: string; total: number }
+  const [priceChanged, setPriceChanged] = useState<Array<{ id: string; document_number: string | null; was: Money; now: Money }>>([])
   // What no document can show: nights with no hotel, sightseeing with no
   // vehicle — and the lines that go on no document on purpose, and why.
   const [coverage, setCoverage] = useState<Array<{ kind: string; dayNumber?: number; message: string }>>([])
@@ -125,6 +129,7 @@ export default function SupplierDocumentsPage() {
       setStale(list(result?.stale))
       setOutdated(list(result?.outdated))
       setRetire(list(result?.retire))
+      setPriceChanged(list(result?.priceChanged))
       setCoverage(list(result?.coverage))
       setExcluded(list(result?.excluded))
     }
@@ -443,6 +448,31 @@ export default function SupplierDocumentsPage() {
               </ul>
               <p className="text-xs text-amber-700 mt-1">
                 The trip changed after these were edited or sent, so Sync leaves them alone. Edit them, or cancel them and sync again; tell the supplier if one was already sent.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Edited or sent documents whose price the booking changed. */}
+        {itineraryFilter && priceChanged.length > 0 && (
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-medium text-amber-900">
+                {priceChanged.length === 1 ? 'One document has an old price' : `${priceChanged.length} documents have an old price`}
+              </p>
+              <ul className="text-sm text-amber-800 mt-1 space-y-0.5">
+                {priceChanged.map(d => (
+                  <li key={d.id}>
+                    <Link href={fromList(`/documents/supplier/${d.id}`)} className="font-medium underline hover:text-amber-900">
+                      {d.document_number || 'Document'}
+                    </Link>
+                    {' '}says {formatMoney(d.was)}; the trip and its booking now say {formatMoney(d.now)}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-amber-700 mt-1">
+                These were edited or sent, so they are not changed by themselves. Edit the amount, then send it again if the supplier already has it.
               </p>
             </div>
           </div>

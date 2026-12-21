@@ -54,6 +54,7 @@ import { transportCrew } from './transport-crew'
 import { docMappingFor, noDocumentReason, serviceCity, PlaceNames, entranceLineName, unassignedDocKey, type ServiceMapping } from './group-services'
 import { propertyFromService, propertyKey } from '@/lib/itineraries/overnight-property'
 import { supplierOwnMoney } from '@/lib/supplier-own-currency'
+import { confirmedCostOf, type BookingLineRow } from './booking-line-match'
 
 /** Supplier type → the document its services go on. */
 export const SUPPLIER_TO_DOC_TYPE: Record<string, string> = {
@@ -117,12 +118,15 @@ export interface PlanInput {
     sync_key?: string | null
     synced_hash?: string | null
     service_date?: string | null
+    currency?: string | null
+    total_cost?: number | string | null
   }>
   /** The guides assigned to the trip (itinerary_resources, type guide). */
   guides?: PlanGuide[]
   /** Only these types; null = every type. */
   documentTypes: string[] | null
-  /** The booking's service line for each itinerary service, by its id (lib/documents/service-line-facts). */
+  /** The booking's line for each itinerary service, by its id (lib/documents/booking-line-match):
+   *  pickup facts, and the confirmed cost the document then shows. */
   serviceLines?: Record<string, ServiceLineFacts>
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -389,7 +393,15 @@ export function planSupplierDocuments(input: PlanInput): SupplierDocumentInsert[
     // What the supplier is paid, in the currency they charge (EGP for a Cairo
     // guide on a EUR quote): the quote's one currency is for the customer
     // only (lib/supplier-own-currency, as a booking's supplier rows).
-    const money = supplierOwnMoney(group.services, itinerary.currency || 'EUR')
+    const own = supplierOwnMoney(group.services, itinerary.currency || 'EUR')
+    // What the booking says the supplier is paid, where it was agreed: the
+    // one place a price is changed for a trip (lib/documents/booking-line-match).
+    // Only in the document's currency; otherwise the trip's price stays.
+    const lineAmounts = group.services.map((s, i) => {
+      const agreed = confirmedCostOf(factsOf(s) as Partial<BookingLineRow> | undefined, itinerary.currency || 'EUR')
+      return agreed && agreed.currency === own.currency.toUpperCase() ? agreed.amount : own.lineAmounts[i]
+    })
+    const money = { ...own, lineAmounts, total: Math.round(lineAmounts.reduce((a, b) => a + b, 0) * 100) / 100 }
     rows.push({
       tenant_id: tenantId,
       itinerary_id: itinerary.id,
@@ -500,6 +512,31 @@ export interface SyncPlan {
   /** Documents a person edited or sent (or made before Sync) that hold
    *  lines the trip no longer has: never changed, listed. */
   stale: ReturnType<typeof staleSupplierDocuments>
+  /** Documents a person edited or sent whose amount is not what the trip and
+   *  its booking say now (a confirmed cost changed): never changed, said. */
+  priceChanged: PriceChanged[]
+}
+
+export interface PriceChanged {
+  id: string
+  document_number: string | null
+  /** What the document says. */
+  was: { currency: string; total: number }
+  /** What the trip and its booking say now. */
+  now: { currency: string; total: number }
+}
+
+/** Edited or sent documents whose amount differs from the one they would be made with now. */
+function pricesChanged(input: PlanInput, kept: PlanInput['existing']): PriceChanged[] {
+  const fresh = planSupplierDocuments({ ...input, existing: [] })
+  return kept.flatMap(d => {
+    if (!d.id || !d.sync_key) return []
+    const row = fresh.find(r => r.sync_key === d.sync_key && r.document_type === d.document_type)
+    if (!row) return []
+    const was = { currency: String(d.currency ?? '').toUpperCase(), total: Math.round((Number(d.total_cost) || 0) * 100) / 100 }
+    const now = { currency: String(row.currency ?? '').toUpperCase(), total: Math.round((Number(row.total_cost) || 0) * 100) / 100 }
+    return was.currency === now.currency && Math.abs(was.total - now.total) < 0.005 ? [] : [{ id: d.id, document_number: d.document_number ?? null, was, now }]
+  })
 }
 
 /** The plan with only its updates to untouched drafts: nothing created or cancelled. */
@@ -526,7 +563,7 @@ export function syncSupplierDocuments(input: PlanInput): SyncPlan {
   const retire = ours
     .filter(d => d.id && !matched.has(d.id) && (!input.documentTypes || input.documentTypes.includes(d.document_type)))
     .map(d => ({ id: d.id!, document_number: d.document_number ?? null, supplier_name: d.supplier_name }))
-  return { create, update, retire, stale: staleSupplierDocuments(input.days, kept) }
+  return { create, update, retire, stale: staleSupplierDocuments(input.days, kept), priceChanged: pricesChanged(input, kept) }
 }
 
 // ── Coverage: what the documents would otherwise hide ──────────────────────
