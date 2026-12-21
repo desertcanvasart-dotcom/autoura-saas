@@ -99,7 +99,7 @@ export async function quoteEnquiry(tx: PoolClient, ctx: AgentContext, taskId: st
   }
 
   const ask = { variation_id: body.variation_id, travel_date: body.travel_date, num_pax: body.num_pax, language: body.language }
-  const priced = await priceTour(tx, ctx, { ...ask, is_eur_passport: body.is_eur_passport ?? true }, false)
+  const priced = await priceTour(tx, ctx, { ...ask, is_eur_passport: body.is_eur_passport ?? true }, false, now)
   if (!priced.ok) return priced.result
   const p = priced.price
   if (p.complete === false) {
@@ -107,7 +107,7 @@ export async function quoteEnquiry(tx: PoolClient, ctx: AgentContext, taskId: st
   }
   // Nobody said which passport: it only matters when it changes the price.
   if (body.is_eur_passport === undefined || body.is_eur_passport === null) {
-    const other = await priceTour(tx, ctx, { ...ask, is_eur_passport: false }, false)
+    const other = await priceTour(tx, ctx, { ...ask, is_eur_passport: false }, false, now)
     if (!other.ok || other.price.complete === false || other.price.selling_price !== p.selling_price) {
       return fail(409, 'passport', 'The price depends on the passport. Ask for their nationality, then send is_eur_passport.')
     }

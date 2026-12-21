@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import type { PoolClient } from 'pg'
@@ -26,10 +26,6 @@ import { toolsFor } from '@/lib/agents/runtime/tools'
 const U = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
 const ctx = { tenantId: U(1), agentId: U(9), agentName: 'Demo Agent', scopes: ['quotes:create'] } as never
 const NOW = new Date('2026-12-17T12:00:00Z')
-// The clock as NOW for the whole file: the dates below were future dates on
-// that day, and a check that reads today's date must not see them as past.
-beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW) })
-afterAll(() => { vi.useRealTimers() })
 const body = { variation_id: U(3), travel_date: '2027-02-15', num_pax: 2 }
 const line = (service_id: string, service_name: string, service_category: string, quantity: number, unit_cost: number) =>
   ({ service_id, service_name, service_category, rate_type: service_category, rate_source: 'x', quantity_mode: quantity > 1 ? 'per_pax' : 'fixed', quantity, unit_cost, line_total: unit_cost * quantity, is_optional: false, day_number: 1 })

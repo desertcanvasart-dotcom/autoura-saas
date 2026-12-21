@@ -217,8 +217,8 @@ export const engine = { price: priceVariation }
 type Priced = { ok: true; price: PriceCalculationResult; tripName: string | null; req: QuoteRequest } | { ok: false; result: HandlerResult }
 
 /** Check what the agent named against its company, then price it. */
-export async function priceTour(tx: PoolClient, ctx: AgentContext, body: Body, saving: boolean): Promise<Priced> {
-  const parsed = parseQuoteRequest(body, saving)
+export async function priceTour(tx: PoolClient, ctx: AgentContext, body: Body, saving: boolean, now = new Date()): Promise<Priced> {
+  const parsed = parseQuoteRequest(body, saving, now)
   if (!parsed.ok) return { ok: false, result: fail(400, parsed.code ?? 'invalid', parsed.error) }
   const r = parsed.req
 
@@ -261,7 +261,7 @@ const QUOTE_OUT = 'id, quote_number, status, source, agent_name, valid_until, cr
 
 /** POST /api/v1/quotes — priced as above, saved as a draft B2B quote marked with the agent. */
 export async function createQuote(tx: PoolClient, ctx: AgentContext, body: Body, now = new Date()): Promise<HandlerResult> {
-  const priced = await priceTour(tx, ctx, body, true)
+  const priced = await priceTour(tx, ctx, body, true, now)
   if (!priced.ok) return priced.result
   const { price: p, req: r, tripName } = priced
 
