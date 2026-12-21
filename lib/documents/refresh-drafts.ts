@@ -35,3 +35,30 @@ export function refreshedNote(r: RefreshedDrafts): string | null {
   const names = r.numbers.length ? r.numbers.join(', ') : `${r.updated} draft${r.updated === 1 ? '' : 's'}`
   return `${names} ${r.updated === 1 ? 'was' : 'were'} updated to match the trip.`
 }
+
+// An edited or sent document whose amount the trip and its booking have
+// changed since (a confirmed cost entered on the booking): never changed
+// by itself; its page says so (generate-documents GET, priceChanged).
+export interface Money { currency: string; total: number }
+export interface PriceChange { was: Money; now: Money }
+
+export const formatMoney = (m: Money) =>
+  `${m.currency} ${m.total.toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+
+/** This document's price change, if the trip's documents check finds one. */
+export async function priceChangeFor(itineraryId: string, documentId: string, get: typeof fetch = fetch): Promise<PriceChange | null> {
+  try {
+    const res = await get(`/api/itineraries/${encodeURIComponent(itineraryId)}/generate-documents`)
+    if (!res.ok) return null
+    const json = (await res.json().catch(() => null)) as { priceChanged?: unknown } | null
+    const list = Array.isArray(json?.priceChanged) ? (json!.priceChanged as Array<PriceChange & { id?: string }>) : []
+    const hit = list.find(d => d?.id === documentId)
+    return hit?.was && hit?.now ? { was: hit.was, now: hit.now } : null
+  } catch {
+    return null
+  }
+}
+
+/** "This document says EGP 7,000; the trip and its booking now say EGP 6,500." */
+export const priceChangeNote = (c: PriceChange) =>
+  `This document says ${formatMoney(c.was)}; the trip and its booking now say ${formatMoney(c.now)}.`

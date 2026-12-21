@@ -10,13 +10,13 @@ import { useVocabulary } from '@/components/vocabulary'
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Download, Send, Mail, MessageSquare, Printer, CheckCircle, Pencil } from 'lucide-react'
+import { Download, Send, Mail, MessageSquare, Printer, CheckCircle, Pencil, AlertTriangle } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { BackLink, TripBreadcrumb } from '@/components/nav/TripNav'
 import { withReturnTo, safeReturnPath, FROM_PARAM } from '@/lib/nav/return-to'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { VOUCHER_VEHICLE_TYPES } from '@/lib/documents/vehicle-types'
-import { refreshDrafts } from '@/lib/documents/refresh-drafts'
+import { refreshDrafts, priceChangeFor, priceChangeNote, type PriceChange } from '@/lib/documents/refresh-drafts'
 
 interface SupplierDocument {
   id: string
@@ -98,6 +98,8 @@ export default function SupplierDocumentViewPage() {
   const [error, setError] = useState<string | null>(null)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
+  // Edited or sent, and the booking has another price for it now.
+  const [priceChange, setPriceChange] = useState<PriceChange | null>(null)
   const dialog = useConfirmDialog()
   // ?from= (the list or trip this was opened from), passed on to Edit.
   const [returnTo, setReturnTo] = useState<string | null>(null)
@@ -125,6 +127,13 @@ export default function SupplierDocumentViewPage() {
 
       if (result.success) {
         setDocument(result.data)
+        const now = result.data as { id: string; status?: string; sync_key?: string | null; itinerary_id?: string | null }
+        // Not an untouched draft (those follow the trip): say if its price is old.
+        if (now.sync_key && now.itinerary_id && now.status !== 'cancelled') {
+          priceChangeFor(now.itinerary_id, now.id).then(setPriceChange)
+        } else {
+          setPriceChange(null)
+        }
       } else {
         setError('Document not found')
       }
@@ -425,6 +434,15 @@ export default function SupplierDocumentViewPage() {
 
       <div className="container mx-auto px-4 py-6">
         <div className="max-w-3xl mx-auto">
+          {priceChange && (
+            <div role="status" className="mb-4 bg-amber-50 border border-amber-200 rounded-lg p-3 flex gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-amber-900">
+                {priceChangeNote(priceChange)}{' '}
+                <span className="text-amber-800">It was edited or sent, so it is not changed by itself: edit the amount, then send it again if the supplier already has it.</span>
+              </p>
+            </div>
+          )}
           {/* Document preview: the agency's letterhead (Settings → Organization),
               laid out like the PDF the supplier receives. */}
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
