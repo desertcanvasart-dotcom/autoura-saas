@@ -301,7 +301,7 @@ export default function TripPlansPage() {
       )}
 
       {starting && (
-        <NewPlanDialog startingEmpty={busy === 'new'} onEmpty={() => create({ source: 'manual' }, 'new')} onClose={() => setStarting(false)} />
+        <NewPlanDialog startingEmpty={busy === 'new'} onEmpty={c => create({ source: 'manual', ...(c?.id ? { client_id: c.id } : {}), ...(c?.name ? { client_name: c.name } : {}) }, 'new')} onClose={() => setStarting(false)} />
       )}
     </div>
   )

@@ -59,6 +59,16 @@ describe('Price this plan', () => {
     expect(start.days[1]).toEqual({ dayNumber: 2, title: 'Giza Pyramids', city: 'Cairo', description: 'Visits: Pyramids of Giza, Sphinx. Meals: breakfast, lunch.' })
     expect(start.days[2].description).toBe('Flight Cairo to Aswan.')
   })
+  it('carries the name typed on the plan, client or not, so the saved trip has it', () => {
+    const base = { id: 'p1', name: '', start_date: null, adults: 2, child_ages: [], days: trip }
+    expect(planQuoteStart({ ...base, client_id: null, client_name: '  Sara Ali ' })).toMatchObject({ clientId: null, clientName: 'Sara Ali' })
+    expect(planQuoteStart({ ...base, client_id: 'c1', client_name: 'Sara Ali' })).toMatchObject({ clientId: 'c1', clientName: 'Sara Ali' })
+    expect(planQuoteStart({ ...base, client_id: null, client_name: null }).clientName).toBeNull()
+    expect(planQuoteStart({ ...base, client_id: null }).clientName).toBeNull()
+  })
+  it('a plan saves a typed name with no client behind it', () => {
+    expect(readPatch({ client_id: null, client_name: ' Sara Ali ' }).patch).toEqual({ client_id: null, client_name: 'Sara Ali' })
+  })
 })
 
 describe('saved plans', () => {

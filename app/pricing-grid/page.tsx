@@ -459,6 +459,9 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         currency: prev.currency,
         exchangeRate: prev.exchangeRate,
         clientId: start.clientId,
+        // The plan's own name for the customer: all there is when the plan has
+        // no client behind it, and shown until the client's details arrive.
+        ...(start.clientName ? { clientName: start.clientName } : {}),
         ...(start.pax ? { pax: start.pax, childAges: start.childAges ?? [] } : {}),
         ...(start.startDate ? { startDate: start.startDate } : {}),
         // The plan's hotel level is the trip's tier; "No hotels" sells the tours only.

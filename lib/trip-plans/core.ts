@@ -284,7 +284,7 @@ export function planGridDays(days: PlanDay[]): QuoteStartDay[] {
  * "Quote this tour", so the grid builds and prices it the same way.
  */
 export function planQuoteStart(
-  p: Pick<PlanRow, 'id' | 'name' | 'client_id' | 'start_date' | 'adults' | 'child_ages' | 'days'> & Partial<Pick<PlanRow, 'option_label' | 'options'>>,
+  p: Pick<PlanRow, 'id' | 'name' | 'client_id' | 'start_date' | 'adults' | 'child_ages' | 'days'> & Partial<Pick<PlanRow, 'client_name' | 'option_label' | 'options'>>,
   option = 0,
 ): QuoteStart & { planId: string } {
   const all = planOptions(p)
@@ -296,6 +296,8 @@ export function planQuoteStart(
     planId: p.id,
     reference: null,
     clientId: p.client_id,
+    // A name typed on the plan, with or without a client behind it.
+    clientName: p.client_name?.trim() || null,
     startDate: p.start_date && ISO_DATE.test(p.start_date) ? p.start_date : null,
     pax,
     childAges: cleanChildAges((Array.isArray(p.child_ages) ? p.child_ages : []) as ChildAge[], pax ?? 0),

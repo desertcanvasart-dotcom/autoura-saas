@@ -92,6 +92,8 @@ export interface QuoteStart {
   enquiryId: string
   reference: string | null
   clientId: string | null
+  /** The customer's name as typed, when it is not (yet) one of the company's clients. */
+  clientName?: string | null
   /** YYYY-MM-DD, or null: a month or no date was given. */
   startDate: string | null
   /** Everyone, children included. */
