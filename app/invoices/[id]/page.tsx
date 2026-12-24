@@ -41,6 +41,7 @@ import { tripCostBreakdown } from '@/lib/invoices/trip-cost-breakdown'
 import { BackLink, TripBreadcrumb } from '@/components/nav/TripNav'
 import { useRole } from '@/hooks/useRole'
 import { canDiscount, previewDiscount, type DiscountUnit } from '@/lib/invoices/discount'
+import TripPriceNotice from '@/components/invoices/TripPriceNotice'
 
 interface Invoice {
   id: string
@@ -628,6 +629,13 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   return (
     <div className="p-6">
       <TripBreadcrumb itineraryId={invoice.itinerary_id} current={invoice.invoice_number} />
+      {/* The trip was re-priced after this invoice was raised. */}
+      {invoice.itinerary_id && invoice.status !== 'cancelled' && (
+        <div className="mb-4">
+          <TripPriceNotice itineraryId={invoice.itinerary_id} onlyInvoiceId={invoice.id} readOnly={isViewer}
+            refreshKey={`${invoice.total_amount}|${invoice.amount_paid}`} onUpdated={fetchInvoice} />
+        </div>
+      )}
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
