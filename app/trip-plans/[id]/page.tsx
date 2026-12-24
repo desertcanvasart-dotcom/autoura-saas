@@ -429,7 +429,7 @@ export default function TripPlanEditor() {
         <div className={`grid gap-3 ${saved ? 'sm:grid-cols-1 max-w-xs' : 'sm:grid-cols-2 lg:grid-cols-4'}`}>
           {!saved && (
             <>
-              <ClientField value={form.client_id ? { id: form.client_id, name: form.client_name } : null} disabled={readOnly}
+              <ClientField value={form.client_id || form.client_name ? { id: form.client_id, name: form.client_name } : null} disabled={readOnly}
                 onChange={c => change(f => ({ ...f, client_id: c?.id ?? null, client_name: c?.name ?? null }))} />
               <label>
                 <span className="block text-xs font-medium text-gray-600 mb-1">Arrival date</span>

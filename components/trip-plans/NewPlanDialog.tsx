@@ -10,7 +10,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileText, Loader2, Sparkles, Upload, X } from 'lucide-react'
-import ClientField from '@/components/trip-plans/ClientField'
+import ClientField, { type PlanClient } from '@/components/trip-plans/ClientField'
 import { stashConversation, toUrlBase64 } from '@/lib/grid-handoff'
 import { ACCEPTED_EXTENSIONS, fileProblem, fileToBase64, formatFileSize, readFileText } from '@/lib/ai/file-text'
 
@@ -19,14 +19,15 @@ const MIN_TEXT = 10
 
 export default function NewPlanDialog({ onClose, onEmpty, startingEmpty }: {
   onClose: () => void
-  onEmpty: () => void
+  /** The client chosen in the dialog goes with the empty plan too. */
+  onEmpty: (client: PlanClient | null) => void
   startingEmpty: boolean
 }) {
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
-  const [client, setClient] = useState<{ id: string; name: string | null } | null>(null)
+  const [client, setClient] = useState<PlanClient | null>(null)
   const [reading, setReading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const busy = reading || startingEmpty
@@ -46,10 +47,8 @@ export default function NewPlanDialog({ onClose, onEmpty, startingEmpty }: {
       const all = [text.trim(), fromFile.trim()].filter(Boolean).join('\n\n')
       const handoff = stashConversation(all)
       const params = new URLSearchParams(handoff ? { handoff, source: 'manual' } : { conversation: toUrlBase64(all), encoded: 'base64', source: 'manual' })
-      if (client) {
-        params.set('clientId', client.id)
-        if (client.name) params.set('clientName', client.name)
-      }
+      if (client?.id) params.set('clientId', client.id)
+      if (client?.name) params.set('clientName', client.name)
       router.push(`/trip-plans/new?${params.toString()}`)
     } catch (e) {
       setError((e as Error).message || 'The file could not be read. Please try again.')
@@ -96,7 +95,7 @@ export default function NewPlanDialog({ onClose, onEmpty, startingEmpty }: {
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-gray-200 bg-gray-50 rounded-b-xl">
-          <button onClick={onEmpty} disabled={busy} className="inline-flex items-center gap-1.5 px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50">
+          <button onClick={() => onEmpty(client)} disabled={busy} className="inline-flex items-center gap-1.5 px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50">
             {startingEmpty && <Loader2 className="w-4 h-4 animate-spin" />} Start an empty plan
           </button>
           <button onClick={write} disabled={busy || (!file && text.trim().length < MIN_TEXT)}
