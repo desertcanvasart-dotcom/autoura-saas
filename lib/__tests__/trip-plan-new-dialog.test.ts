@@ -12,11 +12,15 @@ afterEach(() => vi.unstubAllGlobals())
 describe('New plan asks how to start', () => {
   it('the button opens the choice instead of making an empty plan', () => {
     expect(list).toContain('onClick={() => setStarting(true)}')
-    expect(list).toContain("onEmpty={() => create({ source: 'manual' }, 'new')}")
+    // An empty plan takes the client or the typed name chosen in the dialog.
+    expect(list).toContain("onEmpty={c => create({ source: 'manual', ...(c?.id ? { client_id: c.id } : {}), ...(c?.name ? { client_name: c.name } : {}) }, 'new')}")
+    expect(dialog).toContain('onClick={() => onEmpty(client)}')
   })
   it('the conversation, with its client, goes to the AI reading', () => {
     expect(dialog).toContain('stashConversation(all)')
-    expect(dialog).toContain("params.set('clientId', client.id)")
+    expect(dialog).toContain("if (client?.id) params.set('clientId', client.id)")
+    // A name with no client behind it goes too.
+    expect(dialog).toContain("if (client?.name) params.set('clientName', client.name)")
     expect(dialog).toContain('router.push(`/trip-plans/new?${params.toString()}`)')
   })
 })
