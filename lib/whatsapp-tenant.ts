@@ -45,6 +45,18 @@ export function providerForNumber(number: unknown): 'twilio' | 'meta' {
   return e164 && metaWhatsAppNumbers().has(e164) ? 'meta' : 'twilio'
 }
 
+/**
+ * Whether an incoming message is taken from this connection. One number can be
+ * connected to both: apps subscribe to a whole WhatsApp account on Meta, so
+ * ours hears Travel2Egypt while Twilio still serves it, and Twilio goes on
+ * hearing a number that moved. The two copies carry different IDs, so nothing
+ * later would see they are one message: each number listens to the connection
+ * it sends through, and only that one.
+ */
+export function arrivesThrough(connection: 'twilio' | 'meta', toNumber: unknown): boolean {
+  return providerForNumber(toNumber) === connection
+}
+
 /** The platform's shared WhatsApp number, E.164, or null when none is set. */
 export function sharedWhatsAppNumber(): string | null {
   return toWhatsAppE164(process.env.TWILIO_WHATSAPP_FROM || process.env.TWILIO_WHATSAPP_NUMBER)
