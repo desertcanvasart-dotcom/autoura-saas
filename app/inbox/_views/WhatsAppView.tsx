@@ -12,7 +12,8 @@ import {
 } from 'lucide-react'
 import CopilotSuggestPanel from '@/components/CopilotSuggestPanel'
 import { showToast } from '@/app/contexts/ToastContext'
-import MessageMedia, { hasMedia, mediaLabel } from '@/components/whatsapp/MessageMedia'
+import MessageMedia, { hasMedia } from '@/components/whatsapp/MessageMedia'
+import { mediaLabel } from '@/lib/whatsapp/last-message'
 import { isPhotoMessage, photoLine, photoRead } from '@/lib/whatsapp/photo-text'
 import VoiceRecorder from '@/components/whatsapp/VoiceRecorder'
 import { SENDABLE_ACCEPT, checkSendable } from '@/lib/whatsapp/attachments'
@@ -777,7 +778,7 @@ export default function WhatsAppInboxPage() {
       if (res.ok) {
         const data = await res.json()
         setSelectedConversation(data.conversation)
-        setConversations(prev => prev.map(c => c.id === data.conversation.id ? data.conversation : c))
+        setConversations(prev => prev.map(c => c.id === data.conversation.id ? { ...c, ...data.conversation } : c))
         fetchActivity(selectedConversation.id)
       }
     } catch (error) {

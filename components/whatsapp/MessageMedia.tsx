@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Download, FileText, Mic, Loader2, RotateCcw } from 'lucide-react'
-import { labelFor } from '@/lib/whatsapp/attachments'
+import { mediaLabel } from '@/lib/whatsapp/last-message'
 import { transcriptOf, type Transcript } from '@/lib/whatsapp/transcript'
 
 export interface MediaMessage {
@@ -28,16 +28,6 @@ function viaMediaRoute(m: MediaMessage): boolean {
 
 export function hasMedia(m: MediaMessage): boolean {
   return Boolean(m.media_storage_path || m.media_url)
-}
-
-/** A short label for lists and previews: "Voice message", "Photo", … */
-export function mediaLabel(mediaType: string | null | undefined): string {
-  const t = mediaType || ''
-  if (t.startsWith('audio/ogg')) return 'Voice message'
-  if (t.startsWith('image/')) return 'Photo'
-  if (t.startsWith('video/')) return 'Video'
-  // Word, Excel, CSV… by name (lib/whatsapp/attachments).
-  return labelFor(t)
 }
 
 /** "Download", saving the file under its own name (the media route's ?download=1). */
