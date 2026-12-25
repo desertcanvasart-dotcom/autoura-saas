@@ -31,6 +31,13 @@ const EXEMPT: Array<{ file: string; table: string; column: string; reason: strin
     reason:
       "the .order belongs to the `query` variable built from unified_conversations (which HAS last_message_at, mig 125); an intervening .from('trip_messages') id-lookup steals the window",
   },
+  {
+    file: 'lib/whatsapp/last-message.ts',
+    table: 'whatsapp_conversations',
+    column: 'sent_at',
+    reason:
+      "referencedTable: 'whatsapp_messages' — it sorts the embedded messages, which HAVE sent_at; the query was run against the live schema",
+  },
 ]
 
 function rowColumns(table: string): Set<string> | null {
