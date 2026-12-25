@@ -11,7 +11,8 @@ import { maskPhone } from '@/lib/log-mask'
 //   - Twilio (form-encoded, X-Twilio-Signature)            — legacy/default
 //   - Meta Cloud API (JSON, X-Hub-Signature-256)           — direct
 // The two are distinguished per-request by headers/content-type, so both
-// can be live at once during the migration window.
+// can be live at once during the migration window. Each NUMBER listens to one
+// of them (lib/whatsapp-tenant arrivesThrough): the other's copy is ignored.
 // Meta also delivers delivery-status updates on this same URL (Twilio uses
 // the separate /api/whatsapp/status-callback route).
 // SECURITY: validates the provider signature before processing.
@@ -39,7 +40,7 @@ import { whatsappModel } from '@/lib/ai/models'
 import { notifyTeam, bellSnippet } from '@/lib/notifications'
 import { pickInboundClient, type InboundClientMatch } from '@/lib/whatsapp-inbound-client'
 import { toConversationPhone, conversationPhoneKeys } from '@/lib/whatsapp-phone'
-import { tenantForWhatsAppNumber } from '@/lib/whatsapp-tenant'
+import { arrivesThrough, tenantForWhatsAppNumber } from '@/lib/whatsapp-tenant'
 import { inboundIsBlocked } from '@/lib/whatsapp-blocked'
 import { matchWaRef } from '@/lib/publish/enquiries'
 import { previousStatusesFor, type WhatsAppMessageStatus } from '@/lib/whatsapp-status'
@@ -124,6 +125,12 @@ async function handleTwilioWebhook(request: NextRequest, rawBody: string) {
     const from = params['From'] // e.g., "whatsapp:+201234567890"
     const to = params['To'] // Your WhatsApp number
 
+    // Moved to Meta: Meta delivers this message too. 200, so it is not re-sent.
+    if (!arrivesThrough('twilio', to)) {
+      console.log('↩️ WhatsApp copy from Twilio ignored: this number is on Meta')
+      return twimlResponse(200)
+    }
+
     await processInboundWhatsAppMessage({
       phoneNumber: from.replace('whatsapp:', ''),
       toNumber: to.replace('whatsapp:', ''),
@@ -199,6 +206,14 @@ async function handleMetaWebhook(request: NextRequest, rawBody: string) {
     }
 
     for (const msg of messages) {
+      // Our Meta app hears every number in the WhatsApp account, also those
+      // still on Twilio, which delivers the message itself. Before the media:
+      // nothing is downloaded for a copy.
+      if (!arrivesThrough('meta', msg.to)) {
+        console.log('↩️ WhatsApp copy from Meta ignored: this number is on Twilio')
+        continue
+      }
+
       // Media arrives as an ID whose download URL expires in ~5 minutes —
       // persist the bytes to our own storage before processing.
       let mediaStoragePath: string | null = null
