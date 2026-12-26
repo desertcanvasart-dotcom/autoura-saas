@@ -26,7 +26,7 @@
 // a website only swaps the secret it signs with.
 // ============================================
 
-import { randomBytes } from 'crypto'
+import { randomBytes, timingSafeEqual } from 'crypto'
 import {
   verifyConciergeSignature, getConfiguredSecrets,
   type VerifyFailureCode,
@@ -87,12 +87,19 @@ export async function verifyWebsiteWebhook(db: Db, params: {
   timestampHeader?: string | null | undefined
   nowSeconds?: number
   now?: Date
+  /**
+   * The old secrets still accepted during a changeover, when no brand's own
+   * secret matches. Defaults to the website webhooks' shared pair
+   * (CONCIERGE_WEBHOOK_SECRET); the Sawa sync passes its own old pair
+   * (lib/sawa-sync-auth.ts).
+   */
+  sharedSecrets?: Array<{ label: 'current' | 'previous'; secret: string }>
 }): Promise<WebsiteVerifyResult> {
   const { rawBody, signatureHeader, timestampHeader, nowSeconds } = params
   const now = params.now ?? new Date()
 
   const rows = await readSecretRows(db)
-  const shared = getConfiguredSecrets()
+  const shared = params.sharedSecrets ?? getConfiguredSecrets()
   if (rows.length === 0 && shared.length === 0) {
     return { ok: false, code: 'no_secret_configured', message: 'No website webhook secret is configured on the server.' }
   }
@@ -128,6 +135,41 @@ export async function verifyWebsiteWebhook(db: Db, params: {
   const result = verifyConciergeSignature({ rawBody, signatureHeader, timestampHeader, secrets: shared, nowSeconds })
   if (!result.ok) return result
   return { ok: true, via: 'shared', brandKey: null, secretUsed: `shared:${result.secretUsed}`, timestamp: result.timestamp }
+}
+
+/**
+ * Whose secret is this, exactly? For the one feed that presents its secret in
+ * a header instead of signing with it (GET /api/integrations/capacity).
+ * Compared in constant time against every brand's current secret and, inside
+ * the rotation overlap, the one before it. Null when it is nobody's.
+ */
+export async function matchBrandSecret(db: Db, provided: string | null | undefined, now: Date = new Date()):
+  Promise<{ brandKey: string; secretUsed: 'brand:current' | 'brand:previous' } | null> {
+  if (!provided) return null
+  const rows = await readSecretRows(db)
+  if (rows.length === 0) return null
+  if (!eventsKeyConfigured()) {
+    console.error('[website webhook] EVENTS_SECRET_KEY is not set, so brand secrets cannot be opened')
+    return null
+  }
+  const given = Buffer.from(provided)
+  const same = (secret: string) => {
+    const want = Buffer.from(secret)
+    return given.length === want.length && timingSafeEqual(given, want)
+  }
+  let found: { brandKey: string; secretUsed: 'brand:current' | 'brand:previous' } | null = null
+  for (const row of rows) {
+    try {
+      if (same(openSecret(row.secret_ciphertext))) found ??= { brandKey: row.brand_key, secretUsed: 'brand:current' }
+      if (row.previous_secret_ciphertext && row.previous_secret_expires_at && new Date(row.previous_secret_expires_at) > now
+        && same(openSecret(row.previous_secret_ciphertext))) {
+        found ??= { brandKey: row.brand_key, secretUsed: 'brand:previous' }
+      }
+    } catch {
+      console.error('[website webhook] a brand secret could not be opened', { brand: row.brand_key })
+    }
+  }
+  return found
 }
 
 export type BrandDecision =

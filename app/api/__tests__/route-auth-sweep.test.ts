@@ -48,8 +48,8 @@ const API_DIR = path.join(ROOT, 'app/api')
 const SELF_AUTH_PROOF: Record<string, string[] | null> = {
   // Concierge/departure feeds sign with the shared HMAC; Resend (bounces)
   // signs with Svix.
-  '/api/webhooks/': ['verifyConciergeSignature', 'verifyWebsiteWebhook(', 'verifySvix('],
-  '/api/integrations/': ['SAWA_SYNC_SECRET'],
+  '/api/webhooks/': ['verifyConciergeSignature', 'verifyWebsiteWebhook(', 'verifySawaSyncSignature(', 'verifySvix('],
+  '/api/integrations/': ['verifySawaSyncHeader('],
   // The Publish site renderer (sites/) → internal page data; bearer secret.
   // Checked by publishInternalDenied (lib/publish/internal-route.ts).
   '/api/publish/internal/': ['PUBLISH_INTERNAL_SECRET', 'publishInternalDenied('],
