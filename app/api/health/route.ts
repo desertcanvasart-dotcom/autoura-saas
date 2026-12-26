@@ -12,6 +12,7 @@
 
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { tokenKeyConfigured, tokenKeyRequired } from '@/lib/token-crypto'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,14 +62,25 @@ async function checkDatabase(): Promise<Check> {
   }
 }
 
+// Google tokens are stored encrypted, and in production never otherwise
+// (lib/token-crypto). Railway only gives a new deployment traffic once this
+// route answers 200, so a deployment missing the key never replaces the
+// running one — instead of going live and failing every mailbox.
+// Says only set / not set; outside production the key is optional.
+function checkTokenKey(): Check {
+  if (tokenKeyConfigured() || !tokenKeyRequired()) return { ok: true }
+  return { ok: false, error: 'unconfigured' }
+}
+
 export async function GET() {
   const db = await checkDatabase()
-  const ok = db.ok
+  const tokenKey = checkTokenKey()
+  const ok = db.ok && tokenKey.ok
 
   return NextResponse.json(
     {
       ok,
-      checks: { db },
+      checks: { db, tokenKey },
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     },
