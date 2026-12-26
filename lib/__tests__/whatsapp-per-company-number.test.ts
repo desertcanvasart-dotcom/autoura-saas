@@ -16,7 +16,7 @@ import { twilioSignatureUrls } from '@/lib/twilio-signature'
 const src = (f: string) => readFileSync(path.join(process.cwd(), f), 'utf8')
 
 // tenants as the lookups read it: by whatsapp_number or by id.
-const tenantsDb = (rows: Array<{ id: string; whatsapp_number: string | null }>, error: { message: string } | null = null) => ({
+const tenantsDb = (rows: Array<{ id: string; whatsapp_number: string | null; whatsapp_shared_number?: boolean }>, error: { message: string } | null = null) => ({
   from: () => ({
     select: () => ({
       eq: (col: string, value: string) => ({
@@ -46,15 +46,22 @@ describe('the numbers', () => {
     await expect(tenantForWhatsAppNumber(tenantsDb([], { message: 'down' }), '+81312345678')).rejects.toThrow('down')
   })
 
-  it('a company sends from its own number, else the shared one — nobody is cut off', async () => {
-    const db = tenantsDb([{ id: 'ats', whatsapp_number: '+81312345678' }, { id: 't2e', whatsapp_number: null }])
+  it('a company sends from its own number; the shared one only when it is already on it (migration 549)', async () => {
+    const db = tenantsDb([
+      { id: 'ats', whatsapp_number: '+81312345678' },
+      { id: 't2e', whatsapp_number: null, whatsapp_shared_number: true },
+      { id: 'new', whatsapp_number: null, whatsapp_shared_number: false },
+    ])
     expect(await whatsAppSenderFor(db, 'ats')).toBe('whatsapp:+81312345678')
     expect(await whatsAppSenderFor(db, 't2e')).toBe('whatsapp:+14155238886')
+    // No new company is switched on for the shared number.
+    expect(await whatsAppSenderFor(db, 'new')).toBeNull()
     expect(await whatsAppSenderFor(db, null)).toBe('whatsapp:+14155238886')
-    // A failed lookup still sends, from the shared number.
+    // A failed lookup sends nothing: from the shared number, a company with
+    // its own number would reach its customers from someone else's.
     const broken = { from: () => { throw new Error('down') } } as never
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect(await whatsAppSenderFor(broken, 'ats')).toBe('whatsapp:+14155238886')
+    expect(await whatsAppSenderFor(broken, 'ats')).toBeNull()
   })
 
   it('the Autoura team gives a real number, never the shared one; blank goes back to it', () => {
@@ -94,7 +101,8 @@ describe('every send says whose it is', () => {
   it('the sender requires the tenant and sends from the company’s number', () => {
     const twilio = src('lib/twilio-whatsapp.ts')
     expect(twilio).toContain('  tenantId: string | null\n')
-    expect(twilio).toContain('const from = await whatsAppSenderFor(await adminForSender(), tenantId)')
+    expect(twilio).toContain('const sender = await whatsAppSenderDecision(await adminForSender(), tenantId)')
+    expect(twilio).toContain('if (sender.from === null) throw new Error(noSenderMessage(sender.reason))')
     expect(twilio).not.toContain('const from = process.env.TWILIO_WHATSAPP_FROM')
   })
   it('the inbox, Copilot, the AI agent and the auto-reply pass it', () => {
@@ -198,10 +206,12 @@ describe('a first message to a company’s own number', () => {
     ])
   })
 
-  it('to the shared number from a stranger is still nobody’s (as before)', async () => {
+  it('to the shared number from a stranger is nobody’s yet: held for a super admin, not dropped (migration 549)', async () => {
     owner = null
     const { POST } = await import('@/app/api/whatsapp/webhook/route')
     expect((await POST(inbound('+14155238886'))).status).toBe(200)
-    expect(inserts).toEqual([])
+    expect(inserts.map(i => i.table)).toEqual(['whatsapp_held_messages'])
+    expect(inserts[0].row).toMatchObject({ message_sid: 'SM9', reason: 'no_company', candidate_tenant_ids: [] })
+    expect(inserts[0].row.tenant_id).toBeUndefined()
   })
 })

@@ -11,7 +11,7 @@
 // ============================================
 
 import twilio from 'twilio'
-import { whatsAppSenderFor } from './whatsapp-tenant'
+import { whatsAppSenderFor, whatsAppSenderDecision, noSenderMessage } from './whatsapp-tenant'
 
 // Types
 export interface WhatsAppMessage {
@@ -151,11 +151,10 @@ export async function sendWhatsAppMessage({
   try {
     const client = getTwilioClient()
     // The company's own number, else the shared one (lib/whatsapp-tenant).
-    const from = await whatsAppSenderFor(await adminForSender(), tenantId)
-
-    if (!from) {
-      throw new Error('TWILIO_WHATSAPP_FROM not configured')
-    }
+    // The company's own number, else the shared one when it is on it.
+    const sender = await whatsAppSenderDecision(await adminForSender(), tenantId)
+    if (sender.from === null) throw new Error(noSenderMessage(sender.reason))
+    const from = sender.from
 
     const formattedTo = formatWhatsAppNumber(to)
 
@@ -225,8 +224,9 @@ export async function sendWhatsAppTemplate({
 }): Promise<{ success: boolean; messageId?: string; error?: string }> {
   try {
     const client = getTwilioClient()
-    const from = await whatsAppSenderFor(await adminForSender(), tenantId)
-    if (!from) throw new Error('TWILIO_WHATSAPP_FROM not configured')
+    const sender = await whatsAppSenderDecision(await adminForSender(), tenantId)
+    if (sender.from === null) throw new Error(noSenderMessage(sender.reason))
+    const from = sender.from
     const callbackUrl =
       statusCallback ??
       (process.env.NEXT_PUBLIC_APP_URL ? `${process.env.NEXT_PUBLIC_APP_URL}/api/whatsapp/status-callback` : undefined)
