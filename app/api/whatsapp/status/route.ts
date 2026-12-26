@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { whatsAppProviderStatus } from '@/lib/whatsapp'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
+import { connectionForTenant, connectionToken } from '@/lib/whatsapp-connection'
 import { providerForNumber, sharedWhatsAppNumber, toWhatsAppE164 } from '@/lib/whatsapp-tenant'
 
 export async function GET() {
@@ -17,6 +18,28 @@ export async function GET() {
       const { data } = await createAdminClient()
         .from('tenants').select('whatsapp_number').eq('id', auth.tenant_id).maybeSingle()
       ownNumber = toWhatsAppE164((data as { whatsapp_number?: string | null } | null)?.whatsapp_number)
+    }
+    // Its own WhatsApp account (migration 552): the platform's settings say
+    // nothing about it.
+    const connection = await connectionForTenant(auth.tenant_id)
+    if (connection) {
+      let working = true
+      try { connectionToken(connection) } catch { working = false }
+      return NextResponse.json({
+        configured: working,
+        provider: 'meta',
+        has_credentials: working,
+        has_number: true,
+        whatsapp_number: connection.number,
+        own_number: true,
+        own_account: true,
+        business_name: process.env.BUSINESS_NAME || '',
+        business_whatsapp: process.env.BUSINESS_WHATSAPP || '',
+        features: {
+          auto_send: process.env.ENABLE_WHATSAPP_AUTO_SEND === 'true',
+          status_updates: process.env.ENABLE_WHATSAPP_STATUS_UPDATES === 'true',
+        },
+      })
     }
     const { provider, configured } = whatsAppProviderStatus(providerForNumber(ownNumber ?? sharedWhatsAppNumber()))
 

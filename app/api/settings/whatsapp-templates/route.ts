@@ -11,9 +11,9 @@ import {
   type FollowUpTemplate,
 } from '@/lib/whatsapp-templates'
 import { fetchTwilioTemplate } from '@/lib/whatsapp-templates-twilio'
-import { fetchMetaTemplate } from '@/lib/whatsapp-templates-meta'
-import { sendingNumberFor } from '@/lib/whatsapp'
-import { providerForNumber } from '@/lib/whatsapp-tenant'
+import { fetchMetaTemplate, type OwnMetaAccount } from '@/lib/whatsapp-templates-meta'
+import { providerForTenant } from '@/lib/whatsapp'
+import { connectionForTenant, connectionToken } from '@/lib/whatsapp-connection'
 
 // ============================================
 // The company's WhatsApp follow-up templates (lib/whatsapp-templates.ts)
@@ -27,14 +27,23 @@ import { providerForNumber } from '@/lib/whatsapp-tenant'
 //       other connection's id is kept. "" removes that id; a language with
 //       neither left is removed.
 
+/** The company's own WhatsApp account, or null to look in the platform's. Throws when it cannot be used. */
+async function ownAccount(tenantId: string): Promise<OwnMetaAccount | null> {
+  const connection = await connectionForTenant(tenantId)
+  return connection && { wabaId: connection.wabaId, token: connectionToken(connection) }
+}
+
 export async function GET() {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { supabase, tenant_id } = auth
   if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
-  const [{ data }, number] = await Promise.all([
+  // An own account that cannot be read shows its templates as "unknown", never the platform's.
+  const own = ownAccount(tenant_id)
+  own.catch(() => {})
+  const [{ data }, provider] = await Promise.all([
     supabase.from('tenants').select('settings').eq('id', tenant_id).maybeSingle(),
-    sendingNumberFor(tenant_id),
+    providerForTenant(tenant_id).catch(() => null),
   ])
   const saved = readFollowUpTemplates(data?.settings)
   const templates = await Promise.all(
@@ -43,7 +52,7 @@ export async function GET() {
       if (!t) return { language, contentSid: null, approval: null, metaName: null, metaApproval: null, body: null }
       const [twilio, meta] = await Promise.all([
         t.contentSid ? fetchTwilioTemplate(t.contentSid).catch(() => null) : null,
-        t.meta ? fetchMetaTemplate(t.meta.name, t.meta.language).catch(() => null) : null,
+        t.meta ? own.then(account => fetchMetaTemplate(t.meta!.name, t.meta!.language, undefined, account)).catch(() => null) : null,
       ])
       return {
         language, body: t.body,
@@ -52,7 +61,7 @@ export async function GET() {
       }
     })
   )
-  return NextResponse.json({ success: true, data: { templates, provider: providerForNumber(number) } })
+  return NextResponse.json({ success: true, data: { templates, provider } })
 }
 
 export async function PUT(request: NextRequest) {
@@ -84,7 +93,7 @@ export async function PUT(request: NextRequest) {
     if (!isMetaTemplateName(raw)) return fail('A Meta template name has lower-case letters, digits and underscores only, as in WhatsApp Manager.')
     let info
     try {
-      info = await fetchMetaTemplate(raw, lang)
+      info = await fetchMetaTemplate(raw, lang, undefined, await ownAccount(tenant_id))
     } catch (e) {
       return fail((e as Error).message)
     }

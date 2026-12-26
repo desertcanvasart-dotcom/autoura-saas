@@ -16013,6 +16013,65 @@ export interface Database {
           },
         ]
       }
+      whatsapp_connections: {
+        Row: {
+          tenant_id: string
+          state: string
+          waba_id: string | null
+          phone_number_id: string | null
+          number: string | null
+          meta_business_id: string | null
+          access_token_sealed: string | null
+          token_expires_at: string | null
+          pin_sealed: string | null
+          problem: string | null
+          connected_by: string | null
+          connected_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          tenant_id: string
+          state?: string
+          waba_id?: string | null
+          phone_number_id?: string | null
+          number?: string | null
+          meta_business_id?: string | null
+          access_token_sealed?: string | null
+          token_expires_at?: string | null
+          pin_sealed?: string | null
+          problem?: string | null
+          connected_by?: string | null
+          connected_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          tenant_id?: string
+          state?: string
+          waba_id?: string | null
+          phone_number_id?: string | null
+          number?: string | null
+          meta_business_id?: string | null
+          access_token_sealed?: string | null
+          token_expires_at?: string | null
+          pin_sealed?: string | null
+          problem?: string | null
+          connected_by?: string | null
+          connected_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_connections_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_conversations: {
         Row: {
           id: string
