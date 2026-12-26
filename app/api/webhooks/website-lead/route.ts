@@ -9,7 +9,7 @@
 //
 // Auth:    HMAC (X-Autoura-Signature: t=<unix>,v1=<hex>,
 //          lib/concierge-webhook-auth.ts), with the brand's OWN secret
-//          (lib/website-webhook-auth.ts, migration 549). The old shared
+//          (lib/website-webhook-auth.ts, migration 551). The old shared
 //          secret still verifies during the changeover, until it is retired
 //          for the brand.
 // Routing: the brand of the secret that verified the request →

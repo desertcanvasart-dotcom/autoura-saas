@@ -1,5 +1,5 @@
 -- ============================================================================
--- 549 — Website webhooks: one secret per brand
+-- 551 — Website webhooks: one secret per brand
 -- ============================================================================
 -- Conversational CRM, phase 0 (docs/audits/conversational-crm-audit.md, X3).
 --
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS public.website_webhook_secrets (
 );
 
 COMMENT ON TABLE public.website_webhook_secrets IS
-  'Each brand''s own signing secret for the website webhooks (549), sealed at rest. '
+  'Each brand''s own signing secret for the website webhooks (551), sealed at rest. '
   'Service role only; managed by super admins.';
 COMMENT ON COLUMN public.website_webhook_secrets.shared_secret_allowed IS
   'While true the old shared secret (CONCIERGE_WEBHOOK_SECRET) still works for this brand. '

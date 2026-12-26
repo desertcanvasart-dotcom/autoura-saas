@@ -382,7 +382,7 @@ secret.
 
 The websites send concierge briefs (`/api/webhooks/concierge`) and enquiry forms (`/api/webhooks/website-lead`) to the app, signed. Each brand signs with **its own secret**, and the app files the request for the brand whose secret verified it. A request that names another brand is refused (`403 brand_mismatch`).
 
-- **Where they live.** Table `website_webhook_secrets` (migration 549), one row per brand, sealed with AES-256-GCM under `EVENTS_SECRET_KEY`. Service role only. Managed in **Super admin → Concierge brand routing** (the key button).
+- **Where they live.** Table `website_webhook_secrets` (migration 551), one row per brand, sealed with AES-256-GCM under `EVENTS_SECRET_KEY`. Service role only. Managed in **Super admin → Concierge brand routing** (the key button).
 - **`EVENTS_SECRET_KEY` must be set** on the web service. Without it no brand secret can be created (the screen says so) and existing ones cannot be opened.
 - **Shown once.** A secret is displayed when created and never again. Lost it: press the key button again to replace it.
 - **The old shared secret** (`CONCIERGE_WEBHOOK_SECRET`) still works for a brand until you press **Stop accepting** for that brand. After that a request for that brand signed with it is refused (`401 shared_secret_retired`).

@@ -1,4 +1,4 @@
-// Website webhooks: one secret per brand (migration 549, audit finding X3).
+// Website webhooks: one secret per brand (migration 551, audit finding X3).
 //
 // Before: one secret signed the website webhooks for every brand and the
 // company came from the body's `brand`. A site holding the secret could file
@@ -215,7 +215,7 @@ describe('the changeover: old and new secrets', () => {
     expect(JSON.stringify(db.tables.website_webhook_secrets)).not.toContain(aSecret)
   })
 
-  it('before migration 549 is applied, the shared secret works exactly as before', async () => {
+  it('before migration 551 is applied, the shared secret works exactly as before', async () => {
     const db = fakeDb({ mappings: [{ brand_key: 'alpha', tenant_id: TENANT_A }], noSecretsTable: true })
     const raw = bodyFor('alpha')
     const v = await auth.verifyWebsiteWebhook(db, { rawBody: raw, signatureHeader: sign(SHARED, raw), nowSeconds: NOW })
@@ -338,7 +338,7 @@ describe('the concierge webhook and the admin route', () => {
   })
 })
 
-describe('migration 549', () => {
+describe('migration 551', () => {
   it('creates a table nobody but the service role can reach, twice over', async () => {
     const db = new PGlite()
     await db.exec(`
@@ -346,7 +346,7 @@ describe('migration 549', () => {
       CREATE TABLE concierge_brand_mappings (brand_key TEXT UNIQUE NOT NULL, tenant_id UUID NOT NULL);
       INSERT INTO concierge_brand_mappings VALUES ('alpha', '${TENANT_A}');
     `)
-    const sql = read('supabase/migrations/549_website_webhook_secrets.sql')
+    const sql = read('supabase/migrations/551_website_webhook_secrets.sql')
     await db.exec(sql)
     await db.exec(sql)
     const rls = await db.query<{ relrowsecurity: boolean }>(`SELECT relrowsecurity FROM pg_class WHERE relname = 'website_webhook_secrets'`)

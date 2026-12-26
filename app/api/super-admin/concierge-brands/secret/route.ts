@@ -1,5 +1,5 @@
 // ============================================
-// API: SUPER ADMIN — A BRAND'S WEBSITE WEBHOOK SECRET (migration 549)
+// API: SUPER ADMIN — A BRAND'S WEBSITE WEBHOOK SECRET (migration 551)
 // ============================================
 // Each brand signs the website webhooks with its own secret
 // (lib/website-webhook-auth.ts). The Autoura team only.
@@ -32,7 +32,7 @@ export async function GET() {
     const { data, error } = await (auth.adminClient! as any).from(SECRETS_TABLE).select(STATUS_COLUMNS)
     if (error) {
       if (error.code === '42P01' || error.code === 'PGRST205') {
-        return NextResponse.json({ success: false, error: 'Run migration 549 (website webhook secrets) first.' }, { status: 503 })
+        return NextResponse.json({ success: false, error: 'Run migration 551 (website webhook secrets) first.' }, { status: 503 })
       }
       throw error
     }

@@ -19,7 +19,7 @@ interface Mapping {
   tenants: { company_name: string | null } | null
 }
 
-// A brand's own website-webhook secret (migration 549): status only — the
+// A brand's own website-webhook secret (migration 551): status only — the
 // secret itself is shown once, when it is created.
 interface SecretStatus {
   brand_key: string

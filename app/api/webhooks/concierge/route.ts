@@ -6,7 +6,7 @@
 //
 // Auth:        HMAC-SHA256, X-Autoura-Signature: t=<unix>,v1=<hex>  (see lib/concierge-webhook-auth.ts)
 //              signed with the brand's OWN secret (lib/website-webhook-auth.ts,
-//              migration 549). The brand is the one whose secret verified the
+//              migration 551). The brand is the one whose secret verified the
 //              request; a body naming another brand is refused. The old shared
 //              secret still verifies during the changeover, until retired.
 // Idempotency: UNIQUE(conversation_id, brief_revision)             (see lib/concierge-brief-intake.ts)
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
   }
 
   // 4b. Whose request this is: the brand of the secret that verified it,
-  //     never the body's word alone (migration 549).
+  //     never the body's word alone (migration 551).
   const decided = await brandForRequest(getSupabase(), verify, validation.payload.brand)
   if (!decided.ok) {
     console.warn('[concierge] brand rejected', { requestId, code: decided.code, secret_used: verify.secretUsed })

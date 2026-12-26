@@ -1,5 +1,5 @@
 // ============================================
-// WEBSITE WEBHOOKS — one signing secret per brand (migration 549)
+// WEBSITE WEBHOOKS — one signing secret per brand (migration 551)
 // ============================================
 // /api/webhooks/concierge and /api/webhooks/website-lead were signed with one
 // secret for every brand, and took the company from the `brand` field of the
@@ -63,7 +63,7 @@ export function newBrandSecret(): string {
   return 'whsec_' + randomBytes(32).toString('base64url')
 }
 
-/** Every brand's sealed secrets. An absent table (migration 549 not applied yet) is "none". */
+/** Every brand's sealed secrets. An absent table (migration 551 not applied yet) is "none". */
 async function readSecretRows(db: Db): Promise<SecretRow[]> {
   const { data, error } = await db.from(SECRETS_TABLE).select(COLUMNS)
   if (error) {
