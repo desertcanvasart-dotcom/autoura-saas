@@ -3,16 +3,16 @@ import fs from 'fs'
 import path from 'path'
 import { PGlite } from '@electric-sql/pglite'
 
-// Migration 549 on a real Postgres (conversational CRM audit, X2).
+// Migration 550 on a real Postgres (conversational CRM audit, X2).
 //
 // Five Copilot tables let a person who belongs to two companies see both
 // companies' rows at once, and let a deactivated member keep reading. The
 // tables are built here with the policies exactly as migrations 203, 205 and
-// 023 wrote them; the leak is shown first, then 549 is applied and the same
+// 023 wrote them; the leak is shown first, then 550 is applied and the same
 // people are asked again.
 
 const read = (f: string) => fs.readFileSync(path.join(process.cwd(), 'supabase/migrations', f), 'utf8')
-const mig = read('549_copilot_tables_active_company.sql')
+const mig = read('550_copilot_tables_active_company.sql')
 
 const TABLES = ['communication_threads', 'communication_inbox', 'communication_drafts', 'copilot_knowledge', 'scheduled_sends'] as const
 
@@ -102,7 +102,7 @@ beforeAll(async () => {
   for (const sql of policies) await db.exec(sql)
 }, 60_000)
 
-describe('before 549: the leak', () => {
+describe('before 550: the leak', () => {
   it('a person in two companies sees both companies’ rows in every one of the five tables', async () => {
     await workIn(BOTH, A)
     for (const t of TABLES) expect(await sees(BOTH, t), t).toEqual([A, B])
@@ -113,7 +113,7 @@ describe('before 549: the leak', () => {
   })
 })
 
-describe('549_copilot_tables_active_company', () => {
+describe('550_copilot_tables_active_company', () => {
   it('applies, and applies again', async () => {
     await db.exec(mig)
     await db.exec(mig)

@@ -1,5 +1,5 @@
 -- ============================================================================
--- 549 — Copilot tables: the company you are working in, and only that one
+-- 550 — Copilot tables: the company you are working in, and only that one
 -- ============================================================================
 -- Conversational CRM, phase 0 (docs/audits/conversational-crm-audit.md, X2).
 --
@@ -55,7 +55,7 @@ BEGIN
     'copilot_knowledge', 'scheduled_sends'
   ] LOOP
     IF to_regclass('public.' || t) IS NULL THEN
-      RAISE NOTICE '549: table % does not exist here, skipped', t;
+      RAISE NOTICE '550: table % does not exist here, skipped', t;
       CONTINUE;
     END IF;
 

@@ -92,7 +92,7 @@ export async function GET() {
       supabase
         .from('communication_inbox')
         .select('id, thread_id, sender_name, message_snippet, channel, received_at', { count: 'exact' })
-        // Named here as well as in the row policy (migration 549).
+        // Named here as well as in the row policy (migration 550).
         .eq('tenant_id', auth.tenant_id)
         .eq('status', 'new')
         .order('received_at', { ascending: false })

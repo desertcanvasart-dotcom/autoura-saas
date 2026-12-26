@@ -9,7 +9,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   try {
     const { id } = await params
     // The company the person is working in, named on every query below as
-    // well as in the row policies (migration 549).
+    // well as in the row policies (migration 550).
     const auth = await requireAuth()
     if (auth.error || !auth.supabase || !auth.tenant_id) {
       return NextResponse.json({ success: false, error: auth.error || 'Not authenticated' }, { status: auth.status || 401 })

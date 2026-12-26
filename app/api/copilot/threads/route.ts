@@ -2,7 +2,7 @@
 // pending draft or an inbound awaiting review.
 //
 // Only the company the person is working in: every query names it, and the
-// row policies say the same (migration 549). Until 549 the queries named no
+// row policies say the same (migration 550). Until 550 the queries named no
 // company and the policy allowed every company the person belonged to, so
 // someone in two companies got both queues at once.
 import { NextResponse } from 'next/server'
