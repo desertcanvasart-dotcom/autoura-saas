@@ -13380,6 +13380,7 @@ export interface Database {
           operating_country: string | null
           contract_governing_law: string | null
           whatsapp_number: string | null
+          whatsapp_shared_number: boolean
           default_max_groups_per_day: number | null
           supplier_sourcing: string
           default_cost_mode: string
@@ -13443,6 +13444,7 @@ export interface Database {
           operating_country?: string | null
           contract_governing_law?: string | null
           whatsapp_number?: string | null
+          whatsapp_shared_number?: boolean
           default_max_groups_per_day?: number | null
           supplier_sourcing?: string
           default_cost_mode?: string
@@ -13506,6 +13508,7 @@ export interface Database {
           operating_country?: string | null
           contract_governing_law?: string | null
           whatsapp_number?: string | null
+          whatsapp_shared_number?: boolean
           default_max_groups_per_day?: number | null
           supplier_sourcing?: string
           default_cost_mode?: string
@@ -16032,6 +16035,84 @@ export interface Database {
             columns: ["assigned_team_member_id"]
             isOneToOne: false
             referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_held_messages: {
+        Row: {
+          id: string
+          message_sid: string
+          from_number: string
+          to_number: string | null
+          sender_name: string | null
+          message_body: string | null
+          media_url: string | null
+          media_storage_path: string | null
+          media_type: string | null
+          media_filename: string | null
+          reason: string
+          candidate_tenant_ids: string[]
+          received_at: string
+          assigned_tenant_id: string | null
+          assigned_by: string | null
+          assigned_by_email: string | null
+          assigned_at: string | null
+          assigned_conversation_id: string | null
+        }
+        Insert: {
+          id?: string
+          message_sid: string
+          from_number: string
+          to_number?: string | null
+          sender_name?: string | null
+          message_body?: string | null
+          media_url?: string | null
+          media_storage_path?: string | null
+          media_type?: string | null
+          media_filename?: string | null
+          reason: string
+          candidate_tenant_ids?: string[]
+          received_at?: string
+          assigned_tenant_id?: string | null
+          assigned_by?: string | null
+          assigned_by_email?: string | null
+          assigned_at?: string | null
+          assigned_conversation_id?: string | null
+        }
+        Update: {
+          id?: string
+          message_sid?: string
+          from_number?: string
+          to_number?: string | null
+          sender_name?: string | null
+          message_body?: string | null
+          media_url?: string | null
+          media_storage_path?: string | null
+          media_type?: string | null
+          media_filename?: string | null
+          reason?: string
+          candidate_tenant_ids?: string[]
+          received_at?: string
+          assigned_tenant_id?: string | null
+          assigned_by?: string | null
+          assigned_by_email?: string | null
+          assigned_at?: string | null
+          assigned_conversation_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_held_messages_assigned_conversation_id_fkey"
+            columns: ["assigned_conversation_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_held_messages_assigned_tenant_id_fkey"
+            columns: ["assigned_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
             referencedColumns: ["id"]
           },
         ]

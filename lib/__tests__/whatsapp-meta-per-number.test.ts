@@ -9,11 +9,13 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 // same connection, by Meta's name or Twilio's HX id.
 
 const ownNumber: { value: string | null } = { value: null }
+// Whether a company with no number of its own is one already on the shared number (migration 549).
+const onShared = { value: true }
 vi.mock('@/lib/supabase-server', () => ({
   createAdminClient: () => ({
     from: () => ({
       select: () => ({
-        eq: () => ({ maybeSingle: async () => ({ data: { whatsapp_number: ownNumber.value, operating_country: 'EG' }, error: null }) }),
+        eq: () => ({ maybeSingle: async () => ({ data: { whatsapp_number: ownNumber.value, whatsapp_shared_number: onShared.value, operating_country: 'EG' }, error: null }) }),
       }),
     }),
   }),

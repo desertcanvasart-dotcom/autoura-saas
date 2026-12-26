@@ -127,7 +127,7 @@ describe('an inbound WhatsApp number', () => {
     const convAt = src.indexOf(".from('whatsapp_conversations')")
     // The tenant the number written to says (408), else the conversation's.
     const clientAt = src.indexOf("if (knownTenantId) clientQuery = clientQuery.eq('tenant_id', knownTenantId)")
-    expect(src).toContain('const knownTenantId = ownerTenantId ?? existingConversation?.tenant_id ?? null')
+    expect(src).toContain('const knownTenantId = routedTenantId ?? existingConversation?.tenant_id ?? null')
     expect(convAt).toBeGreaterThan(-1)
     expect(clientAt).toBeGreaterThan(convAt)
   })

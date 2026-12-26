@@ -23,7 +23,7 @@ import { kindOfLink } from '@/lib/whatsapp/attachments'
 import crypto from 'crypto'
 import type { WhatsAppMessage } from './twilio-whatsapp'
 import { metaBusinessAccountIds, metaPhoneNumberIdFor } from './whatsapp-meta-numbers'
-import { sharedWhatsAppNumber } from './whatsapp-tenant'
+import { sharedWhatsAppNumber, whatsAppSenderDecision, noSenderMessage } from './whatsapp-tenant'
 
 const GRAPH_BASE = 'https://graph.facebook.com'
 
@@ -46,28 +46,29 @@ export function isMetaConfigured(): boolean {
 /** Meta's limit on a media caption; a longer body goes as its own text. */
 export const META_CAPTION_LIMIT = 1024
 
-/** The company's own number, as Super Admin set it (migration 408), or null. */
-async function ownNumberOf(tenantId: string | null | undefined): Promise<string | null> {
-  if (!tenantId) return null
-  try {
-    const { createAdminClient } = await import('@/lib/supabase-server')
-    const { data } = await createAdminClient().from('tenants').select('whatsapp_number').eq('id', tenantId).maybeSingle()
-    return (data as { whatsapp_number?: string | null } | null)?.whatsapp_number ?? null
-  } catch {
-    return null
-  }
-}
-
 /**
  * The phone number ID this company sends from: its own number's, looked up
- * in Meta (lib/whatsapp-meta-numbers.ts), else the shared number's. A company
- * with its own number never falls back to the shared one: its customers
- * would hear from another company's number (the white-label rule). Then the
- * send fails with a reason instead.
+ * in Meta (lib/whatsapp-meta-numbers.ts), else the shared number's — and the
+ * shared one only for a company already on it (lib/whatsapp-tenant
+ * whatsAppSenderDecision, migration 549). A company with its own number never
+ * falls back to the shared one: its customers would hear from another
+ * company's number (the white-label rule). A company with no number at all
+ * THROWS, saying why; the senders below report it as a failed send.
  */
 export async function senderPhoneNumberId(tenantId: string | null | undefined): Promise<string | undefined> {
-  const own = await ownNumberOf(tenantId)
-  if (own) return (await metaPhoneNumberIdFor(own)) ?? undefined
+  if (tenantId) {
+    let db: Parameters<typeof whatsAppSenderDecision>[0] = null
+    try {
+      const { createAdminClient } = await import('@/lib/supabase-server')
+      db = createAdminClient() as unknown as typeof db
+    } catch { /* decided below: no lookup, no send */ }
+    const sender = await whatsAppSenderDecision(db, tenantId)
+    if (sender.from === null) {
+      if (sender.reason !== 'shared_not_set') throw new Error(noSenderMessage(sender.reason))
+    } else if (sender.own) {
+      return (await metaPhoneNumberIdFor(sender.from.replace(/^whatsapp:/, ''))) ?? undefined
+    }
+  }
   return phoneNumberId() || (await metaPhoneNumberIdFor(sharedWhatsAppNumber())) || undefined
 }
 

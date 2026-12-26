@@ -8,12 +8,12 @@
 //
 // Inbound: a message to a company's own number is that company's — a first-
 // time sender included. A message to any other number (the shared one) is
-// routed as before: by an existing conversation, else a known client
-// (app/api/whatsapp/webhook).
+// filed only when exactly one company has a conversation with that phone,
+// and held for a super admin otherwise (lib/whatsapp-shared-routing).
 //
-// Outbound: a company's own number when it has one, else the shared number —
-// nobody is cut off (unlike travel-ops-pro, where the first company with a
-// number stopped every company without one from sending).
+// Outbound: a company's own number when it has one. The shared number only
+// for a company already on it (tenants.whatsapp_shared_number, migration
+// 549): it is being retired, so no new company is switched on for it.
 
 import { toConversationPhone } from './whatsapp-phone'
 
@@ -86,28 +86,80 @@ export async function tenantForWhatsAppNumber(db: TenantsReader, toNumber: unkno
   return (data as { id?: string } | null)?.id ?? null
 }
 
-/**
- * The "from" for a company's send: its own number, else the shared one, as
- * Twilio wants it ("whatsapp:+…"); null when neither is set. A failed lookup
- * falls back to the shared number rather than not sending.
- */
-export async function whatsAppSenderFor(db: TenantsReader | null, tenantId: string | null): Promise<string | null> {
-  if (tenantId && db) {
-    try {
-      const { data } = await db.from('tenants').select('whatsapp_number').eq('id', tenantId).maybeSingle()
-      const own = toWhatsAppE164((data as { whatsapp_number?: string | null } | null)?.whatsapp_number)
-      if (own) return `whatsapp:${own}`
-    } catch (error) {
-      console.error('WhatsApp sender lookup failed — using the shared number:', (error as Error).message)
-    }
+/** Why a company has no number to send from. */
+export type NoSenderReason = 'no_number' | 'lookup_failed' | 'shared_not_set'
+
+export type WhatsAppSender =
+  | { from: string; own: boolean }
+  | { from: null; reason: NoSenderReason }
+
+/** What to tell the person whose send had no number to go from. */
+export function noSenderMessage(reason: NoSenderReason): string {
+  if (reason === 'no_number') {
+    return 'This company has no WhatsApp number yet. Ask the Autoura team to connect its own number.'
   }
-  const shared = sharedWhatsAppNumber()
-  return shared ? `whatsapp:${shared}` : null
+  if (reason === 'lookup_failed') {
+    return 'Could not check which WhatsApp number this company sends from. Nothing was sent; please try again.'
+  }
+  return 'TWILIO_WHATSAPP_FROM not configured'
 }
 
 /**
- * A number the Autoura team may give a company: E.164, or blank to go back
- * to the shared number. Never the shared number itself — every company
+ * The number a company's send goes from, and why there is none.
+ *
+ *   - its own number, when it has one;
+ *   - the shared number, only for a company already on it
+ *     (tenants.whatsapp_shared_number, migration 549). The shared number is
+ *     being retired: a company never switched on has NO number, and its send
+ *     is refused with a reason rather than quietly going from the shared one;
+ *   - no company (a platform send): the shared number.
+ *
+ * A failed lookup sends nothing. It used to fall back to the shared number,
+ * which for a company with its own number meant its customers heard from
+ * another number, and now would also let any company onto the shared one.
+ *
+ * Before migration 549 is applied the column does not exist: then the old
+ * rule holds (shared for everyone without a number), so deploying the code
+ * ahead of the migration cuts nobody off.
+ */
+export async function whatsAppSenderDecision(db: TenantsReader | null, tenantId: string | null): Promise<WhatsAppSender> {
+  const shared = sharedWhatsAppNumber()
+  const sharedSender = (): WhatsAppSender =>
+    shared ? { from: `whatsapp:${shared}`, own: false } : { from: null, reason: 'shared_not_set' }
+
+  if (!tenantId) return sharedSender()
+  if (!db) return { from: null, reason: 'lookup_failed' }
+
+  let row: { whatsapp_number?: string | null; whatsapp_shared_number?: boolean | null } | null
+  let flagKnown = true
+  try {
+    let result = await db.from('tenants').select('whatsapp_number, whatsapp_shared_number').eq('id', tenantId).maybeSingle()
+    if (result.error && /whatsapp_shared_number/.test(result.error.message)) {
+      flagKnown = false
+      result = await db.from('tenants').select('whatsapp_number').eq('id', tenantId).maybeSingle()
+    }
+    if (result.error) throw new Error(result.error.message)
+    row = result.data as typeof row
+  } catch (error) {
+    console.error('WhatsApp sender lookup failed — nothing sent:', (error as Error).message)
+    return { from: null, reason: 'lookup_failed' }
+  }
+
+  const own = toWhatsAppE164(row?.whatsapp_number)
+  if (own) return { from: `whatsapp:${own}`, own: true }
+  if (flagKnown && row?.whatsapp_shared_number !== true) return { from: null, reason: 'no_number' }
+  return sharedSender()
+}
+
+/** The "from" as Twilio wants it ("whatsapp:+…"), or null when the company has none (whatsAppSenderDecision says why). */
+export async function whatsAppSenderFor(db: TenantsReader | null, tenantId: string | null): Promise<string | null> {
+  return (await whatsAppSenderDecision(db, tenantId)).from
+}
+
+/**
+ * A number the Autoura team may give a company: E.164, or blank to remove it
+ * (the company then sends from the shared number only if it was already on
+ * it, migration 549). Never the shared number itself — every company
  * without its own already sends from it, and the one that "owned" it would
  * receive everyone's replies.
  */
