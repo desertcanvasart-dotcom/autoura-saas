@@ -413,6 +413,29 @@ Brand secrets can no longer be opened: requests signed with them are refused (th
 
 Each accepted request logs `secret_used`: `brand:current`, `brand:previous`, `shared:current` or `shared:previous`. Never a value.
 
+## Sawa sync secrets
+
+The Sawa website talks to the app in two more ways: it sends its departures (`POST /api/webhooks/departures`) and it reads the company's closed dates (`GET /api/integrations/capacity`). Both now follow the same rule as the website webhooks above, with the **same secrets**: the request is verified with the brand's own secret, and the company is that brand's. A request that names another brand is refused (`403 brand_mismatch`).
+
+- **No new secret and no new table.** The secret is the brand's row in `website_webhook_secrets`, the one its website already signs enquiries with (Super admin → Concierge brand routing).
+- **The old secret** (`SAWA_SYNC_SECRET`, and `SAWA_SYNC_SECRET_PREVIOUS`) still works for as long as it is set on the web service, with the brand taken from the request as before. Only the Sawa site holds it, so there is no per-brand switch: it stops when the variable is removed.
+- The capacity feed presents its secret in the `x-sync-secret` header (not a signature). It is compared in constant time and never logged.
+
+### Moving the Sawa site to its own secret (no sync lost)
+
+1. Deploy the app with this change. Nothing changes for the site: the old secret still works.
+2. On the **Sawa** site's hosting (Railway, repo "Sawa"): check `AUTOURA_BRAND_KEY` is `sawa`. Set `AUTOURA_SYNC_SECRET` to the same value as that site's `AUTOURA_WEBHOOK_SECRET` (its own brand secret). Redeploy the site. No code change on the site.
+3. Check: the app's log lines `[departure-mirror] sync` and `[capacity-feed] read` show `secret_used: brand:current` (before the change they show `sync:current`). The capacity line appears within about 10 minutes of a visit to the Sawa site; a departure line appears when a departure next changes. Super admin → Concierge brand routing shows a fresh **Own secret last used** for `sawa`.
+4. Only then remove `SAWA_SYNC_SECRET` (and `SAWA_SYNC_SECRET_PREVIOUS`) from the app's web service. From then on the old secret is refused for every brand.
+
+Undo: step 4, put the variable back. Step 2, put the old value back in the Sawa site's `AUTOURA_SYNC_SECRET` (it is the app's `SAWA_SYNC_SECRET`, as long as step 4 has not been done).
+
+If the site is moved (step 2) **before** the app is deployed (step 1), both calls are refused until the app is deployed: departures are retried three times and then wait for the next change, and the site keeps taking requests without the closed dates. So keep the order.
+
+### What is logged
+
+Each accepted sync request logs `secret_used`: `brand:current`, `brand:previous`, `sync:current` or `sync:previous`. Never a value.
+
 ## Google token encryption
 
 Connecting Gmail or Google Drive stores a Google token. It is encrypted with
