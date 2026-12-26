@@ -413,6 +413,40 @@ Brand secrets can no longer be opened: requests signed with them are refused (th
 
 Each accepted request logs `secret_used`: `brand:current`, `brand:previous`, `shared:current` or `shared:previous`. Never a value.
 
+## Google token encryption
+
+Connecting Gmail or Google Drive stores a Google token. It is encrypted with
+`TOKEN_ENCRYPTION_KEY` (AES-256-GCM, `lib/token-crypto.ts`).
+
+- **Production needs the key.** Without it `/api/health` answers 503 (check
+  `tokenKey`), so a deployment does not go live, and any attempt to store a
+  token fails with an error naming the variable. A token is never saved as
+  plain text. Local development and tests run without a key.
+- **Create it once:** `openssl rand -base64 32`. Put it on the web service
+  only (the cron services call the web service and hold no tokens). Keep a
+  second copy outside the hosting account, with the database backups' key.
+- **Existing plain tokens** (written before the key was set) are still read.
+  To encrypt them:
+
+  ```bash
+  node scripts/seal-google-tokens.mjs            # dry run: counts only
+  node scripts/seal-google-tokens.mjs --apply    # encrypt
+  ```
+
+  The script needs the same key the server runs with. It prints counts only
+  and can be run again at any time; the 10-minute mail sync also seals any
+  plain token it meets.
+- **Never change or remove the key** while tokens are stored. If the script
+  reports tokens "unreadable with this key", the server and the script hold
+  different keys: stop and find out which is right.
+- **If the key is lost,** the stored tokens cannot be read by anyone. No mail
+  or file is lost (they are in Google and in the database), but every mailbox
+  and Drive must be connected again: set a new key, then each person clicks
+  Connect in Settings. Until they do, their mail does not sync or send.
+- **Backups** taken before the tokens were encrypted still contain the plain
+  tokens. A token stays valid at Google until it is revoked, so reconnecting
+  a mailbox (Disconnect, then Connect) is what makes an old copy useless.
+
 ## Optional integrations
 
 - **Stripe billing.** Leave `STRIPE_*` unset to manage tenants by hand in the
