@@ -1,24 +1,26 @@
 // GET /api/copilot/threads/[id] — full thread detail for the review panel:
 // the inbound message(s), the draft(s), and the client context card.
 import { NextRequest, NextResponse } from 'next/server'
-import { createAuthenticatedClient } from '@/lib/supabase-server'
+import { requireAuth } from '@/lib/supabase-server'
 import { buildCopilotContext } from '@/lib/copilot-context'
 import type { CopilotThreadSummary, InboxStatus } from '@/app/types/copilot'
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    const supabase = await createAuthenticatedClient()
-
-    const { data: { user }, error: authErr } = await supabase.auth.getUser()
-    if (authErr || !user) {
-      return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 })
+    // The company the person is working in, named on every query below as
+    // well as in the row policies (migration 549).
+    const auth = await requireAuth()
+    if (auth.error || !auth.supabase || !auth.tenant_id) {
+      return NextResponse.json({ success: false, error: auth.error || 'Not authenticated' }, { status: auth.status || 401 })
     }
+    const { supabase, tenant_id } = auth
 
     const { data: thread, error: tErr } = await supabase
       .from('communication_threads')
       .select('*')
       .eq('id', id)
+      .eq('tenant_id', tenant_id)
       .single()
     if (tErr || !thread) {
       return NextResponse.json({ success: false, error: 'Thread not found' }, { status: 404 })
@@ -28,12 +30,14 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       .from('communication_inbox')
       .select('*')
       .eq('thread_id', id)
+      .eq('tenant_id', tenant_id)
       .order('received_at', { ascending: true })
 
     const { data: drafts } = await supabase
       .from('communication_drafts')
       .select('*')
       .eq('thread_id', id)
+      .eq('tenant_id', tenant_id)
       .order('created_at', { ascending: false })
 
     const context = await buildCopilotContext(supabase, (thread as any).client_id)
