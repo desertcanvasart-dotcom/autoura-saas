@@ -71,7 +71,7 @@ export default function TenantDetailPage() {
           ok: true,
           text: json.whatsapp_number
             ? `Saved${json.sender_status ? ` — live in Twilio (${json.sender_status})` : ' without the Twilio check'}. Messages to ${json.whatsapp_number} now reach this company, and its sends go out from it.`
-            : 'Saved. This company uses the shared number.',
+            : 'Saved. This company has no number of its own. It sends from the shared number only if it was already using it.',
         })
       } else {
         // The Twilio check failed: say why, and offer to save anyway.
@@ -241,7 +241,7 @@ export default function TenantDetailPage() {
             <h2 className="text-sm font-semibold text-white mb-1">WhatsApp number</h2>
             <p className="text-xs text-gray-500 mb-3">
               A sender in the platform&apos;s Twilio account. Messages to it reach this company — first-time senders included —
-              and its WhatsApp goes out from it. Leave blank to use the shared number.
+              and its WhatsApp goes out from it. Leave blank to remove it: the company then sends from the shared number only if it was already using it. No new company is put on the shared number.
             </p>
             <div className="flex items-center gap-2">
               <input

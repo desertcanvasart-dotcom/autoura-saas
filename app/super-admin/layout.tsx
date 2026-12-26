@@ -3,13 +3,14 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Shield, Building2, Users, BarChart3, Waypoints, MessageCircle, LogOut, Newspaper, MapPin } from 'lucide-react'
+import { Shield, Building2, Users, BarChart3, Waypoints, MessageCircle, LogOut, Newspaper, MapPin, Inbox } from 'lucide-react'
 
 const NAV_ITEMS = [
   { label: 'Dashboard', href: '/super-admin', icon: BarChart3 },
   { label: 'Tenants', href: '/super-admin/tenants', icon: Building2 },
   { label: 'Users', href: '/super-admin/users', icon: Users },
   { label: 'Support', href: '/super-admin/support', icon: MessageCircle },
+  { label: 'Held WhatsApp', href: '/super-admin/whatsapp-held', icon: Inbox },
   { label: 'Network suppliers', href: '/super-admin/network', icon: Users },
   { label: 'Sites on the map', href: '/super-admin/sites', icon: MapPin },
   { label: 'Concierge Brands', href: '/super-admin/concierge-brands', icon: Waypoints },

@@ -38,7 +38,8 @@ import { transcribeMessage, transcriptionEnabled, VOICE_ROW_COLS, type VoiceRow 
 import { readCashReceiptPhoto } from '@/lib/trip-cash-receipt-server'
 import { whatsappModel } from '@/lib/ai/models'
 import { notifyTeam, bellSnippet } from '@/lib/notifications'
-import { pickInboundClient, type InboundClientMatch } from '@/lib/whatsapp-inbound-client'
+import { pickInboundClient, createWhatsAppClient, type InboundClientMatch } from '@/lib/whatsapp-inbound-client'
+import { routeOnSharedNumber, conversationTenantsFor, holdInboundMessage } from '@/lib/whatsapp-shared-routing'
 import { toConversationPhone, conversationPhoneKeys } from '@/lib/whatsapp-phone'
 import { arrivesThrough, tenantForWhatsAppNumber } from '@/lib/whatsapp-tenant'
 import { inboundIsBlocked } from '@/lib/whatsapp-blocked'
@@ -372,51 +373,6 @@ interface InboundWhatsAppMessage {
   senderName: string | null
 }
 
-/**
- * A first-time WhatsApp contact becomes a prospect in the CRM, the way a
- * concierge brief does (lib/concierge-brief-intake.ts): name from the
- * profile, phone as the key. Needs a tenant: the company whose own number
- * was written to (migration 408), or the one an existing conversation
- * names. A never-seen number writing to the shared number still has
- * nowhere to land (see the error below).
- */
-async function createWhatsAppClient(
-  supabase: ReturnType<typeof createAdminClient>,
-  tenantId: string,
-  phoneNumber: string,
-  senderName: string | null
-): Promise<{ id: string; full_name: string } | null> {
-  const name = (senderName || '').trim()
-  const [first, ...rest] = name ? name.split(/\s+/) : [phoneNumber]
-  const firstName = first || phoneNumber
-  const lastName = rest.join(' ') || firstName
-  const { data, error } = await supabase
-    .from('clients')
-    .insert({
-      tenant_id: tenantId,
-      first_name: firstName,
-      last_name: lastName,
-      full_name: name || phoneNumber,
-      phone: phoneNumber,
-      nationality: 'Unknown',
-      status: 'lead',
-      client_type: 'individual',
-      passport_type: 'other',
-      preferred_language: 'English',
-      client_source: 'whatsapp',
-      vip_status: false,
-    })
-    .select('id, full_name')
-    .single()
-  if (error) {
-    console.error('❌ Could not create client for WhatsApp contact:', error.message)
-    return null
-  }
-  const fullName = data.full_name ?? (name || phoneNumber)
-  console.log(`👤 New WhatsApp contact filed as client ${data.id}`)
-  return { id: data.id, full_name: fullName }
-}
-
 async function processInboundWhatsAppMessage({
   phoneNumber,
   toNumber,
@@ -449,6 +405,44 @@ async function processInboundWhatsAppMessage({
   }
 
   // ============================================
+  // STEP 0b: The shared number — one company, or nobody's yet (migration 549)
+  // ============================================
+  // Nothing in a message to the shared number names a company. It is filed
+  // only when exactly ONE company has ever had a conversation with this
+  // phone. Two or more, or none: it is held for a super admin to assign
+  // (lib/whatsapp-shared-routing) — never dropped, and never given to the
+  // company that happened to speak to the phone last, as it used to be.
+  let sharedTenantId: string | null = null
+  if (!ownerTenantId) {
+    let routing
+    try {
+      routing = routeOnSharedNumber(await conversationTenantsFor(supabase, phoneNumber))
+    } catch (error) {
+      storeFailed('shared-number routing', error as Error)
+    }
+    if (routing.action === 'hold') {
+      let outcome
+      try {
+        outcome = await holdInboundMessage(supabase, {
+          messageSid, phoneNumber, toNumber: toNumber || null, senderName, body,
+          mediaUrl, mediaStoragePath, mediaType, mediaFilename,
+        }, routing)
+      } catch (error) {
+        storeFailed('holding the message', error as Error)
+      }
+      console.warn(
+        outcome === 'duplicate'
+          ? `⚠️ Duplicate delivery of ${messageSid} — already held`
+          : `📥 WhatsApp from ${maskPhone(phoneNumber)} to the shared number held for assignment (${routing.reason}, ${routing.candidates.length} companies)`,
+      )
+      return
+    }
+    sharedTenantId = routing.tenantId
+  }
+  // The one company this message can belong to. Always set from here on.
+  const routedTenantId = ownerTenantId ?? sharedTenantId
+
+  // ============================================
   // STEP 1a: The conversation — it says whose contact this is
   // ============================================
   let conversationQuery = supabase
@@ -457,8 +451,9 @@ async function processInboundWhatsAppMessage({
     // "+…" and the legacy "…" the app stored before it kept the "+"
     // (documents audit, round 12) — one conversation either way.
     .in('phone_number', conversationPhoneKeys(phoneNumber))
-  // On a company's own number, only that company's conversation counts.
-  if (ownerTenantId) conversationQuery = conversationQuery.eq('tenant_id', ownerTenantId)
+  // Only the routed company's conversation counts — on its own number, and
+  // on the shared one (where it is the only company with one).
+  if (routedTenantId) conversationQuery = conversationQuery.eq('tenant_id', routedTenantId)
   const { data: existingConversation, error: conversationLookupError } = await conversationQuery
     .order('updated_at', { ascending: false })
     .limit(1)
@@ -482,7 +477,7 @@ async function processInboundWhatsAppMessage({
     .select('id, full_name, tenant_id')
     .eq('phone', phoneNumber)
   // The company the number or the conversation says, and only its clients.
-  const knownTenantId = ownerTenantId ?? existingConversation?.tenant_id ?? null
+  const knownTenantId = routedTenantId ?? existingConversation?.tenant_id ?? null
   if (knownTenantId) clientQuery = clientQuery.eq('tenant_id', knownTenantId)
   const { data: clientMatches, error: clientLookupError } = await clientQuery.limit(10)
   if (clientLookupError) storeFailed('client lookup', clientLookupError)
@@ -501,7 +496,7 @@ async function processInboundWhatsAppMessage({
   // conversation's, else the client's — decides. Blocked: nothing is stored
   // (no conversation, message, bell, CRM lead or AI reply); the block row
   // only counts it. Checked before anything is created below.
-  const receivingTenantId = ownerTenantId ?? existingConversation?.tenant_id ?? existingClient?.tenant_id ?? null
+  const receivingTenantId = routedTenantId ?? existingConversation?.tenant_id ?? existingClient?.tenant_id ?? null
   if (receivingTenantId) {
     let blocked = false
     try {
