@@ -14,6 +14,7 @@ import { requireSuperAdmin } from '@/lib/super-admin'
 import { checkTenantWhatsAppNumber, checkWhatsAppSender } from '@/lib/whatsapp-tenant'
 import { listWhatsAppSenders } from '@/lib/twilio-whatsapp'
 import { providerForNumber } from '@/lib/whatsapp-tenant'
+import { connectionForTenant } from '@/lib/whatsapp-connection'
 import { checkMetaSender } from '@/lib/whatsapp-meta-numbers'
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -26,6 +27,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     const checked = checkTenantWhatsAppNumber(body?.whatsapp_number)
     if (!checked.ok) return NextResponse.json({ success: false, error: checked.error }, { status: checked.status })
+
+    // Its number is the one it connected on Meta: changed here, the chats
+    // would arrive under one number and leave from another.
+    if (await connectionForTenant(id)) {
+      return NextResponse.json({ success: false, error: 'This company connected its own WhatsApp account. Its number can only change by disconnecting it in Settings → WhatsApp.' }, { status: 409 })
+    }
 
     let senderStatus: string | null = null
     if (checked.number) {

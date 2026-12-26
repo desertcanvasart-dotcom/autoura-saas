@@ -19,7 +19,8 @@ import {
   type WhatsAppMessage
 } from './twilio-whatsapp'
 import { sendViaMeta, sendTemplateViaMeta, isMetaConfigured } from './whatsapp-cloud-api'
-import { providerForNumber, whatsAppSenderFor } from './whatsapp-tenant'
+import { noSenderMessage, providerForNumber, whatsAppSenderFor } from './whatsapp-tenant'
+import { connectionForTenant } from './whatsapp-connection'
 import { formatPhoneForWhatsApp } from './communication-utils'
 import { toConversationPhone } from './whatsapp-phone'
 import { splitWhatsAppText, META_TEXT_LIMIT, TWILIO_TEXT_LIMIT } from './whatsapp-split'
@@ -56,10 +57,21 @@ export async function sendingNumberFor(tenantId: string | null | undefined): Pro
   return from ? from.replace(/^whatsapp:/, '') : null
 }
 
-/** Which connection a company's sends go through: the one its number is on. */
+/**
+ * Which connection a company's sends go through: Meta when it connected its
+ * own WhatsApp account, else the one its number is on. Throws when that could
+ * not be checked.
+ */
 export async function providerForTenant(tenantId: string | null | undefined): Promise<WhatsAppProvider> {
+  if (await connectionForTenant(tenantId)) return 'meta'
   if (getWhatsAppProvider() === 'meta' || !process.env.META_WHATSAPP_NUMBERS) return getWhatsAppProvider()
   return providerForNumber(await sendingNumberFor(tenantId))
+}
+
+/** Not known which connection is the company's: nothing goes out, rather than from the wrong one. */
+function couldNotCheck(error: unknown): { success: false; error: string } {
+  console.error('WhatsApp connection check failed — nothing sent:', (error as Error).message)
+  return { success: false, error: noSenderMessage('lookup_failed') }
 }
 
 /**
@@ -76,7 +88,12 @@ export async function sendWhatsAppMessage(
     const { saveSendInChat } = await import('@/lib/whatsapp-chat-record')
     await saveSendInChat({ tenantId: message.tenantId, messageSid, to: ready.to, typedTo: message.to, body, mediaUrl: message.mediaUrl })
   }
-  const provider = await providerForTenant(message.tenantId)
+  let provider: WhatsAppProvider
+  try {
+    provider = await providerForTenant(message.tenantId)
+  } catch (error) {
+    return couldNotCheck(error)
+  }
 
   // Longer than one message may be (Twilio 1,600, Meta 4,096): sent as
   // several, in order, cut at paragraph or sentence breaks
@@ -146,7 +163,12 @@ export async function sendWhatsAppTemplate(input: {
   record?: boolean
 }): Promise<{ success: boolean; messageId?: string; error?: string }> {
   const to = await internationalNumber(input.to, input.tenantId)
-  const provider = await providerForTenant(input.tenantId)
+  let provider: WhatsAppProvider
+  try {
+    provider = await providerForTenant(input.tenantId)
+  } catch (error) {
+    return couldNotCheck(error)
+  }
   let result: { success: boolean; messageId?: string; error?: string }
   if (provider === 'meta') {
     const meta = input.template.meta

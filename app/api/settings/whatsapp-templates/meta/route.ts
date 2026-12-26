@@ -20,7 +20,7 @@ export async function GET() {
   const account = await templateAccountFor(auth.tenant_id, auth.user)
   if (!account.available) return NextResponse.json({ success: true, data: { available: false, reason: account.reason, templates: [] } })
   try {
-    const templates = await listMetaTemplates(account.wabaId)
+    const templates = await listMetaTemplates(account.wabaId, undefined, account.ownToken)
     return NextResponse.json({ success: true, data: { available: true, number: account.number, shared: account.shared, templates } })
   } catch (error) {
     return NextResponse.json({ success: true, data: { available: false, reason: `Could not read the templates from Meta: ${(error as Error).message}`, templates: [] } })
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
   const account = await templateAccountFor(auth.tenant_id, auth.user)
   if (!account.available) return NextResponse.json({ success: false, error: account.reason }, { status: 403 })
 
-  const created = await createMetaTemplate(account.wabaId, metaTemplatePayload(checked.template))
+  const created = await createMetaTemplate(account.wabaId, metaTemplatePayload(checked.template), undefined, account.ownToken)
   if (!created.ok) return NextResponse.json({ success: false, error: created.error }, { status: 502 })
   return NextResponse.json({ success: true, data: { id: created.id, status: created.status, category: created.category, name: checked.template.name, language: checked.template.language } })
 }

@@ -53,7 +53,6 @@ vi.mock('@/lib/whatsapp-cloud-api', async (orig) => ({
 }))
 
 import { POST } from '@/app/api/whatsapp/webhook/route'
-import { arrivesThrough } from '../whatsapp-tenant'
 
 const viaTwilio = (to: string) => POST(new NextRequest('http://x/api/whatsapp/webhook', {
   method: 'POST',
@@ -135,13 +134,5 @@ describe('a message that arrives from both connections', () => {
     await viaTwilio(T2E)
     await viaMeta([T2E])
     expect(sids()).toEqual(['wamid.copy0'])
-  })
-
-  it('a number is taken from exactly one connection, however it is written', () => {
-    vi.stubEnv('META_WHATSAPP_NUMBERS', '+20 15 0304 0468')
-    for (const n of [SHARED, `whatsapp:${SHARED}`, '201503040468', T2E, '201551772258', '', null]) {
-      expect(arrivesThrough('twilio', n)).toBe(!arrivesThrough('meta', n))
-    }
-    expect(arrivesThrough('meta', '201503040468')).toBe(true)
   })
 })

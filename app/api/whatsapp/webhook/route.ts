@@ -12,7 +12,7 @@ import { maskPhone } from '@/lib/log-mask'
 //   - Meta Cloud API (JSON, X-Hub-Signature-256)           — direct
 // The two are distinguished per-request by headers/content-type, so both
 // can be live at once during the migration window. Each NUMBER listens to one
-// of them (lib/whatsapp-tenant arrivesThrough): the other's copy is ignored.
+// of them (numberConnection below): the other's copy is ignored.
 // Meta also delivers delivery-status updates on this same URL (Twilio uses
 // the separate /api/whatsapp/status-callback route).
 // SECURITY: validates the provider signature before processing.
@@ -41,7 +41,8 @@ import { notifyTeam, bellSnippet } from '@/lib/notifications'
 import { pickInboundClient, createWhatsAppClient, type InboundClientMatch } from '@/lib/whatsapp-inbound-client'
 import { routeOnSharedNumber, conversationTenantsFor, holdInboundMessage } from '@/lib/whatsapp-shared-routing'
 import { toConversationPhone, conversationPhoneKeys } from '@/lib/whatsapp-phone'
-import { arrivesThrough, tenantForWhatsAppNumber } from '@/lib/whatsapp-tenant'
+import { providerForNumber, tenantForWhatsAppNumber } from '@/lib/whatsapp-tenant'
+import { connectionForNumber, type WhatsAppConnection } from '@/lib/whatsapp-connection'
 import { inboundIsBlocked } from '@/lib/whatsapp-blocked'
 import { matchWaRef } from '@/lib/publish/enquiries'
 import { previousStatusesFor, type WhatsAppMessageStatus } from '@/lib/whatsapp-status'
@@ -59,6 +60,24 @@ class InboundStoreError extends Error {}
 
 function storeFailed(step: string, error: { message?: string } | null | undefined): never {
   throw new InboundStoreError(`${step}: ${error?.message ?? 'unknown error'}`)
+}
+
+/**
+ * The connection a number listens to: the one it sends through, and only that
+ * one. Meta when a company connected the number itself, else as the list says
+ * (providerForNumber). One number can be on both: apps subscribe to a whole
+ * WhatsApp account on Meta, so ours hears Travel2Egypt while Twilio still
+ * serves it. The two copies carry different IDs, so nothing later would see
+ * they are one message. Not known → 500, and the provider delivers it again:
+ * guessing could drop the only copy.
+ */
+async function numberConnection(to: string): Promise<{ provider: 'twilio' | 'meta'; own: WhatsAppConnection | null }> {
+  try {
+    const own = await connectionForNumber(to)
+    return { provider: own ? 'meta' : providerForNumber(to), own }
+  } catch (error) {
+    storeFailed('connection lookup', error as Error)
+  }
 }
 
 function twimlResponse(status: number) {
@@ -127,7 +146,7 @@ async function handleTwilioWebhook(request: NextRequest, rawBody: string) {
     const to = params['To'] // Your WhatsApp number
 
     // Moved to Meta: Meta delivers this message too. 200, so it is not re-sent.
-    if (!arrivesThrough('twilio', to)) {
+    if ((await numberConnection(to)).provider !== 'twilio') {
       console.log('↩️ WhatsApp copy from Twilio ignored: this number is on Meta')
       return twimlResponse(200)
     }
@@ -210,7 +229,8 @@ async function handleMetaWebhook(request: NextRequest, rawBody: string) {
       // Our Meta app hears every number in the WhatsApp account, also those
       // still on Twilio, which delivers the message itself. Before the media:
       // nothing is downloaded for a copy.
-      if (!arrivesThrough('meta', msg.to)) {
+      const { provider, own } = await numberConnection(msg.to)
+      if (provider !== 'meta') {
         console.log('↩️ WhatsApp copy from Meta ignored: this number is on Twilio')
         continue
       }
@@ -219,7 +239,7 @@ async function handleMetaWebhook(request: NextRequest, rawBody: string) {
       // persist the bytes to our own storage before processing.
       let mediaStoragePath: string | null = null
       if (msg.mediaId) {
-        mediaStoragePath = await persistInboundMedia(msg.mediaId, msg.messageSid, msg.mediaType)
+        mediaStoragePath = await persistInboundMedia(msg.mediaId, msg.messageSid, msg.mediaType, own)
       }
 
       await processInboundWhatsAppMessage({
@@ -318,11 +338,12 @@ function getServiceClient() {
 async function persistInboundMedia(
   mediaId: string,
   messageSid: string,
-  mimeType?: string
+  mimeType?: string,
+  own: WhatsAppConnection | null = null
 ): Promise<string | null> {
   // Returns the STORAGE PATH in the private bucket, not a URL.
   try {
-    const media = await fetchMetaMedia(mediaId)
+    const media = await fetchMetaMedia(mediaId, own)
     if (!media) return null
 
     const admin = getServiceClient()
