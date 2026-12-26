@@ -1,4 +1,4 @@
-import { sealToken } from '@/lib/token-crypto'
+import { sealToken, tokenKeyConfigured, tokenKeyRequired } from '@/lib/token-crypto'
 import { tenantForUser, type MembershipRow } from '@/lib/email/scheduled-sync'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
@@ -27,6 +27,11 @@ async function finishDrive(
   if (auth.error !== null || auth.user.id !== drive.userId) return 'error=session_mismatch'
   if (auth.tenant_id !== drive.tenantId) return 'error=company_changed'
   if (!roleAllows(auth.role, 'admin')) return 'error=not_admin'
+  // Before the code is exchanged, as for Gmail below: no key, nothing stored.
+  if (tokenKeyRequired() && !tokenKeyConfigured()) {
+    console.error('Google Drive connect refused: TOKEN_ENCRYPTION_KEY is not set, so the token cannot be stored encrypted')
+    return 'error=encryption_not_configured'
+  }
   try {
     const problem = await finishConnect(code, drive.userId, drive.tenantId)
     return problem ? `error=${problem}` : 'success=true'
@@ -90,6 +95,16 @@ export async function GET(request: NextRequest) {
     )
   }
 
+  // Checked BEFORE the code is exchanged: with no encryption key the tokens
+  // could only be stored in plain text, and they never are (lib/token-crypto).
+  // Refusing here leaves no half-made grant behind at Google.
+  if (tokenKeyRequired() && !tokenKeyConfigured()) {
+    console.error('Gmail connect refused: TOKEN_ENCRYPTION_KEY is not set, so the tokens cannot be stored encrypted')
+    return NextResponse.redirect(
+      new URL('/settings/email?error=encryption_not_configured', base)
+    )
+  }
+
   try {
     // Exchange code for tokens
     const tokens = await getTokensFromCode(code)
@@ -144,7 +159,7 @@ export async function GET(request: NextRequest) {
         // One mailbox per person per company (migration 415).
         tenant_id: tenantId,
         email,
-        // Sealed at rest when TOKEN_ENCRYPTION_KEY is set (lib/token-crypto).
+        // Sealed at rest; in production a missing key throws (lib/token-crypto).
         access_token: sealToken(tokens.access_token),
         refresh_token: sealToken(tokens.refresh_token),
         token_expiry: expiryDate.toISOString(),

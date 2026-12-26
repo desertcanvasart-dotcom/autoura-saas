@@ -1,50 +1,102 @@
 // ============================================
-// Gmail OAuth tokens, encrypted at rest
+// Google OAuth tokens, encrypted at rest
 // ============================================
-// A refresh token reads and sends the user's mail for as long as it lives;
-// they were stored in plain text (migration 273 only hid the columns from the
-// browser). With TOKEN_ENCRYPTION_KEY set, tokens are sealed with AES-256-GCM
-// when written and opened where they are used (lib/gmail.ts and the few
-// routes that build their own Google client).
+// A refresh token reads and sends the user's mail (or writes to the company's
+// Drive) for as long as it lives. Tokens are sealed with AES-256-GCM under
+// TOKEN_ENCRYPTION_KEY when written and opened where they are used
+// (lib/gmail.ts, lib/google-drive/connection.ts and the few routes that build
+// their own Google client).
 //
-// Backward compatible both ways: a plain-text value (written before the key
-// was set) is read as is, and is sealed by the next gmail-sync run; with no key,
-// nothing is sealed. Losing the key means every mailbox must reconnect — keep
-// it with the other secrets.
+// IN PRODUCTION THE KEY IS REQUIRED. Storing a token without it throws
+// TokenKeyMissingError — it is never saved as plain text. (Until 2026-12 a
+// missing key silently stored plain text, and production ran that way.)
+// /api/health fails without the key, so a deployment that lacks it never
+// takes traffic. Outside production (local development, tests) a missing key
+// still stores plain text, so a developer can connect a test mailbox.
+//
+// Reading accepts both forms: a plain value written before the key was set is
+// read as is. Existing plain rows are sealed by the gmail-sync run and by
+// scripts/seal-google-tokens.mjs (dry run by default, counts only).
+//
+// Losing the key means every mailbox and Drive must reconnect — keep it with
+// the other secrets. See docs/OPERATIONS.md, "Google token encryption".
+//
+// The implementation is in token-crypto-core.mjs, shared with the script.
 
-import crypto from 'crypto'
+import {
+  deriveKey,
+  isSealedValue,
+  isUsableKey,
+  openWithKey,
+  sealWithKey,
+  MIN_KEY_LENGTH,
+} from './token-crypto-core.mjs'
 
-const PREFIX = 'enc:v1:'
+/** Thrown instead of storing a Google token in plain text. Carries no secret. */
+export class TokenKeyMissingError extends Error {
+  constructor() {
+    super(
+      `TOKEN_ENCRYPTION_KEY is not set (or is shorter than ${MIN_KEY_LENGTH} characters), ` +
+      'so a Google token cannot be stored. Nothing was saved.',
+    )
+    this.name = 'TokenKeyMissingError'
+  }
+}
+
+/** Thrown when a stored token cannot be opened. Carries no secret. */
+export class TokenUnreadableError extends Error {
+  constructor(reason: 'no_key' | 'wrong_key') {
+    super(
+      reason === 'no_key'
+        ? 'A stored Google token is encrypted but TOKEN_ENCRYPTION_KEY is not set'
+        : 'A stored Google token could not be opened with TOKEN_ENCRYPTION_KEY (a different key sealed it, or it is damaged)',
+    )
+    this.name = 'TokenUnreadableError'
+  }
+}
 
 function key(): Buffer | null {
-  const raw = process.env.TOKEN_ENCRYPTION_KEY
-  if (!raw || raw.trim().length < 16) return null
-  // Any sufficiently long secret: hashed to exactly 32 bytes.
-  return crypto.createHash('sha256').update(raw.trim()).digest()
+  return deriveKey(process.env.TOKEN_ENCRYPTION_KEY)
+}
+
+/** Is a usable TOKEN_ENCRYPTION_KEY configured? Never reveals it. */
+export function tokenKeyConfigured(): boolean {
+  return isUsableKey(process.env.TOKEN_ENCRYPTION_KEY)
+}
+
+/** Must tokens be sealed here? True in production; false in development and tests. */
+export function tokenKeyRequired(): boolean {
+  return process.env.NODE_ENV === 'production'
 }
 
 export function isSealed(value: string | null | undefined): boolean {
-  return typeof value === 'string' && value.startsWith(PREFIX)
+  return isSealedValue(value)
 }
 
-/** Encrypt a token for storage (unchanged when no key is configured). */
+/**
+ * Encrypt a token for storage.
+ *
+ * No key: throws TokenKeyMissingError in production; elsewhere returns the
+ * value unchanged. An empty value, or one already sealed, is returned as is.
+ */
 export function sealToken<T extends string | null | undefined>(value: T): T {
+  if (typeof value !== 'string' || value === '' || isSealed(value)) return value
   const k = key()
-  if (!k || typeof value !== 'string' || value === '' || isSealed(value)) return value
-  const iv = crypto.randomBytes(12)
-  const cipher = crypto.createCipheriv('aes-256-gcm', k, iv)
-  const ct = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()])
-  const tag = cipher.getAuthTag()
-  return (PREFIX + Buffer.concat([iv, tag, ct]).toString('base64')) as T
+  if (!k) {
+    if (tokenKeyRequired()) throw new TokenKeyMissingError()
+    return value
+  }
+  return sealWithKey(k, value) as T
 }
 
 /** The usable token: opens a sealed value, passes a plain one through. */
 export function openToken<T extends string | null | undefined>(value: T): T {
   if (!isSealed(value)) return value
   const k = key()
-  if (!k) throw new Error('A Gmail token is encrypted but TOKEN_ENCRYPTION_KEY is not set')
-  const raw = Buffer.from((value as string).slice(PREFIX.length), 'base64')
-  const decipher = crypto.createDecipheriv('aes-256-gcm', k, raw.subarray(0, 12))
-  decipher.setAuthTag(raw.subarray(12, 28))
-  return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8') as T
+  if (!k) throw new TokenUnreadableError('no_key')
+  try {
+    return openWithKey(k, value as string) as T
+  } catch {
+    throw new TokenUnreadableError('wrong_key')
+  }
 }
