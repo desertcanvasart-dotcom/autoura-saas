@@ -76,7 +76,7 @@ function fakeSupabase(opts: { template?: string | null; templateError?: boolean;
         }
         return { data: opts.existing ? { id: opts.existing } : null, error: null }
       },
-      update: (row: Row) => { writes.push({ op: 'update', row }); return { eq: async () => ({ error: null }) } },
+      update: (row: Row) => { writes.push({ op: 'update', row }); const done = { eq: () => done, then: (ok: (v: { error: null }) => unknown) => Promise.resolve({ error: null }).then(ok) }; return done },
       insert: (row: Row) => {
         writes.push({ op: 'insert', row })
         return { select: () => ({ single: async () => ({ data: { id: 'new-dep' }, error: null }) }) }
