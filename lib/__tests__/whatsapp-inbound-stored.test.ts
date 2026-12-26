@@ -35,6 +35,9 @@ function adminDb() {
       then: (res: (v: unknown) => unknown) => {
         const v = op === 'insert' && table === 'whatsapp_messages'
           ? { error: insertError }
+          // Every conversation this phone has (the shared-number rule, migration 549).
+          : op === 'select' && table === 'whatsapp_conversations'
+          ? { data: conversation ? [conversation] : [], error: lookupError }
           : table === 'clients' ? { data: [], error: null } : { data: null, error: null }
         return Promise.resolve(v).then(res)
       },
@@ -108,10 +111,12 @@ describe('an incoming WhatsApp message', () => {
     expect(sends).toEqual([])
   })
 
-  it('from a number no company knows is acknowledged and nothing is stored', async () => {
+  it('from a number no company knows is acknowledged and held for a super admin — in no company’s inbox', async () => {
     conversation = null
     expect((await POST(inbound())).status).toBe(200)
-    expect(inserts).toEqual([])
+    expect(inserts.map(i => i.table)).toEqual(['whatsapp_held_messages'])
+    expect(inserts[0].row).toMatchObject({ message_sid: 'SM1', reason: 'no_company' })
+    expect(sends).toEqual([])
   })
 
   it('is never read or written through the browser client', () => {
