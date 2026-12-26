@@ -5,6 +5,10 @@
 // Receives structured planning briefs from the Travel2Egypt AI Concierge.
 //
 // Auth:        HMAC-SHA256, X-Autoura-Signature: t=<unix>,v1=<hex>  (see lib/concierge-webhook-auth.ts)
+//              signed with the brand's OWN secret (lib/website-webhook-auth.ts,
+//              migration 549). The brand is the one whose secret verified the
+//              request; a body naming another brand is refused. The old shared
+//              secret still verifies during the changeover, until retired.
 // Idempotency: UNIQUE(conversation_id, brief_revision)             (see lib/concierge-brief-intake.ts)
 // Schema/map:  lib/concierge-brief-schema.ts
 //
@@ -26,7 +30,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { notifyTeam, bellSnippet } from '@/lib/notifications'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import {
-  verifyConciergeSignature,
   getConfiguredSecrets,
   signConciergePayload,
   SIGNATURE_HEADER,
@@ -35,6 +38,7 @@ import {
   DRY_RUN_HEADER,
   DEFAULT_TOLERANCE_SECONDS,
 } from '@/lib/concierge-webhook-auth'
+import { verifyWebsiteWebhook, brandForRequest, sharedSecretRetiredForTenant, stampSecretUse } from '@/lib/website-webhook-auth'
 import { validateBrief, mapBrief } from '@/lib/concierge-brief-schema'
 import { resolveConciergeTenant, isConciergeEnabled } from '@/lib/concierge-brand-routing'
 import { ingestBrief, type IngestOutcome } from '@/lib/concierge-brief-intake'
@@ -75,11 +79,18 @@ export async function POST(request: NextRequest) {
   const rawBody = await request.text()
 
   // 2. Signature verification (HMAC-SHA256, dual-secret, replay window).
-  const verify = verifyConciergeSignature({
-    rawBody,
-    signatureHeader: request.headers.get(SIGNATURE_HEADER),
-    timestampHeader: request.headers.get(TIMESTAMP_HEADER),
-  })
+  //    Each brand's own secret first; the shared one only during the changeover.
+  let verify
+  try {
+    verify = await verifyWebsiteWebhook(getSupabase(), {
+      rawBody,
+      signatureHeader: request.headers.get(SIGNATURE_HEADER),
+      timestampHeader: request.headers.get(TIMESTAMP_HEADER),
+    })
+  } catch (err) {
+    console.error('[concierge] secrets could not be read', { requestId, error: (err as Error).message })
+    return json({ success: false, error: 'The request could not be verified. Safe to retry.' }, 500)
+  }
   if (!verify.ok) {
     // Server misconfig (no secret) is our fault -> 500; everything else -> 401.
     const status = verify.code === 'no_secret_configured' ? 500 : 401
@@ -104,7 +115,17 @@ export async function POST(request: NextRequest) {
     )
   }
 
+  // 4b. Whose request this is: the brand of the secret that verified it,
+  //     never the body's word alone (migration 549).
+  const decided = await brandForRequest(getSupabase(), verify, validation.payload.brand)
+  if (!decided.ok) {
+    console.warn('[concierge] brand rejected', { requestId, code: decided.code, secret_used: verify.secretUsed })
+    return json({ success: false, error: decided.message, code: decided.code }, decided.status)
+  }
+
   const mapped = mapBrief(validation.payload)
+  // A brief signed with a brand's secret but naming no brand is that brand's.
+  if (decided.brand && !mapped.briefRow.brand) (mapped.briefRow as Record<string, unknown>).brand = decided.brand
 
   console.log('[concierge] brief received', {
     requestId,
@@ -119,11 +140,20 @@ export async function POST(request: NextRequest) {
   // 5. Route to a tenant (brand mapping, else env/first-tenant legacy path)
   //    and enforce the per-tenant concierge switch. Runs before dry-run so a
   //    dry-run previews the real outcome; reads only, no writes.
-  const routing = await resolveConciergeTenant(getSupabase(), validation.payload.brand)
+  const routing = await resolveConciergeTenant(getSupabase(), decided.brand)
   if (!routing.ok) {
     const status = routing.code === 'no_tenant' ? 500 : 422
     console.warn('[concierge] routing rejected', { requestId, code: routing.code, brand: mapped.briefRow.brand ?? null })
     return json({ success: false, error: routing.message, code: routing.code }, status)
+  }
+  // The old no-brand path (shared secret, CONCIERGE_WEBHOOK_TENANT_ID) is
+  // closed for a company whose brand has retired the shared secret.
+  if (verify.via === 'shared' && routing.via === 'env' && await sharedSecretRetiredForTenant(getSupabase(), routing.tenantId)) {
+    console.warn('[concierge] shared secret retired for the receiving company', { requestId, tenant_id: routing.tenantId })
+    return json(
+      { success: false, error: 'The shared secret is no longer accepted for the receiving company. Sign with the brand’s own secret.', code: 'shared_secret_retired' },
+      401
+    )
   }
   if (!(await isConciergeEnabled(getSupabase(), routing.tenantId))) {
     console.warn('[concierge] tenant has concierge disabled', { requestId, tenant_id: routing.tenantId, via: routing.via })
@@ -171,6 +201,8 @@ export async function POST(request: NextRequest) {
       200
     )
   }
+
+  await stampSecretUse(getSupabase(), routing.brand, verify.secretUsed)
 
   // 7. Ingest (idempotent upsert + revision history).
   try {
@@ -269,15 +301,16 @@ export async function GET(request: NextRequest) {
         signed_content: '`${t}.${rawBody}`',
         algorithm: 'HMAC-SHA256, lowercase hex',
         tolerance_seconds: DEFAULT_TOLERANCE_SECONDS,
-        dual_secret: 'CONCIERGE_WEBHOOK_SECRET (current) and CONCIERGE_WEBHOOK_SECRET_PREVIOUS (rotation overlap) both accepted',
+        per_brand_secret: 'Each brand signs with its own secret (created in super-admin). The request is filed for the brand whose secret verified it; a body naming another brand -> 403 `brand_mismatch`. After a rotation the previous secret is accepted for 24 hours.',
+        shared_secret: 'Legacy: CONCIERGE_WEBHOOK_SECRET (and _PREVIOUS) is still accepted for a brand until it is retired for that brand -> 401 `shared_secret_retired` afterwards.',
       },
-      // Count only — never leaks secret values. 0 means env is not configured.
+      // Count only — never leaks secret values. The shared (legacy) secrets in env.
       secrets_configured: getConfiguredSecrets().length,
       routing: {
         brand_field:
           'Optional payload field `brand` (string, <=64 chars, case-insensitive). Routes the brief to the tenant mapped in concierge_brand_mappings (super-admin managed). Unmapped or deactivated brand -> 422.',
         fallback:
-          'No brand -> CONCIERGE_WEBHOOK_TENANT_ID env, else the oldest tenant (legacy single-tenant path).',
+          'No brand -> the brand of the secret that signed the request; on the shared secret, CONCIERGE_WEBHOOK_TENANT_ID env, else refused.',
         feature_gate:
           'The resolved tenant must have the concierge feature enabled (tenant_features.concierge_enabled, toggled in super-admin) -> 403 `concierge_disabled` otherwise.',
       },

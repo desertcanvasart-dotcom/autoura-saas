@@ -15916,6 +15916,59 @@ export interface Database {
           },
         ]
       }
+      website_webhook_secrets: {
+        Row: {
+          brand_key: string
+          created_at: string
+          created_by: string | null
+          last_own_used_at: string | null
+          last_shared_used_at: string | null
+          previous_secret_ciphertext: string | null
+          previous_secret_expires_at: string | null
+          rotated_at: string | null
+          rotated_by: string | null
+          secret_ciphertext: string
+          shared_secret_allowed: boolean
+          updated_at: string
+        }
+        Insert: {
+          brand_key: string
+          created_at?: string
+          created_by?: string | null
+          last_own_used_at?: string | null
+          last_shared_used_at?: string | null
+          previous_secret_ciphertext?: string | null
+          previous_secret_expires_at?: string | null
+          rotated_at?: string | null
+          rotated_by?: string | null
+          secret_ciphertext: string
+          shared_secret_allowed?: boolean
+          updated_at?: string
+        }
+        Update: {
+          brand_key?: string
+          created_at?: string
+          created_by?: string | null
+          last_own_used_at?: string | null
+          last_shared_used_at?: string | null
+          previous_secret_ciphertext?: string | null
+          previous_secret_expires_at?: string | null
+          rotated_at?: string | null
+          rotated_by?: string | null
+          secret_ciphertext?: string
+          shared_secret_allowed?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_webhook_secrets_brand_key_fkey"
+            columns: ["brand_key"]
+            isOneToOne: true
+            referencedRelation: "concierge_brand_mappings"
+            referencedColumns: ["brand_key"]
+          },
+        ]
+      }
       whatsapp_blocked_numbers: {
         Row: {
           id: string

@@ -378,6 +378,41 @@ secret.
   it.
 - Deployments should track release tags, not `main`.
 
+## Website webhook secrets
+
+The websites send concierge briefs (`/api/webhooks/concierge`) and enquiry forms (`/api/webhooks/website-lead`) to the app, signed. Each brand signs with **its own secret**, and the app files the request for the brand whose secret verified it. A request that names another brand is refused (`403 brand_mismatch`).
+
+- **Where they live.** Table `website_webhook_secrets` (migration 549), one row per brand, sealed with AES-256-GCM under `EVENTS_SECRET_KEY`. Service role only. Managed in **Super admin → Concierge brand routing** (the key button).
+- **`EVENTS_SECRET_KEY` must be set** on the web service. Without it no brand secret can be created (the screen says so) and existing ones cannot be opened.
+- **Shown once.** A secret is displayed when created and never again. Lost it: press the key button again to replace it.
+- **The old shared secret** (`CONCIERGE_WEBHOOK_SECRET`) still works for a brand until you press **Stop accepting** for that brand. After that a request for that brand signed with it is refused (`401 shared_secret_retired`).
+
+### Moving a website to its own secret (no enquiry lost)
+
+Do one brand at a time, the quietest first.
+
+1. Super admin → Concierge brand routing → key button on the brand. Copy the secret.
+2. Put it in that website's hosting settings as its webhook secret (the Travel2Egypt and Sawa sites call it `AUTOURA_WEBHOOK_SECRET`) and redeploy the website. Until the redeploy the site keeps signing with the shared secret, which still works.
+3. Send a test enquiry from the site (or its dry run). Back on the screen, **Own secret last used** shows the time.
+4. Only then press **Stop accepting** on the shared secret for that brand.
+5. When every brand shows "Shared secret refused", remove `CONCIERGE_WEBHOOK_SECRET` and `CONCIERGE_WEBHOOK_SECRET_PREVIOUS` from the web service.
+
+Undo at any step: **Accept again** puts the shared secret back for that brand at once; putting the old value back in the website undoes step 2.
+
+A website that sends for **more than one brand** needs each brand's secret and must sign each request with the secret of the brand it names.
+
+### Replacing a secret
+
+Press the key button again. The secret before it keeps working for 24 hours; update the website within that time.
+
+### If `EVENTS_SECRET_KEY` is lost or changed
+
+Brand secrets can no longer be opened: requests signed with them are refused (the log says "a brand secret could not be opened"). Nothing is accepted in their place. Fix: set the new key, press **Accept again** where needed so sites fall back to the shared secret, then create each brand's secret again and update the websites. The same key seals the outbound event subscription secrets, which would also need re-creating.
+
+### What is logged
+
+Each accepted request logs `secret_used`: `brand:current`, `brand:previous`, `shared:current` or `shared:previous`. Never a value.
+
 ## Optional integrations
 
 - **Stripe billing.** Leave `STRIPE_*` unset to manage tenants by hand in the
