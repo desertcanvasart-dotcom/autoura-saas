@@ -92,6 +92,17 @@ describe('"They said yes"', () => {
     expect((await ask({ saidYes: true, overrideCapacity: true, role: 'manager' })).status).toBe(200)
   })
 
+  it('a trip in the past is not booked, and the quote stays open; today still is', async () => {
+    tables.itineraries[0].start_date = '2026-03-01'
+    const r = await ask({ saidYes: true })
+    expect(r.status).toBe(400)
+    expect(r.json.error).toBe("The trip's first day, 1 Mar 2026, is in the past. Correct the trip's dates first.")
+    expect(tables.bookings).toHaveLength(0)
+    expect(quote().status).toBe('viewed')
+    tables.itineraries[0].start_date = '2027-01-10'
+    expect((await ask({ saidYes: true })).status).toBe(200)
+  })
+
   it('without it, an open quote is still not booked', async () => {
     expect((await ask()).status).toBe(400)
     expect(tables.bookings).toHaveLength(0)
@@ -114,6 +125,13 @@ describe('the customer presses Accept', () => {
     expect(tables.bookings).toHaveLength(0)
     expect(bells[0].title).toMatch(/not booked yet/)
     expect(bells[0].message).toMatch(/full on 3 Mar/)
+  })
+
+  it('a trip in the past: accepted, not booked, and the team hears which date', async () => {
+    tables.itineraries[0].start_date = '2026-03-01'
+    expect(await accept()).toEqual({ ok: true })
+    expect(tables.bookings).toHaveLength(0)
+    expect(bells[0].message).toMatch(/1 Mar 2026, is in the past/)
   })
 
   it('switched off, or the switch unreadable: no booking', async () => {

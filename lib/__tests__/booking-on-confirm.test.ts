@@ -1,3 +1,6 @@
+import { pastTripProblem } from '@/lib/bookings/past-trip'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, it, expect } from 'vitest'
 import { itineraryBookingFacts } from '@/lib/bookings/booking-on-confirm'
 import { resolveDepositRule, DEFAULT_DEPOSIT_PERCENT, DEFAULT_DEPOSIT_DUE_DAYS } from '@/lib/bookings/deposit-rule'
@@ -95,5 +98,19 @@ describe('itineraryBookingFacts', () => {
     const r = itineraryBookingFacts({ ...priced, num_adults: 0, num_children: 0, num_travelers: 0 })
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.reason).toMatch(/travellers/)
+  })
+})
+
+describe('a trip in the past', () => {
+  it('is refused with its date; today and later are fine', () => {
+    expect(pastTripProblem('2025-03-09', '2026-12-27')).toMatch(/9 Mar 2025, is in the past/)
+    expect(pastTripProblem('2026-12-27', '2026-12-27')).toBeNull()
+    expect(pastTripProblem('2027-01-02T00:00:00', '2026-12-27')).toBeNull()
+  })
+
+  it('confirming an itinerary checks it before a booking number is taken', () => {
+    const src = readFileSync(path.join(process.cwd(), 'lib/bookings/create-booking-on-confirm.ts'), 'utf8')
+    expect(src.indexOf('pastTripProblem(facts')).toBeGreaterThan(-1)
+    expect(src.indexOf('pastTripProblem(facts')).toBeLessThan(src.indexOf("rpc('generate_booking_number')"))
   })
 })

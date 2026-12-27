@@ -9,6 +9,7 @@
 
 import type { createAdminClient } from '@/lib/supabase-server'
 import { b2bNumTravelers, b2bTotalAmount, b2cNumTravelers, b2cTotalAmount, calculatorTripFacts } from '@/lib/bookings/from-quote-facts'
+import { pastTripProblem } from '@/lib/bookings/past-trip'
 import { resolveDepositRule } from '@/lib/bookings/deposit-rule'
 import type { Tables, TablesInsert } from '@/types/database.types'
 import { quoteCompleteness, describeGaps } from '@/lib/pricing/quote-completeness'
@@ -323,6 +324,8 @@ export async function bookQuote(adminClient: ReturnType<typeof createAdminClient
 
   // Create booking
   const today = await tenantToday(adminClient, tenant_id)
+  const past = pastTripProblem(tripFacts.start_date, today)
+  if (past) return answer(400, { success: false, error: `${past}.` })
   const bookingData: TablesInsert<'bookings'> = {
     tenant_id,
     itinerary_id: itinerary_id ?? null,
