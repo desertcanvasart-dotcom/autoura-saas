@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ClipboardList } from 'lucide-react'
+import RequestCard from '@/components/inbox/RequestCard'
 import { showToast } from '@/app/contexts/ToastContext'
 import type { ChatRequest } from '@/lib/sales/chat-request'
 
@@ -61,7 +62,8 @@ export default function ChatRequestBar({ lookup, refreshKey, className = '' }: {
   if (!answer || (!answer.current && !answer.others.length)) return null
   const { current: r, others } = answer
   return (
-    <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 bg-white border-b border-gray-200 text-sm ${className}`} data-testid="chat-request-bar">
+    <div className={`bg-white border-b border-gray-200 text-sm ${className}`}>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2" data-testid="chat-request-bar">
       <ClipboardList className="w-4 h-4 text-primary-500 flex-shrink-0" aria-hidden />
       {r ? (
         <>
@@ -80,6 +82,8 @@ export default function ChatRequestBar({ lookup, refreshKey, className = '' }: {
           {others.map(o => <option key={o.id} value={o.id}>{named(o)}</option>)}
         </select>
       )}
+    </div>
+    {r && <RequestCard key={r.id} request={r.id} conversation={answer.conversationId} refreshKey={refreshKey} />}
     </div>
   )
 }

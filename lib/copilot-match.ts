@@ -17,6 +17,7 @@
 // party size are optional: a heuristic reads them from the text, the model
 // fills a gap when it is asked anyway.
 
+import { billTo } from '@/lib/ai/usage'
 import { createMessageWithRetry, replyText } from '@/lib/ai/anthropic-client'
 import { CLAUDE_MODEL } from '@/lib/ai/models'
 import { checkSharedRateLimit } from '@/lib/rate-limit-shared'
@@ -275,7 +276,7 @@ export async function matchEnquiry(db: Db, input: {
         const catalogue = tours.slice(0, MAX_TOURS_FOR_MODEL).map(t => `${t.id} | ${t.name}`).join('\n')
         const today = (input.today ?? new Date()).toISOString().slice(0, 10)
         const answer = readMatchAnswer(
-          await (input.ask ?? defaultAsk)(MATCH_PROMPT, `Today: ${today}\n\nCatalogue (id | name):\n${catalogue}\n\nEnquiry:\n${text}${input.pageUrl ? `\n\nSent from page: ${input.pageUrl}` : ''}`),
+          await billTo(input.tenantId, 'Tour matching', () => (input.ask ?? defaultAsk)(MATCH_PROMPT, `Today: ${today}\n\nCatalogue (id | name):\n${catalogue}\n\nEnquiry:\n${text}${input.pageUrl ? `\n\nSent from page: ${input.pageUrl}` : ''}`)),
           new Set(tours.map(t => t.id)),
         )
         if (answer) {

@@ -1,5 +1,6 @@
 'use client'
 
+import { unknownNationalityNote } from '@/lib/passport-basis'
 import { useState, useEffect } from 'react'
 import type { GridConfig, GridTotals, ClientType, PassportType } from '../types'
 import { VocabSelect } from '@/components/vocabulary'
@@ -74,7 +75,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
   }
 
   const togglePassport = () => {
-    update({ passport: config.passport === 'eu' ? 'non_eu' : 'eu' })
+    update({ passport: config.passport === 'eu' ? 'non_eu' : 'eu', passportByHand: true, passportAssumed: false })
   }
 
   const toggleGuide = () => {
@@ -179,6 +180,9 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
           >
             {config.passport === 'eu' ? 'EU' : 'Non-EU'}
           </button>
+          {config.passportAssumed && (
+            <span className="text-xs text-amber-800" title={unknownNationalityNote(config.passport)}>Nationality not known: higher price used</span>
+          )}
 
           {/* Tier */}
           <VocabSelect kind="tier" value={config.tier} onChange={tier => update({ tier })} placeholder={null}

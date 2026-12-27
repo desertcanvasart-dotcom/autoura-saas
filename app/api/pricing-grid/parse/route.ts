@@ -1,3 +1,4 @@
+import { billTo } from '@/lib/ai/usage'
 import { perMealEntries } from '@/lib/meals/meal-rate-meals'
 import { operatingCountryOf, regionTravelPhrase, isEgypt } from '@/lib/tenant-region'
 // ============================================
@@ -377,7 +378,8 @@ export async function POST(request: NextRequest) {
       // A trip plan's first draft (body.learn): with what this company's
       // customers changed in earlier plans (lib/trip-plans/lessons).
       const lessons = body.learn === true ? await loadPlanLessons(tenant_id) : []
-      return handleStructureParse(text, pax, await operatingCountryOf(tenant_id), ownAddresses, lessons)
+      const country = await operatingCountryOf(tenant_id)
+      return await billTo(tenant_id, 'Quote from text', () => handleStructureParse(text, pax, country, ownAddresses, lessons))
     }
 
     // 1. Fetch all rates for this tenant
@@ -398,7 +400,7 @@ export async function POST(request: NextRequest) {
     // 2. What the customer asked for, read without rates or package. A reply
     // that cannot be used leaves no list, and the operator is told so; the
     // pricing goes on as before.
-    const reading = toReading(await askForJson(READING_PROMPT, `Read this request:\n\n${text}`, 'low'), text)
+    const reading = toReading(await billTo(tenant_id, 'Quote from text', () => askForJson(READING_PROMPT, `Read this request:\n\n${text}`, 'low')), text)
     const asked = airportAsked(reading)
 
     // What the customer is buying. Decides what the AI is TOLD to include and
@@ -520,10 +522,10 @@ Match the origin_city and destination_city of each transport entry to the day's 
     let aiResult: any = null
     let generationMode: 'parsed' | 'generated' = 'parsed'
 
-    aiResult = await askForJson(
+    aiResult = await billTo(tenant_id, 'Quote from text', () => askForJson(
       systemPrompt,
       `Parse this travel inquiry/itinerary into a priced day-by-day grid:\n\n${text}${readingForPrompt(reading)}`,
-    )
+    ))
 
     // 3. Stage 2: Generative fallback if 0 days
     if (!aiResult || !aiResult.days || aiResult.days.length === 0) {
@@ -539,7 +541,7 @@ ${rateCatalog}
 Return the same JSON format as before with suggested days, matching real rate IDs from the catalog.
 Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} covering popular sites, using only places that appear in the rates above.`
 
-      aiResult = await askForJson(genPrompt, `Generate a suggested itinerary for this inquiry:\n\n${text}`)
+      aiResult = await billTo(tenant_id, 'Quote from text', () => askForJson(genPrompt, `Generate a suggested itinerary for this inquiry:\n\n${text}`))
       if (!aiResult) {
         return NextResponse.json({
           success: false,

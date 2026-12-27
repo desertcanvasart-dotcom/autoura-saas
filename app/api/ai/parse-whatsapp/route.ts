@@ -1,3 +1,4 @@
+import { billTo } from '@/lib/ai/usage'
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyText } from '@/lib/ai/anthropic-client'
@@ -431,7 +432,7 @@ export async function POST(request: Request) {
       : buildGeneralExtractionPrompt()
 
     // Call Claude to analyze the conversation
-    const message = await createMessageWithRetry({
+    const message = await billTo(authResult.tenant_id, 'Quote from text', () => createMessageWithRetry({
       model: CLAUDE_MODEL,
       max_tokens: 16000,
       // Field extraction from a conversation.
@@ -442,7 +443,7 @@ export async function POST(request: Request) {
           content: `${systemPrompt}\n\n---\n\nINPUT TEXT:\n${conversation}`
         }
       ]
-    })
+    }))
 
     // Extract text content from Claude's response
     const responseText = replyText(message)

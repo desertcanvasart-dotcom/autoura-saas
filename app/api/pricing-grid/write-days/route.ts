@@ -15,6 +15,7 @@
 // the agency's Writing Rules. Read-only: the grid puts the text on the days,
 // and the normal save stores it. Counted as an AI generation.
 
+import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -124,7 +125,7 @@ export async function POST(request: NextRequest) {
     const style = styleBlock(itineraryRules(rules, tier), phrases)
     let reply: unknown = null
     try {
-      const response = await createMessageWithRetry({
+      const response = await billTo(tenant_id, 'Day texts', () => createMessageWithRetry({
         model: CLAUDE_MODEL,
         max_tokens: 16000,
         // Writing from given facts: some care, not deep reasoning.
@@ -146,7 +147,7 @@ export async function POST(request: NextRequest) {
             },
           ],
         }],
-      })
+      }))
       if (response.stop_reason === 'refusal' || response.stop_reason === 'max_tokens') {
         console.error(`[write-days] no usable reply (stop_reason=${response.stop_reason})`)
       } else {

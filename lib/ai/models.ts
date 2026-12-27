@@ -31,3 +31,22 @@ export const CLAUDE_MODEL_OPTIONS = [
   { value: 'claude-opus-5', label: 'Claude Opus 5' },
   { value: 'claude-haiku-4-5', label: 'Claude Haiku 4.5' },
 ] as const
+
+/**
+ * List prices in USD per million tokens, for the cost record per company
+ * (lib/ai/usage). An estimate: the bill itself is Anthropic's and OpenAI's.
+ * A model not listed is recorded with its tokens and no cost.
+ */
+export const MODEL_PRICES: Readonly<Record<string, { input: number; output: number }>> = {
+  'claude-sonnet-5': { input: 2, output: 10 },
+  'claude-sonnet-5-5': { input: 2, output: 10 },
+  'claude-sonnet-5-6': { input: 2, output: 10 },
+  'claude-opus-5': { input: 5, output: 25 },
+  'claude-opus-5-5': { input: 4, output: 20 },
+  'claude-opus-5-6': { input: 4, output: 20 },
+  'claude-haiku-4-5': { input: 1, output: 5 },
+  'claude-haiku-5-5': { input: 0.1, output: 0.5 },
+  // OpenAI, voice notes: input is audio.
+  'gpt-4o-mini-transcribe': { input: 3, output: 5 },
+  'gpt-4o-transcribe': { input: 6, output: 10 },
+}

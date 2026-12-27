@@ -1,3 +1,4 @@
+import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -100,7 +101,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     if (todo.length > 0) {
       const over = await aiBudgetDenied(r.auth.userId, r.auth.tenantId)
       if (over) return over
-      await draftMissing(admin, { tenantId: r.auth.tenantId, language: language as TranslatedLanguage, sources, retry: body.retry === true }, claudeModelCall)
+      await billTo(r.auth.tenantId, 'Customer language', () => draftMissing(admin, { tenantId: r.auth.tenantId, language: language as TranslatedLanguage, sources, retry: body.retry === true }, claudeModelCall))
     }
     return NextResponse.json(await state(admin, r.auth.tenantId, r.quote))
   } catch (e) {

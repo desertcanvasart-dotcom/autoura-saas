@@ -7,6 +7,7 @@
 // the /api/v1 handlers, and revoked when the run ends. So a run can never do
 // more than the agent's key could, and every call shows in its activity.
 
+import { billTo } from '@/lib/ai/usage'
 import type Anthropic from '@anthropic-ai/sdk'
 import { createMessageWithRetry, replyText } from '@/lib/ai/anthropic-client'
 import { agentRunModel } from '@/lib/ai/models'
@@ -273,7 +274,7 @@ export async function executeRun(db: Db, started: StartedRun, hooks: RunHooks = 
         await hooks.onHandBack?.(started, `Stopped after ${steps.length} steps without finishing.`).catch(() => {})
         return await finish('stopped', null, steps.length >= MAX_STEPS ? `Reached ${MAX_STEPS} steps.` : 'Reached the run\'s AI token limit.')
       }
-      const res = await createMessageWithRetry({ model: agentRunModel(), max_tokens: MAX_OUTPUT_TOKENS, system, tools: apiTools, messages })
+      const res = await billTo(started.tenantId, 'Agent runs', () => createMessageWithRetry({ model: agentRunModel(), max_tokens: MAX_OUTPUT_TOKENS, system, tools: apiTools, messages }))
       inputTokens += res.usage.input_tokens
       outputTokens += res.usage.output_tokens
       messages.push({ role: 'assistant', content: res.content })

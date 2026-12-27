@@ -13,6 +13,7 @@
 //   - lib/group-tours/reply refuses a text with another link or a price.
 // The team's bell says what was sent, so a person can follow on.
 
+import { billTo } from '@/lib/ai/usage'
 import type { gmail_v1 } from 'googleapis'
 import { createMessageWithRetry, replyText } from '@/lib/ai/anthropic-client'
 import { whatsappModel } from '@/lib/ai/models'
@@ -85,9 +86,9 @@ async function writeReply(db: Db, o: {
     businessName: tenant?.company_name || 'our travel agency',
     channel: o.channel, settings: o.settings, transcript: o.transcript, message: o.message.slice(0, MAX_MESSAGE_CHARS),
   })
-  const resp = await createMessageWithRetry({
+  const resp = await billTo(o.tenantId, 'Group tour answers', () => createMessageWithRetry({
     model: whatsappModel(), max_tokens: 8_000, system, messages: [{ role: 'user', content: user }],
-  })
+  }))
   return readGroupToursReply(replyText(resp), o.settings.url)
 }
 

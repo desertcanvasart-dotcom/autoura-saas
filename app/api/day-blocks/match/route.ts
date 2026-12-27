@@ -8,6 +8,7 @@
 // (lib/day-blocks/match.ts). Read-only: the Grid decides what to do with the
 // answer. An agency with no blocks gets no matches, and no AI call.
 
+import { billTo } from '@/lib/ai/usage'
 import { roleDenied } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
 
     const matches = await matchDaysToBlocks(days, blocks, async pending => {
       const prompt = matchPrompt(pending, blocks)
-      const response = await createMessageWithRetry({
+      const response = await billTo(tenant_id, 'Day blocks', () => createMessageWithRetry({
         model: CLAUDE_MODEL,
         max_tokens: 8000,
         // Picking from a list: a little reasoning, not deep thought.
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
             { type: 'text', text: prompt.days },
           ],
         }],
-      })
+      }))
       if (response.stop_reason === 'refusal' || response.stop_reason === 'max_tokens') {
         console.error(`[day-blocks/match] no usable reply (stop_reason=${response.stop_reason})`)
         return null

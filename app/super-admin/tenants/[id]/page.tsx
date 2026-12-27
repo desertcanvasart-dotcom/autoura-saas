@@ -143,10 +143,11 @@ export default function TenantDetailPage() {
     return <div className="p-6 text-gray-400">Tenant not found</div>
   }
 
-  const { tenant, members, features, subscription, recentActivity, usage } = data
+  const { tenant, members, features, subscription, recentActivity, usage, aiCost } = data
 
   const featureToggles = [
     { key: 'concierge_enabled', label: 'AI Concierge' },
+    { key: 'reads_requests', label: 'Read chats into request cards' },
   ]
 
   return (
@@ -357,6 +358,26 @@ export default function TenantDetailPage() {
                     <span className="text-white font-medium">{item.value || 0}</span>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* AI cost (migration 559) */}
+          {aiCost && (
+            <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">
+              <h2 className="text-sm font-semibold text-white mb-1">AI cost, last 30 days</h2>
+              <p className="text-xs text-gray-500 mb-3">An estimate from list prices.</p>
+              <div className="space-y-2 text-sm">
+                {aiCost.kinds.map((k: { kind: string; calls: number; cost: number }) => (
+                  <div key={k.kind} className="flex items-center justify-between">
+                    <span className="text-gray-400">{k.kind} ({k.calls})</span>
+                    <span className="text-white font-medium tabular-nums">${k.cost.toFixed(2)}</span>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between border-t border-gray-700 pt-2">
+                  <span className="text-gray-300">Total</span>
+                  <span className="text-white font-semibold tabular-nums">${aiCost.total.toFixed(2)}</span>
+                </div>
               </div>
             </div>
           )}

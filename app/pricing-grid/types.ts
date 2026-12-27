@@ -24,6 +24,11 @@ export interface GridConfig {
   /** The child rules this quote uses; unset = the company's. */
   childRules?: ChildRules | null
   passport: PassportType
+  /** Chosen with the button (or in the request): the nationality no longer sets it. */
+  passportByHand?: boolean
+  /** Nationality not known, and it changes the price: `passport` is the dearer
+   *  one (lib/passport-basis). The header and the quote say so. */
+  passportAssumed?: boolean
   tier: Tier
   clientType: ClientType
   /** What the customer is buying — decides which day components the grid

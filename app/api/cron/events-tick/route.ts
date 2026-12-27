@@ -8,6 +8,7 @@ import { alertSubscriptionDisabled } from '@/lib/events/alerts'
 import { approvalsTick } from '@/lib/approvals/tick'
 import { agentsTick } from '@/lib/agents/runtime/tick'
 import { executeRun } from '@/lib/agents/runtime/run'
+import { claimReadings, processReading } from '@/lib/request-card/server'
 import { ringHandBack } from '@/lib/agents/runtime/bell'
 
 // ============================================
@@ -44,7 +45,11 @@ export async function POST(request: NextRequest) {
     if (agents.started.length) {
       after(() => Promise.all(agents.started.map(s => executeRun(admin as never, s, { onHandBack: (st, reason) => ringHandBack(admin as never, st, reason).then(() => {}) }))))
     }
-    return NextResponse.json({ ...report, approvals, agents: { started: agents.started.length, ...('error' in agents ? { error: agents.error } : {}) } })
+    // Chats quiet for a minute are read into their request card
+    // (lib/request-card, migration 559), after this answer too.
+    const toRead = await claimReadings(admin as never).catch(e => { console.error('request cards:', e instanceof Error ? e.message : e); return [] })
+    if (toRead.length) after(() => Promise.all(toRead.map(r => processReading(admin as never, r))))
+    return NextResponse.json({ ...report, reading: toRead.length, approvals, agents: { started: agents.started.length, ...('error' in agents ? { error: agents.error } : {}) } })
   } catch (e) {
     return NextResponse.json(
       { success: false, more: false, error: `Events tick could not run: ${e instanceof Error ? e.message : String(e)}` },

@@ -1,3 +1,4 @@
+import { passportBasis } from '@/lib/passport-basis'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { matchTourTemplate, getTemplateWithPricing } from '@/lib/tour-matcher-service'
@@ -68,20 +69,8 @@ export async function POST(request: NextRequest) {
     // ============================================
     // DETERMINE EUR/NON-EUR PASSPORT
     // ============================================
-    let isEuroPassport = is_euro_passport
-    if (isEuroPassport === null && nationality) {
-      const euCountries = [
-        'austria', 'belgium', 'bulgaria', 'croatia', 'cyprus', 'czech', 'denmark',
-        'estonia', 'finland', 'france', 'germany', 'greece', 'hungary', 'ireland',
-        'italy', 'latvia', 'lithuania', 'luxembourg', 'malta', 'netherlands',
-        'poland', 'portugal', 'romania', 'slovakia', 'slovenia', 'spain', 'sweden',
-        'norway', 'iceland', 'liechtenstein', 'switzerland'
-      ]
-      isEuroPassport = euCountries.some(c => 
-        nationality.toLowerCase().includes(c)
-      )
-    }
-    isEuroPassport = isEuroPassport ?? false
+    // Not known: non-EU, the dearer one.
+    const isEuroPassport = is_euro_passport ?? passportBasis(nationality) === 'eu'
 
 
 

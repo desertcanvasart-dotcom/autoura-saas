@@ -4,6 +4,7 @@
 // Uses Claude vision for images/PDFs, basic XML parsing for DOCX
 // ============================================
 
+import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyText } from '@/lib/ai/anthropic-client'
@@ -64,11 +65,11 @@ export async function POST(request: NextRequest) {
     }
     // --- Images: use Claude vision ---
     else if (mimeType?.startsWith('image/') || lowerName.match(/\.(png|jpg|jpeg|webp|gif)$/)) {
-      extractedText = await extractTextWithVision(file, mimeType || 'image/png')
+      extractedText = await billTo(authResult.tenant_id, 'Uploaded files', () => extractTextWithVision(file, mimeType || 'image/png'))
     }
     // --- PDF: use Claude vision (send as document) ---
     else if (lowerName.endsWith('.pdf') || mimeType === 'application/pdf') {
-      extractedText = await extractTextFromPdf(file)
+      extractedText = await billTo(authResult.tenant_id, 'Uploaded files', () => extractTextFromPdf(file))
     }
     // --- Plain text ---
     else if (lowerName.endsWith('.txt') || mimeType?.startsWith('text/')) {
