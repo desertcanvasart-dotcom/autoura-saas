@@ -37,7 +37,7 @@ describe('AI cost per company', () => {
     expect(await aiCostOf({ from: () => q }, 't', 30)).toEqual({ total: 2.75, kinds: [{ kind: 'B', calls: 2, cost: 2 }, { kind: 'A', calls: 2, cost: 0.75 }] })
   })
   it('every place that calls Claude names a company, there or where it is called from', () => {
-    const files = execSync(`grep -rl "createMessageWithRetry(" lib app --include='*.ts' | grep -v __tests__`, { encoding: 'utf8' }).trim().split('\n')
+    const files = execSync("git grep -l 'createMessageWithRetry(' -- 'lib/*.ts' 'app/*.ts' ':!*__tests__*'", { encoding: 'utf8' }).trim().split('\n')
     const without = files.filter(f => !readFileSync(f, 'utf8').includes('billTo(')).sort()
     // The client itself, and the one whose caller names it (lib/email/create-leads).
     expect(without).toEqual(['lib/ai/anthropic-client.ts', 'lib/email/email-leads.ts'])
