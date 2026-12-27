@@ -18,6 +18,8 @@ const GET_A_NUMBER =
 // answers POST, so it always showed "Configuration Incomplete".
 interface ConfigStatus {
   configured: boolean
+  /** No number to send from: never connected, or disconnected. */
+  no_number?: boolean
   provider: 'twilio' | 'meta'
   has_credentials: boolean
   has_number: boolean
@@ -123,7 +125,7 @@ export default function WhatsAppSettingsPage() {
             ) : (
               <>
                 <AlertCircle className="w-3 h-3" />
-                <span>Configuration Incomplete</span>
+                <span>{config?.no_number ? 'No number connected' : 'Configuration Incomplete'}</span>
               </>
             )}
           </div>
@@ -141,14 +143,16 @@ export default function WhatsAppSettingsPage() {
 
           <div className="space-y-0">
             {([
-              ['Provider', config?.provider === 'meta' ? 'Meta Cloud API' : 'Twilio', null],
-              ['Credentials', config?.has_credentials ? 'Set' : 'Missing', config?.has_credentials ? 'ok' : 'bad'],
+              ...(config?.no_number ? [] : [
+                ['Provider', config?.provider === 'meta' ? 'Meta Cloud API' : 'Twilio', null],
+                ['Credentials', config?.has_credentials ? 'Set' : 'Missing', config?.has_credentials ? 'ok' : 'bad'],
+              ]),
               [
                 'Your WhatsApp number',
                 config?.whatsapp_number
                   ? `${config.whatsapp_number} ${config.own_number ? '(your own)' : '(shared platform number)'}`
-                  : 'Not set',
-                config?.whatsapp_number ? null : 'bad',
+                  : config?.no_number ? 'None' : 'Not set',
+                config?.whatsapp_number || config?.no_number ? null : 'bad',
               ],
             ] as Array<[string, string, 'ok' | 'bad' | null]>).map(([key, value, tone]) => (
               <div key={key} className="flex items-center justify-between py-2.5 border-b border-gray-100 last:border-0">
@@ -167,7 +171,7 @@ export default function WhatsAppSettingsPage() {
             ))}
           </div>
 
-          {config && !config.own_number && config.provider !== 'meta' && (
+          {config && !config.own_number && !config.no_number && config.provider !== 'meta' && (
             <p className="mt-3 text-[11px] text-gray-500">
               You send from the shared platform number. Someone writing to it for the first time cannot be matched to
               your company. {GET_A_NUMBER}
@@ -179,8 +183,8 @@ export default function WhatsAppSettingsPage() {
               <div className="flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
                 <div className="text-xs text-amber-800">
-                  <p className="font-medium mb-1">WhatsApp is not set up yet</p>
-                  <p>{GET_A_NUMBER}</p>
+                  <p className="font-medium mb-1">{config?.no_number ? 'Your company has no WhatsApp number' : 'WhatsApp is not set up yet'}</p>
+                  <p>{config?.no_number && 'It cannot send WhatsApp messages now. '}{GET_A_NUMBER}</p>
                 </div>
               </div>
             </div>
@@ -188,7 +192,7 @@ export default function WhatsAppSettingsPage() {
         </div>
 
         {/* Test Connection */}
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-5">
+        {!config?.no_number && <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-5">
           <div className="flex items-center gap-2 mb-4">
             <Phone className="w-4 h-4 text-gray-500" />
             <h2 className="text-sm font-semibold text-gray-900">Test Connection</h2>
@@ -261,7 +265,7 @@ export default function WhatsAppSettingsPage() {
               </div>
             )}
           </div>
-        </div>
+        </div>}
 
         {/* What goes after WhatsApp's 24-hour window, by purpose (lib/whatsapp-templates.ts) */}
         <TemplatesCard refreshKey={created} />
