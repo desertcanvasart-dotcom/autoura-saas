@@ -24,6 +24,7 @@ export interface Conversation {
   contact_phone: string | null
   last_inbound_at: string | null
   last_outbound_at: string | null
+  assigned_team_member_id?: string | null
 }
 export interface Enquiry { facts: CaseFacts; talk: Talk; conversations: Conversation[]; step: EnquiryStep | null; savedTour: SavedTour | null }
 /** The day tour a website request names, and the one variation to price. */
@@ -41,7 +42,7 @@ function must<T>(what: string, r: { data: T | null; error: DbError | null }): T 
   return r.data
 }
 
-async function companyClock(admin: Admin, tenantId: string, now: Date): Promise<Clock> {
+export async function companyClock(admin: Admin, tenantId: string, now: Date): Promise<Clock> {
   const { data: t, error } = await admin.from('tenants').select('working_hours, timezone').eq('id', tenantId).single()
   if (error || !t) throw new Error(`enquiries: could not read the company: ${error?.message ?? 'not found'}`)
   const timeZone = resolveTimeZone(t.timezone)
@@ -81,7 +82,7 @@ export async function loadEnquiries(admin: Admin, tenantId: string, now: Date, c
   const conversations: Conversation[] = []
   for (const ids of chunks([...new Set(cases.map(c => c.client_id))])) {
     conversations.push(...must('conversations', await fetchAllPages<Conversation, DbError>((from, to) =>
-      admin.from('unified_conversations').select('id, client_id, whatsapp_conversation_id, contact_phone, last_inbound_at, last_outbound_at')
+      admin.from('unified_conversations').select('id, client_id, whatsapp_conversation_id, contact_phone, last_inbound_at, last_outbound_at, assigned_team_member_id')
         .eq('tenant_id', tenantId).in('client_id', ids).order('id').range(from, to) as never)))
   }
 

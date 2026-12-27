@@ -36,7 +36,7 @@ function db() {
   return { from, rpc: (_n: string, a: Row) => { const q = from('cases') as { eq: (c: string, v: unknown) => unknown }; return a.p_case_id ? q.eq('id', a.p_case_id) : q } }
 }
 vi.mock('@/lib/supabase-server', () => ({ createAdminClient: () => db(), adminDb: () => db() }))
-vi.mock('@/lib/notifications', () => ({ createNotification: async (n: unknown) => { state.bells.push(n) } }))
+vi.mock('@/lib/notifications', () => ({ createNotification: async (n: unknown) => { state.bells.push(n) }, notifyTeam: async (n: unknown) => { state.bells.push(n) }, notifyUserOnce: async (n: unknown) => { state.bells.push(n) } }))
 vi.mock('@/lib/whatsapp', () => ({ providerForTenant: async () => 'twilio', sendWhatsAppTemplate: async (m: unknown) => { state.sent.push(m); return { success: true, messageId: 'SM1' } } }))
 vi.mock('@/lib/inbox/who-replied', () => ({ assignOnReply: async () => {} }))
 
@@ -211,6 +211,24 @@ describe('one task per request', () => {
     await go([enquiry(1)])
     expect(state.rows.tasks[0]).toMatchObject({ assigned_to: 'm1', assigned_agent_id: null })
     expect(state.bells).toHaveLength(1)
+  })
+  it('no seat, alerts on: the person who has the request, else open to all and the owner is told', async () => {
+    Object.assign(state.rows, { seats: [], team_members: [{ id: 'm1', tenant_id: 't', is_active: true }, { id: 'gone', tenant_id: 't', is_active: false }] })
+    const list = [
+      enquiry(1, { facts: facts({ id: 'case1', client_id: 'c1', assigned_to: 'm1' }) }),
+      enquiry(2, { conversations: [{ id: 'u2', assigned_team_member_id: 'm1' }] as never }),
+      enquiry(3), enquiry(4, { facts: facts({ id: 'case4', client_id: 'c4', assigned_to: 'gone' }) })]
+    expect((await syncEnquiryTasks(db() as never, 't', list, NOW, true)).opened).toBe(4)
+    expect(Object.fromEntries(state.rows.tasks.map(t => [t.linked_id, t.assigned_to]))).toEqual({ c1: 'm1', c2: 'm1', c3: null, c4: null })
+    expect(state.rows.tasks[0]).toMatchObject({ seat_id: null, department_id: null, assigned_agent_id: null })
+    expect(state.bells.filter(b => (b as Row).team_member_id === 'm1')).toHaveLength(2)
+    expect(state.bells.filter(b => String((b as Row).roles) === 'owner')).toHaveLength(2)
+    expect((await syncEnquiryTasks(db() as never, 't', list, NOW, true)).opened).toBe(0)
+  })
+  it('alerts on, and an agent in the seat: the agent, as before', async () => {
+    await syncEnquiryTasks(db() as never, 't', [enquiry(1, { facts: facts({ client_id: 'c1', assigned_to: 'm1' }) })], NOW, true)
+    expect(state.rows.tasks[0]).toMatchObject({ assigned_agent_id: 'a1', assigned_to: null, seat_id: 's1' })
+    expect(state.bells).toHaveLength(0)
   })
 })
 

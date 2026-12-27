@@ -65,6 +65,21 @@ export function workingMinutes(from: Date, to: Date, hours: WorkingHours, timeZo
   return Math.min(total, cap)
 }
 
+/** The office's last closing time up to `at`; null when it is open at `at`, or did not open in the week before. */
+export function lastWorkingEnd(at: Date, hours: WorkingHours, timeZone: string): Date | null {
+  let zone = timeZone
+  try { offsetAt(at.getTime(), zone) } catch { zone = 'UTC' }
+  const t = at.getTime()
+  const today = Math.floor((t + offsetAt(t, zone)) / DAY) * DAY
+  for (let day = today; day >= today - 7 * DAY; day -= DAY) {
+    if (!hours.days.includes(new Date(day).getUTCDay())) continue
+    const end = instantOf(day, hours.end, zone)
+    if (end <= t) return new Date(end)
+    if (instantOf(day, hours.start, zone) <= t) return null
+  }
+  return null
+}
+
 export type Lateness = 'ok' | 'amber' | 'red'
 
 export function latenessOf(since: string | null, now: Date, hours: WorkingHours, timeZone: string): Lateness {

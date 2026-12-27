@@ -13,6 +13,7 @@ import {
   canTransition, isCovered, normalizeStatus, replyDeadline, type CoveredBy, type ServiceBookingStatus,
 } from '@/lib/bookings/service-booking-states'
 import { recordServiceBookingEvent, type EventActor, type EventChannel } from '@/lib/bookings/service-booking-events'
+import { notifyTeam } from '@/lib/notifications'
 import { syncSupplierExpense, type SupplierExpenseResult } from '@/lib/bookings/supplier-expense'
 
 export interface TransitionInput {
@@ -114,5 +115,17 @@ export async function transitionServiceBooking(
   if (!logged.ok) console.error('[service-booking] event:', logged.error)
 
   const expense = await syncSupplierExpense(db, tenantId, input.id)
+  // The office sees it on its own screen; after a supplier's answer, a job or
+  // an agent, nobody would (audit H9).
+  if (!expense.ok && input.actor !== 'operator') {
+    console.error('[service-booking] expense:', input.id, expense.error)
+    const line = updated as { supplier_name?: string | null; service_description?: string | null }
+    await notifyTeam({
+      tenant_id: tenantId, dedupe_key: `supplier-cost:${input.id}`, type: 'service_booking',
+      title: `Cost not saved: ${line.supplier_name || 'a supplier'}`,
+      message: `${line.service_description || 'The service'} is ${input.to}, but what you owe for it was not updated. Open it and press “Sync from itinerary”.`,
+      link: `/bookings/${input.bookingId}?tab=suppliers&line=${input.id}`,
+    }).catch(e => console.error('[service-booking] could not tell the office:', e))
+  }
   return { ok: true, row: updated, expense }
 }

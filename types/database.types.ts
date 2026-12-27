@@ -13141,6 +13141,7 @@ export interface Database {
           group_tours_reply_enabled: boolean
           group_tours_url: string | null
           group_tours_message: string | null
+          quiet_alerts: boolean
           reads_requests: boolean
         }
         Insert: {
@@ -13164,6 +13165,7 @@ export interface Database {
           group_tours_reply_enabled?: boolean
           group_tours_url?: string | null
           group_tours_message?: string | null
+          quiet_alerts?: boolean
           reads_requests?: boolean
         }
         Update: {
@@ -13187,6 +13189,7 @@ export interface Database {
           group_tours_reply_enabled?: boolean
           group_tours_url?: string | null
           group_tours_message?: string | null
+          quiet_alerts?: boolean
           reads_requests?: boolean
         }
         Relationships: [
@@ -16254,6 +16257,42 @@ export interface Database {
           },
         ]
       }
+      whatsapp_window_alerts: {
+        Row: {
+          conversation_id: string
+          waiting_since: string
+          tenant_id: string
+          created_at: string
+        }
+        Insert: {
+          conversation_id: string
+          waiting_since: string
+          tenant_id: string
+          created_at?: string
+        }
+        Update: {
+          conversation_id?: string
+          waiting_since?: string
+          tenant_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_window_alerts_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "unified_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_window_alerts_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chat_readings: {
         Row: {
           conversation_id: string
@@ -17211,6 +17250,10 @@ export interface Database {
       note_whatsapp_consent: {
         Args: { p_tenant_id: string; p_message_sid: string; p_stop: boolean; p_words?: string }
         Returns: string
+      }
+      whatsapp_windows_closing: {
+        Args: { p_tenant_id: string; p_now: string }
+        Returns: { conversation_id: string; waiting_since: string; last_inbound_at: string; name: string | null; assigned_to: string | null }[]
       }
       whatsapp_send_state: {
         Args: { p_tenant_id: string; p_phone: string; p_number?: string; p_meta?: boolean }
