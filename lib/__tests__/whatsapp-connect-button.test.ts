@@ -274,6 +274,14 @@ describe('when a step fails', () => {
     expect(row()).toMatchObject({ state: 'active', problem: null })
   })
 
+  it('waits a minute for the registration, which is slow at Meta, and 15 seconds for the rest', async () => {
+    const wait = vi.spyOn(AbortSignal, 'timeout')
+    await connect()
+    const register = calls.findIndex(c => c.path.endsWith('/register'))
+    expect(wait.mock.calls[register][0]).toBe(60_000)
+    expect(new Set(wait.mock.calls.slice(0, register).map(([ms]) => ms))).toEqual(new Set([15_000]))
+  })
+
   it('a PIN set before: says where to turn it off', async () => {
     world.fail['/register'] = { code: 133005 }
     expect((await connect()).json.error).toMatch(/two-step verification/i)

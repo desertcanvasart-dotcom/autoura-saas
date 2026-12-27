@@ -69,6 +69,33 @@ export async function connectionForNumber(number: unknown): Promise<WhatsAppConn
   return e164 ? find('number', e164) : null
 }
 
+/** After this long an unfinished sign-up counts as given up. */
+const CONNECTING_FOR_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Is this number being connected right now? Meta delivers to a number as soon
+ * as it is registered, which can be before we know it is (a slow answer) and
+ * before the connection is active. The webhook then asks Meta to deliver the
+ * message again, as nothing else would ever show it.
+ *
+ * Asked after connectionForNumber said null, so a row that is active by now
+ * was finished in between: that counts too. A sign-up nobody touched for a day
+ * does not: Meta would be refused again and again for a number nobody uses.
+ */
+export async function numberIsConnecting(number: unknown): Promise<boolean> {
+  const e164 = toWhatsAppE164(number)
+  if (!e164) return false
+  const { createAdminClient } = await import('@/lib/supabase-server')
+  const { data, error } = await createAdminClient()
+    .from('whatsapp_connections').select('state, updated_at').eq('number', e164).maybeSingle()
+  if (error) {
+    if (error.code === '42P01' || error.code === 'PGRST205') return false
+    throw new Error(`WhatsApp connection lookup: ${error.message}`)
+  }
+  if (!data) return false
+  return data.state !== 'pending' || Date.now() - new Date(data.updated_at).getTime() < CONNECTING_FOR_MS
+}
+
 /** What the person whose send or template failed is told. */
 export const RECONNECT_MESSAGE =
   'Your company’s WhatsApp connection is not working. An admin can fix it in Settings → WhatsApp.'

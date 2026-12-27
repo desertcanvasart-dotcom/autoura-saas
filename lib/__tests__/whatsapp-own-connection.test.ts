@@ -202,6 +202,34 @@ describe('receiving', () => {
     expect(stored).toHaveLength(0)
   })
 
+  describe('while the number is still being connected', () => {
+    const signUp = (hoursAgo: number, state = 'pending') => {
+      db.connections[0].state = state
+      db.connections[0].updated_at = new Date(Date.now() - hoursAgo * 3_600_000).toISOString()
+    }
+
+    it('Meta is asked to deliver the message again, and it is stored once connected', async () => {
+      signUp(0)
+      expect((await viaMeta(NILE)).status).toBe(500)
+      expect(stored).toHaveLength(0)
+      signUp(0, 'active')
+      expect((await viaMeta(NILE)).status).toBe(200)
+      expect(stored.map(m => [m.message_sid, m.tenant_id])).toEqual([[`wamid.${NILE}`, 'nile']])
+    })
+
+    it('other companies’ messages are not held up', async () => {
+      signUp(0)
+      expect((await viaMeta(DELTA)).status).toBe(200)
+      expect(stored.map(m => m.tenant_id)).toEqual(['delta'])
+    })
+
+    it('a sign-up left for more than a day is not asked for again', async () => {
+      signUp(25)
+      expect((await viaMeta(NILE)).status).toBe(200)
+      expect(stored).toHaveLength(0)
+    })
+  })
+
   it('a photo is fetched with the token of the company it was sent to', async () => {
     await viaMeta(DELTA, { type: 'image', image: { id: 'm1', mime_type: 'image/jpeg' } })
     expect(calls[0]).toEqual({ url: expect.stringContaining('/m1'), auth: 'Bearer token-delta' })

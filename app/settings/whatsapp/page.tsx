@@ -7,6 +7,11 @@ import FollowUpTemplatesCard from '@/components/whatsapp/FollowUpTemplatesCard'
 import MetaTemplatesCard from '@/components/whatsapp/MetaTemplatesCard'
 import { MessageCircle, Send, Check, AlertCircle, Settings, Phone, Zap, Bot, Sparkles, Loader2, CheckCircle2, XCircle } from 'lucide-react'
 
+// The card at the top (ConnectWhatsAppCard) shows only in companies the
+// Autoura team switched on, so the text covers both.
+const GET_A_NUMBER =
+  'Press Connect WhatsApp at the top of this page to connect your own number. If you do not see it, ask Autoura support.'
+
 // /api/whatsapp/status — the page read /api/whatsapp/test, which only
 // answers POST, so it always showed "Configuration Incomplete".
 interface ConfigStatus {
@@ -220,7 +225,7 @@ export default function WhatsAppSettingsPage() {
           {config && !config.own_number && config.provider !== 'meta' && (
             <p className="mt-3 text-[11px] text-gray-500">
               You send from the shared platform number. Someone writing to it for the first time cannot be matched to
-              your company — ask the Autoura team for your own number so every message reaches you.
+              your company. {GET_A_NUMBER}
             </p>
           )}
 
@@ -230,9 +235,7 @@ export default function WhatsAppSettingsPage() {
                 <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
                 <div className="text-xs text-amber-800">
                   <p className="font-medium mb-1">WhatsApp is not set up yet</p>
-                  {/* An agency cannot edit server files: WhatsApp runs on the
-                      platform's account, and the Autoura team sets it up. */}
-                  <p>WhatsApp runs on Autoura&rsquo;s account. Contact Autoura support to have it switched on, or to get your own WhatsApp number.</p>
+                  <p>{GET_A_NUMBER}</p>
                 </div>
               </div>
             </div>
@@ -535,8 +538,8 @@ export default function WhatsAppSettingsPage() {
                 <span className="text-[10px] font-bold">1</span>
               </div>
               <div>
-                <p className="text-xs font-medium">Ask Autoura support</p>
-                <p className="text-white/70 text-[11px] mt-0.5">WhatsApp runs on Autoura&rsquo;s account; the team switches it on and can give you your own number.</p>
+                <p className="text-xs font-medium">{config?.own_number ? 'Your number is ready' : 'Get your own number'}</p>
+                <p className="text-white/70 text-[11px] mt-0.5">{config?.own_number ? 'Clients write to your company’s own number, and hear back from it.' : GET_A_NUMBER}</p>
               </div>
             </div>
 
