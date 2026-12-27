@@ -85,7 +85,7 @@ vi.mock('@/lib/supabase-server', () => ({
       const c: Record<string, unknown> = {}
       const self = () => c
       Object.assign(c, {
-        select: self, in: self, is: self, order: self, limit: self, eq: self,
+        select: self, in: self, is: self, contains: self, order: self, limit: self, eq: self,
         update: (row: Row) => { op = 'update'; updates.push({ table, row }); return c },
         insert: (row: Row) => { op = 'insert'; inserts.push({ table, row }); return c },
         maybeSingle: async () => {

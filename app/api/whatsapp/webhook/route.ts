@@ -39,6 +39,7 @@ import { readCashReceiptPhoto } from '@/lib/trip-cash-receipt-server'
 import { notifyTeam, bellSnippet } from '@/lib/notifications'
 import { createWhatsAppClient } from '@/lib/whatsapp-inbound-client'
 import { findClient, type FoundClient } from '@/lib/clients/find-or-create-lead'
+import { supplierSender, type SupplierSender } from '@/lib/whatsapp/supplier-sender'
 import { routeOnSharedNumber, conversationTenantsFor, holdInboundMessage } from '@/lib/whatsapp-shared-routing'
 import { toConversationPhone, conversationPhoneKeys } from '@/lib/whatsapp-phone'
 import { providerForNumber, tenantForWhatsAppNumber, toWhatsAppE164 } from '@/lib/whatsapp-tenant'
@@ -582,10 +583,21 @@ async function processInboundWhatsAppMessage({
     }
   }
 
+  // One of the company's suppliers, and not a client: never filed as one.
+  let supplier: SupplierSender | null = null
+  if (receivingTenantId && !clientId && !existingConversation?.client_id) {
+    try {
+      supplier = await supplierSender(supabase as never, receivingTenantId, phoneNumber)
+    } catch (error) {
+      storeFailed('supplier lookup', error as Error)
+    }
+    if (supplier) clientName = supplier.name
+  }
+
   // A first message to a company's own number: the sender becomes its
   // prospect and the conversation is opened under it below.
   if (ownerTenantId && !existingConversation) {
-    if (!clientId) {
+    if (!clientId && !supplier) {
       const created = await createWhatsAppClient(supabase, ownerTenantId, phoneNumber, senderName)
       if (created) {
         clientId = created.id
@@ -607,7 +619,7 @@ async function processInboundWhatsAppMessage({
 
     // Known conversation, unknown person: file them as a prospect now, so
     // the CRM has them and the update below links the conversation.
-    if (!clientId && !existingConversation.client_id && tenantId) {
+    if (!clientId && !supplier && !existingConversation.client_id && tenantId) {
       const created = await createWhatsAppClient(supabase, tenantId, phoneNumber, senderName)
       if (created) {
         clientId = created.id
@@ -617,7 +629,8 @@ async function processInboundWhatsAppMessage({
     }
 
     // Update conversation with client info if we found one and it wasn't linked
-    if (clientId) {
+    // (a supplier's chat takes only the name)
+    if (clientId || supplier) {
       await supabase
         .from('whatsapp_conversations')
         .update({
@@ -700,7 +713,7 @@ async function processInboundWhatsAppMessage({
         tenant_id: tenantId,
         dedupe_key: `wa:${conversationId}`,
         type: 'whatsapp_new_message',
-        title: `New WhatsApp message from ${clientName || senderName || phoneNumber}`,
+        title: `New WhatsApp message from ${supplier ? 'supplier ' : ''}${clientName || senderName || phoneNumber}`,
         message: bellSnippet(body) || (mediaUrl ? '📎 Attachment' : ''),
         link: '/inbox?channel=whatsapp',
       })
@@ -845,7 +858,7 @@ async function processInboundWhatsAppMessage({
   // drafts below wait for it, and none follows an answer that has gone.
   let groupToursAnswer: Promise<boolean> | null = null
   const groupToursAnswered = (text: string): Promise<boolean> => {
-    if (!tenantId || !conversationId || msgError || !text.trim()) return Promise.resolve(false)
+    if (!tenantId || !conversationId || msgError || supplier || !text.trim()) return Promise.resolve(false)
     groupToursAnswer ??= answerGroupToursOnWhatsApp(supabase as never, {
       tenantId, conversationId, phoneNumber, messageSid, text, customerName: clientName || senderName,
     })
@@ -859,7 +872,7 @@ async function processInboundWhatsAppMessage({
   // From a customer with a trip ahead: noticed on the booking until someone
   // adds it (lib/extras-chat). Saves a suggestion; sends and charges nothing.
   const noticeExtras = async (text: string) => {
-    if (!tenantId || !conversationId || msgError || !text.trim()) return
+    if (!tenantId || !conversationId || msgError || supplier || !text.trim()) return
     await noticeExtrasOnWhatsApp(supabase as never, { tenantId, conversationId, messageSid, text })
   }
   if (body) after(() => noticeExtras(body))
@@ -873,7 +886,7 @@ async function processInboundWhatsAppMessage({
   // `deferred`: already running after the response (the voice-note path),
   // so generate now instead of scheduling another after().
   const pregenerateDrafts = async (text: string, deferred = false) => {
-    if (!tenantId || !conversationId) return
+    if (!tenantId || !conversationId || supplier) return
     try {
       const { data: features } = await supabase
         .from('tenant_features')

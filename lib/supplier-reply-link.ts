@@ -169,6 +169,8 @@ export interface RequestMessageInput {
   url: string
   /** The supplier's own page (449), when the office has sent them one. */
   pageUrl?: string | null
+  /** The company's own WhatsApp number (E.164), where a written answer is seen. */
+  answerOn?: string | null
 }
 
 export function buildServiceRequestMessage(m: RequestMessageInput): string {
@@ -183,6 +185,7 @@ export function buildServiceRequestMessage(m: RequestMessageInput): string {
   if (m.clientName?.trim()) lines.push(`👤 Client: ${m.clientName.trim()}`)
   const name = m.assign === 'car' ? ' You can name the car (plate) there too.' : m.assign === 'guide' ? ' You can name the guide there too.' : ''
   lines.push('', `Please answer within ${m.replyHours} hour${m.replyHours === 1 ? '' : 's'} with one tap on this link (no login).${name}`, m.url)
+  if (m.answerOn) lines.push('', `Prefer to write? Send your answer to our company WhatsApp: ${m.answerOn}`)
   if (m.pageUrl) lines.push('', `All your bookings with us: ${m.pageUrl}`)
   return lines.join('\n')
 }

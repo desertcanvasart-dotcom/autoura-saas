@@ -5,11 +5,12 @@
 // ============================================
 // Its stage, quote, booking and who handles it, with the card on the sales
 // board one click away. When the app filed the chat under the wrong request,
-// "Move" puts it right. Nothing for a chat without a client or a request.
+// "Move" puts it right. A supplier's chat says so;
+// nothing for any other chat without a client or a request.
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Calculator, ClipboardList } from 'lucide-react'
+import { Calculator, ClipboardList, Truck } from 'lucide-react'
 import RequestCard from '@/components/inbox/RequestCard'
 import SaidYes from '@/components/inbox/SaidYes'
 import { showToast } from '@/app/contexts/ToastContext'
@@ -30,6 +31,7 @@ export default function ChatRequestBar({ lookup, refreshKey, className = '' }: {
   className?: string
 }) {
   const [answer, setAnswer] = useState<Answer | null>(null)
+  const [supplier, setSupplier] = useState<string | null>(null)
   const [moving, setMoving] = useState(false)
   const query = new URLSearchParams(Object.entries(lookup).filter((e): e is [string, string] => Boolean(e[1]))).toString()
 
@@ -37,7 +39,7 @@ export default function ChatRequestBar({ lookup, refreshKey, className = '' }: {
     if (!query) { setAnswer(null); return }
     const res = await fetch(`/api/conversations/request?${query}`).catch(() => null)
     const body = res?.ok ? await res.json().catch(() => null) : null
-    if (alive() && body?.success) setAnswer(body.data)
+    if (alive() && body?.success) { setAnswer(body.data); setSupplier(body.supplier?.name ?? null) }
   }, [query])
   useEffect(() => {
     let alive = true
@@ -61,6 +63,14 @@ export default function ChatRequestBar({ lookup, refreshKey, className = '' }: {
     } finally { setMoving(false) }
   }
 
+  if (supplier) {
+    return (
+      <div className={`flex items-center gap-2 bg-white border-b border-gray-200 px-4 py-2 text-sm text-gray-600 ${className}`} data-testid="chat-supplier-bar">
+        <Truck className="w-4 h-4 text-primary-500 flex-shrink-0" aria-hidden />
+        <span><span className="font-medium text-gray-900">{supplier}</span> is one of your suppliers, so this chat is not a customer enquiry.</span>
+      </div>
+    )
+  }
   if (!answer || (!answer.current && !answer.others.length)) return null
   const { current: r, others } = answer
   return (
