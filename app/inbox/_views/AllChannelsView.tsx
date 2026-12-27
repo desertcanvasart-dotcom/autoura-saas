@@ -1,6 +1,7 @@
 'use client'
 
 import ChatBookingBar from '@/components/booking/ChatBookingBar'
+import { chatPhone, chatPhoneText } from '@/lib/whatsapp-phone'
 import ChatRequestBar from '@/components/inbox/ChatRequestBar'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useAuth } from '@/app/contexts/AuthContext'
@@ -338,7 +339,7 @@ export default function ConversationsPage() {
                         </div>
                         <div className="flex items-center gap-2 mt-1 text-xs text-gray-400">
                           {conv.contact_phone && (
-                            <span className="inline-flex items-center gap-1"><Smartphone className="w-3 h-3" /> {conv.contact_phone.slice(-4)}</span>
+                            <span className="inline-flex items-center gap-1"><Smartphone className="w-3 h-3" /> {chatPhone(conv.contact_phone)?.slice(-4) ?? 'No number'}</span>
                           )}
                           {conv.contact_email && (
                             <span className="inline-flex items-center gap-1 min-w-0"><Mail className="w-3 h-3 shrink-0" /> <span className="truncate">{conv.contact_email}</span></span>
@@ -381,7 +382,7 @@ export default function ConversationsPage() {
                       </h2>
                       <div className="flex items-center gap-3 text-sm text-gray-500">
                         {selectedConversation.contact_phone && (
-                          <span className="inline-flex items-center gap-1"><Smartphone className="w-4 h-4" /> {selectedConversation.contact_phone}</span>
+                          <span className="inline-flex items-center gap-1"><Smartphone className="w-4 h-4" /> {chatPhoneText(selectedConversation.contact_phone)}</span>
                         )}
                         {selectedConversation.contact_email && (
                           <span className="inline-flex items-center gap-1"><Mail className="w-4 h-4" /> {selectedConversation.contact_email}</span>
@@ -417,7 +418,7 @@ export default function ConversationsPage() {
                 key={selectedConversation.id}
                 lookup={selectedConversation.client
                   ? { client: selectedConversation.client.id }
-                  : { phone: selectedConversation.contact_phone, email: selectedConversation.contact_email }}
+                  : { phone: chatPhone(selectedConversation.contact_phone), email: selectedConversation.contact_email }}
                 chat={{ channel: selectedConversation.whatsapp_conversation_id ? 'whatsapp' : 'email', conversation_id: selectedConversation.id }}
                 refreshKey={selectedConversation.messages?.length ?? 0}
               />

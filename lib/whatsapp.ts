@@ -22,7 +22,7 @@ import { sendViaMeta, sendTemplateViaMeta, isMetaConfigured } from './whatsapp-c
 import { noSenderMessage, providerForNumber, whatsAppSenderFor } from './whatsapp-tenant'
 import { connectionForTenant } from './whatsapp-connection'
 import { formatPhoneForWhatsApp } from './communication-utils'
-import { toConversationPhone } from './whatsapp-phone'
+import { isWhatsAppUserId, toConversationPhone } from './whatsapp-phone'
 import { noTemplateMessage, sendRule, type RefusalCode, type SendingNumber } from './whatsapp-rules'
 import { purposeInfo, templateToSend, type TemplatePurpose, type TemplateValues } from './whatsapp-templates'
 import { splitWhatsAppText, META_TEXT_LIMIT, TWILIO_TEXT_LIMIT } from './whatsapp-split'
@@ -317,6 +317,7 @@ export async function sendStopNotice(input: { tenantId: string; to: string; body
  */
 export async function internationalNumber(to: string, tenantId?: string | null): Promise<string> {
   const raw = String(to ?? '').trim()
+  if (isWhatsAppUserId(raw)) return raw
   const compact = raw.replace(/[\s\-().]/g, '')
   if (compact.startsWith('+')) return compact
   if (compact.startsWith('00')) return '+' + compact.slice(2)

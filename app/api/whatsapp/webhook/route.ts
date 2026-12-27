@@ -41,7 +41,7 @@ import { createWhatsAppClient } from '@/lib/whatsapp-inbound-client'
 import { findClient, type FoundClient } from '@/lib/clients/find-or-create-lead'
 import { supplierSender, type SupplierSender } from '@/lib/whatsapp/supplier-sender'
 import { routeOnSharedNumber, conversationTenantsFor, holdInboundMessage } from '@/lib/whatsapp-shared-routing'
-import { toConversationPhone, conversationPhoneKeys } from '@/lib/whatsapp-phone'
+import { chatPhoneText, conversationPhoneKeys, isWhatsAppUserId, toConversationPhone } from '@/lib/whatsapp-phone'
 import { providerForNumber, tenantForWhatsAppNumber, toWhatsAppE164 } from '@/lib/whatsapp-tenant'
 import { connectionForNumber, numberIsConnecting, type WhatsAppConnection } from '@/lib/whatsapp-connection'
 import { readAccountNotices } from '@/lib/whatsapp-account-notices'
@@ -293,7 +293,9 @@ async function handleMetaWebhook(request: NextRequest, rawBody: string) {
         toNumber: msg.to,
         body: msg.body,
         messageSid: msg.messageSid,
-        senderName: msg.profileName ?? null,
+        senderName: msg.profileName ?? (msg.username ? `@${msg.username}` : null),
+        userId: msg.userId ?? null,
+        username: msg.username ?? null,
         // The bytes are ours now, in a private bucket — there is no external
         // URL to keep, and Meta's own download link expires in ~5 minutes.
         mediaUrl: null,
@@ -435,10 +437,13 @@ interface InboundWhatsAppMessage {
   mediaFilename: string | null
   /** The sender's WhatsApp profile name (Twilio ProfileName, Meta contacts[].profile.name); null when absent. */
   senderName: string | null
+  /** Meta's ID for the sender; phoneNumber is this ID when WhatsApp gave no number. */
+  userId?: string | null
+  username?: string | null
 }
 
 async function processInboundWhatsAppMessage({
-  phoneNumber,
+  phoneNumber: sentFrom,
   toNumber,
   body,
   messageSid,
@@ -446,8 +451,11 @@ async function processInboundWhatsAppMessage({
   mediaStoragePath,
   mediaType,
   mediaFilename,
-  senderName
+  senderName,
+  userId = null,
+  username = null,
 }: InboundWhatsAppMessage) {
+  let phoneNumber = sentFrom
   // The service connection. The provider calls with no user session, and the
   // WhatsApp tables only show and accept a signed-in user's own company's
   // rows: on the anonymous browser client every lookup came back empty and
@@ -505,6 +513,17 @@ async function processInboundWhatsAppMessage({
   }
   // The one company this message can belong to. Always set from here on.
   const routedTenantId = ownerTenantId ?? sharedTenantId
+
+  // Meta names the sender by an ID, with or without their number. The number
+  // this company knows for that ID is used; one that came now is remembered,
+  // and joins the chat they opened without it (migration 564).
+  if (userId && routedTenantId) {
+    const { data: known, error } = await supabase.rpc('whatsapp_sender', {
+      p_tenant_id: routedTenantId, p_user_id: userId, ...(isWhatsAppUserId(phoneNumber) ? {} : { p_phone: phoneNumber }),
+    })
+    if (error || !known) storeFailed('sender lookup', error)
+    phoneNumber = known
+  }
 
   // ============================================
   // STEP 1a: The conversation — it says whose contact this is
@@ -651,7 +670,9 @@ async function processInboundWhatsAppMessage({
         client_id: clientId,
         client_name: clientName,
         tenant_id: clientTenantId,
-        status: 'active'
+        status: 'active',
+        ...(userId ? { wa_user_id: userId } : {}),
+        ...(username ? { wa_username: username } : {}),
       })
       .select('id, tenant_id')
       .single()
@@ -713,7 +734,7 @@ async function processInboundWhatsAppMessage({
         tenant_id: tenantId,
         dedupe_key: `wa:${conversationId}`,
         type: 'whatsapp_new_message',
-        title: `New WhatsApp message from ${supplier ? 'supplier ' : ''}${clientName || senderName || phoneNumber}`,
+        title: `New WhatsApp message from ${supplier ? 'supplier ' : ''}${clientName || senderName || chatPhoneText(phoneNumber)}`,
         message: bellSnippet(body) || (mediaUrl ? '📎 Attachment' : ''),
         link: '/inbox?channel=whatsapp',
       })
@@ -757,7 +778,7 @@ async function processInboundWhatsAppMessage({
             tenant_id: tenantId,
             dedupe_key: `wa:${conversationId}`,
             type: 'whatsapp_new_message',
-            title: `${clientName || senderName || phoneNumber} asked to stop WhatsApp messages`,
+            title: `${clientName || senderName || chatPhoneText(phoneNumber)} asked to stop WhatsApp messages`,
             message: `They wrote “${stop.words}”. You can write to them on WhatsApp again once they write to you.`,
             link: '/inbox?channel=whatsapp',
           })

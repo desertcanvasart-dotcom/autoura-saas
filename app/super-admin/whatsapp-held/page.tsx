@@ -6,6 +6,7 @@
 // its message waits here until someone gives it to a company. Backed by
 // /api/super-admin/whatsapp-held (GET) and …/[id]/assign (POST).
 
+import { chatPhoneText } from '@/lib/whatsapp-phone'
 import { useEffect, useState, useCallback } from 'react'
 import { Inbox, Check } from 'lucide-react'
 
@@ -143,7 +144,7 @@ export default function HeldWhatsAppPage() {
                 <tr key={m.id} className="border-b border-gray-700/50 align-top">
                   <td className="px-5 py-3 text-sm text-gray-300 whitespace-nowrap">{when(m.received_at)}</td>
                   <td className="px-5 py-3 text-sm text-gray-200">
-                    <div className="font-mono text-xs">{m.from_number}</div>
+                    <div className="font-mono text-xs">{chatPhoneText(m.from_number)}</div>
                     {m.sender_name && <div className="text-gray-400 text-xs">{m.sender_name}</div>}
                   </td>
                   <td className="px-5 py-3 text-sm text-gray-200 max-w-md">

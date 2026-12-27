@@ -16536,6 +16536,8 @@ export interface Database {
           is_hidden: boolean
           hidden_at: string | null
           hidden_by: string | null
+          wa_user_id: string | null
+          wa_username: string | null
         }
         Insert: {
           id?: string
@@ -16554,6 +16556,8 @@ export interface Database {
           is_hidden?: boolean
           hidden_at?: string | null
           hidden_by?: string | null
+          wa_user_id?: string | null
+          wa_username?: string | null
         }
         Update: {
           id?: string
@@ -16572,6 +16576,8 @@ export interface Database {
           is_hidden?: boolean
           hidden_at?: string | null
           hidden_by?: string | null
+          wa_user_id?: string | null
+          wa_username?: string | null
         }
         Relationships: [
           {
@@ -17264,6 +17270,10 @@ export interface Database {
       whatsapp_windows_closing: {
         Args: { p_tenant_id: string; p_now: string }
         Returns: { conversation_id: string; waiting_since: string; last_inbound_at: string; name: string | null; assigned_to: string | null }[]
+      }
+      whatsapp_sender: {
+        Args: { p_tenant_id: string; p_user_id: string; p_phone?: string }
+        Returns: string
       }
       whatsapp_send_state: {
         Args: { p_tenant_id: string; p_phone: string; p_number?: string; p_meta?: boolean }

@@ -1,3 +1,4 @@
+import { chatPhoneText } from '@/lib/whatsapp-phone'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
 import { createNotification } from '@/lib/notifications'
@@ -98,7 +99,7 @@ export async function POST(request: NextRequest) {
         .single()
 
       if (teamMember) {
-        const clientName = conversation.client_name || conversation.phone_number
+        const clientName = conversation.client_name || chatPhoneText(conversation.phone_number)
 
         // teamMember was fetched via the tenant-scoped (RLS) client above, so it
         // is guaranteed to belong to the caller's tenant.

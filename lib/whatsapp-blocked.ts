@@ -11,7 +11,11 @@
 // Inside Autoura only: the sender's WhatsApp still delivers to the number.
 // A WhatsApp-level block exists on Meta's Cloud API alone, not on Twilio.
 
+import { isWhatsAppUserId } from './whatsapp-phone'
 import { toWhatsAppE164 } from './whatsapp-tenant'
+
+/** What a block is kept under: the number, or the WhatsApp ID of somebody without one. */
+const blockKey = (raw: unknown): string | null => isWhatsAppUserId(raw) ? raw : toWhatsAppE164(raw)
 
 export interface BlockedNumber {
   id: string
@@ -27,7 +31,7 @@ export interface BlockedNumber {
 export function checkBlockNumber(raw: unknown):
   | { ok: true; number: string }
   | { ok: false; error: string } {
-  const number = toWhatsAppE164(raw)
+  const number = blockKey(raw)
   if (!number) {
     return { ok: false, error: 'Enter the number in international form, with its country code (e.g. +20 100 123 4567).' }
   }
@@ -36,7 +40,7 @@ export function checkBlockNumber(raw: unknown):
 
 /** The block (if any) for this number in a list the page already holds. */
 export function findBlocked<T extends { phone_number: string }>(list: T[], phone: unknown): T | null {
-  const number = toWhatsAppE164(phone)
+  const number = blockKey(phone)
   if (!number) return null
   return list.find(b => b.phone_number === number) ?? null
 }
@@ -64,7 +68,7 @@ interface BlockedReader {
  * rather than file a message that may be from a blocked number.
  */
 export async function inboundIsBlocked(db: BlockedReader, tenantId: string, phone: unknown): Promise<boolean> {
-  const number = toWhatsAppE164(phone)
+  const number = blockKey(phone)
   if (!number) return false
   const { data, error } = await db
     .from('whatsapp_blocked_numbers')

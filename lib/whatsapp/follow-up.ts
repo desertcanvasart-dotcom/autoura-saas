@@ -11,6 +11,7 @@ import { providerForTenant, sendWhatsAppTemplate } from '@/lib/whatsapp'
 import { assignOnReply } from '@/lib/inbox/who-replied'
 import { createAdminClient } from '@/lib/supabase-server'
 import { findBlocked } from '@/lib/whatsapp-blocked'
+import { chatPhoneText, isWhatsAppUserId } from '@/lib/whatsapp-phone'
 import {
   fillTemplate, firstNameOf, followUpOrder, readTemplate, templateProblem, templateVariables, windowState,
   type FollowUpLanguage, type StoredTemplate, type TemplateValues,
@@ -33,7 +34,7 @@ const textFor = (t: StoredTemplate | undefined, values: TemplateValues) => {
   const variables = t && templateVariables(t, values)
   return t && variables ? { template: t, variables, text: fillTemplate(t.body, variables) } : null
 }
-const e164 = (n: string) => (n.startsWith('+') ? n : `+${n}`)
+const e164 = (n: string) => (n.startsWith('+') || isWhatsAppUserId(n) ? n : `+${n}`)
 
 /** Since when this phone asked to stop; null when it did not, or wrote again. */
 async function stoppedAt(db: Db, tenantId: string, phone: string): Promise<string | null> {
@@ -97,7 +98,7 @@ export async function followUpTarget(db: Db, tenantId: string, conversationId: s
     target: {
       targetTable: 'whatsapp_conversations',
       payload: { conversation_id: conversationId, channel: 'whatsapp', recipient, language },
-      preview: { what: `Follow up ${r.thread.client_name || recipient} on WhatsApp`, recipient_name: r.thread.client_name, recipient, channel: 'whatsapp', language, message: text, inbox_id: r.inboxId },
+      preview: { what: `Follow up ${r.thread.client_name || chatPhoneText(recipient)} on WhatsApp`, recipient_name: r.thread.client_name, recipient: chatPhoneText(recipient), channel: 'whatsapp', language, message: text, inbox_id: r.inboxId },
       fingerprint: ['follow_up', recipient, fpTime(r.theirs), fpTime(r.ours), text].join('|'),
     },
   }

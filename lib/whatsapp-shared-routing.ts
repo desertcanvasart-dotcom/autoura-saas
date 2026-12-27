@@ -18,7 +18,7 @@
 // counts, because only a conversation shows the company and this phone have
 // actually spoken on WhatsApp.
 
-import { conversationPhoneKeys } from './whatsapp-phone'
+import { chatPhoneText, conversationPhoneKeys } from './whatsapp-phone'
 import { toWhatsAppE164 } from './whatsapp-tenant'
 import { noteConsent } from '@/lib/whatsapp-consent'
 import { inboundIsBlocked } from './whatsapp-blocked'
@@ -181,7 +181,7 @@ export async function assignHeldMessage(
         tenant_id: tenantId,
         dedupe_key: `wa:${conversation.id}`,
         type: 'whatsapp_new_message',
-        title: `New WhatsApp message from ${conversation.clientName || held.sender_name || held.from_number}`,
+        title: `New WhatsApp message from ${conversation.clientName || held.sender_name || chatPhoneText(held.from_number)}`,
         message: bellSnippet(held.message_body ?? '') || (held.media_url || held.media_storage_path ? '📎 Attachment' : ''),
         link: '/inbox?channel=whatsapp',
       })
