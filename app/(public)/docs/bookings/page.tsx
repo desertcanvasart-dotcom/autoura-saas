@@ -26,13 +26,13 @@ export default function BookingsPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Creating a Booking</h2>
         <p className="text-gray-600 mb-3">A booking is created in one of these ways:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>By itself</strong> &mdash; When a customer accepts a quote on its page. Its status is <strong>Awaiting deposit</strong>, or <strong>Confirmed</strong> when you ask for no deposit. If it can&apos;t be made, you get an alert with the reason and the customer reads that you are confirming their booking. Check that the hotels and guides are free, then send the supplier requests. We can switch this off for your company.</li>
+          <li><strong>By itself</strong> &mdash; When a customer accepts a quote on its page. Its status is <strong>Pending Deposit</strong>, or <strong>Confirmed</strong> when you ask for no deposit. If it can&apos;t be made, you get an alert with the reason and the customer reads that you are confirming their booking. Check that the hotels and guides are free, then send the supplier requests. We can switch this off for your company.</li>
           <li><strong>From a chat</strong> &mdash; When the customer says yes in a message, click <strong>They said yes</strong> above the messages. The quote is marked accepted and the booking is made. With several quotes open, you choose which one.</li>
           <li><strong>From an accepted quote</strong> &mdash; Open the B2C or B2B quote, set its status to <strong>Accepted</strong>, then click <strong>Convert to Booking</strong> and confirm <strong>Create booking</strong>. The button stays disabled until the quote is accepted.</li>
           <li><strong>From an itinerary</strong> &mdash; Confirming an itinerary creates its booking. On the itinerary page, <strong>Convert to Booking</strong> confirms it; <strong>Create Booking</strong> books an itinerary that is already confirmed; once booked, <strong>Go to Booking BK-&hellip;</strong> opens it. These bookings are marked <strong>DIRECT</strong>.</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          A new booking starts as <strong>Pending Deposit</strong>, with the deposit set by your company&apos;s deposit rule. A conversion is refused &mdash; and says why &mdash; when the quote has unpriced services, no price or no traveller count, when its itinerary has no dates, or when the trip is already booked.
+          A new booking starts as <strong>Pending Deposit</strong>, with the deposit set by your company&apos;s deposit rule. A trip whose first day is in the past is not booked: correct its dates first. A conversion is refused &mdash; and says why &mdash; when the quote has unpriced services, no price or no traveller count, when its itinerary has no dates, or when the trip is already booked.
         </p>
         <Tip>
           A quote converts only once: afterwards the button reads <strong>View booking BK-&hellip;</strong> and opens it. A quote with services that have no price asks first, and books it as it is if you choose <strong>Book as it is</strong>.

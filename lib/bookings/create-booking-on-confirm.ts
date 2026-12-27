@@ -2,6 +2,7 @@ import { createAdminClient } from '@/lib/supabase-server'
 import { bookingCapacityProblems, describeCapacityProblems } from '@/lib/capacity/booking-capacity'
 import { otherVersionBooking } from '@/lib/quotes/quote-variants'
 import { itineraryBookingFacts } from '@/lib/bookings/booking-on-confirm'
+import { pastTripProblem } from '@/lib/bookings/past-trip'
 import { resolveDepositRule } from '@/lib/bookings/deposit-rule'
 import { syncBookingSuppliers } from '@/lib/bookings/booking-suppliers'
 import { roundToCurrency } from '@/lib/currency-totals'
@@ -56,6 +57,12 @@ export async function createBookingOnConfirm(
       return { booking: null, note: `Booking not created: ${facts.reason}.` }
     }
 
+    // The company's own day: on the UTC server, a booking made in Tokyo
+    // before 09:00 was dated yesterday and its deadline a day early.
+    const today = await tenantToday(admin, tenantId)
+    const past = pastTripProblem(facts.value.start_date, today)
+    if (past) return { booking: null, note: `Booking not created. ${past}, then create the booking.` }
+
     // The Capacity Calendar: a full or closed day takes no booking unless a
     // manager or admin confirmed with override (lib/capacity/booking-capacity).
     // The itinerary is still confirmed; the note says why there is no booking.
@@ -84,10 +91,6 @@ export async function createBookingOnConfirm(
     }
 
     const deposit_amount = roundToCurrency((facts.value.total_amount * rule.depositPercent) / 100, facts.value.currency)
-    // The company's own day: on the UTC server, a booking made in Tokyo
-    // before 09:00 was dated yesterday and its deadline a day early.
-    const today = await tenantToday(admin, tenantId)
-
     const { data: booking, error: insertError } = await admin
       .from('bookings')
       .insert({
