@@ -7,6 +7,7 @@ import { clampedIntParam, MAX_LIST_LIMIT } from '@/lib/http/list-params'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
 import { VISIBLE_MAIL_FILTER, pushToGmail } from '@/lib/email/mail-state'
 import { companyMailboxes } from '@/lib/gmail-mailbox'
+import { isHere } from '@/lib/website-chat/payload'
 
 export async function GET(
   request: NextRequest,
@@ -44,6 +45,7 @@ export async function GET(
     }
 
     let messages: any[] = []
+    let websiteChat: Record<string, unknown> | null = null
 
     if (includeMessages) {
       // Get WhatsApp messages if linked
@@ -99,6 +101,27 @@ export async function GET(
         })))
       }
 
+      // The chat on the company's website (migration 565): all of theirs in
+      // the thread, the newest one to answer in.
+      const { data: chats, error: chatsError } = await supabase
+        .from('website_chats')
+        .select('id, mode, visitor_email, visitor_phone, wants_person_at, last_seen_at')
+        .eq('unified_conversation_id', id)
+        .order('created_at', { ascending: false })
+      if (chatsError) throw chatsError
+      if (chats?.length) {
+        const newest = chats[0]
+        websiteChat = { id: newest.id, mode: newest.mode, here: isHere(newest.last_seen_at), last_seen_at: newest.last_seen_at, email: newest.visitor_email, phone: newest.visitor_phone, wants_person: !!newest.wants_person_at }
+        const { data: said, error: saidError } = await supabase
+          .from('website_chat_messages')
+          .select('id, author, direction, content, sender_name, is_read, delivered_at, away_at, away_channel, away_error, created_at')
+          .in('chat_id', chats.map(c => c.id))
+          .order('created_at', { ascending: false }) // the newest, put in time order below
+          .limit(messagesLimit)
+        if (saidError) throw saidError
+        messages.push(...(said ?? []).map(m => ({ ...m, channel: 'website', message_at: m.created_at })))
+      }
+
       // Sort all messages by timestamp
       messages.sort((a, b) =>
         new Date(a.message_at).getTime() - new Date(b.message_at).getTime()
@@ -109,6 +132,7 @@ export async function GET(
       success: true,
       data: {
         ...conversation,
+        website_chat: websiteChat,
         messages
       }
     })
@@ -202,6 +226,15 @@ export async function PATCH(
         .eq('unified_conversation_id', id)
         .eq('direction', 'inbound')
         .eq('is_read', false)
+    }
+
+    if (body.action === 'mark_read') {
+      const { data: chats } = await supabase.from('website_chats').select('id').eq('unified_conversation_id', id)
+      if (chats?.length) {
+        const ids = chats.map(c => c.id)
+        await supabase.from('website_chat_messages').update({ is_read: true }).in('chat_id', ids).eq('direction', 'inbound').eq('is_read', false)
+        await Promise.all(ids.map(chat => markTeamNotificationsRead(`webchat:${chat}`)))
+      }
     }
 
     if (body.action === 'archive') {
