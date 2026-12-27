@@ -423,12 +423,14 @@ The Sawa website talks to the app in two more ways: it sends its departures (`PO
 
 ### Moving the Sawa site to its own secret (no sync lost)
 
+**Done on production on 27 December 2026**, all four steps. The steps stay here for the next time a site has to be moved.
+
 1. Deploy the app with this change. Nothing changes for the site: the old secret still works.
 2. On the **Sawa** site's hosting (Railway, repo "Sawa"): check `AUTOURA_BRAND_KEY` is `sawa`. Set `AUTOURA_SYNC_SECRET` to the same value as that site's `AUTOURA_WEBHOOK_SECRET` (its own brand secret). Redeploy the site. No code change on the site.
-3. Check: the app's log lines `[departure-mirror] sync` and `[capacity-feed] read` show `secret_used: brand:current` (before the change they show `sync:current`). The capacity line appears within about 10 minutes of a visit to the Sawa site; a departure line appears when a departure next changes. Super admin → Concierge brand routing shows a fresh **Own secret last used** for `sawa`.
-4. Only then remove `SAWA_SYNC_SECRET` (and `SAWA_SYNC_SECRET_PREVIOUS`) from the app's web service. From then on the old secret is refused for every brand.
+3. Check: the app's log lines `[departure-mirror] sync` and `[capacity-feed] read` show `secret_used: brand:current` (before the change they show `sync:current`). Neither line appears for a plain visit to the site. The capacity line appears when a traveller sends a booking or a date request (the site then reuses the answer for 10 minutes); a departure line appears when a departure next changes. A public booking changes its departure only after the traveller clicks the link in the confirmation email. Super admin → Concierge brand routing shows a fresh **Own secret last used** for `sawa`.
+4. Only then remove `SAWA_SYNC_SECRET` (and `SAWA_SYNC_SECRET_PREVIOUS`) from the app's web service, and **redeploy it**: removing the variable does not restart the app, and the old secret is accepted until it restarts. Check: `GET /api/webhooks/departures` shows `old_sync_secrets_configured: 0`. From then on the old secret is refused for every brand.
 
-Undo: step 4, put the variable back. Step 2, put the old value back in the Sawa site's `AUTOURA_SYNC_SECRET` (it is the app's `SAWA_SYNC_SECRET`, as long as step 4 has not been done).
+Undo: step 4, put the variable back with its old value and redeploy. Step 2, put the old value back in the Sawa site's `AUTOURA_SYNC_SECRET` (it is the app's `SAWA_SYNC_SECRET`, as long as step 4 has not been done).
 
 If the site is moved (step 2) **before** the app is deployed (step 1), both calls are refused until the app is deployed: departures are retried three times and then wait for the next change, and the site keeps taking requests without the closed dates. So keep the order.
 
