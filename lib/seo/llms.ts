@@ -12,6 +12,7 @@
 import { PRICING_TIERS, TIER_ORDER, TRIAL_DAYS, type PricingTier } from '@/lib/pricing-config'
 import { CATEGORIES } from '@/app/(public)/docs/toc'
 import type { BlogPostSummary } from '@/lib/blog/posts-shared'
+import { TECH_PROVIDER } from '@/lib/meta-tech-provider'
 import { absoluteUrl, BRAND } from './site'
 
 const fmtLimit = (v: number | null) => (v === null ? 'unlimited' : v.toLocaleString('en-US'))
@@ -47,6 +48,7 @@ function header(): string {
     '',
     '## What it does',
     '',
+    `- Autoura is a ${TECH_PROVIDER}.`,
     '- One inbox for client WhatsApp and Gmail conversations; AI pulls dates, travellers and preferences out of the messages you choose.',
     '- Copilot drafts replies to WhatsApp and email messages from the company’s own knowledge and approved prices. A person checks and sends them.',
     '- A sales board shows every trip request from first message to finished trip, who is waiting for an answer, and why requests were lost.',

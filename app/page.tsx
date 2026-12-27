@@ -10,6 +10,7 @@ import {
   ArrowRight, BarChart3, Check, DollarSign, Globe, Handshake, Map, Menu, MessageSquare, Play, Plug, Truck, Users, XIcon,
 } from 'lucide-react'
 import AutouraGrowthWidget from '@/components/AutouraGrowthWidget'
+import { TECH_PROVIDER } from '@/lib/meta-tech-provider'
 
 // Animation hook for scroll reveal
 function useScrollReveal() {
@@ -73,6 +74,7 @@ function AnimatedSection({
 const trustSignals = [
   'Built by Islam Hussein, in tourism since 1993',
   'Running real bookings since 2024 at Travel2Egypt, our sister company',
+  TECH_PROVIDER,
 ]
 
 const problems = [
