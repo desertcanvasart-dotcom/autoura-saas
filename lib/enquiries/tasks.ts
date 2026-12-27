@@ -5,11 +5,14 @@
 // silent, or asked for a tour that can be priced; closed as soon as somebody wrote, or the request was
 // booked or closed. A task a person closed is not opened again for the same
 // reason. The sales board's cards are never touched.
+// With no seat that follows up, the task goes to the person the request is
+// assigned to, else it is open and the owner is told (CONVERSATIONAL-CRM.md, phase 4).
 
 import type { createAdminClient } from '@/lib/supabase-server'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { createNotification } from '@/lib/notifications'
 import type { Enquiry } from './load'
+import { stillHere, tell } from './tell'
 
 type Admin = ReturnType<typeof createAdminClient>
 
@@ -59,8 +62,12 @@ function firstThingsFirst(a: Enquiry, b: Enquiry): number {
   return Date.parse(b.step!.since) - Date.parse(a.step!.since)
 }
 
-/** Throws when the tasks cannot be read; a single task that fails is counted and tried again at the next run. */
-export async function syncEnquiryTasks(admin: Admin, tenantId: string, enquiries: readonly Enquiry[], at = new Date()): Promise<{ opened: number; closed: number; failed: number }> {
+/** Who has the request: on the sales board, else in the inbox. */
+const assignee = (e: Enquiry) => e.facts.assigned_to ?? e.conversations.find(v => v.assigned_team_member_id)?.assigned_team_member_id ?? null
+
+/** `alerts`: the company also wants these with no seat to take them (tenant_features.quiet_alerts).
+ *  Throws when the tasks cannot be read; a single task that fails is counted and tried again at the next run. */
+export async function syncEnquiryTasks(admin: Admin, tenantId: string, enquiries: readonly Enquiry[], at = new Date(), alerts = false): Promise<{ opened: number; closed: number; failed: number }> {
   const out = { opened: 0, closed: 0, failed: 0 }
   const [tasks, seatRow] = await Promise.all([
     fetchAllPages<EnquiryTask, { message: string }>((from, to) =>
@@ -103,17 +110,21 @@ export async function syncEnquiryTasks(admin: Admin, tenantId: string, enquiries
     if (await save(t.id, { status: 'done', needs_person: false, completed_at: now, notes: [t.notes, `Autoura (${now.slice(0, 16).replace('T', ' ')} UTC): ${why}`].filter(Boolean).join('\n\n') })) out.closed++
   }
 
-  // Nobody in the seat: nothing is opened.
-  if (!seat || !(seat.holder_member_id || seat.holder_agent_id)) return out
+  // Nobody in the seat: a person hears, where the company has alerts on.
+  const held = seat && (seat.holder_member_id || seat.holder_agent_id) ? seat : null
+  if (!held && !alerts) return out
   const done = new Set(tasks.data.map(t => `${t.linked_id}|${snapshotOf(t).key}`))
   const today = tasks.data.filter(t => at.getTime() - Date.parse(t.created_at) < 864e5).length
   const next = [...needs.values()].filter(e => !busy.has(e.facts.client_id) && !done.has(`${e.facts.client_id}|${e.step!.key}`))
     .sort(firstThingsFirst).slice(0, Math.max(0, MAX_NEW_A_DAY - today))
+  const here = held ? new Set<string>() : await stillHere(admin, tenantId, next.map(assignee))
   for (const e of next) {
+    const theirs = assignee(e)
+    const person = held ? held.holder_member_id : theirs && here.has(theirs) ? theirs : null
     const fields = taskFields(e)
     const { data, error } = await admin.from('tasks').insert({
       tenant_id: tenantId, status: 'todo', linked_type: 'client', linked_id: e.facts.client_id, service_type: ENQUIRY_TASK,
-      department_id: seat.department_id, seat_id: seat.id, assigned_to: seat.holder_member_id, assigned_agent_id: seat.holder_agent_id, ...fields,
+      department_id: held?.department_id ?? null, seat_id: held?.id ?? null, assigned_to: person, assigned_agent_id: held?.holder_agent_id ?? null, ...fields,
     } as never).select('id').single()
     if (error) {
       // 23505: another run of this job was first.
@@ -121,12 +132,11 @@ export async function syncEnquiryTasks(admin: Admin, tenantId: string, enquiries
       continue
     }
     out.opened++
-    if (seat.holder_member_id) {
-      await createNotification({
-        team_member_id: seat.holder_member_id, type: 'task_assigned', title: `New task: ${fields.title}`,
-        message: String(fields.description).split('\n')[0], link: '/tasks', related_task_id: (data as { id: string }).id,
-      }).catch(e => console.error('enquiry task: could not tell its person:', e))
-    }
+    const taskId = (data as { id: string }).id
+    const text = { type: 'task_assigned', title: `New task: ${fields.title}`, message: String(fields.description).split('\n')[0], link: '/tasks' }
+    await (person ? createNotification({ team_member_id: person, related_task_id: taskId, ...text })
+      : held ? Promise.resolve() : tell(admin, tenantId, null, { key: `enquiry-task:${taskId}`, ...text }))
+      .catch(e => console.error('enquiry task: could not tell its person:', e))
   }
   return out
 }
