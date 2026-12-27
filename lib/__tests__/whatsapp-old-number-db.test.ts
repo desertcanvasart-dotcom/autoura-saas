@@ -47,7 +47,10 @@ beforeAll(async () => {
   }
   A = (await one<{ id: string }>(`insert into tenants (company_name) values ('One Co') returning id`)).id
   B = (await one<{ id: string }>(`insert into tenants (company_name) values ('Other Co') returning id`)).id
-  missed = await chat(); await hide(missed); await message(missed, 'inbound')
+  missed = await chat(); await hide(missed)
+  // Hidden a minute before: the two can otherwise share a millisecond.
+  await db.query(`update whatsapp_conversations set hidden_at = now() - interval '1 minute' where id=$1`, [missed])
+  await message(missed, 'inbound')
   handled = await chat(); await message(handled, 'inbound'); await hide(handled)
   await db.exec(SQL)
   await db.exec(SQL)
