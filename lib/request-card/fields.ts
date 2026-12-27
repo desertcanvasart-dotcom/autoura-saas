@@ -20,9 +20,9 @@ export const CARD_FIELDS: ReadonlyArray<{ key: CardField; label: string; kind: K
   { key: 'adults', label: 'Adults', kind: 'number', ask: 'How many adults travel, the writer included, a whole number.' },
   { key: 'children', label: 'Children', kind: 'number', ask: 'How many children travel, a whole number. 0 only when they say there are none.' },
   { key: 'child_ages', label: 'Ages of the children', kind: 'ages', hint: '4, 9', ask: 'The ages of the children, whole numbers separated by commas.' },
-  { key: 'cities', label: 'Cities', kind: 'list', hint: 'Cairo, Luxor', ask: 'The cities or places they want to go to, in their order, in English, separated by commas.' },
-  { key: 'interests', label: 'Interests', kind: 'list', hint: 'Nile cruise, diving', ask: 'What they want to see or do, short, in English, separated by commas.' },
-  { key: 'budget', label: 'Budget', kind: 'text', hint: '3000 USD in total', ask: 'Their budget: amount, currency code, then "per person" or "in total" when they say which. Example: 3000 USD in total. Never estimate it.' },
+  { key: 'cities', label: 'Cities', kind: 'list', hint: 'Cairo, Luxor', ask: 'The cities, towns or regions of the trip, in their order, in English, separated by commas: Cairo, Luxor, Siwa. For a transfer, where it starts and where it ends. Never a temple, museum, hotel or airport: those are interests, or the city they are in when that is certain.' },
+  { key: 'interests', label: 'Interests', kind: 'list', hint: 'Nile cruise, diving', ask: 'What they want to see or do, sights by name, short, in English, separated by commas.' },
+  { key: 'budget', label: 'Budget', kind: 'text', hint: '3000 USD in total', ask: 'What they say they can or want to spend: amount, currency code, then "per person" or "in total" when they say which. Example: 3000 USD in total. Never a price the company gave, not even when they agree to it. Never estimate it.' },
   { key: 'language', label: 'Language', kind: 'text', hint: 'Spanish', ask: 'The language the customer writes in, its English name: Spanish.' },
   { key: 'nationality', label: 'Nationality', kind: 'text', hint: 'Mexican', ask: 'The nationality or passport they STATE, in English: Mexican. Never guess it from the language, the name, the phone number or where they live.' },
 ]
