@@ -28,6 +28,7 @@ import { findBlocked } from '@/lib/whatsapp-blocked'
 import MessageBox from '@/components/whatsapp/MessageBox'
 import PolishBar from '@/components/whatsapp/PolishBar'
 import ChatBookingBar from '@/components/booking/ChatBookingBar'
+import ChatRequestBar from '@/components/inbox/ChatRequestBar'
 import FollowUpNotice from '@/components/whatsapp/FollowUpNotice'
 import { useStickToBottom } from '@/components/whatsapp/useStickToBottom'
 import { MESSAGE_PAGE, mayHaveOlder, mergeNewest, prependOlder } from '@/lib/whatsapp/message-pages'
@@ -1276,6 +1277,12 @@ export default function WhatsAppInboxPage() {
               )}
             </div>
 
+            {/* The trip request this chat is about. */}
+            <ChatRequestBar
+              key={`request-${selectedConversation.id}`}
+              lookup={{ whatsapp: selectedConversation.id }}
+              refreshKey={`${selectedConversation.client_id ?? ''}-${messages[messages.length - 1]?.id ?? ''}`}
+            />
             {/* The customer's trip, to add an extra they agreed to here. */}
             <ChatBookingBar
               key={`trip-${selectedConversation.id}`}

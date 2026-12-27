@@ -24,6 +24,8 @@ const ALLOWED_CALLERS: Record<string, string[]> = {
   purge_expired_agent_memories: ['app/api/cron/process-agent-memory/route.ts'],
   seed_tenant_vocabulary: [],
   open_sales_case: ['app/api/sales-board/route.ts'],
+  merge_clients: ['app/api/clients/duplicates/route.ts'],
+  move_conversation_request: ['app/api/conversations/request/route.ts'],
   fill_sales_cases: ['app/api/cron/sales-cases-check/route.ts'],
   get_tenant_subscription: [],
 }

@@ -8,6 +8,7 @@ import Link from 'next/link'
 import ComposeModal, { type ComposeMode } from '@/components/inbox/ComposeModal'
 import ThreadView from '@/components/inbox/ThreadView'
 import ChatBookingBar from '@/components/booking/ChatBookingBar'
+import ChatRequestBar from '@/components/inbox/ChatRequestBar'
 import ScheduledList from '@/components/inbox/ScheduledList'
 import { RenameFolderDialog, DeleteFolderDialog } from '@/components/inbox/FolderDialogs'
 import RulesPanel from '@/components/inbox/RulesPanel'
@@ -1667,6 +1668,13 @@ ${bodyText}`
               {threadOwner && (
                 <p className="text-xs text-gray-500 mb-2">Handled by <span className="font-medium text-gray-700">{threadOwner.name}</span></p>
               )}
+              {/* The trip request this conversation is about. */}
+              <ChatRequestBar
+                key={`request-${selectedEmail.threadId}`}
+                className="mb-3 rounded-lg border"
+                lookup={{ email: customerOfThread(selectedEmail, thread, a => isOwnAddress(knownOwn(own), a))?.email ?? null }}
+                refreshKey={thread.length}
+              />
               {/* The customer's trip, to add an extra they agreed to here. */}
               <ChatBookingBar
                 key={selectedEmail.threadId}

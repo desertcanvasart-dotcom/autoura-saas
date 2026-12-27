@@ -5,6 +5,7 @@ import { salesContext, fail } from '@/lib/sales/server'
 import { isActiveMember, isLostReason } from '@/lib/sales/read'
 import { toCard } from '@/lib/sales/board'
 import { caseUpdate, parseCaseAction } from '@/lib/sales/actions'
+import { stretchesOf } from '@/lib/sales/chat-request'
 import type { CaseFacts } from '@/lib/sales/stage'
 
 type Params = { params: Promise<{ id: string }> }
@@ -31,15 +32,19 @@ export async function GET(_request: NextRequest, { params }: Params) {
   const facts = rows?.[0] as unknown as CaseFacts | undefined
   if (!facts) return fail('Not found', 404)
 
-  const [{ data: conversations }, { data: history }] = await Promise.all([
-    db.from('unified_conversations').select('id').eq('tenant_id', auth.tenant_id).eq('client_id', facts.client_id),
+  const [{ data: talks }, { data: history }] = await Promise.all([
+    db.from('unified_conversations').select('id, conversation_requests(conversation_id, case_id, from_at)').eq('tenant_id', auth.tenant_id).eq('client_id', facts.client_id),
     db.from('sales_case_history').select('id, event, detail, actor, created_at').eq('case_id', id).order('created_at', { ascending: false }).limit(30),
   ])
-  const threads = (conversations ?? []).map(c => c.id)
-  const { data: messages } = threads.length
-    ? await db.from('unified_messages').select('id, channel, direction, subject, content, message_at, status')
-      .in('unified_conversation_id', threads).order('message_at', { ascending: false }).limit(MESSAGES_SHOWN)
-    : { data: [] }
+  // Only what was said about this request, not about the client's other trips.
+  const parts = await Promise.all(stretchesOf((talks ?? []).flatMap(t => t.conversation_requests), id).map(s => {
+    let said = db.from('unified_messages').select('id, channel, direction, subject, content, message_at, status').eq('unified_conversation_id', s.conversationId)
+    if (s.from) said = said.gte('message_at', s.from)
+    if (s.to) said = said.lt('message_at', s.to)
+    return said.order('message_at', { ascending: false }).limit(MESSAGES_SHOWN)
+  }))
+  const messages = parts.flatMap(p => p.data ?? [])
+    .sort((a, b) => new Date(b.message_at ?? 0).getTime() - new Date(a.message_at ?? 0).getTime()).slice(0, MESSAGES_SHOWN)
   const actors = [...new Set((history ?? []).flatMap(h => (h.actor ? [h.actor] : [])))]
   const { data: people } = actors.length
     ? await db.from('user_profiles').select('id, full_name, email').in('id', actors)
@@ -56,7 +61,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
       booking: facts.booking,
       itinerary: facts.itinerary,
       plan: facts.plan ?? null,
-      messages: (messages ?? []).map(m => ({ ...m, content: m.content?.slice(0, 600) ?? null })),
+      messages: messages.map(m => ({ ...m, content: m.content?.slice(0, 600) ?? null })),
       history: (history ?? []).map(h => ({ id: h.id, event: h.event, detail: h.detail, at: h.created_at, by: h.actor ? nameOf.get(h.actor) ?? 'A colleague' : null })),
     },
   })

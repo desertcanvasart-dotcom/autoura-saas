@@ -8,13 +8,13 @@
 //
 // Order, all within the tenant:
 //   1. the client the grid was opened for (inbox hand-off, itinerary load)
-//   2. an existing client with the same email (case-insensitive)
-//   3. an existing client with the same phone (with or without a leading +)
-//   4. a new LEAD, when there is a name and a way to reach them
+//   2. the client with the same email or number (lib/clients/find-or-create-lead)
+//   3. a new LEAD, when there is a name and a way to reach them
 // No name and no match → null: the trip is still saved, just unlinked.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { DEFAULT_CLIENT_STAGE } from '@/lib/client-stage'
+import { findClient, findOrCreateClient } from '@/lib/clients/find-or-create-lead'
 
 export type GridClientSource = 'email' | 'whatsapp'
 
@@ -31,7 +31,7 @@ export interface GridClientIdentity {
 
 export interface GridClientLink {
   clientId: string | null
-  how: 'given' | 'email' | 'phone' | 'created' | 'none'
+  how: 'given' | 'matched' | 'created' | 'none'
 }
 
 const clean = (v: string | null | undefined) => (v ?? '').trim()
@@ -71,22 +71,10 @@ export async function resolveGridClient(
   }
 
   const email = clean(who.email)
-  if (email) {
-    const { data } = await supabase
-      .from('clients').select('id')
-      .eq('tenant_id', tenantId).ilike('email', escapeLike(email))
-      .limit(1).maybeSingle()
-    if (data?.id) return { clientId: data.id, how: 'email' }
-  }
-
-  const phones = phoneVariants(clean(who.phone))
-  if (phones.length) {
-    const { data } = await supabase
-      .from('clients').select('id')
-      .eq('tenant_id', tenantId).in('phone', phones)
-      .limit(1).maybeSingle()
-    if (data?.id) return { clientId: data.id, how: 'phone' }
-  }
+  const phone = clean(who.phone)
+  const phones = phoneVariants(phone)
+  const known = await findClient(supabase, tenantId, { email, phone })
+  if (known) return { clientId: known.id, how: 'matched' }
 
   const name = clean(who.name)
   if (!who.allowCreate || !name || (!email && !phones.length)) {
@@ -94,38 +82,31 @@ export async function resolveGridClient(
   }
 
   const { first_name, last_name } = splitName(name)
-  const { data: created, error } = await supabase
-    .from('clients')
-    .insert({
-      tenant_id: tenantId,
-      first_name,
-      last_name,
-      full_name: `${first_name} ${last_name}`.trim(),
-      email: email || null,
-      phone: clean(who.phone) || null,
-      nationality: 'Unknown',
-      status: DEFAULT_CLIENT_STAGE,
-      client_type: 'individual',
-      passport_type: 'other',
-      preferred_language: 'English',
-      client_source: who.source || 'direct',
-      vip_status: false,
-    })
-    .select('id')
-    .single()
-  if (error || !created) {
-    console.error('[grid-client-link] client insert failed:', error?.message)
-    return { clientId: null, how: 'none' }
-  }
+  const filed = await findOrCreateClient(supabase, tenantId, { email, phone }, {
+    first_name,
+    last_name,
+    full_name: `${first_name} ${last_name}`.trim(),
+    email: email || null,
+    phone: phone || null,
+    nationality: 'Unknown',
+    status: DEFAULT_CLIENT_STAGE,
+    client_type: 'individual',
+    passport_type: 'other',
+    preferred_language: 'English',
+    client_source: who.source || 'direct',
+    vip_status: false,
+  }, '[grid-client-link]')
+  if (!filed) return { clientId: null, how: 'none' }
+  if (!filed.created) return { clientId: filed.id, how: 'matched' }
 
   // A WhatsApp chat with this number now belongs to the new client too.
   if (who.source === 'whatsapp' && phones.length) {
     const { error: linkErr } = await supabase
       .from('whatsapp_conversations')
-      .update({ client_id: created.id, client_name: name })
+      .update({ client_id: filed.id, client_name: name })
       .eq('tenant_id', tenantId).in('phone_number', phones).is('client_id', null)
     if (linkErr) console.warn('[grid-client-link] WhatsApp link failed:', linkErr.message)
   }
 
-  return { clientId: created.id, how: 'created' }
+  return { clientId: filed.id, how: 'created' }
 }

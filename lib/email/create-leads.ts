@@ -12,9 +12,11 @@
 
 import { judgeLead, worthJudging, leadName } from './email-leads'
 import { bareAddress, type OfficeRule } from './office-addresses'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { findClient, findOrCreateClient } from '@/lib/clients/find-or-create-lead'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Db = { from(table: string): any }
+type Db = { from(table: string): any; rpc: SupabaseClient['rpc'] }
 
 export interface NewConversation {
   unifiedId: string
@@ -28,26 +30,16 @@ export interface NewConversation {
  *  spend the afternoon asking about three hundred old newsletters. */
 export const MAX_JUDGED_PER_SYNC = 10
 
-/** ILIKE with no wildcards: the address matched whole, any case. */
-function ilikeExact(value: string): string {
-  return value.replace(/[\\%_]/g, ch => `\\${ch}`)
-}
-
-/** True when the address is already a client — and also when the check
+/** True when the address is already a client's, and also when the check
  *  could not be made: an unanswered lookup is not "unknown", and a sender
  *  treated as new on a database error would become a duplicate client. */
-async function isKnownClientIgnoringCase(db: Db, tenantId: string, email: string): Promise<boolean> {
-  const { data, error } = await db
-    .from('clients')
-    .select('id')
-    .eq('tenant_id', tenantId)
-    .ilike('email', ilikeExact(email))
-    .limit(1)
-  if (error) {
-    console.error('[create-leads] client lookup failed; sender skipped this sync', error.message ?? error)
+async function isKnownClient(db: Db, tenantId: string, email: string): Promise<boolean> {
+  try {
+    return (await findClient(db, tenantId, { email })) !== null
+  } catch (error) {
+    console.error('[create-leads] client lookup failed; sender skipped this sync', (error as Error).message)
     return true
   }
-  return Array.isArray(data) && data.length > 0
 }
 
 export async function createLeadsFromNewConversations(input: {
@@ -100,7 +92,7 @@ export async function createLeadsFromNewConversations(input: {
     // it was typed in: John.Smith@Gmail.com writing in was not recognised and
     // became a second, "lead" client. Checked case-insensitively here, only
     // for a sender about to be judged.
-    if (await isKnownClientIgnoringCase(db, tenantId, from)) {
+    if (await isKnownClient(db, tenantId, from)) {
       knownClientEmails.add(from)
       continue
     }
@@ -117,25 +109,20 @@ export async function createLeadsFromNewConversations(input: {
     if (!judgement?.isRequest) continue
 
     const name = leadName({ fromEmail: from, fromName: conversation.fromName })
-    const { data: client, error } = await db
-      .from('clients')
-      .insert({
-        tenant_id: tenantId,
-        ...name,
-        email: from,
-        status: 'lead',
-        client_source: 'email',
-        notes: `Created from an email enquiry — ${judgement.reason}`.slice(0, 500),
-      })
-      .select('id')
-      .single()
-    if (error || !client?.id) continue
+    const client = await findOrCreateClient(db, tenantId, { email: from }, {
+      ...name,
+      email: from,
+      status: 'lead',
+      client_source: 'email',
+      notes: `Created from an email enquiry — ${judgement.reason}`.slice(0, 500),
+    }, '[create-leads]')
+    if (!client) continue
 
     // Link it to the conversation it came from, so the inbox shows the lead
     // beside the message that made it.
     await db.from('unified_conversations').update({ client_id: client.id }).eq('id', conversation.unifiedId)
     knownClientEmails.add(from)
-    created++
+    if (client.created) created++
   }
 
   return created

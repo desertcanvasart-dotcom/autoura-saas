@@ -1,3 +1,4 @@
+import { clientRpc } from './_client-rpc'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -79,6 +80,7 @@ const aiReply = vi.fn(async () => ({ success: false }))
 
 vi.mock('@/lib/supabase-server', () => ({
   createAdminClient: () => ({
+    rpc: clientRpc({ clients: () => [], insert: row => { inserts.push({ table: 'clients', row }); return { id: 'client-new', full_name: 'Spammer' } } }),
     from: (table: string) => {
       let op = 'select'
       const c: Record<string, unknown> = {}

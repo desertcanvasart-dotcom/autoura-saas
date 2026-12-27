@@ -38,7 +38,8 @@ import { transcribeMessage, transcriptionEnabled, VOICE_ROW_COLS, type VoiceRow 
 import { readCashReceiptPhoto } from '@/lib/trip-cash-receipt-server'
 import { whatsappModel } from '@/lib/ai/models'
 import { notifyTeam, bellSnippet } from '@/lib/notifications'
-import { pickInboundClient, createWhatsAppClient, type InboundClientMatch } from '@/lib/whatsapp-inbound-client'
+import { createWhatsAppClient } from '@/lib/whatsapp-inbound-client'
+import { findClient, type FoundClient } from '@/lib/clients/find-or-create-lead'
 import { routeOnSharedNumber, conversationTenantsFor, holdInboundMessage } from '@/lib/whatsapp-shared-routing'
 import { toConversationPhone, conversationPhoneKeys } from '@/lib/whatsapp-phone'
 import { providerForNumber, tenantForWhatsAppNumber } from '@/lib/whatsapp-tenant'
@@ -511,21 +512,21 @@ async function processInboundWhatsAppMessage({
   let clientName = null
   let clientTenantId = null
 
-  let clientQuery = supabase
-    .from('clients')
-    .select('id, full_name, tenant_id')
-    .eq('phone', phoneNumber)
   // The company the number or the conversation says, and only its clients.
   const knownTenantId = routedTenantId ?? existingConversation?.tenant_id ?? null
-  if (knownTenantId) clientQuery = clientQuery.eq('tenant_id', knownTenantId)
-  const { data: clientMatches, error: clientLookupError } = await clientQuery.limit(10)
-  if (clientLookupError) storeFailed('client lookup', clientLookupError)
-  const existingClient = pickInboundClient((clientMatches ?? []) as InboundClientMatch[])
+  let existingClient: FoundClient | null = null
+  if (knownTenantId) {
+    try {
+      existingClient = await findClient(supabase, knownTenantId, { phone: phoneNumber })
+    } catch (error) {
+      storeFailed('client lookup', error as Error)
+    }
+  }
 
   if (existingClient) {
     clientId = existingClient.id
     clientName = existingClient.full_name
-    clientTenantId = existingClient.tenant_id
+    clientTenantId = knownTenantId
   }
 
   // ============================================
@@ -535,7 +536,7 @@ async function processInboundWhatsAppMessage({
   // conversation's, else the client's — decides. Blocked: nothing is stored
   // (no conversation, message, bell, CRM lead or AI reply); the block row
   // only counts it. Checked before anything is created below.
-  const receivingTenantId = routedTenantId ?? existingConversation?.tenant_id ?? existingClient?.tenant_id ?? null
+  const receivingTenantId = routedTenantId ?? existingConversation?.tenant_id ?? null
   if (receivingTenantId) {
     let blocked = false
     try {

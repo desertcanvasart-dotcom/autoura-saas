@@ -62,7 +62,7 @@ Too expensive · No reply from the customer · Booked elsewhere · Dates not ava
 
 - Each company can edit its list, using the existing tenant vocabulary system.
 - "Not for me" on the quote page does **not** close the card. It shows the customer's own words and suggests Lost, because a changed quote may still win.
-- A customer who writes again reopens their lost card. The earlier reason is kept in its history.
+- A customer who writes again after a lost request gets a new card; the lost one stays closed with its reason. (Changed by the owner on 2026-12-27, migration 556. Before that, the lost card reopened.) A new quote for them still reopens it.
 - Nothing is marked Lost automatically. Cards with no activity for 21 days go into a **Gone quiet** filter, where several can be closed together.
 
 ## 5. How it is stored
@@ -114,7 +114,7 @@ Each stage is its own PR and is useful alone.
 - Past leads: create cases for the last 60 days, plus anyone with a live quote or booking. Older leads stay on the Leads page. Otherwise the board opens full of old cards.
 - The **Leads page stays** during this stage.
 
-*Done when* one test enquiry goes from New to Waiting for deposit without anyone moving it, and a second is closed as Lost and reopened by a new message. Test records are removed afterwards.
+*Done when* one test enquiry goes from New to Waiting for deposit without anyone moving it, and a second is closed as Lost and reopened by a new message (since migration 556, a new message opens a new card). Test records are removed afterwards.
 
 **As built** (where the plan left a choice):
 - Cases open, join and reopen in the database (triggers in migration 507), so no route can be missed. A fault there only warns; `/api/cron/sales-cases-check` opens what is missing every night and reports the number.

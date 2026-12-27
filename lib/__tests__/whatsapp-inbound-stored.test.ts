@@ -1,3 +1,4 @@
+import { clientRpc } from './_client-rpc'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -44,7 +45,7 @@ function adminDb() {
     })
     return c
   }
-  return { from: chain }
+  return { from: chain, rpc: clientRpc({ clients: () => [], insert: () => ({ id: 'new' }) }) }
 }
 
 vi.mock('@/lib/supabase-server', () => ({ createAdminClient: () => adminDb() }))

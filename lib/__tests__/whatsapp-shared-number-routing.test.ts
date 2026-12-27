@@ -1,3 +1,4 @@
+import { clientRpc } from './_client-rpc'
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -69,7 +70,8 @@ function db() {
     })
     return c
   }
-  return { from }
+  const rpc = clientRpc({ clients: () => tables.clients, insert: r => { const row = { id: `clients-${++seq}`, ...r }; tables.clients.push(row); return row } })
+  return { from, rpc }
 }
 
 const bells: Row[] = []

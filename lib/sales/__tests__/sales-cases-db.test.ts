@@ -105,20 +105,20 @@ describe('507: a request from first message to booking', () => {
     expect(await casesOf(p)).toHaveLength(1)
   })
 
-  it('a lost request reopens when they write again, and keeps the reason in its history', async () => {
-    const p = await person('email')
+  it('a lost request stays lost when they write again (556): a new one opens', async () => {
+    const p = await person('email', { at: ago(90) })
     const [c] = await casesOf(p)
+    await db.query('update sales_cases set opened_at=$2 where id=$1', [c.id, ago(90)])
     const conv = await thread(p)
     await mail(conv, 'inbound', ago(60))
     await lose(c.id, ago(30))
-    await mail(conv, 'outbound', ago(20)) // our own goodbye does not reopen it
+    await mail(conv, 'outbound', ago(20)) // our own goodbye opens nothing
     await mail(conv, 'inbound', ago(45)) // nor an older message synced late
-    expect((await casesOf(p))[0].closed_as).toBe('lost')
+    expect(await casesOf(p)).toMatchObject([{ id: c.id, closed_as: 'lost' }])
     await mail(conv, 'inbound', ago(1))
-    expect((await casesOf(p))[0].closed_as).toBe(null)
+    expect(await casesOf(p)).toMatchObject([{ id: c.id, closed_as: 'lost' }, { closed_as: null }])
     expect(await rows('select event, detail, actor from sales_case_history where case_id=$1 order by created_at', [c.id])).toEqual([
       { event: 'lost', detail: { reason: 'too_expensive', note: 'over budget' }, actor: null },
-      { event: 'reopened', detail: { was: 'lost', reason: 'too_expensive', note: 'over budget' }, actor: null },
     ])
   })
 
