@@ -52,7 +52,8 @@ describe('B2B quote saving and conversion', () => {
 
   it('converting asks before booking a quote with unpriced services, and links the booking once made', () => {
     const btn = src('components/quotes/ConvertToBookingButton.tsx')
-    expect(btn).toContain('allow_incomplete: true')
+    expect(btn).toContain('postBooking({ quote_id: quoteId, quote_type: quoteType }, dialog.confirm)')
+    expect(src('lib/bookings/post-booking.ts')).toContain('extra.allow_incomplete = true')
     expect(btn).toContain(".eq('quote_id', quoteId)")
     expect(btn).toContain('View booking')
     for (const t of ['b2b', 'b2c']) {

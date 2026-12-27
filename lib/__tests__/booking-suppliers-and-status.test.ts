@@ -98,7 +98,7 @@ describe('wiring', () => {
   })
   it('both ways of creating a booking list its suppliers', () => {
     expect(read('lib/bookings/create-booking-on-confirm.ts')).toContain('syncBookingSuppliers(admin, tenantId,')
-    expect(read('app/api/bookings/from-quote/route.ts')).toContain('syncBookingSuppliers(adminClient, tenant_id,')
+    expect(read('lib/bookings/book-quote.ts')).toContain('syncBookingSuppliers(adminClient, tenant_id,')
   })
   it('the dead supplier_confirmed promotion is gone', () => {
     expect(read('app/api/bookings/[id]/suppliers/route.ts')).not.toContain('supplier_confirmed')

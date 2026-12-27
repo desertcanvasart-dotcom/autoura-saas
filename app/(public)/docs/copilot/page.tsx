@@ -80,6 +80,7 @@ export default function CopilotPage() {
         </p>
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
           <li>Click <strong>Suggest Reply</strong> &mdash; Copilot writes two options, <strong>Option 1</strong> and <strong>Option 2</strong>, with its confidence and reasoning. A draft written in advance shows straight away, marked <strong>ready</strong>.</li>
+          <li>If a draft names an amount that is not in your rates, a yellow note says <strong>Check before you send</strong> and names it. The note goes when you change or remove the amount.</li>
           <li><strong>Use</strong> puts an option in the message box to edit and send; the <strong>&times;</strong> dismisses it</li>
           <li><strong>Regenerate</strong> asks again; <strong>Dismiss all</strong> clears them</li>
         </ol>

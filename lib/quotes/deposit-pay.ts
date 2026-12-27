@@ -51,7 +51,7 @@ export function restAfterDeposit(total: number | null | undefined, deposit: numb
 /**
  * Whether the page shows "Pay your deposit": accepted and not yet booked, or
  * booked with the deposit not yet paid in full. A booking with no deposit
- * figure shows it while nothing is paid.
+ * figure shows it while nothing is paid; one with a deposit of 0 never does.
  */
 export function showPayBox(input: {
   accepted: boolean
@@ -59,7 +59,9 @@ export function showPayBox(input: {
 }): boolean {
   if (input.booking) {
     const paid = Number(input.booking.total_paid) || 0
-    const deposit = Number(input.booking.deposit_amount)
+    const asked = input.booking.deposit_amount
+    const deposit = Number(asked)
+    if (asked != null && asked !== '' && deposit === 0) return false
     return Number.isFinite(deposit) && deposit > 0 ? paid < deposit : paid <= 0
   }
   return input.accepted

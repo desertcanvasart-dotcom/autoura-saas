@@ -137,7 +137,7 @@ export default function CasePanel({ id, currency, onClose, onChanged }: { id: st
               <div className="flex flex-wrap gap-2">
                 {card.conversationId && <Link href={`/inbox?id=${card.conversationId}`} className={primary}><Reply className="w-4 h-4" aria-hidden /> Reply</Link>}
                 {!card.bookingId && (
-                  <Link href={card.enquiryId ? `/pricing-grid?enquiry=${card.enquiryId}` : `/pricing-grid?clientId=${card.clientId}`} className={button}>
+                  <Link href={`/pricing-grid?request=${card.id}`} className={button}>
                     <Calculator className="w-4 h-4" aria-hidden /> {ask?.tour ? 'Quote this tour' : 'Quote this request'}
                   </Link>
                 )}

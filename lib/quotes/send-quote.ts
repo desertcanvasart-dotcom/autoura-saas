@@ -18,6 +18,8 @@ import { render } from '@react-email/render'
 import { createElement } from 'react'
 import { Resend } from 'resend'
 import { suppressedAmong } from '@/lib/email-suppression'
+import { findReplyThread, sendInThread } from '@/lib/quotes/reply-thread'
+import { sameSubject } from '@/lib/quotes/reply-subject'
 import type { PreviewedEmail } from '@/lib/email/email-preview'
 import { formatMoney } from '@/lib/currency-totals'
 import { quoteSentUpdate } from '@/lib/quotes/quote-sent-update'
@@ -586,8 +588,12 @@ export async function sendQuoteEmail(db: SupabaseClient, sent: SendQuoteInput): 
         company,
       }))
 
+  // A customer who wrote by email gets it as a reply in that thread, unless
+  // the sender gave it a subject of its own (lib/quotes/reply-thread).
+  const found = type === 'b2c' ? await findReplyThread(db, { tenantId, userId: input.sentBy, to: toEmail }) : null
+  const thread = found && (!input.wording?.subject || sameSubject(input.wording.subject, found.subject)) ? found : null
   const emailSubject = type === 'b2c'
-    ? input.wording?.subject ?? fill(input.purpose === 'confirm' ? L.w.confirmSubject : L.w.subject, { number: quote.quote_number })
+    ? input.wording?.subject ?? thread?.subject ?? fill(input.purpose === 'confirm' ? L.w.confirmSubject : L.w.subject, { number: quote.quote_number })
     : `Partner rate sheet - ${quote.quote_number} - ${tripName}`
 
   // An address that bounced or complained before is not mailed again
@@ -607,6 +613,20 @@ export async function sendQuoteEmail(db: SupabaseClient, sent: SendQuoteInput): 
     return answer(200, { success: true, preview: [email] })
   }
 
+  const done = async (emailId: string | undefined, inThread: boolean) => {
+    // A "they said yes" send leaves the Send window's usual choice as it was.
+    await markSent(db, tenantId, type, id, quote.status, 'email', input.purpose === 'confirm' ? (quote.sent_parts ?? parts) : parts, quote.send_parts, input.purpose === 'confirm')
+    for (const { quote: other } of others) await markSent(db, tenantId, type, other.id, other.status, 'email', 'page', other.send_parts)
+    return answer(200, { success: true, message: 'Quote sent successfully', email: toEmail, emailId, parts, pageUrl: viewQuoteUrl ?? null, inThread })
+  }
+  if (thread) {
+    const reply = await sendInThread(db, thread, {
+      tenantId, userId: input.sentBy!, to: toEmail, bcc: input.copyCompany ? sender?.contact_email : null, subject: emailSubject, html: emailHtml,
+      attachments: pdfBuffer ? [{ filename: pdfName, mimeType: 'application/pdf', data: pdfBuffer.toString('base64') }] : [],
+    })
+    if (reply) return done(reply.id, true)
+  }
+
   const { data: emailData, error: emailError } = await getResend().emails.send({
     // The tenant's own verified domain, else the platform address under
     // the tenant's name (lib/tenant-email-domain) — as /api/send-email.
@@ -622,11 +642,7 @@ export async function sendQuoteEmail(db: SupabaseClient, sent: SendQuoteInput): 
     console.error('Email sending error:', emailError)
     throw new Error(`Failed to send email: ${emailError.message}`)
   }
-
-  // A "they said yes" send leaves the Send window's usual choice as it was.
-  await markSent(db, tenantId, type, id, quote.status, 'email', input.purpose === 'confirm' ? (quote.sent_parts ?? parts) : parts, quote.send_parts, input.purpose === 'confirm')
-  for (const { quote: other } of others) await markSent(db, tenantId, type, other.id, other.status, 'email', 'page', other.send_parts)
-  return answer(200, { success: true, message: 'Quote sent successfully', email: toEmail, emailId: emailData?.id, parts, pageUrl: viewQuoteUrl ?? null })
+  return done(emailData?.id, false)
 }
 
 /** WhatsApp the quote — its page, a fresh PDF or both — from the company's number. */
@@ -756,6 +772,8 @@ export interface MessagePreview {
   blocked: string | null
   /** Email. */
   subject?: string
+  /** Email: it goes as a reply in the customer's thread while the subject stays this one. */
+  replySubject?: string
   opening?: string
   /** WhatsApp, with LINK_MARK where the page link goes. */
   text?: string
@@ -769,7 +787,7 @@ export interface MessagePreview {
  */
 export async function previewQuoteMessage(
   db: SupabaseClient,
-  asked: Pick<SendQuoteInput, 'tenantId' | 'id' | 'parts' | 'withVersions' | 'toName' | 'purpose'> & { channel: SendChannel },
+  asked: Pick<SendQuoteInput, 'tenantId' | 'id' | 'parts' | 'withVersions' | 'toName' | 'purpose' | 'sentBy'> & { channel: SendChannel },
 ): Promise<{ preview: MessagePreview } | SendQuoteResult> {
   const input = asked.purpose === 'confirm' ? { ...asked, parts: 'page' as const, withVersions: [] } : asked
   const { tenantId, id, channel } = input
@@ -784,17 +802,18 @@ export async function previewQuoteMessage(
   const { mainLabel, labels } = priceLabels(otherQuotes)
   const others = otherQuotes.map((q, i) => ({ quote: q, label: labels[i], url: LINK_MARK }))
   const L = await messageLanguage(db, tenantId, quote, { mainLabel, others })
-  const base = { language: L.language, languageName: LANGUAGE_INFO[L.language].name, blocked }
+  const thread = channel === 'email' && loaded.email ? await findReplyThread(db, { tenantId, userId: input.sentBy, to: loaded.email }) : null
+  const base = { language: L.language, languageName: LANGUAGE_INFO[L.language].name, blocked, ...(thread ? { replySubject: thread.subject } : {}) }
   if (input.purpose === 'confirm') {
     const body = await confirmBody(db, tenantId, quote, L)
     if (channel === 'email') {
-      return { preview: { ...base, subject: fill(L.w.confirmSubject, { number: quote.quote_number }), opening: `${fill(L.w.dear, { name: recipientName })}\n\n${body}` } }
+      return { preview: { ...base, subject: thread?.subject ?? fill(L.w.confirmSubject, { number: quote.quote_number }), opening: `${fill(L.w.dear, { name: recipientName })}\n\n${body}` } }
     }
     const sender = await loadSenderTenant(tenantId)
     return { preview: { ...base, text: confirmWhatsAppText({ L, recipientName, businessName: sender?.company_name || '', body, pageUrl: LINK_MARK }) } }
   }
   if (channel === 'email') {
-    return { preview: { ...base, subject: fill(L.w.subject, { number: quote.quote_number }), opening: `${fill(L.w.dear, { name: recipientName })}\n\n${L.w.thanks}` } }
+    return { preview: { ...base, subject: thread?.subject ?? fill(L.w.subject, { number: quote.quote_number }), opening: `${fill(L.w.dear, { name: recipientName })}\n\n${L.w.thanks}` } }
   }
   const sender = await loadSenderTenant(tenantId)
   const text = b2cWhatsAppText({

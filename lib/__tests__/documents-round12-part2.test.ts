@@ -127,7 +127,7 @@ describe('yen in documents', () => {
   })
 
   it('a booking deposit is in the currency’s units', () => {
-    expect(src('app/api/bookings/from-quote/route.ts')).toContain("roundToCurrency((total_amount * deposit_percent) / 100, quote.currency || 'EUR')")
+    expect(src('lib/bookings/book-quote.ts')).toContain("roundToCurrency((total_amount * deposit_percent) / 100, quote.currency || 'EUR')")
   })
 
   it('currency tiles use the currency’s decimals', () => {

@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..', '..', '..')
 const GATED = [
   'app/api/quotes/[type]/[id]/pdf/route.ts',
   'app/api/quotes/b2b/[id]/generate-pdf/route.ts',
-  'app/api/bookings/from-quote/route.ts',
+  'lib/bookings/book-quote.ts',
 ]
 
 describe('every quote-delivery path is gated', () => {
@@ -27,9 +27,9 @@ describe('every quote-delivery path is gated', () => {
     })
 
     it(`${rel} refuses an incomplete quote with 422`, () => {
-      expect(src).toMatch(/!completeness\.complete && !allowsIncomplete\(/)
+      expect(src).toMatch(/!completeness\.complete && !(allowsIncomplete\(|input\.allowIncomplete)/)
       const gate = src.slice(src.indexOf('!completeness.complete'))
-      expect(gate.slice(0, 800)).toMatch(/status: 422/)
+      expect(gate.slice(0, 800)).toMatch(/status: 422|return answer\(422,/)
     })
 
     it(`${rel} names what is missing`, () => {

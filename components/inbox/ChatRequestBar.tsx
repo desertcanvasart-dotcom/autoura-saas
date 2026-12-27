@@ -9,8 +9,9 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ClipboardList } from 'lucide-react'
+import { Calculator, ClipboardList } from 'lucide-react'
 import RequestCard from '@/components/inbox/RequestCard'
+import SaidYes from '@/components/inbox/SaidYes'
 import { showToast } from '@/app/contexts/ToastContext'
 import type { ChatRequest } from '@/lib/sales/chat-request'
 
@@ -19,6 +20,7 @@ interface Answer { conversationId: string; current: ChatRequest | null; others: 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 const named = (r: ChatRequest) => [r.title, r.stage, `asked ${day(r.openedAt)}`].join(' · ')
 const link = 'text-primary-700 hover:underline'
+const button = 'inline-flex items-center gap-1 rounded-lg border border-gray-300 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap'
 
 export default function ChatRequestBar({ lookup, refreshKey, className = '' }: {
   /** Which chat: one of conversation (inbox) | whatsapp | email. */
@@ -71,6 +73,12 @@ export default function ChatRequestBar({ lookup, refreshKey, className = '' }: {
           <span className="px-2 py-0.5 rounded-full bg-gray-100 text-xs font-medium text-gray-700 whitespace-nowrap">{r.stage}</span>
           {r.dates && <span className="text-gray-600 whitespace-nowrap">{r.dates}</span>}
           {r.quote && <Link href={`/quotes/b2c/${r.quote.id}`} className={link}>{r.quote.number || 'Quote'}</Link>}
+          {!r.quote && !r.bookingId && (
+            <Link href={`/pricing-grid?request=${r.id}`} className={button} title="Opens the Quote Builder with the confirmed trip details filled in">
+              <Calculator className="w-3.5 h-3.5" aria-hidden /> Quote this request
+            </Link>
+          )}
+          {r.toBook.length > 0 && <SaidYes quotes={r.toBook} onBooked={() => { void load() }} />}
           {r.bookingId && <Link href={`/bookings/${r.bookingId}`} className={link}>Booking</Link>}
           <span className="text-gray-500">{r.assignedTo ? `Handled by ${r.assignedTo}` : 'Nobody assigned'}</span>
         </>

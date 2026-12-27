@@ -15,6 +15,7 @@ import {
   replyRecipients, replySubject, forwardSubject, quotedOriginal, forwardedOriginal,
 } from '@/lib/email/reply-rules'
 import RecipientInput from './RecipientInput'
+import UnknownPrices from '@/components/copilot/UnknownPrices'
 import ComposeCopilot, { type UsedDraft } from './ComposeCopilot'
 import EmailPolishBar from './EmailPolishBar'
 import PricesUsed from '@/components/copilot/PricesUsed'
@@ -155,7 +156,7 @@ export default function ComposeModal({
   const [threadId, setThreadId] = useState<string | null>(initial.threadId)
   // A copilot draft put in the message: sent with its id and conversation, so
   // the send marks it sent and files the reply (as the Conversations box does).
-  const [copilotDraft, setCopilotDraft] = useState<Pick<UsedDraft, 'id' | 'conversationId' | 'rates'> | null>(null)
+  const [copilotDraft, setCopilotDraft] = useState<Pick<UsedDraft, 'id' | 'conversationId' | 'rates' | 'unknownPrices'> | null>(null)
   const [carried, setCarried] = useState<CarriedAttachment[]>(initial.carried)
 
   // The Gmail draft this message is saved as, and where saving stands.
@@ -989,10 +990,11 @@ export default function ComposeModal({
                 // draft has no signature, so the default one goes under it.
                 const sig = !d.signed ? signatures.find(s => s.is_default)?.content : null
                 setBody(`${plainTextToHtml(d.body)}${sig ? `<br/>${sig}` : ''}`)
-                setCopilotDraft({ id: d.id, conversationId: d.conversationId, rates: d.rates })
+                setCopilotDraft({ id: d.id, conversationId: d.conversationId, rates: d.rates, unknownPrices: d.unknownPrices })
               }}
             />
           )}
+          {copilotDraft && <UnknownPrices prices={copilotDraft.unknownPrices} text={body} className="mx-4 mt-3" />}
           {copilotDraft?.rates != null && <div className="px-4 pt-3"><PricesUsed rates={copilotDraft.rates} /></div>}
 
           {/* Rich Text Editor */}

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { PayDeposit } from './PayDeposit'
+import { booksOnAccept } from '@/lib/bookings/book-accepted'
 import { restAfterDeposit, showPayBox } from '@/lib/quotes/deposit-pay'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
@@ -233,8 +234,10 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
     title: w.payTitle, button: w.payButton, coming: w.payComing, paidNote: w.payPaidNote,
     text: deposit?.percent != null ? fill(w.payText, { percent: deposit.percent, amount: depositAmount }) : w.payTextPlain,
   }
-  // Booked: the box stays until the deposit is paid, and only with a link to pay.
-  const bookedPay = booked && phase !== 'after' && data.pay.link && showPayBox({ accepted: true, booking: booked.booking })
+  // Booked: the box stays until the deposit is paid. Without a link to pay, only
+  // for a customer who accepted here: the booking made itself (563), and they
+  // are told the link is coming.
+  const bookedPay = booked && phase !== 'after' && (data.pay.link || (link.accepted_at && booked.booking.status === 'pending_deposit')) && showPayBox({ accepted: true, booking: booked.booking })
     ? (() => {
         const dep = Number(booked.booking.deposit_amount)
         const cur = booked.booking.currency || quote.currency
@@ -246,6 +249,9 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         }
       })()
     : null
+  // They accepted, and the booking could not make itself: no deposit is asked
+  // for a trip that may not go (owner, 2026-12-27).
+  const confirming = !booked && state === 'accepted' && !!link.accepted_at && await booksOnAccept(adminDb(), link.tenant_id).catch(() => false)
   const showPrice = state === 'open' || state === 'accepted' || state === 'closed'
   const canAccept = state === 'open' && !noPrice
   const wa = waDigits(look.whatsapp ?? look.phone)
@@ -599,8 +605,9 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
               </p>
             )}
             {/* Accepted: the deposit to pay, at once (owner's rule, 2026-12-19). */}
-            {state === 'accepted' && (
-              <PayDeposit link={data.pay.link} {...payWords} rest={quoteRest} />
+            {state === 'accepted' && (confirming
+              ? <p className={s.notice}>{w.confirmingBooking}</p>
+              : <PayDeposit link={data.pay.link} {...payWords} rest={quoteRest} />
             )}
             {state === 'closed' && <p className={s.notice}>{w.closed}</p>}
             <QuoteActions

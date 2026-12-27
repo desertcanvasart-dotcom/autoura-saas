@@ -64,6 +64,9 @@ export default function SalesBoardDocPage() {
           <li><strong>The request was lost, the trip was cancelled or is over, or nobody wrote for 60 days</strong> &mdash; the next message opens a new request. The old messages stay with the old one</li>
         </ul>
         <p className="text-gray-600 mb-3">
+          <strong>Quote this request</strong> above the messages opens the Quote Builder with the client and the trip details you confirmed. <strong>They said yes</strong> marks the quote accepted and makes the booking.
+        </p>
+        <p className="text-gray-600 mb-3">
           If a chat landed in the wrong place, choose the right request under <strong>Move to another request</strong> above the messages. A closed request opens again, and a new one with nothing in it is removed.
         </p>
       </section>

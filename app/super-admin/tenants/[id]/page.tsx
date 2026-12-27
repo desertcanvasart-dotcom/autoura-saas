@@ -149,6 +149,7 @@ export default function TenantDetailPage() {
     { key: 'concierge_enabled', label: 'AI Concierge' },
     { key: 'reads_requests', label: 'Read chats into request cards' },
     { key: 'quiet_alerts', label: 'Alert a person about quiet requests' },
+    { key: 'book_on_accept', label: 'Book by itself when a customer accepts' },
   ]
 
   return (

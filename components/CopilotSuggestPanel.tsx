@@ -1,18 +1,19 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import UnknownPrices from '@/components/copilot/UnknownPrices'
 import { Sparkles, Loader2, RefreshCw, X, Check } from 'lucide-react'
 
 interface Draft {
   id: string
   draft_body: string
   ai_confidence?: 'high' | 'medium' | 'low' | null
-  ai_flags?: { rationale?: string | null } | null
+  ai_flags?: { rationale?: string | null; unknown_prices?: string[] } | null
 }
 
 interface Props {
   whatsappConversationId: string | null
-  onAccept: (text: string, draftId: string) => void
+  onAccept: (text: string, draftId: string, unknownPrices: string[]) => void
   disabled?: boolean
 }
 
@@ -77,7 +78,7 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
   }
 
   const accept = async (draft: Draft) => {
-    onAccept(draft.draft_body, draft.id)
+    onAccept(draft.draft_body, draft.id, draft.ai_flags?.unknown_prices ?? [])
     // Fire-and-forget status update; UI doesn't wait for it
     fetch(`/api/ai/suggest-reply/${draft.id}`, {
       method: 'PATCH',
@@ -219,6 +220,7 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
                   </button>
                 </div>
               </div>
+              <UnknownPrices prices={d.ai_flags?.unknown_prices} text={d.draft_body} />
               <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{d.draft_body}</p>
               {d.ai_flags?.rationale && (
                 <p className="mt-1.5 text-xs text-gray-400 italic">{d.ai_flags.rationale}</p>
