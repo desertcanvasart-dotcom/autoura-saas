@@ -133,6 +133,11 @@ export default function SalesBoardPage() {
   const [undoing, setUndoing] = useState(false)
   const [column, setColumn] = useState<Column>('new')
   const [openId, setOpenId] = useState<string | null>(null)
+  // The inbox links to a request (?request=): its card opens at once.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('request')
+    if (id) setOpenId(id)
+  }, [])
   const [dialog, setDialog] = useState<'request' | 'hours' | null>(null)
   const wantsCompleted = useRef(false)
   const turn = useRef(0)

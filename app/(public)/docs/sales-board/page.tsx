@@ -56,6 +56,19 @@ export default function SalesBoardDocPage() {
       </section>
 
       <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Which Request a Message Belongs To</h2>
+        <p className="text-gray-600 mb-3">Every chat belongs to a trip request. The Inbox shows it above the messages: its stage, quote, booking and who handles it.</p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
+          <li><strong>The request is open</strong> &mdash; new messages stay with it</li>
+          <li><strong>The trip is booked</strong> &mdash; messages stay with that trip until it ends</li>
+          <li><strong>The request was lost, the trip was cancelled or is over, or nobody wrote for 60 days</strong> &mdash; the next message opens a new request. The old messages stay with the old one</li>
+        </ul>
+        <p className="text-gray-600 mb-3">
+          If a chat landed in the wrong place, choose the right request under <strong>Move to another request</strong> above the messages. A closed request opens again, and a new one with nothing in it is removed.
+        </p>
+      </section>
+
+      <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Working on a Request</h2>
         <p className="text-gray-600 mb-3">Click a card to see what they asked, their latest messages, their quotes, and what was done before. From there:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
@@ -63,7 +76,7 @@ export default function SalesBoardDocPage() {
           <li><strong>Quote this tour</strong> (or <strong>Quote this request</strong>) opens the Quote Builder for them</li>
           <li><strong>Assigned to</strong> names the person responsible</li>
           <li><strong>Quoted by message</strong> &mdash; you gave the price by WhatsApp, email or phone. Enter the total, and the card moves to Quoted</li>
-          <li><strong>Lost</strong> &mdash; choose a reason, with a note if you like. If they write again, the request reopens by itself</li>
+          <li><strong>Lost</strong> &mdash; choose a reason, with a note if you like. If they write again, a new request opens and this one stays closed</li>
           <li><strong>Not an enquiry</strong> &mdash; say what it was: a supplier or partner, a job seeker, spam or something else. It is left out of the figures, and stays closed if they only write again</li>
         </ul>
         <DocScreenshot src="/docs/sales-board/request.webp" alt="A request opened from the board, with Reply, Quote this tour, the person responsible and the reason it was lost" />

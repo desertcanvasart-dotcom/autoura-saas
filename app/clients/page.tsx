@@ -48,7 +48,7 @@ interface DeleteModalState {
 const LIST_COLUMNS = 'id, client_code, full_name, email, phone, whatsapp, nationality, client_type, vip_status, status, lead_source, client_source, total_bookings_count, total_revenue_generated, created_at'
 
 export default function ClientsPage() {
-  const { tenant } = useTenant()
+  const { tenant, isAdmin } = useTenant()
   // Revenue is kept in the agency's own currency (migration 284).
   const agencyCurrency = tenant?.default_currency || 'EUR'
   const [clients, setClients] = useState<ClientSummary[]>([])
@@ -421,6 +421,14 @@ export default function ClientsPage() {
             >
               Past clients
             </Link>
+            {isAdmin && (
+              <Link
+                href="/clients/duplicates"
+                className="inline-flex items-center gap-2 px-4 py-2.5 border border-gray-300 bg-white text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Duplicates
+              </Link>
+            )}
             <Link
               href="/clients/new"
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors shadow-sm"

@@ -1,3 +1,4 @@
+import { clientRpc } from './_client-rpc'
 import crypto from 'crypto'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
@@ -15,6 +16,7 @@ const stored: Row[] = []
 
 vi.mock('@/lib/supabase-server', () => ({
   createAdminClient: () => ({
+    rpc: clientRpc({ clients: () => [], insert: () => ({ id: 'new' }) }),
     from: (table: string) => {
       const where: Array<[string, unknown]> = []
       let inserted = false

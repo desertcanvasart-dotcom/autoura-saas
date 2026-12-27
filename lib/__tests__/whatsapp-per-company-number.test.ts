@@ -1,3 +1,4 @@
+import { clientRpc } from './_client-rpc'
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -142,11 +143,13 @@ describe('the settings page', () => {
 // --- the webhook, with a database that records what it was asked ---------
 type Row = Record<string, unknown>
 const inserts: Array<{ table: string; row: Row }> = []
+const asked: Array<{ name: string; args: Row }> = []
 const filters: Array<{ table: string; col: string; value: unknown }> = []
 let owner: string | null = 'ats'
 
 vi.mock('@/lib/supabase-server', () => ({
   createAdminClient: () => ({
+    rpc: clientRpc({ clients: () => [], calls: asked, insert: row => { inserts.push({ table: 'clients', row }); return { id: 'client-new', full_name: 'Yuki Tanaka' } } }),
     from: (table: string) => {
       let op = 'select'
       const c: Record<string, unknown> = {}
@@ -199,7 +202,7 @@ describe('a first message to a company’s own number', () => {
     expect(filters).toContainEqual({ table: 'tenants', col: 'whatsapp_number', value: '+81312345678' })
     // Only that company's conversation and clients are looked at.
     expect(filters).toContainEqual({ table: 'whatsapp_conversations', col: 'tenant_id', value: 'ats' })
-    expect(filters).toContainEqual({ table: 'clients', col: 'tenant_id', value: 'ats' })
+    expect(asked.map(a => a.args.p_tenant_id)).toEqual(['ats', 'ats'])
     expect(inserts.map(i => [i.table, i.row.tenant_id])).toEqual([
       ['clients', 'ats'], ['whatsapp_conversations', 'ats'], ['whatsapp_messages', 'ats'],
       ['communication_threads', 'ats'],

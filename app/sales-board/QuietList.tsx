@@ -18,7 +18,7 @@ export default function QuietList({ cards, renderCard, chooseAll }: { cards: Sal
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-gray-600">No message, quote or other step for {QUIET_DAYS} days. Nothing closes by itself. If they write again after you close them as lost, the request reopens.</p>
+      <p className="text-sm text-gray-600">No message, quote or other step for {QUIET_DAYS} days. Nothing closes by itself. If they write again after you close them as lost, a new request opens.</p>
       {groups.map(g => (
         <section key={g.key} aria-labelledby={`quiet-${g.key}`}>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-3">

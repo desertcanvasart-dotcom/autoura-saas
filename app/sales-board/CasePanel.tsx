@@ -203,7 +203,7 @@ export default function CasePanel({ id, currency, onClose, onChanged }: { id: st
                       </select>
                       <input aria-label="Note" maxLength={500} placeholder="Note (optional)" className={field} value={note} onChange={e => setNote(e.target.value)} />
                       <button type="submit" disabled={saving} className={primary}>Close as lost</button>
-                      <p className="text-xs text-gray-500">If they write again, the request reopens by itself.</p>
+                      <p className="text-xs text-gray-500">If they write again, a new request opens. This one stays closed.</p>
                     </form>
                   )}
                 </div>

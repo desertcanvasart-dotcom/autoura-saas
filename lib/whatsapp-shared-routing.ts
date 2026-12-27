@@ -21,6 +21,7 @@
 import { conversationPhoneKeys } from './whatsapp-phone'
 import { inboundIsBlocked } from './whatsapp-blocked'
 import { createWhatsAppClient } from './whatsapp-inbound-client'
+import { findClient } from './clients/find-or-create-lead'
 import { notifyTeam, bellSnippet } from './notifications'
 
 export type HoldReason = 'no_company' | 'several_companies'
@@ -213,10 +214,7 @@ async function conversationFor(
   const existing = await find()
   if (existing) return { id: existing.id, clientName: existing.client_name }
 
-  const { data: clients, error: clientError } = await db
-    .from('clients').select('id, full_name').eq('tenant_id', tenantId).eq('phone', phoneNumber).limit(1)
-  if (clientError) throw new Error(`client lookup: ${clientError.message}`)
-  let client: { id: string; full_name: string | null } | null = ((clients ?? []) as Array<{ id: string; full_name: string | null }>)[0] ?? null
+  let client = await findClient(db, tenantId, { phone: phoneNumber })
   if (!client) client = await createWhatsAppClient(db, tenantId, phoneNumber, senderName)
 
   const { data: created, error: createError } = await db

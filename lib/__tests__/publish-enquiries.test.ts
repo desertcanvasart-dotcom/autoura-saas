@@ -1,3 +1,4 @@
+import { clientRpc } from './_client-rpc'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   attributionOf, createWaRef, matchWaRef, newRefToken, recordWebEnquiry, refTokenIn, EnquiryRejected,
@@ -25,6 +26,7 @@ function makeDb(tables: Record<string, Row[]>) {
     table === 'publish_pages' ? { ...row, tour_templates: tables.tour_templates.find(t => t.id === row.tour_template_id) ?? null } : row
   return {
     tables,
+    rpc: clientRpc({ clients: () => tables.clients, insert: r => { const row = { id: `clients-${++seq}`, ...r }; tables.clients.push(row); return row } }),
     from(table: string) {
       const filters: Array<(r: Row) => boolean> = []
       let limit = Infinity

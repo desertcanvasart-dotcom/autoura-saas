@@ -3389,6 +3389,112 @@ export interface Database {
           },
         ]
       }
+      client_merges: {
+        Row: {
+          id: string
+          tenant_id: string
+          kept_client_id: string
+          removed_client_id: string
+          removed_name: string | null
+          removed_email: string | null
+          removed_phone: string | null
+          removed_whatsapp: string | null
+          removed_record: Json
+          moved: Json
+          merged_by: string | null
+          merged_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          kept_client_id: string
+          removed_client_id: string
+          removed_name?: string | null
+          removed_email?: string | null
+          removed_phone?: string | null
+          removed_whatsapp?: string | null
+          removed_record: Json
+          moved?: Json
+          merged_by?: string | null
+          merged_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          kept_client_id?: string
+          removed_client_id?: string
+          removed_name?: string | null
+          removed_email?: string | null
+          removed_phone?: string | null
+          removed_whatsapp?: string | null
+          removed_record?: Json
+          moved?: Json
+          merged_by?: string | null
+          merged_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_merges_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_merges_kept_client_id_fkey"
+            columns: ["kept_client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_not_duplicates: {
+        Row: {
+          tenant_id: string
+          client_a: string
+          client_b: string
+          decided_by: string | null
+          decided_at: string
+        }
+        Insert: {
+          tenant_id: string
+          client_a: string
+          client_b: string
+          decided_by?: string | null
+          decided_at?: string
+        }
+        Update: {
+          tenant_id?: string
+          client_a?: string
+          client_b?: string
+          decided_by?: string | null
+          decided_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_not_duplicates_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_not_duplicates_client_a_fkey"
+            columns: ["client_a"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_not_duplicates_client_b_fkey"
+            columns: ["client_b"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_notes: {
         Row: {
           id: string
@@ -10754,6 +10860,58 @@ export interface Database {
         }
         Relationships: []
       }
+      conversation_requests: {
+        Row: {
+          id: string
+          tenant_id: string
+          conversation_id: string
+          case_id: string
+          from_at: string
+          moved_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          conversation_id: string
+          case_id: string
+          from_at: string
+          moved_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          conversation_id?: string
+          case_id?: string
+          from_at?: string
+          moved_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversation_requests_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_requests_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "unified_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_requests_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "sales_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sales_case_history: {
         Row: {
           id: string
@@ -16735,6 +16893,30 @@ export interface Database {
         Args: Record<PropertyKey, never>
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
+      }
+      client_matches: {
+        Args: { p_tenant_id: string; p_email: string; p_phone: string }
+        Returns: { id: string; full_name: string | null }[]
+      }
+      find_or_create_client: {
+        Args: { p_tenant_id: string; p_email: string; p_phone: string; p_new: Json }
+        Returns: { id: string; full_name: string | null; created: boolean }[]
+      }
+      duplicate_clients: {
+        Args: { p_tenant_id: string }
+        Returns: { client_a: string; client_b: string; same_email: boolean; same_phone: boolean }[]
+      }
+      merge_clients: {
+        Args: { p_tenant_id: string; p_keep: string; p_remove: string; p_by: string }
+        Returns: string
+      }
+      move_conversation_request: {
+        Args: { p_tenant_id: string; p_conversation_id: string; p_case_id: string; p_by: string }
+        Returns: undefined
+      }
+      request_of_message: {
+        Args: { p_conversation_id: string; p_at: string }
+        Returns: string | null
       }
       open_sales_case: {
         Args: { p_tenant_id: string; p_client_id: string; p_kind: string; p_source: string; p_at: string; p_by?: string }

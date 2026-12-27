@@ -1,6 +1,7 @@
 'use client'
 
 import ChatBookingBar from '@/components/booking/ChatBookingBar'
+import ChatRequestBar from '@/components/inbox/ChatRequestBar'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useAuth } from '@/app/contexts/AuthContext'
 import UnifiedConversationComposer from '@/components/unified/UnifiedConversationComposer'
@@ -407,6 +408,11 @@ export default function ConversationsPage() {
                 </div>
               </div>
 
+              <ChatRequestBar
+                key={`request-${selectedConversation.id}`}
+                lookup={{ conversation: selectedConversation.id }}
+                refreshKey={`${selectedConversation.client?.id ?? ''}-${selectedConversation.messages?.length ?? 0}`}
+              />
               <ChatBookingBar
                 key={selectedConversation.id}
                 lookup={selectedConversation.client

@@ -134,6 +134,18 @@ export default function ClientsPage() {
 
       {/* Roles */}
       <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Duplicate clients</h2>
+        <p className="text-gray-600 mb-3">
+          WhatsApp, email, your website and the Quote Builder all recognise a client by email or phone number, however the number is written, so the same person is filed once. When two records do share an email or a number, owners and admins find them under <strong>Clients &rarr; Duplicates</strong>.
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
+          <li>Choose the record to keep and click <strong>Merge</strong>. The chats, requests, quotes, bookings and notes of the other record move to it, and empty details are filled in. A merge cannot be undone</li>
+          <li><strong>They are different people</strong> &mdash; a couple with one phone, for example. They are not suggested again</li>
+          <li><strong>Merged before</strong> lists every merge, with who did it and when</li>
+        </ul>
+      </section>
+
+      <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Who can do what</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Members, managers and admins</strong> add and edit clients.</li>
