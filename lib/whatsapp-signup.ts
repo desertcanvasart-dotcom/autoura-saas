@@ -53,8 +53,11 @@ class MetaError extends Error {
   }
 }
 
+/** Registering a new number is slow at Meta: the first real one took more than 15 seconds (2026-12-27). */
+const REGISTER_WAIT_MS = 60_000
+
 /** One call to Meta. The error carries a code and never the URL: the first call's holds the app secret. */
-async function meta<T>(step: string, path: string, opts: { token?: string; method?: 'POST'; body?: unknown } = {}): Promise<T> {
+async function meta<T>(step: string, path: string, opts: { token?: string; method?: 'POST'; body?: unknown; waitMs?: number } = {}): Promise<T> {
   let res: Response
   try {
     res = await fetch(`${GRAPH_BASE}/${graphVersion()}/${path}`, {
@@ -65,7 +68,7 @@ async function meta<T>(step: string, path: string, opts: { token?: string; metho
       },
       ...(opts.body !== undefined && { body: JSON.stringify(opts.body) }),
       cache: 'no-store',
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(opts.waitMs ?? 15_000),
     })
   } catch {
     throw new MetaError(step, null, null)
@@ -255,7 +258,7 @@ async function finish(db: Admin, tenantId: string): Promise<{ number: string }> 
         pin = String(randomInt(0, 1_000_000)).padStart(6, '0')
         await updateRow(db, tenantId, id, { pin_sealed: sealToken(pin) })
       }
-      await meta('register', `${id}/register`, { token, method: 'POST', body: { messaging_product: 'whatsapp', pin } })
+      await meta('register', `${id}/register`, { token, method: 'POST', body: { messaging_product: 'whatsapp', pin }, waitMs: REGISTER_WAIT_MS })
     }
 
     const { error } = await db.rpc('activate_whatsapp_connection', { p_tenant_id: tenantId, p_phone_number_id: id })

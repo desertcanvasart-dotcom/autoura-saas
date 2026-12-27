@@ -158,7 +158,7 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
         main ? 'text-white bg-primary-600 hover:bg-primary-700' : 'text-gray-700 border border-gray-200 hover:bg-gray-50'}`}
     >
       {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageCircle className="w-4 h-4" />}
-      {busy === 'window' ? 'Finish in Meta’s window…' : busy === 'saving' ? 'Connecting…' : label}
+      {busy === 'window' ? 'Finish in Meta’s window…' : busy === 'saving' ? 'Connecting… up to a minute' : label}
     </button>
   )
 

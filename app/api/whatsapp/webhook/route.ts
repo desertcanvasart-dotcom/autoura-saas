@@ -42,7 +42,7 @@ import { pickInboundClient, createWhatsAppClient, type InboundClientMatch } from
 import { routeOnSharedNumber, conversationTenantsFor, holdInboundMessage } from '@/lib/whatsapp-shared-routing'
 import { toConversationPhone, conversationPhoneKeys } from '@/lib/whatsapp-phone'
 import { providerForNumber, tenantForWhatsAppNumber } from '@/lib/whatsapp-tenant'
-import { connectionForNumber, type WhatsAppConnection } from '@/lib/whatsapp-connection'
+import { connectionForNumber, numberIsConnecting, type WhatsAppConnection } from '@/lib/whatsapp-connection'
 import { inboundIsBlocked } from '@/lib/whatsapp-blocked'
 import { matchWaRef } from '@/lib/publish/enquiries'
 import { previousStatusesFor, type WhatsAppMessageStatus } from '@/lib/whatsapp-status'
@@ -77,6 +77,15 @@ async function numberConnection(to: string): Promise<{ provider: 'twilio' | 'met
     return { provider: own ? 'meta' : providerForNumber(to), own }
   } catch (error) {
     storeFailed('connection lookup', error as Error)
+  }
+}
+
+/** Asked for Meta's copies only: a number on Twilio is refused by the sign-up. */
+async function stillConnecting(to: string): Promise<boolean> {
+  try {
+    return await numberIsConnecting(to)
+  } catch (error) {
+    storeFailed('unfinished connection lookup', error as Error)
   }
 }
 
@@ -194,6 +203,9 @@ async function handleTwilioWebhook(request: NextRequest, rawBody: string) {
 // ============================================
 
 async function handleMetaWebhook(request: NextRequest, rawBody: string) {
+  // A message for a number that is still being connected: Meta must bring it again.
+  let deliverAgain = false
+  const again = () => NextResponse.json({ error: 'Could not store the message' }, { status: 500 })
   try {
     // ============================================
     // SECURITY: Validate X-Hub-Signature-256
@@ -231,6 +243,13 @@ async function handleMetaWebhook(request: NextRequest, rawBody: string) {
       // nothing is downloaded for a copy.
       const { provider, own } = await numberConnection(msg.to)
       if (provider !== 'meta') {
+        if (await stillConnecting(msg.to)) {
+          // The others in this delivery are stored first; one that comes a
+          // second time is caught by its message_sid.
+          console.log('⏳ WhatsApp message for a number still being connected: asking Meta to deliver it again')
+          deliverAgain = true
+          continue
+        }
         console.log('↩️ WhatsApp copy from Meta ignored: this number is on Twilio')
         continue
       }
@@ -260,14 +279,13 @@ async function handleMetaWebhook(request: NextRequest, rawBody: string) {
     }
 
     // Meta expects a plain 200; non-200 triggers retries.
+    if (deliverAgain) return again()
     return NextResponse.json({ success: true })
   } catch (error: any) {
     console.error('❌ Error processing WhatsApp webhook (meta):', error)
     // Meta re-delivers on a non-200: only for a message that could not be
     // stored (see InboundStoreError).
-    if (error instanceof InboundStoreError) {
-      return NextResponse.json({ error: 'Could not store the message' }, { status: 500 })
-    }
+    if (deliverAgain || error instanceof InboundStoreError) return again()
     return NextResponse.json({ success: true })
   }
 }
