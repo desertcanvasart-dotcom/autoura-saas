@@ -142,7 +142,36 @@ describe('before a message', () => {
     for (const typed of ['+15550005', '15550005', '+1 555 0005']) expect((await stateOf(typed)).last_inbound_at?.toISOString()).toBe(at)
   })
   it('always one row: a number that never wrote is neither open nor stopped', async () => {
-    expect(await rows('select * from whatsapp_send_state($1,$2)', [T, '+19990000'])).toEqual([{ last_inbound_at: null, stopped_at: null }])
+    expect(await rows('select * from whatsapp_send_state($1,$2)', [T, '+19990000'])).toEqual([{ last_inbound_at: null, elsewhere_at: null, stopped_at: null }])
+  })
+})
+
+describe('a company that sends from a new number, while its old one still receives', () => {
+  const from = (phone: string, number: string | null, meta: boolean | null) =>
+    one<{ last_inbound_at: Date | null; elsewhere_at: Date | null; stopped_at: Date | null }>('select * from whatsapp_send_state($1,$2,$3,$4)', [T, phone, number, meta])
+  it('a message to the old number opens nothing on the new one', async () => {
+    const c = await chat('+15550006')
+    const at = ago(1)
+    await db.query('update whatsapp_messages set business_number=$1 where message_sid=$2', ['+20150000001', await message(c.id, at)])
+    const now = await from('+15550006', '+20150000002', true)
+    expect([now.last_inbound_at, now.elsewhere_at?.toISOString()]).toEqual([null, at])
+    expect((await from('+15550006', '+20150000001', false)).last_inbound_at?.toISOString()).toBe(at)
+    const here = ago(0.5)
+    await db.query('update whatsapp_messages set business_number=$1 where message_sid=$2', ['+20150000002', await message(c.id, here, { sid: 'wamid.new' })])
+    expect((await from('+15550006', '+20150000002', true)).last_inbound_at?.toISOString()).toBe(here)
+  })
+  it('one stored before numbers were kept is told by its id', async () => {
+    const c = await chat('+15550007')
+    await message(c.id, ago(3), { sid: 'SMold' })
+    expect((await from('+15550007', '+20150000002', true)).last_inbound_at).toBeNull()
+    expect((await from('+15550007', '+20150000001', false)).last_inbound_at).not.toBeNull()
+    await message(c.id, ago(2), { sid: 'wamid.old' })
+    expect((await from('+15550007', '+20150000002', true)).last_inbound_at).not.toBeNull()
+  })
+  it('STOP to either number holds for both', async () => {
+    const c = await chat('+15550008')
+    expect(await note(await message(c.id, ago(1), { sid: 'SMstop' }), true, 'STOP')).toBe('stopped')
+    expect((await from('+15550008', '+20150000002', true)).stopped_at).not.toBeNull()
   })
 })
 

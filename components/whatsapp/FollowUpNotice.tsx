@@ -13,6 +13,7 @@ const when = (at: string) => new Date(at).toLocaleString('en-GB', { day: 'numeri
  * the send asks, lib/whatsapp-rules).
  *   - they asked to stop: nothing goes until they write again;
  *   - their 24 hours are over: "Send follow-up" per approved template;
+ *   - they wrote to another number of the company: the same, and says so;
  *   - their 24 hours end soon: says how long is left.
  * onBlocked gets the reason a typed message would be refused, or null.
  */
@@ -28,7 +29,7 @@ export default function FollowUpNotice({
   onSent: (saved: unknown) => void
   onBlocked: (reason: string | null) => void
 }) {
-  const [state, setState] = useState<{ window: WindowState; stoppedAt?: string | null; templates: Array<{ language: FollowUpLanguage; body: string }>; customerLanguage?: string | null } | null>(null)
+  const [state, setState] = useState<{ window: WindowState; otherNumber?: { wroteAt: string; sendsFrom: string | null } | null; stoppedAt?: string | null; templates: Array<{ language: FollowUpLanguage; body: string }>; customerLanguage?: string | null } | null>(null)
   const [busy, setBusy] = useState<FollowUpLanguage | null>(null)
   const [preview, setPreview] = useState<FollowUpLanguage | null>(null)
 
@@ -42,7 +43,6 @@ export default function FollowUpNotice({
       })
       .catch(() => {})
     return () => { live = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId, refreshKey])
 
   // The clock moves while the chat is open.
@@ -54,7 +54,9 @@ export default function FollowUpNotice({
   const open = !state || (!!state.window.closesAt && Date.parse(state.window.closesAt) > now.getTime())
   const reason = state?.stoppedAt
     ? 'They asked to stop WhatsApp messages. You can write to them here once they write to you.'
-    : open ? null : 'WhatsApp will not deliver a typed message: they have not written in 24 hours. Send the follow-up above first.'
+    : open ? null : state?.otherNumber
+      ? 'WhatsApp will not deliver a typed message: they wrote to your other number. Send the follow-up above first.'
+      : 'WhatsApp will not deliver a typed message: they have not written in 24 hours. Send the follow-up above first.'
   useEffect(() => { onBlocked(reason) }, [reason]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!state) return null
@@ -82,7 +84,10 @@ export default function FollowUpNotice({
   }
 
   const last = state.window.lastInboundAt
-  const since = last
+  const other = state.otherNumber
+  const since = other
+    ? `wrote on ${when(other.wroteAt)} to your other WhatsApp number. Your messages go from ${other.sendsFrom ?? 'a different one'}, and they have not written there in 24 hours`
+    : last
     ? `last wrote on ${when(last)}, more than 24 hours ago`
     : 'has never written to you on WhatsApp'
 

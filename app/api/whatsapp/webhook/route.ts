@@ -40,7 +40,7 @@ import { createWhatsAppClient } from '@/lib/whatsapp-inbound-client'
 import { findClient, type FoundClient } from '@/lib/clients/find-or-create-lead'
 import { routeOnSharedNumber, conversationTenantsFor, holdInboundMessage } from '@/lib/whatsapp-shared-routing'
 import { toConversationPhone, conversationPhoneKeys } from '@/lib/whatsapp-phone'
-import { providerForNumber, tenantForWhatsAppNumber } from '@/lib/whatsapp-tenant'
+import { providerForNumber, tenantForWhatsAppNumber, toWhatsAppE164 } from '@/lib/whatsapp-tenant'
 import { connectionForNumber, numberIsConnecting, type WhatsAppConnection } from '@/lib/whatsapp-connection'
 import { inboundIsBlocked } from '@/lib/whatsapp-blocked'
 import { matchWaRef } from '@/lib/publish/enquiries'
@@ -659,7 +659,9 @@ async function processInboundWhatsAppMessage({
         media_type: mediaType,
         media_filename: mediaFilename,
         status: 'delivered',
-        sent_at: new Date().toISOString()
+        sent_at: new Date().toISOString(),
+        // The 24 hours to answer run from this number only (lib/whatsapp-rules).
+        business_number: toWhatsAppE164(toNumber),
       })
     msgError = insertResult.error
   }

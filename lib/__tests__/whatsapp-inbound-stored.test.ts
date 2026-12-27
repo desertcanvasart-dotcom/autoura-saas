@@ -89,7 +89,7 @@ describe('an incoming WhatsApp message', () => {
     expect(res.status).toBe(200)
     await Promise.all(afterWork)
     expect(inserts.find(i => i.table === 'whatsapp_messages' && i.row.direction === 'inbound')?.row)
-      .toMatchObject({ tenant_id: 't1', conversation_id: 'conv1', message_sid: 'SM1', message_body: 'Is my pickup at 8?' })
+      .toMatchObject({ tenant_id: 't1', conversation_id: 'conv1', message_sid: 'SM1', message_body: 'Is my pickup at 8?', business_number: '+14155238886' })
     expect(sends).toEqual([])
   })
 

@@ -8,12 +8,12 @@ import { readFileSync } from 'node:fs'
 
 type Row = Record<string, unknown>
 const h = vi.hoisted(() => ({
-  state: null as Record<string, unknown> | null, broken: false,
+  state: null as Record<string, unknown> | null, broken: false, own: null as { number: string } | null, asked: [] as unknown[],
   templates: [] as Record<string, unknown>[], sent: [] as Record<string, unknown>[], chat: [] as Record<string, unknown>[], recorded: [] as Record<string, unknown>[],
 }))
 vi.mock('@/lib/supabase-server', () => ({
   createAdminClient: () => ({
-    rpc: async (name: string) => (name === 'whatsapp_send_state' && !h.broken ? { data: h.state ? [h.state] : [], error: null } : { data: null, error: { message: 'down' } }),
+    rpc: async (name: string, args: unknown) => (h.asked.push(args), name === 'whatsapp_send_state' && !h.broken ? { data: h.state ? [h.state] : [], error: null } : { data: null, error: { message: 'down' } }),
     from: (table: string) => {
       const q: Row = {}
       for (const m of ['select', 'eq', 'in', 'not', 'limit', 'order']) q[m] = () => q
@@ -28,7 +28,7 @@ vi.mock('../twilio-whatsapp', () => ({
   sendWhatsAppMessage: async (m: Row) => { h.sent.push({ way: 'typed', ...m }); return { success: true, messageId: `SM${h.sent.length}` } },
   sendWhatsAppTemplate: async (m: Row) => { h.sent.push({ way: 'template', ...m }); return { success: true, messageId: `SM${h.sent.length}` } },
 }))
-vi.mock('@/lib/whatsapp-connection', () => ({ connectionForTenant: async () => null }))
+vi.mock('@/lib/whatsapp-connection', () => ({ connectionForTenant: async () => h.own }))
 vi.mock('@/lib/whatsapp-outbound', () => ({ recordOutboundWhatsApp: async (r: Row) => { h.recorded.push(r) } }))
 vi.mock('@/lib/whatsapp-chat-record', () => ({ saveSendInChat: async (r: Row) => { h.chat.push(r) } }))
 
@@ -43,7 +43,7 @@ const quote = {
 const template = (over: Row = {}) => ({ purpose: 'quote_ready', language: 'en', body: 'Hello {{1}}: {{2}}', fields: ['first_name', 'link'], content_sid: SID, status: 'approved', category: 'UTILITY', ...over })
 
 beforeEach(() => {
-  Object.assign(h, { state: { last_inbound_at: ago(1), stopped_at: null }, broken: false, templates: [], sent: [], chat: [], recorded: [] })
+  Object.assign(h, { state: { last_inbound_at: ago(1), stopped_at: null }, broken: false, own: null, asked: [], templates: [], sent: [], chat: [], recorded: [] })
   vi.stubEnv('WHATSAPP_PROVIDER', ''); vi.stubEnv('META_WHATSAPP_NUMBERS', '')
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -113,6 +113,27 @@ it('the stop notice goes to somebody who just stopped, and is kept in the chat',
   h.state = { last_inbound_at: ago(0), stopped_at: ago(0) }
   expect(await sendStopNotice({ tenantId: 't1', to: '+15550100', body: 'Done.' })).toMatchObject({ success: true })
   expect(h.chat).toEqual([expect.objectContaining({ body: 'Done.' })])
+})
+
+describe('a company with its own Meta number, and an old one that still receives', () => {
+  beforeEach(() => {
+    h.own = { number: '+20150000002' }
+    h.state = { last_inbound_at: null, elsewhere_at: ago(0.1), stopped_at: null }
+  })
+  it('the rules are asked about the number it sends from', async () => {
+    await sendWhatsAppMessage(quote)
+    expect(h.asked[0]).toEqual({ p_tenant_id: 't1', p_phone: '+15550100', p_number: '+20150000002', p_meta: true })
+  })
+  it('somebody who wrote to the old number is not typed to, and the sender reads why', async () => {
+    const r = await sendWhatsAppMessage({ ...quote, orTemplate: undefined })
+    expect(r).toMatchObject({ success: false, code: 'window_closed', error: expect.stringContaining('your other WhatsApp number, not to +20150000002') })
+    expect(h.sent).toEqual([])
+  })
+  it('their STOP is not answered from the new number, and the chat does not say it was', async () => {
+    h.state = { ...h.state, stopped_at: ago(0.1) }
+    expect(await sendStopNotice({ tenantId: 't1', to: '+15550100', body: 'Done.' })).toMatchObject({ success: false, code: 'window_closed' })
+    expect([h.sent, h.chat]).toEqual([[], []])
+  })
 })
 
 describe('no way around it', () => {

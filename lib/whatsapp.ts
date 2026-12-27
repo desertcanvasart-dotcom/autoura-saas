@@ -23,7 +23,7 @@ import { noSenderMessage, providerForNumber, whatsAppSenderFor } from './whatsap
 import { connectionForTenant } from './whatsapp-connection'
 import { formatPhoneForWhatsApp } from './communication-utils'
 import { toConversationPhone } from './whatsapp-phone'
-import { noTemplateMessage, sendRule, type RefusalCode } from './whatsapp-rules'
+import { noTemplateMessage, sendRule, type RefusalCode, type SendingNumber } from './whatsapp-rules'
 import { purposeInfo, templateToSend, type TemplatePurpose, type TemplateValues } from './whatsapp-templates'
 import { splitWhatsAppText, META_TEXT_LIMIT, TWILIO_TEXT_LIMIT } from './whatsapp-split'
 
@@ -91,6 +91,18 @@ export async function providerForTenant(tenantId: string | null | undefined): Pr
   return providerForNumber(await sendingNumberFor(tenantId))
 }
 
+/**
+ * The number a company's messages leave from, and whether it is on Meta. Its
+ * own connection wins over its Twilio number, which may still receive. Throws
+ * when that could not be checked.
+ */
+export async function replyNumberFor(tenantId: string): Promise<SendingNumber> {
+  const own = await connectionForTenant(tenantId)
+  if (own) return { number: own.number, meta: true }
+  const number = await sendingNumberFor(tenantId)
+  return { number, meta: providerForNumber(number) === 'meta' }
+}
+
 /** Not known which connection is the company's: nothing goes out, rather than from the wrong one. */
 function couldNotCheck(error: unknown): { success: false; error: string } {
   console.error('WhatsApp connection check failed — nothing sent:', (error as Error).message)
@@ -107,11 +119,17 @@ export async function sendWhatsAppMessage(
 ): Promise<WhatsAppSendResult> {
   const ready = { ...message, to: await internationalNumber(message.to, message.tenantId) }
   if (message.tenantId) {
-    const rule = await sendRule(message.tenantId, ready.to)
+    let from: SendingNumber
+    try {
+      from = await replyNumberFor(message.tenantId)
+    } catch (error) {
+      return couldNotCheck(error)
+    }
+    const rule = await sendRule(message.tenantId, ready.to, from)
     if (!rule.ok) {
       if (rule.code !== 'window_closed' || !orTemplate) return { success: false, code: rule.code, error: rule.error }
-      return await sendPurposeTemplate({ ...orTemplate, tenantId: message.tenantId, to: ready.to, typedTo: message.to, saveInChat: chat === 'save' })
-        ?? { success: false, code: rule.code, error: noTemplateMessage(purposeInfo(orTemplate.purpose).label) }
+      return await sendPurposeTemplate({ ...orTemplate, tenantId: message.tenantId, to: ready.to, typedTo: message.to, saveInChat: chat === 'save', because: rule.because! })
+        ?? { success: false, code: rule.code, error: noTemplateMessage(rule.because!, purposeInfo(orTemplate.purpose).label) }
     }
   }
   const saveInChat = async (messageSid: string | undefined, body: string) => {
@@ -161,7 +179,7 @@ export async function sendWhatsAppMessage(
  */
 async function sendPurposeTemplate(o: {
   purpose: TemplatePurpose; values: TemplateValues; language?: string | null
-  tenantId: string; to: string; typedTo: string; saveInChat: boolean
+  tenantId: string; to: string; typedTo: string; saveInChat: boolean; because: string
 }): Promise<WhatsAppSendResult | null> {
   const { chatLanguage, companyTemplates } = await import('./whatsapp-template-store')
   let chosen: ReturnType<typeof templateToSend>
@@ -188,7 +206,7 @@ async function sendPurposeTemplate(o: {
   }
   return {
     ...sent, sentTemplate: text,
-    warning: `They had not written in 24 hours, so your approved “${purposeInfo(o.purpose).label}” template went instead of the full message.`,
+    warning: `${o.because}. Your approved “${purposeInfo(o.purpose).label}” template went instead of the full message.`,
   }
 }
 
@@ -235,7 +253,7 @@ export async function sendWhatsAppTemplate(input: {
 }): Promise<{ success: boolean; messageId?: string; error?: string; code?: RefusalCode }> {
   const to = await internationalNumber(input.to, input.tenantId)
   if (input.tenantId) {
-    const rule = await sendRule(input.tenantId, to, true)
+    const rule = await sendRule(input.tenantId, to, 'template')
     if (!rule.ok) return { success: false, code: rule.code, error: rule.error }
   }
   let provider: WhatsAppProvider
@@ -266,16 +284,21 @@ export async function sendWhatsAppTemplate(input: {
 
 /**
  * The one message somebody still gets after STOP: that they are unsubscribed.
- * Not asked of the rules, which would refuse it; they wrote a moment ago, so
- * the 24 hours are open. Nothing else may use this.
+ * The stop itself does not hold it back. The 24 hours do: somebody who wrote
+ * STOP to a company's old number cannot be answered from its new one, and is
+ * not shown as told. Nothing else may use this.
  */
 export async function sendStopNotice(input: { tenantId: string; to: string; body: string }): Promise<WhatsAppSendResult> {
   let provider: WhatsAppProvider
+  let from: SendingNumber
   try {
+    from = await replyNumberFor(input.tenantId)
     provider = await providerForTenant(input.tenantId)
   } catch (error) {
     return couldNotCheck(error)
   }
+  const rule = await sendRule(input.tenantId, input.to, from, true)
+  if (!rule.ok) return { success: false, code: rule.code, error: rule.error }
   const sent = await sendOne(provider, input, input.tenantId)
   if (sent.success && sent.messageId) {
     const { saveSendInChat } = await import('@/lib/whatsapp-chat-record')

@@ -105,24 +105,40 @@ SELECT DISTINCT ON (c.tenant_id, regexp_replace(c.phone_number, '\D', '', 'g'))
 
 -- -------------------------------------------------------- 2. before a message
 
-/* When this phone last wrote to the company, and since when it asked to stop
-   (null: it did not, or it wrote again). Always one row. */
-CREATE OR REPLACE FUNCTION public.whatsapp_send_state(p_tenant_id uuid, p_phone text)
-RETURNS TABLE (last_inbound_at timestamptz, stopped_at timestamptz)
+-- The 24 hours run per number of ours: a customer who wrote to a company's old
+-- number may not be written to freely from its new one.
+ALTER TABLE public.whatsapp_messages ADD COLUMN IF NOT EXISTS business_number TEXT;
+COMMENT ON COLUMN public.whatsapp_messages.business_number IS 'Incoming only: the company number it was written to, "+" and digits. Null: stored before this was kept.';
+
+/* When this phone last wrote to the number the company sends from (p_number;
+   p_meta: it is on Meta), when it last wrote to another number of the
+   company, and since when it asked to stop (null: it did not, or it wrote
+   again). A stop holds for every number. Without p_number, any number counts.
+   A message stored without its number is told by its id: Meta's start with
+   "wamid". Always one row. */
+CREATE OR REPLACE FUNCTION public.whatsapp_send_state(p_tenant_id uuid, p_phone text, p_number text DEFAULT NULL, p_meta boolean DEFAULT NULL)
+RETURNS TABLE (last_inbound_at timestamptz, elsewhere_at timestamptz, stopped_at timestamptz)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
-  WITH phone AS (SELECT regexp_replace(coalesce(p_phone, ''), '\D', '', 'g') AS digits)
+  WITH phone AS (SELECT regexp_replace(coalesce(p_phone, ''), '\D', '', 'g') AS digits),
+  wrote AS (
+    SELECT coalesce(m.sent_at, m.created_at) AS at,
+           CASE WHEN p_number IS NULL THEN true
+                WHEN m.business_number IS NOT NULL THEN m.business_number = p_number
+                WHEN p_meta IS NULL THEN true
+                ELSE coalesce(m.message_sid LIKE 'wamid%', false) = p_meta END AS here
+      FROM whatsapp_conversations c JOIN whatsapp_messages m ON m.conversation_id = c.id, phone
+     WHERE c.tenant_id = p_tenant_id AND m.tenant_id = p_tenant_id AND m.direction = 'inbound'
+       AND c.phone_number IN ('+' || phone.digits, phone.digits))
   SELECT
-    (SELECT max(coalesce(m.sent_at, m.created_at))
-       FROM whatsapp_conversations c JOIN whatsapp_messages m ON m.conversation_id = c.id, phone
-      WHERE c.tenant_id = p_tenant_id AND m.tenant_id = p_tenant_id AND m.direction = 'inbound'
-        AND c.phone_number IN ('+' || phone.digits, phone.digits)),
+    (SELECT max(at) FROM wrote WHERE here),
+    (SELECT max(at) FROM wrote WHERE NOT here),
     (SELECT CASE WHEN e.kind = 'opt_out' THEN e.happened_at END
        FROM whatsapp_consent_events e, phone
       WHERE e.tenant_id = p_tenant_id AND e.phone_number = '+' || phone.digits
       ORDER BY e.happened_at DESC, e.created_at DESC LIMIT 1)
 $$;
-REVOKE ALL ON FUNCTION public.whatsapp_send_state(uuid, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.whatsapp_send_state(uuid, text) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_send_state(uuid, text, text, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.whatsapp_send_state(uuid, text, text, boolean) TO authenticated, service_role;
 
 -- -------------------------------------------------------------- 3. templates
 

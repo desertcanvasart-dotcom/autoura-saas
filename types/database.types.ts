@@ -16487,6 +16487,7 @@ export interface Database {
           sent_by: string | null
           media_storage_path: string | null
           media_filename: string | null
+          business_number: string | null
         }
         Insert: {
           id?: string
@@ -16507,6 +16508,7 @@ export interface Database {
           sent_by?: string | null
           media_storage_path?: string | null
           media_filename?: string | null
+          business_number?: string | null
         }
         Update: {
           id?: string
@@ -16527,6 +16529,7 @@ export interface Database {
           sent_by?: string | null
           media_storage_path?: string | null
           media_filename?: string | null
+          business_number?: string | null
         }
         Relationships: [
           {
@@ -17047,8 +17050,8 @@ export interface Database {
         Returns: string
       }
       whatsapp_send_state: {
-        Args: { p_tenant_id: string; p_phone: string }
-        Returns: { last_inbound_at: string | null; stopped_at: string | null }[]
+        Args: { p_tenant_id: string; p_phone: string; p_number?: string; p_meta?: boolean }
+        Returns: { last_inbound_at: string | null; elsewhere_at: string | null; stopped_at: string | null }[]
       }
       whatsapp_usage_by_month: {
         Args: { p_tenant_id: string; p_from: string }
