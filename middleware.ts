@@ -5,6 +5,7 @@ import { isConfirmedSuperAdmin } from '@/lib/super-admin-shared'
 import { toPermissionRole } from '@/lib/roles'
 import { INACTIVE_MEMBER_STATUSES } from '@/lib/member-status'
 import { tripHostRedirect } from '@/lib/customer-page/hosts'
+import { mainAddressRedirect } from '@/lib/main-address'
 import { createClient } from '@supabase/supabase-js'
 import { quoteLinkGone, quotePagePathToken } from '@/lib/trip-page/one-link'
 
@@ -220,8 +221,13 @@ export async function middleware(request: NextRequest) {
   // A company's trip address (trips.travel2egypt.org) serves its customer
   // pages only; everything else goes, permanently, to the company's site
   // (lib/customer-page/hosts.ts, docs/plans/TRIP-PAGE.md §8).
-  const away = tripHostRedirect(request.headers.get('x-forwarded-host') ?? request.headers.get('host'), request.nextUrl.pathname)
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
+  const away = tripHostRedirect(host, request.nextUrl.pathname)
   if (away) return NextResponse.redirect(away, 301)
+
+  // www.getautoura.net → the same page on getautoura.net (lib/main-address.ts).
+  const main = mainAddressRedirect({ method: request.method, host, pathname: request.nextUrl.pathname, search: request.nextUrl.search })
+  if (main) return NextResponse.redirect(main, 301)
 
   const quoteToken = request.method === 'GET' || request.method === 'HEAD' ? quotePagePathToken(request.nextUrl.pathname) : null
   if (quoteToken && (await quotePageGone(quoteToken))) {
