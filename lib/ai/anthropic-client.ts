@@ -6,6 +6,7 @@
 // with exponential backoff + jitter.
 
 import Anthropic from '@anthropic-ai/sdk'
+import { recordAiUsage } from './usage'
 
 const MISSING_KEY_MESSAGE = 'ANTHROPIC_API_KEY is not configured'
 
@@ -81,6 +82,7 @@ export async function createMessageWithRetry(
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
       const message = stream ? await client.messages.stream(params).finalMessage() : await client.messages.create(params)
+      recordAiUsage(params.model, message.usage)
       return message
     } catch (error: unknown) {
       lastError = error

@@ -1,5 +1,6 @@
 'use client'
 
+import { higherBasis, passportBasis } from '@/lib/passport-basis'
 import Link from 'next/link'
 import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react'
 import { todayLocal } from '@/lib/today'
@@ -412,6 +413,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           clientEmail: c.email || '',
           clientPhone: c.phone || '',
           nationality: c.nationality && c.nationality !== 'Unknown' ? c.nationality : prev.nationality,
+          // This client's nationality sets EU or non-EU (below), not the last one's.
+          passportByHand: passportBasis(c.nationality) ? false : prev.passportByHand,
         }))
       })
       .catch(() => showToast('error', 'Could not load the client'))
@@ -1188,7 +1191,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           // A number of people, not who is a child: staff add the children.
           ...(meta?.pax != null && { pax: meta.pax, childAges: [] }),
           ...(meta?.startDate && { startDate: meta.startDate }),
-          ...(meta?.passport && { passport: meta.passport as 'eu' | 'non_eu' }),
+          // Set from the nationality (below). "EU passports" without one is kept.
+          ...(passportBasis(meta?.nationality) ? { passportByHand: false } : meta?.passport === 'eu' ? { passport: 'eu' as const, passportByHand: true, passportAssumed: false } : {}),
           ...(meta?.tourName && { tourName: meta.tourName }),
           ...(meta?.nationality && { nationality: meta.nationality }),
           // Client name: URL param takes precedence, then AI-extracted
@@ -1335,7 +1339,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         // Priced by type: its general markup and the types', not the overall one.
         marginPercent: markupRules?.general ?? resolveItineraryMargin(itn.margin_percent),
         markupByType: markupRules?.byType ?? null,
-        ...(itn.is_euro_passport != null ? { passport: itn.is_euro_passport ? 'eu' as const : 'non_eu' as const } : {}),
+        ...(itn.is_euro_passport != null ? { passport: itn.is_euro_passport ? 'eu' as const : 'non_eu' as const, passportByHand: true, passportAssumed: false } : {}),
         ...(itn.nationality ? { nationality: itn.nationality } : {}),
         itineraryId: itn.id,
         itineraryCode: itn.itinerary_code,
@@ -1730,6 +1734,25 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   const totals: GridTotals = days.length > 0
     ? calculateGrandTotals(days, config, { throughoutGroupExtraEur: throughoutGuide.totalEur })
     : { costPerPerson: 0, totalCost: 0, marginAmount: 0, sellingPricePerPerson: 0, sellingPriceTotal: 0 }
+
+  // EU or non-EU follows the nationality; not known, the dearer of the two
+  // (owner, 2026-12-27). A saved trip, or one set by hand, keeps its own.
+  const passportNow = (() => {
+    if (config.passportByHand || config.itineraryId) return null
+    const known = passportBasis(config.nationality)
+    if (known) return { passport: known, assumed: false }
+    const totalOn = (passport: 'eu' | 'non_eu') => {
+      const c = { ...config, passport }
+      return days.length ? calculateGrandTotals(days, c, { throughoutGroupExtraEur: computeThroughoutGuideExtras(days, c, buildGuideRateIndex(rates ?? {})).totalEur }).totalCost : 0
+    }
+    const eu = totalOn('eu'), nonEu = totalOn('non_eu')
+    return { passport: higherBasis(eu, nonEu), assumed: Math.abs(eu - nonEu) > 0.005 }
+  })()
+  const wantPassport = passportNow?.passport, wantAssumed = passportNow?.assumed
+  useEffect(() => {
+    if (!wantPassport) return
+    setConfig(prev => (prev.passport === wantPassport && Boolean(prev.passportAssumed) === wantAssumed ? prev : { ...prev, passport: wantPassport, passportAssumed: wantAssumed }))
+  }, [wantPassport, wantAssumed])
 
   // The trip's net costs as an Excel file (docs/plans/COST-EXPORT.md): made
   // in the browser from what is on screen; the code loads only on click.

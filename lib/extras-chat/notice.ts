@@ -6,6 +6,7 @@
 // for a yes, rings the bell. It never prices, sells or sends anything.
 // Best-effort: a failure here must not touch the message itself.
 
+import { billTo } from '@/lib/ai/usage'
 import { createMessageWithRetry, replyText } from '@/lib/ai/anthropic-client'
 import { whatsappModel } from '@/lib/ai/models'
 import { inboundAiAllowed } from '@/lib/ai-guard'
@@ -68,9 +69,9 @@ export async function noticeExtras(db: Db, m: Incoming): Promise<number> {
   const included = [...new Set(((services.data ?? []) as Array<{ service_name: string | null }>).map(s => s.service_name?.trim()).filter((s): s is string => !!s))]
 
   const { system, user } = buildExtrasPrompt({ tripName: booking.trip_name, included, known, transcript: m.transcript, message: text })
-  const resp = await createMessageWithRetry({
+  const resp = await billTo(m.tenantId, 'Extras from chats', () => createMessageWithRetry({
     model: whatsappModel(), max_tokens: 4_000, system, messages: [{ role: 'user', content: user }],
-  })
+  }))
   const found = readExtrasAnswer(replyText(resp), { known, message: text })
 
   let saved = 0

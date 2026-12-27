@@ -12,6 +12,7 @@ import { resolveBrand, type Archetype } from '../brand'
 import { loadTourFacts } from '../tour-facts'
 import { indicativeCurrenciesOf } from '../site-data'
 import { draftNarrative, type DraftKind, type DraftResult, type EngineBrand, type ModelCall, type SourceNote } from './engine'
+import { billTo } from '@/lib/ai/usage'
 import { draftTranslation, labelSources } from './translate'
 
 type Db = {
@@ -90,7 +91,7 @@ export async function generateTourDraft(db: Db, input: {
     sources: input.sources ?? [],
     glossary: ((glossary.data ?? []) as Array<{ term_key: string; spelling: string }>).map(g => ({ term: g.term_key, spelling: g.spelling })),
     instruction: input.instruction ?? null,
-  }, callModel)
+  }, r => billTo(site.tenant_id, 'Website texts', () => callModel(r)))
   return { ...result, facts }
 }
 
@@ -132,6 +133,6 @@ export async function generateTourTranslation(db: Db, input: {
     glossary: ((glossary.data ?? []) as Array<{ term_key: string; spelling: string }>).map(g => ({ term: g.term_key, spelling: g.spelling })),
     avoid: engineBrand(site.archetype, site.brand).avoid,
     instruction: input.instruction ?? null,
-  }, callModel)
+  }, r => billTo(site.tenant_id, 'Website texts', () => callModel(r)))
   return { ...result, facts }
 }

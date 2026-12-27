@@ -7,6 +7,7 @@
 //   - Email sync                           (pre-generation on inbound)
 // ============================================
 
+import { billTo } from '@/lib/ai/usage'
 import { loadReplyRulesBlock } from '@/lib/ai/reply-rules'
 import { groupToursLine } from '@/lib/group-tours/auto-reply'
 import { copilotCategoriesLine } from '@/lib/customer-page/property-names'
@@ -246,13 +247,13 @@ export async function generateDraftReplies(args: SuggestArgs): Promise<SuggestRe
   // (getUserFriendlyError) — it used to reach the operator as the SDK's raw
   // "401 {"type":"error",...}" text. Only an unusable reply keeps its own message.
   try {
-    const resp = await createMessageWithRetry({
+    const resp = await billTo(tenantId, 'Reply drafts', () => createMessageWithRetry({
       model: MODEL,
       // Room for adaptive thinking (on by default since Sonnet 5) plus the drafts.
       max_tokens: 16000,
       system: systemPrompt,
       messages: [{ role: 'user', content: userPromptParts.join('\n') }],
-    })
+    }))
     const reply = readDraftReply(replyText(resp), { plainTextAllowed: Boolean(tenantSystemPrompt) })
     if (reply.kind === 'skip') {
       skipReason = reply.reason

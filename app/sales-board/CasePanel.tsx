@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { X, Reply, Calculator, Loader2 } from 'lucide-react'
 import AssigneeSelect from '@/components/AssigneeSelect'
+import RequestCard from '@/components/inbox/RequestCard'
 import LoadError from '@/components/LoadError'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useVocabulary } from '@/hooks/useVocabulary'
@@ -163,6 +164,8 @@ export default function CasePanel({ id, currency, onClose, onChanged }: { id: st
                 {card.travellers && <><dt className="text-gray-500">Travellers</dt><dd className="text-gray-900">{card.travellers}{ask?.children ? ` (${ask.children} children)` : ''}</dd></>}
                 {card.value && <><dt className="text-gray-500">Value</dt><dd className="text-gray-900 tabular-nums">{formatMoney(card.value.amount, card.value.currency)}</dd></>}
               </dl>
+
+              <RequestCard request={id} conversation={card.conversationId} startOpen />
 
               <AssigneeSelect value={card.assignedTo} endpoint={`/api/sales-board/${id}`} onSaved={() => { onChanged(); load() }} />
 

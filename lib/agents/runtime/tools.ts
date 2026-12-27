@@ -119,7 +119,7 @@ export const RUN_TOOLS: readonly RunTool[] = [
   },
   {
     name: 'price_tour',
-    description: 'Price a tour variation with the company\'s own engine and margin. Saves nothing. Body: variation_id, num_pax (1–100), travel_date (YYYY-MM-DD), optional is_eur_passport, partner_id, language, guide_grade, guide_mode, selected_optional_ids.',
+    description: 'Price a tour variation with the company\'s own engine and margin. Saves nothing. Body: variation_id, num_pax (1–100), travel_date (YYYY-MM-DD), optional is_eur_passport (only when you know; left out, the client\'s nationality decides, and when that is not known the higher price is used and a warning says so), partner_id, language, guide_grade, guide_mode, selected_optional_ids.',
     scopes: ['quotes:create'], method: 'POST', path: () => ({ path: '/quotes/price', params: {} }),
     input_schema: { type: 'object', properties: { variation_id: id('Variation id'), num_pax: { type: 'integer' }, travel_date: str('YYYY-MM-DD') }, required: ['variation_id', 'num_pax', 'travel_date'], additionalProperties: true },
     load: () => import('@/app/api/v1/quotes/price/route'),
@@ -195,7 +195,7 @@ export const RUN_TOOLS: readonly RunTool[] = [
   },
   {
     name: 'create_enquiry_quote',
-    description: 'For a task with service_type enquiry: price a saved day tour for that customer with the company\'s own rates, and save it as a DRAFT client quote. Refused, with the reason, when the price is not complete, children travel, or the request already has a quote. language is the guide\'s language in English, e.g. Spanish; is_eur_passport only when they said their nationality.',
+    description: 'For a task with service_type enquiry: price a saved day tour for that customer with the company\'s own rates, and save it as a DRAFT client quote. Refused, with the reason, when the price is not complete, children travel, or the request already has a quote. language is the guide\'s language in English, e.g. Spanish; is_eur_passport only when they said their nationality; without it the higher price is used and the draft says so: ask them for it.',
     scopes: ['quotes:create'], method: 'POST', path: i => ({ path: `/tasks/${enc(i.task_id)}/enquiry/quote`, params: { id: String(i.task_id) } }), pathKeys: ['task_id'],
     input_schema: {
       type: 'object',

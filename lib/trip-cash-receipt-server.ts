@@ -7,6 +7,7 @@
 // a currency they carry becomes a payment that waits for the office, with
 // the photo as its receipt. Nothing is sent to anyone.
 
+import { billTo } from '@/lib/ai/usage'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createMessageWithRetry, replyText } from '@/lib/ai/anthropic-client'
 import { CLAUDE_MODEL } from '@/lib/ai/models'
@@ -60,7 +61,7 @@ export async function readCashReceiptPhoto(admin: SupabaseClient, row: VoiceRow,
   const bytes = await fetchMessageAudio(admin, row)
   if (bytes.byteLength > MAX_IMAGE_BYTES) return { made: false, why: 'photo over 5 MB' }
   const mediaType = (row.media_type || 'image/jpeg').split(';')[0].trim()
-  const pay = paymentFrom(parseReading(await readReceipt(bytes, mediaType)), cash, today)
+  const pay = paymentFrom(parseReading(await billTo(row.tenant_id, 'Receipt photos', () => readReceipt(bytes, mediaType))), cash, today)
   if ('skip' in pay) return { made: false, why: pay.skip }
 
   const f = await floatOf(admin, row.tenant_id, pay.floatId)

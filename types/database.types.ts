@@ -13141,6 +13141,7 @@ export interface Database {
           group_tours_reply_enabled: boolean
           group_tours_url: string | null
           group_tours_message: string | null
+          reads_requests: boolean
         }
         Insert: {
           id?: string
@@ -13163,6 +13164,7 @@ export interface Database {
           group_tours_reply_enabled?: boolean
           group_tours_url?: string | null
           group_tours_message?: string | null
+          reads_requests?: boolean
         }
         Update: {
           id?: string
@@ -13185,6 +13187,7 @@ export interface Database {
           group_tours_reply_enabled?: boolean
           group_tours_url?: string | null
           group_tours_message?: string | null
+          reads_requests?: boolean
         }
         Relationships: [
           {
@@ -16197,6 +16200,140 @@ export interface Database {
           },
         ]
       }
+      request_cards: {
+        Row: {
+          case_id: string
+          tenant_id: string
+          details: Json
+          suggested: Json
+          dismissed: Json
+          read_at: string | null
+          read_failed_at: string | null
+          updated_by: string | null
+          updated_at: string
+          created_at: string
+        }
+        Insert: {
+          case_id: string
+          tenant_id: string
+          details?: Json
+          suggested?: Json
+          dismissed?: Json
+          read_at?: string | null
+          read_failed_at?: string | null
+          updated_by?: string | null
+          updated_at?: string
+          created_at?: string
+        }
+        Update: {
+          case_id?: string
+          tenant_id?: string
+          details?: Json
+          suggested?: Json
+          dismissed?: Json
+          read_at?: string | null
+          read_failed_at?: string | null
+          updated_by?: string | null
+          updated_at?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "request_cards_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: true
+            referencedRelation: "sales_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "request_cards_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_readings: {
+        Row: {
+          conversation_id: string
+          tenant_id: string
+          due_at: string
+          waiting_since: string
+          tries: number
+        }
+        Insert: {
+          conversation_id: string
+          tenant_id: string
+          due_at: string
+          waiting_since?: string
+          tries?: number
+        }
+        Update: {
+          conversation_id?: string
+          tenant_id?: string
+          due_at?: string
+          waiting_since?: string
+          tries?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_readings_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: true
+            referencedRelation: "unified_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_readings_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_usage_days: {
+        Row: {
+          tenant_id: string
+          day: string
+          kind: string
+          model: string
+          calls: number
+          input_tokens: number
+          output_tokens: number
+          cost_usd: number
+        }
+        Insert: {
+          tenant_id: string
+          day: string
+          kind: string
+          model: string
+          calls?: number
+          input_tokens?: number
+          output_tokens?: number
+          cost_usd?: number
+        }
+        Update: {
+          tenant_id?: string
+          day?: string
+          kind?: string
+          model?: string
+          calls?: number
+          input_tokens?: number
+          output_tokens?: number
+          cost_usd?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_usage_days_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_old_numbers: {
         Row: {
           tenant_id: string
@@ -17094,6 +17231,22 @@ export interface Database {
       fill_sales_cases: {
         Args: { p_days?: number }
         Returns: number
+      }
+      add_ai_usage: {
+        Args: { p_tenant_id: string; p_kind: string; p_model: string; p_input: number; p_output: number; p_cost: number }
+        Returns: undefined
+      }
+      answer_request_card: {
+        Args: { p_tenant_id: string; p_case_id: string; p_set: Json; p_drop: string[]; p_by: string; p_passport?: string | null }
+        Returns: undefined
+      }
+      claim_chat_readings: {
+        Args: { p_limit: number }
+        Returns: { conversation_id: string; tenant_id: string; due_at: string; tries: number }[]
+      }
+      save_request_reading: {
+        Args: { p_tenant_id: string; p_case_id: string; p_found: Json }
+        Returns: undefined
       }
       sales_board_cards: {
         Args: { p_tenant_id: string; p_scope: string; p_today: string; p_from?: string; p_case_id?: string }

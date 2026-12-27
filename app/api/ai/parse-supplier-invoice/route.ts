@@ -1,3 +1,4 @@
+import { billTo } from '@/lib/ai/usage'
 import { gateRole } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 import { NextRequest, NextResponse } from 'next/server'
@@ -115,13 +116,13 @@ export async function POST(request: NextRequest) {
     }
     contentBlocks.push({ type: 'text', text: EXTRACTION_PROMPT })
 
-    const message = await createMessageWithRetry({
+    const message = await billTo(auth.tenant_id, 'Supplier invoices', () => createMessageWithRetry({
       model: CLAUDE_MODEL,
       max_tokens: 16000,
       // Field extraction from an invoice.
       output_config: { effort: 'low' },
       messages: [{ role: 'user', content: contentBlocks }],
-    })
+    }))
 
     const responseText = replyText(message)
 

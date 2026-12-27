@@ -1,5 +1,6 @@
 'use client'
 
+import { passportBasis } from '@/lib/passport-basis'
 import { useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ChevronUp, Link2, User } from 'lucide-react'
@@ -118,7 +119,11 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
               <input
                 type="text"
                 value={config.nationality}
-                onChange={(e) => update({ nationality: e.target.value })}
+                onChange={(e) => {
+                  // The nationality says which prices: EU or non-EU.
+                  const basis = passportBasis(e.target.value)
+                  update({ nationality: e.target.value, ...(basis ? { passport: basis, passportByHand: false, passportAssumed: false } : {}) })
+                }}
                 placeholder="American, British, Japanese..."
                 className="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:bg-white focus:ring-2 focus:ring-blue-200 transition-all"
               />

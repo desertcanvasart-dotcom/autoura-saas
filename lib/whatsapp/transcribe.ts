@@ -14,6 +14,7 @@
 import OpenAI, { toFile } from 'openai'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MEDIA_BUCKET, storagePathBelongsTo, isOwnTwilioMediaUrl } from './voice-note-storage'
+import { recordAiUsage, billTo } from '@/lib/ai/usage'
 import { isVoiceMessage, transcriptOf, withTranscript, type Transcript } from './transcript'
 
 /** OpenAI's upload limit for transcription. */
@@ -43,6 +44,8 @@ export async function transcribeAudio(bytes: Uint8Array, mediaType: string): Pro
   const type = mediaType.split(';')[0].trim().toLowerCase()
   const file = await toFile(bytes, `voice.${EXT[type] ?? 'ogg'}`, { type })
   const res = await openai().audio.transcriptions.create({ file, model: transcriptionModel() })
+  const used = (res as { usage?: { input_tokens?: number; output_tokens?: number } }).usage
+  recordAiUsage(transcriptionModel(), { input_tokens: used?.input_tokens ?? 0, output_tokens: used?.output_tokens ?? 0 })
   return (res.text ?? '').trim()
 }
 
@@ -113,7 +116,7 @@ export async function transcribeMessage(admin: SupabaseClient, row: VoiceRow, op
     const bytes = await fetchMessageAudio(admin, row)
     if (bytes.length === 0) throw new Error('The voice note is empty.')
     if (bytes.length > MAX_AUDIO_BYTES) throw new Error('The voice note is too long to transcribe.')
-    const text = await transcribeAudio(bytes, row.media_type || 'audio/ogg')
+    const text = await billTo(row.tenant_id, 'Voice notes', () => transcribeAudio(bytes, row.media_type || 'audio/ogg'))
     transcript = { status: 'done', text, model, at: new Date().toISOString() }
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Transcription failed.'

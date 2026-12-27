@@ -1,3 +1,4 @@
+import { unknownNationalityNote } from '@/lib/passport-basis'
 import { gateRole } from '@/lib/api-role-gate'
 import { gridDayFlags, gridOvernightCity } from '@/lib/itineraries/grid-day-flags'
 // ============================================
@@ -664,7 +665,7 @@ export async function POST(request: NextRequest) {
             status: 'draft',
             // Rounded as the quote editor rounds (grid-quote-sync.ts).
             ...quotePrice,
-            internal_notes: variant ? `${variant.main.number}: ${variantName(variant.choices)}` : 'Created via Pricing Grid',
+            internal_notes: [variant ? `${variant.main.number}: ${variantName(variant.choices)}` : 'Created via Pricing Grid', config.passportAssumed ? unknownNationalityNote(passport) : null].filter(Boolean).join('\n'),
             ...variantFields,
           })
           .select()

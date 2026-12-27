@@ -157,7 +157,8 @@ export default function TourPriceCalculator() {
   // Form state
   const [numPax, setNumPax] = useState(2)
   const [travelDate, setTravelDate] = useState(todayLocal())
-  const [isEurPassport, setIsEurPassport] = useState(true)
+  // Not known here: the dearer, non-EU prices until staff say otherwise.
+  const [isEurPassport, setIsEurPassport] = useState(false)
   // Starts at the company's own markup and types (Settings › Pricing defaults).
   // Null until they are read: none is sent, and the server uses the company's.
   const [markup, setMarkup] = useState<{ general: number | null; byType: MarkupByType | null }>({ general: null, byType: null })

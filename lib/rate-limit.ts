@@ -91,6 +91,12 @@ export const RATE_LIMITS = {
     limit: 10,         // AI runs
     windowMs: 3600000, // per hour
   },
+  // Voice notes turned into text by themselves, per company. Staff can still
+  // press Transcribe on one past it.
+  voiceNotesCompany: {
+    limit: 100,         // voice notes
+    windowMs: 86400000, // per day
+  },
   // AI calls — a whole company, across all its people.
   aiCompany: {
     limit: 300,        // AI requests

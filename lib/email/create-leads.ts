@@ -10,6 +10,7 @@
 // makes, without waiting for somebody to press it. A booking later promotes
 // them to Customer (migration 362).
 
+import { billTo } from '@/lib/ai/usage'
 import { judgeLead, worthJudging, leadName } from './email-leads'
 import { bareAddress, type OfficeRule } from './office-addresses'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -98,12 +99,12 @@ export async function createLeadsFromNewConversations(input: {
     }
     judged++
 
-    const judgement = await judgeLead({
+    const judgement = await billTo(tenantId, 'New leads from email', () => judgeLead({
       fromEmail: from,
       fromName: conversation.fromName,
       subject: conversation.subject,
       body: conversation.body,
-    })
+    }))
     // No answer, or "not a request": nothing is created. An invented lead is
     // work someone has to undo.
     if (!judgement?.isRequest) continue

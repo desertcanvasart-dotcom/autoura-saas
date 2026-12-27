@@ -2,6 +2,7 @@ import { extFor } from '@/lib/whatsapp/attachments'
 import { keepTwilioMedia } from '@/lib/whatsapp/keep-inbound-media'
 import { uploadWhatsAppMedia } from '@/lib/whatsapp/voice-note-storage'
 import { inboundAiAllowed } from '@/lib/ai-guard'
+import { checkSharedRateLimit } from '@/lib/rate-limit-shared'
 import { maskPhone } from '@/lib/log-mask'
 // ============================================
 // API: WHATSAPP WEBHOOK HANDLER (dual-provider)
@@ -912,6 +913,8 @@ async function processInboundWhatsAppMessage({
         .eq('message_sid', messageSid)
         .maybeSingle()
       if (!row) return
+      // Past the day's limit it stays a voice note with its Transcribe button.
+      if (!(await checkSharedRateLimit(tenantId, 'voiceNotesCompany')).success) return
       const out = await transcribeMessage(admin as never, row as VoiceRow)
       if (!body && out.ok && out.transcript.status === 'done' && out.transcript.text) {
         await groupToursAnswered(out.transcript.text)

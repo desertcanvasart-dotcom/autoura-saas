@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSuperAdmin } from '@/lib/super-admin'
+import { aiCostOf } from '@/lib/ai/usage'
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -14,13 +15,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     // postgrest-embed-hints.test.ts was written about), its error was
     // swallowed, and the member list rendered empty. Profiles are joined in
     // a second query instead (user_profiles.id mirrors auth.users.id).
-    const [tenantRes, membersRes, featuresRes, subRes, activityRes, usageRes] = await Promise.all([
+    const [tenantRes, membersRes, featuresRes, subRes, activityRes, usageRes, aiCost] = await Promise.all([
       admin.from('tenants').select('*').eq('id', id).single(),
       admin.from('tenant_members').select('id, tenant_id, user_id, role, status, invited_by, invited_at, joined_at, created_at, updated_at').eq('tenant_id', id).order('joined_at', { ascending: false }),
       admin.from('tenant_features').select('*').eq('tenant_id', id).maybeSingle(),
       admin.from('tenant_subscriptions').select('*, plan:subscription_plans(name, slug, price_monthly, price_yearly)').eq('tenant_id', id).maybeSingle(),
       admin.from('tenant_activity_logs').select('*').eq('tenant_id', id).order('created_at', { ascending: false }).limit(20),
       admin.from('tenant_usage').select('*').eq('tenant_id', id).order('period_start', { ascending: false }).limit(1),
+      aiCostOf(admin as never, id, 30),
     ])
 
     if (tenantRes.error) throw tenantRes.error
@@ -48,6 +50,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         subscription: subRes.data || null,
         recentActivity: activityRes.data || [],
         usage: usageRes.data?.[0] || null,
+        aiCost,
       },
     })
   } catch (error: any) {

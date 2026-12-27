@@ -1,3 +1,4 @@
+import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { gateRole } from '@/lib/api-role-gate'
@@ -105,7 +106,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         if (ctx.facts.days.length === 0) return bad('The itinerary has no days yet.')
         let r: Awaited<ReturnType<typeof draftTripWriting>>
         try {
-          r = await draftTripWriting(ctx)
+          r = await billTo(ctx.tenantId, 'Trip page texts', () => draftTripWriting(ctx))
         } catch (err) {
           console.error('[trip-writing draft]', err)
           return bad('The writing service is not available right now. Please try again later.', 503)
