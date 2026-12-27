@@ -47,6 +47,19 @@ describe('the numbers', () => {
     await expect(tenantForWhatsAppNumber(tenantsDb([], { message: 'down' }), '+81312345678')).rejects.toThrow('down')
   })
 
+  it('a message to a number a company had before is still that company’s (migration 558)', async () => {
+    const lookup = (answer: { data: unknown; error: { message: string; code?: string } | null }) => ({
+      from: (table: string) => ({ select: () => ({ eq: () => ({ maybeSingle: async () => (table === 'tenants' ? { data: null, error: null } : answer) }) }) }),
+    })
+    const had = lookup({ data: { tenant_id: 't2e' }, error: null })
+    expect(await tenantForWhatsAppNumber(had, '+201500000001')).toBe('t2e')
+    // The shared number is never one company's.
+    expect(await tenantForWhatsAppNumber(had, '+14155238886')).toBeNull()
+    // Not applied yet: nobody's. Any other failure is asked for again, not guessed.
+    expect(await tenantForWhatsAppNumber(lookup({ data: null, error: { message: 'no table', code: 'PGRST205' } }), '+201500000001')).toBeNull()
+    await expect(tenantForWhatsAppNumber(lookup({ data: null, error: { message: 'down' } }), '+201500000001')).rejects.toThrow('down')
+  })
+
   it('a company sends from its own number; the shared one only when it is already on it (migration 549)', async () => {
     const db = tenantsDb([
       { id: 'ats', whatsapp_number: '+81312345678' },

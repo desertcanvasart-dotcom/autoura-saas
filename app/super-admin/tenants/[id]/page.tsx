@@ -262,6 +262,7 @@ export default function TenantDetailPage() {
             <p className="text-xs text-gray-500 mb-3">
               A sender in the platform&apos;s Twilio account. Messages to it reach this company — first-time senders included —
               and its WhatsApp goes out from it. Leave blank to remove it: the company then sends from the shared number only if it was already using it. No new company is put on the shared number.
+              Messages to a number it had before still reach this company, until another company gets that number.
             </p>
             <div className="flex items-center gap-2">
               <input
