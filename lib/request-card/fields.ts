@@ -1,5 +1,5 @@
 // ============================================
-// The request card: what it can hold (migration 559)
+// The request card: what it can hold (migration 560)
 // ============================================
 // Pure: the reader, the API and the card on screen share it. Every value goes
 // through cleanValue, whoever wrote it, so the same answer is always the same

@@ -1,7 +1,7 @@
 'use client'
 
 // ============================================
-// The trip details of a request, as read from the chat (migration 559)
+// The trip details of a request, as read from the chat (migration 560)
 // ============================================
 // Suggested values wait here for a person: Confirm, correct, or Not right.
 // Nothing is used until then, and what is confirmed only a person changes.

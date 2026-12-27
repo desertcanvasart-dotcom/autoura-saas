@@ -1,5 +1,5 @@
 // ============================================
-// Reading the chats that have gone quiet (migration 559)
+// Reading the chats that have gone quiet (migration 560)
 // ============================================
 // Rides the events worker's tick. A message puts its chat in chat_readings
 // for a minute later; here the due ones are read and what is found becomes

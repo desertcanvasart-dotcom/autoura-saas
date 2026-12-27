@@ -1,5 +1,5 @@
 -- ============================================================================
--- 559: the app reads a chat and proposes the trip details
+-- 560: the app reads a chat and proposes the trip details
 -- (docs/plans/CONVERSATIONAL-CRM.md, phase 3; owner, 2026-12-27)
 -- ============================================================================
 -- 1. tenant_features.reads_requests: on per company (decision 3.2). Off for all

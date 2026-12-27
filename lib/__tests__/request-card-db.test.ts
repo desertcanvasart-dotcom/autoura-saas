@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 // ============================================================================
-// Migration 559 on the whole schema (every migration replayed): the request
+// Migration 560 on the whole schema (every migration replayed): the request
 // card, the chats waiting to be read, and what AI work costs.
 // ============================================================================
 
@@ -21,7 +21,7 @@ CREATE TABLE storage.buckets (id TEXT PRIMARY KEY, name TEXT, public BOOLEAN DEF
 CREATE TABLE storage.objects (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id TEXT, name TEXT, owner UUID);
 CREATE SCHEMA extensions;
 `
-const SQL = readFileSync(path.join(DIR, '559_request_card.sql'), 'utf8')
+const SQL = readFileSync(path.join(DIR, '560_request_card.sql'), 'utf8')
 const ME = '00000000-0000-4000-8000-0000000000e1'
 let db: PGlite
 let T: string
@@ -49,7 +49,7 @@ const answer = (id: string, set: object, drop: string[] = [], passport: string |
 beforeAll(async () => {
   db = new PGlite()
   await db.exec(STUBS)
-  for (const file of readdirSync(DIR).filter(f => f.endsWith('.sql') && f < '559').sort()) {
+  for (const file of readdirSync(DIR).filter(f => f.endsWith('.sql') && f < '560').sort()) {
     try { await db.exec(readFileSync(path.join(DIR, file), 'utf8')) } catch { await db.exec('ROLLBACK').catch(() => undefined) }
   }
   T = (await one<{ id: string }>(`insert into tenants (company_name) values ('One Co') returning id`)).id

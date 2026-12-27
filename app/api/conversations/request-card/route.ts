@@ -6,7 +6,7 @@ import { cleanValue, isCardField, CARD_FIELDS, type CardValue } from '@/lib/requ
 import { passportBasis } from '@/lib/passport-basis'
 
 // ============================================
-// /api/conversations/request-card: a request's trip details (migration 559)
+// /api/conversations/request-card: a request's trip details (migration 560)
 // ============================================
 // GET   ?request=<sales case>: what is confirmed and what the AI suggests.
 //       null where the company does not have chats read.
