@@ -16197,6 +16197,32 @@ export interface Database {
           },
         ]
       }
+      whatsapp_old_numbers: {
+        Row: {
+          tenant_id: string
+          number: string
+          since: string
+        }
+        Insert: {
+          tenant_id: string
+          number: string
+          since?: string
+        }
+        Update: {
+          tenant_id?: string
+          number?: string
+          since?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_old_numbers_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_connections: {
         Row: {
           tenant_id: string

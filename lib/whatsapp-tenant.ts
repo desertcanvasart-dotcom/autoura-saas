@@ -7,7 +7,8 @@
 // (TWILIO_WHATSAPP_FROM / TWILIO_WHATSAPP_NUMBER).
 //
 // Inbound: a message to a company's own number is that company's — a first-
-// time sender included. A message to any other number (the shared one) is
+// time sender included, and so is one to a number it had before
+// (whatsapp_old_numbers). A message to any other number (the shared one) is
 // filed only when exactly one company has a conversation with that phone,
 // and held for a super admin otherwise (lib/whatsapp-shared-routing).
 //
@@ -52,18 +53,19 @@ export function sharedWhatsAppNumber(): string | null {
 
 // The service client's shape, as far as these lookups need it.
 interface TenantsReader {
-  from(table: 'tenants'): {
+  from(table: 'tenants' | 'whatsapp_old_numbers'): {
     select(columns: string): {
       eq(column: string, value: string): {
-        maybeSingle(): PromiseLike<{ data: unknown; error: { message: string } | null }>
+        maybeSingle(): PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>
       }
     }
   }
 }
 
 /**
- * The company that owns the number a message was sent TO, or null when no
- * company does (the shared number). A failed lookup throws — the webhook asks
+ * The company that owns the number a message was sent TO, now or before it
+ * moved to a new one (migration 558: the old one still receives), or null when
+ * no company does (the shared number). A failed lookup throws — the webhook asks
  * the provider to deliver again rather than file the message under nobody.
  */
 export async function tenantForWhatsAppNumber(db: TenantsReader, toNumber: unknown): Promise<string | null> {
@@ -71,7 +73,14 @@ export async function tenantForWhatsAppNumber(db: TenantsReader, toNumber: unkno
   if (!number) return null
   const { data, error } = await db.from('tenants').select('id').eq('whatsapp_number', number).maybeSingle()
   if (error) throw new Error(`WhatsApp number lookup: ${error.message}`)
-  return (data as { id?: string } | null)?.id ?? null
+  const owner = (data as { id?: string } | null)?.id
+  // The shared number is never one company's, whatever it was before.
+  if (owner || number === sharedWhatsAppNumber()) return owner ?? null
+
+  const old = await db.from('whatsapp_old_numbers').select('tenant_id').eq('number', number).maybeSingle()
+  // Code deployed ahead of migration 558: no table, so nobody has an old number.
+  if (old.error && old.error.code !== '42P01' && old.error.code !== 'PGRST205') throw new Error(`old WhatsApp number lookup: ${old.error.message}`)
+  return (old.data as { tenant_id?: string } | null)?.tenant_id ?? null
 }
 
 /** Why a company has no number to send from. */
