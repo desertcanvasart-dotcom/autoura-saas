@@ -39,14 +39,19 @@ export async function readTalks(admin: Admin, tenantId: string, cases: readonly 
   }
   const mail = [...new Set([...clientOf.keys()])]
   for (const ids of chunks(mail)) {
-    const [wa, emails, proposed] = await Promise.all([
+    const [wa, emails, web, proposed] = await Promise.all([
       all<Message>('WhatsApp messages', (a, b) => admin.from('whatsapp_messages').select('conversation:conversation_id, direction, sent_at, created_at, status')
         .eq('tenant_id', tenantId).in('conversation_id', ids).gte('created_at', since).order('id').range(a, b)),
       all<Message>('emails', (a, b) => admin.from('email_messages').select('conversation:unified_conversation_id, direction, sent_at, created_at')
         .eq('tenant_id', tenantId).in('unified_conversation_id', ids).gte('sent_at', since).order('id').range(a, b)),
+      // The website chat, without what the AI said there.
+      all<{ direction: string; created_at: string; chat: { unified_conversation_id: string } }>('website chats', (a, b) => admin.from('website_chat_messages')
+        .select('direction, created_at, chat:website_chats!inner(unified_conversation_id)').eq('tenant_id', tenantId).neq('author', 'ai')
+        .in('chat.unified_conversation_id', ids).gte('created_at', since).order('id').range(a, b)),
       all<{ target_id: string; executed_at: string | null }>('approved follow-ups', (a, b) => admin.from('action_intents').select('target_id, executed_at')
         .eq('tenant_id', tenantId).eq('kind', 'whatsapp.follow_up').eq('status', 'executed').in('target_id', ids).order('id').range(a, b)),
     ])
+    for (const m of web) push(events, clientOf.get(m.chat.unified_conversation_id), { at: Date.parse(m.created_at), us: m.direction === 'outbound' })
     for (const m of [...wa, ...emails]) {
       const us = m.direction === 'outbound'
       const at = Date.parse(m.sent_at ?? m.created_at ?? '')

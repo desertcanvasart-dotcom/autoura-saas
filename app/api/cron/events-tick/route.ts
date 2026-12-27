@@ -9,6 +9,7 @@ import { approvalsTick } from '@/lib/approvals/tick'
 import { agentsTick } from '@/lib/agents/runtime/tick'
 import { executeRun } from '@/lib/agents/runtime/run'
 import { claimReadings, processReading } from '@/lib/request-card/server'
+import { sendAwayReplies } from '@/lib/website-chat/server'
 import { ringHandBack } from '@/lib/agents/runtime/bell'
 
 // ============================================
@@ -49,6 +50,9 @@ export async function POST(request: NextRequest) {
     // (lib/request-card, migration 560), after this answer too.
     const toRead = await claimReadings(admin as never).catch(e => { console.error('request cards:', e instanceof Error ? e.message : e); return [] })
     if (toRead.length) after(() => Promise.all(toRead.map(r => processReading(admin as never, r))))
+    // An answer in the website chat to somebody who then left the page
+    // (lib/website-chat, migration 565).
+    after(() => sendAwayReplies(admin as never, null).then(() => {}, e => console.error('website chat:', e instanceof Error ? e.message : e)))
     return NextResponse.json({ ...report, reading: toRead.length, approvals, agents: { started: agents.started.length, ...('error' in agents ? { error: agents.error } : {}) } })
   } catch (e) {
     return NextResponse.json(

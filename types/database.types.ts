@@ -15213,6 +15213,144 @@ export interface Database {
           },
         ]
       }
+      website_chats: {
+        Row: {
+          id: string
+          tenant_id: string
+          site_conversation_id: string
+          brand: string | null
+          unified_conversation_id: string | null
+          visitor_name: string | null
+          visitor_email: string | null
+          visitor_phone: string | null
+          language: string | null
+          mode: string
+          mode_changed_at: string | null
+          mode_changed_by: string | null
+          wants_person_at: string | null
+          last_seen_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          site_conversation_id: string
+          brand?: string | null
+          unified_conversation_id?: string | null
+          visitor_name?: string | null
+          visitor_email?: string | null
+          visitor_phone?: string | null
+          language?: string | null
+          mode?: string
+          mode_changed_at?: string | null
+          mode_changed_by?: string | null
+          wants_person_at?: string | null
+          last_seen_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          site_conversation_id?: string
+          brand?: string | null
+          unified_conversation_id?: string | null
+          visitor_name?: string | null
+          visitor_email?: string | null
+          visitor_phone?: string | null
+          language?: string | null
+          mode?: string
+          mode_changed_at?: string | null
+          mode_changed_by?: string | null
+          wants_person_at?: string | null
+          last_seen_at?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_chats_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_chats_unified_conversation_id_fkey"
+            columns: ["unified_conversation_id"]
+            isOneToOne: false
+            referencedRelation: "unified_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      website_chat_messages: {
+        Row: {
+          id: string
+          tenant_id: string
+          chat_id: string
+          site_message_id: string | null
+          author: string
+          direction: string
+          content: string
+          sender_name: string | null
+          sent_by: string | null
+          is_read: boolean
+          delivered_at: string | null
+          away_at: string | null
+          away_channel: string | null
+          away_error: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          chat_id: string
+          site_message_id?: string | null
+          author: string
+          direction?: string
+          content: string
+          sender_name?: string | null
+          sent_by?: string | null
+          is_read?: boolean
+          delivered_at?: string | null
+          away_at?: string | null
+          away_channel?: string | null
+          away_error?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          chat_id?: string
+          site_message_id?: string | null
+          author?: string
+          direction?: string
+          content?: string
+          sender_name?: string | null
+          sent_by?: string | null
+          is_read?: boolean
+          delivered_at?: string | null
+          away_at?: string | null
+          away_channel?: string | null
+          away_error?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_chat_messages_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_chat_messages_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "website_chats"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_page_writing: {
         Row: {
           id: string
@@ -17302,6 +17440,10 @@ export interface Database {
       answer_request_card: {
         Args: { p_tenant_id: string; p_case_id: string; p_set: Json; p_drop: string[]; p_by: string; p_passport?: string | null }
         Returns: undefined
+      }
+      claim_away_replies: {
+        Args: { p_message_id?: string | null; p_limit?: number }
+        Returns: { id: string; tenant_id: string; content: string; sender_name: string | null; visitor_name: string | null; visitor_email: string | null; visitor_phone: string | null; language: string | null }[]
       }
       claim_chat_readings: {
         Args: { p_limit: number }

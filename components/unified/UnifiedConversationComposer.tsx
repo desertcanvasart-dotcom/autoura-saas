@@ -3,7 +3,7 @@
 import { swapSignatureBlock } from '@/lib/email/signature'
 import { useEffect, useState } from 'react'
 import {
-  Sparkles, Loader2, RefreshCw, X, Check, Send, Paperclip, PenLine, MessageSquare, Mail, Reply, ChevronDown, Luggage,
+  Sparkles, Loader2, RefreshCw, X, Check, Send, Paperclip, PenLine, MessageSquare, Mail, Reply, ChevronDown, Luggage, Globe,
 } from 'lucide-react'
 import MessageBox from '@/components/whatsapp/MessageBox'
 import FollowUpNotice from '@/components/whatsapp/FollowUpNotice'
@@ -12,12 +12,13 @@ import dynamic from 'next/dynamic'
 import RichReplyEditor, { plainTextToHtml, htmlToPlainText } from './RichReplyEditor'
 import UnknownPrices from '@/components/copilot/UnknownPrices'
 import PricesUsed, { ratesOf } from '@/components/copilot/PricesUsed'
+import WebsiteCompose, { type WebsiteChat } from './WebsiteCompose'
 import EmailPolishBar from '@/components/inbox/EmailPolishBar'
 
 // Loaded when it is opened: one copy for every screen, outside the pages' own code.
 const EmailPreview = dynamic(() => import('@/components/inbox/EmailPreview'), { ssr: false })
 
-type Channel = 'whatsapp' | 'email' | 'trip'
+type Channel = 'whatsapp' | 'email' | 'trip' | 'website'
 
 interface UnifiedConversation {
   id: string
@@ -56,6 +57,8 @@ interface Props {
   userId: string
   /** The client wrote on their trip page: reply there (trip chat), not by email. */
   trip?: { itineraryId: string; lastWasTrip: boolean } | null
+  /** Their chat on the company's website, and whether they last wrote there. */
+  website?: { chat: WebsiteChat; last: boolean } | null
   /** Read WhatsApp's rules for the chat again when this changes: they may have written. */
   messageCount?: number
   onSent?: () => void
@@ -64,14 +67,15 @@ interface Props {
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024
 
-export default function UnifiedConversationComposer({ conversation, userId, trip, messageCount, onSent }: Props) {
+export default function UnifiedConversationComposer({ conversation, userId, trip, website, messageCount, onSent }: Props) {
   const hasWhatsApp = !!conversation.whatsapp_conversation_id
   const hasEmail = !!conversation.contact_email
   const hasTrip = !!trip?.itineraryId
+  const hasWebsite = !!website
   // A reply goes back where the client last wrote: their trip page when that
   // was trip chat — the reply box offered only email, so a trip-chat answer
   // left as an email (2026-12-06).
-  const firstChannel = (): Channel => (trip?.lastWasTrip ? 'trip' : hasWhatsApp ? 'whatsapp' : hasEmail ? 'email' : 'trip')
+  const firstChannel = (): Channel => (website?.last ? 'website' : trip?.lastWasTrip ? 'trip' : hasWhatsApp ? 'whatsapp' : hasEmail ? 'email' : hasTrip ? 'trip' : 'website')
 
   // ---------- Channel selection ----------
   const [channel, setChannel] = useState<Channel>(firstChannel)
@@ -80,14 +84,15 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
   // through. It opens on "Reply" now; closing it keeps what was typed.
   const [emailOpen, setEmailOpen] = useState(false)
 
-  // Re-pick channel when conversation changes
+  // Re-pick channel when conversation changes. Not when a website visitor
+  // writes while somebody is typing an email.
   useEffect(() => {
     setChannel(firstChannel())
     setEmailOpen(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversation.id, trip?.itineraryId, trip?.lastWasTrip])
 
-  if (!hasWhatsApp && !hasEmail && !hasTrip) {
+  if (!hasWhatsApp && !hasEmail && !hasTrip && !hasWebsite) {
     return (
       <div className="border-t border-gray-200 p-4 text-center text-sm text-gray-400">
         This customer has no reachable channel — add an email or phone number to start messaging.
@@ -98,9 +103,20 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
   return (
     <div className="border-t border-gray-200 bg-white">
       {/* Channel switcher (only when there is more than one way to reply) */}
-      {[hasWhatsApp, hasEmail, hasTrip].filter(Boolean).length > 1 && (
+      {[hasWhatsApp, hasEmail, hasTrip, hasWebsite].filter(Boolean).length > 1 && (
         <div className="flex items-center gap-2 px-4 py-2 bg-gray-50 border-b border-gray-200">
           <span className="text-xs text-gray-500">Reply via:</span>
+          {hasWebsite && (
+            <button
+              onClick={() => setChannel('website')}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${
+                channel === 'website' ? 'bg-primary-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+              }`}
+            >
+              <Globe className="w-3 h-3" />
+              Website chat
+            </button>
+          )}
           {hasTrip && (
             <button
               onClick={() => setChannel('trip')}
@@ -133,7 +149,9 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
         </div>
       )}
 
-      {channel === 'trip' && trip ? (
+      {channel === 'website' && website ? (
+        <WebsiteCompose key={website.chat.id} chat={website.chat} onSent={onSent} />
+      ) : channel === 'trip' && trip ? (
         <TripCompose itineraryId={trip.itineraryId} onSent={onSent} />
       ) : channel === 'whatsapp' && hasWhatsApp ? (
         <WhatsAppCompose conversation={conversation} messageCount={messageCount} onSent={onSent} />

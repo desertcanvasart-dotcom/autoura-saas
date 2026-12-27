@@ -7,10 +7,9 @@ import EmailView from './_views/EmailView'
 import WhatsAppView from './_views/WhatsAppView'
 
 // One Inbox, a tab per channel (?channel=). "All" is the cross-channel view
-// (unified conversations: WhatsApp, email and trip messages); Email is the
-// person's own Gmail; WhatsApp is the team's shared WhatsApp inbox. There is
-// no website-chat channel: the website concierge's leads arrive as WhatsApp
-// or email threads (lib/concierge/promote-brief-to-thread.ts) and in Leads.
+// (unified conversations: WhatsApp, email, trip messages and the website chat,
+// which is answered there); Email is the person's own Gmail; WhatsApp is the
+// team's shared WhatsApp inbox. The concierge's finished briefs are in Leads.
 const STAFF = ['admin', 'manager', 'member'] as const
 const TABS: UrlTab[] = [
   { key: 'all', label: 'All', roles: [...STAFF], render: () => <AllChannelsView /> },

@@ -117,6 +117,11 @@ export async function loadEnquiries(admin: Admin, tenantId: string, now: Date, c
       admin.from('email_messages').select('unified_conversation_id, sent_at, created_at').eq('tenant_id', tenantId).eq('direction', 'outbound')
         .in('unified_conversation_id', part.map(v => v.id)).gte('created_at', since).order('id').range(from, to) as never))
     for (const m of mail) add(m.unified_conversation_id, m.sent_at ?? m.created_at)
+    // What a person answered in the website chat; not what the AI said there.
+    const web = must('website chats', await fetchAllPages<{ created_at: string; chat: { unified_conversation_id: string } }, DbError>((from, to) =>
+      admin.from('website_chat_messages').select('created_at, chat:website_chats!inner(unified_conversation_id)').eq('tenant_id', tenantId).eq('author', 'team')
+        .in('chat.unified_conversation_id', part.map(v => v.id)).gte('created_at', since).order('id').range(from, to) as never))
+    for (const m of web) add(m.chat.unified_conversation_id, m.created_at)
   }
 
   const saved = await savedTours(admin, tenantId, cases, clock)

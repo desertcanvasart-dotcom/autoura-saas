@@ -55,16 +55,18 @@ describe('reading the messages', () => {
       { conversation: 'w1', direction: 'outbound', sent_at: iso(16), created_at: iso(16), status: 'failed' },
       { conversation: 'w1', direction: 'inbound', sent_at: iso(5), created_at: iso(5), status: 'received' }],
     email_messages: [{ conversation: 'u1', direction: 'outbound', sent_at: iso(15), created_at: iso(15) }],
+    // A person's answer in the website chat counts like any other.
+    website_chat_messages: [{ chat: { unified_conversation_id: 'u1' }, direction: 'outbound', created_at: iso(4) }],
     action_intents: [{ target_id: 'w1', executed_at: iso(15) }], communication_drafts: [], bookings: [],
   }
   let broken = ''
-  const db = { from: (t: string) => { const q: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'in', 'gte', 'not', 'order']) q[m] = () => q; q.range = async () => (t === broken ? { data: null, error: { message: 'down' } } : { data: rows[t] ?? [], error: null }); return q } }
+  const db = { from: (t: string) => { const q: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'neq', 'in', 'gte', 'not', 'order']) q[m] = () => q; q.range = async () => (t === broken ? { data: null, error: { message: 'down' } } : { data: rows[t] ?? [], error: null }); return q } }
   const kase = (id: string, opened: number) => ({ id, client_id: 'c1', opened_at: iso(opened), closed_at: null, manual_quoted_at: null, quotes: [], plan: null, booking: null })
 
   it('leaves out what never arrived, and gives each request its own stretch', async () => {
     const [old, now] = await readTalks(db as never, 't', [kase('a', 21), kase('b', 6)] as never)
     expect(old.events.map(e => [e.at, e.us])).toEqual([[ago(20), true], [ago(15), true]])
-    expect(now.events.map(e => e.us)).toEqual([false])
+    expect(now.events.map(e => [e.at, e.us]).sort()).toEqual([[ago(5), false], [ago(4), true]])
     expect(old.byAgent).toEqual([ago(15)])
   })
   it('stops when something cannot be read', async () => {

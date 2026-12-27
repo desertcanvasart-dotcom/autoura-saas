@@ -46,11 +46,14 @@ async function turnsOf(db: SupabaseClient, tenantId: string, part: Stretch, what
   let chats = db.from('whatsapp_messages').select('direction, sent_at, message_body, message_text, media_type, metadata, status').eq('tenant_id', tenantId).eq('conversation_id', whatsappId ?? '')
   if (part.from) { emails = emails.gte('sent_at', part.from); chats = chats.gte('sent_at', part.from) }
   if (part.to) { emails = emails.lt('sent_at', part.to); chats = chats.lt('sent_at', part.to) }
-  const [mail, wa] = await Promise.all([
+  const [mail, wa, web] = await Promise.all([
     emails.order('sent_at', { ascending: false }).limit(MAX_MESSAGES),
     whatsappId ? chats.order('sent_at', { ascending: false }).limit(MAX_MESSAGES) : Promise.resolve({ data: [], error: null }),
+    db.from('website_chat_messages').select('direction, created_at, content, chat:website_chats!inner(unified_conversation_id)').eq('tenant_id', tenantId)
+      .eq('chat.unified_conversation_id', part.conversationId).gte('created_at', part.from ?? '-infinity').lt('created_at', part.to ?? 'infinity')
+      .order('created_at', { ascending: false }).limit(MAX_MESSAGES),
   ])
-  const failed = mail.error ?? wa.error
+  const failed = mail.error ?? wa.error ?? web.error
   if (failed) throw new Error(`messages: ${failed.message}`)
   const side = (d: string | null): Turn['direction'] => (d === 'inbound' ? 'inbound' : 'outbound')
   type Wa = { direction: string | null; sent_at: string; message_body: string | null; message_text: string | null; media_type: string | null; metadata: unknown; status: string | null }
@@ -58,6 +61,7 @@ async function turnsOf(db: SupabaseClient, tenantId: string, part: Stretch, what
   const turns: Turn[] = [
     ...((mail.data ?? []) as Array<{ direction: string | null; sent_at: string; subject: string | null; body_text: string | null; snippet: string | null }>)
       .map(m => ({ direction: side(m.direction), at: m.sent_at, text: [m.subject, ownWords(m.body_text || m.snippet || '')].filter(Boolean).join('\n') })),
+    ...((web.data ?? []) as unknown as Array<{ direction: string; created_at: string; content: string }>).map(m => ({ direction: side(m.direction), at: m.created_at, text: m.content })),
     // A message that never reached the customer is not part of the chat.
     ...((wa.data ?? []) as Wa[]).filter(m => m.status !== 'failed').map(m => {
       if ((m.media_type || '').startsWith('audio/') && transcriptOf(m.metadata)?.status === 'pending' && Date.now() - Date.parse(m.sent_at) < VOICE_WAIT_MS) voicePending = true
