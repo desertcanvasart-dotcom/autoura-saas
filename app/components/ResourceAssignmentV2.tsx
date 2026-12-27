@@ -750,6 +750,7 @@ export default function ResourceAssignmentV2({
       const data = await response.json()
 
       if (data.success) {
+        if (data.warning) showToast('warning', data.warning)
         setWhatsAppSent(prev => new Set([...prev, resource.id]))
         setTimeout(() => {
           setWhatsAppSent(prev => {

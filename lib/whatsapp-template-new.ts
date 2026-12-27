@@ -20,6 +20,10 @@ export const TEMPLATE_LANGUAGES: Array<{ code: string; name: string }> = [
   { code: 'de', name: 'German' },
   { code: 'it', name: 'Italian' },
   { code: 'pt_BR', name: 'Portuguese (Brazil)' },
+  { code: 'nl', name: 'Dutch' },
+  { code: 'ru', name: 'Russian' },
+  { code: 'zh_CN', name: 'Chinese (simplified)' },
+  { code: 'ko', name: 'Korean' },
   { code: 'ar', name: 'Arabic' },
 ]
 

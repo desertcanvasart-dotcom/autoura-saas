@@ -34,7 +34,7 @@ describe('service-role write routes check the role', () => {
   const routes: Array<[string, number]> = [
     ['app/api/cruises/route.ts', 1], ['app/api/cruises/[id]/route.ts', 2], ['app/api/guides/route.ts', 1],
     ['app/api/resources/attractions/route.ts', 1], ['app/api/whatsapp/send-contract/route.ts', 1],
-    ['app/api/whatsapp/send-supplier-document/route.ts', 1], ['app/api/whatsapp/notify-guide/route.ts', 1],
+    ['app/api/whatsapp/notify-guide/route.ts', 1],
     ['app/api/whatsapp/notify-resource/route.ts', 1], ['app/api/notifications/route.ts', 1],
     ['app/api/quotes/b2c/[id]/route.ts', 2], ['app/api/email/links/route.ts', 2],
     ['app/api/bookings/[id]/payments/route.ts', 1], ['app/api/bookings/[id]/send-confirmation/route.ts', 1],
@@ -62,9 +62,6 @@ describe('bodies cannot set identity fields', () => {
 describe('smaller holes', () => {
   it('notification links stay inside the app', () => {
     expect(read('app/api/notifications/route.ts')).toContain('link: safeReturnPath(link) ?? undefined')
-  })
-  it('a supplier document must be a real PDF under 10 MB', () => {
-    expect(read('app/api/whatsapp/send-supplier-document/route.ts')).toContain("!== '%PDF-'")
   })
   it('secrets compare in constant time', () => {
     expect(secretMatches('abc', 'abc')).toBe(true)

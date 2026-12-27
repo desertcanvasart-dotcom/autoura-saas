@@ -294,7 +294,23 @@ export interface MetaStatusUpdate {
   errorCode?: string
   errorMessage?: string
   recipient?: string
+  /** What Meta counts it as (service, utility, marketing …), and whether it charges for it. */
+  category?: string
+  billable?: boolean
 }
+
+/** WhatsApp's verdict on a template changed. */
+export interface MetaTemplateUpdate {
+  wabaId: string
+  name: string
+  language: string
+  /** Lower case: approved, rejected, paused, disabled … */
+  status: string
+  reason: string | null
+}
+
+/** Meta's words for a template that can be sent: a flagged one is only warned about. */
+const STILL_APPROVED = new Set(['APPROVED', 'REINSTATED', 'FLAGGED'])
 
 const MEDIA_MESSAGE_TYPES = ['image', 'document', 'audio', 'video', 'sticker'] as const
 
@@ -306,12 +322,24 @@ const MEDIA_MESSAGE_TYPES = ['image', 'document', 'audio', 'video', 'sticker'] a
 export function parseMetaWebhook(payload: any): {
   messages: MetaInboundMessage[]
   statuses: MetaStatusUpdate[]
+  templates: MetaTemplateUpdate[]
 } {
   const messages: MetaInboundMessage[] = []
+  const templates: MetaTemplateUpdate[] = []
   const statuses: MetaStatusUpdate[] = []
 
   for (const entry of payload?.entry ?? []) {
     for (const change of entry?.changes ?? []) {
+      if (change?.field === 'message_template_status_update') {
+        const v = change.value
+        if (entry?.id && v?.message_template_name && v?.message_template_language && v?.event) {
+          templates.push({
+            wabaId: String(entry.id), name: String(v.message_template_name), language: String(v.message_template_language),
+            status: STILL_APPROVED.has(String(v.event)) ? 'approved' : String(v.event).toLowerCase(), reason: v.reason && v.reason !== 'NONE' ? String(v.reason).slice(0, 300) : null,
+          })
+        }
+        continue
+      }
       if (change?.field !== 'messages') continue
       const value = change?.value
       if (!value) continue
@@ -367,13 +395,15 @@ export function parseMetaWebhook(payload: any): {
           status: status.status,
           errorCode: firstError?.code != null ? String(firstError.code) : undefined,
           errorMessage: firstError?.message || firstError?.title,
-          recipient: status.recipient_id ? String(status.recipient_id).replace(/\D/g, '') : undefined
+          recipient: status.recipient_id ? String(status.recipient_id).replace(/\D/g, '') : undefined,
+          category: status.pricing?.category ? String(status.pricing.category) : undefined,
+          billable: typeof status.pricing?.billable === 'boolean' ? status.pricing.billable : undefined,
         })
       }
     }
   }
 
-  return { messages, statuses }
+  return { messages, statuses, templates }
 }
 
 // ============================================

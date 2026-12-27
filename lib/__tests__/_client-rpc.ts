@@ -14,9 +14,12 @@ export function clientRpc(o: {
   calls?: Array<{ name: string; args: Row }>
   fails?: () => boolean
 }) {
-  return async (name: string, args: Row): Promise<{ data: Row[] | null; error: { message: string } | null }> => {
+  return async (name: string, args: Row): Promise<{ data: Row[] | string | null; error: { message: string } | null }> => {
     o.calls?.push({ name, args })
     if (o.fails?.()) return { data: null, error: { message: 'timeout' } }
+    // WhatsApp's rules (migration 557): nobody said stop, and they wrote a moment ago.
+    if (name === 'note_whatsapp_consent') return { data: 'same', error: null }
+    if (name === 'whatsapp_send_state') return { data: [{ last_inbound_at: new Date().toISOString(), stopped_at: null }], error: null }
     const mine = o.clients().filter(c => c.tenant_id === undefined || c.tenant_id === args.p_tenant_id)
     const email = mail(args.p_email)
     const phone = digits(args.p_phone)

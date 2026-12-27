@@ -72,6 +72,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Message is too long' }, { status: 400 })
     }
 
+    // Somebody who asked us to stop writing gets no offers or follow-ups by
+    // email either (owner, 2026-12-27). A message about a trip they booked
+    // still goes; only the sender knows which this is, so they are asked.
+    if (channel === 'email' && tenant_id && body.about_their_trip !== true) {
+      const known = (!recipientType || recipientType === 'client') && (recipientId || clientId)
+      const stopped = supabase.from('clients').select('id').eq('tenant_id', tenant_id).eq('do_not_contact', true).limit(1)
+      const { data: found, error: stopError } = await (known
+        ? stopped.eq('id', known)
+        // The email's own % and _ are literal.
+        : stopped.ilike('email', String(recipient).trim().replace(/[\\%_]/g, '\\$&')))
+      if (stopError) return NextResponse.json({ success: false, error: 'Could not check whether this client asked us to stop writing. Nothing was sent.' }, { status: 500 })
+      if (found?.length) {
+        return NextResponse.json({
+          success: false, code: 'asked_to_stop',
+          error: 'This client asked not to get offers or follow-ups. Send it only if it is about a trip they booked.',
+        }, { status: 409 })
+      }
+    }
+
     let result
 
     if (channel === 'email') {

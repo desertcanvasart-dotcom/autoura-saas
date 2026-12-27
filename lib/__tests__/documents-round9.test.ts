@@ -50,19 +50,8 @@ describe('tenant country for local numbers', () => {
   })
 })
 
-describe('AI agent trip currency', () => {
-  it('labels the draft trip with the run currency the rates are in', () => {
-    const agent = src('lib/whatsapp-ai-agent.ts')
-    expect(agent).toContain('getTenantRunCurrency(createAdminClient(), this.tenantId)')
-    expect(agent).not.toContain("select('default_currency, rates_currency')")
-  })
-})
-
 describe('blank company name or email', () => {
   it('no bare "**", " Team" or leading " | "', () => {
-    const wa = src('app/api/whatsapp/send-supplier-document/route.ts')
-    expect(wa).not.toContain('`*${businessName}*\\n\\n` +')
-    expect(wa).toContain("(businessName ? `Best regards,\\n${businessName} Team` : 'Best regards')")
     const receipt = src('app/api/whatsapp/send-receipt/route.ts')
     expect(receipt).toContain("(businessEmail ? `📧 ${businessEmail}\\n` : '')")
     const email = src('app/api/send-supplier-document/route.ts')

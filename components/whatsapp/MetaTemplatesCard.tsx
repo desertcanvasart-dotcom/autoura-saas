@@ -10,6 +10,8 @@ import { showToast } from '@/app/contexts/ToastContext'
 import {
   BODY_LIMIT, TEMPLATE_LANGUAGES, checkNewTemplate, examplesNeeded, type TemplateCategory,
 } from '@/lib/whatsapp-template-new'
+import { PURPOSES, purposeInfo, type TemplateField, type TemplatePurpose } from '@/lib/whatsapp-templates'
+import BlankFields from '@/components/whatsapp/BlankFields'
 
 interface Row { id: string; name: string; language: string; status: string; category: string | null; body: string; rejectionReason: string | null }
 interface Data { available: boolean; reason?: string; number?: string; shared?: boolean; templates: Row[] }
@@ -24,9 +26,9 @@ const STATUS_STYLE: Record<string, string> = {
 }
 const STATUS_WORD: Record<string, string> = { approved: 'Approved', pending: 'Waiting for WhatsApp', rejected: 'Rejected', paused: 'Paused', disabled: 'Disabled', in_appeal: 'In appeal' }
 
-const EMPTY = { name: '', language: 'en', category: 'UTILITY' as TemplateCategory, body: '', examples: [] as string[] }
+const EMPTY = { name: '', language: 'en', category: 'UTILITY' as TemplateCategory, body: '', examples: [] as string[], purpose: '' as TemplatePurpose | '', fields: [] as (TemplateField | '')[] }
 
-export default function MetaTemplatesCard() {
+export default function MetaTemplatesCard({ onCreated }: { onCreated?: () => void }) {
   const { canAccess } = useRole()
   const canEdit = canAccess(['admin'])
   const [data, setData] = useState<Data | null>(null)
@@ -51,14 +53,18 @@ export default function MetaTemplatesCard() {
   const submit = async () => {
     const checked = checkNewTemplate(form)
     if (!checked.ok) { showToast('error', checked.error); return }
+    const fields = Array.from({ length: needed }, (_, i) => form.fields[i] ?? '')
+    if (form.purpose && fields.some(f => !f)) { showToast('error', 'Choose what goes in each blank.'); return }
     setSaving(true)
     const r = await fetch('/api/settings/whatsapp-templates/meta', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(checked.template),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...checked.template, ...(form.purpose && { purpose: form.purpose, fields }) }),
     })
     const j = await r.json().catch(() => null)
     setSaving(false)
     if (!r.ok || !j?.success) { showToast('error', j?.error || 'WhatsApp did not accept the template'); return }
-    showToast('success', `"${j.data.name}" sent to WhatsApp: ${STATUS_WORD[j.data.status] ?? j.data.status}`)
+    showToast('success', `"${j.data.name}" sent to WhatsApp: ${STATUS_WORD[j.data.status] ?? j.data.status}.${
+      !form.purpose ? '' : j.data.saved ? ' Autoura will use it once it is approved.' : ' Your approved one stays in use; add this name above to replace it.'}`)
+    onCreated?.()
     setForm(EMPTY)
     setOpen(false)
     load()
@@ -77,7 +83,7 @@ export default function MetaTemplatesCard() {
       </div>
       <p className="text-xs text-gray-600 mb-4">
         Templates are the messages WhatsApp approves in advance, for when a client has not written in 24 hours.
-        Create one here and it goes to WhatsApp for approval; once approved, add its name under Follow-up templates.
+        Create one here and it goes to WhatsApp for approval. Say what it is for, and Autoura uses it by itself once it is approved.
       </p>
 
       {!data ? (
@@ -118,6 +124,22 @@ export default function MetaTemplatesCard() {
 
           {canEdit && open && (
             <div className="mt-2 space-y-3 border-t border-gray-100 pt-3">
+              <label className="block text-xs text-gray-700">
+                What is it for?
+                <select
+                  value={form.purpose}
+                  onChange={e => {
+                    const purpose = e.target.value as TemplatePurpose | ''
+                    // Its example is a start: only into an empty message, never over somebody's text.
+                    setForm(f => ({ ...f, purpose, fields: [], ...(purpose && !f.body.trim() && { body: purposeInfo(purpose).example }), ...(purpose && !f.name && { name: purpose }) }))
+                  }}
+                  className="mt-1 w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg bg-white"
+                >
+                  <option value="">Nothing in Autoura (only create it at WhatsApp)</option>
+                  {PURPOSES.map(p => <option key={p} value={p}>{purposeInfo(p).label}</option>)}
+                </select>
+                {form.purpose && <span className="mt-1 block text-gray-500">Used when: {purposeInfo(form.purpose).when}</span>}
+              </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="text-xs text-gray-700 sm:col-span-1">
                   Name
@@ -156,6 +178,7 @@ export default function MetaTemplatesCard() {
                   {form.body.length}/{BODY_LIMIT}. Use {'{{1}}'}, {'{{2}}'} … for parts that change, such as the client&rsquo;s name.
                 </span>
               </label>
+              {form.purpose && <BlankFields purpose={form.purpose} count={needed} value={form.fields} onChange={fields => setForm(f => ({ ...f, fields }))} />}
               {needed > 0 && (
                 <div className="space-y-2">
                   <p className="text-xs text-gray-700">A sample for each blank, for WhatsApp&rsquo;s reviewers:</p>

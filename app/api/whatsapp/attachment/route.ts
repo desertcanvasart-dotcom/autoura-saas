@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
     })
     if (!sent.success || !sent.messageId) {
       await removeFile()
-      return fail(sent.error || 'WhatsApp did not accept the file.', 502)
+      return fail(sent.error || 'WhatsApp did not accept the file.', sent.code ? 409 : 502)
     }
 
     const { data: saved, error: saveErr } = await supabase

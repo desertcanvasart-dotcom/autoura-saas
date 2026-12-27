@@ -24,6 +24,8 @@ export async function recordOutboundWhatsApp(input: {
   messageSid: string
   to: string
   body: string
+  /** Set when it was an approved template (migration 557). */
+  template?: { name: string; category: string | null }
 }): Promise<void> {
   try {
     const db: Db = createAdminClient()
@@ -33,8 +35,16 @@ export async function recordOutboundWhatsApp(input: {
       to_number: input.to,
       body_preview: input.body.slice(0, 200),
       sent_by: await currentUserId(),
+      kind: input.template ? 'template' : 'reply',
+      // Meta's own word for it comes with the receipt (applyOutboundStatus).
+      category: input.template ? input.template.category?.toLowerCase() ?? null : 'service',
+      template_name: input.template?.name ?? null,
     })
     if (error && error.code !== '23505') console.error('whatsapp-outbound: could not record send', error.message)
+    if (!error && input.tenantId) {
+      const { countWhatsAppSent } = await import('@/lib/usage-enforcement')
+      await countWhatsAppSent(input.tenantId, db)
+    }
   } catch (err) {
     console.error('whatsapp-outbound: could not record send', err)
   }
@@ -46,6 +56,7 @@ export function failureReason(errorCode: string | null | undefined, errorMessage
   if (code === '63016' || code === '131047') {
     return 'the client has not messaged you in the last 24 hours, so WhatsApp only allows an approved template. Send it by email, or ask the client to message you first.'
   }
+  if (code === '131050') return 'the client switched off marketing messages from you in WhatsApp. Ask them to write to you, or use email.'
   if (code === '63003' || code === '131026') return 'the number is not on WhatsApp.'
   return errorMessage ? String(errorMessage).slice(0, 200) : 'WhatsApp did not deliver it.'
 }
@@ -59,6 +70,9 @@ export async function applyOutboundStatus(update: {
   status: string
   errorCode?: string | null
   errorMessage?: string | null
+  /** Meta's receipt says what the message was, and whether it is charged. */
+  category?: string | null
+  billable?: boolean | null
 }): Promise<boolean> {
   try {
     const db: Db = createAdminClient()
@@ -68,6 +82,8 @@ export async function applyOutboundStatus(update: {
       .update({
         status: update.status,
         ...(failed ? { error_code: update.errorCode ?? null, error_message: update.errorMessage ?? null } : {}),
+        ...(update.category ? { category: update.category.toLowerCase() } : {}),
+        ...(typeof update.billable === 'boolean' ? { billable: update.billable } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq('message_sid', update.messageSid)

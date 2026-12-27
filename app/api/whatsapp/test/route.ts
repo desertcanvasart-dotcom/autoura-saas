@@ -50,8 +50,10 @@ export async function POST(request: NextRequest) {
       })
     } else {
       return NextResponse.json(
-        { success: false, error: result.error || 'Failed to send test message' },
-        { status: 500 }
+        { success: false, error: result.code === 'window_closed'
+          ? 'WhatsApp delivers a test only to a phone that wrote to you in the last 24 hours. Send any message from that phone to your WhatsApp number, then test again.'
+          : result.error || 'Failed to send test message' },
+        { status: result.code ? 409 : 500 }
       )
     }
   } catch (error: unknown) {

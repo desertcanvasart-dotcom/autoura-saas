@@ -51,7 +51,7 @@ export default function ActivitySummaryDocs() {
           <li><strong>Output counts</strong> for the selected range (Today / 7 days / 30 days, whole days counted in UTC): tasks completed (tasks assigned to the person and completed in the range), itineraries touched, messages sent (WhatsApp + email), quotes created, invoices issued, and Copilot drafts reviewed/sent</li>
         </ul>
         <Tip>
-          Automated replies never count &mdash; messages sent by the WhatsApp auto-reply or the AI agent are not attributed
+          Automated replies never count &mdash; messages sent by the group day tour answer or an AI agent are not attributed
           to anyone. Message, quote, and invoice counts start from August 2026; earlier records are not per-user attributed.
         </Tip>
       </section>

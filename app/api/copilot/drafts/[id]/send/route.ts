@@ -70,7 +70,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         await supabase.from('communication_drafts').update({
           status: draft.status, sent_at: null, send_error: res.error || 'send failed', ...editPatch,
         }).eq('id', id)
-        return NextResponse.json({ success: false, error: res.error || 'Failed to send WhatsApp message' }, { status: 502 })
+        return NextResponse.json({ success: false, error: res.error || 'Failed to send WhatsApp message' }, { status: res.code ? 409 : 502 })
       }
       await supabase.from('communication_drafts').update({
         status: 'sent', sent_at: nowIso, send_channel: 'whatsapp', send_message_id: res.messageId || null,

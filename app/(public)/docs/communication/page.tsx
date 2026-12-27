@@ -100,6 +100,13 @@ export default function CommunicationPage() {
           <li><strong>Polish</strong> &mdash; type your reply your own way, in any language or a mix, as rough notes. Then pick a style (<strong>Professional &amp; friendly</strong>, <strong>Short</strong>, <strong>Detailed</strong> or <strong>Formal</strong>) and click <strong>Polish</strong>. The box fills with a ready-to-send message in the language of the client&apos;s last message. Nothing is sent until you press Send. <strong>Undo</strong> brings your notes back, and polishing again in another style starts from your notes. Polish adds no price, date, time or number of people that isn&apos;t in your notes or the chat. If one appears anyway, it&apos;s flagged for you to check. Polish is on the WhatsApp, Email and All tabs.</li>
         </ul>
 
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">When You May Write</h3>
+        <ul className="list-disc list-inside space-y-2 text-gray-700">
+          <li><strong>24 hours</strong> &mdash; WhatsApp delivers a typed message only within 24 hours of the person&apos;s last one. The chat says so when less than 4 hours are left. After that only a template WhatsApp approved goes: <strong>Send follow-up</strong> appears above the message box, and a quote, a booking confirmation or a message to a guide or supplier goes as your approved template for it, when you have one. Without one nothing is sent, and Autoura says why.</li>
+          <li><strong>Your templates</strong> &mdash; Settings &rsaquo; Messaging &amp; integrations &rsaquo; WhatsApp keeps them by purpose (follow-up, quote ready, booking confirmed, supplier request) and language, with WhatsApp&apos;s verdict on each. The client&apos;s language is used when you have it, else English.</li>
+          <li><strong>STOP</strong> &mdash; when somebody writes only STOP, or the same in their language, they get one message saying it is done, and your team hears about it. Nothing more can be sent to them on WhatsApp until they write to you again, and the chat says so. They also stop getting offers and follow-ups by email. Messages about a trip they booked still go by email.</li>
+        </ul>
+
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Voice Notes, Photos and Files</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>What clients send shows in the chat</strong> &mdash; a voice note plays right there, a photo or video shows (click a photo to open it full size), and any other file, such as a PDF, shows its name with an <strong>Open</strong> link. Every photo, video and document also has a <strong>Download</strong> link, which saves it under its own file name. Autoura keeps its own copy of every file a client sends. Every file is opened through Autoura, which checks you may see the conversation first.</li>
@@ -117,10 +124,10 @@ export default function CommunicationPage() {
           <li><strong>The shared platform number</strong> &mdash; Replies from your existing clients reach you, but someone writing to it for the first time cannot be matched to your company. Ask the Autoura team for your own number.</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          The same page has <strong>Test Connection</strong>, which sends a test message from your number, and <strong>AI Auto-Reply</strong>: when it is on, the AI answers incoming WhatsApp messages by itself.
+          The same page has <strong>Test Connection</strong>, which sends a test message from your number to a phone that wrote to you in the last 24 hours, and <strong>Messages sent</strong>, a count of what your company sent each month, by kind.
         </p>
         <p className="text-gray-600 mt-3">
-          <strong>WhatsApp templates</strong>, on the same page, lists the message templates of your WhatsApp account with WhatsApp&apos;s verdict on each: approved, waiting, or rejected with the reason. Owners and admins can click <strong>New template</strong>: give it a name, a language and a kind (utility or marketing), write the message with blanks such as {'{{1}}'} and {'{{2}}'}, give an example for each blank, and click <strong>Send to WhatsApp for approval</strong>. The form checks WhatsApp&apos;s rules before sending. This needs your own number connected through Meta; the card tells you if yours is not.
+          <strong>WhatsApp templates</strong>, on the same page, lists the message templates of your WhatsApp account with WhatsApp&apos;s verdict on each: approved, waiting, or rejected with the reason. Owners and admins can click <strong>New template</strong>: give it a name, a language and a kind (utility or marketing), write the message with blanks such as {'{{1}}'} and {'{{2}}'}, give an example for each blank, and click <strong>Send to WhatsApp for approval</strong>. The form checks WhatsApp&apos;s rules before sending. This needs your own number connected through Meta; the card tells you if yours is not. Say what the template is for and what goes in each blank, and Autoura uses it once WhatsApp approves it.
         </p>
         <Tip>
           Invoices, quotes, receipts and reminders are sent over WhatsApp from their own pages (for an invoice, its detail page) &mdash; not from the inbox.
@@ -198,7 +205,7 @@ export default function CommunicationPage() {
           <li><strong>Reports &rsaquo; Copilot</strong> tab (admins and managers) &mdash; Draft volume and how many are accepted</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          Copilot&apos;s drafts are never sent by themselves. Two separate switches, both off until an admin turns them on, answer without review: WhatsApp <strong>AI Auto-Reply</strong> and <strong>Answer group day tour requests automatically</strong>. See the <Link href="/docs/copilot" className="text-primary-600 hover:underline">AI Copilot guide</Link>.
+          Copilot&apos;s drafts are never sent by themselves. One switch, off until an admin turns it on, answers without review: <strong>Answer group day tour requests automatically</strong>. See the <Link href="/docs/copilot" className="text-primary-600 hover:underline">AI Copilot guide</Link>.
         </p>
       </section>
 

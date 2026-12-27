@@ -32,7 +32,7 @@ function adminDb() {
         if (table === 'whatsapp_conversations') return { data: conversation, error: lookupError }
         return { data: null, error: null }
       },
-      single: async () => (table === 'tenant_features' ? { data: { whatsapp_ai_enabled: true } } : { data: { id: 'new' }, error: null }),
+      single: async () => ({ data: { id: 'new' }, error: null }),
       then: (res: (v: unknown) => unknown) => {
         const v = op === 'insert' && table === 'whatsapp_messages'
           ? { error: insertError }
@@ -49,7 +49,7 @@ function adminDb() {
 }
 
 vi.mock('@/lib/supabase-server', () => ({ createAdminClient: () => adminDb() }))
-// The AI reply runs after the response (next/server after()); here it runs at
+// What follows a message runs after the response (next/server after()); here it runs at
 // once and the test waits for it.
 const afterWork: Promise<unknown>[] = []
 vi.mock('next/server', async (orig) => ({
@@ -60,9 +60,6 @@ vi.mock('@/lib/ai-guard', () => ({ inboundAiAllowed: async () => true }))
 vi.mock('twilio', () => ({ default: { validateRequest: () => true } }))
 vi.mock('@/lib/notifications', () => ({ notifyTeam: async () => {}, bellSnippet: (s: string) => s }))
 vi.mock('@/lib/copilot-suggest', () => ({ generateDraftReplies: async () => {} }))
-vi.mock('@/lib/whatsapp-ai-agent', () => ({
-  processIncomingMessage: async () => ({ success: true, shouldRespond: true, reply: 'Hello!' }),
-}))
 vi.mock('@/lib/whatsapp', () => ({
   sendWhatsAppMessage: async (m: unknown) => { sends.push(m); return { success: true, messageId: 'SMout' } },
 }))
@@ -77,7 +74,6 @@ const inbound = () => new NextRequest('http://x/api/whatsapp/webhook', {
 
 beforeEach(() => {
   process.env.TWILIO_AUTH_TOKEN = 'token'
-  process.env.WHATSAPP_AI_ENABLED = 'true'
   conversation = { id: 'conv1', tenant_id: 't1', client_id: 'c1' }
   insertError = null
   lookupError = null
@@ -88,13 +84,13 @@ beforeEach(() => {
 })
 
 describe('an incoming WhatsApp message', () => {
-  it('is stored under its conversation’s company, and the AI reply goes out from that company', async () => {
+  it('is stored under its conversation’s company, and nothing answers it by itself', async () => {
     const res = await POST(inbound())
     expect(res.status).toBe(200)
     await Promise.all(afterWork)
     expect(inserts.find(i => i.table === 'whatsapp_messages' && i.row.direction === 'inbound')?.row)
       .toMatchObject({ tenant_id: 't1', conversation_id: 'conv1', message_sid: 'SM1', message_body: 'Is my pickup at 8?' })
-    expect(sends).toEqual([expect.objectContaining({ to: '+201234567890', tenantId: 't1' })])
+    expect(sends).toEqual([])
   })
 
   it('that could not be stored is asked for again (500), not acknowledged and lost', async () => {
@@ -106,7 +102,7 @@ describe('an incoming WhatsApp message', () => {
     expect((await POST(inbound())).status).toBe(500)
   })
 
-  it('re-delivered after it was stored is acknowledged and not answered twice', async () => {
+  it('re-delivered after it was stored is acknowledged', async () => {
     insertError = { code: '23505', message: 'duplicate key' }
     expect((await POST(inbound())).status).toBe(200)
     expect(sends).toEqual([])

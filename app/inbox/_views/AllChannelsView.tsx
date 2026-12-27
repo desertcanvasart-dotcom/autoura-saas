@@ -539,6 +539,7 @@ export default function ConversationsPage() {
                   }}
                   userId={user.id}
                   trip={latestTrip(selectedConversation.messages)}
+                  messageCount={selectedConversation.messages?.length}
                   onSent={() => {
                     fetchConversation(selectedConversation.id)
                     fetchConversations()

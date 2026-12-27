@@ -106,11 +106,9 @@ describe('every send says whose it is', () => {
     expect(twilio).toContain('if (sender.from === null) throw new Error(noSenderMessage(sender.reason))')
     expect(twilio).not.toContain('const from = process.env.TWILIO_WHATSAPP_FROM')
   })
-  it('the inbox, Copilot, the AI agent and the auto-reply pass it', () => {
+  it('the inbox and Copilot pass it', () => {
     expect(src('app/api/whatsapp/messages/route.ts')).toContain('tenantId: tenant_id ?? null,')
     expect(src('app/api/copilot/drafts/[id]/send/route.ts')).toContain('tenantId: tenant_id })')
-    expect(src('lib/whatsapp-ai-agent.ts')).toContain('tenantId: this.tenantId')
-    expect(src('app/api/whatsapp/webhook/route.ts')).toMatch(/body: aiResponse\.reply,\s+tenantId\s+\}/)
   })
 })
 
@@ -178,7 +176,6 @@ vi.mock('@/lib/supabase-server', () => ({
 vi.mock('twilio', () => ({ default: { validateRequest: () => true } }))
 vi.mock('@/lib/notifications', () => ({ notifyTeam: async () => {}, bellSnippet: (s: string) => s }))
 vi.mock('@/lib/copilot-suggest', () => ({ generateDraftReplies: async () => {} }))
-vi.mock('@/lib/whatsapp-ai-agent', () => ({ processIncomingMessage: async () => ({ success: false }) }))
 vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: async () => ({ success: true }) }))
 
 const inbound = (to: string) => new NextRequest('http://x/api/whatsapp/webhook', {
@@ -202,7 +199,7 @@ describe('a first message to a company’s own number', () => {
     expect(filters).toContainEqual({ table: 'tenants', col: 'whatsapp_number', value: '+81312345678' })
     // Only that company's conversation and clients are looked at.
     expect(filters).toContainEqual({ table: 'whatsapp_conversations', col: 'tenant_id', value: 'ats' })
-    expect(asked.map(a => a.args.p_tenant_id)).toEqual(['ats', 'ats'])
+    expect(asked.map(a => a.args.p_tenant_id)).toEqual(['ats', 'ats', 'ats'])
     expect(inserts.map(i => [i.table, i.row.tenant_id])).toEqual([
       ['clients', 'ats'], ['whatsapp_conversations', 'ats'], ['whatsapp_messages', 'ats'],
       ['communication_threads', 'ats'],

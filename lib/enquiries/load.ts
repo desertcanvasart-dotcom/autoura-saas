@@ -85,6 +85,15 @@ export async function loadEnquiries(admin: Admin, tenantId: string, now: Date, c
         .eq('tenant_id', tenantId).in('client_id', ids).order('id').range(from, to) as never)))
   }
 
+  // STOP on WhatsApp, or the link in an email: no follow-up until they write
+  // again, on any channel (owner, 2026-12-27).
+  const stoppedAt = new Map<string, string>()
+  for (const ids of chunks([...new Set(cases.map(c => c.client_id))])) {
+    for (const c of must('who asked us to stop', await admin.from('clients').select('id, do_not_contact_at').eq('tenant_id', tenantId).eq('do_not_contact', true).in('id', ids))) {
+      if (c.do_not_contact_at) stoppedAt.set(c.id, c.do_not_contact_at)
+    }
+  }
+
   const of = new Map<string, Conversation[]>()
   for (const v of conversations) of.set(v.client_id, [...(of.get(v.client_id) ?? []), v])
   const lastInbound = (c: CaseFacts) =>
@@ -117,7 +126,9 @@ export async function loadEnquiries(admin: Admin, tenantId: string, now: Date, c
     const from = last ? Date.parse(last) : 0
     const ours = [...mine.flatMap(v => [...(wrote.get(v.id) ?? []), ...(v.whatsapp_conversation_id ? wrote.get(v.whatsapp_conversation_id) ?? [] : [])]), ...sentSteps(c)]
       .filter(t => Date.parse(t) > from)
-    const talk: Talk = { lastInbound: last, ours, blocked: mine.some(v => !!findBlocked(blocked, v.contact_phone)) }
+    const talk: Talk = { lastInbound: last, ours, blocked: mine.some(v => !!findBlocked(blocked, v.contact_phone)),
+      // A new request on the website is writing to us too.
+      stopped: Math.max(from, Date.parse(c.enquiry?.at ?? '') || 0) <= Date.parse(stoppedAt.get(c.client_id) ?? '') }
     return { facts: c, talk, conversations: mine, step: enquiryStep(c, talk, clock, !!savedTour), savedTour }
   })
 }

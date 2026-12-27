@@ -189,7 +189,7 @@ describe('the booking', () => {
 // for a family. A new place must use lib/quotes/quote-travellers, then be added.
 describe('no new place splits a price equally', () => {
   it('in customer quotes, bookings, documents and messages', () => {
-    const files = execSync("git ls-files --cached --others --exclude-standard app/quotes/b2c app/quotes/_views/B2CQuotesView.tsx app/q app/share app/portal app/bookings app/documents app/api/quotes app/api/bookings app/api/whatsapp lib/quotes lib/bookings lib/trip-page lib/pdf-generator.ts lib/contract-pdf-generator.ts lib/contract-facts.ts lib/reprice-add-traveller.ts lib/whatsapp-ai-agent.ts components/pdf/B2CQuotePDF.tsx components/emails/B2CQuoteEmail.tsx", { encoding: 'utf8' })
+    const files = execSync("git ls-files --cached --others --exclude-standard app/quotes/b2c app/quotes/_views/B2CQuotesView.tsx app/q app/share app/portal app/bookings app/documents app/api/quotes app/api/bookings app/api/whatsapp lib/quotes lib/bookings lib/trip-page lib/pdf-generator.ts lib/contract-pdf-generator.ts lib/contract-facts.ts lib/reprice-add-traveller.ts components/pdf/B2CQuotePDF.tsx components/emails/B2CQuoteEmail.tsx", { encoding: 'utf8' })
       .split('\n').filter(f => /\.tsx?$/.test(f) && !f.includes('__tests__') && !f.includes('/b2b/'))
     const who = '(?:num_?travell?ers|numTravell?ers|travell?ers|totalPax|oldPax|pax)'
     const splits = new RegExp(`[\\w)] [/*] (?:\\w+\\.)*${who}\\b|(?:per person|/ person) × `, 'i')

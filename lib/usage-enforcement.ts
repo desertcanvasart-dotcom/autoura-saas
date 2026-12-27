@@ -262,3 +262,22 @@ export async function loadUsageAnchor(
     return null
   }
 }
+
+/**
+ * One more WhatsApp message in the company's month (tenant_usage, shown to
+ * super admins). Counted, never limited. Best-effort, like the others: a lost
+ * count must not turn a message that went into a failure.
+ */
+export async function countWhatsAppSent(tenantId: string, client: Client): Promise<void> {
+  try {
+    const resolved = resolveUsageAnchor({ subscriptionPeriodStart: await loadUsageAnchor(client, tenantId) })
+    if (!resolved) return
+    const keys = windowKeys(computeUsageWindow(resolved, 'monthly'))
+    const { error } = await client.rpc('increment_usage', {
+      p_tenant_id: tenantId, p_metric: 'whatsapp_messages', p_amount: 1, p_period_start: keys.period_start, p_period_end: keys.period_end,
+    })
+    if (error) console.error('usage increment failed (whatsapp_messages):', error.message)
+  } catch (err) {
+    console.error('usage increment threw (whatsapp_messages):', err)
+  }
+}

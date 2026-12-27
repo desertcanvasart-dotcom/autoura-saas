@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
       await markTripSent()
       return NextResponse.json({
         ...sent.json,
-        message: `Quote ${quote.quote_number} sent via WhatsApp with its page link, at ${formatMoney(Number(quote.selling_price), quote.currency || 'EUR')}`,
+        message: `Quote ${quote.quote_number} sent via WhatsApp with its page link, at ${formatMoney(Number(quote.selling_price), quote.currency || 'EUR')}${sent.json.warning ? `. ${sent.json.warning}` : ''}`,
       })
     }
 

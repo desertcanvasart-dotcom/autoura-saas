@@ -21,7 +21,7 @@
 //   3. clear `media_url` on those rows — it is now a dead public link.
 //
 // URLs we do NOT own are left completely alone: Twilio serves its own inbound
-// media, and lib/whatsapp-ai-agent stores an outbound quote PDF URL in the
+// media, and the old auto-reply stored an outbound quote PDF URL in the
 // same column. Only URLs pointing into THIS bucket are touched.
 // ============================================================================
 

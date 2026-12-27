@@ -23,6 +23,7 @@ const ALLOWED_CALLERS: Record<string, string[]> = {
   revert_b2c_quote_to_version: ['app/api/quotes/[type]/[id]/versions/revert/route.ts'],
   purge_expired_agent_memories: ['app/api/cron/process-agent-memory/route.ts'],
   seed_tenant_vocabulary: [],
+  note_whatsapp_consent: ['lib/whatsapp-consent.ts'],
   open_sales_case: ['app/api/sales-board/route.ts'],
   merge_clients: ['app/api/clients/duplicates/route.ts'],
   move_conversation_request: ['app/api/conversations/request/route.ts'],

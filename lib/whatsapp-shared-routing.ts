@@ -19,6 +19,7 @@
 // actually spoken on WhatsApp.
 
 import { conversationPhoneKeys } from './whatsapp-phone'
+import { noteConsent } from '@/lib/whatsapp-consent'
 import { inboundIsBlocked } from './whatsapp-blocked'
 import { createWhatsAppClient } from './whatsapp-inbound-client'
 import { findClient } from './clients/find-or-create-lead'
@@ -164,6 +165,9 @@ export async function assignHeldMessage(
     })
     // 23505: this delivery is already in a chat. Nothing more to store.
     if (messageError && messageError.code !== '23505') throw new Error(`storing the message: ${messageError.message}`)
+
+    // A held STOP counts from when it was written. No notice: that was then.
+    await noteConsent(tenantId, held.message_sid, held.message_body)
 
     const { error: linkError } = await db
       .from('whatsapp_held_messages').update({ assigned_conversation_id: conversation.id }).eq('id', heldId)

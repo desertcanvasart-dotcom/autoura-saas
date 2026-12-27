@@ -153,6 +153,8 @@ export async function POST(request: NextRequest) {
       statusCallback: `${process.env.NEXT_PUBLIC_APP_URL || "https://autoura.net"}/api/whatsapp/status-callback`
     })
 
+    // WhatsApp's own rules: 24 hours, or they said stop (lib/whatsapp-rules).
+    if (sendResult.code) return NextResponse.json({ error: sendResult.error, code: sendResult.code }, { status: 409 })
     if (!sendResult.success || !sendResult.messageId) {
       throw new Error(sendResult.error || 'Failed to send WhatsApp message')
     }
@@ -168,8 +170,8 @@ export async function POST(request: NextRequest) {
         message_body: message,
         status: 'sent',
         sent_at: new Date().toISOString(),
-        // Attribution (mig 269): the staff member sending. The webhook
-        // auto-reply and AI agent leave this null on purpose.
+        // Attribution (mig 269): the staff member sending. An answer
+        // Autoura sends by itself leaves this null on purpose.
         sent_by: authResult.user!.id
       })
       .select()

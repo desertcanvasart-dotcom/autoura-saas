@@ -8,11 +8,10 @@ import { requireAuth } from '@/lib/supabase-server'
 import { MAX_TENANT_SYSTEM_PROMPT_CHARS } from '@/lib/copilot-suggest'
 import { groupToursUrl, MAX_GROUP_TOURS_MESSAGE_CHARS } from '@/lib/group-tours/reply'
 
-const COLUMNS = 'copilot_pregenerate_enabled, whatsapp_ai_enabled, copilot_system_prompt, group_tours_reply_enabled, group_tours_url, group_tours_message'
+const COLUMNS = 'copilot_pregenerate_enabled, copilot_system_prompt, group_tours_reply_enabled, group_tours_url, group_tours_message'
 
 interface FeatureRow {
   copilot_pregenerate_enabled: boolean | null
-  whatsapp_ai_enabled: boolean | null
   copilot_system_prompt: string | null
   group_tours_reply_enabled: boolean | null
   group_tours_url: string | null
@@ -23,7 +22,6 @@ interface FeatureRow {
 function shown(row: FeatureRow | null) {
   return {
     copilot_pregenerate_enabled: !!row?.copilot_pregenerate_enabled,
-    whatsapp_ai_enabled: !!row?.whatsapp_ai_enabled,
     copilot_system_prompt: row?.copilot_system_prompt ?? '',
     group_tours_reply_enabled: !!row?.group_tours_reply_enabled,
     group_tours_url: row?.group_tours_url ?? '',
@@ -67,7 +65,6 @@ export async function PATCH(request: NextRequest) {
   const body = await request.json().catch(() => ({}))
   const patch: Record<string, any> = {}
   if (typeof body.copilot_pregenerate_enabled === 'boolean') patch.copilot_pregenerate_enabled = body.copilot_pregenerate_enabled
-  if (typeof body.whatsapp_ai_enabled === 'boolean') patch.whatsapp_ai_enabled = body.whatsapp_ai_enabled
   // The company's own email-copilot prompt (migration 474). Blank = the built-in prompt.
   if (typeof body.copilot_system_prompt === 'string') {
     if (body.copilot_system_prompt.length > MAX_TENANT_SYSTEM_PROMPT_CHARS) {
@@ -96,12 +93,6 @@ export async function PATCH(request: NextRequest) {
   if (Object.keys(patch).length === 0) {
     return NextResponse.json({ success: false, error: 'Nothing to update' }, { status: 400 })
   }
-  // The same platform checks as WhatsApp settings: switched on here without
-  // them, the switch showed On while the webhook ignored it.
-  if (patch.whatsapp_ai_enabled === true && (!process.env.ANTHROPIC_API_KEY || process.env.WHATSAPP_AI_ENABLED !== 'true')) {
-    return NextResponse.json({ success: false, error: 'WhatsApp auto-reply is not available on this platform yet — contact Autoura support' }, { status: 400 })
-  }
-
   if (patch.group_tours_reply_enabled === true || patch.group_tours_url === null) {
     const { data: current } = await supabase
       .from('tenant_features').select('group_tours_reply_enabled, group_tours_url').eq('tenant_id', tenant_id).maybeSingle()

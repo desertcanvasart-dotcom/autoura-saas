@@ -47,7 +47,6 @@ vi.mock('@/lib/twilio-signature', () => ({ isValidTwilioSignature: () => true })
 vi.mock('@/lib/whatsapp-blocked', () => ({ inboundIsBlocked: async () => false }))
 vi.mock('@/lib/notifications', () => ({ notifyTeam: async () => {}, bellSnippet: (s: string) => s }))
 vi.mock('@/lib/copilot-suggest', () => ({ generateDraftReplies: async () => {} }))
-vi.mock('@/lib/whatsapp-ai-agent', () => ({ processIncomingMessage: async () => ({ success: false }) }))
 vi.mock('@/lib/whatsapp-outbound', () => ({ recordOutboundWhatsApp: vi.fn(async () => undefined) }))
 const twilioSend = vi.fn(async () => ({ success: true, messageId: 'SM1' }))
 vi.mock('../twilio-whatsapp', async (orig) => ({

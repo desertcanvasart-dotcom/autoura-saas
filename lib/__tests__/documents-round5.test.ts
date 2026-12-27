@@ -30,15 +30,8 @@ describe('client quote PDF', () => {
   })
 })
 
-describe('WhatsApp AI agent quote tool', () => {
-  const agent = src('lib/whatsapp-ai-agent.ts')
-  it('returns no net costs', () => {
-    expect(agent).not.toContain('cost_breakdown: quote.cost_breakdown')
-  })
-  it('refuses a quote when the sender is no known client', () => {
-    expect(agent).toContain('if (!this.clientId || quote.client_id !== this.clientId)')
-  })
-  it('records a WhatsApp AI send without demoting an accepted quote', () => {
+describe('a quote sent again', () => {
+  it('records the send without demoting an accepted quote', () => {
     expect(quoteSentUpdate('b2c', 'accepted', 'whatsapp_ai', new Date('2026-10-09T00:00:00Z')))
       .toEqual({ sent_at: '2026-10-09T00:00:00.000Z', sent_via: 'whatsapp_ai' })
   })
