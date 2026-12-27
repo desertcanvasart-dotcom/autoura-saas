@@ -34,7 +34,7 @@ export async function GET() {
     }
     // The number a send really goes from: its own, the shared one only for a
     // company still on it (migration 549), or none.
-    const sender = await whatsAppSenderDecision(createAdminClient(), auth.tenant_id)
+    const sender = await whatsAppSenderDecision(createAdminClient() as never, auth.tenant_id)
     if (sender.from === null && sender.reason === 'lookup_failed') throw new Error('sender lookup failed')
     if (sender.from === null && sender.reason === 'no_number') {
       return NextResponse.json({
