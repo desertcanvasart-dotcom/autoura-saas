@@ -114,9 +114,16 @@ export async function readChat(db: SupabaseClient, r: Reading): Promise<Outcome>
     system, messages: [{ role: 'user', content: user }],
   }))
   if (reply.stop_reason !== 'end_turn') throw new Error(`the answer stopped: ${reply.stop_reason}`)
-  const found = readAnswer(replyText(reply), turns)
-  if (!found) throw new Error('the answer could not be read')
-  const { error } = await db.rpc('save_request_reading', { p_tenant_id: r.tenant_id, p_case_id: caseId, p_found: found })
+  const answer = readAnswer(replyText(reply), turns)
+  if (!answer) throw new Error('the answer could not be read')
+  if (!answer.asking) {
+    // A supplier or a seller: nothing to suggest, and what was suggested before goes.
+    const { error } = await db.from('request_cards').upsert(
+      { case_id: caseId, tenant_id: r.tenant_id, suggested: {}, read_at: new Date().toISOString(), read_failed_at: null }, { onConflict: 'case_id' })
+    if (error) throw new Error(`saving: ${error.message}`)
+    return 'read'
+  }
+  const { error } = await db.rpc('save_request_reading', { p_tenant_id: r.tenant_id, p_case_id: caseId, p_found: answer.found })
   if (error) throw new Error(`saving: ${error.message}`)
   return 'read'
 }

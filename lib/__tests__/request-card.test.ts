@@ -45,8 +45,18 @@ describe('the answer', () => {
       { field: 'children', value: '2', quote: 'and two kids' },
       { field: 'status', value: 'x', quote: '4 adults' },
       { field: 'nationality', value: 'Mexican', quote: 'from México' },
-    ), turns)).toEqual({ adults: { value: 4, quote: '4 adults' }, nationality: { value: 'Mexican', quote: 'from México' } })
+    ), turns)).toEqual({ asking: true, found: { adults: { value: 4, quote: '4 adults' }, nationality: { value: 'Mexican', quote: 'from México' } } })
     expect(readAnswer('sorry', turns)).toBeNull()
+  })
+  it('a price of ours they agree to is not their budget; an amount they say is', () => {
+    const chat = [say('The transfer is USD 1,240 in total', 'outbound'), say('Ok good check it. We can pay 900. Three thousand at most')]
+    const budget = (value: string, quote: string) => readAnswer(found({ field: 'budget', value, quote }), chat)!.found.budget?.value
+    expect(budget('1240 USD in total', 'Ok good check it')).toBeUndefined()
+    expect(budget('900 USD', 'We can pay 900')).toBe('900 USD')
+    expect(budget('3000 USD', 'Three thousand at most')).toBe('3000 USD')
+  })
+  it('a supplier\'s message gives nothing', () => {
+    expect(readAnswer(JSON.stringify({ asking: false, found: [{ field: 'adults', value: '4', quote: '4 adults' }] }), turns)).toEqual({ asking: false, found: {} })
   })
   it('the question carries the chat as text to read, oldest first, without what a person decided', () => {
     const chat = chatText([say('second', 'inbound', '2026-12-27T11:00:00Z'), say('first', 'outbound', '2026-12-26T11:00:00Z')])
@@ -58,6 +68,11 @@ describe('the answer', () => {
   it('an email is read without the one it answers', () => {
     expect(ownWords('Two adults.\n\nOn Mon, 5 Jan 2027 at 10:00, Demo <a@example.com> wrote:\n> We offer 7 days')).toBe('Two adults.')
     expect(ownWords('Somos dos.\nEl lun, 5 ene 2027 a las 10:00, Demo Company\n<a@example.com> escribió:\n> hola')).toBe('Somos dos.')
+    expect(ownWords('only me\n\n----- 原始邮件 -----\n发件人：Demo<a@example.com>\n收件人：b')).toBe('only me')
+    expect(ownWords('only me ----- 原始邮件 ----- 发件人：Demo')).toBe('only me')
+    expect(ownWords('只有我\n发件人：Demo<a@example.com>\n收件人：b\nWe offer 7 days')).toBe('只有我')
+    expect(ownWords('2人です。\n2027年1月5日(火) 10:00 Demo <a@example.com>のメール:\n> x')).toBe('2人です。')
+    expect(ownWords('---------- Forwarded message ---------\nTwo adults in May')).toContain('Two adults')
     expect(ownWords('On Monday we land in Cairo:\nthen Luxor')).toContain('Luxor')
     expect(ownWords('> only a quote')).toBe('> only a quote')
   })
@@ -94,6 +109,14 @@ describe('reading a chat', () => {
     await processReading(db, R)
     expect(s.rpc).toEqual([['save_request_reading', { p_tenant_id: 't1', p_case_id: 'case', p_found: { adults: { value: 4, quote: 'we are 4' } } }]])
     expect(s.ops).toEqual([{ table: 'chat_readings', op: 'delete', row: undefined, where: [['eq', 'conversation_id', 'talk'], ['eq', 'due_at', 'due']] }])
+  })
+  it('a supplier: what was suggested before is taken off, nothing confirmed is touched', async () => {
+    s.reply = JSON.stringify({ asking: false, found: [] })
+    await processReading(db, R)
+    expect(s.rpc).toEqual([])
+    expect(s.ops.map(o => [o.table, o.op])).toEqual([['request_cards', 'upsert'], ['chat_readings', 'delete']])
+    expect(s.ops[0].row).toMatchObject({ case_id: 'case', suggested: {} })
+    expect(s.ops[0].row).not.toHaveProperty('details')
   })
   it('reads nothing when it is off, there is no request, or it is closed or booked', async () => {
     for (const [table, row] of [['tenant_features', { reads_requests: false }], ['conversation_requests', []], ['sales_cases', { closed_as: 'lost', booking_id: null }], ['sales_cases', { closed_as: null, booking_id: 'b' }]] as const) {
