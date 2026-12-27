@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import BlockedNumbersCard from '@/components/whatsapp/BlockedNumbersCard'
+import { TECH_PROVIDER, TECH_PROVIDER_MEANS } from '@/lib/meta-tech-provider'
 import ConnectWhatsAppCard from '@/components/whatsapp/ConnectWhatsAppCard'
 import FollowUpTemplatesCard from '@/components/whatsapp/FollowUpTemplatesCard'
 import MetaTemplatesCard from '@/components/whatsapp/MetaTemplatesCard'
@@ -183,6 +184,7 @@ export default function WhatsAppSettingsPage() {
               </>
             )}
           </div>
+          <p className="mt-2 text-xs text-gray-600">Autoura is a {TECH_PROVIDER}. {TECH_PROVIDER_MEANS}</p>
         </div>
 
         <ConnectWhatsAppCard onConnected={loadConfig} />

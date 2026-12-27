@@ -1,5 +1,6 @@
 'use client'
 import CookieSettingsLink from '@/components/CookieSettingsLink'
+import { TECH_PROVIDER, TECH_PROVIDER_MEANS } from '@/lib/meta-tech-provider'
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -82,6 +83,7 @@ const activeIntegrations = [
     bgColor: "bg-green-50",
     borderColor: "border-green-200",
     status: "Live",
+    note: `Autoura is a ${TECH_PROVIDER}. ${TECH_PROVIDER_MEANS} WhatsApp and Meta are trademarks of Meta Platforms, Inc.`,
     features: [
       "Receive messages in unified inbox",
       "Voice notes, photos and files in the chat; voice notes transcribed automatically",
@@ -348,6 +350,13 @@ export default function IntegrationsPage() {
                   <p className="text-stone-600 mb-6 leading-relaxed">
                     {integration.description}
                   </p>
+
+                  {'note' in integration && (
+                    <p className="flex items-start gap-3 mb-6 text-sm text-stone-700 leading-relaxed">
+                      <Shield className="w-5 h-5 text-green-600 flex-shrink-0" aria-hidden />
+                      <span>{integration.note}</span>
+                    </p>
+                  )}
 
                   <div className="space-y-3">
                     <h4 className="text-sm font-semibold text-stone-700 uppercase tracking-wide">Features</h4>
