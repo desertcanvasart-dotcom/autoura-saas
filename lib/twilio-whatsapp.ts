@@ -11,6 +11,7 @@
 // ============================================
 
 import twilio from 'twilio'
+import { isWhatsAppUserId } from './whatsapp-phone'
 import { whatsAppSenderFor, whatsAppSenderDecision, noSenderMessage } from './whatsapp-tenant'
 
 // Types
@@ -99,6 +100,8 @@ export async function listWhatsAppSenders(): Promise<Array<{ senderId: string; s
  * Converts various formats to: whatsapp:+201234567890
  */
 export function formatWhatsAppNumber(phone: string): string {
+  // Its digits would be somebody else's number.
+  if (isWhatsAppUserId(phone)) throw new Error('This person has not shared a phone number, and this WhatsApp number cannot write to them without one.')
   // Remove all non-digit characters
   let cleaned = phone.replace(/\D/g, '')
 

@@ -10,13 +10,31 @@
 // stored the old way.
 
 /**
+ * Somebody with a WhatsApp username can write without their number. Meta then
+ * sends only its ID for them ("EG.1349…"), which stands where the number
+ * would until a message brings it (migration 564).
+ */
+const USER_ID = /^[A-Z]{2}(\.ENT)?\.[A-Za-z0-9]{1,128}$/
+/** Marked, so that "not an ID" still leaves a string. */
+type WhatsAppUserId = string & { readonly __whatsAppUserId: true }
+export const isWhatsAppUserId = (v: unknown): v is WhatsAppUserId => typeof v === 'string' && USER_ID.test(v)
+
+/** The phone number of a chat, or null when WhatsApp gave none. */
+export const chatPhone = (address: string | null | undefined): string | null =>
+  !address || isWhatsAppUserId(address) ? null : address
+
+/** The same, for people to read. */
+export const chatPhoneText = (address: string | null | undefined): string => chatPhone(address) ?? 'No phone number shared'
+
+/**
  * E.164 with a leading "+": punctuation dropped, "00" read as the
  * international prefix. A number that still starts with a trunk "0" has no
  * country to go with it and is returned as digits only — it cannot be made
  * E.164 here (lib/whatsapp.ts internationalNumber() resolves those with the
- * tenant's country first).
+ * tenant's country first). A WhatsApp ID stays as it is.
  */
 export function toConversationPhone(number: string | null | undefined): string {
+  if (isWhatsAppUserId(number)) return number
   const compact = String(number ?? '').trim().replace(/[^\d+]/g, '')
   const digits = compact.replace(/\+/g, '')
   if (!digits) return ''

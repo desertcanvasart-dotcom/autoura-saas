@@ -21,6 +21,7 @@ import { createClient } from '@supabase/supabase-js'
 import { sendGuard } from '@/lib/send-guard'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
+import { toConversationPhone } from '@/lib/whatsapp-phone'
 import { MEDIA_BUCKET, outboundFilePath, uploadWhatsAppMedia } from '@/lib/whatsapp/voice-note-storage'
 import { checkSendable, safeFileName } from '@/lib/whatsapp/attachments'
 
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
       return fail('Could not prepare the file.', 500)
     }
 
-    const to = conv.phone_number.startsWith('+') ? conv.phone_number : `+${conv.phone_number}`
+    const to = toConversationPhone(conv.phone_number)
     const sent = await sendWhatsAppMessage({
       chat: 'caller',
       to,

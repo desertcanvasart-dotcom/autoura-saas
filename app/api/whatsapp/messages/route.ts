@@ -4,7 +4,7 @@ import { createAdminClient, createAuthenticatedClient, requireAuth } from '@/lib
 import { assignOnReply, senderNames, COPILOT_SENDER } from '@/lib/inbox/who-replied'
 import { indexWhatsAppReply } from '@/lib/copilot-indexer'
 import { sendWhatsAppMessage, conversationPhoneNumber } from '@/lib/whatsapp'
-import { conversationPhoneKeys } from '@/lib/whatsapp-phone'
+import { conversationPhoneKeys, isWhatsAppUserId } from '@/lib/whatsapp-phone'
 import { clampedIntParam, MAX_LIST_LIMIT } from '@/lib/http/list-params'
 
 // GET /api/whatsapp/messages - Get messages for a conversation
@@ -141,7 +141,7 @@ export async function POST(request: NextRequest) {
       toPhone = cleanPhone
     }
 
-    const formattedPhone = toPhone.startsWith('+') ? toPhone : `+${toPhone}`
+    const formattedPhone = isWhatsAppUserId(toPhone) || toPhone.startsWith('+') ? toPhone : `+${toPhone}`
 
     // Send via the active provider (Twilio or Meta Cloud API)
     const sendResult = await sendWhatsAppMessage({

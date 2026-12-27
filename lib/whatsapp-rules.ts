@@ -13,7 +13,7 @@
 // be taken back.
 
 import { createAdminClient } from '@/lib/supabase-server'
-import { toConversationPhone } from '@/lib/whatsapp-phone'
+import { isWhatsAppUserId, toConversationPhone } from '@/lib/whatsapp-phone'
 import { windowState } from '@/lib/whatsapp-templates'
 
 export type RefusalCode = 'stopped' | 'window_closed' | 'check_failed' | 'bad_number'
@@ -51,7 +51,7 @@ export const sendingArgs = (from: SendingNumber | 'template') =>
  */
 export async function sendRule(tenantId: string, to: string, from: SendingNumber | 'template', stopNotice = false): Promise<SendRule> {
   const phone = toConversationPhone(to)
-  if (!phone.startsWith('+')) {
+  if (!phone.startsWith('+') && !isWhatsAppUserId(phone)) {
     return refuse('bad_number', 'This phone number has no country code. Save it in full, like +20 100 123 4567.')
   }
   try {

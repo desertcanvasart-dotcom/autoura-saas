@@ -1,6 +1,7 @@
 'use client'
 // Settings → WhatsApp: the numbers this company blocked (migration 465).
 // Everyone sees the list; owners, admins and managers block and unblock.
+import { chatPhoneText } from '@/lib/whatsapp-phone'
 import { useState } from 'react'
 import { Ban, Loader2 } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
@@ -85,7 +86,7 @@ export default function BlockedNumbersCard() {
           {blocked.map(b => (
             <div key={b.id} className="flex items-center justify-between gap-3 py-2.5 border-b border-gray-100 last:border-0">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-gray-900">{b.phone_number}</p>
+                <p className="text-sm font-medium text-gray-900">{chatPhoneText(b.phone_number)}</p>
                 <p className="text-[11px] text-gray-500 truncate">
                   Blocked {when(b.created_at)}
                   {b.reason ? ` · ${b.reason}` : ''}

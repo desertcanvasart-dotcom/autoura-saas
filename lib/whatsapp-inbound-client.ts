@@ -5,6 +5,7 @@
 // company the message was routed to (documents audit, round 12).
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { chatPhone } from '@/lib/whatsapp-phone'
 import { findOrCreateClient } from '@/lib/clients/find-or-create-lead'
 
 /**
@@ -13,7 +14,8 @@ import { findOrCreateClient } from '@/lib/clients/find-or-create-lead'
  * profile, phone as the key. Needs a tenant: the company whose own number
  * was written to (migration 408), or the one an existing conversation
  * names, or the one a super admin assigned a held message to
- * (lib/whatsapp-shared-routing).
+ * (lib/whatsapp-shared-routing). Somebody whose number WhatsApp keeps back is
+ * filed without one: a message that brings it adds it (migration 564).
  */
 export async function createWhatsAppClient(
   supabase: Pick<SupabaseClient, 'rpc'>,
@@ -22,14 +24,15 @@ export async function createWhatsAppClient(
   senderName: string | null
 ): Promise<{ id: string; full_name: string } | null> {
   const name = (senderName || '').trim()
-  const [first, ...rest] = name ? name.split(/\s+/) : [phoneNumber]
-  const firstName = first || phoneNumber
+  const phone = chatPhone(phoneNumber)
+  const known = name || phone || 'WhatsApp contact'
+  const [firstName, ...rest] = name ? name.split(/\s+/) : [known]
   const lastName = rest.join(' ') || firstName
-  const filed = await findOrCreateClient(supabase, tenantId, { phone: phoneNumber }, {
+  const filed = await findOrCreateClient(supabase, tenantId, { phone }, {
     first_name: firstName,
     last_name: lastName,
-    full_name: name || phoneNumber,
-    phone: phoneNumber,
+    full_name: known,
+    phone,
     nationality: 'Unknown',
     status: 'lead',
     client_type: 'individual',
@@ -40,5 +43,5 @@ export async function createWhatsAppClient(
   }, '❌ WhatsApp contact:')
   if (!filed) return null
   if (filed.created) console.log(`👤 New WhatsApp contact filed as client ${filed.id}`)
-  return { id: filed.id, full_name: filed.full_name ?? (name || phoneNumber) }
+  return { id: filed.id, full_name: filed.full_name ?? known }
 }

@@ -29,6 +29,7 @@ import { findBlocked } from '@/lib/whatsapp-blocked'
 import MessageBox from '@/components/whatsapp/MessageBox'
 import PolishBar from '@/components/whatsapp/PolishBar'
 import ChatBookingBar from '@/components/booking/ChatBookingBar'
+import { chatPhone, chatPhoneText } from '@/lib/whatsapp-phone'
 import ChatRequestBar from '@/components/inbox/ChatRequestBar'
 import FollowUpNotice from '@/components/whatsapp/FollowUpNotice'
 import { useStickToBottom } from '@/components/whatsapp/useStickToBottom'
@@ -72,6 +73,8 @@ interface SalesAgent {
 interface Conversation {
   id: string
   phone_number: string
+  /** Shown when WhatsApp gave no number. */
+  wa_username?: string | null
   client_id: string | null
   client_name: string | null
   last_message: string | null
@@ -89,6 +92,10 @@ interface Conversation {
     client_code: string
   } | null
 }
+
+/** Their number, or their WhatsApp username when they did not share it. */
+const addressText = (c: { phone_number: string; wa_username?: string | null }) =>
+  chatPhone(c.phone_number) ?? (c.wa_username ? `@${c.wa_username} · ${chatPhoneText(c.phone_number)}` : chatPhoneText(c.phone_number))
 
 interface Message {
   id: string
@@ -347,7 +354,7 @@ function DeleteConfirmationModal({
   onCancel: () => void
   isDeleting: boolean
 }) {
-  const displayName = conversation.client_name || conversation.clients?.full_name || conversation.phone_number
+  const displayName = conversation.client_name || conversation.clients?.full_name || addressText(conversation)
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -372,7 +379,7 @@ function DeleteConfirmationModal({
               </div>
               <div>
                 <p className="font-medium text-gray-900">{displayName}</p>
-                <p className="text-sm text-gray-500">{conversation.phone_number}</p>
+                <p className="text-sm text-gray-500">{addressText(conversation)}</p>
               </div>
             </div>
           </div>
@@ -824,10 +831,11 @@ export default function WhatsAppInboxPage() {
   const toggleBlock = async () => {
     if (!selectedConversation || blockBusy) return
     const phone = selectedConversation.phone_number
+    const who = chatPhone(phone) ?? (selectedConversation.client_name || 'This person')
     if (!selectedBlock) {
       const ok = await blockDialog.confirm({
-        title: 'Block this number?',
-        message: `New WhatsApp messages from ${phone} will be ignored: not shown in the inbox, no notification, no lead, no AI reply. They can still send to your number — this blocks inside Autoura only. You can unblock it any time.`,
+        title: chatPhone(phone) ? 'Block this number?' : 'Block this person?',
+        message: `New WhatsApp messages from ${who} will be ignored: not shown in the inbox, no notification, no lead, no AI reply. They can still send to your number — this blocks inside Autoura only. You can unblock it any time.`,
         variant: 'danger',
         confirmText: 'Block',
       })
@@ -836,7 +844,7 @@ export default function WhatsAppInboxPage() {
     setBlockBusy(true)
     const r = selectedBlock ? await blockedNumbers.unblock(phone) : await blockedNumbers.block(phone)
     setBlockBusy(false)
-    if (r.ok) showToast('success', selectedBlock ? `${phone} unblocked` : `${phone} blocked`)
+    if (r.ok) showToast('success', selectedBlock ? `${who} unblocked` : `${who} blocked`)
     else showToast('error', r.error)
   }
 
@@ -1039,9 +1047,11 @@ export default function WhatsAppInboxPage() {
     // days, prices them, and saves onto the CRM client. The text goes by
     // sessionStorage, not the URL (lib/grid-handoff.ts).
     const handoff = stashConversation(conversationText)
+    const known = chatPhone(selectedConversation.phone_number)
+    const phone: { phone?: string } = known ? { phone: known } : {}
     const params = new URLSearchParams(handoff
-      ? { handoff, source: 'whatsapp', phone: selectedConversation.phone_number }
-      : { conversation: toUrlBase64(conversationText), encoded: 'base64', source: 'whatsapp', phone: selectedConversation.phone_number })
+      ? { handoff, source: 'whatsapp', ...phone }
+      : { conversation: toUrlBase64(conversationText), encoded: 'base64', source: 'whatsapp', ...phone })
     if (selectedConversation.client_id) params.set('clientId', selectedConversation.client_id)
     const clientName = selectedConversation.clients?.full_name || selectedConversation.client_name
     if (clientName) params.set('clientName', clientName)
@@ -1194,7 +1204,7 @@ export default function WhatsAppInboxPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium text-gray-900 truncate">{conv.client_name || conv.clients?.full_name || conv.phone_number}</p>
+                      <p className="text-sm font-medium text-gray-900 truncate">{conv.client_name || conv.clients?.full_name || addressText(conv)}</p>
                       <div className="flex items-center gap-1">
                         {conv.last_message_at && <span className="text-xs text-gray-500">{formatTime(conv.last_message_at)}</span>}
                         <button onClick={(e) => { e.stopPropagation(); setConversationToDelete(conv) }} className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded opacity-0 group-hover:opacity-100 transition-opacity ml-1" title="Delete">
@@ -1207,7 +1217,7 @@ export default function WhatsAppInboxPage() {
                       {conv.unread_count > 0 && <span className="px-1.5 py-0.5 text-xs font-medium bg-[#25D366] text-white rounded-full">{conv.unread_count}</span>}
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <p className="text-xs text-gray-400">{conv.phone_number}</p>
+                      <p className="text-xs text-gray-400">{addressText(conv)}</p>
                       {!conv.assigned_agent && <span className="text-xs text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">Unassigned</span>}
                     </div>
                   </div>
@@ -1228,9 +1238,9 @@ export default function WhatsAppInboxPage() {
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center"><User className="w-5 h-5 text-gray-500" /></div>
                   <div>
-                    <p className="text-sm font-medium text-gray-900">{selectedConversation.client_name || selectedConversation.clients?.full_name || selectedConversation.phone_number}</p>
+                    <p className="text-sm font-medium text-gray-900">{selectedConversation.client_name || selectedConversation.clients?.full_name || addressText(selectedConversation)}</p>
                     <p className="text-xs text-gray-500">
-                      {selectedConversation.phone_number}
+                      {addressText(selectedConversation)}
                       {selectedBlock && <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-medium"><Ban className="w-3 h-3" />Blocked — new messages are ignored</span>}
                     </p>
                   </div>
@@ -1265,7 +1275,7 @@ export default function WhatsAppInboxPage() {
                   {selectedConversation.client_id ? (
                     <Link href={`/clients/${selectedConversation.client_id}`} className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium border border-gray-200 rounded-lg hover:bg-gray-50"><User className="w-4 h-4" />Client</Link>
                   ) : (
-                    <Link href={`/clients/new?phone=${selectedConversation.phone_number}`} className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium border border-gray-200 rounded-lg hover:bg-gray-50"><Plus className="w-4 h-4" />Create</Link>
+                    <Link href={`/clients/new?phone=${chatPhone(selectedConversation.phone_number) ?? ''}`} className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium border border-gray-200 rounded-lg hover:bg-gray-50"><Plus className="w-4 h-4" />Create</Link>
                   )}
                 </div>
               </div>

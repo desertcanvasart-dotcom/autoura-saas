@@ -22,6 +22,7 @@
 // phone number ID instead of all of these (lib/whatsapp-connection.ts).
 // ============================================
 
+import { isWhatsAppUserId } from './whatsapp-phone'
 import { kindOfLink } from '@/lib/whatsapp/attachments'
 import crypto from 'crypto'
 import type { WhatsAppMessage } from './twilio-whatsapp'
@@ -99,6 +100,9 @@ export function formatMetaNumber(phone: string): string {
   return cleaned
 }
 
+/** Who a message goes to: a number, or the ID of somebody whose number WhatsApp keeps back. */
+const recipient = (to: string) => isWhatsAppUserId(to) ? { recipient: to } : { to: formatMetaNumber(to) }
+
 // Which kind of message a link is sent as, from its extension (our stored
 // paths always end in it): lib/whatsapp/attachments.ts, one rule.
 function mediaPayload(mediaUrl: string, caption: string) {
@@ -148,7 +152,7 @@ export async function sendViaMeta({
     const payload: Record<string, unknown> = {
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
-      to: formatMetaNumber(to),
+      ...recipient(to),
       ...(mediaUrl ? mediaPayload(mediaUrl, body) : { type: 'text', text: { body } })
     }
 
@@ -220,7 +224,7 @@ export async function sendTemplateViaMeta({ to, name, language, variables, tenan
       body: JSON.stringify({
         messaging_product: 'whatsapp',
         recipient_type: 'individual',
-        to: formatMetaNumber(to),
+        ...recipient(to),
         type: 'template',
         template: { name, language: { code: language }, ...(components.length && { components }) },
       }),
@@ -284,6 +288,9 @@ export interface MetaInboundMessage {
   /** A document's own file name, as the customer's WhatsApp sent it. */
   mediaFilename?: string
   profileName?: string
+  /** Meta's ID for the person. `from` is this ID when WhatsApp gave no number. */
+  userId?: string
+  username?: string
   timestamp?: string
 }
 
@@ -348,7 +355,14 @@ export function parseMetaWebhook(payload: any): {
       const profileName = value.contacts?.[0]?.profile?.name
 
       for (const msg of value.messages ?? []) {
-        if (!msg?.id || !msg?.from) continue
+        const contact = value.contacts?.[0]
+        const userId = [msg?.from_user_id, contact?.user_id].find(isWhatsAppUserId)
+        const from = String(msg?.from ?? '').replace(/\D/g, '') || userId
+        if (!msg?.id || !from) {
+          // Never without a trace: somebody wrote, and nobody will see it.
+          console.error('❌ WhatsApp message from Meta not kept: no sender', { id: msg?.id ?? null, type: msg?.type ?? null, fields: Object.keys(msg ?? {}) })
+          continue
+        }
 
         let body = ''
         let mediaId: string | undefined
@@ -376,13 +390,15 @@ export function parseMetaWebhook(payload: any): {
 
         messages.push({
           messageSid: msg.id,
-          from: String(msg.from).replace(/\D/g, ''),
+          from,
           to: businessNumber,
           body,
           mediaId,
           mediaType,
           mediaFilename,
           profileName,
+          userId,
+          username: contact?.profile?.username ? String(contact.profile.username) : undefined,
           timestamp: msg.timestamp
         })
       }
