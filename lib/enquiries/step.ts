@@ -21,6 +21,8 @@ export interface Talk {
   /** When we wrote after that: messages, quotes and plans, in any order. */
   ours: readonly string[]
   blocked: boolean
+  /** They asked us to stop writing, and have not written since. */
+  stopped?: boolean
 }
 
 export type EnquiryStep =
@@ -64,7 +66,7 @@ export function readyToQuote(c: CaseFacts, clock: Pick<Clock, 'now' | 'today'>):
 /** null: nothing for anybody to do now. `savedTour`: the website request names a tour the engine can price. */
 export function enquiryStep(c: CaseFacts, talk: Talk, clock: Clock, savedTour = false): EnquiryStep | null {
   const stage = stageOf(c, clock.today)
-  if (!['new', 'in_conversation', 'plan_sent', 'quoted'].includes(stage) || talk.blocked) return null
+  if (!['new', 'in_conversation', 'plan_sent', 'quoted'].includes(stage) || talk.blocked || talk.stopped) return null
   // They said yes: booking them is a person's next step, not a follow-up.
   if (c.quotes.some(q => q.status === 'accepted') || c.plan?.answer === 'agreed') return null
   // Before the reply: the price is the best answer, and it takes a person's approval.

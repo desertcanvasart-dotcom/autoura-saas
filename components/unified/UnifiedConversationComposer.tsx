@@ -6,6 +6,7 @@ import {
   Sparkles, Loader2, RefreshCw, X, Check, Send, Paperclip, PenLine, MessageSquare, Mail, Reply, ChevronDown, Luggage,
 } from 'lucide-react'
 import MessageBox from '@/components/whatsapp/MessageBox'
+import FollowUpNotice from '@/components/whatsapp/FollowUpNotice'
 import PolishBar from '@/components/whatsapp/PolishBar'
 import dynamic from 'next/dynamic'
 import RichReplyEditor, { plainTextToHtml, htmlToPlainText } from './RichReplyEditor'
@@ -54,13 +55,15 @@ interface Props {
   userId: string
   /** The client wrote on their trip page: reply there (trip chat), not by email. */
   trip?: { itineraryId: string; lastWasTrip: boolean } | null
+  /** Read WhatsApp's rules for the chat again when this changes: they may have written. */
+  messageCount?: number
   onSent?: () => void
 }
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024
 
-export default function UnifiedConversationComposer({ conversation, userId, trip, onSent }: Props) {
+export default function UnifiedConversationComposer({ conversation, userId, trip, messageCount, onSent }: Props) {
   const hasWhatsApp = !!conversation.whatsapp_conversation_id
   const hasEmail = !!conversation.contact_email
   const hasTrip = !!trip?.itineraryId
@@ -132,7 +135,7 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
       {channel === 'trip' && trip ? (
         <TripCompose itineraryId={trip.itineraryId} onSent={onSent} />
       ) : channel === 'whatsapp' && hasWhatsApp ? (
-        <WhatsAppCompose conversation={conversation} onSent={onSent} />
+        <WhatsAppCompose conversation={conversation} messageCount={messageCount} onSent={onSent} />
       ) : (
         <>
           {!emailOpen && (
@@ -174,11 +177,14 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
 // WhatsApp branch (plain text + copilot)
 // ============================================
 function WhatsAppCompose({
-  conversation, onSent,
-}: { conversation: UnifiedConversation; onSent?: () => void }) {
+  conversation, messageCount, onSent,
+}: { conversation: UnifiedConversation; messageCount?: number; onSent?: () => void }) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  // Why WhatsApp would refuse a typed message now (FollowUpNotice).
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const [sent, setSent] = useState(0)
 
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [generating, setGenerating] = useState(false)
@@ -190,7 +196,7 @@ function WhatsAppCompose({
   const [panelError, setPanelError] = useState<string | null>(null)
 
   useEffect(() => {
-    setText(''); setErr(null); setDrafts([]); setPanelError(null)
+    setText(''); setErr(null); setRefusal(null); setDrafts([]); setPanelError(null)
     setAcceptedDraftId(null); setFromPregenerate(false); setRetrievedCount(0); setLastParentId(null)
     const wa = conversation.whatsapp_conversation_id
     if (!wa) return
@@ -276,6 +282,7 @@ function WhatsAppCompose({
   const send = async () => {
     const msg = text.trim()
     if (!conversation.whatsapp_conversation_id || !msg || sending) return
+    if (refusal) { setErr(refusal); return }
     setSending(true); setErr(null)
     try {
       const res = await fetch('/api/whatsapp/messages', {
@@ -356,6 +363,16 @@ function WhatsAppCompose({
             </div>
           ))}
         </div>
+      )}
+
+      {conversation.whatsapp_conversation_id && (
+        <FollowUpNotice
+          key={conversation.whatsapp_conversation_id}
+          conversationId={conversation.whatsapp_conversation_id}
+          refreshKey={(messageCount ?? 0) + sent}
+          onBlocked={setRefusal}
+          onSent={() => { setSent(n => n + 1); onSent?.() }}
+        />
       )}
 
       <div className="p-4">

@@ -181,7 +181,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (!result.success) {
-      return NextResponse.json({ success: false, error: result.error }, { status: 500 })
+      return NextResponse.json({ success: false, error: result.error }, { status: result.code ? 409 : 500 })
     }
 
 

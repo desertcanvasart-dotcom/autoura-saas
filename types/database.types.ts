@@ -16256,6 +16256,60 @@ export interface Database {
           },
         ]
       }
+      whatsapp_consent_events: {
+        Row: {
+          id: string
+          tenant_id: string
+          phone_number: string
+          client_id: string | null
+          kind: string
+          source: string
+          message_sid: string | null
+          words: string | null
+          happened_at: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          phone_number: string
+          client_id?: string | null
+          kind: string
+          source?: string
+          message_sid?: string | null
+          words?: string | null
+          happened_at: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          phone_number?: string
+          client_id?: string | null
+          kind?: string
+          source?: string
+          message_sid?: string | null
+          words?: string | null
+          happened_at?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_consent_events_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_consent_events_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_conversations: {
         Row: {
           id: string
@@ -16433,6 +16487,7 @@ export interface Database {
           sent_by: string | null
           media_storage_path: string | null
           media_filename: string | null
+          business_number: string | null
         }
         Insert: {
           id?: string
@@ -16453,6 +16508,7 @@ export interface Database {
           sent_by?: string | null
           media_storage_path?: string | null
           media_filename?: string | null
+          business_number?: string | null
         }
         Update: {
           id?: string
@@ -16473,6 +16529,7 @@ export interface Database {
           sent_by?: string | null
           media_storage_path?: string | null
           media_filename?: string | null
+          business_number?: string | null
         }
         Relationships: [
           {
@@ -16504,6 +16561,10 @@ export interface Database {
           error_message: string | null
           created_at: string
           updated_at: string
+          kind: string | null
+          category: string | null
+          billable: boolean | null
+          template_name: string | null
         }
         Insert: {
           id?: string
@@ -16517,6 +16578,10 @@ export interface Database {
           error_message?: string | null
           created_at?: string
           updated_at?: string
+          kind?: string | null
+          category?: string | null
+          billable?: boolean | null
+          template_name?: string | null
         }
         Update: {
           id?: string
@@ -16530,10 +16595,76 @@ export interface Database {
           error_message?: string | null
           created_at?: string
           updated_at?: string
+          kind?: string | null
+          category?: string | null
+          billable?: boolean | null
+          template_name?: string | null
         }
         Relationships: [
           {
             foreignKeyName: "whatsapp_outbound_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_templates: {
+        Row: {
+          id: string
+          tenant_id: string
+          purpose: string
+          language: string
+          body: string
+          fields: string[]
+          content_sid: string | null
+          meta_name: string | null
+          meta_language: string | null
+          status: string
+          category: string | null
+          rejection_reason: string | null
+          status_at: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          purpose: string
+          language: string
+          body: string
+          fields?: string[]
+          content_sid?: string | null
+          meta_name?: string | null
+          meta_language?: string | null
+          status?: string
+          category?: string | null
+          rejection_reason?: string | null
+          status_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          purpose?: string
+          language?: string
+          body?: string
+          fields?: string[]
+          content_sid?: string | null
+          meta_name?: string | null
+          meta_language?: string | null
+          status?: string
+          category?: string | null
+          rejection_reason?: string | null
+          status_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_templates_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -16913,6 +17044,18 @@ export interface Database {
       move_conversation_request: {
         Args: { p_tenant_id: string; p_conversation_id: string; p_case_id: string; p_by: string }
         Returns: undefined
+      }
+      note_whatsapp_consent: {
+        Args: { p_tenant_id: string; p_message_sid: string; p_stop: boolean; p_words?: string }
+        Returns: string
+      }
+      whatsapp_send_state: {
+        Args: { p_tenant_id: string; p_phone: string; p_number?: string; p_meta?: boolean }
+        Returns: { last_inbound_at: string | null; elsewhere_at: string | null; stopped_at: string | null }[]
+      }
+      whatsapp_usage_by_month: {
+        Args: { p_tenant_id: string; p_from: string }
+        Returns: { month: string; kind: string | null; category: string | null; sent: number; charged: number; failed: number }[]
       }
       request_of_message: {
         Args: { p_conversation_id: string; p_at: string }

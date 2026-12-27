@@ -76,7 +76,6 @@ const inserts: Array<{ table: string; row: Row }> = []
 const updates: Array<{ table: string; row: Row }> = []
 let blocked = false
 const notifyTeam = vi.fn(async () => {})
-const aiReply = vi.fn(async () => ({ success: false }))
 
 vi.mock('@/lib/supabase-server', () => ({
   createAdminClient: () => ({
@@ -112,7 +111,6 @@ vi.mock('twilio', () => ({ default: { validateRequest: () => true } }))
 vi.mock('@/lib/twilio-signature', () => ({ isValidTwilioSignature: () => true }))
 vi.mock('@/lib/notifications', () => ({ notifyTeam, bellSnippet: (s: string) => s }))
 vi.mock('@/lib/copilot-suggest', () => ({ generateDraftReplies: async () => {} }))
-vi.mock('@/lib/whatsapp-ai-agent', () => ({ processIncomingMessage: aiReply }))
 vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: async () => ({ success: true }) }))
 
 const inbound = () => new NextRequest('http://x/api/whatsapp/webhook', {
@@ -124,22 +122,19 @@ const inbound = () => new NextRequest('http://x/api/whatsapp/webhook', {
 describe('a message from a blocked number', () => {
   beforeEach(() => {
     process.env.TWILIO_AUTH_TOKEN = 'token'
-    process.env.WHATSAPP_AI_ENABLED = 'true'
     inserts.length = 0
     updates.length = 0
     notifyTeam.mockClear()
-    aiReply.mockClear()
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
-  it('is not filed: no lead, conversation, message, bell or AI reply — only the count', async () => {
+  it('is not filed: no lead, conversation, message or bell — only the count', async () => {
     blocked = true
     const { POST } = await import('@/app/api/whatsapp/webhook/route')
     expect((await POST(inbound())).status).toBe(200)
     expect(inserts).toEqual([])
     expect(notifyTeam).not.toHaveBeenCalled()
-    expect(aiReply).not.toHaveBeenCalled()
     expect(updates.map(u => u.table)).toEqual(['whatsapp_blocked_numbers'])
     expect(updates[0].row.blocked_message_count).toBe(3)
   })

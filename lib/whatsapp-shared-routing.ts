@@ -19,6 +19,8 @@
 // actually spoken on WhatsApp.
 
 import { conversationPhoneKeys } from './whatsapp-phone'
+import { toWhatsAppE164 } from './whatsapp-tenant'
+import { noteConsent } from '@/lib/whatsapp-consent'
 import { inboundIsBlocked } from './whatsapp-blocked'
 import { createWhatsAppClient } from './whatsapp-inbound-client'
 import { findClient } from './clients/find-or-create-lead'
@@ -96,7 +98,7 @@ export async function holdInboundMessage(
   throw new Error(`holding the message: ${error.message}`)
 }
 
-const HELD_COLUMNS = 'id, message_sid, from_number, sender_name, message_body, media_url, media_storage_path, media_type, media_filename, received_at, assigned_at'
+const HELD_COLUMNS = 'id, message_sid, from_number, to_number, sender_name, message_body, media_url, media_storage_path, media_type, media_filename, received_at, assigned_at'
 
 export type AssignResult =
   | { ok: true; conversationId: string; tenantId: string }
@@ -160,10 +162,14 @@ export async function assignHeldMessage(
       media_filename: held.media_filename,
       status: 'delivered',
       sent_at: held.received_at,
+      business_number: toWhatsAppE164(held.to_number),
       metadata: { held_message_id: held.id, assigned_at: assignedAt },
     })
     // 23505: this delivery is already in a chat. Nothing more to store.
     if (messageError && messageError.code !== '23505') throw new Error(`storing the message: ${messageError.message}`)
+
+    // A held STOP counts from when it was written. No notice: that was then.
+    await noteConsent(tenantId, held.message_sid, held.message_body)
 
     const { error: linkError } = await db
       .from('whatsapp_held_messages').update({ assigned_conversation_id: conversation.id }).eq('id', heldId)

@@ -6,6 +6,7 @@ import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendSystemEmail } from '@/lib/email'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
+import { firstNameOf, tripDates } from '@/lib/whatsapp-templates'
 import {
   confirmationRecipient, confirmationText, confirmationEmail, fromWithCompany,
   type ConfirmationBooking,
@@ -93,11 +94,16 @@ async function handle(
     if (!to.whatsapp) {
       return NextResponse.json({ success: false, error: 'No WhatsApp or phone number for this client' }, { status: 400 })
     }
-    const result = await sendWhatsAppMessage({ chat: 'save', to: to.whatsapp, body: confirmationText(b, company), tenantId: tenant_id })
+    const result = await sendWhatsAppMessage({
+      chat: 'save', to: to.whatsapp, body: confirmationText(b, company), tenantId: tenant_id,
+      orTemplate: { purpose: 'booking_confirmed', values: {
+        first_name: firstNameOf(to.name), company, trip_name: b.trip_name, dates: tripDates(b.start_date, b.end_date), booking_number: b.booking_number,
+      } },
+    })
     if (!result.success) {
-      return NextResponse.json({ success: false, error: result.error || 'WhatsApp send failed' }, { status: 502 })
+      return NextResponse.json({ success: false, error: result.error || 'WhatsApp send failed' }, { status: result.code ? 409 : 502 })
     }
-    return NextResponse.json({ success: true, message: `Confirmation sent by WhatsApp to ${to.whatsapp}` })
+    return NextResponse.json({ success: true, message: `Confirmation sent by WhatsApp to ${to.whatsapp}${result.sentTemplate ? `. ${result.warning}` : ''}` })
   } catch (error) {
     console.error('Error sending confirmation:', error)
     return NextResponse.json(

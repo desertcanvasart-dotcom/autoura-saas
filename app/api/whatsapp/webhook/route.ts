@@ -23,8 +23,7 @@ import { isValidTwilioSignature } from '@/lib/twilio-signature'
 import { after } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-server'
 import { createClient as createServiceClient } from '@supabase/supabase-js'
-import { processIncomingMessage } from '@/lib/whatsapp-ai-agent'
-import { sendWhatsAppMessage } from '@/lib/whatsapp'
+import { confirmStop, noteConsent, type Consent } from '@/lib/whatsapp-consent'
 import {
   verifyMetaSignature,
   parseMetaWebhook,
@@ -36,13 +35,12 @@ import { answerGroupToursOnWhatsApp } from '@/lib/group-tours/auto-reply'
 import { noticeExtrasOnWhatsApp } from '@/lib/extras-chat/notice'
 import { transcribeMessage, transcriptionEnabled, VOICE_ROW_COLS, type VoiceRow } from '@/lib/whatsapp/transcribe'
 import { readCashReceiptPhoto } from '@/lib/trip-cash-receipt-server'
-import { whatsappModel } from '@/lib/ai/models'
 import { notifyTeam, bellSnippet } from '@/lib/notifications'
 import { createWhatsAppClient } from '@/lib/whatsapp-inbound-client'
 import { findClient, type FoundClient } from '@/lib/clients/find-or-create-lead'
 import { routeOnSharedNumber, conversationTenantsFor, holdInboundMessage } from '@/lib/whatsapp-shared-routing'
 import { toConversationPhone, conversationPhoneKeys } from '@/lib/whatsapp-phone'
-import { providerForNumber, tenantForWhatsAppNumber } from '@/lib/whatsapp-tenant'
+import { providerForNumber, tenantForWhatsAppNumber, toWhatsAppE164 } from '@/lib/whatsapp-tenant'
 import { connectionForNumber, numberIsConnecting, type WhatsAppConnection } from '@/lib/whatsapp-connection'
 import { inboundIsBlocked } from '@/lib/whatsapp-blocked'
 import { matchWaRef } from '@/lib/publish/enquiries'
@@ -230,12 +228,23 @@ async function handleMetaWebhook(request: NextRequest, rawBody: string) {
       return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
     }
 
-    const { messages, statuses } = parseMetaWebhook(payload)
+    const { messages, statuses, templates } = parseMetaWebhook(payload)
 
     // Delivery receipts arrive on this same URL (no separate status-callback
     // route like Twilio) — apply them to whatsapp_messages by wamid.
     if (statuses.length > 0) {
       await applyMetaStatuses(statuses)
+    }
+
+    // WhatsApp approved, refused or paused a company's template. Lost, it is
+    // read again when Settings › WhatsApp is opened.
+    for (const t of templates) {
+      try {
+        const { applyTemplateUpdate } = await import('@/lib/whatsapp-template-store')
+        await applyTemplateUpdate(t)
+      } catch (e) {
+        console.error('WhatsApp template status not saved:', (e as Error).message)
+      }
     }
 
     for (const msg of messages) {
@@ -322,7 +331,7 @@ async function applyMetaStatuses(statuses: MetaStatusUpdate[]) {
     }
     // Sends with no conversation row live in the outbound record (430).
     const { applyOutboundStatus } = await import('@/lib/whatsapp-outbound')
-    await applyOutboundStatus({ messageSid: s.messageSid, status: s.status, errorCode: s.errorCode, errorMessage: s.errorMessage })
+    await applyOutboundStatus({ messageSid: s.messageSid, status: s.status, errorCode: s.errorCode, errorMessage: s.errorMessage, category: s.category, billable: s.billable })
     if (s.status === 'failed') {
       console.error('❌ Message delivery failed:', {
         messageSid: s.messageSid,
@@ -650,16 +659,16 @@ async function processInboundWhatsAppMessage({
         media_type: mediaType,
         media_filename: mediaFilename,
         status: 'delivered',
-        sent_at: new Date().toISOString()
+        sent_at: new Date().toISOString(),
+        // The 24 hours to answer run from this number only (lib/whatsapp-rules).
+        business_number: toWhatsAppE164(toNumber),
       })
     msgError = insertResult.error
   }
 
   // 23505 = unique violation on message_sid, i.e. the provider re-delivered a
   // webhook it already sent (timeout, 5xx, or its normal retry policy).
-  // This is THE duplicate signal, and it must gate the auto-reply below:
-  // previously the violation was logged and execution continued, so a retry
-  // generated and SENT a second WhatsApp message to the customer.
+  // This is THE duplicate signal: nothing below answers a message twice.
   const isDuplicateDelivery = msgError?.code === '23505'
 
   if (msgError && !isDuplicateDelivery) {
@@ -694,6 +703,42 @@ async function processInboundWhatsAppMessage({
       await matchWaRef(supabase as never, { tenantId, body, conversationId, clientId })
     } catch (e) {
       console.error('Publish WhatsApp reference match failed:', (e as Error).message)
+    }
+  }
+
+  // ============================================
+  // STEP 3a: STOP, or writing to us again (migration 557)
+  // ============================================
+  // Writing to a company is agreeing to hear from it; STOP ends that. Not
+  // recorded → 500, and the provider brings the message again: it is then a
+  // duplicate here, and still read. A STOP is told once, and nothing else
+  // answers it: no group-tours text, no AI, no drafts.
+  if (conversationId && tenantId) {
+    let consent: Consent
+    try {
+      consent = await noteConsent(tenantId, messageSid, body)
+    } catch (error) {
+      storeFailed('recording consent', error as Error)
+    }
+    const { stop, change } = consent
+    if (stop) {
+      if (change === 'stopped') {
+        const company = tenantId
+        after(() => confirmStop(company, phoneNumber, stop))
+        try {
+          await notifyTeam({
+            tenant_id: tenantId,
+            dedupe_key: `wa:${conversationId}`,
+            type: 'whatsapp_new_message',
+            title: `${clientName || senderName || phoneNumber} asked to stop WhatsApp messages`,
+            message: `They wrote “${stop.words}”. You can write to them on WhatsApp again once they write to you.`,
+            link: '/inbox?channel=whatsapp',
+          })
+        } catch (e) {
+          console.error('WhatsApp bell notification failed:', (e as Error).message)
+        }
+      }
+      return
     }
   }
 
@@ -782,9 +827,8 @@ async function processInboundWhatsAppMessage({
   // STEP 3c: "Can I join a group day tour?" (migration 532)
   // ============================================
   // Answered at once, with the company's group departures website, when the
-  // company switched it on (lib/group-tours). Asked once per message: the AI
-  // reply and the drafts below wait for it, and neither follows an answer that
-  // has gone.
+  // company switched it on (lib/group-tours). Asked once per message: the
+  // drafts below wait for it, and none follows an answer that has gone.
   let groupToursAnswer: Promise<boolean> | null = null
   const groupToursAnswered = (text: string): Promise<boolean> => {
     if (!tenantId || !conversationId || msgError || !text.trim()) return Promise.resolve(false)
@@ -805,80 +849,6 @@ async function processInboundWhatsAppMessage({
     await noticeExtrasOnWhatsApp(supabase as never, { tenantId, conversationId, messageSid, text })
   }
   if (body) after(() => noticeExtras(body))
-
-  // ============================================
-  // STEP 4: AI-Powered Auto-Response
-  // ============================================
-  // Only process if AI is globally enabled and we have a message body
-  // After the response: an AI reply can take tens of seconds, and Twilio
-  // (15s) and Meta (~20s) treat a slow webhook as failed and retry or disable
-  // it. Within the company's AI ceiling and a per-conversation cap, so an
-  // outside sender cannot run up the bill (lib/ai-guard inboundAiAllowed).
-  if (process.env.WHATSAPP_AI_ENABLED === 'true' && body && conversationId && tenantId && !isDuplicateDelivery) {
-    after(async () => {
-      try {
-        // Check tenant-specific AI setting
-        let tenantAiEnabled = false
-        if (tenantId) {
-          const { data: tenantFeatures } = await supabase
-            .from('tenant_features')
-            .select('whatsapp_ai_enabled')
-            .eq('tenant_id', tenantId)
-            .single()
-
-          tenantAiEnabled = tenantFeatures?.whatsapp_ai_enabled || false
-        }
-
-        if (tenantAiEnabled) {
-          if (await groupToursAnswered(body)) return
-          if (!(await inboundAiAllowed(tenantId, `wa:${conversationId}`))) return
-          const aiResponse = await processIncomingMessage(
-            supabase,
-            conversationId,
-            clientId,
-            phoneNumber,
-            body,
-            tenantId
-          )
-
-          if (aiResponse.success && aiResponse.shouldRespond && aiResponse.reply) {
-            // Send the AI-generated response (via the active provider)
-            const sendResult = await sendWhatsAppMessage({
-              chat: 'caller',
-              to: phoneNumber,
-              body: aiResponse.reply,
-              tenantId
-            })
-
-            if (sendResult.success) {
-              // Store the outbound message
-              await supabase.from('whatsapp_messages').insert({
-                tenant_id: tenantId,
-                conversation_id: conversationId,
-                message_sid: sendResult.messageId,
-                direction: 'outbound',
-                message_body: aiResponse.reply,
-                status: 'sent',
-                sent_at: new Date().toISOString(),
-                metadata: {
-                  ai_generated: true,
-                  ai_confidence: aiResponse.confidence,
-                  ai_model: whatsappModel(),
-                  tools_used: aiResponse.toolsUsed || [],
-                  actions_performed: aiResponse.actionsPerformed || []
-                }
-              })
-            } else {
-              console.error('❌ Failed to send AI response:', sendResult.error)
-            }
-          }
-        }
-      } catch (aiError) {
-        console.error('❌ AI processing error:', aiError)
-        // Don't fail the webhook - just log the error
-      }
-    })
-  }
 
   // ============================================
   // STEP 5: Draft-only pre-generation (opt-in per tenant)
@@ -992,9 +962,6 @@ export async function GET(request: NextRequest) {
     return new NextResponse('Forbidden', { status: 403 })
   }
 
-  const aiEnabled = process.env.WHATSAPP_AI_ENABLED === 'true'
-  const aiToolsEnabled = process.env.WHATSAPP_AI_TOOLS_ENABLED === 'true'
-  const aiModel = whatsappModel()
   // 'per_number': some numbers moved to Meta (META_WHATSAPP_NUMBERS), the rest on Twilio.
   // This endpoint answers both providers either way.
   const provider = process.env.WHATSAPP_PROVIDER === 'meta' ? 'meta'
@@ -1009,27 +976,7 @@ export async function GET(request: NextRequest) {
       'Conversation-based message storage',
       'Auto client matching',
       'Media support',
-      aiEnabled ? `AI auto-reply enabled (${aiModel})` : 'AI auto-reply disabled',
-      aiToolsEnabled ? 'AI tools enabled (can take actions)' : 'AI tools disabled'
     ],
-    ai: {
-      enabled: aiEnabled,
-      toolsEnabled: aiToolsEnabled,
-      model: aiModel,
-      envVars: {
-        aiEnabled: 'WHATSAPP_AI_ENABLED=true to enable AI responses',
-        toolsEnabled: 'WHATSAPP_AI_TOOLS_ENABLED=true to enable AI actions'
-      },
-      availableTools: aiToolsEnabled ? [
-        'search_customer_trips',
-        'get_quote_details',
-        'create_trip_inquiry',
-        'request_quote_for_trip',
-        'send_quote_to_customer',
-        'check_availability',
-        'escalate_to_human'
-      ] : []
-    }
   })
 }
 
@@ -1056,9 +1003,7 @@ export async function GET(request: NextRequest) {
 //   META_WHATSAPP_WEBHOOK_VERIFY_TOKEN - GET verification handshake
 //   META_WHATSAPP_BUSINESS_ACCOUNT_ID  - WABA ID (templates; optional)
 //
-// Required for AI (Optional):
-//   WHATSAPP_AI_ENABLED      - Set to 'true' to enable AI auto-responses
-//   WHATSAPP_AI_TOOLS_ENABLED - Set to 'true' to enable AI tool calling (Phase 2)
+// Required for AI drafts (Optional):
 //   ANTHROPIC_API_KEY        - Anthropic API key for Claude
 //   WHATSAPP_AI_MODEL        - Claude model ID (default: CLAUDE_MODEL in lib/ai/models.ts)
 //

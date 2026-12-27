@@ -3,6 +3,7 @@ import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
+import { tripDates } from '@/lib/whatsapp-templates'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { findRecipient } from '@/lib/notify/find-recipient'
 
@@ -158,14 +159,18 @@ export async function POST(request: NextRequest) {
       // A local number takes this tenant's country code (lib/whatsapp).
       tenantId: authResult.tenant_id,
       to: resourcePhone,
-      body: message
+      body: message,
+      orTemplate: { purpose: 'supplier_request', values: {
+        first_name: resource.name || resourceName, company: businessName, trip_name: itinerary.trip_name, dates: tripDates(startDate, endDate),
+        guests: String((itinerary.num_adults || 1) + (itinerary.num_children || 0)),
+      } },
     })
 
     if (!result.success) {
       console.error('❌ WhatsApp error:', result.error)
       return NextResponse.json(
         { success: false, error: result.error },
-        { status: 500 }
+        { status: result.code ? 409 : 500 }
       )
     }
 
@@ -174,6 +179,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       messageId: result.messageId,
+      warning: result.warning,
       message: `${resource.name || resourceName} notified successfully`
     })
 

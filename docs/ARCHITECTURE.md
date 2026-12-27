@@ -22,9 +22,12 @@ customer prices.
 - **Identity:** PDFs and emails render tenant identity from the DB; a missing
   field omits the line — there is deliberately no default brand
   (`lib/company-identity.ts`). Signer identity is passed in, never hardcoded.
-- **The WhatsApp AI agent's prompt forbids it from stating or inventing any
-  price** (`lib/whatsapp-ai-agent.ts`). The invariant extends to the
-  conversational surface.
+- **AI drafts on WhatsApp wait for a person.** The unreviewed auto-reply was
+  removed in December 2026. The one automatic answer left is the company's own
+  text for group day tours (`lib/group-tours`).
+- **WhatsApp's rules are asked in one place** (`lib/whatsapp.ts` →
+  `lib/whatsapp-rules.ts`): nobody who wrote STOP, nothing typed after 24
+  hours. Never call a provider file directly; a test refuses it.
 
 The correct response to missing data is always: record a hole, mark incomplete,
 tell the operator what to add and where. Never invent, never silently zero.

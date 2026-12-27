@@ -575,8 +575,8 @@ export default function WhatsAppInboxPage() {
   // Where the reader was before older messages went in above, to keep them there.
   const keepPlaceRef = useRef<{ height: number; top: number } | null>(null)
   const [sending, setSending] = useState(false)
-  // WhatsApp's 24-hour window (components/whatsapp/FollowUpNotice): closed = a typed message would be refused.
-  const [windowOpen, setWindowOpen] = useState(true)
+  // Why a typed message would be refused (components/whatsapp/FollowUpNotice): 24 hours over, or they said stop.
+  const [refusal, setRefusal] = useState<string | null>(null)
   // A voice note being recorded or reviewed takes the send box's place.
   const [voiceActive, setVoiceActive] = useState(false)
   // A file chosen with the attach button; the typed text goes with it as the caption.
@@ -1050,7 +1050,7 @@ export default function WhatsAppInboxPage() {
   // Select conversation
   const selectConversation = (conv: Conversation) => {
     setSelectedConversation(conv)
-    setWindowOpen(true) // until FollowUpNotice has read this conversation's window
+    setRefusal(null) // until FollowUpNotice has read this conversation's rules
     fetchMessages(conv.id, true)
     fetchActivity(conv.id)
     if (conv.unread_count > 0) markAsRead(conv.id)
@@ -1443,7 +1443,7 @@ export default function WhatsAppInboxPage() {
               key={selectedConversation.id}
               conversationId={selectedConversation.id}
               refreshKey={messages.length}
-              onWindowChange={setWindowOpen}
+              onBlocked={setRefusal}
               onSent={saved => {
                 chatScroll.followNext()
                 setMessages(prev => [...prev, saved as Message])
@@ -1456,11 +1456,10 @@ export default function WhatsAppInboxPage() {
             <form
               ref={composerFormRef}
               onSubmit={e => {
-                // Outside the 24-hour window Twilio refuses a typed message (63016):
-                // say so now instead of after a failed send.
-                if (!windowOpen) {
+                // Said now, instead of after a refused send.
+                if (refusal) {
                   e.preventDefault()
-                  showToast('error', 'WhatsApp will not deliver a typed message: the client has not written in 24 hours. Send the follow-up above first.')
+                  showToast('error', refusal)
                   return
                 }
                 sendMessage(e)

@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
     })
     if (!sent.success || !sent.messageId) {
       await removeFile()
-      return fail(sent.error || 'WhatsApp did not accept the voice note.', 502)
+      return fail(sent.error || 'WhatsApp did not accept the voice note.', sent.code ? 409 : 502)
     }
 
     const sentAt = new Date().toISOString()

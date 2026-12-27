@@ -66,8 +66,8 @@ describe('round 3 — security', () => {
     ['copilot/drafts/[id]/send', 'messaging'], ['quotes/[type]/[id]/send-whatsapp', 'messaging'], ['whatsapp/messages', 'messaging'],
     ['whatsapp/notify-guide', 'messaging'], ['whatsapp/notify-resource', 'messaging'], ['whatsapp/send-contract', 'messaging'],
     ['whatsapp/send-invoice', 'messaging'], ['whatsapp/send-pickup', 'messaging'], ['whatsapp/send-quote', 'messaging'],
-    ['whatsapp/send-receipt', 'messaging'], ['whatsapp/send-reminder', 'messaging'], ['whatsapp/send-status', 'messaging'],
-    ['whatsapp/send-supplier-document', 'messaging'], ['bookings/[id]/review-request', 'email'],
+    ['whatsapp/send-receipt', 'messaging'], ['whatsapp/send-status', 'messaging'],
+    ['bookings/[id]/review-request', 'email'],
   ]
   it.each(SEND_ROUTES)('%s is staff-only and rate-limited', (route, channel) => {
     expect(read(`app/api/${route}/route.ts`)).toContain(`sendGuard('${channel}')`)
@@ -194,8 +194,8 @@ describe('round 3 — reliability', () => {
 
   it('AI work started by inbound messages is capped and runs after the response', () => {
     const wa = read('app/api/whatsapp/webhook/route.ts')
-    expect(wa.match(/inboundAiAllowed\(tenantId, `wa:\$\{conversationId\}`\)/g)?.length).toBe(2)
-    expect(wa).toMatch(/!isDuplicateDelivery\) \{\s*after\(async \(\) => \{/)
+    expect(wa.match(/inboundAiAllowed\(tenantId, `wa:\$\{conversationId\}`\)/g)?.length).toBe(1)
+    expect(wa).toContain('else after(run)')
     expect(read('app/api/email/sync/route.ts')).toContain('inboundAiAllowed(tenant_id, `mail:${cid}`)')
   })
 

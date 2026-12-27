@@ -511,3 +511,9 @@ Plan: `docs/plans/CONNECT-WHATSAPP.md`. Settings needed on the web service, or t
 Switch it on for one company in Super Admin → the company → Connect WhatsApp button. Its admins then see the card in Settings → WhatsApp. Switching it off hides the button; a connected company stays connected.
 
 When a sign-up stops, the log has `WhatsApp connection not finished` with the step and Meta's code, and `WhatsApp sign-up window` when the window was closed or failed (with Meta's session ID, which their support asks for). Neither holds a number or a token.
+
+## WhatsApp's rules (migration 557)
+
+- **Template news.** In the Meta app's dashboard, WhatsApp → Configuration → Webhook fields, subscribe to `message_template_status_update` as well as `messages`. Without it a template's verdict is read only when somebody opens Settings → WhatsApp.
+- **Who said STOP.** `whatsapp_consent_events` holds every opt-in and opt-out with its date and message; the latest one for a phone counts. Rows are only added. It is lifted by the customer writing again, never by hand.
+- **"Autoura could not check WhatsApp's rules".** A send stops when `whatsapp_send_state` cannot be read. The log has `WhatsApp rules not read`. Nothing was sent; it can be tried again.

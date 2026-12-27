@@ -1,3 +1,4 @@
+import { clientRpc } from './_client-rpc'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -13,6 +14,7 @@ let uploads: string[] = []
 
 function db() {
   return {
+    rpc: clientRpc({ clients: () => [] }),
     from(table: string) {
       const tests: Array<(r: Row) => boolean> = []
       let patch: Row | null = null
@@ -156,7 +158,7 @@ describe('every sender', () => {
   it('that is not for a customer is one of these', () => {
     expect(files.filter(x => /chat: 'none',/.test(x.src)).map(x => x.f).sort()).toEqual([
       'app/api/whatsapp/notify-guide/route.ts', 'app/api/whatsapp/notify-resource/route.ts',
-      'app/api/whatsapp/send-supplier-document/route.ts', 'app/api/whatsapp/test/route.ts',
+      'app/api/whatsapp/test/route.ts',
     ])
   })
 })

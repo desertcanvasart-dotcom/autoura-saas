@@ -1,13 +1,12 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Loader2, AlertTriangle, Users, Zap } from 'lucide-react'
+import { Loader2, Users, Zap } from 'lucide-react'
 import { DEFAULT_GROUP_TOURS_MESSAGE, MAX_GROUP_TOURS_MESSAGE_CHARS } from '@/lib/group-tours/reply'
 import { SaveBar, useUnsavedGuard } from '@/components/settings/SettingsUI'
 
 interface Features {
   copilot_pregenerate_enabled: boolean
-  whatsapp_ai_enabled: boolean
   copilot_system_prompt: string
   group_tours_reply_enabled: boolean
   group_tours_url: string
@@ -15,7 +14,7 @@ interface Features {
 }
 
 const KEYS: (keyof Features)[] = [
-  'copilot_pregenerate_enabled', 'whatsapp_ai_enabled', 'copilot_system_prompt',
+  'copilot_pregenerate_enabled', 'copilot_system_prompt',
   'group_tours_reply_enabled', 'group_tours_url', 'group_tours_message',
 ]
 
@@ -108,16 +107,6 @@ export default function CopilotSettingsPage() {
           />
 
           <SettingRow
-            icon={<AlertTriangle className="w-5 h-5 text-red-600" />}
-            title="WhatsApp AI auto-reply"
-            description="DANGEROUS. When on, the bot will automatically respond to customer WhatsApp messages without human review. Keep OFF unless you have explicitly decided to let the AI reply on its own."
-            value={draft.whatsapp_ai_enabled}
-            disabled={!isAdmin || saving}
-            onChange={(v) => setDraft(d => (d ? { ...d, whatsapp_ai_enabled: v } : d))}
-            danger
-          />
-
-          <SettingRow
             icon={<Users className="w-5 h-5 text-primary-600" />}
             title="Answer group day tour requests automatically"
             description="When a customer asks on WhatsApp or by email to join a group day tour, the Copilot replies at once, in their language, and sends them to the website below. Nobody reviews it first. It answers once per conversation, stays quiet if your team wrote in the last two hours, and tells your team each time."
@@ -179,7 +168,7 @@ export default function CopilotSettingsPage() {
 }
 
 function SettingRow({
-  icon, title, description, value, onChange, disabled, danger, children,
+  icon, title, description, value, onChange, disabled, children,
 }: {
   icon: React.ReactNode
   title: string
@@ -187,16 +176,15 @@ function SettingRow({
   value: boolean
   onChange: (v: boolean) => void
   disabled: boolean
-  danger?: boolean
   /** More settings of this switch, under its description. */
   children?: React.ReactNode
 }) {
   return (
-    <div className={`border rounded-lg p-4 flex items-start gap-4 ${danger && value ? 'border-red-300 bg-red-50/40' : 'border-gray-200 bg-white'}`}>
+    <div className="border rounded-lg p-4 flex items-start gap-4 border-gray-200 bg-white">
       <div className="flex-shrink-0 mt-0.5">{icon}</div>
       <div className="flex-1 min-w-0">
         <h3 className="text-sm font-medium text-gray-900 mb-0.5">{title}</h3>
-        <p className={`text-xs leading-relaxed ${danger ? 'text-red-700' : 'text-gray-500'}`}>{description}</p>
+        <p className="text-xs leading-relaxed text-gray-500">{description}</p>
         {children}
       </div>
       <div className="flex-shrink-0">
@@ -208,7 +196,7 @@ function SettingRow({
             onChange={(e) => onChange(e.target.checked)}
             className="sr-only peer"
           />
-          <div className={`w-10 h-5 rounded-full transition-colors ${value ? (danger ? 'bg-red-600' : 'bg-primary-600') : 'bg-gray-300'} peer-focus:ring-2 peer-focus:ring-primary-400/40`}>
+          <div className={`w-10 h-5 rounded-full transition-colors ${value ? 'bg-primary-600' : 'bg-gray-300'} peer-focus:ring-2 peer-focus:ring-primary-400/40`}>
             <div className={`w-4 h-4 bg-white rounded-full shadow transform transition-transform translate-y-0.5 ${value ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
           </div>
         </label>

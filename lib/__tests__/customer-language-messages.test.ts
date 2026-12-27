@@ -77,8 +77,8 @@ describe('the quote email', () => {
 
 describe('WhatsApp follow-ups', () => {
   it('offer the customer\'s language first', () => {
-    expect(followUpOrder('ja')).toEqual(['ja', 'en', 'es'])
-    expect(followUpOrder(null)).toEqual(['en', 'es', 'ja'])
-    expect(followUpOrder('fr')).toEqual(['en', 'es', 'ja'])
+    expect(followUpOrder('ja').slice(0, 3)).toEqual(['ja', 'en', 'es'])
+    expect(followUpOrder(null).slice(0, 2)).toEqual(['en', 'es'])
+    expect(followUpOrder('fr').slice(0, 2)).toEqual(['fr', 'en'])
   })
 })

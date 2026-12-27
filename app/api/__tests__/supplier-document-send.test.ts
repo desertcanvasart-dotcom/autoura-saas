@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// The supplier-voucher send routes took recipient, names and PDF from the body
+// The supplier-voucher send route took recipient, names and PDF from the body
 // and checked no document: a "send any PDF to any address" endpoint for any
 // signed-in user. Email also Bcc'd every tenant's vouchers to the platform's
 // GMAIL_USER, claimed that address as From, and put names into HTML unescaped.
@@ -32,7 +32,6 @@ const h = vi.hoisted(() => {
     rlsClient,
     adminClient,
     gmailSend: vi.fn(async () => ({ data: { id: 'msg-1' } })),
-    whatsapp: vi.fn(async () => ({ success: true, messageId: 'wa-1' })),
   }
 })
 
@@ -46,14 +45,11 @@ vi.mock('@/lib/gmail', () => ({
   refreshAccessToken: async () => ({ access_token: 'a2' }),
 }))
 vi.mock('@/lib/storage/shareable-pdf', () => ({ uploadShareablePdf: async () => ({ ok: true, url: 'https://signed' }) }))
-vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: (args: unknown) => (h.whatsapp as any)(args) }))
 
 import { POST as sendEmail } from '@/app/api/send-supplier-document/route'
-import { POST as sendWhatsApp } from '@/app/api/whatsapp/send-supplier-document/route'
 
 const req = (body: unknown) => new Request('http://x', { method: 'POST', body: JSON.stringify(body) }) as any
 const email = { documentId: 'doc-1', supplierEmail: 'hotel@example.com', supplierName: 'Hotel', documentNumber: 'HV-1', documentType: 'Hotel Voucher', clientName: 'Guest', pdfBase64: 'JVBERi0=' }
-const wa = { documentId: 'doc-1', supplierPhone: '+201000000000', supplierName: 'Hotel', documentNumber: 'HV-1', documentType: 'Hotel Voucher', clientName: 'Guest', pdfBase64: 'JVBERi0=' }
 
 // The voucher row: the recipient, number and names come from here.
 const row = {
@@ -73,7 +69,6 @@ beforeEach(() => {
   h.state.ownDocument = null
   h.state.updates.length = 0
   h.gmailSend.mockClear()
-  h.whatsapp.mockClear()
   process.env.GMAIL_USER = 'platform@autoura.example'
 })
 
@@ -81,9 +76,7 @@ describe('sending a supplier voucher', () => {
   it('refuses a voucher the caller’s tenant cannot see, or none at all', async () => {
     expect((await sendEmail(req(email))).status).toBe(404)
     expect((await sendEmail(req({ ...email, documentId: undefined }))).status).toBe(404)
-    expect((await sendWhatsApp(req(wa))).status).toBe(404)
     expect(h.gmailSend).not.toHaveBeenCalled()
-    expect(h.whatsapp).not.toHaveBeenCalled()
   })
 
   it('emails with no From or Bcc naming the platform address, names escaped', async () => {
@@ -110,14 +103,6 @@ describe('sending a supplier voucher', () => {
     await sendEmail(req(email))
     expect(h.state.updates.at(-1)).toMatchObject({ status: 'sent' })
     expect(typeof h.state.updates.at(-1)!.sent_at).toBe('string')
-  })
-
-  it('sends the tenant’s own voucher by WhatsApp to the voucher’s number, and marks it sent', async () => {
-    h.state.ownDocument = row
-    expect((await sendWhatsApp(req({ ...wa, supplierPhone: '+19999999999' }))).status).toBe(200)
-    expect(h.whatsapp).toHaveBeenCalledOnce()
-    expect((h.whatsapp.mock.calls[0] as any[])[0].to).toBe('+201000000000')
-    expect(h.state.updates.at(-1)).toMatchObject({ status: 'sent' })
   })
 })
 

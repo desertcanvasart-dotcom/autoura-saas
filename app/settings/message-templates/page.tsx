@@ -36,6 +36,7 @@ import { showToast } from '@/app/contexts/ToastContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { postTemplate } from '@/lib/templates/post-template'
 
 /** No job sends scheduled_sends yet; the Schedule option stays hidden until one does. */
 const SCHEDULED_SENDS_PROCESSED = false
@@ -1181,6 +1182,7 @@ interface SendTemplateModalProps {
 }
 
 function SendTemplateModal({ template: initialTemplate, onClose, placeholders }: SendTemplateModalProps) {
+  const dialog = useConfirmDialog()
   // The sender's own details, for {{company_name}} / {{agent_name}} etc.
   const { tenant } = useTenant()
   const { profile, user } = useAuth()
@@ -1500,10 +1502,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
 
     setSending(true)
     try {
-      const response = await fetch('/api/templates/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const sent = await postTemplate({
           templateId: activeTemplate.id,
           channel,
           recipientId: selectedRecipient.id,
@@ -1514,15 +1513,13 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
             activeTemplate.subject
           ) : undefined,
           body: preview,
-        }),
-      })
+      }, question => dialog.confirm({ message: question, confirmText: 'It is about their trip' }))
 
-      if (response.ok) {
+      if (sent.ok) {
         showToast('success', 'Message sent successfully!')
         onClose()
-      } else {
-        const data = await response.json()
-        showToast('error', data.error || 'Failed to send message')
+      } else if (!sent.cancelled) {
+        showToast('error', sent.error || 'Failed to send message')
       }
     } catch (error) {
       console.error('Error sending:', error)
@@ -1597,6 +1594,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
 
     let sent = 0
     let failed = 0
+    let stopped = 0
 
     for (const recipient of selectedRecipients) {
       const recipientContact = channel === 'email' ? recipient.email : recipient.phone
@@ -1642,6 +1640,8 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
 
         if (response.ok) {
           sent++
+        } else if ((await response.json().catch(() => null))?.code === 'asked_to_stop') {
+          stopped++
         } else {
           failed++
         }
@@ -1653,9 +1653,9 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
     }
 
     setSending(false)
-    showToast('success', `Bulk send complete!\n✓ Sent: ${sent}\n✗ Failed: ${failed}`)
+    showToast('success', `Bulk send complete!\n✓ Sent: ${sent}\n✗ Failed: ${failed}${stopped ? `\nNot sent, they asked us to stop writing: ${stopped}` : ''}`)
 
-    if (failed === 0) {
+    if (failed === 0 && stopped === 0) {
       onClose()
     }
   }

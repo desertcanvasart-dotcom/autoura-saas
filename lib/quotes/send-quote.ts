@@ -26,6 +26,7 @@ import { loadSenderTenant } from '@/lib/sender-tenant'
 import { checkQuoteRowDeliverable } from '@/lib/pricing-guards'
 import { freshQuotePdf } from '@/lib/quotes/fresh-quote-pdf'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
+import { firstNameOf } from '@/lib/whatsapp-templates'
 import { resolveSender } from '@/lib/tenant-email-domain'
 import { quoteCompleteness, describeGaps } from '@/lib/pricing/quote-completeness'
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
@@ -722,8 +723,17 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, sent: SendQuoteInput
     to: toPhone,
     body: message,
     ...(mediaUrl ? { mediaUrl } : {}),
+    // The link is in the template, so it needs the quote's page.
+    ...(input.purpose === 'confirm' ? {} : { orTemplate: { purpose: 'quote_ready' as const, values: {
+      first_name: firstNameOf(recipientName), company: businessName, trip_name: tripName, quote_number: quote.quote_number, link: pageUrl,
+    } } }),
   })
-  if (!result.success) return answer(500, { success: false, error: result.error || 'Failed to send WhatsApp message' })
+  if (!result.success) return answer(result.code ? 409 : 500, { success: false, error: result.error || 'Failed to send WhatsApp message' })
+  if (result.sentTemplate) {
+    // Only this quote's page went: no PDF, and none of the other versions.
+    await markSent(db, tenantId, type, id, quote.status, 'whatsapp', 'page', quote.send_parts, false)
+    return answer(200, { success: true, message: 'Quote link sent via WhatsApp', phone: toPhone, messageId: result.messageId, warning: result.warning, parts: 'page', pageUrl })
+  }
 
   // A "they said yes" send leaves the Send window's usual choice as it was.
   await markSent(db, tenantId, type, id, quote.status, 'whatsapp', input.purpose === 'confirm' ? (quote.sent_parts ?? parts) : parts, quote.send_parts, input.purpose === 'confirm')

@@ -34,7 +34,6 @@ vi.mock('@/lib/whatsapp-cloud-api', () => ({
 vi.mock('@/lib/supabase-server', () => ({ createAdminClient: () => ({}) }))
 vi.mock('@/lib/notifications', () => ({ notifyTeam: async () => {}, bellSnippet: (s: string) => s }))
 vi.mock('@/lib/copilot-suggest', () => ({ generateDraftReplies: async () => {} }))
-vi.mock('@/lib/whatsapp-ai-agent', () => ({ processIncomingMessage: async () => ({ success: false }) }))
 vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: async () => ({ success: true }) }))
 
 import { POST } from '@/app/api/whatsapp/webhook/route'
