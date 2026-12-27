@@ -16,6 +16,7 @@ import { BookOpen, Loader2 } from 'lucide-react'
 import { createClient } from '@/app/supabase'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { postBooking } from '@/lib/bookings/post-booking'
 
 interface Props {
   quoteId: string
@@ -49,46 +50,9 @@ export default function ConvertToBookingButton({ quoteId, quoteType, quoteNumber
     }))) return
     setConverting(true)
     try {
-      let allowIncomplete = false
-      let overrideCapacity = false
-      const post = () => fetch('/api/bookings/from-quote', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          quote_id: quoteId, quote_type: quoteType,
-          ...(allowIncomplete ? { allow_incomplete: true } : {}),
-          ...(overrideCapacity ? { override_capacity: true } : {}),
-        }),
-      })
-      let res = await post()
-      let data = await res.json()
-      // Unpriced services: the operator decides.
-      if (res.status === 422 && Array.isArray(data.gaps) && data.gaps.length > 0) {
-        const ok = await dialog.confirm({
-          title: 'Some services have no price',
-          message: `${data.error}\n\nBook it as it is? The booking keeps the quote's price; the missing services are not charged.`,
-          confirmText: 'Book as it is',
-          variant: 'warning',
-        })
-        if (!ok) { setConverting(false); return }
-        allowIncomplete = true
-        res = await post()
-        data = await res.json()
-      }
-      // A full or closed day on the Capacity Calendar: a manager or admin may
-      // book it anyway; anyone else is told why.
-      if (res.status === 409 && Array.isArray(data.capacity) && data.capacity.length > 0 && data.can_override) {
-        const ok = await dialog.confirm({
-          title: 'Over capacity',
-          message: `${data.error}\n\nBook it anyway?`,
-          confirmText: 'Book anyway',
-          variant: 'warning',
-        })
-        if (!ok) { setConverting(false); return }
-        overrideCapacity = true
-        res = await post()
-        data = await res.json()
-      }
+      const answer = await postBooking({ quote_id: quoteId, quote_type: quoteType }, dialog.confirm)
+      if (!answer) { setConverting(false); return }
+      const { res, data } = answer
       if (!res.ok || !data.success) {
         // Already booked: show where.
         if (data.booking_id) setBooking({ id: data.booking_id, booking_number: data.booking_number ?? null })

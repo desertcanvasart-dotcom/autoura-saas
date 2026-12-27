@@ -245,7 +245,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
       setSendChannel(null)
       const what = purpose === 'confirm' ? 'accept to confirm, same page link' : `${SEND_PARTS_LABEL[parts]}${withVersions.length ? `, with ${withVersions.length + 1} prices` : ''}`
       showToast('success', method === 'email'
-        ? `Quote sent by email to ${data.email} (${what}).`
+        ? `Quote sent by email to ${data.email} (${what})${data.inThread ? ', as a reply in their conversation' : ''}.`
         : `Quote sent by WhatsApp to ${data.phone} (${what}).${data.warning ? '\n\nNote: ' + data.warning : ''}`)
       setLinkRefresh(n => n + 1)
       await fetchQuote()

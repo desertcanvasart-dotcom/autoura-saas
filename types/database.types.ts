@@ -13141,6 +13141,7 @@ export interface Database {
           group_tours_reply_enabled: boolean
           group_tours_url: string | null
           group_tours_message: string | null
+          book_on_accept: boolean
           quiet_alerts: boolean
           reads_requests: boolean
         }
@@ -13165,6 +13166,7 @@ export interface Database {
           group_tours_reply_enabled?: boolean
           group_tours_url?: string | null
           group_tours_message?: string | null
+          book_on_accept?: boolean
           quiet_alerts?: boolean
           reads_requests?: boolean
         }
@@ -13189,6 +13191,7 @@ export interface Database {
           group_tours_reply_enabled?: boolean
           group_tours_url?: string | null
           group_tours_message?: string | null
+          book_on_accept?: boolean
           quiet_alerts?: boolean
           reads_requests?: boolean
         }

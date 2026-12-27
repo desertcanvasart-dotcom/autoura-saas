@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
   const people = [...new Set(facts.flatMap(f => (f.assigned_to ? [f.assigned_to] : [])))]
   const { data: team } = people.length ? await db.from('team_members').select('id, name').eq('tenant_id', auth.tenant_id).in('id', people) : { data: [] }
   const requests = facts.map(f => chatRequest(
-    toCard(f, card), f.quotes[0] ? { id: f.quotes[0].id, number: f.quotes[0].number } : null,
+    toCard(f, card), f.quotes,
     team?.find(t => t.id === f.assigned_to)?.name ?? null))
 
   return NextResponse.json({

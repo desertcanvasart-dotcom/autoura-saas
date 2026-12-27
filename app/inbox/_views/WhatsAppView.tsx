@@ -10,6 +10,7 @@ import {
   Trash2, UserPlus, Users, History, ArrowRight,
   Settings, Filter, UserCheck, UserX, Ban, ArrowDown
 } from 'lucide-react'
+import UnknownPrices from '@/components/copilot/UnknownPrices'
 import CopilotSuggestPanel from '@/components/CopilotSuggestPanel'
 import { showToast } from '@/app/contexts/ToastContext'
 import MessageMedia, { hasMedia } from '@/components/whatsapp/MessageMedia'
@@ -552,6 +553,7 @@ export default function WhatsAppInboxPage() {
   const blockDialog = useConfirmDialog()
   const [blockBusy, setBlockBusy] = useState(false)
   const [acceptedDraftId, setAcceptedDraftId] = useState<string | null>(null)
+  const [unknownPrices, setUnknownPrices] = useState<string[]>([])
   const [messages, setMessages] = useState<Message[]>([])
   const [newMessage, setNewMessage] = useState('')
   // The customer's trips ahead (ChatBookingBar), and the message being added as an extra.
@@ -962,6 +964,7 @@ export default function WhatsAppInboxPage() {
             }),
           }).catch(() => {})
           setAcceptedDraftId(null)
+          setUnknownPrices([])
         }
         // Log reply activity
         if (currentAgentId) {
@@ -1060,6 +1063,7 @@ export default function WhatsAppInboxPage() {
     setExtraFrom(null)
     setTranslatedMessage('')
     setAcceptedDraftId(null)
+    setUnknownPrices([])
     setIncomingTranslations({})
     setShowOriginalMap({})
   }
@@ -1432,9 +1436,10 @@ export default function WhatsAppInboxPage() {
             {/* AI Copilot Suggestions */}
             <CopilotSuggestPanel
               whatsappConversationId={selectedConversation?.id || null}
-              onAccept={(text, draftId) => {
+              onAccept={(text, draftId, prices) => {
                 setNewMessage(text)
                 setAcceptedDraftId(draftId)
+                setUnknownPrices(prices)
               }}
             />
 
@@ -1474,6 +1479,7 @@ export default function WhatsAppInboxPage() {
                   <button type="button" onClick={() => setAttachedFile(null)} className="shrink-0 rounded p-0.5 text-gray-400 hover:text-gray-700" aria-label="Remove the file"><X className="w-4 h-4" /></button>
                 </div>
               )}
+              {!voiceActive && <UnknownPrices prices={unknownPrices} text={newMessage} />}
               {!voiceActive && <PolishBar conversationId={selectedConversation.id} text={newMessage} setText={setNewMessage} disabled={sending} />}
               <div className="flex items-end gap-3">
                 {!voiceActive && (

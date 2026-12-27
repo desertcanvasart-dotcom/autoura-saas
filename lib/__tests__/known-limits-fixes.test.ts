@@ -66,9 +66,9 @@ describe('the Capacity Calendar', () => {
   })
 
   it('bookings are checked where they are made, with a manager override', () => {
-    const fq = src('app/api/bookings/from-quote/route.ts')
+    const fq = src('lib/bookings/book-quote.ts')
     expect(fq).toMatch(/bookingCapacityProblems\(/)
-    expect(fq).toMatch(/override_capacity === true && roleAllows\(authResult\.role, 'manage'\)/)
+    expect(fq).toMatch(/overrideCapacity === true && roleAllows\(input\.role, 'manage'\)/)
     expect(src('lib/bookings/create-booking-on-confirm.ts')).toMatch(/bookingCapacityProblems\(/)
     expect(src('app/api/capacity/check/route.ts')).toMatch(/loadDayLoads\(/)
   })

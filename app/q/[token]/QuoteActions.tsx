@@ -9,8 +9,8 @@ const ENGLISH = actionWords(PAGE_WORDS_EN)
 
 /**
  * Accept, ask a question, download the PDF, or say "not for me". Accepting
- * only marks the quote accepted and tells the team (owner decision 2): no
- * booking and no payment are made here.
+ * marks the quote accepted, makes the booking where the company has that on
+ * (migration 563), and tells the team. No payment is taken here.
  */
 export default function QuoteActions({
   token, version, canAccept, staff, firstName, askHref, pdfHref, w = ENGLISH,

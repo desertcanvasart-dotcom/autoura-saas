@@ -30,7 +30,7 @@ export default function WorkflowsPage() {
           <li><strong>Review and adjust</strong> &mdash; Check the days, services, hotels and margin in the grid.</li>
           <li><strong>Save</strong> &mdash; <strong>Save as Itinerary</strong> creates the itinerary and its B2C quote; for a partner, <strong>Save as B2B Quote</strong>.</li>
           <li><strong>Send to client</strong> &mdash; Send the quote by WhatsApp or email, as a web page, a PDF or both. On the page the client can accept, ask a question or decline.</li>
-          <li><strong>Client accepts</strong> &mdash; Accepting on the quote page marks the quote <strong>Accepted</strong> and tells your team; it makes no booking. To book, either set the itinerary&rsquo;s status to <strong>Confirmed</strong>, which creates its booking, or open the quote under <strong>Quotes</strong> (the B2C quotes tab, or B2B quotes for partners), set its status to <strong>Accepted</strong> and click <strong>Convert to Booking</strong>. Each quote converts once.</li>
+          <li><strong>Client accepts</strong> &mdash; Accepting on the quote page marks the quote <strong>Accepted</strong> and tells your team, and the booking makes itself. If something is in the way, such as a full day or a service with no price, the alert says why and you book it yourself. When the client says yes in the chat, click <strong>They said yes</strong> above the messages. You can also set the itinerary&rsquo;s status to <strong>Confirmed</strong>, or open the quote under <strong>Quotes</strong> (the B2C quotes tab, or B2B quotes for partners), set its status to <strong>Accepted</strong> and click <strong>Convert to Booking</strong>. Each quote converts once.</li>
           <li><strong>Confirm suppliers</strong> &mdash; In the booking, track each supplier&apos;s confirmation status.</li>
           <li><strong>Invoice and get paid</strong> &mdash; Create the invoice, send it, and record payments as they arrive.</li>
           <li><strong>Complete trip</strong> &mdash; After the trip, mark the booking as completed; managers and admins review its P&amp;L.</li>
@@ -43,7 +43,7 @@ export default function WorkflowsPage() {
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
           <li>Go to <strong>Quotes</strong> (Sell section) &mdash; the <strong>B2C quotes</strong> tab &mdash; to see every quote and its status</li>
           <li>Chase the ones the client hasn&apos;t answered &mdash; the dashboard&apos;s <strong>Quotes awaiting client</strong> card takes you to the same list</li>
-          <li>When a client says yes, open the quote, set it to <strong>Accepted</strong> and click <strong>Convert to Booking</strong></li>
+          <li>When a client says yes in a chat, click <strong>They said yes</strong> above the messages, or open the quote, set it to <strong>Accepted</strong> and click <strong>Convert to Booking</strong></li>
         </ol>
         <Tip>
           Confirming an itinerary also creates its booking. Use one way or the other for a trip, not both.

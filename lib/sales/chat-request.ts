@@ -5,7 +5,9 @@
 // that starts at or before it, and one from before the first row to the first.
 
 import { STAGE_LABEL } from './stage'
+import { isOpenQuote, readVariantChoices, variantLabels } from '@/lib/quotes/variant-choices'
 import type { SalesCard } from './board'
+import type { QuoteFacts } from './stage'
 
 export interface RequestRow { conversation_id: string; case_id: string; from_at: string }
 
@@ -30,13 +32,42 @@ export interface ChatRequest {
   dates: string | null
   openedAt: string
   quote: { id: string; number: string | null } | null
+  /** The quotes the customer can say yes to, newest first; none once booked or closed. */
+  toBook: QuoteToBook[]
   bookingId: string | null
   assignedTo: string | null
 }
 
-export function chatRequest(card: SalesCard, quote: { id: string; number: string | null } | null, assignee: string | null): ChatRequest {
+export interface QuoteToBook {
+  id: string
+  number: string | null
+  total: number
+  currency: string
+  travellers: number | null
+  /** The customer already pressed Accept, or staff marked it. */
+  accepted: boolean
+  /** What this version of the trip is, when there are several. */
+  version: string | null
+}
+
+export function quotesToBook(quotes: readonly QuoteFacts[]): QuoteToBook[] {
+  const priced = quotes.filter(q => (isOpenQuote(q.status) || q.status === 'accepted') && Number(q.total) > 0)
+  // One was accepted: that is the answer, and the database closed its versions.
+  const accepted = priced.filter(q => q.status === 'accepted')
+  const list = accepted.length ? accepted : priced
+  const choices = list.map(q => readVariantChoices(q.variant_choices))
+  const labels = choices.some(Boolean) ? variantLabels(choices) : []
+  return list.map((q, i) => ({
+    id: q.id, number: q.number, total: Number(q.total), currency: q.currency || 'EUR', travellers: q.travellers,
+    accepted: q.status === 'accepted', version: labels[i] || null,
+  }))
+}
+
+export function chatRequest(card: SalesCard, quotes: readonly QuoteFacts[], assignee: string | null): ChatRequest {
+  const over = Boolean(card.bookingId) || card.stage === 'lost' || card.stage === 'not_enquiry'
   return {
     id: card.id, title: card.trip || 'Trip request', stage: STAGE_LABEL[card.stage], dates: card.dates, openedAt: card.openedAt,
-    quote, bookingId: card.bookingId, assignedTo: assignee,
+    quote: quotes[0] ? { id: quotes[0].id, number: quotes[0].number } : null, toBook: over ? [] : quotesToBook(quotes),
+    bookingId: card.bookingId, assignedTo: assignee,
   }
 }

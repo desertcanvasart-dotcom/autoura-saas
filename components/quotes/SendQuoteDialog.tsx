@@ -13,6 +13,7 @@ import HotelNamesToggle from '@/components/quotes/HotelNamesToggle'
 import { Globe, FileText, Layers, X, Mail, MessageCircle, ExternalLink, Languages, RotateCcw } from 'lucide-react'
 import type { SendChannel, SendParts } from '@/lib/quotes/send-parts'
 import type { SendPurpose } from '@/lib/quotes/send-quote'
+import { sameSubject } from '@/lib/quotes/reply-subject'
 import { LINK_MARK, WORDING_LIMITS, type SendWording } from '@/lib/quotes/send-wording'
 
 /** The standard wording for this send (POST …/message-preview). */
@@ -21,6 +22,8 @@ export interface WordingPreview {
   language: string
   blocked: string | null
   subject?: string
+  /** The thread's subject, when it goes as a reply there. */
+  replySubject?: string
   opening?: string
   text?: string
 }
@@ -208,6 +211,13 @@ export default function SendQuoteDialog({
                   <span className="text-xs text-gray-600">Subject</span>
                   <input value={value('subject')} onChange={e => set('subject')(e.target.value)} disabled={busy}
                     className="mt-0.5 w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm" />
+                  {standard.replySubject && (
+                    <span className="mt-0.5 block text-xs text-gray-500">
+                      {sameSubject(value('subject'), standard.replySubject)
+                        ? 'Goes from your mailbox, as a reply in their email conversation. With another subject it starts a new one.'
+                        : 'Another subject: this starts a new email conversation.'}
+                    </span>
+                  )}
                 </label>
                 <label className="block">
                   <span className="text-xs text-gray-600">Opening</span>

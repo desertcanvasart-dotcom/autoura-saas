@@ -9,7 +9,8 @@ import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit'
 /**
  * POST /api/q/[token]/accept — "Accept this quote" on the quote page.
  * Token-authenticated (middleware self-auth list). Marks the quote accepted
- * and alerts the team; makes no booking and takes no payment.
+ * and alerts the team; makes the booking where the company has that switched
+ * on (migration 563). Takes no payment.
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params

@@ -12,13 +12,14 @@
 
 import { useEffect, useState } from 'react'
 import { Check, Loader2, Sparkles, X } from 'lucide-react'
+import UnknownPrices from '@/components/copilot/UnknownPrices'
 import PricesUsed, { ratesOf } from '@/components/copilot/PricesUsed'
 
 interface Draft {
   id: string
   draft_body: string
   ai_confidence?: 'high' | 'medium' | 'low' | null
-  ai_flags?: { subject?: string | null } | null
+  ai_flags?: { subject?: string | null; unknown_prices?: string[] } | null
   context_used?: { rates?: string | null; tenant_prompt?: boolean } | null
 }
 
@@ -29,6 +30,7 @@ export interface UsedDraft {
   /** Written under the company's own prompt, which signs the email itself. */
   signed: boolean
   rates: string | null
+  unknownPrices: string[]
   conversationId: string | null
 }
 
@@ -58,7 +60,7 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
         if (data.approved?.body) {
           waiting.unshift({
             id: data.approved.id, draft_body: data.approved.body,
-            ai_flags: { subject: data.approved.subject ?? null },
+            ai_flags: { subject: data.approved.subject ?? null, unknown_prices: data.approved.unknown_prices ?? [] },
             context_used: typeof data.approved.rates === 'string' ? { rates: data.approved.rates } : null,
           })
         }
@@ -109,6 +111,7 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
       subject: d.ai_flags?.subject ?? null,
       signed: Boolean(d.context_used?.tenant_prompt) || ratesOf(d) !== null,
       rates: ratesOf(d),
+      unknownPrices: d.ai_flags?.unknown_prices ?? [],
       conversationId,
     })
     setDrafts([])
@@ -158,6 +161,7 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
                   </button>
                 </div>
               </div>
+              <UnknownPrices prices={d.ai_flags?.unknown_prices} text={d.draft_body} />
               {ratesOf(d) !== null && <PricesUsed rates={ratesOf(d)!} />}
               <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-800">{d.draft_body}</p>
             </div>

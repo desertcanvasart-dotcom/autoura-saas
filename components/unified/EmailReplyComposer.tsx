@@ -1,5 +1,6 @@
 'use client'
 
+import UnknownPrices from '@/components/copilot/UnknownPrices'
 import { swapSignatureBlock } from '@/lib/email/signature'
 import { useEffect, useRef, useState } from 'react'
 import { Sparkles, Loader2, RefreshCw, X, Check, Send, Paperclip, PenLine } from 'lucide-react'
@@ -24,7 +25,7 @@ interface Draft {
   id: string
   draft_body: string
   ai_confidence?: 'high' | 'medium' | 'low' | null
-  ai_flags?: { subject?: string | null; rationale?: string | null } | null
+  ai_flags?: { subject?: string | null; rationale?: string | null; unknown_prices?: string[] } | null
 }
 
 interface Signature {
@@ -377,6 +378,7 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
                     </button>
                   </div>
                 </div>
+                <UnknownPrices prices={d.ai_flags?.unknown_prices} text={d.draft_body} />
                 <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{d.draft_body}</p>
                 {d.ai_flags?.rationale && <p className="mt-1.5 text-xs text-gray-400 italic">{d.ai_flags.rationale}</p>}
               </div>

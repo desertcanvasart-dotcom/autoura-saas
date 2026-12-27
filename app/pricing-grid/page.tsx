@@ -66,6 +66,7 @@ import { cruiseDirectionMismatches, directionLine, type ShipSailing } from '@/li
 import { isStructuredItinerary, parseStructuredItinerary, readStructuredHeader, itineraryTemplate, namesList } from './lib/structured-itinerary'
 import type { LibraryGap, WrittenSource } from './components/DayRow'
 import type { QuoteStart } from '@/lib/publish/quote-from-enquiry'
+import type { RequestQuoteStart } from '@/lib/request-card/quote-start'
 import { fillCruiseDayCars } from './lib/cruise-day-car'
 import { resolveComponents, nightsWithoutStay, dayList } from './lib/grid-completeness'
 import { gridTickets, overnightCitiesFor } from '@/lib/itineraries/grid-overnight'
@@ -428,7 +429,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   // must still find the request and start over, not keep half of it.
   const enquiryDone = () => {
     const q = new URLSearchParams(window.location.search)
-    if (q.get('enquiry') || q.get('plan')) {
+    if (q.get('enquiry') || q.get('request') || q.get('plan')) {
       window.history.replaceState(window.history.state, '', '/pricing-grid')
     }
   }
@@ -480,7 +481,9 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       showToast('error', (err as Error).message || 'Could not read the plan')
     }
   }
-  const openFromEnquiry = async (enquiryId: string) => {
+  // "Quote this request" (?request=<sales case>, from a chat): the same, with
+  // the trip details a person confirmed on the request card.
+  const openFromEnquiry = async (from: string) => {
     setDays([])
     setBlockNotes({})
     setSaveMessage(null)
@@ -488,10 +491,10 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     setSavedQuoteNumber(null)
     clearStorage(keys)
     try {
-      const res = await fetch(`/api/enquiries/${enquiryId}/quote-start`)
+      const res = await fetch(from)
       const json = await res.json().catch(() => ({}))
       if (!res.ok || !json?.success) throw new Error(json?.error || 'Could not read the request')
-      const start = json.data as QuoteStart
+      const start = json.data as QuoteStart & Partial<RequestQuoteStart>
       startFresh(prev => ({
         currency: prev.currency,
         exchangeRate: prev.exchangeRate,
@@ -501,10 +504,21 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         ...(start.packageType ? { packageType: start.packageType } : {}),
         tourName: start.tour?.name ?? start.tourTitle ?? '',
         tourTemplateId: start.tour?.id ?? null,
+        ...(start.nationality ? { nationality: start.nationality, passportByHand: false } : {}),
+        ...(start.requestText ? { requestText: start.requestText } : {}),
+        ...(start.interests?.length ? { requestItems: cleanRequestItems(start.interests.map(i => ({ kind: /cruise/i.test(i) ? 'cruise' : 'stop', label: i, names: [i] }))) } : {}),
       }))
       if (start.clientId) loadClient(start.clientId)
+      if (start.unconfirmed?.length) {
+        showToast('warning', `Not confirmed in the chat yet, so not filled in: ${start.unconfirmed.join(', ')}.`)
+      }
       if (start.days.length > 0) {
         setPendingTour(start)
+      } else if (start.unconfirmed) {
+        enquiryDone()
+        if (start.dayCount) setDays(Array.from({ length: start.dayCount }, (_, i) => ({ ...createEmptyDay(i + 1), city: start.onlyCity ?? '' })))
+        const known = !!start.requestText || !!start.enquiryId
+        showToast('info', `${known ? 'The details of the request are filled in.' : 'The client is filled in. No trip details are confirmed yet.'}${start.startDate ? '' : ' No first day yet: set the start date.'} Add the days from your blocks.`)
       } else {
         enquiryDone()
         showToast('warning', start.tourTitle
@@ -532,6 +546,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       const clientIdOnly = searchParams?.get('clientId')
       const typeParam = searchParams?.get('type')
       const enquiryParam = searchParams?.get('enquiry')
+      const requestParam = searchParams?.get('request')
       const planParam = searchParams?.get('plan')
       if (planParam) {
         hasProcessedParams.current = true
@@ -540,7 +555,12 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       }
       if (enquiryParam) {
         hasProcessedParams.current = true
-        openFromEnquiry(enquiryParam)
+        openFromEnquiry(`/api/enquiries/${encodeURIComponent(enquiryParam)}/quote-start`)
+        return
+      }
+      if (requestParam) {
+        hasProcessedParams.current = true
+        openFromEnquiry(`/api/conversations/request-card/quote-start?request=${encodeURIComponent(requestParam)}`)
         return
       }
       if (!clientIdOnly && typeParam !== 'b2b' && typeParam !== 'b2c') return

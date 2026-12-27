@@ -10,6 +10,7 @@ import FollowUpNotice from '@/components/whatsapp/FollowUpNotice'
 import PolishBar from '@/components/whatsapp/PolishBar'
 import dynamic from 'next/dynamic'
 import RichReplyEditor, { plainTextToHtml, htmlToPlainText } from './RichReplyEditor'
+import UnknownPrices from '@/components/copilot/UnknownPrices'
 import PricesUsed, { ratesOf } from '@/components/copilot/PricesUsed'
 import EmailPolishBar from '@/components/inbox/EmailPolishBar'
 
@@ -30,7 +31,7 @@ interface Draft {
   id: string
   draft_body: string
   ai_confidence?: 'high' | 'medium' | 'low' | null
-  ai_flags?: { subject?: string | null; rationale?: string | null; pregenerated?: boolean } | null
+  ai_flags?: { subject?: string | null; rationale?: string | null; pregenerated?: boolean; unknown_prices?: string[] } | null
   /** lib/copilot-suggest: `rates` is the RATES block the model was given (company prompt only). */
   context_used?: { rates?: string | null } | null
 }
@@ -193,11 +194,12 @@ function WhatsAppCompose({
   const [fromPregenerate, setFromPregenerate] = useState(false)
   const [lastParentId, setLastParentId] = useState<string | null>(null)
   const [acceptedDraftId, setAcceptedDraftId] = useState<string | null>(null)
+  const [unknownPrices, setUnknownPrices] = useState<string[]>([])
   const [panelError, setPanelError] = useState<string | null>(null)
 
   useEffect(() => {
     setText(''); setErr(null); setRefusal(null); setDrafts([]); setPanelError(null)
-    setAcceptedDraftId(null); setFromPregenerate(false); setRetrievedCount(0); setLastParentId(null)
+    setAcceptedDraftId(null); setUnknownPrices([]); setFromPregenerate(false); setRetrievedCount(0); setLastParentId(null)
     const wa = conversation.whatsapp_conversation_id
     if (!wa) return
     fetch(`/api/ai/suggest-reply?whatsapp_conversation_id=${wa}`)
@@ -247,6 +249,7 @@ function WhatsAppCompose({
   const accept = (d: Draft) => {
     setText(d.draft_body)
     setAcceptedDraftId(d.id)
+    setUnknownPrices(d.ai_flags?.unknown_prices ?? [])
     setDrafts([])
     fetch(`/api/ai/suggest-reply/${d.id}`, {
       method: 'PATCH',
@@ -358,6 +361,7 @@ function WhatsAppCompose({
                   </button>
                 </div>
               </div>
+              <UnknownPrices prices={d.ai_flags?.unknown_prices} text={d.draft_body} />
               <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{d.draft_body}</p>
               {d.ai_flags?.rationale && <p className="mt-1.5 text-xs text-gray-400 italic">{d.ai_flags.rationale}</p>}
             </div>
@@ -376,6 +380,7 @@ function WhatsAppCompose({
       )}
 
       <div className="p-4">
+        <UnknownPrices prices={unknownPrices} text={text} />
         <PolishBar conversationId={conversation.whatsapp_conversation_id} text={text} setText={setText} disabled={sending} />
         <div className="flex items-end gap-2">
           <MessageBox
@@ -418,6 +423,7 @@ function EmailCompose({
   const [panelError, setPanelError] = useState<string | null>(null)
   const [lastParentId, setLastParentId] = useState<string | null>(null)
   const [acceptedDraftId, setAcceptedDraftId] = useState<string | null>(null)
+  const [unknownPrices, setUnknownPrices] = useState<string[]>([])
   const [fromPregenerate, setFromPregenerate] = useState(false)
   // The accepted draft's RATES block, shown above the body; why the copilot wrote none.
   const [pricesUsed, setPricesUsed] = useState<string | null>(null)
@@ -447,7 +453,7 @@ function EmailCompose({
   useEffect(() => {
     setSubject('')
     setSendError(null); setPanelError(null); setAttachErr(null)
-    setAttachments([]); setDrafts([]); setAcceptedDraftId(null)
+    setAttachments([]); setDrafts([]); setAcceptedDraftId(null); setUnknownPrices([])
     setFromPregenerate(false); setRetrievedCount(0); setLastParentId(null)
     setPricesUsed(null); setSkipReason(null)
 
@@ -465,6 +471,7 @@ function EmailCompose({
           setBodyHtml(sig ? `${draftHtml}${sigToHtml(sig)}` : draftHtml)
           if (data.approved.subject) setSubject(data.approved.subject)
           setAcceptedDraftId(data.approved.id)
+          setUnknownPrices(data.approved.unknown_prices ?? [])
           setPricesUsed(typeof data.approved.rates === 'string' ? data.approved.rates : null)
           return
         }
@@ -530,6 +537,7 @@ function EmailCompose({
     setBodyHtml(combined)
     if (draft.ai_flags?.subject) setSubject(draft.ai_flags.subject)
     setAcceptedDraftId(draft.id)
+    setUnknownPrices(draft.ai_flags?.unknown_prices ?? [])
     setPricesUsed(ratesOf(draft))
     setDrafts([])
     fetch(`/api/ai/suggest-reply/${draft.id}`, {
@@ -660,6 +668,7 @@ function EmailCompose({
                 </div>
               </div>
               {ratesOf(d) !== null && <PricesUsed rates={ratesOf(d)!} />}
+              <UnknownPrices prices={d.ai_flags?.unknown_prices} text={d.draft_body} />
               <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{d.draft_body}</p>
               {d.ai_flags?.rationale && <p className="mt-1.5 text-xs text-gray-400 italic">{d.ai_flags.rationale}</p>}
             </div>
@@ -680,6 +689,7 @@ function EmailCompose({
         {skipReason && !skipWasAuto && drafts.length === 0 && (
           <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">Copilot did not draft: {skipReason}</div>
         )}
+        <UnknownPrices prices={unknownPrices} text={bodyHtml} className="" />
         {pricesUsed !== null && <PricesUsed rates={pricesUsed} />}
         <EmailPolishBar html={bodyHtml} setHtml={setBodyHtml} conversationId={conversation.id} subject={subject} disabled={sending} />
         <RichReplyEditor html={bodyHtml} onChange={setBodyHtml} placeholder="Write your email…" minHeight={180} />

@@ -81,7 +81,7 @@ describe('deposit after Accept (migration 548)', () => {
     const box = src('app/q/[token]/PayDeposit.tsx')
     expect(box).toMatch(/target="_blank" rel="noopener noreferrer"/)
     const page = src('app/q/[token]/page.tsx')
-    expect(page).toMatch(/state === 'accepted' && \(\s*<PayDeposit/)
+    expect(page).toMatch(/state === 'accepted' && \(confirming[\s\S]{0,400}<PayDeposit/)
   })
 
   it('a "they said yes" send keeps the link they have, page only, one price', () => {

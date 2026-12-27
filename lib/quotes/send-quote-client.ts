@@ -12,6 +12,8 @@ export interface SendResult {
   error?: string
   email?: string
   phone?: string
+  /** Email: it went as a reply in the customer's thread. */
+  inThread?: boolean
   warning?: string
   gaps?: unknown[]
   /** What went (lib/quotes/send-parts), and the quote page link if it went. */

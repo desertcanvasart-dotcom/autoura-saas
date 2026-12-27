@@ -1,5 +1,6 @@
 'use client'
 
+import UnknownPrices from '@/components/copilot/UnknownPrices'
 import { useState, useEffect, useMemo } from 'react'
 import {
   MessageSquare, Mail, Check, X, RefreshCw, Send, Sparkles, AlertTriangle, Loader2, ExternalLink,
@@ -157,6 +158,8 @@ export default function CopilotReviewPanel({
               rows={6}
               className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-gray-50 disabled:text-gray-500"
             />
+
+            {!isSent && <UnknownPrices prices={flags.unknown_prices} text={text} className="mt-2" />}
 
             {showRegen && (
               <input
