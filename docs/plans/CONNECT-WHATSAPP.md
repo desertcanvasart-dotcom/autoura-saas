@@ -1,6 +1,6 @@
 # Connect WhatsApp: each company connects its own number
 
-Plan written 2026-12-26. **Nothing is built.** Replaces steps I and J of [META-WHATSAPP.md](META-WHATSAPP.md).
+Plan written 2026-12-26. **Stage A is live; stage B is built (2026-12-27) and waits for the Meta settings in section 4.** Replaces steps I and J of [META-WHATSAPP.md](META-WHATSAPP.md).
 
 Why now: Meta approved Autoura Connect and made GetAutoura a Tech Provider on 2026-12-26. The shared number is being retired (owner, 2026-12-26: every company gets its own number, migration 549), so every company needs a way to get one.
 
@@ -45,6 +45,13 @@ Each stage is its own pull request, with tests, merged only on the owner's OK.
 - A connected company whose token fails gets a clear error. It **never** falls back to the platform's token or to the shared number.
 
 ### Stage B: the button, for new numbers
+**Built 2026-12-27** (migration 554, `lib/whatsapp-signup.ts`, `components/whatsapp/ConnectWhatsAppCard.tsx`). What differs from the list below, or was settled while building:
+- The per-company switch has its own server-only table (`whatsapp_connect_access`). A flag on `tenant_features` could be changed by the company's own admins.
+- A company that already has a number set by the Autoura team is refused until that number is removed in Super Admin. That protects Travel2Egypt's live number (section 5), and also means the demo company's test number must be removed before testing there.
+- The number and the connection are saved by one database function, so one can never be saved without the other.
+- The follow-up messages go to Meta as **marketing** templates, in English, Spanish and Japanese. An admin still adds each under Follow-up templates once it is approved.
+- Reconnect works for the same number only. **Disconnect is stage C**; until then only the Autoura team can remove a connection.
+
 - Card in Settings › WhatsApp, admins only, behind a per-company switch in Super Admin.
 - Browser: Meta's script loaded only on this page; Embedded Signup version 5, with WhatsApp Business app onboarding turned **off**; listen for Meta's finish, cancel and error messages.
 - Server, in this order:

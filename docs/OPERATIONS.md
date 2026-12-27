@@ -496,3 +496,18 @@ settings in the Supabase dashboard make them work from any device:
   The default `{{ .ConfirmationURL }}` link only works in the browser that
   asked for the reset (PKCE); the token-hash link works anywhere. The reset
   page accepts both.
+
+## Connect WhatsApp (a company's own number)
+
+Plan: `docs/plans/CONNECT-WHATSAPP.md`. Settings needed on the web service, or the button says it is not set up:
+
+| Setting | What it is |
+|---|---|
+| `META_APP_ID` | The Autoura Connect app's ID. Not a secret |
+| `META_EMBEDDED_SIGNUP_CONFIG_ID` | The ID of its Embedded Signup configuration. Not a secret |
+| `META_WHATSAPP_APP_SECRET` | The app's secret; also checks incoming messages |
+| `TOKEN_ENCRYPTION_KEY` | Seals each company's token. If it is lost, every company must reconnect |
+
+Switch it on for one company in Super Admin → the company → Connect WhatsApp button. Its admins then see the card in Settings → WhatsApp. Switching it off hides the button; a connected company stays connected.
+
+When a sign-up stops, the log has `WhatsApp connection not finished` with the step and Meta's code, and `WhatsApp sign-up window` when the window was closed or failed (with Meta's session ID, which their support asks for). Neither holds a number or a token.

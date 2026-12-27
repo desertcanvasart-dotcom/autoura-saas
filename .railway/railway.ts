@@ -122,6 +122,14 @@ export default defineRailway(() => {
       // once they are set in the dashboard.
       ALERT_WEBHOOK_URL: preserve(),
       PORTAL_VERIFY_SECRET: preserve(),
+      // WhatsApp on Meta: set in the dashboard on 25 December 2026.
+      META_APP_ID: preserve(),
+      META_EMBEDDED_SIGNUP_CONFIG_ID: preserve(),
+      META_WHATSAPP_ACCESS_TOKEN: preserve(),
+      META_WHATSAPP_APP_SECRET: preserve(),
+      META_WHATSAPP_BUSINESS_ACCOUNT_ID: preserve(),
+      META_WHATSAPP_NUMBERS: preserve(),
+      META_WHATSAPP_WEBHOOK_VERIFY_TOKEN: preserve(),
       TOKEN_ENCRYPTION_KEY: preserve(),
       EVENTS_SECRET_KEY: preserve(),
       // AI agent seats (479): pooler URL for the autoura_agent_api login role.

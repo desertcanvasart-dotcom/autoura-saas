@@ -16013,6 +16013,32 @@ export interface Database {
           },
         ]
       }
+      whatsapp_connect_access: {
+        Row: {
+          tenant_id: string
+          enabled_by: string | null
+          enabled_at: string
+        }
+        Insert: {
+          tenant_id: string
+          enabled_by?: string | null
+          enabled_at?: string
+        }
+        Update: {
+          tenant_id?: string
+          enabled_by?: string | null
+          enabled_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_connect_access_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_connections: {
         Row: {
           tenant_id: string
@@ -16449,6 +16475,10 @@ export interface Database {
         Args: Record<PropertyKey, never>
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
+      }
+      activate_whatsapp_connection: {
+        Args: { p_tenant_id: string; p_phone_number_id: string }
+        Returns: string
       }
       agent_authenticate: {
         Args: {

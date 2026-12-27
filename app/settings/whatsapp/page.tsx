@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import BlockedNumbersCard from '@/components/whatsapp/BlockedNumbersCard'
+import ConnectWhatsAppCard from '@/components/whatsapp/ConnectWhatsAppCard'
 import FollowUpTemplatesCard from '@/components/whatsapp/FollowUpTemplatesCard'
 import MetaTemplatesCard from '@/components/whatsapp/MetaTemplatesCard'
 import { MessageCircle, Send, Check, AlertCircle, Settings, Phone, Zap, Bot, Sparkles, Loader2, CheckCircle2, XCircle } from 'lucide-react'
@@ -178,6 +179,8 @@ export default function WhatsAppSettingsPage() {
             )}
           </div>
         </div>
+
+        <ConnectWhatsAppCard onConnected={loadConfig} />
 
         {/* Configuration Status */}
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-5">
