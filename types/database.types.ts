@@ -16378,16 +16378,19 @@ export interface Database {
           tenant_id: string
           number: string
           since: string
+          pin_sealed: string | null
         }
         Insert: {
           tenant_id: string
           number: string
           since?: string
+          pin_sealed?: string | null
         }
         Update: {
           tenant_id?: string
           number?: string
           since?: string
+          pin_sealed?: string | null
         }
         Relationships: [
           {
@@ -16966,6 +16969,10 @@ export interface Database {
         Args: Record<PropertyKey, never>
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
+      }
+      disconnect_whatsapp_connection: {
+        Args: { p_tenant_id: string; p_phone_number_id: string }
+        Returns: string
       }
       activate_whatsapp_connection: {
         Args: { p_tenant_id: string; p_phone_number_id: string }

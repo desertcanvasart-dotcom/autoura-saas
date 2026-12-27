@@ -32,7 +32,13 @@ let n = 0
 const rows = async <R,>(q: string, p: unknown[] = []) => (await db.query<R>(q, p)).rows
 const one = async <R,>(q: string, p: unknown[] = []) => (await rows<R>(q, p))[0]
 const chat = async () => (await one<{ id: string }>('insert into whatsapp_conversations (tenant_id, phone_number, status) values ($1,$2,$3) returning id', [A, `+1555000${++n}`, 'active'])).id
-const hide = (id: string) => db.query('update whatsapp_conversations set is_hidden=true, hidden_at=now() where id=$1', [id])
+// Before or after a message is told by the clock, and two queries can fall in the same millisecond.
+const tick = () => new Promise(r => setTimeout(r, 5))
+const hide = async (id: string) => {
+  await tick()
+  await db.query('update whatsapp_conversations set is_hidden=true, hidden_at=now() where id=$1', [id])
+  await tick()
+}
 const message = (id: string, direction: string) =>
   db.query(`insert into whatsapp_messages (tenant_id, conversation_id, message_sid, direction, message_body, status) values ($1,$2,$3,$4,'x','delivered')`, [A, id, `SM${++n}`, direction])
 const put = (id: string) => one<{ is_hidden: boolean; hidden_at: Date | null; unread_count: number }>('select is_hidden, hidden_at, unread_count from whatsapp_conversations where id=$1', [id])

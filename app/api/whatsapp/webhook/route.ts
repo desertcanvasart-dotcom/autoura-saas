@@ -43,6 +43,7 @@ import { routeOnSharedNumber, conversationTenantsFor, holdInboundMessage } from 
 import { toConversationPhone, conversationPhoneKeys } from '@/lib/whatsapp-phone'
 import { providerForNumber, tenantForWhatsAppNumber, toWhatsAppE164 } from '@/lib/whatsapp-tenant'
 import { connectionForNumber, numberIsConnecting, type WhatsAppConnection } from '@/lib/whatsapp-connection'
+import { readAccountNotices } from '@/lib/whatsapp-account-notices'
 import { inboundIsBlocked } from '@/lib/whatsapp-blocked'
 import { matchWaRef } from '@/lib/publish/enquiries'
 import { previousStatusesFor, type WhatsAppMessageStatus } from '@/lib/whatsapp-status'
@@ -203,7 +204,8 @@ async function handleTwilioWebhook(request: NextRequest, rawBody: string) {
 // ============================================
 
 async function handleMetaWebhook(request: NextRequest, rawBody: string) {
-  // A message for a number that is still being connected: Meta must bring it again.
+  // A message for a number that is still being connected, or news that could
+  // not be saved: Meta must bring it again.
   let deliverAgain = false
   const again = () => NextResponse.json({ error: 'Could not store the message' }, { status: 500 })
   try {
@@ -245,6 +247,17 @@ async function handleMetaWebhook(request: NextRequest, rawBody: string) {
         await applyTemplateUpdate(t)
       } catch (e) {
         console.error('WhatsApp template status not saved:', (e as Error).message)
+      }
+    }
+
+    // A company's account was removed, limited, or its name decided.
+    for (const notice of readAccountNotices(payload)) {
+      try {
+        const { applyAccountNotice } = await import('@/lib/whatsapp-account-notices-store')
+        await applyAccountNotice(notice)
+      } catch (e) {
+        console.error('WhatsApp account notice not handled:', (e as Error).message)
+        deliverAgain = true
       }
     }
 

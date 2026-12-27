@@ -42,7 +42,16 @@ const adminClient = {
     return c
   },
   // Migration 554's function, as its own test proves it on Postgres.
-  rpc: async (_: string, p: { p_tenant_id: string; p_phone_number_id: string }) => {
+  rpc: async (name: string, p: { p_tenant_id: string; p_phone_number_id: string }) => {
+    if (name === 'disconnect_whatsapp_connection') { // migration 561, likewise
+      if (rpcDown) return { error: { message: 'down' } }
+      const gone = db.whatsapp_connections.find(r => r.tenant_id === p.p_tenant_id && r.phone_number_id === p.p_phone_number_id && r.state !== 'pending')
+      if (!gone) return { error: { message: 'whatsapp_connection_changed' } }
+      db.whatsapp_connections = db.whatsapp_connections.filter(r => r !== gone)
+      db.tenants.find(r => r.id === p.p_tenant_id)!.whatsapp_number = null
+      ;(db.whatsapp_old_numbers ??= []).push({ number: gone.number, tenant_id: p.p_tenant_id, pin_sealed: gone.pin_sealed })
+      return { error: null }
+    }
     const row = db.whatsapp_connections.find(r => r.tenant_id === p.p_tenant_id && r.phone_number_id === p.p_phone_number_id)
     const tenant = db.tenants.find(r => r.id === p.p_tenant_id)
     if (!row || !tenant) return { error: { message: 'whatsapp_connection_changed' } }
@@ -57,6 +66,9 @@ vi.mock('@/lib/supabase-server', () => ({
   requireAuth: async () => ({ error: null, status: 200, tenant_id: session.tenant_id, role: session.role, user: { id: 'u1' }, supabase: {} }),
 }))
 let superAdmin = true
+let rpcDown = false
+const told: Row[] = []
+vi.mock('@/lib/notifications', () => ({ notifyTeam: async (n: Row) => { told.push(n) }, markTeamNotificationsRead: async () => {} }))
 vi.mock('@/lib/super-admin', () => ({
   requireSuperAdmin: async () => superAdmin
     ? { error: null, status: 200, user: { id: 'su' }, adminClient }
@@ -101,6 +113,9 @@ beforeEach(() => {
   for (const m of ['error', 'warn'] as const) vi.spyOn(console, m).mockImplementation((...a) => { logged.push(JSON.stringify(a)) })
   session = { tenant_id: 'nile', role: 'owner' }
   superAdmin = true
+  rpcDown = false
+  told.length = 0
+  db.whatsapp_old_numbers = []
   db.tenants = [{ id: 'nile', company_name: 'Nile Co', whatsapp_number: null, settings: {} }, { id: 'delta', company_name: 'Delta Co', whatsapp_number: null, settings: {} }]
   db.whatsapp_connections = []
   db.whatsapp_connect_access = [{ tenant_id: 'nile' }, { tenant_id: 'delta' }]
@@ -400,5 +415,67 @@ describe('Meta’s window', () => {
 
   it('is loaded by the card only, and by no shared layout', () => {
     expect(readFileSync(join(process.cwd(), 'app/layout.tsx'), 'utf8')).not.toContain('connect.facebook.net')
+  })
+})
+
+describe('disconnecting', () => {
+  const off = (number = NILE) => post({ action: 'disconnect', number })
+
+  it('deletes the connection, then stops listening, with the company’s own token', async () => {
+    await connect()
+    calls.length = 0
+    expect((await off()).json).toEqual({ success: true, data: { number: NILE } })
+    expect(row()).toBeUndefined()
+    expect(db.tenants[0].whatsapp_number).toBeNull()
+    expect(calls).toEqual([{ path: '101/subscribed_apps', method: 'DELETE', auth: 'Bearer company-token', body: null }])
+    expect(told).toEqual([expect.objectContaining({ tenant_id: 'nile', roles: ['owner', 'admin'] })])
+  })
+
+  it('works when the button is switched off, or Meta does not answer', async () => {
+    await connect()
+    db.whatsapp_connect_access = []
+    world.fail['/subscribed_apps'] = 'down'
+    expect((await off()).status).toBe(200)
+    expect(row()).toBeUndefined()
+    expect(logged.join()).not.toMatch(/company-token/)
+  })
+
+  it('keeps listening while another company has a number in the same account', async () => {
+    await connect()
+    db.whatsapp_connections.push({ tenant_id: 'delta', waba_id: '101', phone_number_id: '209', number: DELTA, state: 'active' })
+    calls.length = 0
+    expect((await off()).status).toBe(200)
+    expect(calls).toHaveLength(0)
+    expect(row('delta')?.state).toBe('active')
+  })
+
+  it('refuses a number that is not the one shown, an unfinished sign-up, no connection, and who is no admin', async () => {
+    expect((await off()).status).toBe(409)
+    await connect()
+    expect((await off(DELTA)).status).toBe(409)
+    session.role = 'manager'
+    expect((await off()).status).toBe(403)
+    session.role = 'owner'
+    row()!.state = 'pending'
+    expect((await off()).status).toBe(409)
+    expect(row()).toBeDefined()
+  })
+
+  it('a failure leaves it connected and still listening', async () => {
+    await connect()
+    calls.length = 0
+    rpcDown = true
+    expect((await off()).json.error).toMatch(/still connected/)
+    expect(row()?.state).toBe('active')
+    expect(calls).toHaveLength(0)
+  })
+
+  it('connecting the same number again uses the PIN it was registered with', async () => {
+    await connect()
+    await off()
+    expect((await connect()).status).toBe(200)
+    const pins = did('/register').map(c => c.body?.pin)
+    expect(pins).toHaveLength(2)
+    expect(pins[0]).toBe(pins[1])
   })
 })
