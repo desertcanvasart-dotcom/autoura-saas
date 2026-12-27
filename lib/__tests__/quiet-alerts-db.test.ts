@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 // ============================================================================
-// Migration 561 on the whole schema (every migration replayed): alerts on for
+// Migration 562 on the whole schema (every migration replayed): alerts on for
 // every company but the demo one, and which WhatsApp customers are waiting.
 // ============================================================================
 
@@ -47,7 +47,7 @@ const closing = async (id: string, tenant = T) => (await rows<Closing>('select *
 beforeAll(async () => {
   db = new PGlite()
   await db.exec(STUBS)
-  for (const file of readdirSync(DIR).filter(f => f.endsWith('.sql') && f < '561').sort()) {
+  for (const file of readdirSync(DIR).filter(f => f.endsWith('.sql') && f < '562').sort()) {
     try { await db.exec(readFileSync(path.join(DIR, file), 'utf8')) } catch { await db.exec('ROLLBACK').catch(() => undefined) }
   }
   const company = async (name: string) => {
@@ -57,7 +57,7 @@ beforeAll(async () => {
   }
   T = await company('One Co')
   OTHER = await company('Nile & Dune Travel')
-  const SQL = readFileSync(path.join(DIR, '561_quiet_alerts.sql'), 'utf8')
+  const SQL = readFileSync(path.join(DIR, '562_quiet_alerts.sql'), 'utf8')
   await db.exec(SQL)
   await db.query('update tenant_features set quiet_alerts = false where tenant_id = $1', [T])
   await db.exec(SQL) // applied twice: a company that switched it off stays off
