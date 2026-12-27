@@ -512,6 +512,10 @@ Switch it on for one company in Super Admin → the company → Connect WhatsApp
 
 When a sign-up stops, the log has `WhatsApp connection not finished` with the step and Meta's code, and `WhatsApp sign-up window` when the window was closed or failed (with Meta's session ID, which their support asks for). Neither holds a number or a token.
 
+**Disconnect** (migration 561) is in the same card, for the company's admins. It deletes the connection and its token, and the company then has no number, not the shared one either. The number stays at Meta. Its PIN is kept sealed in `whatsapp_old_numbers`, because Meta asks for the same one on reconnecting.
+
+**Meta's warnings.** In the Meta app's dashboard, WhatsApp → Configuration → Webhook fields, subscribe to `account_update`, `phone_number_name_update` and `phone_number_quality_update`. The company's owners and admins get them in the bell. Only a removal changes the connection (to "Not working"), and only after Meta confirms that the number no longer answers. The log has `WhatsApp account notice from Meta` with the kind.
+
 ## WhatsApp's rules (migration 557)
 
 - **Template news.** In the Meta app's dashboard, WhatsApp → Configuration → Webhook fields, subscribe to `message_template_status_update` as well as `messages`. Without it a template's verdict is read only when somebody opens Settings → WhatsApp.

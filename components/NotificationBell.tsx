@@ -184,6 +184,7 @@ export default function NotificationBell() {
       case 'task_due_soon': return <AlarmClock className="w-5 h-5 text-amber-600" />
       case 'task_overdue': return <AlertTriangle className="w-5 h-5 text-red-600" />
       case 'task_completed': return <CheckCircle2 className="w-5 h-5 text-green-600" />
+      case 'whatsapp_account': return <AlertTriangle className="w-5 h-5 text-amber-600" />
       case 'whatsapp_assigned': return <MessageCircle className="w-5 h-5 text-primary-600" />
       case 'whatsapp_new_message': return <Smartphone className="w-5 h-5 text-primary-600" />
       case 'whatsapp_mention': return <AtSign className="w-5 h-5 text-primary-600" />

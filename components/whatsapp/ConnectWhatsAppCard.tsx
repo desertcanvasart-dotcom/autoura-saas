@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2, ExternalLink, Loader2, MessageCircle } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
+import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
 import {
   BUSINESS_APP_MESSAGE, readWindowMessage, signupOptions, stoppedMessage, type WindowMessage,
@@ -20,6 +21,7 @@ interface Connection {
   name: string | null
   nameStatus: string | null
   quality: string | null
+  limited: 'LIMITED' | 'BLOCKED' | null
   problem: string | null
 }
 interface Data {
@@ -67,9 +69,10 @@ const post = async (body: Record<string, unknown>) => {
 
 export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () => void }) {
   const { isAdmin } = useRole()
+  const dialog = useConfirmDialog()
   const [data, setData] = useState<Data | null>(null)
   const [sdk, setSdk] = useState<'loading' | 'ready' | 'blocked'>('loading')
-  const [busy, setBusy] = useState<'window' | 'saving' | null>(null)
+  const [busy, setBusy] = useState<'window' | 'saving' | 'leaving' | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const fromWindow = useRef<WindowMessage | null>(null)
 
@@ -145,6 +148,23 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
     window.FB.login(response => { void afterWindow(response.authResponse?.code) }, signupOptions(signup.configId))
   }
 
+  const disconnect = async (number: string) => {
+    const sure = await dialog.confirm({
+      title: `Disconnect ${number}?`,
+      message: 'Your company will no longer send or receive WhatsApp messages in Autoura, and customers who write to this number will not reach you here. Your chats are kept. The number stays yours at Meta, and you can connect it again later.',
+      confirmText: 'Disconnect', cancelText: 'Keep it', variant: 'warning',
+    })
+    if (!sure) return
+    setBusy('leaving')
+    setNotice(null)
+    const j = await post({ action: 'disconnect', number }).catch(() => null)
+    setBusy(null)
+    if (j?.success) showToast('success', `WhatsApp disconnected: ${number}`)
+    await load()
+    if (!j?.success) setNotice(j?.error || 'Autoura did not answer. Please reload the page to see if your number is still connected.')
+    onConnected?.()
+  }
+
   if (!isAdmin || !data || (!data.allowed && !data.connection)) return null
   const connection = data.connection
   const active = connection?.state === 'active'
@@ -206,6 +226,16 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
         </dl>
       )}
 
+      {active && connection.limited && (
+        <div role="status" className="flex items-start gap-2 p-3 mb-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
+          <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
+          <p>
+            <strong>{connection.limited === 'BLOCKED' ? 'Meta is stopping your messages now.' : 'Meta limits some of your messages now.'}</strong>{' '}
+            Open WhatsApp Manager below to see why. A missing payment card is a common reason.
+          </p>
+        </div>
+      )}
+
       {(notice || (!active && connection)) && (
         <div role="status" className="flex items-start gap-2 p-3 mb-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
           <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
@@ -234,6 +264,15 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
           )}
           {pending ? connectButton('Start over', false) : connectButton(broken ? 'Reconnect' : 'Connect WhatsApp')}
         </div>
+      )}
+      {connection?.number && !pending && (
+        <button
+          type="button" onClick={() => disconnect(connection.number!)} disabled={busy !== null}
+          className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-red-700 hover:underline disabled:opacity-50"
+        >
+          {busy === 'leaving' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+          {busy === 'leaving' ? 'Disconnecting…' : 'Disconnect this number'}
+        </button>
       )}
       {!active && data.allowed && !signup && <p className="mt-2 text-xs text-gray-500">This is not set up on Autoura’s side yet. Please contact Autoura support.</p>}
       {!active && signup && sdk === 'blocked' && (

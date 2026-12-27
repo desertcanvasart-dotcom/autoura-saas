@@ -66,6 +66,8 @@ Each stage is its own pull request, with tests, merged only on the owner's OK.
 - The follow-up templates are created in the company's own account, for Meta to approve.
 
 ### Stage C: after connecting
+**Disconnect and Meta's notices built 2026-12-27** (migration 561, `lib/whatsapp-account-notices.ts`). Numbers from the WhatsApp Business app are not.
+
 - Listen to Meta's `account_update` messages. When a company removes Autoura on Meta's side, mark the connection as removed and tell its admins. Also name decisions, quality and restrictions.
 - **Disconnect**: stop using it and delete the token. The chats stay.
 - Numbers from the WhatsApp Business app (D3): skip registration, load up to 180 days of chats if the owner of the number agrees, and show messages sent from the phone in Autoura. The chats must be fetched within 24 hours of connecting. Group chats are not included.

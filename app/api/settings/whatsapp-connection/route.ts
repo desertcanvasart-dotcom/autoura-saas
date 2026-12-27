@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
+import { markTeamNotificationsRead, notifyTeam } from '@/lib/notifications'
 import { sendFollowUpsForApproval } from '@/lib/whatsapp-signup-templates'
 import {
-  PAYMENT_URL, SignupError, connectWhatsApp, connectionView, mayConnect, retryWhatsApp, signupConfig,
+  PAYMENT_URL, SignupError, connectWhatsApp, connectionView, disconnectWhatsApp, mayConnect, retryWhatsApp, signupConfig,
 } from '@/lib/whatsapp-signup'
 
 // ============================================
@@ -15,6 +16,7 @@ import {
 //        window, and the connection as it is now.
 // POST { action: 'connect', code, phoneNumberId? } — after Meta's window
 //      { action: 'retry' }                          — finish what stopped
+//      { action: 'disconnect', number }             — stop using the number shown
 //      { action: 'report', outcome, step?, errorCode?, sessionId? }
 //        — the window was closed or failed; logged for us, nothing saved.
 
@@ -57,6 +59,21 @@ export async function POST(request: NextRequest) {
     })
     return NextResponse.json({ success: true })
   }
+  if (body.action === 'disconnect') {
+    // Also when the button is switched off: whoever has a connection may end it.
+    try {
+      const done = await disconnectWhatsApp(createAdminClient(), auth.tenantId, String(body.number ?? ''))
+      await notifyTeam({
+        tenant_id: auth.tenantId, dedupe_key: `wa-account:${auth.tenantId}:removed`, type: 'whatsapp_account', roles: ['owner', 'admin'],
+        title: 'WhatsApp was disconnected', message: `${done.number} was disconnected in Settings → WhatsApp. Your chats are kept.`, link: '/settings/whatsapp',
+      }).catch(e => console.error('WhatsApp disconnection not told:', (e as Error).message))
+      return NextResponse.json({ success: true, data: { number: done.number } })
+    } catch (error) {
+      if (error instanceof SignupError) return fail(error.message, error.status)
+      console.error('WhatsApp disconnection:', (error as Error).message)
+      return fail('Something went wrong on our side. Your number is still connected. Please try again.', 500)
+    }
+  }
   if (body.action !== 'connect' && body.action !== 'retry') return fail('Unknown action', 400)
 
   try {
@@ -73,6 +90,7 @@ export async function POST(request: NextRequest) {
     } else {
       done = await retryWhatsApp(db, auth.tenantId)
     }
+    await markTeamNotificationsRead(`wa-account:${auth.tenantId}:removed`).catch(() => {})
     const templates = await sendFollowUpsForApproval(db, auth.tenantId)
     return NextResponse.json({ success: true, data: { number: done.number, templates } })
   } catch (error) {

@@ -57,7 +57,7 @@ class MetaError extends Error {
 const REGISTER_WAIT_MS = 60_000
 
 /** One call to Meta. The error carries a code and never the URL: the first call's holds the app secret. */
-async function meta<T>(step: string, path: string, opts: { token?: string; method?: 'POST'; body?: unknown; waitMs?: number } = {}): Promise<T> {
+async function meta<T>(step: string, path: string, opts: { token?: string; method?: 'POST' | 'DELETE'; body?: unknown; waitMs?: number } = {}): Promise<T> {
   let res: Response
   try {
     res = await fetch(`${GRAPH_BASE}/${graphVersion()}/${path}`, {
@@ -77,6 +77,10 @@ async function meta<T>(step: string, path: string, opts: { token?: string; metho
   if (!res.ok || !json || json.error) throw new MetaError(step, json?.error?.code ?? null, res.status)
   return json
 }
+
+/** Meta answered that this access is over (the token, or its permission for this account). Slow, busy or down is not that. */
+const accessIsOver = (e: unknown) =>
+  e instanceof MetaError && e.httpStatus !== null && e.httpStatus < 500 && [3, 10, 190, 200].includes(e.code ?? 0)
 
 /** What an admin can do about it. */
 function explain(error: unknown): string {
@@ -277,6 +281,14 @@ async function finish(db: Admin, tenantId: string): Promise<{ number: string }> 
   }
 }
 
+/** The PIN of a number this company disconnected earlier (561): Meta asks for the same one. */
+async function pinFromBefore(db: Admin, tenantId: string, number: string): Promise<string | null> {
+  const { data, error } = await db.from('whatsapp_old_numbers').select('pin_sealed').eq('number', number).eq('tenant_id', tenantId).maybeSingle()
+  // Not known is not fatal: Meta then says the number has a PIN, and the card says where to turn it off.
+  if (error) console.error('WhatsApp PIN from before not read:', error.message)
+  return (data as { pin_sealed?: string | null } | null)?.pin_sealed ?? null
+}
+
 /** After Meta's window: the whole way from the code to a working number. */
 export async function connectWhatsApp(
   db: Admin,
@@ -305,6 +317,7 @@ export async function connectWhatsApp(
     throw new SignupError(`Your company is connected with ${before.number}. Please choose that number when you reconnect.`, 409)
   }
 
+  const pin = before?.phone_number_id === found.phoneNumberId ? before.pin_sealed : await pinFromBefore(db, p.tenantId, found.number)
   const { error } = await db.from('whatsapp_connections').upsert({
     tenant_id: p.tenantId,
     // A connection that worked stays the company's while it is repaired:
@@ -315,7 +328,7 @@ export async function connectWhatsApp(
     number: found.number,
     access_token_sealed: sealToken(token),
     token_expires_at: expiresAt,
-    pin_sealed: before?.phone_number_id === found.phoneNumberId ? before.pin_sealed : null,
+    pin_sealed: pin,
     problem: null,
     connected_by: p.userId,
     updated_at: new Date().toISOString(),
@@ -333,6 +346,61 @@ export async function retryWhatsApp(db: Admin, tenantId: string): Promise<{ numb
 }
 
 // ---------------------------------------------------------------------------
+// Disconnecting (stage C)
+// ---------------------------------------------------------------------------
+
+/**
+ * The company stops using its number in Autoura: the connection and its token
+ * are deleted (561), then Autoura stops listening to the account. In that
+ * order: the other way round, a failure would leave a number that looks
+ * connected and hears nothing. The number stays the company's at Meta.
+ *
+ * `number` is the one the admin saw on the page.
+ */
+export async function disconnectWhatsApp(db: Admin, tenantId: string, number: string): Promise<{ number: string }> {
+  const row = await readRow(db, tenantId)
+  if (!row || row.state === 'pending' || !row.phone_number_id) throw new SignupError('There is no WhatsApp number to disconnect.', 409)
+  const changed = new SignupError('Your WhatsApp connection changed a moment ago. Please reload the page and look again.', 409)
+  if (row.number !== number) throw changed
+
+  const { error } = await db.rpc('disconnect_whatsapp_connection', { p_tenant_id: tenantId, p_phone_number_id: row.phone_number_id })
+  if (error) {
+    if (/whatsapp_connection_changed/.test(error.message)) throw changed
+    throw new Error(`WhatsApp disconnection: ${error.message}`)
+  }
+
+  // Best effort: a message that still comes is ignored, as no company has the number.
+  try {
+    const { data, error: failed } = await db.from('whatsapp_connections').select('tenant_id').eq('waba_id', row.waba_id).limit(1)
+    if (failed) throw new Error(failed.message)
+    // Another number of the same WhatsApp account may be connected to another company.
+    if (!data?.length) await meta('unsubscribe', `${row.waba_id}/subscribed_apps`, { token: openToken(row.access_token_sealed) ?? '', method: 'DELETE' })
+  } catch (e) {
+    console.warn('WhatsApp disconnected; Meta still sends its messages:', { tenantId, reason: (e as Error).message })
+  }
+  return { number }
+}
+
+/**
+ * Does Meta still give Autoura this company's number? Asked when Meta says
+ * access was removed, so that news about something else never stops a working
+ * number. Throws when Meta cannot say.
+ */
+export async function connectionStillWorks(c: { phone_number_id: string | null; access_token_sealed: string | null }): Promise<boolean> {
+  let token: string | null
+  try { token = openToken(c.access_token_sealed) } catch { return false }
+  if (!token || !c.phone_number_id) return false
+  try {
+    await meta('access check', `${c.phone_number_id}?fields=id`, { token })
+    return true
+  } catch (error) {
+    // 100: for a lone ID it means Meta no longer shows us this number.
+    if (accessIsOver(error) || (error instanceof MetaError && error.code === 100)) return false
+    throw error
+  }
+}
+
+// ---------------------------------------------------------------------------
 // What the card shows
 // ---------------------------------------------------------------------------
 
@@ -343,22 +411,39 @@ export interface ConnectionView {
   name: string | null
   nameStatus: string | null
   quality: string | null
+  /** Meta says messages are limited or blocked now. */
+  limited: 'LIMITED' | 'BLOCKED' | null
   problem: string | null
+}
+
+/** Meta's word on whether the number can send now; null when it is fine or Meta did not say. */
+async function sendingLimit(phoneNumberId: string, token: string): Promise<ConnectionView['limited']> {
+  try {
+    const { health_status: health } = await meta<{ health_status?: { can_send_message?: string } }>('health', `${phoneNumberId}?fields=health_status`, { token })
+    const can = String(health?.can_send_message ?? '').toUpperCase()
+    return can === 'LIMITED' || can === 'BLOCKED' ? can : null
+  } catch {
+    return null
+  }
 }
 
 /** The connection with Meta's live word on it. Never holds a token, a PIN or an ID. */
 export async function connectionView(db: Admin, tenantId: string): Promise<ConnectionView | null> {
   const row = await readRow(db, tenantId)
   if (!row) return null
-  const view: ConnectionView = { state: row.state, number: row.number, name: null, nameStatus: null, quality: null, problem: row.problem }
+  const view: ConnectionView = { state: row.state, number: row.number, name: null, nameStatus: null, quality: null, limited: null, problem: row.problem }
   if (row.state !== 'active' || !row.phone_number_id) return view
   try {
-    const live = await meta<{ verified_name?: string; name_status?: string; quality_rating?: string }>(
-      'number details', `${row.phone_number_id}?fields=verified_name,name_status,quality_rating`, { token: openToken(row.access_token_sealed) ?? '' })
-    return { ...view, name: live.verified_name ?? null, nameStatus: live.name_status?.toUpperCase() ?? null, quality: live.quality_rating?.toUpperCase() ?? null }
+    const token = openToken(row.access_token_sealed) ?? ''
+    const [live, limited] = await Promise.all([
+      meta<{ verified_name?: string; name_status?: string; quality_rating?: string }>(
+        'number details', `${row.phone_number_id}?fields=verified_name,name_status,quality_rating`, { token }),
+      sendingLimit(row.phone_number_id, token),
+    ])
+    return { ...view, limited, name: live.verified_name ?? null, nameStatus: live.name_status?.toUpperCase() ?? null, quality: live.quality_rating?.toUpperCase() ?? null }
   } catch (error) {
-    // Meta being slow is not a broken connection; a refused token is.
-    return error instanceof MetaError && error.code !== 190
+    // Meta being slow is not a broken connection; access that is over is.
+    return error instanceof MetaError && !accessIsOver(error)
       ? view
       : { ...view, state: 'needs_attention', problem: 'Meta no longer accepts this connection. Please reconnect.' }
   }
