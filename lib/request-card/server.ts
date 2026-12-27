@@ -46,13 +46,12 @@ async function turnsOf(db: SupabaseClient, tenantId: string, part: Stretch, what
   let chats = db.from('whatsapp_messages').select('direction, sent_at, message_body, message_text, media_type, metadata, status').eq('tenant_id', tenantId).eq('conversation_id', whatsappId ?? '')
   if (part.from) { emails = emails.gte('sent_at', part.from); chats = chats.gte('sent_at', part.from) }
   if (part.to) { emails = emails.lt('sent_at', part.to); chats = chats.lt('sent_at', part.to) }
-  let site = db.from('website_chat_messages').select('direction, created_at, content, chat:website_chats!inner(unified_conversation_id)').eq('tenant_id', tenantId).eq('chat.unified_conversation_id', part.conversationId)
-  if (part.from) site = site.gte('created_at', part.from)
-  if (part.to) site = site.lt('created_at', part.to)
   const [mail, wa, web] = await Promise.all([
     emails.order('sent_at', { ascending: false }).limit(MAX_MESSAGES),
     whatsappId ? chats.order('sent_at', { ascending: false }).limit(MAX_MESSAGES) : Promise.resolve({ data: [], error: null }),
-    site.order('created_at', { ascending: false }).limit(MAX_MESSAGES),
+    db.from('website_chat_messages').select('direction, created_at, content, chat:website_chats!inner(unified_conversation_id)').eq('tenant_id', tenantId)
+      .eq('chat.unified_conversation_id', part.conversationId).gte('created_at', part.from ?? '-infinity').lt('created_at', part.to ?? 'infinity')
+      .order('created_at', { ascending: false }).limit(MAX_MESSAGES),
   ])
   const failed = mail.error ?? wa.error ?? web.error
   if (failed) throw new Error(`messages: ${failed.message}`)
