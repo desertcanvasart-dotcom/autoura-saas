@@ -5,7 +5,7 @@ const TALK = '00000000-0000-4000-8000-0000000000c1'
 const NOW = '00000000-0000-4000-8000-0000000000a1'
 const OLD = '00000000-0000-4000-8000-0000000000a2'
 
-let talk: { id: string; client_id: string | null } | null
+let talk: { id: string; client_id: string | null; contact_phone?: string } | null
 const asked: Array<[string, string, unknown]> = []
 const move = vi.fn(async () => ({ error: moveError }))
 let moveError: { message: string } | null = null
@@ -23,6 +23,9 @@ function table(name: string) {
   q.maybeSingle = async () => ({ data: rows[name], error: null })
   return q
 }
+vi.mock('@/lib/whatsapp/supplier-sender', () => ({
+  supplierSender: async (_: unknown, tenant: string, phone: string) => (tenant === 't1' && phone === '+201001234567' ? { id: 's1', name: 'Ali Cars' } : null),
+}))
 vi.mock('@/lib/supabase-server', () => ({ adminDb: () => ({ rpc: move }) }))
 vi.mock('@/lib/sales/server', async () => {
   const { NextResponse } = await import('next/server')
@@ -69,6 +72,12 @@ describe('the request a chat is about', () => {
     expect((await get('conversation=nope')).data).toBeNull()
     talk = { id: TALK, client_id: null }
     expect((await get(`conversation=${TALK}`)).data).toBeNull()
+  })
+  it('says when the chat is with a supplier', async () => {
+    talk = { id: TALK, client_id: null, contact_phone: '+201001234567' }
+    expect(await get(`conversation=${TALK}`)).toMatchObject({ data: null, supplier: { name: 'Ali Cars' } })
+    talk = { id: TALK, client_id: null, contact_phone: '+441234567890' }
+    expect((await get(`conversation=${TALK}`)).supplier).toBeNull()
   })
   it('moves inside the caller\'s company, under their name; says when it changed meanwhile', async () => {
     expect((await post({ conversation: TALK, request: OLD, tenant_id: 'other' })).status).toBe(200)

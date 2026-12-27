@@ -37,7 +37,10 @@ export default function SupplierAnswersDocPage() {
           <li><strong>Email</strong> opens as a preview, and goes out from Autoura when you press <strong>Send</strong>. The supplier needs an email address</li>
         </ul>
         <p className="text-gray-600">
-          The message gives the service, date and time, pickup and drop-off, number of guests, the client&apos;s name and the time to answer. It shows no prices.
+          The message gives the service, date and time, pickup and drop-off, number of guests, the client&apos;s name and the time to answer. It shows no prices. If your company has its own WhatsApp number, the message also gives it, for suppliers who prefer to write.
+        </p>
+        <p className="text-gray-600 mt-3">
+          When a supplier writes to your company&apos;s WhatsApp number, the chat opens in the <strong>Inbox</strong> under the supplier&apos;s name. They are not added to your clients or sales board. This needs their number on the supplier&apos;s record, and somebody who is already a client stays one. A written &ldquo;OK&rdquo; does not change the booking by itself: set the status on the <strong>Suppliers</strong> tab.
         </p>
       </section>
 

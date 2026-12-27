@@ -93,4 +93,10 @@ describe('the message sent from the office\'s own WhatsApp', () => {
     expect(m).toContain('name the car (plate)')
     expect(m.trim().endsWith('https://app.example/reply/abc')).toBe(true)
   })
+
+  it('says which number a written answer goes to, when the company has its own', () => {
+    const ask = { service: 'Guide', replyHours: 4, assign: null, url: 'https://app.example/reply/abc' }
+    expect(buildServiceRequestMessage({ ...ask, answerOn: '+201551772258' })).toContain('Send your answer to our company WhatsApp: +201551772258')
+    expect(buildServiceRequestMessage({ ...ask, answerOn: null })).not.toContain('company WhatsApp')
+  })
 })

@@ -58,6 +58,8 @@ function db() {
       select: () => c,
       eq: (col: string, v: unknown) => { filters.push(r => r[col] === v); return c },
       in: (col: string, vs: unknown[]) => { filters.push(r => vs.includes(r[col])); return c },
+      // The supplier look-up by the number's last digits.
+      contains: (col: string, vs: unknown[]) => { filters.push(r => Array.isArray(r[col]) && vs.every(v => (r[col] as unknown[]).includes(v))); return c },
       is: (col: string, v: unknown) => { filters.push(r => (r[col] ?? null) === v); return c },
       not: () => c,
       order: () => c,

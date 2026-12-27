@@ -17,6 +17,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { lineService, lineSupplier } from '@/lib/bookings/service-label'
 import { generateWhatsAppLink, whatsappRecipient } from '@/lib/communication-utils'
+import { replyNumberFor } from '@/lib/whatsapp'
+import { sharedWhatsAppNumber } from '@/lib/whatsapp-tenant'
 import {
   assignWhat, buildServiceCancelMessage, buildServiceRequestMessage, generateReplyToken, refreshedLinkExpiry, replyLinkExpiry,
   messageEmailHtml, requestEmailHtml, requestEmailSubject,
@@ -115,6 +117,17 @@ export async function markRequestSent(
   return { ok: true, reminded: false, row: moved.row }
 }
 
+/** The company's own WhatsApp number; null on the shared one, where a supplier's message could be held. */
+async function companyWhatsApp(tenantId: string): Promise<string | null> {
+  try {
+    const { number } = await replyNumberFor(tenantId)
+    return number && number !== sharedWhatsAppNumber() ? number : null
+  } catch (e) {
+    console.error('Supplier request: company WhatsApp number not read:', e instanceof Error ? e.message : e)
+    return null
+  }
+}
+
 /** The reply link (one active per line, refreshed when re-asking) and the message. */
 export async function buildRequest(
   db: SupabaseClient, actor: RequestActor, bookingId: string, line: RequestLine, appBase: string,
@@ -184,6 +197,7 @@ export async function buildRequest(
     assign: assignWhat(line.supplier_type as string),
     url,
     pageUrl,
+    answerOn: await companyWhatsApp(tenantId),
   })
   return { ok: true, url, message, tenant: (tenant as RequestTenant | null) ?? null }
 }

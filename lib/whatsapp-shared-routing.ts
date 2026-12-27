@@ -24,6 +24,7 @@ import { noteConsent } from '@/lib/whatsapp-consent'
 import { inboundIsBlocked } from './whatsapp-blocked'
 import { createWhatsAppClient } from './whatsapp-inbound-client'
 import { findClient } from './clients/find-or-create-lead'
+import { supplierSender } from './whatsapp/supplier-sender'
 import { notifyTeam, bellSnippet } from './notifications'
 
 export type HoldReason = 'no_company' | 'several_companies'
@@ -200,7 +201,7 @@ export async function assignHeldMessage(
   }
 }
 
-/** The company's conversation with this phone; opened, with the sender as a prospect, when there is none. */
+/** The company's conversation with this phone; opened when there is none, with the sender as a prospect unless they are a supplier. */
 async function conversationFor(
   db: Db, tenantId: string, phoneNumber: string, senderName: string | null,
 ): Promise<{ id: string; clientName: string | null }> {
@@ -221,14 +222,15 @@ async function conversationFor(
   if (existing) return { id: existing.id, clientName: existing.client_name }
 
   let client = await findClient(db, tenantId, { phone: phoneNumber })
-  if (!client) client = await createWhatsAppClient(db, tenantId, phoneNumber, senderName)
+  const supplier = client ? null : await supplierSender(db, tenantId, phoneNumber)
+  if (!client && !supplier) client = await createWhatsAppClient(db, tenantId, phoneNumber, senderName)
 
   const { data: created, error: createError } = await db
     .from('whatsapp_conversations')
     .insert({
       phone_number: phoneNumber,
       client_id: client?.id ?? null,
-      client_name: client?.full_name ?? null,
+      client_name: client?.full_name ?? supplier?.name ?? null,
       tenant_id: tenantId,
       status: 'active',
     })

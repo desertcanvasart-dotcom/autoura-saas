@@ -6,12 +6,14 @@ import { salesContext, fail, type SalesContext } from '@/lib/sales/server'
 import { toCard } from '@/lib/sales/board'
 import { chatRequest } from '@/lib/sales/chat-request'
 import type { CaseFacts } from '@/lib/sales/stage'
+import { supplierSender } from '@/lib/whatsapp/supplier-sender'
 
 // ============================================
 // /api/conversations/request: the trip request a chat is about (migration 556)
 // ============================================
 // GET   ?conversation=<inbox conversation> | ?whatsapp=<WhatsApp conversation> | ?email=<address>
-//       The request it is about now, and the client's other ones.
+//       The request it is about now, and the client's other ones. A chat with
+//       a supplier has neither: { data: null, supplier }.
 // POST  { conversation, request }: it is about that one instead.
 
 export const dynamic = 'force-dynamic'
@@ -19,7 +21,7 @@ export const dynamic = 'force-dynamic'
 const REQUESTS_SHOWN = 10
 
 async function findConversation(ctx: SalesContext, q: URLSearchParams) {
-  const talks = ctx.auth.supabase.from('unified_conversations').select('id, client_id').eq('tenant_id', ctx.auth.tenant_id)
+  const talks = ctx.auth.supabase.from('unified_conversations').select('id, client_id, contact_phone').eq('tenant_id', ctx.auth.tenant_id)
   const id = q.get('conversation')
   const whatsapp = q.get('whatsapp')
   const email = q.get('email')?.trim()
@@ -40,7 +42,13 @@ export async function GET(request: NextRequest) {
     console.error('Chat request failed:', talk.error.message)
     return fail('Could not load the request', 500)
   }
-  if (!talk.data?.client_id) return NextResponse.json({ success: true, data: null })
+  if (!talk.data?.client_id) {
+    const phone = talk.data?.contact_phone
+    const supplier = phone
+      ? await supplierSender(adminDb() as never, auth.tenant_id, phone).catch(e => { console.error('Chat supplier:', e); return null })
+      : null
+    return NextResponse.json({ success: true, data: null, supplier })
+  }
   const conversationId = talk.data.id
 
   const [now, cases] = await Promise.all([
