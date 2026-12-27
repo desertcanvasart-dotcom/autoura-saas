@@ -7,10 +7,10 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/app/supabase'
 import Link from 'next/link'
 import {
-  ArrowRight, BarChart3, Check, DollarSign, Globe, Handshake, Map, Menu, MessageSquare, Play, Plug, Truck, Users, XIcon,
+  ArrowRight, BadgeCheck, BarChart3, Check, DollarSign, Globe, Handshake, Map, Menu, MessageSquare, Play, Plug, Truck, Users, XIcon,
 } from 'lucide-react'
 import AutouraGrowthWidget from '@/components/AutouraGrowthWidget'
-import { TECH_PROVIDER } from '@/lib/meta-tech-provider'
+import { TECH_PROVIDER, TECH_PROVIDER_MEANS } from '@/lib/meta-tech-provider'
 
 // Animation hook for scroll reveal
 function useScrollReveal() {
@@ -74,7 +74,12 @@ function AnimatedSection({
 const trustSignals = [
   'Built by Islam Hussein, in tourism since 1993',
   'Running real bookings since 2024 at Travel2Egypt, our sister company',
-  TECH_PROVIDER,
+]
+
+const whatsappPoints = [
+  { title: 'Your number', text: 'Customers write to your agency\u2019s own number, and your replies come from it. It is not shared with other agencies.' },
+  { title: 'One inbox for your team', text: 'Everyone sees the same chat, with its photos, files and voice notes. Voice notes are written out as text.' },
+  { title: 'Connected with our help', text: `Our team helps you connect your number. ${TECH_PROVIDER_MEANS}` },
 ]
 
 const problems = [
@@ -395,6 +400,9 @@ export default function AutouraHomepage() {
       {/* Hero */}
       <section className="pt-32 sm:pt-40 px-5 sm:px-6">
         <div className={`max-w-[880px] mx-auto text-center transition-all duration-700 ease-out ${isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+          <p className="inline-flex items-center gap-2 text-[13px] sm:text-sm font-semibold text-primary-800 bg-[#E9EFDC] border border-primary-300 rounded-full px-4 py-1.5 mb-6">
+            <BadgeCheck className="w-[18px] h-[18px] text-primary-600 shrink-0" aria-hidden />{TECH_PROVIDER}
+          </p>
           <p className="text-sm font-semibold text-primary-600 mb-5">Software for travel agencies, tour operators and DMCs</p>
           <h1 className="text-[38px] sm:text-[52px] md:text-[64px] font-extrabold text-[#111710] leading-[1.08] tracking-[-0.03em] mb-6 [text-wrap:balance]">
             Run your whole travel agency from one place
@@ -477,6 +485,30 @@ export default function AutouraHomepage() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      {/* The agency's own WhatsApp number */}
+      <section id="whatsapp" className="scroll-mt-16 py-16 sm:py-24 px-5 sm:px-6 bg-[#111710]">
+        <div className="max-w-[1120px] mx-auto">
+          <div className="max-w-[680px] mb-10 sm:mb-14">
+            <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#111710] bg-[#E9EFDC] rounded-full px-4 py-1.5 mb-5">
+              <BadgeCheck className="w-[18px] h-[18px] text-primary-600 shrink-0" aria-hidden />{TECH_PROVIDER}
+            </p>
+            <h2 className="text-[28px] sm:text-[40px] font-bold text-white leading-[1.15] tracking-[-0.02em] [text-wrap:balance]">Your agency&rsquo;s own WhatsApp number, answered by your whole team</h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 sm:gap-10 mb-10">
+            {whatsappPoints.map(p => (
+              <div key={p.title} className="border-t border-white/25 pt-5">
+                <h3 className="text-lg font-semibold text-white mb-2">{p.title}</h3>
+                <p className="text-[15px] leading-relaxed text-stone-300">{p.text}</p>
+              </div>
+            ))}
+          </div>
+          <Link href="/integrations" className="inline-flex items-center gap-2 text-[15px] font-semibold text-white underline underline-offset-4 hover:no-underline">
+            What works with Autoura <ArrowRight className="w-4 h-4" aria-hidden />
+          </Link>
+          <p className="mt-8 text-xs text-stone-400">WhatsApp and Meta are trademarks of Meta Platforms, Inc.</p>
         </div>
       </section>
 
