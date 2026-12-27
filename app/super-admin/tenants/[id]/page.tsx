@@ -17,6 +17,26 @@ export default function TenantDetailPage() {
   const [whatsappNumber, setWhatsappNumber] = useState('')
   const [whatsappMessage, setWhatsappMessage] = useState<{ ok: boolean; text: string; canForce?: boolean } | null>(null)
 
+  // May this company use Settings → WhatsApp → Connect WhatsApp (migration 554)? null = could not check.
+  const [whatsappConnect, setWhatsappConnect] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    fetch(`/api/super-admin/tenants/${id}/whatsapp-connect`).then(r => r.json())
+      .then(j => setWhatsappConnect(j?.success ? j.enabled : null)).catch(() => {})
+  }, [id])
+
+  const handleToggleWhatsappConnect = async () => {
+    setSaving('whatsapp-connect')
+    const json = await fetch(`/api/super-admin/tenants/${id}/whatsapp-connect`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: !whatsappConnect }),
+    }).then(r => r.json()).catch(() => null)
+    if (json?.success) setWhatsappConnect(json.enabled)
+    else setWhatsappMessage({ ok: false, text: json?.error || 'Could not change the switch' })
+    setSaving('')
+  }
+
   useEffect(() => {
     async function load() {
       try {
@@ -272,6 +292,22 @@ export default function TenantDetailPage() {
                 Save anyway
               </button>
             )}
+            <div className="mt-4 pt-3 border-t border-gray-700 flex items-center justify-between gap-4">
+              <p className="text-xs text-gray-400">
+                <span className="block text-sm text-white">Connect WhatsApp button</span>
+                Lets this company&apos;s admins connect their own number on Meta, in Settings → WhatsApp. A number set above must be removed first.
+              </p>
+              <button
+                onClick={handleToggleWhatsappConnect}
+                disabled={saving === 'whatsapp-connect' || whatsappConnect === null}
+                aria-pressed={whatsappConnect === true}
+                aria-label="Connect WhatsApp button for this company"
+                className={`flex items-center gap-1.5 text-sm disabled:opacity-50 ${whatsappConnect ? 'text-green-400' : 'text-gray-500 hover:text-gray-300'}`}
+              >
+                {whatsappConnect === null ? 'Unknown' : whatsappConnect ? 'On' : 'Off'}
+                {whatsappConnect ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
+              </button>
+            </div>
           </div>
 
           {/* Members */}
