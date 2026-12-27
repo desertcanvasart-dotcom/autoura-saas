@@ -77,7 +77,7 @@ function AnimatedSection({
 const activeIntegrations = [
   {
     name: "WhatsApp Business API",
-    description: "Receive and answer client WhatsApp conversations in Autoura. WhatsApp runs on the Autoura platform account and our team connects your number for you. AI extracts client details, dates, and preferences from the messages you choose to parse.",
+    description: "Receive and answer client WhatsApp conversations in Autoura. Your agency uses its own WhatsApp number, and our team helps you connect it. AI extracts client details, dates, and preferences from the messages you choose to parse.",
     icon: MessageSquare,
     color: "from-green-500 to-green-600",
     bgColor: "bg-green-50",
