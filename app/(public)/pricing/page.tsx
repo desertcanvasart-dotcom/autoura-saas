@@ -55,6 +55,8 @@ const ALWAYS_INCLUDED = [
   'Quotes, trip pages and messages in the client’s language: 11 languages, every translation checked and approved before it goes out',
   'One link for the whole trip: programme, payments, guide and driver, updates and chat',
   'Online answers from suppliers, with no login needed',
+  'Every conversation tied to its trip request, with a task when a customer waits too long or goes silent',
+  'A booking made by itself when the client accepts the quote',
   'WhatsApp and Gmail in one inbox — voice notes played, sent and transcribed automatically',
   'The full 15-category rate engine, with rate sheets for groups of 1 to 10',
   'AI that reads a supplier’s rate sheet into your rates, for you to check',
@@ -72,6 +74,8 @@ const ALWAYS_INCLUDED = [
 /** Switched on by Autoura for the company that asks, on any plan. */
 const ON_REQUEST = [
   'AI agents that prepare work for your team: supplier rates, trip checks, enquiry follow-ups and past clients. A person approves before anything is sent',
+  'An AI concierge on your website: it chats with visitors, and your team can answer in the same chat',
+  'Trip details read from the chat (dates, travellers, cities, budget), for you to confirm',
   'Trip cost sheets saved to your Google Drive',
   'The Autoura API, to connect your own systems or your own AI agent',
   'Customer pages on your own web address, such as trips.youragency.com',

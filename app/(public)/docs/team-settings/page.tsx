@@ -217,7 +217,7 @@ export default function TeamSettingsPage() {
 
         <h3 className="text-lg font-medium text-gray-900 mb-3">WhatsApp</h3>
         <p className="text-gray-600 mb-4">
-          (Messaging &amp; integrations.) WhatsApp runs on Autoura&rsquo;s WhatsApp account; your number is connected by the Autoura support team, not entered here. The page shows whether it is set up, sends a test message, holds the approved templates that go after a client has been quiet for 24 hours, and counts the messages you sent each month.
+          (Messaging &amp; integrations.) Your own number is connected with the Autoura team&rsquo;s help; if you see <strong>Connect WhatsApp</strong>, an admin can connect or disconnect it here. The page shows whether it is set up, sends a test message, holds the approved templates that go after a client has been quiet for 24 hours, and counts the messages you sent each month.
           <strong> Blocked numbers</strong> lists the numbers your company has blocked, with when, why, how many messages were ignored and the last one&apos;s time. You can block a number by typing it, or unblock one. Owners, admins and managers can change the list. Staff can only see it.
         </p>
 

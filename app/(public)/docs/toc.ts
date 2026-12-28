@@ -57,6 +57,7 @@ import {
   Map,
   Radio,
   MessageCircle,
+  MessagesSquare,
   MonitorSmartphone,
   Rocket,
   Settings,
@@ -103,7 +104,8 @@ export const CATEGORIES: DocCategory[] = [
   {
     label: 'Communicate',
     items: [
-      { href: '/docs/communication', icon: MessageCircle, title: 'Communication', description: 'The Inbox and its All, Email and WhatsApp tabs, voice notes (played, transcribed and sent), sending and downloading files, Polish, blocking a number, AI translation, email signatures, a preview before every email, who answered, and parsing a request into a trip plan or the Quote Builder.' },
+      { href: '/docs/communication', icon: MessageCircle, title: 'Communication', description: 'The Inbox and its All, Email and WhatsApp tabs, website chat, WhatsApp’s 24 hours, templates and STOP, voice notes (played, transcribed and sent), sending and downloading files, Polish, blocking a number, AI translation, email signatures, a preview before every email, who answered, and parsing a request into a trip plan or the Quote Builder.' },
+      { href: '/docs/chat-to-booking', icon: MessagesSquare, title: 'From Chat to Booking', description: 'How a conversation becomes a booking: your website’s chat answered from the Inbox, trip details read from the chat for you to confirm, a quote from the chat, the booking on Accept, and tasks when a request goes quiet.' },
       { href: '/docs/concierge-leads', icon: ConciergeBell, title: 'Leads', description: 'One list of everyone who enquired — AI Concierge briefs and new email, WhatsApp and website enquiries, your own site’s form included — by source and by stage (Lead or Customer); triage briefs and turn them into itineraries.' },
       { href: '/docs/copilot', icon: Sparkles, title: 'AI Copilot', description: 'Review and send AI-drafted replies from the sidebar, your knowledge base and writing rules, the automatic answer to group day tour requests, and Copilot in Reports.' },
       { href: '/docs/message-templates', icon: MailPlus, title: 'Message Templates', description: 'Create and send pre-designed messages via WhatsApp, email, and SMS with placeholder auto-fill.' },
@@ -113,7 +115,7 @@ export const CATEGORIES: DocCategory[] = [
   {
     label: 'Sell',
     items: [
-      { href: '/docs/sales-board', icon: Kanban, title: 'Sales Board', description: 'Every trip request on one board, from the first message to the finished trip: who is waiting, which quotes are out, and why requests are lost.' },
+      { href: '/docs/sales-board', icon: Kanban, title: 'Sales Board', description: 'Every trip request on one board, from the first message to the finished trip: who is waiting, which quotes are out, the trip details read from the chat, and why requests are lost.' },
       { href: '/docs/trip-plans', icon: Route, title: 'Trip Plans', description: 'Agree the days before the price: a plan with no price, up to three options, sent as a web page or PDF; the customer answers, and you price the one they choose.' },
       { href: '/docs/itinerary-creation', icon: Wand2, title: 'Itinerary Creation', description: 'Plan the days first with no price, or build and price trips in the Quote Builder: paste a request, upload a file, or load an itinerary.' },
       { href: '/docs/itineraries', icon: Map, title: 'Itineraries', description: 'Build and edit priced trips day by day, with drag-and-drop reordering, shareable client links, and PDF export.' },

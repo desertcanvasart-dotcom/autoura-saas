@@ -21,7 +21,7 @@ export default function CommunicationPage() {
         Everything you use to talk with clients lives in the <strong>Communicate</strong> section of the sidebar, right under Dashboard and Reports. It holds, in order:
       </p>
       <ul className="list-disc list-inside space-y-1 text-gray-700 mb-4">
-        <li><strong>Inbox</strong> &mdash; every channel in one place: WhatsApp, email and trip chat</li>
+        <li><strong>Inbox</strong> &mdash; every channel in one place: WhatsApp, email, trip chat and your website&apos;s chat</li>
         <li><strong>Email</strong> &mdash; your connected Gmail (the Inbox&apos;s Email tab)</li>
         <li><strong>WhatsApp</strong> &mdash; the WhatsApp inbox (the Inbox&apos;s WhatsApp tab)</li>
         <li><strong>Leads</strong> &mdash; everyone who enquired: AI Concierge briefs and new email, WhatsApp and website enquiries (<Link href="/docs/concierge-leads" className="text-primary-600 hover:underline">guide</Link>)</li>
@@ -47,13 +47,15 @@ export default function CommunicationPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">All Channels</h2>
         <p className="text-gray-600 mb-4">
-          The Inbox&apos;s <strong>All</strong> tab (formerly Conversations) brings your WhatsApp chats, email threads and <strong>trip chat</strong> (messages travellers send from their shared trip page) together in one list, so you see every exchange with a client whatever the channel.
+          The Inbox&apos;s <strong>All</strong> tab (formerly Conversations) brings your WhatsApp chats, email threads and <strong>trip chat</strong> (messages travellers send from their shared trip page) and the chat on your website together in one list, so you see every exchange with a client whatever the channel.
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Filter</strong> by channel (All Channels, WhatsApp Only, Email Only, Trip Chat Only) and by status (Active, Archived, All), or <strong>search</strong> conversations</li>
+          <li><strong>Filter</strong> by channel (All Channels, WhatsApp Only, Email Only, Trip Chat Only, Website Chat Only) and by status (Active, Archived, All), or <strong>search</strong> conversations</li>
           <li><strong>Star</strong> the ones to come back to; unread conversations carry a badge. Read, starred and deleted email follow Gmail both ways, and opening a conversation marks its email read in the shared mailbox for everyone</li>
           <li><strong>Sync Emails</strong> pulls in the latest mail from your connected Gmail</li>
           <li><strong>Reply</strong> from the composer at the bottom: on WhatsApp, text with line breaks and <strong>Polish</strong> (below), with files sent from the WhatsApp tab; on email a rich-text editor with your signatures and attachments, and <strong>Preview</strong> to see the email before it goes. Both offer Copilot&apos;s suggested reply.</li>
+          <li><strong>Website chat</strong> &mdash; when a visitor to your website&apos;s AI concierge leaves an email address or a phone number, the chat opens here. Your answer appears on the website, and the AI stops until you hand the chat back. See <Link href="/docs/chat-to-booking" className="text-primary-600 hover:underline">From Chat to Booking</Link></li>
+          <li><strong>The trip request</strong> &mdash; above the messages: its stage, quote, booking and who handles it, with <strong>Quote this request</strong> and <strong>They said yes</strong></li>
           <li><strong>View Client</strong> opens the linked client&apos;s profile</li>
         </ul>
         <Tip>
@@ -121,7 +123,7 @@ export default function CommunicationPage() {
           <strong>Settings &rsaquo; Messaging &amp; integrations &rsaquo; WhatsApp</strong> (admins) shows the number your clients see under <strong>Your WhatsApp number</strong>:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Your own number</strong> &mdash; Every message to it reaches your company, even from someone who has never written before: they are added to your clients as a new <strong>Lead</strong>, and everything you send goes out from your number. The Autoura team sets it up for you.</li>
+          <li><strong>Your own number</strong> &mdash; Every message to it reaches your company, even from someone who has never written before: they are added to your clients as a new <strong>Lead</strong>, and everything you send goes out from your number. The Autoura team helps you connect it. If the page shows <strong>Connect WhatsApp</strong>, an admin can do it: have a Facebook login, your company&apos;s legal name and website, a number that is not on WhatsApp now, and a payment card ready. Meta charges you directly for the messages it charges for.</li>
           <li><strong>The shared platform number</strong> &mdash; Replies from your existing clients reach you, but someone writing to it for the first time cannot be matched to your company. Ask the Autoura team for your own number.</li>
         </ul>
         <p className="text-gray-600 mt-3">

@@ -68,7 +68,7 @@ function AnimatedSection({
 // What the homepage says
 // ============================================
 // Every claim here was checked against the app on 2026-12-07
-// (docs/audits/SITE-VS-APP-2026-12-07.md). The pictures are real screens of
+// (docs/audits/SITE-VS-APP-2026-12-07.md); the lines about conversations on 2026-12-28. The pictures are real screens of
 // the app, filled with a made-up agency and made-up customers.
 
 const trustSignals = [
@@ -102,6 +102,7 @@ const steps: Step[] = [
       'Type rough notes, and Polish turns them into a finished message in the client\u2019s language',
       'Read foreign messages in your own language',
       'Client voice notes arrive already written out',
+      'Chats from the AI concierge on your website arrive here too. When your team answers, the AI stops',
       'See every email exactly as it will arrive before it goes, and who on your team answered',
     ],
     screen: { src: '/screens/inbox-copilot.webp', alt: 'The Autoura WhatsApp inbox with a customer conversation and a reply drafted by Copilot, ready to use', w: 1600, h: 1110 },
@@ -111,7 +112,8 @@ const steps: Step[] = [
     title: 'See every request, and who is still waiting',
     text: 'Each enquiry becomes a card on the sales board. Cards move by themselves when you reply, send a quote or receive a deposit, so nobody has to keep it up to date.',
     points: [
-      'Customers who wait too long turn amber, then red',
+      'Customers who wait too long turn amber, then red, and someone on your team gets a task',
+      'The same customer is one person, whether they write by WhatsApp, email or on your website',
       'See who opened the quote and who accepted it',
       'Learn why requests are lost, and find the ones that have gone quiet',
     ],
@@ -120,7 +122,7 @@ const steps: Step[] = [
   {
     label: 'Quote correctly',
     title: 'Prices come from your own rates, not from memory',
-    text: 'Paste a conversation and AI lays out the days. Agree them with the customer first if you like, then the Quote Builder prices each one from your hotels, cruises, guides, transport and entrance fees, for the right season and group size.',
+    text: 'Start the quote from the chat, or paste a conversation, and AI lays out the days. Agree them with the customer first if you like, then the Quote Builder prices each one from your hotels, cruises, guides, transport and entrance fees, for the right season and group size.',
     points: [
       'A missing rate is flagged, never guessed',
       'Warnings for a night with no hotel, a wrong hotel name or a very long drive',
@@ -134,10 +136,11 @@ const steps: Step[] = [
   {
     label: 'Let them say yes',
     title: 'Send a page they want to open, not just a PDF',
-    text: 'Your customer gets a beautiful web page in your colours, with your logo and their whole trip, day by day. One button says \u201cAccept this quote\u201d.',
+    text: 'Your customer gets a beautiful web page in your colours, with your logo and their whole trip, day by day. One button says \u201cAccept this quote\u201d, and the booking is made.',
     points: [
       'They can accept, ask a question or say it is not for them',
       'You see when they open it',
+      'They said yes in a message instead? One click makes the booking',
       'Up to three other versions to choose from: other hotels, without hotels, or a guide in another language',
       'In their own language: 11 languages, every sentence checked against your English and approved by you',
       'A PDF is there too, for those who prefer it, and the quote email comes in your look as well',
@@ -191,7 +194,7 @@ const agentPoints = [
 const featureGroups = [
   {
     icon: MessageSquare, title: 'Messages',
-    bullets: ['WhatsApp with photos, files and voice notes', 'Gmail with signatures, templates and scheduled sending', 'Alerts on your phone and computer', 'One list of leads from WhatsApp, email and your website', 'A report of how fast each enquiry is answered', 'Past clients to write to again, and who came back'],
+    bullets: ['WhatsApp with photos, files and voice notes', 'Gmail with signatures, templates and scheduled sending', 'Alerts on your phone and computer', 'One list of leads from WhatsApp, email and your website', 'WhatsApp\u2019s 24-hour rule and STOP requests handled for you', 'A report of how fast each enquiry is answered', 'Past clients to write to again, and who came back'],
   },
   {
     icon: DollarSign, title: 'Rates and pricing',
@@ -215,7 +218,7 @@ const featureGroups = [
   },
   {
     icon: Globe, title: 'Your website',
-    bullets: ['Your tours and an enquiry form on the website you already have', 'Or a website built from your tours, on your own domain', 'Set up together with our team'],
+    bullets: ['Your tours and an enquiry form on the website you already have', 'Or a website built from your tours, on your own domain', 'An AI concierge that chats with visitors, on request', 'Set up together with our team'],
   },
   {
     icon: Users, title: 'Your team',

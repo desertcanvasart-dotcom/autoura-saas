@@ -48,6 +48,9 @@ export default function SalesBoardDocPage() {
           A card shows how long the customer has waited for your reply. It turns <strong>amber</strong> after 2 working hours and <strong>red</strong> after 8.
         </p>
         <p className="text-gray-600 mb-3">
+          After 8 working hours, somebody on your team also gets a task to answer. See <Link href="/docs/chat-to-booking" className="text-primary-600 hover:underline">When a Request Goes Quiet</Link>.
+        </p>
+        <p className="text-gray-600 mb-3">
           An admin sets the days and times with <strong>Working hours</strong>, at the top of the board. Until then, every day from 09:00 to 18:00 counts, in your company&apos;s time zone (<strong>Settings &rsaquo; Company &amp; brand &rsaquo; Company</strong>).
         </p>
         <p className="text-gray-600">
@@ -63,6 +66,9 @@ export default function SalesBoardDocPage() {
           <li><strong>The trip is booked</strong> &mdash; messages stay with that trip until it ends</li>
           <li><strong>The request was lost, the trip was cancelled or is over, or nobody wrote for 60 days</strong> &mdash; the next message opens a new request. The old messages stay with the old one</li>
         </ul>
+        <p className="text-gray-600 mb-3">
+          <strong>Trip details</strong> can be read from the chat: dates, travellers, cities, budget and nationality, each for you to confirm. The Autoura team switches this on for your company. See <Link href="/docs/chat-to-booking" className="text-primary-600 hover:underline">From Chat to Booking</Link>.
+        </p>
         <p className="text-gray-600 mb-3">
           <strong>Quote this request</strong> above the messages opens the Quote Builder with the client and the trip details you confirmed. <strong>They said yes</strong> marks the quote accepted and makes the booking.
         </p>
