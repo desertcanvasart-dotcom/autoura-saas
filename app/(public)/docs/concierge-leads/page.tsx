@@ -21,7 +21,7 @@ export default function ConciergeLeadsPage() {
         <strong>Leads</strong> is one list of everyone who has enquired, wherever they came from: planning briefs from your website&apos;s AI Concierge, and the new people who wrote to you by email, WhatsApp or your website&apos;s form. You can see at a glance who is still a lead and who has already booked. To follow each request until the trip is over, use the <Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales Board</Link>.
       </p>
       <p className="text-gray-600 mb-8">
-        When a visitor chats with the AI Concierge on your website, the conversation is distilled into a structured planning brief and delivered straight to your team &mdash; most of this guide is about triaging those briefs.
+        When a visitor chats with the AI Concierge on your website, the conversation is distilled into a structured planning brief and delivered straight to your team &mdash; most of this guide is about triaging those briefs. You can also answer the chat itself: once the visitor leaves an email address or a phone number, it opens in the Inbox. See <Link href="/docs/chat-to-booking" className="text-primary-600 hover:underline">From Chat to Booking</Link>.
       </p>
 
       {/* Every source */}

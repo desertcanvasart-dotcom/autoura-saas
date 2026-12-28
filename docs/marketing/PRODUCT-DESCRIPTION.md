@@ -79,7 +79,17 @@ tour manager. Time-poor, margin-sensitive, WhatsApp-native.
 ## 5. Feature inventory by pillar
 
 ### Communication & AI
-- Unified cross-channel inbox (WhatsApp + email in one conversation view)
+- Unified cross-channel inbox (WhatsApp, email, trip chat and website chat in
+  one conversation view), each conversation tied to its trip request
+- Website chat: the AI concierge on the operator's website answers visitors;
+  once they leave an email or a phone number the chat opens in the inbox, the
+  team answers in the same chat (by email or WhatsApp if the visitor left) and
+  the AI stops until it is handed back (on request)
+- Trip details read from the chat (dates, travellers, cities, budget,
+  nationality) as suggestions a person confirms (on request); the quote starts
+  from them, and an accepted quote makes the booking
+- Tasks when a customer waits 8 working hours or is silent for 3 days, and a
+  warning before WhatsApp's 24 hours end; approved templates; STOP respected
 - Full Gmail integration (two-way, OAuth, per-tenant)
 - WhatsApp via Twilio: inbound webhook, outbound documents (quotes, invoices,
   receipts, contracts, reminders, supplier notifications)
