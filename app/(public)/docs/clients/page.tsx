@@ -28,10 +28,26 @@ export default function ClientsPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Lead, Customer, Inactive, Blocked</h2>
         <p className="text-gray-600 mb-3">Every client has a stage:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Lead</strong> &mdash; has asked, nothing booked yet. A client created from an inbound email, a WhatsApp message or a concierge brief starts here.</li>
+          <li><strong>Lead</strong> &mdash; has asked, nothing booked yet. A client created from an inbound email, a WhatsApp message, a website chat or a concierge brief starts here.</li>
           <li><strong>Customer</strong> &mdash; has booked at least once. The first booking moves a lead here by itself.</li>
           <li><strong>Inactive</strong> and <strong>Blocked</strong> &mdash; set by hand on the Edit page.</li>
         </ul>
+      </section>
+
+      {/* Conversations */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Clients and their conversations</h2>
+        <p className="text-gray-600 mb-3">
+          This page is about the client&apos;s record. What they write to you is in the <strong>Inbox</strong>, and each trip they ask for is a card on the <Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales Board</Link>. The three belong together:
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
+          <li><strong>The client is made for you</strong> &mdash; when someone new writes on WhatsApp, sends an enquiry by email, or leaves their contact details on your website. Their request opens with them</li>
+          <li><strong>One client, every channel</strong> &mdash; the same person is recognised by their email or phone number, wherever they write</li>
+          <li><strong>One client, several trips</strong> &mdash; each trip has its own request, and its messages stay with it</li>
+        </ul>
+        <p className="text-gray-600">
+          To follow a customer from the first message to the booking, read <Link href="/docs/chat-to-booking" className="text-primary-600 hover:underline">From Chat to Booking</Link>.
+        </p>
       </section>
 
       {/* The list */}

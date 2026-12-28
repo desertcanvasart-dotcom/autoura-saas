@@ -24,7 +24,7 @@ export default function ChatToBookingPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">The Steps</h2>
         <ol className="list-decimal list-inside space-y-2 text-gray-700 mb-3">
-          <li><strong>They write</strong> &mdash; on WhatsApp, by email, in your website&apos;s chat or through its form. It all arrives in the <strong>Inbox</strong>, and the same person is one client, however they write</li>
+          <li><strong>They write</strong> &mdash; on WhatsApp, by email, in your website&apos;s chat or through its form. It all arrives in the <strong>Inbox</strong>, and the same person is one <Link href="/docs/clients" className="text-primary-600 hover:underline">client</Link>, however they write</li>
           <li><strong>It becomes a request</strong> &mdash; a card on the <Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales Board</Link>. The Inbox shows it above the messages: its stage, quote, booking and who handles it</li>
           <li><strong>The trip details are filled in</strong> &mdash; where this is switched on, Autoura reads the chat and suggests the dates, travellers and cities. You confirm them</li>
           <li><strong>You quote</strong> &mdash; <strong>Quote this request</strong> opens the Quote Builder with the details you confirmed</li>
