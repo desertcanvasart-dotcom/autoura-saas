@@ -49,3 +49,7 @@ An answer to the email goes to the company's mailbox and joins the same conversa
 ## Turning it off
 
 Switch the concierge off for the company (Super admin): the call is refused, and the website's chat carries on with the AI alone.
+
+## Speed
+
+The visitor waits for this call before the AI answers, and the website gives up after 4 seconds (nothing is lost: it sends everything again with the next message). Reads that do not depend on each other go together, and the bell, the contact details on the client, un-archiving and the secret's date are done after the answer (`later`, Next's `after`). `lib/__tests__/website-chat.test.ts` counts the trips to the database an answer waits for; a change that adds one fails there.
