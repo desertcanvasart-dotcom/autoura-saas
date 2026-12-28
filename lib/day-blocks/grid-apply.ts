@@ -307,6 +307,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   // Entrance fees: the paid attractions, as the library resolved them.
   const paidAttractions = pkg ? block.attractions.filter(a => !sightCovered(pkg, a)) : block.attractions
   if (pkg && paidAttractions.length < block.attractions.length) filled.push('entrance (in the package)')
+  const feeCities: (string | null | undefined)[] = []
   if (paidAttractions.length > 0) {
     const fees: SelectedItem[] = []
     for (const name of paidAttractions) {
@@ -316,6 +317,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
         const candidates = rates.entrance_fees.filter(o => norm(o.name) === norm(feeName))
         const opt = candidates.find(o => sameCity(o.city, city)) ?? candidates[0]
         if (opt) {
+          feeCities.push(opt.city)
           if (!fees.some(f => f.rateId === opt.id)) fees.push(item(opt))
         } else {
           toPick.push(`Entrance fee: ${name}`)
@@ -327,6 +329,15 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   } else {
     set('entrance_fees', [])
   }
+
+  // A road move whose sights are all where it ends (Cairo → Alexandria, the
+  // Alexandria sights, the night there): the guide and lunch are looked for
+  // there first, then in the city the day leaves from. The car still starts
+  // from that city.
+  const seenAt = block.night === 'move' && block.to_city && !isFlight(block)
+    && feeCities.length > 0 && feeCities.every(c => sameCity(c, block.to_city)) ? block.to_city : null
+  const place = seenAt ?? city
+  const otherwise = seenAt ? city : start
 
   // Guide.
   if (cover?.guide) {
@@ -342,8 +353,10 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
       ...rates.guide.filter(o => sameCity(o.city, where)),
       ...rates.guide.filter(o => !sameCity(o.city, where) && (o.cities ?? []).some(c => sameCity(c, where))),
     ]
-    const inCity = guidesIn(city)
-    const local = inCity.length ? inCity : start ? guidesIn(start) : []
+    // At the end of a road move only a guide based there: one who merely covers
+    // it (a Cairo guide who lists Abu Simbel) is no nearer than the start's own.
+    const inCity = seenAt ? rates.guide.filter(o => sameCity(o.city, seenAt)) : guidesIn(place)
+    const local = inCity.length ? inCity : otherwise ? guidesIn(otherwise) : []
     const pool = preferLanguage(local.length ? local : rates.guide.filter(o => !o.city), opts.guideLanguage)
     const kind = block.guide === 'assistant' ? /assistant/i : block.guide === 'spot' ? /spot/i : null
     const opt = kind ? pool.find(o => kind.test(o.name)) : pool.find(o => !/assistant|meet|spot/i.test(o.name)) ?? pool[0]
@@ -352,7 +365,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
       set('guide', [item(opt)])
       filled.push(label.toLowerCase())
     } else {
-      toPick.push(`${label} in ${city || 'this city'}`)
+      toPick.push(`${label} in ${place || 'this city'}`)
     }
   }
 
@@ -364,13 +377,13 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     if (cover?.meals[m]) continue // the package gives it
     if (/ship|camp|hotel|board/i.test(meal.venue ?? '')) continue
     const kind = new RegExp(m, 'i')
-    const opt = rates.meals.find(o => sameCity(o.city, city) && kind.test(o.category || o.name))
-      ?? (start ? rates.meals.find(o => sameCity(o.city, start) && kind.test(o.category || o.name)) : undefined)
+    const opt = rates.meals.find(o => sameCity(o.city, place) && kind.test(o.category || o.name))
+      ?? (otherwise ? rates.meals.find(o => sameCity(o.city, otherwise) && kind.test(o.category || o.name)) : undefined)
     if (opt) {
       meals.push(item(opt))
       filled.push(m)
     } else {
-      toPick.push(`${m[0].toUpperCase()}${m.slice(1)} in ${city || 'this city'}`)
+      toPick.push(`${m[0].toUpperCase()}${m.slice(1)} in ${place || 'this city'}`)
     }
   }
   set('meals', meals)
