@@ -18,6 +18,8 @@ import type { SiteChat } from './payload'
 export type ChatMode = 'ai' | 'team'
 export interface TeamReply { id: string; content: string; sender_name: string | null; created_at: string }
 export interface ChatAnswer { known: boolean; mode: ChatMode; replies: TeamReply[] }
+/** Runs work once the website has its answer: the visitor waits for the answer, not for this. */
+export type Later = (work: () => Promise<unknown>) => void
 interface Bell { tenant_id: string; dedupe_key: string; type: string; title: string; message: string; link: string }
 
 interface ChatRow {
@@ -53,13 +55,24 @@ async function conversationFor(db: SupabaseClient, tenantId: string, who: { name
  * Keeps what the website sent and says who answers now, with the team's
  * answers the website does not have. A visitor without an email or a phone
  * number is not kept (owner, 2026-12-28).
+ *
+ * The visitor waits for this before the AI answers, and the website gives up
+ * after 4 seconds. Every trip to the database counts: what does not depend on
+ * each other goes together, and what the answer does not need goes to `later`.
  */
 export async function recordSiteChat(
-  db: SupabaseClient, tenantId: string, brand: string | null, sent: SiteChat, deps: { notify: (bell: Bell) => Promise<unknown> },
-): Promise<ChatAnswer> {
+  db: SupabaseClient, tenantId: string, brand: string | null, sent: SiteChat, deps: {
+    notify: (bell: Bell) => Promise<unknown>; later: Later
+    /** Read before; it only has to be true before anything is written. */
+    allowed?: Promise<boolean>
+  },
+): Promise<ChatAnswer | null> {
   const now = new Date().toISOString()
   const find = async () => must('chat', await db.from('website_chats').select(CHAT).eq('tenant_id', tenantId).eq('site_conversation_id', sent.conversationId).maybeSingle()) as ChatRow | null
-  let chat = await find()
+  const [allowed, found] = await Promise.all([deps.allowed ?? true, find()])
+  if (!allowed) return null
+  let chat = found
+  const later = (what: string, work: () => Promise<unknown>) => deps.later(() => work().catch(e => console.error(`website chat: ${what}:`, e instanceof Error ? e.message : e)))
 
   if (sent.deleted) {
     if (chat) {
@@ -71,64 +84,75 @@ export async function recordSiteChat(
   if (!chat && !sent.email && !sent.phone) return { known: false, mode: 'ai', replies: [] }
 
   const isNew = !chat
+  let madeHere = false
   const who = {
     name: sent.name ?? chat?.visitor_name ?? null, email: sent.email ?? chat?.visitor_email ?? null,
     phone: sent.phone ?? chat?.visitor_phone ?? null, language: sent.language,
   }
   if (!chat) {
-    const { error } = await db.from('website_chats').insert({
+    const { data, error } = await db.from('website_chats').insert({
       tenant_id: tenantId, site_conversation_id: sent.conversationId, brand, language: sent.language,
       unified_conversation_id: await conversationFor(db, tenantId, who), visitor_name: who.name, visitor_email: who.email, visitor_phone: who.phone,
-    })
+    }).select(CHAT).maybeSingle()
     // 23505: two calls at once; the other one made it.
     if (error && error.code !== '23505') throw new Error(`chat: ${error.message}`)
-    chat = await find()
+    madeHere = !!data
+    chat = (data as ChatRow | null) ?? await find()
     if (!chat) throw new Error('chat: not saved')
   } else if (who.name !== chat.visitor_name || who.email !== chat.visitor_email || who.phone !== chat.visitor_phone || !chat.unified_conversation_id) {
     // They told us more. An email or number nobody had fills the gap; what is there stays.
     const conversationId = chat.unified_conversation_id ?? await conversationFor(db, tenantId, who)
     must('chat', await db.from('website_chats').update({ visitor_name: who.name, visitor_email: who.email, visitor_phone: who.phone, unified_conversation_id: conversationId }).eq('id', chat.id).eq('tenant_id', tenantId))
     chat = { ...chat, unified_conversation_id: conversationId }
-    await fillGaps(db, tenantId, conversationId, who)
+    later('contact not added', () => fillGaps(db, tenantId, conversationId, who))
   }
 
-  let added: Array<{ author: string; content: string; created_at: string }> = []
-  if (sent.messages.length) {
-    added = must('messages', await db.from('website_chat_messages').upsert(
-      sent.messages.map(m => ({ tenant_id: tenantId, chat_id: chat!.id, site_message_id: m.id, author: m.author, content: m.content, created_at: m.at })),
-      { onConflict: 'chat_id,site_message_id', ignoreDuplicates: true },
-    ).select('author, content, created_at')) as typeof added
-  }
-  if (sent.received.length) {
-    must('received answers', await db.from('website_chat_messages').update({ delivered_at: now }).eq('chat_id', chat.id).eq('tenant_id', tenantId)
-      .eq('author', 'team').is('delivered_at', null).in('id', sent.received))
-  }
+  const chatId = chat.id
   const askedNow = sent.wantsPerson && !chat.wants_person_at
-  if (sent.present || askedNow) {
-    must('chat', await db.from('website_chats').update({ ...(sent.present ? { last_seen_at: now } : {}), ...(askedNow ? { wants_person_at: now } : {}) }).eq('id', chat.id).eq('tenant_id', tenantId))
+  // One after the other: both make the database count the conversation again,
+  // and at once the later count could miss the new message.
+  const keep = async () => {
+    const added = !sent.messages.length ? [] : must('messages', await db.from('website_chat_messages').upsert(
+      sent.messages.map(m => ({ tenant_id: tenantId, chat_id: chatId, site_message_id: m.id, author: m.author, content: m.content, created_at: m.at })),
+      { onConflict: 'chat_id,site_message_id', ignoreDuplicates: true },
+    ).select('author, content, created_at')) as Array<{ author: string; content: string; created_at: string }>
+    if (sent.received.length) {
+      must('received answers', await db.from('website_chat_messages').update({ delivered_at: now }).eq('chat_id', chatId).eq('tenant_id', tenantId)
+        .eq('author', 'team').is('delivered_at', null).in('id', sent.received))
+    }
+    return added
   }
+  const seen = async () => {
+    if (sent.present || askedNow) must('chat', await db.from('website_chats').update({ ...(sent.present ? { last_seen_at: now } : {}), ...(askedNow ? { wants_person_at: now } : {}) }).eq('id', chatId).eq('tenant_id', tenantId))
+  }
+  const [added] = await Promise.all([keep(), seen()])
 
   const wrote = added.filter(m => m.author === 'visitor').sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).pop()
-  if (wrote && chat.unified_conversation_id) {
+  const conversationId = chat.unified_conversation_id
+  if (wrote && conversationId) {
     // Somebody writing is not an archived matter.
-    must('inbox conversation', await db.from('unified_conversations').update({ status: 'active' }).eq('id', chat.unified_conversation_id).eq('tenant_id', tenantId).eq('status', 'archived'))
+    later('conversation still archived', async () => must('inbox conversation', await db.from('unified_conversations').update({ status: 'active' }).eq('id', conversationId).eq('tenant_id', tenantId).eq('status', 'archived')))
   }
   // While the AI answers, the bell rings once; then for every message that waits for a person.
   if (isNew || askedNow || (wrote && chat.mode === 'team')) {
     const name = who.name ?? who.email ?? who.phone ?? 'A visitor'
-    await deps.notify({
-      tenant_id: tenantId, dedupe_key: `webchat:${chat.id}`, type: 'website_chat',
+    later('the bell did not ring', () => deps.notify({
+      tenant_id: tenantId, dedupe_key: `webchat:${chatId}`, type: 'website_chat',
       title: askedNow ? `${name} asks for a person in the website chat` : isNew ? `${name} is in the website chat` : `${name} wrote in the website chat`,
       message: bellSnippet(wrote?.content ?? 'Open the chat to answer.'),
-      link: `/inbox?channel=all&id=${chat.unified_conversation_id ?? ''}`,
-    }).catch(e => console.error('website chat: the bell did not ring:', e instanceof Error ? e.message : e))
+      link: `/inbox?channel=all&id=${conversationId ?? ''}`,
+    }))
   }
 
-  const replies = must('team answers', await db.from('website_chat_messages').select('id, content, sender_name, created_at').eq('chat_id', chat.id).eq('tenant_id', tenantId)
-    .eq('author', 'team').is('delivered_at', null).order('created_at').limit(100)) as TeamReply[]
+  // Nobody has answered a chat that is a moment old.
+  if (madeHere) return { known: true, mode: 'ai', replies: [] }
   // Read again: the team may have answered while this ran.
-  const { mode } = must('chat', await db.from('website_chats').select('mode').eq('id', chat.id).single()) as { mode: ChatMode }
-  return { known: true, mode, replies }
+  const [answers, current] = await Promise.all([
+    db.from('website_chat_messages').select('id, content, sender_name, created_at').eq('chat_id', chatId).eq('tenant_id', tenantId)
+      .eq('author', 'team').is('delivered_at', null).order('created_at').limit(100),
+    db.from('website_chats').select('mode').eq('id', chatId).single(),
+  ])
+  return { known: true, mode: (must('chat', current) as { mode: ChatMode }).mode, replies: must('team answers', answers) as TeamReply[] }
 }
 
 async function fillGaps(db: SupabaseClient, tenantId: string, conversationId: string, who: { email: string | null; phone: string | null }) {

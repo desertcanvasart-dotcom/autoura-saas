@@ -14,7 +14,10 @@ const h = vi.hoisted(() => ({
   bells: [] as Array<{ title: string; message: string; link: string; dedupe_key: string }>,
   mails: [] as Array<{ to: string; html: string; replyTo?: string }>, mailWorks: true,
   whatsapps: [] as Array<{ to: string; body: string }>, whatsappWorks: true,
+  // Trips to the database one after another (those made together count once), and what waits until the website has its answer.
+  busy: 0, trips: 0, answeredAfter: 0, later: [] as Array<() => Promise<unknown>>,
 }))
+vi.mock('next/server', async original => ({ ...(await original<object>()), after: (work: () => Promise<unknown>) => { h.later.push(work) } }))
 vi.mock('@/lib/supabase-server', () => ({
   createAdminClient: () => h.db,
   requireAuth: async () => ({ error: null, status: 200, supabase: h.db, tenant_id: h.tenant, user: { id: h.user }, role: h.role }),
@@ -27,7 +30,8 @@ vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: async (m: never) => { if
 const q = (c: string) => `"${c}"`
 function client(pg: PGlite) {
   const run = async (sql: string, p: unknown[]) => {
-    try { return { data: (await pg.query(sql, p)).rows as Record<string, unknown>[], error: null } } catch (e) { return { data: null, error: { message: (e as Error).message, code: (e as { code?: string }).code } } }
+    if (h.busy++ === 0) h.trips++
+    try { return { data: (await pg.query(sql, p)).rows as Record<string, unknown>[], error: null } } catch (e) { return { data: null, error: { message: (e as Error).message, code: (e as { code?: string }).code } } } finally { h.busy-- }
   }
   const from = (table: string) => {
     let verb: 'select' | 'insert' | 'update' = 'select', rows: Record<string, unknown>[] = [], cols = '*', order = '', limit = '', conflict = '', one: false | 'maybe' | 'one' = false
@@ -97,10 +101,13 @@ let sendAwayReplies: typeof import('@/lib/website-chat/server')['sendAwayReplies
 const site = async (body: object, o: { secret?: string; dry?: boolean } = {}) => {
   const raw = JSON.stringify({ brand: 'alpha', ...body })
   const t = Math.floor(Date.now() / 1000)
+  h.trips = 0
   const res = await hook(new Request('https://app.test/api/webhooks/website-chat', { method: 'POST', body: raw, headers: {
     'x-autoura-signature': `t=${t},v1=${createHmac('sha256', o.secret ?? secret).update(`${t}.${raw}`).digest('hex')}`, 'x-autoura-timestamp': String(t),
     ...(o.dry ? { 'x-autoura-dry-run': 'true' } : {}),
   } }) as never)
+  h.answeredAfter = h.trips
+  while (h.later.length) await h.later.shift()!()
   return { status: res.status, ...(await res.json()) } as { status: number; code?: string; data: { known: boolean; mode: string; replies: Array<{ id: string; content: string; sender_name: string | null }> } }
 }
 const said = (role: 'user' | 'assistant', content: string, id = `m${++n}`) => ({ id, role, content, created_at: new Date().toISOString() })
@@ -196,6 +203,32 @@ describe('a visitor reaches the inbox', () => {
     const chat = await chatOf(c)
     expect(await rows('select content from website_chat_messages where chat_id = $1', [chat.id])).toEqual([{ content: '[deleted by the visitor]' }])
     expect(await rows('select visitor_email, visitor_phone from website_chats where id = $1', [chat.id])).toEqual([{ visitor_email: null, visitor_phone: null }])
+  })
+})
+
+// Each trip took 0.2 s in production, and the website gives up after 4 s (2026-12-28).
+describe('the visitor does not wait long', () => {
+  it('for a new chat, a message, more details, or a look for news', async () => {
+    const c = conversation()
+    const who = { phone: `+4477009${String(10000 + n).slice(-5)}` }
+    const trips: Record<string, number> = {}
+    const call = async (what: string, body: object) => { await site({ conversation_id: c, visitor: who, present: true, ...body }); trips[what] = h.answeredAfter }
+    await call('new', { messages: [said('user', 'Hello')] })
+    await call('message', { messages: [said('user', 'And hotels?')] })
+    await call('details', { visitor: { ...who, email: `d${n}@example.com`, name: 'Dee' }, messages: [said('user', 'my email')] })
+    await call('news', {})
+    expect(trips).toEqual({ new: 8, message: 5, details: 6, news: 5 })
+  })
+
+  it('and gets the answer when the bell does not ring', async () => {
+    const c = conversation()
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const push = h.bells.push
+    h.bells.push = () => { throw new Error('no bell') }
+    expect((await site({ conversation_id: c, visitor: { email: 'nobell@example.com' }, messages: [said('user', 'Hi')] })).status).toBe(200)
+    h.bells.push = push
+    expect(quiet).toHaveBeenCalledWith('website chat: the bell did not ring:', 'no bell')
+    quiet.mockRestore()
   })
 })
 

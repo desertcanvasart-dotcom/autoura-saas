@@ -12,7 +12,7 @@
 // included. Dry-run checks all of it and writes nothing.
 // ============================================
 
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-server'
 import { notifyTeam } from '@/lib/notifications'
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, REQUEST_ID_HEADER, DRY_RUN_HEADER } from '@/lib/concierge-webhook-auth'
@@ -53,14 +53,16 @@ export async function POST(request: NextRequest) {
     if (!decided.brand) return json({ success: false, error: 'brand is required.', code: 'unknown_brand' }, 422)
     const routing = await resolveConciergeTenant(db, decided.brand)
     if (!routing.ok) return json({ success: false, error: routing.message, code: routing.code }, routing.code === 'no_tenant' ? 500 : 422)
-    if (!(await isConciergeEnabled(db, routing.tenantId))) {
-      return json({ success: false, error: 'The concierge is not switched on for this company.', code: 'concierge_disabled' }, 403)
-    }
-    if (request.headers.get(DRY_RUN_HEADER) === 'true') return json({ success: true, dry_run: true, data: { tenant_id: routing.tenantId, brand: decided.brand } })
+    const allowed = isConciergeEnabled(db, routing.tenantId)
+    const off = () => json({ success: false, error: 'The concierge is not switched on for this company.', code: 'concierge_disabled' }, 403)
+    if (request.headers.get(DRY_RUN_HEADER) === 'true') return !(await allowed) ? off() : json({ success: true, dry_run: true, data: { tenant_id: routing.tenantId, brand: decided.brand } })
 
     // Not on every look for news: it is only a date for the super admin.
-    if (read.chat.messages.length) await stampSecretUse(db, decided.brand, verify.secretUsed)
-    return json({ success: true, data: await recordSiteChat(db as never, routing.tenantId, decided.brand, read.chat, { notify: notifyTeam }) })
+    const brand = decided.brand
+    const data = await recordSiteChat(db as never, routing.tenantId, brand, read.chat, { notify: notifyTeam, later: work => after(work), allowed })
+    if (!data) return off()
+    if (read.chat.messages.length) after(() => stampSecretUse(db, brand, verify.secretUsed))
+    return json({ success: true, data })
   } catch (err) {
     console.error('[website chat] failed', { requestId, error: err instanceof Error ? err.message : err })
     return json({ success: false, error: 'The chat could not be saved. Safe to retry.' }, 500)
