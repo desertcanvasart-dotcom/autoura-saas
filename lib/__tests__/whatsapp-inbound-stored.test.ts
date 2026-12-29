@@ -59,6 +59,10 @@ vi.mock('next/server', async (orig) => ({
 vi.mock('@/lib/ai-guard', () => ({ inboundAiAllowed: async () => true }))
 vi.mock('twilio', () => ({ default: { validateRequest: () => true } }))
 vi.mock('@/lib/notifications', () => ({ notifyTeam: async () => {}, bellSnippet: (s: string) => s }))
+// A held message emails the super admins: never for real from a test, even
+// on a machine whose settings hold a working email key.
+const alerts = vi.hoisted(() => [] as string[])
+vi.mock('@/lib/email', async orig => ({ ...(await orig<object>()), sendSystemEmail: async (m: { subject: string }) => { alerts.push(m.subject); return { sent: true } } }))
 vi.mock('@/lib/copilot-suggest', () => ({ generateDraftReplies: async () => {} }))
 vi.mock('@/lib/whatsapp', () => ({
   sendWhatsAppMessage: async (m: unknown) => { sends.push(m); return { success: true, messageId: 'SMout' } },
