@@ -16746,6 +16746,7 @@ export interface Database {
       }
       whatsapp_held_messages: {
         Row: {
+          alerted_at: string | null
           id: string
           message_sid: string
           from_number: string
@@ -16766,6 +16767,7 @@ export interface Database {
           assigned_conversation_id: string | null
         }
         Insert: {
+          alerted_at?: string | null
           id?: string
           message_sid: string
           from_number: string
@@ -16786,6 +16788,7 @@ export interface Database {
           assigned_conversation_id?: string | null
         }
         Update: {
+          alerted_at?: string | null
           id?: string
           message_sid?: string
           from_number?: string
@@ -16905,6 +16908,7 @@ export interface Database {
       }
       whatsapp_outbound: {
         Row: {
+          from_number: string | null
           id: string
           tenant_id: string | null
           message_sid: string
@@ -16922,6 +16926,7 @@ export interface Database {
           template_name: string | null
         }
         Insert: {
+          from_number?: string | null
           id?: string
           tenant_id?: string | null
           message_sid: string
@@ -16939,6 +16944,7 @@ export interface Database {
           template_name?: string | null
         }
         Update: {
+          from_number?: string | null
           id?: string
           tenant_id?: string | null
           message_sid?: string
@@ -17812,6 +17818,7 @@ export interface Database {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
       }
+      viewer_company_ids: { Args: never; Returns: string[] }
       user_has_role: {
         Args: {
           required_roles?: string[]
