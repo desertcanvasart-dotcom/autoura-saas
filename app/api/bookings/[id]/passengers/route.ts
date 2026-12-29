@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
+import { isViewer, withoutPassport } from '@/lib/viewer-reads'
 
 // GET passengers for a booking
 export async function GET(
@@ -38,7 +39,7 @@ export async function GET(
 
     return NextResponse.json({
       success: true,
-      data: passengers || []
+      data: isViewer(authResult.role) ? (passengers || []).map(withoutPassport) : passengers || []
     })
   } catch (error: any) {
     console.error('Error in passengers GET:', error)

@@ -31,6 +31,7 @@ import { resolveTransportSuppliers, type TransportSupplierRow } from '@/lib/pric
 import { onRequestIn } from '@/lib/pricing/people-prices'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
+import { costsDenied } from '@/lib/api-role-gate'
 import { clientMetadata, loadOwnAddresses, type OwnAddresses } from '@/lib/email/own-address'
 import { aiBudgetDenied, aiInputTooLong } from '@/lib/ai-guard'
 
@@ -356,6 +357,8 @@ export async function POST(request: NextRequest) {
     if (authResult.error !== null) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
     const { tenant_id } = authResult
     if (!tenant_id) {
       return NextResponse.json({ success: false, error: 'No tenant' }, { status: 403 })

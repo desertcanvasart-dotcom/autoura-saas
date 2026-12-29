@@ -1,7 +1,7 @@
 import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
-import { gateRole } from '@/lib/api-role-gate'
+import { costsDenied, gateRole } from '@/lib/api-role-gate'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { loadWritingContext, draftTripWriting, type WritingContext } from '@/lib/trip-page/writing-draft'
 import {
@@ -62,8 +62,10 @@ function view(ctx: WritingContext, row: WritingRow | null) {
 
 async function context(type: string, id: string) {
   if (type !== 'b2c') return { error: bad('The trip page is for client quotes only.') }
-  const { user, tenant_id } = await requireAuth()
+  const { user, tenant_id, role } = await requireAuth()
   if (!user || !tenant_id) return { error: bad('Authentication failed', 401) }
+  const hidden = costsDenied(role)
+  if (hidden) return { error: hidden }
   const admin = createAdminClient()
   const itineraryId = await itineraryOf(admin, tenant_id, id)
   if (!itineraryId) return { error: bad('This quote has no itinerary to write about.', 404) }

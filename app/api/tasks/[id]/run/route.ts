@@ -5,7 +5,7 @@ export const runtime = 'nodejs'
 
 import { NextResponse, after } from 'next/server'
 import { requireAuth, createAuthenticatedClient, adminDb } from '@/lib/supabase-server'
-import { roleDenied } from '@/lib/api-role-gate'
+import { costsDenied, roleDenied } from '@/lib/api-role-gate'
 import { startRun, executeRun } from '@/lib/agents/runtime/run'
 import { ringHandBack } from '@/lib/agents/runtime/bell'
 
@@ -36,6 +36,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+  const hidden = costsDenied(auth.role)
+  if (hidden) return hidden
   const { id } = await params
   if (!(await visibleTask(id))) return NextResponse.json({ success: false, error: 'No such task.' }, { status: 404 })
   const { data, error } = await adminDb().from('agent_task_runs').select(RUN_COLS)

@@ -22,7 +22,7 @@ vi.mock('@/lib/ai/anthropic-client', async (importOriginal) => {
 })
 
 vi.mock('@/lib/supabase-server', () => ({
-  requireAuth: async () => ({ error: null, tenant_id: 't1', user: { id: 'u1' } }),
+  requireAuth: async () => ({ error: null, tenant_id: 't1', role: 'manager', user: { id: 'u1' } }),
 }))
 
 // One entrance fee is enough to make the rate catalog non-empty.

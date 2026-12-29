@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
+import { costsDenied } from '@/lib/api-role-gate'
 
 // GET /api/partners/[id]/template-data?type=hotel|guide|restaurant|airport_staff
 export async function GET(
@@ -15,6 +16,8 @@ export async function GET(
         { status: authResult.status }
       )
     }
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
 
     const adminClient = createAdminClient()
     const tenant_id = authResult.tenant_id

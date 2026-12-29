@@ -25,6 +25,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
+import { costsDenied } from '@/lib/api-role-gate'
 import { extrasAdmin } from '@/lib/booking-extras-db'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { resolveMarkup } from '@/lib/pricing/resolve-margin'
@@ -38,6 +39,8 @@ export const dynamic = 'force-dynamic'
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ error: auth.error }, { status: auth.status })
+  const hidden = costsDenied(auth.role)
+  if (hidden) return hidden
   const tenantId = auth.tenant_id
   const { id } = await params
   const typed = createAdminClient()

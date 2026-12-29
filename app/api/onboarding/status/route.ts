@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { pageReader } from '@/lib/viewer-reads'
 
 export async function GET(request: NextRequest) {
   try {
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Get tenant info
-    const { data: tenant, error: tenantError } = await supabase
+    const { data: tenant, error: tenantError } = await pageReader(authResult)
       .from('tenants')
       .select('company_name, default_currency, services_offered, company_website, company_phone, tagline')
       .eq('id', tenant_id)

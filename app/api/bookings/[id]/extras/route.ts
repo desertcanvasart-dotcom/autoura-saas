@@ -12,7 +12,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { extrasAdmin } from '@/lib/booking-extras-db'
 import { extrasTotal, isPriced, lineAmount, type BookingExtraLine } from '@/lib/booking-extras'
-import { roleDenied } from '@/lib/api-role-gate'
+import { costsDenied, roleDenied } from '@/lib/api-role-gate'
 import { closeSuggestion, openSuggestions, reopenSuggestion } from '@/lib/extras-chat/suggestions'
 import { chatRef } from '@/lib/extras-chat/chat-ref'
 
@@ -41,6 +41,8 @@ async function loadBooking(bookingId: string, tenantId: string) {
 export async function GET(_request: NextRequest, { params }: Ctx) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ error: auth.error }, { status: auth.status })
+  const hidden = costsDenied(auth.role)
+  if (hidden) return hidden
   const tenantId = auth.tenant_id
   const { id } = await params
 

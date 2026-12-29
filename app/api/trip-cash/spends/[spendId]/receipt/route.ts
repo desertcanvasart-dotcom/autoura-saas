@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
+import { costsDenied } from '@/lib/api-role-gate'
 import { RECEIPTS_BUCKET } from '@/lib/trip-cash-server'
 
 // GET /api/trip-cash/spends/[spendId]/receipt — open the receipt: a redirect
@@ -8,6 +9,8 @@ import { RECEIPTS_BUCKET } from '@/lib/trip-cash-server'
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ spendId: string }> }) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+  const hidden = costsDenied(auth.role)
+  if (hidden) return hidden
   const { spendId } = await params
   const db = adminDb()
   const { data: s } = await db.from('trip_cash_spends').select('receipt_path').eq('id', spendId).eq('tenant_id', auth.tenant_id).maybeSingle()

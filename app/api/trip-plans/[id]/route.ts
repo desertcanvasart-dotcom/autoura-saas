@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
   const plan = data as PlanRow
   let priced: { id: string; itinerary_code: string | null } | null = null
   if (plan.priced_itinerary_id) {
-    const { data: itn } = await g.supabase.from('itineraries').select('id, itinerary_code').eq('tenant_id', g.tenantId).eq('id', plan.priced_itinerary_id).maybeSingle()
+    const { data: itn } = await g.db.from('itineraries').select('id, itinerary_code').eq('tenant_id', g.tenantId).eq('id', plan.priced_itinerary_id).maybeSingle()
     priced = (itn as typeof priced) ?? null
   }
   // The client's own address and number, to send the plan to.

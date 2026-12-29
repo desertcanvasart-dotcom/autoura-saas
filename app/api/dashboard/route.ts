@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { pageReader } from '@/lib/viewer-reads'
 import { roleAllows } from '@/lib/api-role-gate'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { tenantToday } from '@/lib/tenant-today'
@@ -44,7 +45,7 @@ export async function GET() {
   if (auth.error !== null) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   }
-  const supabase = auth.supabase!
+  const supabase = pageReader(auth)
   const degraded: Degraded[] = []
 
   // Money (balances, what clients owe) is for staff; a viewer's dashboard
@@ -70,6 +71,7 @@ export async function GET() {
         // count: the card's number is every departure in the window, not the
         // rows this read returns (it was capped at 25).
         .select('id, booking_number, trip_name, start_date, status, balance_due, total_amount, currency', { count: 'exact' })
+        .eq('tenant_id', auth.tenant_id)
         .in('status', LIVE_BOOKING_STATUSES as unknown as string[])
         .gte('start_date', today)
         .lte('start_date', windowEnd)
@@ -83,6 +85,7 @@ export async function GET() {
             supabase
               .from('invoices')
               .select('id, invoice_number, client_name, status, balance_due, due_date, currency')
+              .eq('tenant_id', auth.tenant_id)
               .in('status', OPEN_INVOICE_STATUSES as unknown as string[])
               .order('id')
               .range(from, to))
@@ -102,6 +105,7 @@ export async function GET() {
       supabase
         .from('itinerary_shares')
         .select('id, itinerary_id, view_count, last_viewed_at, revoked_at, itineraries(trip_name, client_name, status)')
+        .eq('tenant_id', auth.tenant_id)
         .is('revoked_at', null)
         .gt('view_count', 0)
         // Most recently read first BEFORE the cut, or the newest reads could
@@ -114,11 +118,12 @@ export async function GET() {
         supabase
           .from('b2c_quotes')
           .select('id, status, sent_at, valid_until, variant_of')
+          .eq('tenant_id', auth.tenant_id)
           .in('status', AWAITING_CLIENT_QUOTE_STATUSES as unknown as string[])
           .order('id')
           .range(from, to)),
 
-      supabase.from('clients').select('id', { count: 'exact', head: true }),
+      supabase.from('clients').select('id', { count: 'exact', head: true }).eq('tenant_id', auth.tenant_id),
     ])
 
   const note = (card: string, err: { message?: string } | null) => {

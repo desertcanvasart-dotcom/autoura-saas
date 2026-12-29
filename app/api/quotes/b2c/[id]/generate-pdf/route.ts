@@ -6,7 +6,7 @@ import B2CQuotePDF from '@/components/pdf/B2CQuotePDF';
 import { b2cPdfProps } from '@/lib/customer-language/quote-pdf';
 import React from 'react';
 import type { Json, Tables } from '@/types/database.types';
-import { gateRole } from '@/lib/api-role-gate'
+import { costsDenied, gateRole } from '@/lib/api-role-gate'
 
 type PdfQuote = React.ComponentProps<typeof B2CQuotePDF>['quote'];
 
@@ -212,7 +212,7 @@ export async function GET(
     const { id: quoteId } = await params;
 
     // Authenticate and get user
-    const { supabase, user, tenant_id } = await requireAuth();
+    const { supabase, user, tenant_id, role } = await requireAuth();
 
     if (!supabase || !user || !tenant_id) {
       return NextResponse.json(
@@ -220,6 +220,9 @@ export async function GET(
         { status: 401 }
       );
     }
+    // Its file name and figures come from a row that holds our costs.
+    const hidden = costsDenied(role);
+    if (hidden) return hidden;
 
     // The tenant requireAuth() resolved (one membership rule, and the
     // impersonated tenant for a super admin) — never a second lookup.

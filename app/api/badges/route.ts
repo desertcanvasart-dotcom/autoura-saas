@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { pageReader } from '@/lib/viewer-reads'
 import { tenantToday } from '@/lib/tenant-today'
 
 // GET /api/badges
@@ -23,7 +24,7 @@ export async function GET() {
   }
   const { supabase, tenant_id } = auth
 
-  const today = await tenantToday(supabase, tenant_id)
+  const today = await tenantToday(pageReader(auth), tenant_id)
   const [wa, cb, ap, dp] = await Promise.all([
     supabase
       .from('whatsapp_conversations')

@@ -4,7 +4,7 @@ import { loadPayData } from '@/lib/supplier-payments-server'
 import { toPay } from '@/lib/supplier-payments'
 import { tenantToday } from '@/lib/tenant-today'
 import { syncSupplierExpense, type SupplierExpenseResult } from '@/lib/bookings/supplier-expense'
-import { roleDenied } from '@/lib/api-role-gate'
+import { costsDenied, roleDenied } from '@/lib/api-role-gate'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { SERVICE_BOOKING_STATUSES, type ServiceBookingStatus } from '@/lib/bookings/service-booking-states'
 import { recordServiceBookingEvent } from '@/lib/bookings/service-booking-events'
@@ -27,6 +27,8 @@ export async function GET(
   try {
     const authResult = await requireAuth()
     if (authResult.error !== null) return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
     const { supabase } = authResult
     if (!supabase) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
 

@@ -39,6 +39,17 @@ export function roleDenied(role: string | null | undefined, level: RoleLevel): N
 }
 
 /**
+ * A 403 for a viewer, on a route that sends supplier costs, margins or
+ * passports; null for everybody who works with them. The database refuses a
+ * viewer's own login (migration 569); a route using the server's key has to
+ * ask here.
+ */
+export function costsDenied(role: string | null | undefined): NextResponse | null {
+  if (roleAllows(role, 'staff')) return null
+  return NextResponse.json({ success: false, error: 'Your role cannot see this.' }, { status: 403 })
+}
+
+/**
  * For a route that relies on RLS and never reads the caller's role: signs
  * them in, and answers 401 / 403 when they may not go on, else null.
  */

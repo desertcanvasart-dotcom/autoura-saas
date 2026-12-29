@@ -25,7 +25,7 @@ function adminDb() {
     const c: Record<string, unknown> = {}
     const self = () => c
     Object.assign(c, {
-      select: self, eq: self, in: self, is: self, order: self, limit: self,
+      select: self, eq: self, in: self, is: self, not: self, gte: self, order: self, limit: self,
       update: () => { op = 'update'; return c },
       insert: (row: Row) => { op = 'insert'; inserts.push({ table, row }); return c },
       maybeSingle: async () => {
@@ -36,8 +36,8 @@ function adminDb() {
       then: (res: (v: unknown) => unknown) => {
         const v = op === 'insert' && table === 'whatsapp_messages'
           ? { error: insertError }
-          // Every conversation this phone has (the shared-number rule, migration 549).
-          : op === 'select' && table === 'whatsapp_conversations'
+          // Our delivered sends to this phone: the shared number's proof (migration 567).
+          : op === 'select' && table === 'whatsapp_outbound'
           ? { data: conversation ? [conversation] : [], error: lookupError }
           : table === 'clients' ? { data: [], error: null } : { data: null, error: null }
         return Promise.resolve(v).then(res)
@@ -59,6 +59,10 @@ vi.mock('next/server', async (orig) => ({
 vi.mock('@/lib/ai-guard', () => ({ inboundAiAllowed: async () => true }))
 vi.mock('twilio', () => ({ default: { validateRequest: () => true } }))
 vi.mock('@/lib/notifications', () => ({ notifyTeam: async () => {}, bellSnippet: (s: string) => s }))
+// A held message emails the super admins: never for real from a test, even
+// on a machine whose settings hold a working email key.
+const alerts = vi.hoisted(() => [] as string[])
+vi.mock('@/lib/email', async orig => ({ ...(await orig<object>()), sendSystemEmail: async (m: { subject: string }) => { alerts.push(m.subject); return { sent: true } } }))
 vi.mock('@/lib/copilot-suggest', () => ({ generateDraftReplies: async () => {} }))
 vi.mock('@/lib/whatsapp', () => ({
   sendWhatsAppMessage: async (m: unknown) => { sends.push(m); return { success: true, messageId: 'SMout' } },
@@ -84,7 +88,7 @@ beforeEach(() => {
 })
 
 describe('an incoming WhatsApp message', () => {
-  it('is stored under its conversation’s company, and nothing answers it by itself', async () => {
+  it('is stored under the company proven for this phone, and nothing answers it by itself', async () => {
     const res = await POST(inbound())
     expect(res.status).toBe(200)
     await Promise.all(afterWork)
