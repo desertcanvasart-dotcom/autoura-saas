@@ -10,6 +10,7 @@ import { perMealEntries, type MealRateMeals } from '@/lib/meals/meal-rate-meals'
 import { gridCruiseRate } from '@/lib/rates/grid-cruise-rate'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
 import { gridHotelRate } from '@/lib/rates/grid-hotel-rate'
+import { nightPrices, type NightPrice } from '@/lib/rates/night-rates'
 import { priceSupplements, supplementSeason } from '@/lib/rates/hotel-supplements'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { DEFAULT_WATER_PER_PERSON_PER_DAY, isWaterCostType } from '@/lib/fixed-costs'
@@ -212,10 +213,22 @@ export async function loadGridRates(
       // Offered only on a night that hotel is picked (DayRow), never added on
       // their own (lib/rates/hotel-supplements.ts).
       (accommodationRates || []).flatMap((r: any) => {
-        const price = gridHotelRate(r, startDate)
-        if (price.gapDate) return []
-        return priceSupplements(r.supplements, supplementSeason(price.seasonKey, price.periodName), supplementLabel)
-          .map(sup => ({
+        const on = (date: string | null) => {
+          const price = gridHotelRate(r, date)
+          return price.gapDate ? [] : priceSupplements(r.supplements, supplementSeason(price.seasonKey, price.periodName), supplementLabel)
+        }
+        // Every season's, each once: which one a night takes is `nights`.
+        const today = on(startDate)
+        const every = [...today, ...SUPPLEMENT_SEASONS.flatMap(season => priceSupplements(r.supplements, season, supplementLabel))]
+          .filter((s, i, all) => all.findIndex(x => x.type === s.type) === i)
+        return every.flatMap(sup => {
+          const nights = nightPrices(r, 'accommodation', date => {
+            const s = on(date).find(x => x.type === sup.type)
+            return s ? { rateEur: s.eur, rateNonEur: s.nonEur } : null
+          })
+          // With no dates to choose by, only what the trip's own season sells.
+          if (!today.includes(sup) && !(startDate && nights?.dated.length)) return []
+          return [{
             id: `${r.id}__rsupp_${sup.type}`,
             name: `${sup.label} supplement — ${r.property_name}`,
             rateEur: sup.eur,
@@ -227,7 +240,9 @@ export async function loadGridRates(
             unit_capacity: null,
             service_type: 'room_supplement',
             hotel_id: r.id,
-          }))
+            ...(nights ? { nights } : {}),
+          }]
+        })
       }),
     ),
 
@@ -344,7 +359,16 @@ export async function loadGridRates(
   return rates
 }
 
-/** A hotel rate row as a grid option, priced for the trip's start date. */
+const SUPPLEMENT_SEASONS = ['low_season', 'high_season', 'peak_season'] as const
+
+type StayPrice = ReturnType<typeof gridHotelRate> | ReturnType<typeof gridCruiseRate>
+const nightOf = (p: StayPrice): NightPrice | null => (p.gapDate ? null : {
+  rateEur: p.ppdEur, rateNonEur: p.ppdNonEur, suppEur: p.singleSuppEur, suppNonEur: p.singleSuppNonEur,
+  guideEur: p.guideRateEur, name: p.periodName,
+})
+
+/** A hotel rate row as a grid option, priced for the trip's start date, with
+ *  its price by date for the other nights (lib/rates/night-rates). */
 function hotelOption(r: any, startDate: string | null): RateOption {
   // Priced from the hotel's periods, whichever column family it was
   // saved in (lib/rates/grid-hotel-rate.ts).
@@ -364,6 +388,7 @@ function hotelOption(r: any, startDate: string | null): RateOption {
     // The throughout guide's bed, from the same period as the price.
     // Null = no concession on file; the grid shows an amber unpriced night.
     guide_rate_eur: price.guideRateEur,
+    ...withNights(nightPrices(r, 'accommodation', date => nightOf(gridHotelRate(r, date))), price.gapDate),
     tier: r.tier || undefined,
     ...(r.is_preferred === true ? { starred: true } : {}),
   }
@@ -386,6 +411,10 @@ function cruiseOption(r: any, startDate: string | null): RateOption & Record<str
       details: `${r.route_name || ''} | ${r.tier || ''} | ${r.cabin_type || 'Standard'} | per person/night${note}`,
       single_rate_eur: price.singleSuppEur,
       single_rate_non_eur: price.singleSuppNonEur,
+      // One guest in a cabin pays it, as in a hotel room.
+      single_supp_eur: price.singleSuppEur,
+      single_supp_non_eur: price.singleSuppNonEur,
+      ...withNights(nightPrices(r, 'cruise', date => nightOf(gridCruiseRate(r, date))), price.gapDate),
       duration_nights: r.duration_nights,
       ship_category: r.ship_category,
       // The dropdown filters by the ports and the cabin.
@@ -399,6 +428,11 @@ function cruiseOption(r: any, startDate: string | null): RateOption & Record<str
       ...(r.is_preferred === true ? { starred: true } : {}),
   })
 }
+
+const withNights = (nights: ReturnType<typeof nightPrices>, gapDate: string | null) => ({
+  ...(nights ? { nights } : {}),
+  ...(gapDate ? { gap_date: gapDate } : {}),
+})
 
 /** A rate row's pricing basis for the grid (lib/pricing/pricing-basis.ts). */
 function basisOf(r: { pricing_type?: unknown; max_capacity?: unknown }) {

@@ -42,7 +42,7 @@ import { variantName } from '@/lib/quotes/variant-choices'
 import { soldItems, customAmountSold } from '@/app/pricing-grid/lib/guide-rule'
 import { fillTipRoles, type TipRoleReader } from '@/lib/pricing/tip-roles'
 import { BASIS_SLOTS, itemCost } from '@/app/pricing-grid/lib/item-basis'
-import { soldAccommodationItems } from '@/app/pricing-grid/lib/single-supplement'
+import { soldStayItems } from '@/app/pricing-grid/lib/single-supplement'
 import { loadGridRates } from '@/lib/pricing/grid-rates'
 import { repriceGridDays, repriceWarnings } from '@/lib/pricing/grid-reprice'
 import { calculateGrandTotals } from '@/app/pricing-grid/lib/calculator'
@@ -82,11 +82,11 @@ function itemRate(item: any, passport: string): number {
 }
 
 // The slot's items the quote actually charges: guide off drops the guide
-// (guide-rule.ts); the accommodation single supplement is sold only to a party
+// (guide-rule.ts); a hotel's or ship's single supplement is sold only to a party
 // of one (single-supplement.ts). Both are the calculator's own rules.
 function slotSoldItems(slot: any, pax: number, withGuide: boolean): SavedGridItem[] {
   const sold = soldItems<SavedGridItem>(slot, withGuide)
-  return slot.slotId === 'accommodation' ? soldAccommodationItems(sold, pax) : sold
+  return soldStayItems(slot.slotId, sold, pax)
 }
 
 export async function POST(request: NextRequest) {
@@ -141,7 +141,7 @@ export async function POST(request: NextRequest) {
     // pax changed after the route was picked kept the old vehicle's price.
     const routeOptions = ((gridRates as Record<string, RateOption[]>).route) ?? []
     const sized = repickVehicles(body.days as GridDay[], routeOptions, pax)
-    const repriced = repriceGridDays(sized, gridRates as Record<string, RateOption[]>)
+    const repriced = repriceGridDays(sized, gridRates as Record<string, RateOption[]>, config.startDate || null)
     // Another version keeps the main quote's price on every line it shares
     // with it, so the difference is only what was changed (main-prices).
     const mainLines = variant ? await mainLinesFor(supabase as never, tenant_id, variant, startDate, pax) : null
@@ -150,6 +150,7 @@ export async function POST(request: NextRequest) {
       days: mainLines ? holdMainPrices(repriced.days, mainLines) : repriced.days,
       repriced: repriced.repriced.filter(l => !isHeld(l)),
       kept: repriced.kept.filter(l => !isHeld(l)),
+      unpriced: repriced.unpriced.filter(l => !isHeld(l)),
     }
     const days = priced.days
 
@@ -206,7 +207,7 @@ export async function POST(request: NextRequest) {
 
     // The throughout guide's bed / meals / flight seats (B-item 3), from the
     // repriced picks and the rates' guide figures — the grid's own math.
-    const guideExtras = computeThroughoutGuideExtras(days, gridConfig, buildGuideRateIndex(gridRates as Record<string, RateOption[]>))
+    const guideExtras = computeThroughoutGuideExtras(days, gridConfig, buildGuideRateIndex(gridRates as Record<string, RateOption[]>, { days, startDate: config.startDate || null }))
     const throughout = mainLines ? holdGuideExtras(guideExtras, days, mainLines) : guideExtras
     const throughoutExtras = throughout.extras
 
@@ -231,7 +232,7 @@ export async function POST(request: NextRequest) {
     // message the office sent fills the client's email with the office's
     // (ITN-S-2026-8987 carried the admin's). Dropped — not saved on the trip,
     // not used to find or create the client — and said so.
-    const warnings: string[] = repriceWarnings(priced.repriced, priced.kept, passport)
+    const warnings: string[] = repriceWarnings(priced.repriced, priced.kept, passport, priced.unpriced)
     if (variant && !variant.making && exceptions.length > 0) {
       warnings.push(`${exceptions.map(e => e.text).join(' ')} The quote tells the customer so.`)
     }

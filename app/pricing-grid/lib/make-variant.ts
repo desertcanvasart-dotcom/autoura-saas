@@ -78,7 +78,13 @@ export function removeRestaurants(days: GridDay[]): { days: GridDay[]; taken: nu
 }
 
 /** The rates a version is made and checked with: hotels and ships of every tier. */
-export interface VariantRates { guides: RateOption[]; hotels: RateOption[]; ships: RateOption[] }
+export interface VariantRates {
+  guides: RateOption[]
+  hotels: RateOption[]
+  ships: RateOption[]
+  /** The version's first day: a new hotel or ship is priced for its own night. */
+  startDate?: string | null
+}
 export const variantRates = (rates: object | null | undefined): VariantRates => ({
   guides: optionsOfEveryTier(rates ?? {}, 'guide'),
   hotels: optionsOfEveryTier(rates ?? {}, 'accommodation'),
@@ -158,7 +164,7 @@ export function makeVariant(main: GridDay[], ask: VariantAsk, rates: VariantRate
       if (nights === 0) return { error: `It has no ${what} nights in its price, so the level cannot change.` }
       if (daysNotAtLevel(days, slotId, options, level.key).length === 0) return { error: `Its ${what === 'ship' ? 'ship is' : 'hotels are'} already ${level.label}.` }
       const usual = usualLevel(days, slotId, options)
-      const moved = changeLevel(days, slotId, level, options, rates.properties)
+      const moved = changeLevel(days, slotId, level, options, rates.properties, rates.startDate)
       const except = daysNotAtLevel(moved.days, slotId, options, level.key)
       // Some nights may be at the level already; with none, and none to choose, there is no such version.
       if (except.length === nights && moved.toChoose.length === 0) {

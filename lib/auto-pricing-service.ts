@@ -32,6 +32,7 @@ import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { getCurrencySymbol } from '@/lib/currency'
 import { seasonForDate, computeUplift, type SeasonWindow } from '@/lib/pricing/season-uplift'
 import { resolveTravelDateRates } from '@/lib/rates/rate-seasons'
+import { nightDate } from '@/lib/rates/night-rates'
 import { passportRate, periodRatesForPassport } from '@/lib/rates/passport-rate'
 import { resolveEntranceRate } from '@/lib/pricing/entrance-rate'
 import { loadAttractionAliasIndex, resolveAttractionAlias } from '@/lib/pricing/attraction-aliases'
@@ -1206,34 +1207,7 @@ export function detectCruiseSeason(cruise: any, startDate: string): 'low' | 'hig
   return 'low'
 }
 
-/**
- * Get cruise rates for a tier (season-aware PPD model).
- * Picks the seasonal PPD for the travel date's season (low = ppd_eur,
- * high = high_season_ppd_eur, peak = peak_season_ppd_eur) + single supplement +
- * triple reduction. Falls back to the base (low) PPD when a seasonal column is
- * unset, then to legacy rates. No travelDate => low season (prior behaviour).
- */
-export async function getCruiseRates(
-  scope: CatalogScope,
-  tier: ServiceTier,
-  embarkCity?: string,
-  travelDate?: string,
-  opts?: {
-    rateId?: string | null
-    /** Price one of THESE ships by name (the AI's recommendation). A named
-     *  ask is not narrowed by tier; the refuse-to-guess rule still applies
-     *  among them. Falls back to the tier's ships when none matches. */
-    shipNames?: string[]
-    /** The traveller's passport: a non-EU traveller pays the ship's non-EU
-     *  rate when one is entered (lib/rates/passport-rate). Default EU — the
-     *  column every caller read before. */
-    isEurPassport?: boolean
-    /** The sailing's length in nights: the ships are narrowed to those that
-     *  sail that long (lib/rates/cruise-candidates.ts) before the preferred
-     *  star decides — one starred boat per route and length. */
-    nights?: number | null
-  }
-): Promise<{
+export interface CruiseNightRate {
   shipName: string
   /** The nile_cruises row priced from — the pin a caller may store. */
   cruiseId?: string
@@ -1270,7 +1244,38 @@ export async function getCruiseRates(
    *  naming the candidates; the engine refuses to pick one (see
    *  lib/pricing/candidate-selection.ts). */
   ambiguous?: Ambiguity
-} | null> {
+  /** The same ship on another night: a sailing can cross two price periods. */
+  onNight?: (date: string | undefined) => CruiseNightRate
+}
+
+/**
+ * Get cruise rates for a tier (season-aware PPD model).
+ * Picks the seasonal PPD for the travel date's season (low = ppd_eur,
+ * high = high_season_ppd_eur, peak = peak_season_ppd_eur) + single supplement +
+ * triple reduction. Falls back to the base (low) PPD when a seasonal column is
+ * unset, then to legacy rates. No travelDate => low season (prior behaviour).
+ */
+export async function getCruiseRates(
+  scope: CatalogScope,
+  tier: ServiceTier,
+  embarkCity?: string,
+  travelDate?: string,
+  opts?: {
+    rateId?: string | null
+    /** Price one of THESE ships by name (the AI's recommendation). A named
+     *  ask is not narrowed by tier; the refuse-to-guess rule still applies
+     *  among them. Falls back to the tier's ships when none matches. */
+    shipNames?: string[]
+    /** The traveller's passport: a non-EU traveller pays the ship's non-EU
+     *  rate when one is entered (lib/rates/passport-rate). Default EU — the
+     *  column every caller read before. */
+    isEurPassport?: boolean
+    /** The sailing's length in nights: the ships are narrowed to those that
+     *  sail that long (lib/rates/cruise-candidates.ts) before the preferred
+     *  star decides — one starred boat per route and length. */
+    nights?: number | null
+  }
+): Promise<CruiseNightRate | null> {
   try {
     let cruise: any
     const base = () => getSupabaseAdmin()
@@ -1330,6 +1335,7 @@ export async function getCruiseRates(
       if (pick.kind === 'none') return null
       cruise = pick.row
     }
+    const onNight = (travelDate: string | undefined): CruiseNightRate => {
     // The trip's length — when the ship SAYS (lib/rates/cruise-ppd). It was
     // `|| 4`. Needed only to turn a per-TRIP price into a nightly one, below.
     const statedNights = cruiseNightsStated(cruise.duration_nights)
@@ -1481,6 +1487,8 @@ export async function getCruiseRates(
       sailingDays: cruise.sailing_days ?? [],
       source: 'db'
     }
+    }
+    return { ...onNight(travelDate), onNight }
   } catch (err) {
     console.error('Error fetching cruise rates:', err)
     return null
@@ -1513,27 +1521,7 @@ export function detectHotelSeason(hotel: any, startDate: string): 'low' | 'high'
   return 'low'
 }
 
-/**
- * Get hotel rates for a city and tier (season-aware PPD model, mirrors
- * getCruiseRates). Picks the seasonal PPD for the travel date's season
- * (low = ppd_eur, high = high_season_ppd_eur, peak = peak_season_ppd_eur)
- * + matching single supplement + triple reduction. Falls back to the base
- * (low) PPD when a seasonal column is unset, then to legacy rates.
- * No travelDate => low season (prior behaviour).
- */
-export async function getHotelRates(
-  scope: CatalogScope,
-  city: string,
-  tier: ServiceTier,
-  travelDate?: string,
-  opts?: {
-    rateId?: string | null
-    /** The traveller's passport: a non-EU traveller pays the hotel's non-EU
-     *  rate when one is entered (lib/rates/passport-rate). Default EU — the
-     *  column every caller read before. */
-    isEurPassport?: boolean
-  }
-): Promise<{
+export interface HotelNightRate {
   hotelName: string
   /** The accommodation_rates row priced from — the pin a caller may store. */
   hotelId?: string
@@ -1561,11 +1549,35 @@ export async function getHotelRates(
    *  naming the candidates; the engine refuses to pick one (see
    *  lib/pricing/candidate-selection.ts). */
   ambiguous?: Ambiguity
-} | null> {
+  /** The same hotel on another night: a stay can cross two price periods. */
+  onNight?: (date: string | undefined) => HotelNightRate
+}
+
+/**
+ * Get hotel rates for a city and tier (season-aware PPD model, mirrors
+ * getCruiseRates). Picks the seasonal PPD for the travel date's season
+ * (low = ppd_eur, high = high_season_ppd_eur, peak = peak_season_ppd_eur)
+ * + matching single supplement + triple reduction. Falls back to the base
+ * (low) PPD when a seasonal column is unset, then to legacy rates.
+ * No travelDate => low season (prior behaviour).
+ */
+export async function getHotelRates(
+  scope: CatalogScope,
+  city: string,
+  tier: ServiceTier,
+  travelDate?: string,
+  opts?: {
+    rateId?: string | null
+    /** The traveller's passport: a non-EU traveller pays the hotel's non-EU
+     *  rate when one is entered (lib/rates/passport-rate). Default EU — the
+     *  column every caller read before. */
+    isEurPassport?: boolean
+  }
+): Promise<HotelNightRate | null> {
   const cityNorm = city.trim().toLowerCase()
   const eu = opts?.isEurPassport ?? true
 
-  const mapRow = (hotel: any, source: RateSource) => {
+  const priceRow = (hotel: any, source: RateSource, travelDate: string | undefined): HotelNightRate => {
     // C3.2: dated rate periods first — real contract windows with years.
     // detectHotelSeason below compares month-day only, so a window entered
     // for one contract year silently applied to every year after it. A row
@@ -1680,6 +1692,12 @@ export async function getHotelRates(
     }
   }
 
+  const mapRow = (hotel: any, source: RateSource): HotelNightRate => {
+    const zone = (hotel as { zone?: string | null }).zone ?? null
+    const onNight = (date: string | undefined): HotelNightRate => ({ ...priceRow(hotel, source, date), zone })
+    return { ...onNight(travelDate), onNight }
+  }
+
   try {
     const base = () => getSupabaseAdmin()
       .from('accommodation_rates')
@@ -1692,7 +1710,7 @@ export async function getHotelRates(
       const { data: rawPinned } = await base().eq('id', opts.rateId).limit(1)
       const pinned = await normalizeRateRows(getSupabaseAdmin(), 'accommodation_rates', rawPinned, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
       if (!pinned || pinned.length === 0) return null
-      return { ...mapRow(pinned[0], 'db'), zone: (pinned[0] as { zone?: string | null }).zone ?? null }
+      return mapRow(pinned[0], 'db')
     }
 
     // Primary: exact tier; city matched by ilike (substring). EVERY candidate
@@ -1722,7 +1740,7 @@ export async function getHotelRates(
           ambiguous: { count: pick.count, names: pick.names, preferredCount: pick.preferredCount },
         }
       }
-      if (pick.kind === 'one') return { ...mapRow(pick.row, exact.length > 0 ? 'db' : 'fuzzy'), zone: (pick.row as { zone?: string | null }).zone ?? null }
+      if (pick.kind === 'one') return mapRow(pick.row, exact.length > 0 ? 'db' : 'fuzzy')
     }
 
     // Fallback: any tier for this city — wrong tier ⇒ fuzzy, never deliverable.
@@ -1736,7 +1754,7 @@ export async function getHotelRates(
     const anyHotel = await normalizeRateRows(getSupabaseAdmin(), 'accommodation_rates', rawAnyHotel, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
 
     if (anyHotel && anyHotel.length > 0) {
-      return { ...mapRow(anyHotel[0], 'fuzzy'), zone: (anyHotel[0] as { zone?: string | null }).zone ?? null }
+      return mapRow(anyHotel[0], 'fuzzy')
     }
 
     // No rate at all.
@@ -3459,7 +3477,12 @@ export async function calculateDayBasedPricing(
   // STEP 4: Fetch all required rates
   // ============================================
 
-  let cruiseRates: NonNullable<Awaited<ReturnType<typeof getCruiseRates>>> | null = null
+  // Each night is priced at its own date: a stay can cross two price periods
+  // (owner, 2026-12-29). A trip with no date reads the rates as before.
+  const dateOfNight = (day: number | undefined): string | undefined =>
+    (day ? nightDate(travelDate, day) : null) ?? travelDate
+
+  let cruiseRates: CruiseNightRate | null = null
   if (cruiseNights > 0) {
     const firstCruiseDay = cruiseDays[0]
     // A cruise night may NAME its ship for this tier, exactly as a hotel night
@@ -3476,7 +3499,7 @@ export async function calculateDayBasedPricing(
         )
     // The first sailing's nights narrow the ships to the sailing it really is.
     const sailingNights = cruiseSailings(itinerary)[0]?.nights ?? null
-    const cr = namedShip.kind === 'ambiguous' ? null : await getCruiseRates(catalogScope, tier, firstCruiseDay?.city, travelDate, {
+    const cr = namedShip.kind === 'ambiguous' ? null : await getCruiseRates(catalogScope, tier, firstCruiseDay?.city, dateOfNight(firstCruiseDay?.day), {
       rateId: chosenShip ?? (namedShip.kind === 'one' ? namedShip.rateId : undefined),
       isEurPassport,
       nights: sailingNights,
@@ -3617,7 +3640,7 @@ export async function calculateDayBasedPricing(
   const hotelRatesMap = new Map<string, NonNullable<Awaited<ReturnType<typeof getHotelRates>>>>()
   const hotelResults = await Promise.all(
     hotelCities.map(city =>
-      getHotelRates(catalogScope, city, tier, travelDate, { rateId: hotelRateIdFor(city), isEurPassport })
+      getHotelRates(catalogScope, city, tier, dateOfNight(hotelDays.find(d => d.city === city)?.day), { rateId: hotelRateIdFor(city), isEurPassport })
     )
   )
   hotelCities.forEach((city, i) => {
@@ -3686,6 +3709,55 @@ export async function calculateDayBasedPricing(
     }
   })
 
+  // The nights themselves, from the hotels and the ship found above. A night
+  // no period covers is a gap naming its date, and adds nothing.
+  const ratesByNight = new Map<number, HotelNightRate>()
+  const saidGaps = new Set<string>()
+  const nightGap = (kind: 'hotel' | 'cruise', rate: HotelNightRate | CruiseNightRate, day: { day: number; city: string }) => {
+    const page = kind === 'hotel' ? 'Rates → Hotels' : 'Rates → Cruises'
+    const { periodGap: gap, periodBlank: blank } = rate
+    const key = `${kind}|${gap ? `${gap.propertyName}|${gap.date}` : blank ? `${blank.propertyName}|${blank.periodName}` : day.day}`
+    if (saidGaps.has(key)) return
+    saidGaps.add(key)
+    addHole({
+      kind,
+      reason: 'missing',
+      tier,
+      dayNumber: day.day,
+      city: day.city,
+      lookupAttempted: gap ? `${kind} rate period covering ${gap.date} (${day.city}, ${tier})` : `${kind} nightly rate (${day.city}, ${tier})`,
+      message: gap
+        ? `${gap.propertyName} has rate periods, but none covers ${gap.date}. Add a period for that date in ${page}.`
+        : blank
+          ? `${blank.propertyName}'s "${blank.periodName}" period has no nightly rate. Fill it in ${page}, or use a period that has one.`
+          : `No ${kind} price for the night of day ${day.day}. Add it in ${page}.`,
+    })
+  }
+  for (const day of hotelDays) {
+    const found = hotelRatesMap.get(day.city)
+    if (!found) continue
+    const night = found.onNight?.(dateOfNight(day.day)) ?? found
+    if (night.source === 'db') ratesByNight.set(day.day, night)
+    else nightGap('hotel', night, day)
+  }
+  const cruiseNightRates: Array<{ day: number; rate: CruiseNightRate }> = []
+  for (const day of cruiseRates ? cruiseDays : []) {
+    const night: CruiseNightRate = cruiseRates!.onNight?.(dateOfNight(day.day)) ?? cruiseRates!
+    if (night.source === 'db') cruiseNightRates.push({ day: day.day, rate: night })
+    else nightGap('cruise', night, day)
+  }
+  /** Nights aboard at one price, in a row: one line each. */
+  const cruiseRuns = (price: (r: CruiseNightRate) => number | null | undefined) => {
+    const runs: Array<{ day: number; nights: number; price: number | null }> = []
+    for (const { day, rate } of cruiseNightRates) {
+      const at = price(rate) ?? null
+      const run = runs[runs.length - 1]
+      if (run && run.price === at) run.nights++
+      else runs.push({ day, nights: 1, price: at })
+    }
+    return runs
+  }
+
   // These four are independent — fetch concurrently. Water cost is
   // admin-configurable via Rates → Fixed Costs (fixed_daily_costs); falls back
   // to €2 (the previous hardcoded value) if the table is empty.
@@ -3711,7 +3783,7 @@ export async function calculateDayBasedPricing(
   let tripleReduction = 0
 
   for (const day of hotelDays) {
-    const hotelRate = hotelRatesMap.get(day.city)
+    const hotelRate = ratesByNight.get(day.day)
     if (hotelRate) {
       singleSupplement += hotelRate.singleSuppNight
       tripleReduction += hotelRate.tripleRedNight || 0
@@ -3719,9 +3791,9 @@ export async function calculateDayBasedPricing(
     // Missing/fuzzy hotel rate already recorded as a hole in STEP 4 — add nothing.
   }
 
-  if (cruiseRates && cruiseNights > 0) {
-    singleSupplement += cruiseRates.singleSuppNight * cruiseNights
-    tripleReduction += (cruiseRates.tripleRedNight || 0) * cruiseNights
+  for (const { rate } of cruiseNightRates) {
+    singleSupplement += rate.singleSuppNight
+    tripleReduction += rate.tripleRedNight || 0
   }
 
   // ----- THROUGHOUT GUIDE: bed each night (fixed) — B-item 1 -----
@@ -3733,7 +3805,7 @@ export async function calculateDayBasedPricing(
   if (throughoutGuide) {
     const holedBedCities = new Set<string>()
     for (const day of hotelDays) {
-      const hotelRate = hotelRatesMap.get(day.city)
+      const hotelRate = ratesByNight.get(day.day)
       if (!hotelRate) continue // the hotel itself is already a hole (STEP 4)
       if (hotelRate.guideBedNight != null) {
         guideBedCosts += hotelRate.guideBedNight
@@ -3763,22 +3835,25 @@ export async function calculateDayBasedPricing(
       }
     }
     if (cruiseRates && cruiseNights > 0) {
-      if (cruiseRates.guideBedNight != null) {
-        guideBedCosts += cruiseRates.guideBedNight * cruiseNights
+      const runs = cruiseRuns(r => r.guideBedNight)
+      for (const [i, run] of runs.entries()) {
+        if (run.price === null) continue
+        guideBedCosts += run.price * run.nights
         guideBedLines.push({
-          id: `cruise-guide-bed`,
-          dayNumber: cruiseDays[0]?.day ?? 1,
+          id: i === 0 ? `cruise-guide-bed` : `cruise-guide-bed-day${run.day}`,
+          dayNumber: run.day,
           serviceType: 'cruise',
           serviceName: `Throughout Guide — cabin (${cruiseRates.shipName})`,
-          quantity: cruiseNights,
+          quantity: run.nights,
           quantityMode: 'fixed',
-          unitCost: cruiseRates.guideBedNight,
-          lineTotal: cruiseRates.guideBedNight * cruiseNights,
+          unitCost: run.price,
+          lineTotal: run.price * run.nights,
           rateSource: 'nile_cruises',
           isPerPax: false,
           isOptional: false,
         })
-      } else {
+      }
+      if (runs.some(r => r.price === null)) {
         addHole({
           kind: 'cruise',
           reason: 'missing',
@@ -4516,7 +4591,7 @@ export async function calculateDayBasedPricing(
 
   // Hotel PPD
   for (const day of hotelDays) {
-    const hotelRate = hotelRatesMap.get(day.city)
+    const hotelRate = ratesByNight.get(day.day)
     if (hotelRate) {
       accommodationPPD += hotelRate.ppdNight
       services.push({
@@ -4539,22 +4614,23 @@ export async function calculateDayBasedPricing(
   }
 
   // Cruise PPD
-  if (cruiseRates && cruiseNights > 0) {
-    accommodationPPD += cruiseRates.ppdNight * cruiseNights
+  for (const [i, run] of (cruiseRates ? cruiseRuns(r => r.ppdNight) : []).entries()) {
+    const nightly = run.price ?? 0
+    accommodationPPD += nightly * run.nights
     services.push({
-      id: `cruise-accommodation`,
-      dayNumber: cruiseDays[0]?.day || 1,
+      id: i === 0 ? `cruise-accommodation` : `cruise-accommodation-day${run.day}`,
+      dayNumber: run.day,
       serviceType: 'cruise',
-      serviceName: `Nile Cruise - ${cruiseRates.shipName} (${cruiseNights} nights)`,
-      property: { kind: 'cruise', name: cruiseRates.shipName },
-      quantity: cruiseNights,
+      serviceName: `Nile Cruise - ${cruiseRates!.shipName} (${run.nights} ${run.nights === 1 && cruiseNights > 1 ? 'night' : 'nights'})`,
+      property: { kind: 'cruise', name: cruiseRates!.shipName },
+      quantity: run.nights,
       quantityMode: 'per_pax',
-      unitCost: cruiseRates.ppdNight,
-      lineTotal: cruiseRates.ppdNight * cruiseNights,
+      unitCost: nightly,
+      lineTotal: nightly * run.nights,
       rateSource: 'nile_cruises',
       isPerPax: true,
       isOptional: false,
-      notes: `PPD €${cruiseRates.ppdNight.toFixed(2)}/night × ${cruiseNights} nights`
+      notes: `PPD €${nightly.toFixed(2)}/night × ${run.nights} nights`
     })
   }
 

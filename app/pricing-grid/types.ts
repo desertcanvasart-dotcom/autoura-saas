@@ -1,3 +1,4 @@
+import type { NightPrices } from '@/lib/rates/night-rates'
 import type { PricingBasis } from '@/lib/pricing/pricing-basis'
 import type { PackageType } from '@/lib/package-types'
 import type { RequestItem } from '@/lib/requests/checklist'
@@ -333,10 +334,15 @@ export interface RateOption {
    *  (airport / hotel services, activities). */
   pricing_basis?: PricingBasis
   unit_capacity?: number | null
-  /** Accommodation only: the single supplement, added as a second item when
-   *  the hotel is picked (single-supplement.ts). */
+  /** Hotels and ships: the single supplement, added as a second item when
+   *  it is picked (single-supplement.ts). */
   single_supp_eur?: number | null
   single_supp_non_eur?: number | null
+  /** Hotels, ships and room supplements: the price by date, when it changes
+   *  (lib/rates/night-rates). `rateEur` is the trip's first day's. */
+  nights?: NightPrices
+  /** No period covers this date, so there is no price for it. */
+  gap_date?: string | null
   /** Tipping only: who the tip is for (tipping_rates.role_type). */
   tip_role?: string | null
   /** Tipping only: the occasion and how it is counted (lib/pricing/tipping). */

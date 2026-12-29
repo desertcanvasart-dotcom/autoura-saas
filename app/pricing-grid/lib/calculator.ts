@@ -13,7 +13,7 @@ import { childCosts, childParty, type ChildCost, type ChildParty } from '@/lib/p
 import { soldItems, customAmountSold } from './guide-rule'
 import { BASIS_SLOTS, itemCost, itemBasis } from './item-basis'
 import { unitsFor } from '@/lib/pricing/pricing-basis'
-import { soldAccommodationItems } from './single-supplement'
+import { isStaySlot, soldStayItems, stayParts } from './single-supplement'
 
 // --- Helpers ---
 
@@ -64,14 +64,14 @@ function addSlotCost(slot: SlotValue, config: GridConfig, into: { group: number;
     into.group += cost
 
   } else if (PP_SLOT_IDS.has(slot.slotId)) {
-    if (slot.slotId === 'accommodation') {
-      // Accommodation: pp_double_eur is already a per-person rate; a party
+    if (isStaySlot(slot.slotId)) {
+      // Hotel or ship: pp_double_eur is already a per-person rate; a party
       // of one also pays the single supplement (single-supplement.ts). A
       // typed amount is per person and wins, as in every slot and the save.
       if (slot.customAmount > 0) {
         into.perPerson += slot.customAmount
       } else {
-        into.perPerson += soldAccommodationItems(slot.selectedItems, pax)
+        into.perPerson += soldStayItems(slot.slotId, slot.selectedItems, pax)
           .reduce((sum, item) => sum + getRate(item, passport), 0)
       }
     } else {
@@ -111,7 +111,7 @@ export function childLines(slot: SlotValue, config: GridConfig, party: ChildPart
   if (slot.customAmount > 0) {
     return PP_SLOT_IDS.has(slot.slotId) ? [line(null, null, slot.customAmount, { typed: slot.childAmounts })] : []
   }
-  const items = slot.slotId === 'accommodation' ? soldAccommodationItems(slot.selectedItems, pax) : slot.selectedItems
+  const items = soldStayItems(slot.slotId, slot.selectedItems, pax)
   return items.flatMap((item, i) => {
     const perPerson = BASIS_SLOTS.has(slot.slotId)
       ? itemBasis(slot.slotId, item) === 'per_person'
@@ -192,11 +192,11 @@ export function sheetCostByType(
     for (const slot of day.slots) {
       if (slot.slotId === 'route') continue
       const cost = { group: 0, perPerson: 0 }
-      addSlotCost(slot, { ...config, pax: slot.slotId === 'accommodation' ? Math.max(2, pax) : leader && BASIS_SLOTS.has(slot.slotId) ? pax + 1 : pax }, cost)
+      addSlotCost(slot, { ...config, pax: isStaySlot(slot.slotId) ? Math.max(2, pax) : leader && BASIS_SLOTS.has(slot.slotId) ? pax + 1 : pax }, cost)
       // The tour leader costs one more person, in a single room.
       add(markupTypeOfSlot(slot.slotId), cost.group + cost.perPerson * (leader ? pax + 1 : pax))
-      if (leader && slot.slotId === 'accommodation' && !(slot.customAmount > 0)) {
-        add('stay', slot.selectedItems.slice(1).reduce((sum, item) => sum + getRate(item, config.passport), 0))
+      if (leader && isStaySlot(slot.slotId) && !(slot.customAmount > 0)) {
+        add(markupTypeOfSlot(slot.slotId), stayParts(slot.slotId, slot.selectedItems).supplements.reduce((sum, item) => sum + getRate(item, config.passport), 0))
       }
     }
   }
@@ -399,17 +399,15 @@ function aggregateNonTransport(days: GridDay[], config: GridConfig) {
         groupFixed += slotTotal(slot, passport)
 
       } else if (PP_SLOT_IDS.has(slot.slotId)) {
-        if (slot.slotId === 'accommodation') {
+        if (isStaySlot(slot.slotId)) {
           // A typed amount wins, as in calculateDay and the save.
           if (slot.customAmount > 0) {
             perPerson += slot.customAmount
-          } else if (slot.selectedItems.length > 0) {
-            // First item = double-occupancy per-person rate; any further items
-            // are single-supplement add-ons (see SlotRow's `${id}_supp`).
-            perPerson += getRate(slot.selectedItems[0], passport)
-            for (let k = 1; k < slot.selectedItems.length; k++) {
-              singleSupplement += getRate(slot.selectedItems[k], passport)
-            }
+          } else {
+            // The double-occupancy per-person rate, and the supplement apart.
+            const { beds, supplements } = stayParts(slot.slotId, slot.selectedItems)
+            for (const item of beds) perPerson += getRate(item, passport)
+            for (const item of supplements) singleSupplement += getRate(item, passport)
           }
         } else {
           perPerson += slotTotal(slot, passport)
