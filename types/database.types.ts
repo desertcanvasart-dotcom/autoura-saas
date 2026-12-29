@@ -14902,6 +14902,7 @@ export interface Database {
           is_preferred: boolean
           zone: string | null
           covers_sights: string[]
+          people_prices: Json | null
         }
         Insert: {
           id?: string
@@ -14928,6 +14929,7 @@ export interface Database {
           is_preferred?: boolean
           zone?: string | null
           covers_sights?: string[]
+          people_prices?: Json | null
         }
         Update: {
           id?: string
@@ -14954,6 +14956,7 @@ export interface Database {
           is_preferred?: boolean
           zone?: string | null
           covers_sights?: string[]
+          people_prices?: Json | null
         }
         Relationships: [
           {

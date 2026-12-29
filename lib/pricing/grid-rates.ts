@@ -21,6 +21,7 @@ import { rateCities, rateLanguages } from '@/lib/guides/guide-language'
 import type { RateOption } from '@/app/pricing-grid/types'
 import { LAND_PACKAGE_COLS } from '@/lib/rates/land-package-input'
 import { isNonDefaultZone } from '@/lib/rates/city-zones'
+import { carCost, onRequestIn, parsePeoplePrices } from '@/lib/pricing/people-prices'
 import { landPackageOptionId, packageInclusions, packageLength, packageLineName, packagePricePerPerson, type LandPackageRow } from '@/lib/pricing/land-package'
 
 // The caller's RLS-scoped client (requireAuth's).
@@ -159,7 +160,7 @@ export async function loadGridRates(
       // buildTransportTierIndex can re-select the vehicle as group size grows.
       // Read-only — no schema change; uses the same grouping key as
       // travel-ops-pro migration 20260205_transportation_rates_restructure.
-      ...groupVehicleRowsToTiers(transportRates || [], transportTypeLabel, vehicleTypeLabel, id => transportSupplierNames.get(id) || null,
+      ...groupVehicleRowsToTiers((transportRates || []).map(r => ({ ...r, on_request: onRequestIn(vehicleTypes, (r as { vehicle_type?: unknown }).vehicle_type) })), transportTypeLabel, vehicleTypeLabel, id => transportSupplierNames.get(id) || null,
         (city, zone) => !isNonDefaultZone(cityZones, city, zone)),
     ],
 
@@ -434,6 +435,9 @@ const VEHICLE_TIER_DEFS: VehicleTierDef[] = [
 const TIER_BY_ALIAS = new Map<string, VehicleTierDef>()
 for (const t of VEHICLE_TIER_DEFS) for (const a of t.aliases) TIER_BY_ALIAS.set(a, t)
 
+/** The largest group a jeep is priced for in the Quote Builder. */
+const MAX_GROUP = 40
+
 function normLower(v: any): string {
   return String(v ?? '').toLowerCase().trim()
 }
@@ -459,13 +463,17 @@ export function groupVehicleRowsToTiers(
   /** Is a card's pickup area its city's default one? Unknown: only a card with no area is. */
   defaultArea?: (city: string | null | undefined, zone: string | null | undefined) => boolean,
 ): any[] {
+  const asked = (r: { on_request?: unknown; people_prices?: unknown }) => r.on_request === true || parsePeoplePrices(r.people_prices) !== null
   // One row per (route, vehicle) since migration 337 — nothing to expand.
   // The company is part of the route (migration 460): two companies pricing
   // Alexandria → Cairo are two options, never one option mixing their prices.
   const routeKey = (r: { service_type?: unknown; city?: unknown; origin_city?: unknown; destination_city?: unknown; route_name?: unknown }) =>
     [normLower(r.service_type), normLower(r.city), normLower(r.origin_city),
      normLower(r.destination_city), normLower(r.route_name)].join('|')
-  const groupKey = (r: { supplier_id?: unknown } & Parameters<typeof routeKey>[0]) => `${routeKey(r)}|${normLower(r.supplier_id)}`
+  // A jeep is its own option beside the route's ordinary cars, never one of
+  // the sizes they are picked from: it is there for the day that asks for it.
+  const groupKey = (r: { id?: unknown; supplier_id?: unknown; on_request?: unknown; people_prices?: unknown } & Parameters<typeof routeKey>[0]) =>
+    `${routeKey(r)}|${normLower(r.supplier_id)}${asked(r) ? `|${r.id}` : ''}`
   // Routes several companies price — only there does the option name its company.
   const companiesByRoute = new Map<string, Set<string>>()
   for (const r of rows) {
@@ -530,7 +538,7 @@ export function groupVehicleRowsToTiers(
       const vlabel = (r.vehicle_type && vehicleLabel ? vehicleLabel(String(r.vehicle_type)) : '') ||
         String(r.vehicle_type || 'Vehicle').replace(/_/g, ' ').replace(/\b\w/g, (ch: string) => ch.toUpperCase())
 
-      options.push({
+      const option = {
         id: `${keeper.id}__${tierKey}`,
         // The vehicle's own row: a line priced from it by its row id (the AI
         // parser's) is found again when a save re-reads the rates.
@@ -555,7 +563,24 @@ export function groupVehicleRowsToTiers(
         covers_sights: Array.isArray(keeper.covers_sights) ? keeper.covers_sights : [],
         ...(groupRows.some(x => x.is_preferred === true) ? { starred: true } : {}),
         default_area: defaultArea ? defaultArea(keeper.origin_city || keeper.city, keeper.zone) : !keeper.zone,
-      })
+      }
+      if (!asked(r)) { options.push(option); continue }
+      // One entry per number of people, so whatever re-picks a vehicle by
+      // group size — the list, the live price, the save, the group table —
+      // lands on that number's price and cars (lib/pricing/people-prices).
+      for (let people = 1; people <= MAX_GROUP; people++) {
+        const { cost, cars } = carCost(r, people)
+        options.push({
+          ...option,
+          id: `${keeper.id}__${tierKey}-p${people}`,
+          name: `${cars > 1 ? `${cars} × ` : ''}${vlabel} (${people} pax) — ${label}`,
+          rateEur: cost,
+          rateNonEur: cost,
+          capacity_min: people,
+          capacity_max: people,
+          on_request: true,
+        })
+      }
     }
   }
   return options

@@ -24,10 +24,10 @@ export const routeKey = (o: RateOption) => {
 }
 
 /** A transport option's name without its vehicle: "Van (8-12 pax) — Cairo Day Tour" → "Cairo Day Tour". */
-export const routeLabel = (name: string) => name.replace(/^.*?\(\d+-\d+ pax\)\s*—\s*/, '').trim() || name
+export const routeLabel = (name: string) => name.replace(/^.*?\(\d+(?:-\d+)? pax\)\s*—\s*/, '').trim() || name
 
 /** The vehicle part of a transport option's name: "Van (8-12 pax)". */
-export const vehicleLabel = (name: string) => name.match(/^(.*?\(\d+-\d+ pax\))\s*—/)?.[1] ?? null
+export const vehicleLabel = (name: string) => name.match(/^(.*?\(\d+(?:-\d+)? pax\))\s*—/)?.[1] ?? null
 
 /** Of one route's vehicles, the one for `pax`: the band that holds the group
  *  (cheapest if several), else the smallest that seats it, else the largest —

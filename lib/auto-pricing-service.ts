@@ -63,6 +63,7 @@ import { cruiseNightsStated } from '@/lib/rates/cruise-ppd'
 import { knownAirportCode, routeAirportCode, legAssistance, legRoute, arrivalDayIndex, departureDayIndex, groundedNeighbour, isInTransit, sanitizeLegPlace, sanitizeLegAssist, type LegAssist } from '@/lib/pricing/flight-leg'
 import { pickNamedProperty, namedAmbiguityMessage, type NamedPick, type PropertyRow } from '@/lib/pricing/named-property'
 import { sanitizeTransportLines, isIntercityType, type TransportLine } from '@/lib/pricing/transport-lines'
+import { carCost, onRequestIn } from '@/lib/pricing/people-prices'
 import { cruiseSailings } from '@/lib/pricing/cruise-package'
 import { cruisePort, docksideCruiseStop } from '@/lib/pricing/cruise-stops'
 import { pickCruiseDayRoute, type RoutePick } from '@/lib/pricing/cruise-day-route'
@@ -481,6 +482,10 @@ interface TransportRate {
   zone?: string | null
   /** The sights a sightseeing card covers (migration 471). */
   covers_sights?: string[] | null
+  /** A jeep: the whole car's price with 1 person, 2, 3 … (migration 566). */
+  people_prices?: unknown
+  /** Used only when a day asks for it; stamped from the agency's vehicle list. */
+  on_request?: boolean
   /** Set when several companies price this journey and none (or several) is
    *  starred — a lookup landing here is a hole, not a price. */
   ambiguity?: Ambiguity
@@ -2481,11 +2486,12 @@ async function buildTransportCacheUncached(scope: CatalogScope): Promise<Map<str
   // Each card answers for its pickup area (migration 471): the city's default
   // area reads as no area, so an old card and a card set to the default are
   // the same card; a West Bank card answers only a West Bank lookup.
-  const zones = await loadEngineCityZones(scope.tenantId)
+  const [zones, vehicles] = await Promise.all([loadEngineCityZones(scope.tenantId), tenantVehicleBands(scope.tenantId)])
   const rows = (normalized as unknown as TransportRate[])
     // Zones unreadable: every card as the city's (never a non-default card in its place).
     .filter(r => zones || !r.zone)
-    .map(r => ({ ...r, zone: zones && isNonDefaultZone(zones, r.city, r.zone) ? r.zone : null, covers_sights: Array.isArray(r.covers_sights) ? r.covers_sights : [] }))
+    .map(r => ({ ...r, zone: zones && isNonDefaultZone(zones, r.city, r.zone) ? r.zone : null, covers_sights: Array.isArray(r.covers_sights) ? r.covers_sights : [],
+      ...(onRequestIn(vehicles, r.vehicle_type) ? { on_request: true } : {}) }))
   const nameIds = suppliersNeedingNames(rows)
   const names = new Map<string, string>()
   if (nameIds.length) {
@@ -2585,6 +2591,8 @@ export interface ExtraTransfer {
   /** A road move between cities: its route (keyed from → to, never by a city). */
   originCity?: string
   destinationCity?: string
+  /** The vehicle the day's own line asks for (a 4x4); absent = by group size. */
+  vehicleType?: VehicleType
 }
 
 /** Boarding the ship / leaving it — derived from the nights unless the day
@@ -2617,6 +2625,7 @@ export function extraTransfersFor(day: ItineraryDay, previousDay?: ItineraryDay 
         slug: `line-${n + 1}-${line.service_type}`,
         city: where,
         ...(intercity ? { originCity: from, destinationCity: to } : {}),
+        ...(line.vehicle_type ? { vehicleType: line.vehicle_type } : {}),
       }
     })
   }
@@ -2736,8 +2745,8 @@ export async function previewDayTransport(
     const sights = day.attraction_ids && day.attraction_ids.length > 0
       ? undefined
       : [...new Set(day.attractions.flatMap(w => resolveAttractionAlias(w, aliasIndex)))]
-    const lookup = (serviceType: string, city: string, route: { from: string; to: string } | undefined, alsoTry: string[], label: string, derived: boolean) => {
-      const vehicleType = getVehicleTypeByPax(seats, city, bands)
+    const lookup = (serviceType: string, city: string, route: { from: string; to: string } | undefined, alsoTry: string[], label: string, derived: boolean, asked?: VehicleType) => {
+      const vehicleType = asked ?? getVehicleTypeByPax(seats, city, bands)
       let match: ReturnType<typeof findTransportRate> = null
       for (const st of [serviceType, ...alsoTry]) {
         match = findTransportRate(cache, { serviceType: st as TransportServiceType, city, duration: '' as never, vehicleType, zone: pickupZoneFor(itinerary, i, city, () => null), sights, ...(route ? { originCity: route.from, destinationCity: route.to } : {}) })
@@ -2751,7 +2760,7 @@ export async function previewDayTransport(
       const ok = match && match.source === 'db'
       lines.push({
         serviceType, city, route, vehicleType, label, derived,
-        cost: ok ? Number(match!.rate.base_rate_eur) : null,
+        cost: ok ? carCost(match!.rate, seats).cost : null,
         rateName: ok ? (match!.rate.route_name ?? undefined) : undefined,
         reason: ok ? undefined : match?.source === 'ambiguous' || match?.source === 'uncovered'
           ? transportHoleMessage(match, `${vehicleType} ${route ? `${route.from} → ${route.to}` : `in ${city || 'this city'}`}`, '')
@@ -2784,7 +2793,7 @@ export async function previewDayTransport(
     // or the operator's own list.
     for (const extra of extraTransfersFor(day, previousDay, nextDay)) {
       const route = extra.originCity !== undefined ? { from: extra.originCity ?? '', to: extra.destinationCity ?? '' } : undefined
-      lookup(String(extra.serviceType), extra.city ?? day.city, route, (extra.alsoTry ?? []).map(String), extra.label, !day.transport_lines)
+      lookup(String(extra.serviceType), extra.city ?? day.city, route, (extra.alsoTry ?? []).map(String), extra.label, !day.transport_lines, extra.vehicleType)
     }
     out.push({ day: day.day, automatic: !day.transport_lines, lines })
   }
@@ -2886,7 +2895,7 @@ export async function getTransportRateFor(
     zone: need.zone, sights: need.sights,
   })
   if (!match || match.source !== 'db') return null
-  const rate = Number(match.rate.base_rate_eur)
+  const rate = carCost(match.rate, totalPax).cost
   return rate > 0 ? { rate, rateId: match.rate.id, vehicleType, serviceType: need.serviceType } : null
 }
 
@@ -3047,7 +3056,7 @@ function cruiseCityCar(
   const here = (c: string | null | undefined) => String(c ?? '').trim().toLowerCase() === ask.city.trim().toLowerCase()
   const rows = cards.filter(c => c.route_name === pick.name && !c.zone && here(c.origin_city || c.city))
   const rate = rows.find(c => vehicleKey(c.vehicle_type) === vehicleKey(ask.vehicleType))
-    ?? rows.filter(c => (c.capacity_min ?? 1) <= ask.seats && ask.seats <= (c.capacity_max ?? 99))
+    ?? rows.filter(c => !c.on_request && (c.capacity_min ?? 1) <= ask.seats && ask.seats <= (c.capacity_max ?? 99))
       .sort((a, b) => (a.capacity_max ?? 99) - (b.capacity_max ?? 99))[0]
   return rate ? { rate, pick } : null
 }
@@ -5068,6 +5077,7 @@ export async function calculateDayBasedPricing(
     if (match && match.source === 'db') {
       noteRouteChoice(info.day, match.rate, `${String(needs.serviceType).replace(/_/g, ' ')} · ${vehicleType} · ${info.city}`)
       trace(`day${info.day}-transport`, 'transportation_rates', match.rate.id)
+      const { cost, cars } = carCost(match.rate, shownSeats)
       services.push({
         id: `day${info.day}-transport`,
         dayNumber: info.day,
@@ -5075,12 +5085,12 @@ export async function calculateDayBasedPricing(
         serviceName: match.rate.route_name || (needs.originCity ? `${vehicleType} - ${needs.originCity} → ${needs.destinationCity} and back` : `${vehicleType} - ${info.city}`),
         quantity: 1,
         quantityMode: 'fixed',
-        unitCost: match.rate.base_rate_eur,
-        lineTotal: match.rate.base_rate_eur,
+        unitCost: cost,
+        lineTotal: cost,
         rateSource: 'transportation_rates',
         isPerPax: false,
         isOptional: false,
-        notes: `${needs.serviceType} | ${needs.duration}`
+        notes: `${needs.serviceType} | ${needs.duration}${cars > 1 ? ` | ${cars} cars` : ''}`
       })
     } else {
       // No exact transport rate — record a hole, never substitute a default.
@@ -5108,11 +5118,12 @@ export async function calculateDayBasedPricing(
     const day = itinerary[i]
     for (const extra of extraTransfersFor(day, groundedNeighbour(itinerary, i, -1), groundedNeighbour(itinerary, i, 1))) {
       const where = extra.city ?? day.city
-      const extraVehicle = vehicleFor(shownSeats, where)
+      const extraVehicle = extra.vehicleType ?? vehicleFor(shownSeats, where)
       const match = findExtraTransfer(day, extra, extraVehicle, shownSeats)
       if (match && match.source === 'db') {
         noteRouteChoice(day.day, match.rate, `${extra.label.toLowerCase()} · ${extraVehicle} · ${where}`)
         trace(`day${day.day}-${extra.slug}`, 'transportation_rates', match.rate.id)
+        const { cost, cars } = carCost(match.rate, shownSeats)
         services.push({
           id: `day${day.day}-${extra.slug}`,
           dayNumber: day.day,
@@ -5120,12 +5131,12 @@ export async function calculateDayBasedPricing(
           serviceName: match.rate.route_name || `${extra.label} - ${where}`,
           quantity: 1,
           quantityMode: 'fixed',
-          unitCost: match.rate.base_rate_eur,
-          lineTotal: match.rate.base_rate_eur,
+          unitCost: cost,
+          lineTotal: cost,
           rateSource: 'transportation_rates',
           isPerPax: false,
           isOptional: false,
-          notes: `${extra.serviceType} | one_way`,
+          notes: `${extra.serviceType} | one_way${cars > 1 ? ` | ${cars} cars` : ''}`,
         })
       } else {
         addHole({
@@ -5178,7 +5189,7 @@ export async function calculateDayBasedPricing(
       const match = findDayTransport(info, vehicleType, pax)
 
       if (match && match.source === 'db') {
-        transportCost += match.rate.base_rate_eur
+        transportCost += carCost(match.rate, pax).cost
       } else {
         // No exact rate for THIS pax's vehicle size — record a hole, add nothing.
         addHole({
@@ -5207,10 +5218,10 @@ export async function calculateDayBasedPricing(
       const day = itinerary[i]
       for (const extra of extraTransfersFor(day, groundedNeighbour(itinerary, i, -1), groundedNeighbour(itinerary, i, 1))) {
         const where = extra.city ?? day.city
-        const vehicleType = vehicleFor(pax, where)
+        const vehicleType = extra.vehicleType ?? vehicleFor(pax, where)
         const match = findExtraTransfer(day, extra, vehicleType, pax)
         if (match && match.source === 'db') {
-          transportCost += match.rate.base_rate_eur
+          transportCost += carCost(match.rate, pax).cost
         } else {
           addHole({
             kind: 'transport',

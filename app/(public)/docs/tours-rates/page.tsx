@@ -130,6 +130,14 @@ export default function ToursRatesPage() {
           and with none of those either, the gap names the sights.
         </p>
         <p className="text-gray-600 mb-3">
+          <strong>Jeeps (4x4).</strong> On a transport card the 4x4 line has a price for each number of people: 1, 2, 3 and
+          4, or up to its Max Pax. Each is the price of the <strong>whole car</strong>. A bigger group takes more cars, each
+          filled before the next, so 5 people cost the price for 4 plus the price for 1. A 4x4 is never chosen
+          by the size of the group: choose it on the day&apos;s transport line in the tour, or pick it under Transport in the
+          Quote Builder, alone or beside the day&apos;s car. In Settings &rarr; Your vocabulary &rarr; Vehicle types,{' '}
+          <strong>only when a day asks for it</strong> does the same for any other vehicle.
+        </p>
+        <p className="text-gray-600 mb-3">
           <strong>Preferred Nile cruise.</strong> The star is one boat per <strong>tier, route (embark &rarr; disembark)
           and sailing length</strong>. Starring a boat for the 4-night Luxor &rarr; Aswan sailing leaves your 3-night
           Aswan &rarr; Luxor star alone, and the same ship can be starred on several routes. The weekday does

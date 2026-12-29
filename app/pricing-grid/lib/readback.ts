@@ -38,7 +38,7 @@ const WORD: Record<string, string> = {
 
 const vehicleOf = (rateId: string) => {
   const sep = rateId.indexOf('__')
-  return sep === -1 ? '' : rateId.slice(sep + 2).replace(/[-_]+/g, ' ')
+  return sep === -1 ? '' : rateId.slice(sep + 2).replace(/-p\d+$/, '').replace(/[-_]+/g, ' ')
 }
 
 const itemText = (slotId: string, it: SelectedItem) => {

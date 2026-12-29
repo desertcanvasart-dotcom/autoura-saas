@@ -307,6 +307,9 @@ export interface RateOption {
   // vehicle as group size grows — the one cost that is non-linear in pax.
   capacity_min?: number
   capacity_max?: number
+  /** Transport only: a jeep, there for the day that asks for it. Nothing
+   *  picks it by itself (lib/pricing/people-prices). */
+  on_request?: boolean
   /** Transport only: the vehicle's own transportation_rates row (the option
    *  id is the route's keeper row + the vehicle). */
   row_id?: string

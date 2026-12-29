@@ -30,6 +30,8 @@ export interface TransportLine {
   /** A road move between cities: its route; absent = yesterday's city → today's. */
   from?: string
   to?: string
+  /** The vehicle this line asks for (a 4x4); absent = the one that seats the group. */
+  vehicle_type?: string
 }
 
 export const MAX_TRANSPORT_LINES = 12
@@ -63,19 +65,23 @@ export function sanitizeTransportLines(input: unknown): TransportLine[] | undefi
       const city = place(r.city)
       if (city) line.city = city
     }
+    const vehicle = key(r.vehicle_type)
+    if (vehicle) line.vehicle_type = vehicle
     out.push(line)
   }
   return out
 }
 
-/** The days sheet cell: "day_tour@Luxor; intercity_dropoff:Luxor>Aswan". An
+/** The days sheet cell: "day_tour@Luxor; intercity_dropoff:Luxor>Aswan". A line
+ *  that asks for a vehicle names it: "day_tour[4x4]@Siwa". An
  *  empty list is the word "none"; not set is blank. */
 export function transportLinesToCell(lines: TransportLine[] | undefined): string {
   if (lines === undefined) return ''
   if (lines.length === 0) return 'none'
+  const what = (l: TransportLine) => `${l.service_type}${l.vehicle_type ? `[${l.vehicle_type}]` : ''}`
   return lines.map(l => isIntercityType(l.service_type)
-    ? `${l.service_type}${l.from || l.to ? `:${l.from ?? ''}>${l.to ?? ''}` : ''}`
-    : `${l.service_type}${l.city ? `@${l.city}` : ''}`).join('; ')
+    ? `${what(l)}${l.from || l.to ? `:${l.from ?? ''}>${l.to ?? ''}` : ''}`
+    : `${what(l)}${l.city ? `@${l.city}` : ''}`).join('; ')
 }
 
 export function transportLinesFromCell(cell: unknown): TransportLine[] | undefined {
@@ -83,12 +89,14 @@ export function transportLinesFromCell(cell: unknown): TransportLine[] | undefin
   if (!s) return undefined
   if (s.toLowerCase() === 'none') return []
   return sanitizeTransportLines(s.split(/[;|]/).map(part => {
-    const p = part.trim()
+    const named = part.match(/^([^:@[]+)\[([^\]]+)\](.*)$/)
+    const vehicle = named ? { vehicle_type: named[2] } : {}
+    const p = (named ? `${named[1].trim()}${named[3]}` : part).trim()
     const route = p.match(/^([^:@]+):([^>]*)>(.*)$/)
-    if (route) return { service_type: route[1], from: route[2], to: route[3] }
+    if (route) return { service_type: route[1], from: route[2], to: route[3], ...vehicle }
     const at = p.match(/^([^:@]+)@(.+)$/)
-    if (at) return { service_type: at[1], city: at[2] }
-    return { service_type: p }
+    if (at) return { service_type: at[1], city: at[2], ...vehicle }
+    return { service_type: p, ...vehicle }
   }))
 }
 
@@ -103,8 +111,9 @@ export type SightseeingLength = typeof SIGHTSEEING_SERVICE_TYPES[number]
  * hand must not keep the old one — a 12-hour day priced from the 8-hour card
  * (Travel2Egypt PKG-07 day 6, 2026-12-01) and the editor showing one length
  * while pricing another. '' (no length chosen) is the default full day.
+ * A line that asks for its own vehicle (a jeep beside the car) keeps its route.
  */
 export function withSightseeingLength(lines: TransportLine[], length: SightseeingLength | ''): TransportLine[] {
   const route: SightseeingLength = length || 'day_tour'
-  return lines.map(l => ((SIGHTSEEING_SERVICE_TYPES as readonly string[]).includes(l.service_type) ? { ...l, service_type: route } : l))
+  return lines.map(l => ((SIGHTSEEING_SERVICE_TYPES as readonly string[]).includes(l.service_type) && !l.vehicle_type ? { ...l, service_type: route } : l))
 }

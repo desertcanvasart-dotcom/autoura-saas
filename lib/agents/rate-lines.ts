@@ -35,6 +35,7 @@ import { calculateDayBasedPricing, type DayPricingResult, type LineSource, type 
 import { withQueryMemo } from '@/lib/pricing/query-memo'
 import { resolveEntranceRate } from '@/lib/pricing/entrance-rate'
 import { priceDayActivity, type ActivityRow } from '@/lib/pricing/day-activity'
+import { carCost, onRequestIn } from '@/lib/pricing/people-prices'
 import { priceByBasis, toPricingBasis, unitsFor } from '@/lib/pricing/pricing-basis'
 import { rateOf, type GuideRateRow } from '@/lib/guides/guide-language'
 import { pickWaterRow } from '@/lib/fixed-costs'
@@ -161,7 +162,8 @@ export function chargeOf(table: Table, row: Row, req: Pick<LinesRequest, 'pax' |
   switch (table) {
     case 'entrance_fees': return of(resolveEntranceRate(row, eu), person)
     case 'guide_rates': return of(rateOf(row as unknown as GuideRateRow), group)
-    case 'transportation_rates': return of(num(row.base_rate_eur), { rule: 'per_vehicle', quantity: 1 })
+    // A jeep: the price for this many people, every car it takes.
+    case 'transportation_rates': return of(carCost(row, req.pax).cost, { rule: 'per_vehicle', quantity: 1 })
     case 'meal_rates': return of(num(row.base_rate_eur), person)
     case 'tipping_rates': return of(num(row.rate_eur), String(row.rate_unit ?? '').trim().toLowerCase() === 'per_person' ? person : group)
     case 'fixed_daily_costs': return of(num(row.cost_per_person_per_day), person)
@@ -321,7 +323,7 @@ const DATED = 'rate_valid_from, rate_valid_to'
 export const COLUMNS: Record<LineSource['table'], string> = {
   entrance_fees: `eur_rate, non_eur_rate, service_code, supplier_id, official_url, ${DATED}`,
   guide_rates: `full_day_rate, base_rate_eur, service_code, supplier_id, ${DATED}`,
-  transportation_rates: 'base_rate_eur, vehicle_type, capacity_min, capacity_max, supplier_id',
+  transportation_rates: 'base_rate_eur, people_prices, vehicle_type, capacity_min, capacity_max, supplier_id',
   meal_rates: `base_rate_eur, service_code, supplier_id, ${DATED}`,
   tipping_rates: 'rate_eur, rate_unit, service_code',
   activity_rates: `activity_name, pricing_type, base_rate_eur, base_rate_non_eur, unit_label, max_capacity, tiers, service_code, supplier_id, ${DATED}`,
@@ -380,6 +382,10 @@ export async function tourRateLines(tx: PoolClient, ctx: AgentContext, id: strin
       for (const r of await read(table, db.from(table).select(`id, rate_currency, created_at, updated_at, ${COLUMNS[table]}`).eq('tenant_id', tenantId).in('id', [...set]))) rows.set(`${table}:${r.id}`, r)
     }),
   ] as const)
+  // The engine's own mark: a jeep costs its price per car it takes.
+  for (const [key, r] of rows) {
+    if (key.startsWith('transportation_rates:') && onRequestIn(bands, r.vehicle_type)) r.on_request = true
+  }
 
   const supplierIds = [...new Set([...rows.values()].map(r => text(r.supplier_id)).filter((v): v is string => !!v))]
   const suppliers = new Map<string, string>()

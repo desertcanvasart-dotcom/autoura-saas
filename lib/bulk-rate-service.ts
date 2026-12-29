@@ -5,6 +5,7 @@ import { cruiseNightsStated } from '@/lib/rates/cruise-ppd'
 import { formatSailingDaysCell, parseSailingDaysCell } from '@/lib/rates/cruise-sailing'
 import { dateShapeIsReal } from '@/lib/rates/calendar-date'
 import { formatTiersCell, parseTiersCell } from '@/lib/rates/activity-tiers'
+import { formatPeoplePricesCell, parsePeoplePricesCell } from '@/lib/pricing/people-prices'
 /**
  * Bulk Rate Import/Export Service
  * Provides CSV import/export for all rate tables with validation and upsert.
@@ -221,6 +222,8 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
       supplierId(),
       col('capacity_min', 'Min Pax', 'number', false),
       col('capacity_max', 'Max Pax', 'number', false),
+      // A jeep's price with 1 person, 2, 3 …: "3000; 3500; 4000; 5000" (566).
+      col('people_prices', 'Price by People', 'text', false),
       // The default company when several price this route and vehicle.
       col('is_preferred', 'Preferred', 'boolean', false),
       isActive(), createdAt(), updatedAt(),
@@ -781,6 +784,17 @@ export function validateImportData(
           }
           continue
         }
+        // A jeep's price list by the people in it.
+        if (colDef.name === 'people_prices') {
+          const res = parsePeoplePricesCell(String(parsed))
+          if ('error' in res) {
+            errors.push({ row: rowNum, column: colDef.name, message: res.error })
+            rowValid = false
+          } else {
+            parsedRow[colDef.name] = res.prices
+          }
+          continue
+        }
         // Sailing days: weekday words only ("mon;fri", "any").
         if (colDef.name === 'sailing_days') {
           const { days, bad } = parseSailingDaysCell(parsed)
@@ -970,6 +984,7 @@ export function applyCanonicalAliases(table: string, record: Record<string, unkn
 export function exportCellValue(table: string, row: Record<string, unknown>, column: string): unknown {
   if (column === 'sailing_days') return formatSailingDaysCell(row.sailing_days)
   if (column === 'tiers' && table === 'activity_rates') return formatTiersCell(row.tiers)
+  if (column === 'people_prices') return formatPeoplePricesCell(row.people_prices)
   if (column === 'other_cities' || column === 'other_languages' || column === 'other_meal_types' || column === 'covers_sights') {
     const v = row[column]
     return Array.isArray(v) ? v.join('; ') : (v ?? '')

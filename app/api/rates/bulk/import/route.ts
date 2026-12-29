@@ -9,6 +9,7 @@ import { cruiseImportWarnings } from '@/lib/rates/cruise-import-checks'
 import { usesOneSheet, detectOneSheet, parseOneSheet, oneSheetEntity } from '@/lib/rates/rate-sheet'
 import { parseSailingDaysCell } from '@/lib/rates/cruise-sailing'
 import { parseTiersCell } from '@/lib/rates/activity-tiers'
+import { parsePeoplePricesCell } from '@/lib/pricing/people-prices'
 import { sanitizeSeasons, legacyColumnMirror, type RateSeason } from '@/lib/rates/rate-seasons'
 import { loadVocabulary } from '@/lib/vocabulary-server'
 import { loadCityZones } from '@/lib/rates/hotel-zone'
@@ -305,6 +306,17 @@ export async function POST(request: NextRequest) {
         const res = parseTiersCell(record.tiers)
         if ('tiers' in res) record.tiers = res.tiers
         else delete record.tiers
+      }
+
+      // A jeep's price list (566): the cell's list; the full car's price is the
+      // card's one price, and its length is what one car takes, as on the form.
+      if (config.tableName === 'transportation_rates' && typeof record.people_prices === 'string') {
+        const res = parsePeoplePricesCell(record.people_prices)
+        if ('prices' in res) {
+          record.people_prices = res.prices
+          record.base_rate_eur = record.base_rate_non_eur = res.prices[res.prices.length - 1]
+          record.capacity_max = res.prices.length
+        } else delete record.people_prices
       }
 
       // A transport card's sights (471): the cell's list.
