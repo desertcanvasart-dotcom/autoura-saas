@@ -5,6 +5,7 @@
 // failure, and a callback must never 500 because of it.
 
 import { createAdminClient, createAuthenticatedClient } from '@/lib/supabase-server'
+import { columnMissing, toWhatsAppE164 } from '@/lib/whatsapp-tenant'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table newer than the generated client types in some installs
 type Db = any
@@ -26,10 +27,12 @@ export async function recordOutboundWhatsApp(input: {
   body: string
   /** Set when it was an approved template (migration 557). */
   template?: { name: string; category: string | null }
+  /** The number it left from. On the shared number this is what proves whose contact the phone is (567). */
+  from?: string | null
 }): Promise<void> {
   try {
     const db: Db = createAdminClient()
-    const { error } = await db.from('whatsapp_outbound').insert({
+    const row = {
       tenant_id: input.tenantId,
       message_sid: input.messageSid,
       to_number: input.to,
@@ -39,7 +42,10 @@ export async function recordOutboundWhatsApp(input: {
       // Meta's own word for it comes with the receipt (applyOutboundStatus).
       category: input.template ? input.template.category?.toLowerCase() ?? null : 'service',
       template_name: input.template?.name ?? null,
-    })
+    }
+    let { error } = await db.from('whatsapp_outbound').insert({ ...row, from_number: toWhatsAppE164(input.from) })
+    // Deployed ahead of migration 567: recorded as before, without the number.
+    if (error && columnMissing(error, 'from_number')) ({ error } = await db.from('whatsapp_outbound').insert(row))
     if (error && error.code !== '23505') console.error('whatsapp-outbound: could not record send', error.message)
     if (!error && input.tenantId) {
       const { countWhatsAppSent } = await import('@/lib/usage-enforcement')

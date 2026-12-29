@@ -40,7 +40,8 @@ import { notifyTeam, bellSnippet } from '@/lib/notifications'
 import { createWhatsAppClient } from '@/lib/whatsapp-inbound-client'
 import { findClient, type FoundClient } from '@/lib/clients/find-or-create-lead'
 import { supplierSender, type SupplierSender } from '@/lib/whatsapp/supplier-sender'
-import { routeOnSharedNumber, conversationTenantsFor, holdInboundMessage } from '@/lib/whatsapp-shared-routing'
+import { routeOnSharedNumber, provenTenantsFor, holdInboundMessage } from '@/lib/whatsapp-shared-routing'
+import { alertHeldMessage } from '@/lib/whatsapp-held-alert'
 import { chatPhoneText, conversationPhoneKeys, isWhatsAppUserId, toConversationPhone } from '@/lib/whatsapp-phone'
 import { providerForNumber, tenantForWhatsAppNumber, toWhatsAppE164 } from '@/lib/whatsapp-tenant'
 import { connectionForNumber, numberIsConnecting, type WhatsAppConnection } from '@/lib/whatsapp-connection'
@@ -477,18 +478,19 @@ async function processInboundWhatsAppMessage({
   }
 
   // ============================================
-  // STEP 0b: The shared number — one company, or nobody's yet (migration 549)
+  // STEP 0b: The shared number — one company, or nobody's yet (549, 567)
   // ============================================
   // Nothing in a message to the shared number names a company. It is filed
-  // only when exactly ONE company has ever had a conversation with this
-  // phone. Two or more, or none: it is held for a super admin to assign
-  // (lib/whatsapp-shared-routing) — never dropped, and never given to the
-  // company that happened to speak to the phone last, as it used to be.
+  // only when there is proof this phone is exactly ONE company's contact: a
+  // super admin said so, or our server delivered that company's message from
+  // this number to this phone. A conversation proves nothing — any login can
+  // create one. Otherwise it is held for a super admin to assign, and they
+  // are told (lib/whatsapp-shared-routing) — never dropped, never guessed.
   let sharedTenantId: string | null = null
   if (!ownerTenantId) {
     let routing
     try {
-      routing = routeOnSharedNumber(await conversationTenantsFor(supabase, phoneNumber))
+      routing = routeOnSharedNumber(await provenTenantsFor(supabase, phoneNumber, toNumber))
     } catch (error) {
       storeFailed('shared-number routing', error as Error)
     }
@@ -507,6 +509,9 @@ async function processInboundWhatsAppMessage({
           ? `⚠️ Duplicate delivery of ${messageSid} — already held`
           : `📥 WhatsApp from ${maskPhone(phoneNumber)} to the shared number held for assignment (${routing.reason}, ${routing.candidates.length} companies)`,
       )
+      // A repeat delivery too: if the first alert did not go, this one does.
+      const reason = routing.reason
+      after(() => alertHeldMessage(supabase, { messageSid, phoneNumber, reason }))
       return
     }
     sharedTenantId = routing.tenantId

@@ -9,8 +9,8 @@
 // Inbound: a message to a company's own number is that company's — a first-
 // time sender included, and so is one to a number it had before
 // (whatsapp_old_numbers). A message to any other number (the shared one) is
-// filed only when exactly one company has a conversation with that phone,
-// and held for a super admin otherwise (lib/whatsapp-shared-routing).
+// filed only when there is proof it is exactly one company's contact, and
+// held for a super admin otherwise (lib/whatsapp-shared-routing).
 //
 // Outbound: a company's own number when it has one. The shared number only
 // for a company already on it (tenants.whatsapp_shared_number, migration
@@ -25,6 +25,11 @@ export function toWhatsAppE164(raw: unknown): string | null {
   const text = String(raw ?? '').trim().replace(/^whatsapp:/i, '')
   const number = toConversationPhone(text)
   return E164.test(number) ? number : null
+}
+
+/** Code running ahead of its migration: the column is not there yet (Postgres 42703, PostgREST PGRST204). */
+export function columnMissing(error: { code?: string; message?: string } | null | undefined, column: string): boolean {
+  return !!error && (error.code === '42703' || error.code === 'PGRST204') && String(error.message ?? '').includes(column)
 }
 
 /**

@@ -153,10 +153,10 @@ export default function HeldWhatsAppPage() {
                   </td>
                   <td className="px-5 py-3 text-sm text-gray-300">
                     {m.reason === 'no_company' ? (
-                      'No company has spoken to this number'
+                      'Nothing shows whose contact this is'
                     ) : (
                       <>
-                        Several companies have:
+                        Linked to several companies:
                         <ul className="text-xs text-gray-400 mt-1">
                           {m.candidate_tenant_ids.map(id => <li key={id}>{nameOf(id)}</li>)}
                         </ul>
@@ -178,7 +178,7 @@ export default function HeldWhatsAppPage() {
                         >
                           <option value="">Choose a company…</option>
                           {m.candidate_tenant_ids.length > 0 && (
-                            <optgroup label="Have spoken to this number">
+                            <optgroup label="Linked to this number">
                               {m.candidate_tenant_ids.map(id => <option key={id} value={id}>{nameOf(id)}</option>)}
                             </optgroup>
                           )}

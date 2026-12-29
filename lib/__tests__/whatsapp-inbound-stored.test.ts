@@ -25,7 +25,7 @@ function adminDb() {
     const c: Record<string, unknown> = {}
     const self = () => c
     Object.assign(c, {
-      select: self, eq: self, in: self, is: self, order: self, limit: self,
+      select: self, eq: self, in: self, is: self, not: self, gte: self, order: self, limit: self,
       update: () => { op = 'update'; return c },
       insert: (row: Row) => { op = 'insert'; inserts.push({ table, row }); return c },
       maybeSingle: async () => {
@@ -36,8 +36,8 @@ function adminDb() {
       then: (res: (v: unknown) => unknown) => {
         const v = op === 'insert' && table === 'whatsapp_messages'
           ? { error: insertError }
-          // Every conversation this phone has (the shared-number rule, migration 549).
-          : op === 'select' && table === 'whatsapp_conversations'
+          // Our delivered sends to this phone: the shared number's proof (migration 567).
+          : op === 'select' && table === 'whatsapp_outbound'
           ? { data: conversation ? [conversation] : [], error: lookupError }
           : table === 'clients' ? { data: [], error: null } : { data: null, error: null }
         return Promise.resolve(v).then(res)
@@ -84,7 +84,7 @@ beforeEach(() => {
 })
 
 describe('an incoming WhatsApp message', () => {
-  it('is stored under its conversation’s company, and nothing answers it by itself', async () => {
+  it('is stored under the company proven for this phone, and nothing answers it by itself', async () => {
     const res = await POST(inbound())
     expect(res.status).toBe(200)
     await Promise.all(afterWork)

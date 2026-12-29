@@ -210,6 +210,16 @@ async function sendPurposeTemplate(o: {
   }
 }
 
+/** The number a send just left from, for the record. Unknown is null: the message has already gone. */
+async function leftFrom(tenantId: string | null): Promise<string | null> {
+  if (!tenantId) return null
+  try {
+    return (await replyNumberFor(tenantId)).number
+  } catch {
+    return null
+  }
+}
+
 async function sendOne(
   provider: WhatsAppProvider,
   ready: WhatsAppMessage,
@@ -220,7 +230,7 @@ async function sendOne(
   // (migration 430) instead of being dropped.
   if (result.success && result.messageId) {
     const { recordOutboundWhatsApp } = await import('@/lib/whatsapp-outbound')
-    await recordOutboundWhatsApp({ tenantId, messageSid: result.messageId, to: ready.to, body: ready.body })
+    await recordOutboundWhatsApp({ tenantId, messageSid: result.messageId, to: ready.to, body: ready.body, from: await leftFrom(tenantId) })
   }
   return result
 }
@@ -275,7 +285,7 @@ export async function sendWhatsAppTemplate(input: {
   if (result.success && result.messageId && input.record !== false) {
     const { recordOutboundWhatsApp } = await import('@/lib/whatsapp-outbound')
     await recordOutboundWhatsApp({
-      tenantId: input.tenantId, messageSid: result.messageId, to, body: input.text,
+      tenantId: input.tenantId, messageSid: result.messageId, to, body: input.text, from: await leftFrom(input.tenantId),
       template: { name: (provider === 'meta' ? input.template.meta?.name : input.template.contentSid) ?? '', category: input.code ? 'authentication' : input.category ?? null },
     })
   }
