@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { pageReader } from '@/lib/viewer-reads'
 import {
   loadFxContext,
   convertMoneyRows,
@@ -55,7 +56,10 @@ export async function GET(request: NextRequest) {
   if (auth.error !== null) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   }
-  const { supabase, tenant_id } = auth
+  const { tenant_id } = auth
+  // Costs and mark-ups are read to work out what each client pays; only
+  // those totals are sent.
+  const supabase = pageReader(auth)
   const params = request.nextUrl.searchParams
   const now = new Date()
   const length = (DAYS[params.get('range') ?? ''] ?? 30) * 864e5

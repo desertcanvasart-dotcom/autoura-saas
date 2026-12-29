@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { pageReader } from '@/lib/viewer-reads'
 
 /**
  * The ops-board seed: every trip that is ON THE GROUND today (start_date <=
@@ -19,9 +20,10 @@ export async function GET() {
     }
 
     const today = new Date().toISOString().slice(0, 10)
-    const { data: trips, error: tripsErr } = await supabase
+    const { data: trips, error: tripsErr } = await pageReader(auth)
       .from('itineraries')
       .select('id, trip_name, client_name, start_date, end_date, status')
+      .eq('tenant_id', auth.tenant_id)
       .lte('start_date', today)
       .gte('end_date', today)
       .neq('status', 'cancelled')

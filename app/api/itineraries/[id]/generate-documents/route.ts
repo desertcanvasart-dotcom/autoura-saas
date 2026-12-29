@@ -16,7 +16,7 @@ import { checkAmountDeliverable } from '@/lib/pricing-guards'
 import { requestedDocTypes } from '@/lib/documents/group-services'
 import { parseManualAssignee } from '@/lib/notify/assignment-message'
 import { syncSupplierDocuments, updatesOnly, coverageWarnings, excludedLines, type PlanDay, type PlanGuide } from '@/lib/documents/plan-supplier-documents'
-import { gateRole } from '@/lib/api-role-gate'
+import { costsDenied, gateRole } from '@/lib/api-role-gate'
 
 type Admin = ReturnType<typeof createAdminClient>
 
@@ -149,6 +149,8 @@ export async function GET(
   if (authResult.error !== null) {
     return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
   }
+  const hidden = costsDenied(authResult.role)
+  if (hidden) return hidden
   const supabase = createAdminClient()
   const { id: itineraryId } = await params
   try {

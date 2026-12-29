@@ -1,5 +1,5 @@
 import { withoutKeys, IDENTITY_KEYS } from '@/lib/without-keys'
-import { gateRole } from '@/lib/api-role-gate'
+import { costsDenied, gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 
@@ -12,6 +12,8 @@ export async function GET(request: NextRequest) {
         { status: authResult.status }
       )
     }
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
 
     const searchParams = request.nextUrl.searchParams
     const supplierId = searchParams.get('supplier_id')

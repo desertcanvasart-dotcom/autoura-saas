@@ -14,7 +14,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { rateCurrencyWriteField } from '@/lib/rates/rate-currency'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
-import { roleDenied } from '@/lib/api-role-gate'
+import { costsDenied, roleDenied } from '@/lib/api-role-gate'
 import { loadVocabularyForTenant } from '@/lib/vocabulary-server'
 import { resolveVocabularyKey } from '@/lib/vocabulary'
 import { resolveCardSights, resolveZoneChoice } from '@/lib/rates/city-zones'
@@ -30,6 +30,8 @@ export async function GET(request: NextRequest) {
     if (authResult.error !== null) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
     const searchParams = request.nextUrl.searchParams
     const city = searchParams.get('city')
     const serviceType = searchParams.get('serviceType')

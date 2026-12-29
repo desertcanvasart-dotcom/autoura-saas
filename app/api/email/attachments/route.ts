@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type { gmail_v1 } from 'googleapis'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
+import { costsDenied } from '@/lib/api-role-gate'
 import { gmailForTokens, type MailboxTokens } from '@/lib/gmail-mailbox'
 import { messageAttachments } from '@/lib/email/message-body'
 import { matchAttachment, canViewInBrowser, type StoredAttachment } from '@/lib/email/stored-attachment'
@@ -27,6 +28,9 @@ export async function GET(request: NextRequest) {
     if (auth.error !== null || !auth.supabase || !auth.tenant_id) {
       return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 })
     }
+    // The file may be a passport page or a supplier's price list.
+    const hidden = costsDenied(auth.role)
+    if (hidden) return hidden
     const tenantId = auth.tenant_id
     const params = request.nextUrl.searchParams
     const messageId = params.get('messageId')

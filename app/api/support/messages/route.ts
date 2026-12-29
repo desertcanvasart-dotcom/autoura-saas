@@ -9,6 +9,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { pageReader } from '@/lib/viewer-reads'
 import { sendMail } from '@/lib/email-send'
 
 function supportInboxAddress(): string | null {
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
     let notified = false
     const inbox = supportInboxAddress()
     if (inbox) {
-      const { data: tenant } = await supabase
+      const { data: tenant } = await pageReader(authResult)
         .from('tenants')
         .select('company_name, contact_email')
         .eq('id', tenant_id)

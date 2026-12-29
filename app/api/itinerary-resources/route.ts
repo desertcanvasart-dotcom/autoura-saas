@@ -10,11 +10,12 @@
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { NextRequest, NextResponse } from 'next/server'
 import { gateRole } from '@/lib/api-role-gate'
+import { isViewer, only, pageReader, VIEWER_RESOURCE_FIELDS } from '@/lib/viewer-reads'
 
 /**
  * GET /api/itinerary-resources
  * List resource assignments for authenticated user's tenant
- * RLS policies automatically filter by tenant_id
+ * A viewer gets them without their costs.
  *
  * Query params:
  * - itinerary_id: Filter by specific itinerary
@@ -22,8 +23,11 @@ import { gateRole } from '@/lib/api-role-gate'
  */
 export async function GET(request: NextRequest) {
   try {
-    // Use authenticated client - RLS automatically filters by tenant
-    const supabase = await createAuthenticatedClient()
+    const auth = await requireAuth()
+    if (auth.error !== null) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+    }
+    const supabase = pageReader(auth)
     const { searchParams } = new URL(request.url)
 
     const itineraryId = searchParams.get('itinerary_id')
@@ -32,6 +36,7 @@ export async function GET(request: NextRequest) {
     let query = supabase
       .from('itinerary_resources')
       .select('*')
+      .eq('tenant_id', auth.tenant_id)
       .order('start_date', { ascending: true })
 
     if (itineraryId) {
@@ -49,7 +54,10 @@ export async function GET(request: NextRequest) {
       throw error
     }
 
-    return NextResponse.json({ success: true, data: data || [] })
+    return NextResponse.json({
+      success: true,
+      data: isViewer(auth.role) ? (data || []).map(r => only(r, VIEWER_RESOURCE_FIELDS)) : data || [],
+    })
   } catch (error: any) {
     console.error('❌ Error fetching itinerary resources:', error)
     return NextResponse.json(

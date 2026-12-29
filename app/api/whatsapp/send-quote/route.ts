@@ -11,6 +11,7 @@ import { allowsIncomplete, describeGaps } from '@/lib/pricing/quote-completeness
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
+import { costsDenied } from '@/lib/api-role-gate'
 import { appRedirectBase } from '@/lib/oauth-config'
 import { sendQuoteWhatsApp } from '@/lib/quotes/send-quote'
 import { latestClientQuote } from '@/lib/quotes/trip-quote'
@@ -30,6 +31,8 @@ export async function POST(request: NextRequest) {
         { status: authResult.status }
       )
     }
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
 
     const { supabase } = authResult
     if (!supabase) {

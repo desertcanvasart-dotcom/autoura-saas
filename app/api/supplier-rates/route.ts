@@ -4,6 +4,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
+import { costsDenied } from '@/lib/api-role-gate'
 
 // Map supplier type to rate table(s)
 // vehicle_rates, seasonal_rates and assistant_rates were listed here too, but
@@ -53,6 +54,8 @@ export async function GET(request: NextRequest) {
         { status: authResult.status }
       )
     }
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
 
     const supabaseAdmin = createAdminClient()
     const searchParams = request.nextUrl.searchParams

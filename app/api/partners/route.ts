@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
+import { costsDenied } from '@/lib/api-role-gate'
 
 // GET /api/partners?type=hotel|guide|restaurant|airport_staff&search=xxx
 interface SupplierGuideRow {
@@ -25,6 +26,8 @@ export async function GET(request: NextRequest) {
         { status: authResult.status }
       )
     }
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
 
     const adminClient = createAdminClient()
     const tenant_id = authResult.tenant_id

@@ -14,7 +14,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
-import { roleDenied } from '@/lib/api-role-gate'
+import { costsDenied, roleDenied } from '@/lib/api-role-gate'
 import {
   SUPPLIER_CONTRACTS_BUCKET,
   isContractDocumentType,
@@ -46,6 +46,8 @@ export async function GET(request: NextRequest, { params }: Params) {
   try {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+    const hidden = costsDenied(auth.role)
+    if (hidden) return hidden
     const { supabase, tenant_id } = auth
     if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
 

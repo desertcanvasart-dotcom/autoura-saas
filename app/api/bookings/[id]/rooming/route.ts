@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
-import { roleDenied } from '@/lib/api-role-gate'
+import { costsDenied, roleDenied } from '@/lib/api-role-gate'
 import { loadRooming } from '@/lib/rooming-server'
 import { isRoomKind } from '@/lib/rooming'
 
@@ -16,6 +16,8 @@ import { isRoomKind } from '@/lib/rooming'
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+  const hidden = costsDenied(auth.role)
+  if (hidden) return hidden
   const { tenant_id } = auth
   if (!tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
   const { id } = await params

@@ -1,6 +1,6 @@
 import type { TablesInsert } from '@/types/database.types'
 import { withoutKeys, IDENTITY_KEYS } from '@/lib/without-keys'
-import { gateRole } from '@/lib/api-role-gate'
+import { costsDenied, gateRole } from '@/lib/api-role-gate'
 // app/api/cruises/route.ts
 
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -15,6 +15,8 @@ export async function GET(request: NextRequest) {
         { status: authResult.status }
       )
     }
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
 
     const supabase = createAdminClient()
     const { searchParams } = new URL(request.url)
