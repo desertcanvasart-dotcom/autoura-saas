@@ -239,12 +239,12 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
 
           {/* Spot / Throughout (B-item 3): one guide travels the whole trip
               — bed from each night's property guide rate, meals when the
-              party is small, a seat on every flight pick, vehicles at pax+1
-              on the sheet. Pure grid math; nothing fetched. */}
+              party is small, a seat on every flight pick; never counted
+              when a vehicle is chosen. Pure grid math; nothing fetched. */}
           <button
             type="button"
             onClick={() => update({ guideMode: config.guideMode === 'throughout' ? 'spot' : 'throughout' })}
-            title="Throughout: one guide travels day 1 to the end — bed, meals (small parties), flight seats, +1 vehicle seat"
+            title="Throughout: one guide travels day 1 to the end — bed, meals (small parties), flight seats"
             className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all whitespace-nowrap ${
               config.guideMode === 'throughout'
                 ? 'bg-primary-50 border-primary-200 text-primary-700 hover:bg-primary-100'

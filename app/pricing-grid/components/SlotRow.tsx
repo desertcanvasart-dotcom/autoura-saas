@@ -5,6 +5,8 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { SlotDefinition, SlotValue, RateOption, PassportType } from '../types'
 import { citiesOf, facetsOf, filterOptions, humanize, onePerRoute, optionCities, routeKey, routeLabel, vehicleLabel, FACET_LABEL, type FacetField } from '../lib/option-filters'
 import { optionItems } from '../lib/option-item'
+import { optionNote } from '../lib/expired-notes'
+import BigGroupVehicles from './BigGroupVehicles'
 import { MAX_GUIDES, addSecondGuide, secondGuideOptions } from '../lib/two-guides'
 
 /** Single-choice services picked from the filtered list rather than a plain
@@ -30,11 +32,13 @@ interface SlotRowProps {
   /** Meals only: whether a meal buys the guide's portion when nobody ticked
    *  it (guide-meals.ts) — shows the "+ guide" tick on each meal. */
   guideMealDefault?: boolean
+  /** The date of the day: a price used outside its dates says so. */
+  date?: string | null
   /** Guide only: the cities the day touches, for a second guide (two-guides.ts). */
   guideCities?: string[]
 }
 
-export default function SlotRow({ definition, value, options, allOptions, passport, onChange, hidden, onApplyToAllDays, pax = 2, guideCities, guideMealDefault }: SlotRowProps) {
+export default function SlotRow({ definition, value, options, allOptions, passport, onChange, hidden, onApplyToAllDays, pax = 2, date, guideCities, guideMealDefault }: SlotRowProps) {
   const [search, setSearch] = useState('')
   const [cityFilter, setCityFilter] = useState('')
   const [facetFilters, setFacetFilters] = useState<Partial<Record<FacetField, string>>>({})
@@ -75,6 +79,7 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
   const allPool = isRoute ? onePerRoute(guides, pax)
     : adding ? guides.filter(g => g.id !== value.selectedItems[0].rateId)
     : guides
+  const expiredNote = (rateId: string) => optionNote(guides.find(o => o.id === rateId) ?? options.find(o => o.id === rateId), date)
   const facets = facetsOf(allPool)
   const dropdownOptions = filterOptions(dayPool, allPool, { city: cityFilter, facets: facetFilters, search })
   // Guides all read "English (egyptologist)": the city tells them apart.
@@ -193,6 +198,7 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                         />
                         <span className="flex-1 min-w-0">
                           <span className="block truncate" title={opt.name}>{isRoute ? routeLabel(opt.name) : opt.name}</span>
+                          {optionNote(opt, date) && <span className="block text-amber-800">{optionNote(opt, date)}</span>}
                           {(vehicle || kind || where || (!multi && opt.details)) && (
                             <span className="block truncate text-xs text-gray-400 font-normal">
                               {[vehicle, kind, !multi ? opt.details : null, where].filter(Boolean).join(' · ')}
@@ -266,6 +272,7 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                   >
                     {item.name.length > 60 ? item.name.substring(0, 60) + '…' : item.name}
                     {' '}{money(item[rateKey])}
+                    {expiredNote(item.rateId) && <span className="ml-1 rounded bg-amber-100 px-1 font-medium text-amber-900">{expiredNote(item.rateId)}</span>}
                     <span className="font-bold ml-0.5 text-xs">×</span>
                   </span>
                 ))}
@@ -376,11 +383,20 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                           <span className="opacity-70">/unit{item.unitCapacity ? ` of ${item.unitCapacity}` : ''}</span>
                         )}
                       </span>
+                      {expiredNote(item.rateId) && <span className="ml-1 rounded bg-amber-100 px-1 font-medium text-amber-900">{expiredNote(item.rateId)}</span>}
                       <button type="button" onClick={remove} aria-label={`Remove ${item.name}`} title="Remove"
                         className="shrink-0 rounded px-0.5 font-bold text-xs hover:bg-red-100 hover:text-red-600">×</button>
                     </span>
                   )
-                  if (guideMealDefault === undefined) return <span key={`${item.rateId}-${i}`} className="max-w-full">{tag}</span>
+                  if (guideMealDefault === undefined) {
+                    return (
+                      <div key={`${item.rateId}-${i}`} className="max-w-full">
+                        {tag}
+                        {isRoute && <BigGroupVehicles item={item} routes={guides} pax={pax} priceOf={o => money(o[rateKey])}
+                          onChange={next => onChange({ ...value, selectedItems: value.selectedItems.map((it, n) => (n === i ? next : it)) })} />}
+                      </div>
+                    )
+                  }
                   // The guide's portion of this meal, for a restaurant that
                   // does not feed the guide.
                   const on = item.guideMeal ?? guideMealDefault

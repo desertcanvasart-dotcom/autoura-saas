@@ -11,6 +11,8 @@
 // (the quote can't be read) throws, as it did inside the routes.
 
 import { balanceRule, restAfterDeposit } from '@/lib/quotes/deposit-pay'
+import { expiredGate, sentRecord } from '@/lib/pricing/expired-check'
+import { pricedSizes } from '@/lib/quotes/price-table'
 import { quoteDeposit } from '@/lib/quotes/quote-page-data'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { renderToBuffer } from '@react-pdf/renderer'
@@ -79,6 +81,9 @@ export interface SendQuoteInput {
   withVersions?: string[]
   /** The app's address, for the quote page link (/q/…). */
   appBase?: string
+  /** The prices used outside their dates this person was shown and confirmed
+   *  (lib/pricing/expired-check). */
+  confirmExpired?: string[]
   /** Who is sending (recorded on the link). */
   sentBy?: string | null
   /** The sender's own subject and opening (email) or text (WhatsApp), from
@@ -210,15 +215,21 @@ async function loadQuote(db: SupabaseClient, tenantId: string, type: QuoteType, 
 }
 
 /** The completeness and deliverable-price gates both channels share. */
-async function priceGates(db: SupabaseClient, tenantId: string, quote: QuoteRow, type: QuoteType, allowIncomplete: boolean): Promise<SendQuoteResult | null> {
+async function priceGates(db: SupabaseClient, tenantId: string, quote: QuoteRow, type: QuoteType, input: SendQuoteInput): Promise<SendQuoteResult | null> {
   // The same completeness gate as the PDF download: a quote with services
   // still at no price was sent without a word. `allow_incomplete` is the
   // operator saying they mean it (the page asks them first).
   // A hotel or ship with no price is never waved through.
   const prices = await loadQuotePrices(db, tenantId, type, quote)
   if (!prices.ok) return answer(prices.status, { success: false, error: prices.error })
-  const refused = gapRefusal(prices.completeness, allowIncomplete, { of: 'This quote has', hint: '' })
+  const refused = gapRefusal(prices.completeness, input.allowIncomplete, { of: 'This quote has', hint: '' })
   if (refused) return answer(422, { ...refused, error: refused.error.trim() })
+  // Prices used outside their dates: the person confirms them once. A preview
+  // sends nothing, so it does not ask.
+  if (!input.preview) {
+    const expired = await expiredGate(db, tenantId, sentRecord(type, quote), { userId: input.sentBy, confirmed: input.confirmExpired ?? [] })
+    if (expired) return answer(expired.status, expired.json)
+  }
   if (type === 'b2c' && quoteSaleEnded(quote, utcToday())) return answer(409, { success: false, error: SALE_ENDED_ERROR })
   // Output gate (harness Layer 2): never send a non-deliverable price.
   const priceCheck = checkQuoteRowDeliverable(quote, type)
@@ -344,7 +355,7 @@ async function checkOtherPrices(db: SupabaseClient, input: SendQuoteInput, parts
   for (const v of chosen) {
     const loaded = await loadQuote(db, input.tenantId, 'b2c', v.id, input.toName)
     if ('json' in loaded) return loaded
-    const gate = await priceGates(db, input.tenantId, loaded.quote, 'b2c', input.allowIncomplete)
+    const gate = await priceGates(db, input.tenantId, loaded.quote, 'b2c', input)
     if (gate) return answer(gate.status, { ...gate.json, error: `${v.number} (${v.label}): ${gate.json.error}` })
     others.push(loaded.quote)
   }
@@ -473,7 +484,7 @@ export async function sendQuoteEmail(db: SupabaseClient, sent: SendQuoteInput): 
   const toEmail = input.to || loaded.email
   if (!toEmail) return answer(400, { success: false, error: 'No recipient email address found' })
 
-  const gate = await priceGates(db, tenantId, quote, type, input.allowIncomplete)
+  const gate = await priceGates(db, tenantId, quote, type, input)
   if (gate) return gate
   const unready = type === 'b2c' ? await languageGate(db, tenantId, quote as Record<string, unknown>) : null
   if (unready) return answer(409, { success: false, error: unready })
@@ -654,7 +665,7 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, sent: SendQuoteInput
   const toPhone = input.to || loaded.phone
   if (!toPhone) return answer(400, { success: false, error: 'No recipient phone number found' })
 
-  const gate = await priceGates(db, tenantId, quote, type, input.allowIncomplete)
+  const gate = await priceGates(db, tenantId, quote, type, input)
   if (gate) return gate
   const unready = type === 'b2c' ? await languageGate(db, tenantId, quote as Record<string, unknown>) : null
   if (unready) return answer(409, { success: false, error: unready })
@@ -706,7 +717,8 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, sent: SendQuoteInput
         ? confirmWhatsAppText({ L, recipientName, businessName, body: await confirmBody(db, tenantId, quote, L), pageUrl })
         : b2cWhatsAppText({ quote, L, recipientName, businessName, businessEmail, pageUrl, pdf: !!mediaUrl, mainLabel, others })
   } else {
-    const paxCounts = Object.keys(quote.pricing_table).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b)
+    // The best rate is a price: a size on request has none.
+    const paxCounts = pricedSizes(quote.pricing_table)
     const minPax = paxCounts[0]
     const maxPax = paxCounts[paxCounts.length - 1]
     const lowestPP = quote.pricing_table[maxPax]?.pp || 0

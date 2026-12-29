@@ -7,6 +7,7 @@
 // read is filtered to the authenticated user's tenant.
 
 import { perMealEntries, type MealRateMeals } from '@/lib/meals/meal-rate-meals'
+import { validityOf } from '@/lib/pricing/expired-prices'
 import { gridCruiseRate } from '@/lib/rates/grid-cruise-rate'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
 import { gridHotelRate } from '@/lib/rates/grid-hotel-rate'
@@ -178,6 +179,7 @@ export async function loadGridRates(
       // The dropdown filters by language and by kind of guide.
       language: r.guide_language ? guideLanguageLabel(r.guide_language) : undefined,
       category: r.guide_type || 'Egyptologist',
+      ...datesOf(r),
     })),
 
     airport_services: (airportRates || []).map((r: any) => ({
@@ -273,6 +275,7 @@ export async function loadGridRates(
         city: r.city,
         details: pricingTypeLabel(r.pricing_type),
         ...basisOf(r),
+        ...datesOf(r),
       })),
 
     accommodation: (accommodationRates || []).filter((r: { tier?: string | null }) => r.tier === tier).map(r => hotelOption(r, startDate)),
@@ -288,6 +291,7 @@ export async function loadGridRates(
       category: r.category,
       // Empty = no child discount, never assumed (lib/pricing/child-price).
       child_discount_percent: r.child_discount_percent == null ? null : toNum(r.child_discount_percent),
+      ...datesOf(r),
     })),
 
     flights: (flightRates || []).map((r: any) => ({
@@ -314,6 +318,7 @@ export async function loadGridRates(
         city: r.city,
         details: pricingTypeLabel(r.pricing_type),
         ...basisOf(r),
+        ...datesOf(r),
       })) as RateOption[]),
       ...landPackages.map((p): RateOption => {
         const pp = packagePricePerPerson(p) ?? 0
@@ -340,6 +345,7 @@ export async function loadGridRates(
       city: r.city,
       category: r.meal_type,
       details: r.restaurant_name,
+      ...datesOf(r),
     })),
 
     water: [
@@ -433,6 +439,12 @@ const withNights = (nights: ReturnType<typeof nightPrices>, gapDate: string | nu
   ...(nights ? { nights } : {}),
   ...(gapDate ? { gap_date: gapDate } : {}),
 })
+
+/** The dates a rate says it holds for, when it says (lib/pricing/expired-prices). */
+function datesOf(r: object) {
+  const { from, to } = validityOf(r)
+  return { ...(from ? { valid_from: from } : {}), ...(to ? { valid_to: to } : {}) }
+}
 
 /** A rate row's pricing basis for the grid (lib/pricing/pricing-basis.ts). */
 function basisOf(r: { pricing_type?: unknown; max_capacity?: unknown }) {

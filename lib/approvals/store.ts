@@ -9,6 +9,7 @@
 // (quotes: the server's client, scoped to the company).
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { expiredGate, sentRecord } from '@/lib/pricing/expired-check'
 import type { ApprovalStore, Executors, IntentRow } from './decide'
 import type { LineSnapshot, QuoteSnapshot } from '@/lib/agents/intents'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
@@ -179,6 +180,14 @@ export function approvalExecutors(admin: SupabaseClient, userDb: SupabaseClient,
     async sendFollowUp(p) {
       const sent = await sendFollowUp(admin, { tenantId: actor.tenantId, userId: user.id, conversationId: p.conversation_id as string, language: p.language as FollowUpLanguage })
       return sent.ok ? { ok: true, detail: { message_id: sent.message.id ?? null } } : sent
+    },
+
+    async expiredPrices({ type, id, confirmed }) {
+      const { data, error } = type === 'b2b'
+        ? await admin.from('b2b_quotes').select('id, itinerary_id, services_snapshot').eq('id', id).eq('tenant_id', actor.tenantId).maybeSingle()
+        : await admin.from('b2c_quotes').select('id, itinerary_id').eq('id', id).eq('tenant_id', actor.tenantId).maybeSingle()
+      if (error || !data) return { status: 500, json: { success: false, error: 'Could not check the dates of the prices. Try again.' } }
+      return expiredGate(admin, actor.tenantId, sentRecord(type, data), { userId: actor.userId, confirmed, record: false })
     },
 
     supplierMail: (intent, payload) => supplierMail({ admin, userDb, actor, user, appBase }, intent, payload),

@@ -41,6 +41,8 @@ import { coverDay, landPackageOptionId, sightCovered } from '@/lib/pricing/land-
 import { cruisePort, docksideCruiseStop } from '@/lib/pricing/cruise-stops'
 import { isLayoverRoute } from '@/lib/rates/layover-route'
 import { cruiseDayCar, carItems } from '@/app/pricing-grid/lib/cruise-day-car'
+import { vehicleForPax } from '@/app/pricing-grid/lib/option-filters'
+import { isNoVehicle } from '@/lib/pricing/route-vehicles'
 
 export interface GridBlock extends DayBlock {
   /** From /api/day-blocks: each paid attraction and the fee(s) it lands on. */
@@ -75,16 +77,9 @@ function item(opt: RateOption): SelectedItem {
   }
 }
 
-/** The vehicle of a transport route that fits the party: the tier whose band
- *  holds it, else the smallest that seats it, else the largest. */
-function vehicleFor(options: RateOption[], pax: number): RateOption | null {
-  if (options.length === 0) return null
-  const fits = options.filter(o => (o.capacity_min ?? 1) <= pax && pax <= (o.capacity_max ?? 99))
-  if (fits.length) return fits.sort((a, b) => a.rateEur - b.rateEur)[0]
-  const seats = options.filter(o => (o.capacity_max ?? 99) >= pax).sort((a, b) => (a.capacity_max ?? 99) - (b.capacity_max ?? 99))
-  if (seats.length) return seats[0]
-  return [...options].sort((a, b) => (b.capacity_max ?? 0) - (a.capacity_max ?? 0))[0]
-}
+/** The vehicle of a transport route that fits the party; none seats it: the
+ *  route with no price, for staff to choose (lib/pricing/route-vehicles). */
+const vehicleFor = (options: RateOption[], pax: number): RateOption | null => (options.length ? vehicleForPax(options, pax) : null)
 
 type RouteOption = RateOption & { origin_city?: string | null; destination_city?: string | null }
 
@@ -123,7 +118,7 @@ export function airportTransfer(rates: Pick<AllRates, 'route'>, pax: number, whe
     byRoute.set(key, [...(byRoute.get(key) ?? []), o])
   }
   // A route with no vehicle for the party never wins on price.
-  const seats = (o: RateOption) => (o.capacity_max ?? 99) >= pax ? 0 : 1
+  const seats = (o: RateOption) => isNoVehicle(o.id) ? 1 : 0
   const toHotel = (o: RateOption) => /hotel/i.test(o.route_name ?? o.name) ? 0 : 1
   return [...byRoute.values()].map(tiers => vehicleFor(tiers, pax)!)
     .sort((a, b) => seats(a) - seats(b) || a.rateEur - b.rateEur || toHotel(a) - toHotel(b))[0] ?? null
@@ -139,10 +134,13 @@ function cityCars(rates: Pick<AllRates, 'route'>, pax: number, type: Sightseeing
     const key = o.id.split('__')[0]
     byRoute.set(key, [...(byRoute.get(key) ?? []), o])
   }
-  return [...byRoute.values()].map(tiers => {
+  const cars = [...byRoute.values()].map(tiers => {
     const car = vehicleFor(tiers, pax)!
     return { car, route_name: car.route_name ?? car.name, base_rate_eur: car.rateEur, is_preferred: car.starred === true, covers_sights: car.covers_sights ?? [] }
   })
+  // A route with no vehicle for the party has no price to win on.
+  const priced = cars.filter(c => !isNoVehicle(c.car.id))
+  return priced.length ? priced : cars
 }
 /** The cars from the city's usual pickup area, unless there are none. */
 const usualArea = <T extends { car: RateOption }>(cards: T[]): T[] => {

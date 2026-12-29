@@ -1,9 +1,10 @@
 'use client'
 
 import { Users, TrendingDown, TrendingUp } from 'lucide-react'
+import { isOnRequest, listedSizes, ON_REQUEST, pricedSizes, type PriceTable } from '@/lib/quotes/price-table'
 
 interface PricingTableProps {
-  pricingTable: Record<string, { pp: number; total: number }>
+  pricingTable: PriceTable
   currency: string
   tourLeaderIncluded?: boolean
   highlightPax?: number
@@ -16,12 +17,11 @@ export default function PricingTable({
   highlightPax
 }: PricingTableProps) {
   // Sort pax counts numerically
-  const sortedPax = Object.keys(pricingTable)
-    .map(Number)
-    .filter(n => !isNaN(n))
-    .sort((a, b) => a - b)
+  const sortedPax = listedSizes(pricingTable)
+  // The comparison below is between prices: a size on request has none.
+  const priced = pricedSizes(pricingTable)
 
-  if (sortedPax.length === 0) {
+  if (priced.length === 0) {
     return (
       <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
         <p className="text-sm text-gray-500">No pricing data available</p>
@@ -30,8 +30,8 @@ export default function PricingTable({
   }
 
   // Calculate trend (price decrease as pax increases)
-  const firstPax = sortedPax[0]
-  const lastPax = sortedPax[sortedPax.length - 1]
+  const firstPax = priced[0]
+  const lastPax = priced[priced.length - 1]
   const priceDropPercent = Math.round(
     ((pricingTable[firstPax].pp - pricingTable[lastPax].pp) / pricingTable[firstPax].pp) * 100
   )
@@ -96,7 +96,7 @@ export default function PricingTable({
                 <div className="mb-3">
                   <div className="text-xs text-gray-500 mb-1">Per Person</div>
                   <div className={`text-lg font-bold ${isHighlighted ? 'text-primary-700' : 'text-gray-900'}`}>
-                    {currency} {pricing.pp.toLocaleString()}
+                    {isOnRequest(pricing) ? ON_REQUEST : `${currency} ${pricing.pp.toLocaleString()}`}
                   </div>
                 </div>
 
@@ -104,7 +104,7 @@ export default function PricingTable({
                 <div className={`pt-3 border-t ${isHighlighted ? 'border-primary-200' : 'border-gray-200'}`}>
                   <div className="text-xs text-gray-500 mb-1">Total</div>
                   <div className={`text-sm font-semibold ${isHighlighted ? 'text-primary-600' : 'text-gray-700'}`}>
-                    {currency} {pricing.total.toLocaleString()}
+                    {isOnRequest(pricing) ? '–' : `${currency} ${pricing.total.toLocaleString()}`}
                   </div>
                 </div>
               </div>

@@ -44,7 +44,7 @@ import { fillTipRoles, type TipRoleReader } from '@/lib/pricing/tip-roles'
 import { BASIS_SLOTS, itemCost } from '@/app/pricing-grid/lib/item-basis'
 import { soldStayItems } from '@/app/pricing-grid/lib/single-supplement'
 import { loadGridRates } from '@/lib/pricing/grid-rates'
-import { repriceGridDays, repriceWarnings } from '@/lib/pricing/grid-reprice'
+import { repriceGridDays, repriceWarnings, unseatedWarning } from '@/lib/pricing/grid-reprice'
 import { calculateGrandTotals } from '@/app/pricing-grid/lib/calculator'
 import { repickVehicles } from '@/app/pricing-grid/lib/option-filters'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
@@ -233,6 +233,8 @@ export async function POST(request: NextRequest) {
     // (ITN-S-2026-8987 carried the admin's). Dropped — not saved on the trip,
     // not used to find or create the client — and said so.
     const warnings: string[] = repriceWarnings(priced.repriced, priced.kept, passport, priced.unpriced)
+    const unseated = unseatedWarning(days, pax)
+    if (unseated) warnings.push(unseated)
     if (variant && !variant.making && exceptions.length > 0) {
       warnings.push(`${exceptions.map(e => e.text).join(' ')} The quote tells the customer so.`)
     }

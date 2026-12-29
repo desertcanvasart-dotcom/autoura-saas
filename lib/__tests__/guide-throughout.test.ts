@@ -9,7 +9,7 @@ import { TEMPLATE_ID, fullRateTables } from './fixtures/sample-templates'
 // byte-identically to before; the per-day fee splits full-day vs
 // Meet & Assist; the bed line and the unpriced-bed hole; the meet/assist
 // hole; meals at ≤3 vs 4+ pax; senior pricing and the
-// senior-hole-never-fallback rule; the +1 vehicle seat.
+// senior-hole-never-fallback rule; no vehicle seat.
 
 vi.mock('@supabase/supabase-js', async () => {
   const mock = await import('./_mock-supabase')
@@ -171,7 +171,7 @@ describe('throughout mode', () => {
     expect(big.services.some(s => s.serviceName.includes('Throughout Guide — lunch'))).toBe(false)
   })
 
-  it('one extra seat in every vehicle sizing (+1), stacking with the tour leader', async () => {
+  it('the guide never takes a seat when the vehicle is chosen', async () => {
     setMockTables(throughputTables())
     const spot = await calculateDayBasedPricing({ ...BASE_PARAMS, guideMode: 'spot', travelDate: '2026-06-10' })
     setMockTables(throughputTables())
@@ -180,22 +180,13 @@ describe('throughout mode', () => {
     const at = (r: typeof spot, pax: number) => r.paxPricing.find(p => p.numPax === pax)!.withoutLeader.totalCost
     // perPerson from two same-vehicle spot rows (pax 3→4, both Minivan).
     const perPerson = at(spot, 4) - at(spot, 3)
-    // At pax 3 (+1 = 4, same Minivan) the delta over spot is EXACTLY the
+    // At pax 3 the delta over spot is EXACTLY the
     // guide's fixed extras (fees + beds + meals).
     const guideExtras = at(thru, 3) - at(spot, 3)
-    // At pax 2 the +1 crosses Sedan → Minivan, so the delta additionally
-    // carries the transport step spot itself shows between pax 2 and 3.
-    const transportStep = at(spot, 3) - at(spot, 2) - perPerson
-    expect(at(thru, 2) - at(spot, 2)).toBeCloseTo(guideExtras + transportStep, 2)
-    expect(transportStep).toBeGreaterThan(0) // the boundary is real
-
-    // Tour leader stacks: the withLeader row sizes at pax+2. At pax 2 the
-    // leader row must cost MORE under throughout than under spot by at
-    // least the guide extras (it also carries the same vehicle sizing).
-    const leaderDelta =
-      thru.paxPricing.find(p => p.numPax === 2)!.withLeader.totalCost -
-      spot.paxPricing.find(p => p.numPax === 2)!.withLeader.totalCost
-    expect(leaderDelta).toBeGreaterThanOrEqual(guideExtras - 0.01)
+    // The step from Sedan to Minivan between 2 and 3 is real, and at 2 the
+    // guide does not take the group over it (owner, 2026-12-29).
+    expect(at(spot, 3) - at(spot, 2) - perPerson).toBeGreaterThan(0)
+    expect(at(thru, 2) - at(spot, 2)).toBeCloseTo(guideExtras, 2)
   })
 
   it('a senior throughout guide prices from the senior rows', async () => {

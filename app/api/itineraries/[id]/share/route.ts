@@ -1,4 +1,6 @@
 import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
+import { confirmedKeys } from '@/lib/pricing/expired-prices'
+import { expiredGate } from '@/lib/pricing/expired-check'
 import { NextRequest, NextResponse } from 'next/server'
 import { toApprovedGaps } from '@/lib/itineraries/share-approval'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
@@ -122,6 +124,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const refused = gapRefusal(itineraryLines.completeness, allowsIncomplete(body?.allow_incomplete), { of: 'This trip has', hint: 'Add the costs on the itinerary, or share it anyway.' })
   if (refused) return NextResponse.json(refused, { status: 422 })
+  const expired = await expiredGate(createAdminClient() as never, tenant_id!, { itinerary_id: id }, { userId: user!.id, confirmed: confirmedKeys((body as Record<string, unknown>)?.confirm_expired) })
+  if (expired) return NextResponse.json(expired.json, { status: expired.status })
 
   // The client total from the services (lib/itinerary-client-total), as the
   // email and WhatsApp sends use — the header cache can be 0 or stale, and a

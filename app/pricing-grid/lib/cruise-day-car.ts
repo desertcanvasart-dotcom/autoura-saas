@@ -15,6 +15,7 @@ import type { AllRates, GridDay, RateOption, SelectedItem } from '../types'
 import { pickCruiseDayRoute, type RoutePick } from '@/lib/pricing/cruise-day-route'
 import { cruisePort, docksideCruiseStop } from '@/lib/pricing/cruise-stops'
 import { vehicleForPax } from './option-filters'
+import { routeCards } from '@/lib/pricing/route-vehicles'
 import { optionItems } from './option-item'
 
 type RouteOption = RateOption & { origin_city?: string | null; destination_city?: string | null }
@@ -75,7 +76,7 @@ export function fillCruiseDayCars(days: GridDay[], rates: AllRates, pax: number)
     if (!route) return day
     const own = route.selectedItems
     const airportRun = (item: SelectedItem) =>
-      (item.serviceType ?? rates.route.find(o => o.id === item.rateId)?.service_type) === 'airport_transfer'
+      (item.serviceType ?? routeCards(rates.route).get(item.rateId)?.service_type) === 'airport_transfer'
     if (leaving ? !own.every(airportRun) : own.length > 0) return day
     const sights = feeSights(day, rates)
     if (leaving && sights.length === 0) return day

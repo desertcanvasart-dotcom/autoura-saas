@@ -1,4 +1,5 @@
 import { formatMoney } from '@/lib/currency-totals'
+import { isOnRequest, listedSizes, ON_REQUEST, type PriceTable } from '@/lib/quotes/price-table'
 import React from 'react'
 import { Button, Column, Heading, Row, Section, Text } from '@react-email/components'
 import { DEFAULT_EMAIL_LOOK, type EmailLook } from '@/lib/customer-page/email-look'
@@ -15,7 +16,7 @@ interface B2BQuoteEmailProps {
   duration: number
   tier: string
   tourLeaderIncluded: boolean
-  pricingTable: Record<string, { pp: number; total: number }>
+  pricingTable: PriceTable
   currency: string
   validFrom?: string
   validUntil?: string
@@ -55,7 +56,7 @@ export default function B2BQuoteEmail({
   const start = emailDate(startDate, { year: 'numeric', month: 'long', day: 'numeric' })
   const from = short(validFrom)
   const until = short(validUntil)
-  const paxCounts = Object.keys(pricingTable).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b)
+  const paxCounts = listedSizes(pricingTable)
   const minPax = paxCounts[0]
   const maxPax = paxCounts[paxCounts.length - 1]
   // The first five group sizes and the largest; the PDF has them all.
@@ -112,8 +113,8 @@ export default function B2BQuoteEmail({
             {shown.map(pax => (
               <Row key={pax}>
                 <Column style={{ ...st.factName, opacity: 1, width: '30%' }}>{pax}</Column>
-                <Column style={{ ...st.factValue, color: look.palette.primary, fontWeight: 'bold', width: '35%' }}>{formatMoney(pricingTable[pax].pp, currency)}</Column>
-                <Column style={{ ...st.factValue, width: '35%' }}>{formatMoney(pricingTable[pax].total, currency)}</Column>
+                <Column style={{ ...st.factValue, color: look.palette.primary, fontWeight: 'bold', width: '35%' }}>{isOnRequest(pricingTable[pax]) ? ON_REQUEST : formatMoney(pricingTable[pax].pp, currency)}</Column>
+                <Column style={{ ...st.factValue, width: '35%' }}>{isOnRequest(pricingTable[pax]) ? '' : formatMoney(pricingTable[pax].total, currency)}</Column>
               </Row>
             ))}
             {shown.length < paxCounts.length && (

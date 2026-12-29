@@ -1,4 +1,5 @@
 import { appRedirectBase } from '@/lib/oauth-config'
+import { confirmedKeys } from '@/lib/pricing/expired-prices'
 import { otherVersionIds, parseSendParts } from '@/lib/quotes/send-parts'
 import { sendGuard } from '@/lib/send-guard'
 import { NextRequest, NextResponse } from 'next/server'
@@ -66,6 +67,7 @@ async function handle(
       appBase: appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url),
       sentBy: user.id,
       allowIncomplete: allowsIncomplete(body.allow_incomplete),
+      confirmExpired: confirmedKeys(body.confirm_expired),
       ...(type === 'b2c' ? { wording: worded.wording } : {}),
       // "They said yes: accept to confirm" (migration 548): the same link, the page only.
       ...(type === 'b2c' && body.purpose === 'confirm' ? { purpose: 'confirm' as const } : {}),

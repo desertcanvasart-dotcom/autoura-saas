@@ -1,4 +1,6 @@
 import { sendGuard } from '@/lib/send-guard'
+import { confirmedKeys } from '@/lib/pricing/expired-prices'
+import { expiredGate } from '@/lib/pricing/expired-check'
 import { NextResponse } from 'next/server'
 import { previewResponse } from '@/lib/email/email-preview'
 import { generateEmailTemplate } from '@/lib/communication-utils'
@@ -45,7 +47,7 @@ async function handle(request: Request, preview: boolean) {
       .eq('id', auth.tenant_id!)
       .maybeSingle()
 
-    const { itineraryId, clientName, clientEmail, pdfBase64, allow_incomplete } = await request.json()
+    const { itineraryId, clientName, clientEmail, pdfBase64, allow_incomplete, confirm_expired } = await request.json()
 
     if (!clientEmail) {
       return NextResponse.json(
@@ -117,6 +119,10 @@ async function handle(request: Request, preview: boolean) {
     }
     const refused = gapRefusal(itineraryLines.completeness, allowsIncomplete(allow_incomplete), { of: 'This trip has', hint: 'Add the costs on the itinerary, or send it anyway.' })
     if (refused) return NextResponse.json(refused, { status: 422 })
+    const confirmExpired = confirmedKeys(confirm_expired)
+    // A preview sends nothing, so it does not ask.
+    const expired = preview ? null : await expiredGate(createAdminClient() as never, auth.tenant_id!, { itinerary_id: itineraryId }, { userId: auth.user!.id, confirmed: confirmExpired })
+    if (expired) return NextResponse.json(expired.json, { status: expired.status })
 
     // Itinerary email with PDF — output gate (harness Layer 2): never email a
     // non-deliverable price.
@@ -147,6 +153,7 @@ async function handle(request: Request, preview: boolean) {
         appBase: appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url),
         sentBy: auth.user!.id,
         allowIncomplete: allowsIncomplete(allow_incomplete),
+        confirmExpired,
         // The page makes the PDF when it sends; a preview only names it.
         tripPdf: pdfBase64 || preview ? { filename: pdfName, base64: pdfBase64 || '', total: totalCost, currency } : null,
         copyCompany: true,

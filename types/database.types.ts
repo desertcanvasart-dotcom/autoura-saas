@@ -6302,6 +6302,36 @@ export interface Database {
           },
         ]
       }
+      expired_price_confirmations: {
+        Row: {
+          b2b_quote_id: string | null
+          confirmed_at: string
+          confirmed_by: string | null
+          id: string
+          itinerary_id: string | null
+          prices: Json
+          tenant_id: string
+        }
+        Insert: {
+          b2b_quote_id?: string | null
+          confirmed_at?: string
+          confirmed_by?: string | null
+          id?: string
+          itinerary_id?: string | null
+          prices: Json
+          tenant_id: string
+        }
+        Update: {
+          b2b_quote_id?: string | null
+          confirmed_at?: string
+          confirmed_by?: string | null
+          id?: string
+          itinerary_id?: string | null
+          prices?: Json
+          tenant_id?: string
+        }
+        Relationships: []
+      }
       expenses: {
         Row: {
           itinerary_service_id: string | null

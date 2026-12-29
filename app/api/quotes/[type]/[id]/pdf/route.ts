@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { confirmedKeys } from '@/lib/pricing/expired-prices'
+import { expiredGate, sentRecord } from '@/lib/pricing/expired-check'
 import { loadDocumentIdentity } from '@/lib/document-identity'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { createElement } from 'react'
@@ -114,6 +116,8 @@ export async function GET(
     if (!prices.ok) return NextResponse.json({ success: false, error: prices.error }, { status: prices.status })
     const refused = gapRefusal(prices.completeness, allowsIncomplete(gateParams.get('allow_incomplete')), { of: 'This quote has', hint: 'Add the rates, or send it anyway with allow_incomplete=true.' })
     if (refused) return NextResponse.json(refused, { status: 422 })
+    const expired = await expiredGate(supabaseAdmin as never, authResult.tenant_id!, sentRecord(type, quote), { userId: authResult.user!.id, confirmed: confirmedKeys(gateParams.get('confirm_expired')) })
+    if (expired) return NextResponse.json(expired.json, { status: expired.status })
 
     // Generate PDF
     let pdfBuffer: Buffer

@@ -1,6 +1,7 @@
 'use client'
 
 import type { SendPurpose } from '@/lib/quotes/send-quote'
+import { answersQuery, EXPIRED_ASK, postAsking } from '@/lib/quotes/post-asking'
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { previewBeforeSend } from '@/lib/email/show-preview'
 import { use, useState, useEffect, useCallback } from 'react'
@@ -171,16 +172,12 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
     try {
       setPdfGenerating(true)
 
-      const pdf = (query = '') => fetch(`/api/quotes/b2c/${quote.id}/generate-pdf${query}`)
-      let response = await pdf()
-      // Services with no price: ask, as sending does.
-      if (response.status === 422) {
-        const refusal = await response.clone().json().catch(() => ({}))
-        if (Array.isArray(refusal.gaps) && refusal.gaps.length > 0) {
-          if (!(await dialog.confirm({ message: `${refusal.error} Make the PDF anyway?` }))) return
-          response = await pdf('?allow_incomplete=true')
-        }
-      }
+      // Services with no price, and prices out of date: ask, as sending does.
+      const response = await postAsking(answers => fetch(`/api/quotes/b2c/${quote.id}/generate-pdf${answersQuery(answers)}`), {
+        gaps: error => dialog.confirm({ message: `${error} Make the PDF anyway?` }),
+        expired: error => dialog.confirm({ message: `${error} ${EXPIRED_ASK}` }),
+      })
+      if (!response) return
 
       if (!response.ok) {
         // The route returns real reasons (e.g. 'Quote not found') — show

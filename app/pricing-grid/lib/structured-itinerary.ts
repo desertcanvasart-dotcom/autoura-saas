@@ -25,6 +25,7 @@ import { SLOT_DEFINITIONS, type AllRates, type GridDay, type RateOption, type Se
 import { optionItems } from './option-item'
 import { airportWords } from './readback'
 import { inCity, vehicleForPax } from './option-filters'
+import { seatsOf } from '@/lib/pricing/route-vehicles'
 import { MAX_GUIDES, splitGuidePlace, withGuidePlace } from './two-guides'
 import { DEFAULT_PACKAGE, PACKAGE_TYPE_CONFIGS, packageConfig, type AirportChoice, type PackageType } from '@/lib/package-types'
 
@@ -169,7 +170,7 @@ function pickRoute(written: string, options: RateOption[], city: string, pax: nu
   const hit = jeeps.length ? matchOption(name, jeeps, city) : matchOption(name, ordinary, city) ?? matchOption(name, options, city)
   if (!hit) return null
   const family = options.filter(o => routeIdOf(o.id) === routeIdOf(hit.id))
-  return (hit.on_request ? undefined : family.find(o => vehicleOf(o.id) === wantVehicle)) ?? vehicleForPax(family, pax)
+  return (hit.on_request ? undefined : family.find(o => vehicleOf(o.id) === wantVehicle && seatsOf(o) >= pax)) ?? vehicleForPax(family, pax)
 }
 
 /** "English (egyptologist) – Aswan" → the Aswan guide, under that name (two-guides.ts);

@@ -23,6 +23,9 @@ export interface PaxPriceCell {
   marginAmount: number
   sellingPrice: number
   pricePerPerson: number
+  /** No vehicle seats this many: the figures lack its transport, so the size
+   *  is quoted on request (lib/pricing/route-vehicles). */
+  onRequest?: true
 }
 
 export interface PaxPricingRow {
@@ -55,6 +58,9 @@ export interface PaxRangeCoreInput {
    * Absent = one markup, and the sums below are exactly as before.
    */
   markupAdjustmentAt?: (size: { pax: number; transport: number; groupSized: number; leader: boolean }) => number
+  /** Is a size without a vehicle on some route? Asked after transportAt, at
+   *  pax+1 for the leader. Absent = never. */
+  onRequestAt?: (people: number) => boolean
   paxFrom?: number
   paxTo?: number
 }
@@ -72,6 +78,7 @@ export function priceAcrossPax(input: PaxRangeCoreInput): PaxPricingRow[] {
   const { groupFixed, perPerson, marginPercent, transportAt, tourLeaderCost } = input
   const sizedAt = input.groupSizedAt ?? (() => 0)
   const adjustmentAt = input.markupAdjustmentAt ?? (() => 0)
+  const flag = (people: number) => (input.onRequestAt?.(people) ? { onRequest: true as const } : {})
   const from = Math.max(1, input.paxFrom ?? 1)
   const to = Math.max(from, input.paxTo ?? 40)
   const rate = marginPercent / 100
@@ -107,6 +114,7 @@ export function priceAcrossPax(input: PaxRangeCoreInput): PaxPricingRow[] {
         marginAmount: round2(marginNoLeader),
         sellingPrice: round2(sellingNoLeader),
         pricePerPerson: round2(ppNoLeader),
+        ...flag(pax),
       },
       withLeader: {
         totalCost: round2(totalLeader),
@@ -114,6 +122,7 @@ export function priceAcrossPax(input: PaxRangeCoreInput): PaxPricingRow[] {
         marginAmount: round2(marginLeader),
         sellingPrice: round2(sellingLeader),
         pricePerPerson: round2(ppLeader),
+        ...flag(pax + 1),
       },
     })
   }

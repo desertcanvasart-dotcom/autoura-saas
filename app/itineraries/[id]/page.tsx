@@ -1,6 +1,7 @@
 'use client'
 
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
+import { EXPIRED_ASK, postAsking, type Answers } from '@/lib/quotes/post-asking'
 import { previewBeforeSend } from '@/lib/email/show-preview'
 import { formatDateOnly } from '@/lib/date-utils'
 import { identityFromTenant, fetchLogoDataUrl } from '@/lib/company-identity'
@@ -224,23 +225,22 @@ export default function ViewItineraryPage() {
   // allow_incomplete. The refusal used to end in a toast that said "send it
   // anyway with allow_incomplete=true" and gave no way to do so.
   const postAllowingIncomplete = async (url: string, payload: Record<string, unknown>, verb: string): Promise<Response> => {
-    const post = (extra: Record<string, unknown>) => fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, ...extra }),
-    })
-    const first = await post({})
-    if (first.status !== 422) return first
-    const data = await first.clone().json().catch(() => null) as { error?: string; gaps?: unknown[] } | null
-    if (!data?.gaps?.length) return first
-    const ok = await confirmDialog({
-      title: 'Some services have no price',
-      message: `${data.error ?? ''} ${verb} it anyway?`,
-      confirmText: `${verb} anyway`,
-      cancelText: 'Cancel',
-      variant: 'warning',
-    })
-    return ok ? post({ allow_incomplete: true }) : first
+    let refusal: Response | null = null
+    const send = async (answers: Answers) => {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, ...answers }),
+      })
+      refusal = res.clone()
+      return res
+    }
+    const ask = (title: string, message: string, confirmText: string) =>
+      confirmDialog({ title, message, confirmText, cancelText: 'Cancel', variant: 'warning' })
+    return (await postAsking(send, {
+      gaps: error => ask('Some services have no price', `${error} ${verb} it anyway?`, `${verb} anyway`),
+      expired: error => ask('Some prices are out of date', `${error} ${EXPIRED_ASK}`, 'Use these prices'),
+    })) ?? refusal!
   }
   const [sendingEmail, setSendingEmail] = useState(false)
   const [showSendModal, setShowSendModal] = useState(false)

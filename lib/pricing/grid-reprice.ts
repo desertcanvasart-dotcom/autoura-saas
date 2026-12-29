@@ -19,6 +19,8 @@ import type { GridDay, RateOption, SelectedItem } from '@/app/pricing-grid/types
 import { optionsOfEveryTier } from '@/app/pricing-grid/lib/rate-options'
 import { isStaySlot } from '@/app/pricing-grid/lib/single-supplement'
 import { ratesForNight } from '@/lib/rates/night-rates'
+import { routeLabel } from '@/app/pricing-grid/lib/option-filters'
+import { isNoVehicle, routeOptionFor } from '@/lib/pricing/route-vehicles'
 import { WATER_CUSTOM_ID } from '@/app/pricing-grid/lib/hydrate-rates'
 
 export interface RepricedLine {
@@ -32,6 +34,19 @@ export interface RepricedLine {
 
 /** A hotel or ship night no price period covers: saved with no price. */
 export interface UnpricedNight { dayNumber: number; slotId: string; rateId?: string; name: string; date: string }
+
+/** A route none of whose vehicles seats the group: saved with no price. */
+export const unseatedRoutes = (days: GridDay[]): Array<{ dayNumber: number; name: string }> =>
+  days.flatMap(d => (d.slots.find(s => s.slotId === 'route')?.selectedItems ?? [])
+    .filter(i => isNoVehicle(i.rateId)).map(i => ({ dayNumber: d.dayNumber, name: routeLabel(i.name) })))
+
+/** What the save says about them; null when there are none. */
+export function unseatedWarning(days: GridDay[], pax: number): string | null {
+  const routes = unseatedRoutes(days)
+  if (routes.length === 0) return null
+  const list = routes.slice(0, 5).map(r => `${r.name} (day ${r.dayNumber})`).join('; ')
+  return `Not priced: no vehicle seats ${pax} people on ${list}${routes.length > 5 ? ' …' : ''}. Choose the vehicle and how many in the day's Transport.`
+}
 
 export interface KeptLine {
   dayNumber: number
@@ -50,7 +65,9 @@ const num = (v: unknown): number => {
 /** The rate an item is priced from, as an item, or null when it has none. */
 function rateFor(slotId: string, item: SelectedItem, options: RateOption[]): SelectedItem | null {
   const id = String(item.rateId ?? '')
-  const byId = options.find(o => o.id === id)
+  // No vehicle seats the group: it stays at no price until staff choose.
+  if (slotId === 'route' && isNoVehicle(id)) return { ...item, rateEur: 0, rateNonEur: 0 }
+  const byId = (slotId === 'route' ? routeOptionFor(options, id) : options.find(o => o.id === id))
     ?? (slotId === 'route' ? options.find(o => o.row_id === id) : undefined)
   if (byId) {
     return {

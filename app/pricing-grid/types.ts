@@ -47,7 +47,7 @@ export interface GridConfig {
   /** Spot (default): the per-day guide slots as picked. Throughout (B-item
    *  3): ONE guide travels the whole trip — his bed from each night's
    *  chosen property's guide rate, meals when pax ≤ 3, a seat on every
-   *  flight pick, and the rate sheet sizes vehicles at pax+1. Pure grid
+   *  flight pick. He is never counted when a vehicle is chosen. Pure grid
    *  math from what the slots already hold; nothing is fetched. Grade
    *  needs no control — the guide slot's dropdown lists every guide-rate
    *  row (senior and Meet & Assist included). */
@@ -308,6 +308,9 @@ export interface RateOption {
   // vehicle as group size grows — the one cost that is non-linear in pax.
   capacity_min?: number
   capacity_max?: number
+  /** Guides, meals, tickets, activities: the dates the price holds for. */
+  valid_from?: string
+  valid_to?: string
   /** Transport only: a jeep, there for the day that asks for it. Nothing
    *  picks it by itself (lib/pricing/people-prices). */
   on_request?: boolean
