@@ -17,6 +17,7 @@ import { ANY_ZONE, ANY_ZONE_LABEL, zoneLabel, zonesOfCity, type CityZone } from 
 import { useCurrency } from '@/hooks/useCurrency'
 import RateCurrencyField, { rateCurrencyPatch } from '@/app/components/RateCurrencyField'
 import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
+import { MAX_PEOPLE_PRICES, cleanPeoplePrices, isOnRequestVehicle, parsePeoplePrices } from '@/lib/pricing/people-prices'
 
 interface TransportationRate {
   // The currency this row's amounts are in; blank means the tenant's.
@@ -28,6 +29,8 @@ interface TransportationRate {
   vehicle_type: string
   capacity_min: number | null
   capacity_max: number | null
+  /** A jeep: the whole car's price with 1 person, 2, 3 … (migration 566). */
+  people_prices?: unknown
   city: string
   origin_city?: string | null
   destination_city?: string | null
@@ -54,7 +57,8 @@ interface TransportationRate {
 interface RouteGroup extends TransportationRate {
   rows: TransportationRate[]
   ids: string[]
-  vehicles: { key: string; eur: number }[]
+  /** `from` … `eur`: a jeep's price with one person, and full. */
+  vehicles: { key: string; eur: number; from?: number }[]
   /** How many companies price this same journey (1 = only this one). */
   companies?: number
 }
@@ -70,12 +74,17 @@ const journeyKeyOf = (r: TransportationRate) =>
 const routeKeyOf = (r: TransportationRate) =>
   [journeyKeyOf(r), String(r.route_name ?? '').toLowerCase(), r.supplier_id ?? ''].join('|')
 
+const chipFrom = (r: TransportationRate) => {
+  const list = parsePeoplePrices(r.people_prices)
+  return list ? { from: list[0] } : {}
+}
+
 function groupRoutes(rows: TransportationRate[]): RouteGroup[] {
   const groups = new Map<string, RouteGroup>()
   for (const r of rows) {
     const k = routeKeyOf(r)
     const g = groups.get(k)
-    const chip = { key: String(r.vehicle_type || '').toLowerCase(), eur: Number(r.base_rate_eur) || 0 }
+    const chip = { key: String(r.vehicle_type || '').toLowerCase(), eur: Number(r.base_rate_eur) || 0, ...chipFrom(r) }
     if (g) { g.rows.push(r); g.ids.push(r.id); g.vehicles.push(chip); g.is_active = g.is_active || r.is_active; g.is_preferred = g.is_preferred || r.is_preferred === true }
     else groups.set(k, { ...r, is_preferred: r.is_preferred === true, rows: [r], ids: [r.id], vehicles: [chip] })
   }
@@ -96,8 +105,19 @@ interface VehicleRateEntry {
   rate_non_eur: string
   capacity_min: string
   capacity_max: string
+  /** Used only when a day asks for it (a 4x4): the whole car's price with 1
+   *  person, 2, 3 … up to Max Pax. */
+  people?: string[]
 }
-interface VehicleClass { key: string; label: string; defMin: number; defMax: number }
+interface VehicleClass { key: string; label: string; defMin: number; defMax: number; onRequest?: boolean }
+
+/** The boxes a jeep shows: one per person it takes. */
+const peopleBoxes = (v: VehicleRateEntry): string[] => {
+  const seats = Math.min(Math.max(parseInt(v.capacity_max) || 1, 1), MAX_PEOPLE_PRICES)
+  return Array.from({ length: seats }, (_, i) => v.people?.[i] ?? '')
+}
+const isOffered = (v: VehicleRateEntry | undefined, byPeople: boolean) =>
+  !!v && (byPeople ? peopleBoxes(v).some(p => p.trim() !== '') : parseFloat(v.rate_eur) > 0)
 const emptyVehicles = (classes: VehicleClass[]): Record<string, VehicleRateEntry> =>
   Object.fromEntries(
     classes.map((c) => [c.key, { rate_eur: '', rate_non_eur: '', capacity_min: String(c.defMin), capacity_max: String(c.defMax) }])
@@ -150,6 +170,7 @@ export default function TransportationContent() {
   const vehicleClasses = useMemo<VehicleClass[]>(() => vehicleItems.map(v => ({
     key: v.key, label: v.label,
     defMin: Number(v.meta?.min_pax ?? 1) || 1, defMax: Number(v.meta?.max_pax ?? 4) || 4,
+    onRequest: isOnRequestVehicle(v),
   })), [vehicleItems])
   const [rates, setRates] = useState<TransportationRate[]>([])
   const routes = useMemo(() => groupRoutes(rates), [rates])
@@ -279,12 +300,22 @@ export default function TransportationContent() {
     return `${cityCode}-${typeCode}`
   }
 
-  const handleVehicleFieldChange = (cls: string, field: keyof VehicleRateEntry, value: string) => {
+  const handleVehicleFieldChange = (cls: string, field: Exclude<keyof VehicleRateEntry, 'people'>, value: string) => {
     setFormData(prev => ({
       ...prev,
       vehicles: { ...prev.vehicles, [cls]: { ...prev.vehicles[cls], [field]: value } }
     }))
   }
+
+  const setPeoplePrice = (cls: string, at: number, value: string) => {
+    setFormData(prev => {
+      const people = [...(prev.vehicles[cls]?.people ?? [])]
+      people[at] = value
+      return { ...prev, vehicles: { ...prev.vehicles, [cls]: { ...prev.vehicles[cls], people: Array.from(people, p => p ?? '') } } }
+    })
+  }
+  /** Priced by the people in it: a jeep, or a card that already is. */
+  const byPeople = (c: VehicleClass) => c.onRequest === true || formData.vehicles[c.key]?.people !== undefined
 
   const handleCityChange = (city: string) => {
     setFormData(prev => ({
@@ -322,7 +353,13 @@ export default function TransportationContent() {
     for (const r of group.rows) {
       const key = String(r.vehicle_type || '').toLowerCase()
       const cls = vehicleClasses.find(c => c.key === key)
+      const list = parsePeoplePrices(r.people_prices)
+      const seats = r.capacity_max ?? cls?.defMax ?? 4
+      // A jeep with one price so far: that price for every number of people.
+      const people = list?.map(String)
+        ?? (cls?.onRequest && Number(r.base_rate_eur) > 0 ? Array.from({ length: seats }, () => String(r.base_rate_eur)) : undefined)
       vehicles[key] = {
+        ...(people ? { people } : {}),
         rate_eur: Number(r.base_rate_eur) > 0 ? String(r.base_rate_eur) : '',
         rate_non_eur: r.base_rate_non_eur != null ? String(r.base_rate_non_eur) : '',
         capacity_min: r.capacity_min != null ? String(r.capacity_min) : String(cls?.defMin ?? 1),
@@ -334,7 +371,7 @@ export default function TransportationContent() {
   /** The grid's rows: the agency's vehicles, plus any vehicle a route still carries. */
   const gridClasses = (vehicles: Record<string, VehicleRateEntry>): VehicleClass[] => [
     ...vehicleClasses,
-    ...Object.keys(vehicles).filter(k => !vehicleClasses.some(c => c.key === k)).map(k => ({ key: k, label: k, defMin: 1, defMax: 4 })),
+    ...Object.keys(vehicles).filter(k => !vehicleClasses.some(c => c.key === k)).map(k => ({ key: k, label: k, defMin: 1, defMax: 4, onRequest: isOnRequestVehicle({ key: k }) })),
   ]
 
   const openAddModal = () => {
@@ -389,9 +426,15 @@ export default function TransportationContent() {
     }
 
     const classes = gridClasses(formData.vehicles)
-    const offeredClasses = classes.filter(c => parseFloat(formData.vehicles[c.key]?.rate_eur ?? '') > 0)
+    const offeredClasses = classes.filter(c => isOffered(formData.vehicles[c.key], byPeople(c)))
     if (offeredClasses.length === 0) {
       setError('Enter a rate for at least one vehicle (leave others blank if not offered)')
+      setSaving(false)
+      return
+    }
+    const missing = offeredClasses.filter(byPeople).map(c => cleanPeoplePrices(peopleBoxes(formData.vehicles[c.key]), c.label)).find(r => !r.ok)
+    if (missing && !missing.ok) {
+      setError(missing.error)
       setSaving(false)
       return
     }
@@ -422,7 +465,10 @@ export default function TransportationContent() {
         supplier_id: formData.supplier_id || null,
         is_active: formData.is_active,
         ...rateCurrencyPatch(rateCurrency, editingRate?.rate_currency),
-        vehicles: offeredClasses.map(c => ({ vehicle_type: c.key, ...formData.vehicles[c.key] })),
+        vehicles: offeredClasses.map(c => ({
+          vehicle_type: c.key, ...formData.vehicles[c.key], people: undefined,
+          ...(byPeople(c) ? { people_prices: peopleBoxes(formData.vehicles[c.key]) } : {}),
+        })),
         existing_ids: editingRate?.ids ?? [],
       }
       const response = await fetch('/api/resources/transportation', {
@@ -886,7 +932,7 @@ export default function TransportationContent() {
                         {rate.vehicles.length > 0 ? rate.vehicles.map(chip => (
                           <span key={chip.key} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-gray-100 rounded text-xs text-gray-700">
                             <span className="font-medium"><VocabLabel kind="vehicle_type" value={chip.key} /></span>
-                            <span>{fmtRate(chip.eur, rate, 0)}</span>
+                            <span>{chip.from !== undefined ? `${fmtRate(chip.from, rate, 0)} – ` : ''}{fmtRate(chip.eur, rate, 0)}</span>
                           </span>
                         )) : <span className="text-sm text-gray-400">—</span>}
                       </div>
@@ -1008,7 +1054,7 @@ export default function TransportationContent() {
                       {rate.vehicles.length > 0 ? rate.vehicles.map(chip => (
                         <span key={chip.key} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-gray-100 rounded text-xs text-gray-700">
                           <span className="font-medium"><VocabLabel kind="vehicle_type" value={chip.key} /></span>
-                          <span>{fmtRate(chip.eur, rate, 0)}</span>
+                          <span>{chip.from !== undefined ? `${fmtRate(chip.from, rate, 0)} – ` : ''}{fmtRate(chip.eur, rate, 0)}</span>
                         </span>
                       )) : <span className="text-sm text-gray-400">—</span>}
                     </div>
@@ -1085,7 +1131,7 @@ export default function TransportationContent() {
                       {rate.vehicles.slice(0, 4).map(chip => (
                         <span key={chip.key} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-gray-100 rounded text-xs text-gray-700">
                           <span className="font-medium"><VocabLabel kind="vehicle_type" value={chip.key} /></span>
-                          <span>{fmtRate(chip.eur, rate, 0)}</span>
+                          <span>{chip.from !== undefined ? `${fmtRate(chip.from, rate, 0)} – ` : ''}{fmtRate(chip.eur, rate, 0)}</span>
                         </span>
                       ))}
                     </div>
@@ -1310,7 +1356,38 @@ export default function TransportationContent() {
                     <tbody className="divide-y divide-gray-100">
                       {gridClasses(formData.vehicles).map(cls => {
                         const v = formData.vehicles[cls.key] ?? { rate_eur: '', rate_non_eur: '', capacity_min: String(cls.defMin), capacity_max: String(cls.defMax) }
-                        const offered = parseFloat(v.rate_eur) > 0
+                        const offered = isOffered(v, byPeople(cls))
+                        if (byPeople(cls)) return (
+                          <tr key={cls.key} className={offered ? 'bg-white' : 'bg-gray-50/50'}>
+                            <td className="px-3 py-1.5 align-top">
+                              <span className={`text-sm font-medium ${offered ? 'text-gray-900' : 'text-gray-400'}`}>{cls.label}</span>
+                            </td>
+                            <td className="px-3 py-1.5" colSpan={2}>
+                              <div className="flex flex-wrap gap-2">
+                                {peopleBoxes(v).map((price, i) => (
+                                  <label key={i} className="block text-xs text-gray-500">
+                                    {i === 0 ? '1 person' : `${i + 1} people`}
+                                    <input
+                                      type="number" step="0.01" min="0" placeholder="—"
+                                      value={price}
+                                      onChange={(e) => setPeoplePrice(cls.key, i, e.target.value)}
+                                      className="block w-20 px-2 py-1 text-sm text-gray-900 border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-primary-500"
+                                    />
+                                  </label>
+                                ))}
+                              </div>
+                              <p className="text-xs text-gray-500 mt-1">The price of the whole car, not per person. A bigger group takes more cars. Used only on days that ask for it.</p>
+                            </td>
+                            <td className="px-3 py-1.5 align-top">
+                              <input
+                                type="number" min="1" max={MAX_PEOPLE_PRICES} aria-label={`${cls.label}: most people in one car`}
+                                value={v.capacity_max}
+                                onChange={(e) => handleVehicleFieldChange(cls.key, 'capacity_max', e.target.value)}
+                                className="w-16 px-2 py-1 text-sm border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              />
+                            </td>
+                          </tr>
+                        )
                         return (
                           <tr key={cls.key} className={offered ? 'bg-white' : 'bg-gray-50/50'}>
                             <td className="px-3 py-1.5">

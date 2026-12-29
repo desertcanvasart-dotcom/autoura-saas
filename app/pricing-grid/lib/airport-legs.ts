@@ -64,7 +64,7 @@ function cardFor(rates: Routes, kind: AirportRouteKind | 'day_tour', city: strin
   }
   const nameOf = (o: RateOption) => o.route_name ?? bareName(o.name)
   const areaOf = (o: RateOption) => norm(nameOf(o).match(/\(([^)]*)\)\s*$/)?.[1])
-  let pool = rates.route.filter(o => cityOf(o) === norm(city) && (kind === 'day_tour'
+  let pool = rates.route.filter(o => !o.on_request && cityOf(o) === norm(city) && (kind === 'day_tour'
     ? o.service_type === 'day_tour' && !airportRoute({ service_type: o.service_type, route_name: nameOf(o) })
       && (!norm((o as { destination_city?: string | null }).destination_city) || norm((o as { destination_city?: string | null }).destination_city) === norm(city))
     : airportRoute({ service_type: o.service_type, route_name: nameOf(o) })?.kind === kind))

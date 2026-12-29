@@ -19,7 +19,7 @@ export function carsBySights(days: GridDay[], rates: AllRates, pax: number): Gri
   const byId = new Map(rates.route.map(o => [o.id, o]))
   return days.map(day => {
     const slot = day.slots.find(s => s.slotId === 'route')
-    const at = slot?.selectedItems.findIndex(i => ['day_tour', 'half_day'].includes(byId.get(i.rateId)?.service_type ?? '')) ?? -1
+    const at = slot?.selectedItems.findIndex(i => !byId.get(i.rateId)?.on_request && ['day_tour', 'half_day'].includes(byId.get(i.rateId)?.service_type ?? '')) ?? -1
     if (!slot || at < 0) return day
     const now = byId.get(slot.selectedItems[at].rateId)!
     const sights = feeSights(day, rates)

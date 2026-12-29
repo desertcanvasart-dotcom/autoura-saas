@@ -240,13 +240,18 @@ export function tierMultiplier(ladder: readonly string[], tier: string, table: r
   return table[ladderStep(pos, ladder.length, table.length)]
 }
 
-export interface VehicleBand { key: string; min_pax: number; max_pax: number }
+export interface VehicleBand {
+  key: string; min_pax: number; max_pax: number
+  /** Used only when a day asks for it (a 4x4) — never the pick by group size. */
+  on_request?: boolean
+}
 
 /** The smallest vehicle that seats the group; failing that, the smallest
  *  whose maximum covers it; failing that, the largest there is. */
 export function vehicleForPax(vehicles: readonly VehicleBand[], pax: number): string | null {
-  if (vehicles.length === 0) return null
-  const sized = [...vehicles].sort((a, b) => a.max_pax - b.max_pax || a.min_pax - b.min_pax)
+  const ordinary = vehicles.filter(v => !v.on_request)
+  if (ordinary.length === 0) return null
+  const sized = [...ordinary].sort((a, b) => a.max_pax - b.max_pax || a.min_pax - b.min_pax)
   const exact = sized.find(v => pax >= v.min_pax && pax <= v.max_pax)
   if (exact) return exact.key
   const covers = sized.find(v => v.max_pax >= pax)

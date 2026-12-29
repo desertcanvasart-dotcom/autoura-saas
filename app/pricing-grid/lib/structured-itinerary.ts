@@ -131,7 +131,7 @@ export function readStructuredHeader(text: string): StructuredHeader {
 }
 
 const routeIdOf = (id: string) => (id.includes('__') ? id.slice(0, id.indexOf('__')) : id)
-const vehicleOf = (id: string) => (id.includes('__') ? norm(id.slice(id.indexOf('__') + 2)) : '')
+const vehicleOf = (id: string) => (id.includes('__') ? norm(id.slice(id.indexOf('__') + 2).replace(/-p\d+$/, '')) : '')
 
 /**
  * The rate option a written name means, or null. Exact name first; then the
@@ -162,10 +162,14 @@ function pickRoute(written: string, options: RateOption[], city: string, pax: nu
   const m = written.match(/\(([^)]+)\)\s*$/)
   const wantVehicle = m ? norm(m[1]) : ''
   const name = wantVehicle && options.some(o => vehicleOf(o.id) === wantVehicle) ? base(written) : written
-  const hit = matchOption(name, options, city)
+  // A jeep is its own entry beside the route's ordinary cars: only a line that
+  // names it means it.
+  const jeeps = options.filter(o => o.on_request && vehicleOf(o.id) === wantVehicle)
+  const ordinary = options.filter(o => !o.on_request)
+  const hit = jeeps.length ? matchOption(name, jeeps, city) : matchOption(name, ordinary, city) ?? matchOption(name, options, city)
   if (!hit) return null
   const family = options.filter(o => routeIdOf(o.id) === routeIdOf(hit.id))
-  return family.find(o => vehicleOf(o.id) === wantVehicle) ?? vehicleForPax(family, pax)
+  return (hit.on_request ? undefined : family.find(o => vehicleOf(o.id) === wantVehicle)) ?? vehicleForPax(family, pax)
 }
 
 /** "English (egyptologist) – Aswan" → the Aswan guide, under that name (two-guides.ts);

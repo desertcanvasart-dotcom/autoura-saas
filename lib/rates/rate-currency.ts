@@ -139,6 +139,8 @@ export function createRateNormalizer(
         if ('vehicles' in copy) copy.vehicles = null
         // An activity's group-size bands carry their own rates.
         if ('tiers' in copy) copy.tiers = null
+        // So does a jeep's price list by the people in it.
+        if ('people_prices' in copy) copy.people_prices = null
         misses.push({
           table,
           rowId: typeof row.id === 'string' ? row.id : null,
@@ -163,6 +165,10 @@ export function createRateNormalizer(
         // prices at its raw contract number.
         if ('tiers' in copy) {
           copy.tiers = convertActivityTiers(copy.tiers, from, runCurrency, exchangeRates)
+        }
+        // A jeep's price with 1 person, 2, 3 … (transportation_rates.people_prices).
+        if (Array.isArray(copy.people_prices)) {
+          copy.people_prices = copy.people_prices.map(p => convertCurrency(Number(p), from, runCurrency, exchangeRates))
         }
       }
       // The copy is IN the run currency now; make that unambiguous downstream.

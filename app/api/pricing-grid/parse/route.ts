@@ -28,6 +28,7 @@ import { lessonsPrompt, planLessons } from '@/lib/trip-plans/lessons'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
 import { resolveTransportSuppliers, type TransportSupplierRow } from '@/lib/pricing/transport-suppliers'
+import { onRequestIn } from '@/lib/pricing/people-prices'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { clientMetadata, loadOwnAddresses, type OwnAddresses } from '@/lib/email/own-address'
@@ -100,6 +101,7 @@ async function fetchAllRates(tenantId: string) {
 
   // Guide rows store the language KEY (346); the AI reads the agency's word.
   const guideLanguages = await loadVocabularyForTenant(admin as Parameters<typeof loadVocabularyForTenant>[0], tenantId, 'guide_language')
+  const vehicleTypes = await loadVocabularyForTenant(admin as Parameters<typeof loadVocabularyForTenant>[0], tenantId, 'vehicle_type')
   const airlines = await loadVocabularyForTenant(admin as Parameters<typeof loadVocabularyForTenant>[0], tenantId, 'airline')
   const directions = await loadVocabularyForTenant(admin as Parameters<typeof loadVocabularyForTenant>[0], tenantId, 'airport_direction')
   const airportRows = (airportRes.data || []).map((r: { direction?: string | null }) => ({ ...r, direction: r.direction ? labelFor(directions, r.direction) : r.direction }))
@@ -127,7 +129,7 @@ async function fetchAllRates(tenantId: string) {
     // Several companies on one route (migration 460): where one is starred the
     // AI sees only its rows, so it cannot pick the other company's price.
     norm('transportation_rates', resolveTransportSuppliers((transportRes.data || []) as TransportSupplierRow[], () => '')
-      .map(r => { const out: Record<string, unknown> = { ...r }; delete out.ambiguity; delete out.supplier_id; delete out.is_preferred; return out })),
+      .map(r => { const out: Record<string, unknown> = { ...r }; delete out.ambiguity; delete out.supplier_id; delete out.is_preferred; if (onRequestIn(vehicleTypes, r.vehicle_type)) out.on_request = true; return out })),
     norm('guide_rates', guideRows),
     norm('airport_staff_rates', airportRows),
     norm('hotel_staff_rates', hotelStaffRes.data),
@@ -172,7 +174,7 @@ function buildRateCatalog(rates: Record<string, any[]>, tier: string, startDate:
   if (rates.transportation.length > 0) {
     catalog += '\n## TRANSPORT (group cost)\n'
     for (const r of rates.transportation) {
-      catalog += `ID: ${r.id} | ${r.service_type}${routeMark(r)} | ${r.route_name ? r.route_name + ' | ' : ''}${r.vehicle_type || ''} | ${r.origin_city || r.city}${r.destination_city ? ' → ' + r.destination_city : ''} | ${r.capacity_min || '?'}-${r.capacity_max || '?'} pax | €${r.base_rate_eur || 0}\n`
+      catalog += `ID: ${r.id} | ${r.service_type}${routeMark(r)} | ${r.route_name ? r.route_name + ' | ' : ''}${r.vehicle_type || ''}${r.on_request ? ' (ONLY when the text asks for this vehicle or a jeep)' : ''} | ${r.origin_city || r.city}${r.destination_city ? ' → ' + r.destination_city : ''} | ${r.capacity_min || '?'}-${r.capacity_max || '?'} pax | €${r.base_rate_eur || 0}\n`
     }
   }
 
