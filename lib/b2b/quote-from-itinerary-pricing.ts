@@ -19,6 +19,7 @@ import { ambiguityMessage, type Ambiguity } from '@/lib/pricing/candidate-select
 import { ambiguousFeeMessage } from '@/lib/pricing/entrance-fee-match'
 import { mealHoleMessage, type MealKind, type MealRatesResult } from '@/lib/auto-pricing-service'
 import { markupTypeOfLine, type MarkupType } from '@/lib/pricing/markup'
+import { nightDate } from '@/lib/rates/night-rates'
 import { applyActivityTiers, type ActivityTier } from '@/lib/rates/activity-tiers'
 
 export interface ItineraryServiceRow {
@@ -50,8 +51,9 @@ export interface PropertyRate {
 }
 
 export interface QuoteLookups {
-  hotel(city: string, rateId: string | null): Promise<PropertyRate | null>
-  cruise(city: string, rateId: string | null): Promise<PropertyRate | null>
+  /** `date`: the night, when the trip has dates. */
+  hotel(city: string, rateId: string | null, date?: string): Promise<PropertyRate | null>
+  cruise(city: string, rateId: string | null, date?: string): Promise<PropertyRate | null>
   meals(): Promise<MealRatesResult | null>
   guide(): Promise<{ dailyRate: number; source: 'db' | 'fuzzy' | 'missing'; ambiguous?: Ambiguity } | null>
   /** `source` and `ambiguous` are the engine's: only `source === 'db'` is a
@@ -62,6 +64,8 @@ export interface QuoteLookups {
 
 export interface RepriceContext {
   tier: string
+  /** The trip's first day: each hotel and ship night has its own date's price. */
+  startDate?: string | null
   numPax: number
   isEurPassport: boolean
   currencySymbol: string
@@ -98,6 +102,7 @@ export interface RepriceResult {
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
+const NOT_A_NIGHT = /^(single supplement|throughout guide)\b/i
 const isHotelType = (t: string) => t === 'accommodation' || t === 'hotel'
 const isMealType = (t: string) => t === 'meal'
 const isGuideType = (t: string) => t === 'guide'
@@ -134,14 +139,14 @@ export async function repriceItineraryServices(
     costByType[type] = (costByType[type] ?? 0) + amount
   }
 
-  // One lookup per distinct property (city + pin) — the same hotel on three
-  // nights is resolved once, and the single supplement reads the same row.
+  // One lookup per distinct property and night (city + pin + date): a stay can
+  // cross two price periods. Each is resolved once, and the single supplement reads the same row.
   const propertyCache = new Map<string, Promise<PropertyRate | null>>()
-  const resolveProperty = (what: 'hotel' | 'cruise', city: string, rateId: string | null) => {
-    const key = `${what}|${rateId ?? ''}|${rateId ? '' : city.toLowerCase()}`
+  const resolveProperty = (what: 'hotel' | 'cruise', city: string, rateId: string | null, date: string | undefined) => {
+    const key = `${what}|${rateId ?? ''}|${rateId ? '' : city.toLowerCase()}|${date ?? ''}`
     let p = propertyCache.get(key)
     if (!p) {
-      p = what === 'hotel' ? lookups.hotel(city, rateId) : lookups.cruise(city, rateId)
+      p = what === 'hotel' ? lookups.hotel(city, rateId, date) : lookups.cruise(city, rateId, date)
       propertyCache.set(key, p)
     }
     return p
@@ -154,6 +159,7 @@ export async function repriceItineraryServices(
   for (const day of days) {
     const city = day.city || 'Cairo'
     const dayNumber = day.day_number ?? null
+    const night = (dayNumber ? nightDate(ctx.startDate, dayNumber) : null) ?? undefined
     for (const svc of day.itinerary_services || []) {
       const type = String(svc.service_type || '')
       const name = String(svc.service_name || '')
@@ -175,7 +181,7 @@ export async function repriceItineraryServices(
         priced = true
       } else if (isHotelType(type)) {
         const isCruise = svc.rate_table === 'nile_cruises'
-        const r = await resolveProperty(isCruise ? 'cruise' : 'hotel', city, svc.rate_id ?? null)
+        const r = await resolveProperty(isCruise ? 'cruise' : 'hotel', city, svc.rate_id ?? null, night)
         if (r && r.source === 'db') {
           unitCost = r.ppdNight
           lineTotal = unitCost * ctx.numPax
@@ -274,17 +280,20 @@ export async function repriceItineraryServices(
       // Single supplement: from the SAME hotel row the line came from —
       // pinned when the grid recorded it, else the tier lookup (which may be
       // a hole even when the bed cost is known: the supplement is not).
-      if (isHotelType(type) && svc.rate_table !== 'nile_cruises') {
-        const r = await resolveProperty('hotel', city, svc.rate_id ?? null)
+      // A ship's cabin has one as a hotel room does. A supplement or guide-bed
+      // line is not a night of its own.
+      if (isHotelType(type) && !NOT_A_NIGHT.test(name)) {
+        const isCruise = svc.rate_table === 'nile_cruises'
+        const r = await resolveProperty(isCruise ? 'cruise' : 'hotel', city, svc.rate_id ?? null, night)
         if (r && r.source === 'db') {
           singleSupplement += r.singleSuppNight
         } else if (hasSavedCost) {
           // The bed cost was kept above; the supplement is the only gap.
           holes.push({
-            kind: 'hotel',
+            kind: isCruise ? 'cruise' : 'hotel',
             dayNumber: dayNumber ?? undefined,
             service: name,
-            message: `Single supplement: ${propertyHoleMessage('hotel', r, city, ctx.tier, !!svc.rate_id)}`,
+            message: `Single supplement: ${propertyHoleMessage(isCruise ? 'cruise' : 'hotel', r, city, ctx.tier, !!svc.rate_id)}`,
           })
         }
         // If the line itself was a hole, that hole already says it all.

@@ -2,12 +2,12 @@
 // A rate option as the slot's selected items
 // ============================================
 // What picking an option puts in its slot: the item itself, with its pricing
-// basis, and — for a hotel — its single supplement. SlotRow built this inline
+// basis, and — for a hotel or a ship — its single supplement. SlotRow built this inline
 // and the tier swap built a bare copy, so a hotel swapped by a tier change
 // lost its supplement (a party of one then paid none).
 
 import type { RateOption, SelectedItem } from '../types'
-import { supplementItem } from './single-supplement'
+import { isStaySlot, supplementItem } from './single-supplement'
 
 export function optionItems(slotId: string, opt: RateOption): SelectedItem[] {
   const item: SelectedItem = {
@@ -21,7 +21,7 @@ export function optionItems(slotId: string, opt: RateOption): SelectedItem[] {
     ...(opt.child_discount_percent !== undefined ? { childDiscountPercent: opt.child_discount_percent } : {}),
   }
   const items: SelectedItem[] = [item]
-  if (slotId === 'accommodation') {
+  if (isStaySlot(slotId)) {
     const supp = supplementItem(opt)
     if (supp) items.push(supp)
   }

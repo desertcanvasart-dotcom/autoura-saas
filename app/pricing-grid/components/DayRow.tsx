@@ -16,6 +16,7 @@ import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { getCurrencySymbol } from '@/lib/currency'
 import { optionCities } from '../lib/option-filters'
 import { optionsOfEveryTier } from '../lib/rate-options'
+import { ratesForNight } from '@/lib/rates/night-rates'
 import { guideMealByDefault } from '../lib/guide-meals'
 import { guideCitiesOfDay } from '../lib/two-guides'
 import { longDriveMessage, type DayDrive } from '@/lib/maps/day-drives'
@@ -80,7 +81,9 @@ const APPLY_TO_ALL_SLOTS = new Set(['water'])
 /** Where a Nile cruise stops: its day offers these towns' sites when it names none. */
 const NILE_STOPS = new Set(['luxor', 'esna', 'edfu', 'kom ombo', 'aswan'])
 
-export default function DayRow({ day, allDays, config, rates, onToggleExpand, onUpdateSlot, onUpdateDay, onRemoveDay, onApplyToAllDays, blocks, onApplyBlock, blockNote, onDismissBlockNote, onSaveAsBlock, onRewriteDescription, rewriting, writtenFrom, drive }: DayRowProps) {
+export default function DayRow({ day, allDays, config, rates: tripRates, onToggleExpand, onUpdateSlot, onUpdateDay, onRemoveDay, onApplyToAllDays, blocks, onApplyBlock, blockNote, onDismissBlockNote, onSaveAsBlock, onRewriteDescription, rewriting, writtenFrom, drive }: DayRowProps) {
+  // Hotels and ships at the price of this night (lib/rates/night-rates).
+  const rates = ratesForNight(tripRates, config.startDate, day.dayNumber)
   const calc: DayCalc = calculateDay(day, config)
   // Children with prices of their own: "per person" is then the adult's.
   const party = childParty(config)

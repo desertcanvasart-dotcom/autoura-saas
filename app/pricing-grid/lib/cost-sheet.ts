@@ -19,7 +19,7 @@ import { SLOT_DEFINITIONS } from '../types'
 import { childReductions, slotCostParts } from './calculator'
 import { BASIS_SLOTS, itemCost } from './item-basis'
 import { customAmountSold, soldItems } from './guide-rule'
-import { soldAccommodationItems } from './single-supplement'
+import { soldStayItems } from './single-supplement'
 import { childParty } from '@/lib/pricing/child-price'
 import { MARKUP_TYPES, MARKUP_TYPE_LABELS, markupFor, markupTypeOfSlot, type MarkupType } from '@/lib/pricing/markup'
 
@@ -135,7 +135,7 @@ function slotParts(slot: SlotValue, config: GridConfig): Part[] {
   }
   if (def?.bucket === 'per_person') {
     if (typed) return [perPerson('Typed amount', slot.customAmount)]
-    const items = slot.slotId === 'accommodation' ? soldAccommodationItems(slot.selectedItems, pax) : slot.selectedItems
+    const items = soldStayItems(slot.slotId, slot.selectedItems, pax)
     return items.map(item => perPerson(item.name, rateOf(item, passport)))
   }
   return []

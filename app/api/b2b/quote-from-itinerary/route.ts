@@ -95,14 +95,14 @@ export async function POST(request: NextRequest) {
     if (grid) {
       // The lists the grid priced from: its tier and its date.
       const gridRates = await loadGridRates(supabase, tenant_id, { tier: grid.config.tier || tier, startDate: grid.config.startDate || null })
-      const pricedDays = repriceGridDays(grid.days as GridDay[], gridRates as Record<string, RateOption[]>).days
+      const pricedDays = repriceGridDays(grid.days as GridDay[], gridRates as Record<string, RateOption[]>, grid.config.startDate || null).days
       const gridConfig = {
         ...grid.config,
         pax: numPax,
         passport: is_eur_passport ? 'eu' : 'non_eu',
         withGuide: grid.config.withGuide !== false,
       } as GridConfig
-      const throughout = computeThroughoutGuideExtras(pricedDays, gridConfig, buildGuideRateIndex(gridRates as Record<string, RateOption[]>))
+      const throughout = computeThroughoutGuideExtras(pricedDays, gridConfig, buildGuideRateIndex(gridRates as Record<string, RateOption[]>, { days: pricedDays, startDate: grid.config.startDate || null }))
       sheetCosts = gridSheetCosts(
         pricedDays, gridConfig, buildTransportTierIndex((gridRates.route ?? []) as RateOption[]),
         { groupExtraEur: throughout.totalEur },
@@ -117,10 +117,10 @@ export async function POST(request: NextRequest) {
     const currencySymbol = getCurrencySymbol(itinerary.currency || 'EUR')
     const repriced = await repriceItineraryServices(
       (days || []) as never,
-      { tier, numPax, isEurPassport: is_eur_passport, currencySymbol, tourLeaderIncluded: tour_leader_included },
+      { tier, numPax, startDate: itinerary.start_date, isEurPassport: is_eur_passport, currencySymbol, tourLeaderIncluded: tour_leader_included },
       {
-        hotel: (city, rateId) => getHotelRates(scope, city, tier, travelDateStr, { rateId, isEurPassport: is_eur_passport }),
-        cruise: (city, rateId) => getCruiseRates(scope, tier, city, travelDateStr, { rateId, isEurPassport: is_eur_passport }),
+        hotel: (city, rateId, date) => getHotelRates(scope, city, tier, date ?? travelDateStr, { rateId, isEurPassport: is_eur_passport }),
+        cruise: (city, rateId, date) => getCruiseRates(scope, tier, city, date ?? travelDateStr, { rateId, isEurPassport: is_eur_passport }),
         meals: () => getMealRates(scope, tier),
         guide: () => getGuideRate(scope, language, tier),
         entrance: name => getEntranceFee(scope, name, is_eur_passport),

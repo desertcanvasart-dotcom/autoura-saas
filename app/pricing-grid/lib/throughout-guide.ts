@@ -3,8 +3,8 @@
 // ============================================
 // PURE grid math from what the slots already hold — nothing is fetched in
 // the calculator. The guide's BED comes from the chosen hotel/cruise
-// option's first-period guide rate (exposed on the option payload by the
-// rates route — the same period the headline PP-Double mirrors); his MEALS
+// option's guide rate in the period of that night (exposed on the option
+// payload by the rates route, lib/rates/night-rates); his MEALS
 // are one extra portion of each meal ticked "+ guide" (guide-meals.ts: on
 // by default when the party is ≤ 3) — a day guide's too; one
 // SEAT per flight pick at the option's guide fare else the customer fare;
@@ -13,10 +13,15 @@
 // zero bed.
 
 import type { GridDay, GridConfig, RateOption, SelectedItem } from '../types'
+import { ratesForNight } from '@/lib/rates/night-rates'
 import { optionsOfEveryTier } from './rate-options'
+import { isStaySlot } from './single-supplement'
 import { DAY_GUIDE_MEAL, guideMealOn, guidePortions } from './guide-meals'
 
 export { GRID_GUIDE_MEALS_MAX_PAX } from './guide-meals'
+
+/** The bed of one night: a period can have its own (lib/rates/night-rates). */
+const bedKey = (dayNumber: number, rateId: string) => `${dayNumber}|${rateId}`
 
 /** rateId → the option's guide rate. Distinguishes "no entry" (absent from
  *  the map) from an explicit null (option known, no guide rate) and from a
@@ -29,11 +34,23 @@ export function buildGuideRateIndex(allRates: {
   cruise?: RateOption[]
   cruise_other_tiers?: RateOption[]
   flights?: RateOption[]
-}): GuideRateIndex {
+}, trip?: { days: readonly GridDay[]; startDate?: string | null }): GuideRateIndex {
   const index: GuideRateIndex = new Map()
   for (const slotId of ['accommodation', 'cruise', 'flights']) {
     for (const opt of optionsOfEveryTier(allRates, slotId)) {
       index.set(opt.id, typeof opt.guide_rate_eur === 'number' ? opt.guide_rate_eur : null)
+    }
+  }
+  for (const day of trip?.startDate ? trip.days : []) {
+    const night = ratesForNight(allRates, trip?.startDate, day.dayNumber)
+    if (night === allRates) continue
+    const ids = new Set([...day.slots.filter(s => isStaySlot(s.slotId)).map(s => s.selectedItems[0]?.rateId), day.ownHotel?.rateId])
+    for (const slotId of ['accommodation', 'cruise']) {
+      for (const opt of (night as Record<string, RateOption[] | undefined>)[slotId] ?? []) add(opt)
+      for (const opt of (night as Record<string, RateOption[] | undefined>)[`${slotId}_other_tiers`] ?? []) add(opt)
+    }
+    function add(opt: RateOption) {
+      if (ids.has(opt.id)) index.set(bedKey(day.dayNumber, opt.id), typeof opt.guide_rate_eur === 'number' ? opt.guide_rate_eur : null)
     }
   }
   return index
@@ -76,7 +93,8 @@ export function computeThroughoutGuideExtras(
         // The customer books their own hotel; the guide still needs the room.
         (day.ownHotel ? { rateId: day.ownHotel.rateId ?? '', name: 'own-hotel night' } : undefined)
       if (stay) {
-        const bedRate = index.get(stay.rateId)
+        const night = bedKey(day.dayNumber, stay.rateId)
+        const bedRate = index.has(night) ? index.get(night) : index.get(stay.rateId)
         if (typeof bedRate === 'number' && bedRate > 0) {
           result.extras.push({
             dayNumber: day.dayNumber,

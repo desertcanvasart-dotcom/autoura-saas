@@ -13,7 +13,9 @@ import { buildGuideRateIndex, computeThroughoutGuideExtras } from './lib/through
 import { DAY_GUIDE_MEAL } from './lib/guide-meals'
 import { mapServicesToSlots } from './lib/slot-mapping'
 import { parsedDaysToGrid } from './lib/parsed-days'
-import { hydrateDayRates } from './lib/hydrate-rates'
+import { hydrateDayRates, priceNights } from './lib/hydrate-rates'
+import { ratesForNight } from '@/lib/rates/night-rates'
+import { partText, stayNotes } from './lib/stay-periods'
 import { repickVehicles } from './lib/option-filters'
 import { optionItems, cruiseForTier, hotelForTier } from './lib/option-item'
 import { linkParsedTransport, transportTypeWarnings } from './lib/parsed-transport'
@@ -306,7 +308,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         // A draft restored from this browser may hold items with no price, or
         // water as a hidden amount (hydrate-rates.ts) — fill them from the rates.
         // After a save that repriced ('all'), every item takes today's rate.
-        setDays(prev => hydrateDayRates(prev, data.data, mode).days)
+        setDays(prev => hydrateDayRates(prev, data.data, mode, startDate).days)
       }
     } catch (err) {
       console.error('Failed to fetch rates:', err)
@@ -337,13 +339,16 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     prevTierRef.current = ratesTier
     if (days.length === 0) return
 
-    setDays(prevDays => prevDays.map(day => ({
+    setDays(prevDays => prevDays.map(day => {
+      // Each night at its own date's price (lib/rates/night-rates).
+      const night = ratesForNight(rates as AllRates, config.startDate, day.dayNumber)
+      return {
       ...day,
       slots: day.slots.map(slot => {
         // Swap accommodation: match by city
         if (slot.slotId === 'accommodation' && slot.selectedItems.length > 0) {
           // The same hotel in the new tier when it has it (option-item.ts).
-          const newHotel = hotelForTier(slot.selectedItems[0], day.city, (rates as AllRates).accommodation)
+          const newHotel = hotelForTier(slot.selectedItems[0], day.city, night.accommodation)
           // With its single supplement, as a pick in the row makes it.
           if (newHotel) return { ...slot, selectedItems: optionItems('accommodation', newHotel) }
           // No hotel in new tier for this city — clear selection
@@ -353,14 +358,15 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         // Swap cruise: the same ship in the new tier, else one from the
         // day's city, else the tier's first (option-item.ts).
         if (slot.slotId === 'cruise' && slot.selectedItems.length > 0) {
-          const newCruise = cruiseForTier(slot.selectedItems[0], day.city, (rates as AllRates).cruise)
+          const newCruise = cruiseForTier(slot.selectedItems[0], day.city, night.cruise)
           if (newCruise) return { ...slot, selectedItems: optionItems('cruise', newCruise) }
           return { ...slot, selectedItems: [] }
         }
 
         return slot
       }),
-    })))
+      }
+    }))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rates, ratesTier])
 
@@ -691,7 +697,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   const addDayFromBlock = (block: GridBlock) => {
     if (!rates) return
     const fresh = createEmptyDay(days.length + 1)
-    const { day, filled, toPick } = applyBlockToGridDay(fresh, block, rates, config.pax, { guideLanguage: tripGuideLanguage() })
+    const { day, filled, toPick } = applyBlockToGridDay(fresh, block, ratesForNight(rates, config.startDate, fresh.dayNumber), config.pax, { guideLanguage: tripGuideLanguage() })
     setDays(prev => followTips(prev, [...prev, { ...day, dayNumber: prev.length + 1, isExpanded: true }], rates, tripGuideLanguage()))
     setBlockNotes(prev => ({ ...prev, [day.id]: { kind: 'applied', code: block.code, by: 'manual', toPick } }))
     showToast(toPick.length ? 'warning' : 'success', `Day ${days.length + 1} from ${blockSummary(block.code, filled, toPick)}`)
@@ -700,7 +706,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   const applyBlockToDay = (dayId: string, block: GridBlock) => {
     const target = days.find(d => d.id === dayId)
     if (!rates || !target) return
-    const { day: built, filled, toPick } = applyBlockToGridDay(target, block, rates, config.pax, { guideLanguage: tripGuideLanguage() })
+    const { day: built, filled, toPick } = applyBlockToGridDay(target, block, ratesForNight(rates, config.startDate, target.dayNumber), config.pax, { guideLanguage: tripGuideLanguage() })
     // A block knows nothing of this trip's airport: what the day had stays.
     const wanted = Math.min(legsWanted(target, days, airport), airportLegs(target, rates))
     const day = airportLegs(built, rates) < wanted ? fitAirportLegs(built, wanted, rates, config.pax, { text: config.requestText ?? '' }).day : built
@@ -746,7 +752,12 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   }
 
   const removeDay = (dayId: string) => {
-    setDays(prev => prev.filter(d => d.id !== dayId).map((d, i) => ({ ...d, dayNumber: i + 1 })))
+    const removed = days.find(d => d.id === dayId)?.dayNumber ?? 1
+    // The days after it are a day earlier: their hotels and ships cost what those dates do.
+    setDays(prev => {
+      const left = prev.filter(d => d.id !== dayId).map((d, i) => ({ ...d, dayNumber: i + 1 }))
+      return rates ? priceNights(left, rates, config.startDate, removed) : left
+    })
   }
 
   const toggleExpand = (dayId: string) => {
@@ -803,6 +814,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   // A day whose text names a hotel or ship other than the one priced that
   // night: the PDF and the share page print both, so the quote contradicts
   // itself. Said here, with the priced name one click away.
+  // A stay across two price periods, and a night with none (stay-periods.ts).
+  const stays = useMemo(() => stayNotes(days, rates ?? {}, config.startDate, config.passport), [days, rates, config.startDate, config.passport])
   const nightMismatches = useMemo(() => nightTextMismatches(days, nightProperties), [days, nightProperties])
   // A cruise day whose text sails the other way than the priced ship (or calls
   // a one-way sailing a round trip): said here and before saving
@@ -973,7 +986,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         if (!day) continue
         const block = m.code ? byCode.get(m.code) : undefined
         if (block && m.confidence === 'high') {
-          const result = applyBlockToGridDay(day, block, rates, pax, { guideLanguage })
+          const result = applyBlockToGridDay(day, block, ratesForNight(rates, config.startDate, day.dayNumber), pax, { guideLanguage })
           applied.set(day.id, result.day)
           notes[day.id] = { kind: 'applied', code: block.code, by: m.by === 'shorthand' ? 'shorthand' : 'ai', toPick: result.toPick, reason: m.reason }
         } else if (block) {
@@ -1068,7 +1081,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       prevTierRef.current = tier
     }
     const { days: read, unmatched } = parseStructuredItinerary(text, list, header.pax ?? config.pax, () => crypto.randomUUID())
-    setDays(read)
+    setDays(priceNights(read, list, header.startDate ?? config.startDate))
     setShowReadback(read.length > 0)
     const childrenNote = pastedChildrenNote(text, !!header.pax && !!config.childAges?.length)
     setParseNotes([...(childrenNote ? [childrenNote] : []), ...unmatched, ...transportTypeWarnings(read, list.route)])
@@ -1122,7 +1135,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           : parsedDaysToGrid(data.days, () => crypto.randomUUID())
         // The parser's prices are its own derivation (a seasonal hotel came in
         // at 0); the grid's rate list is the authority (hydrate-rates.ts).
-        let hydrated = rates ? hydrateDayRates(parsedDays, rates, 'all').days : parsedDays
+        let hydrated = rates ? hydrateDayRates(parsedDays, rates, 'all', config.startDate).days : parsedDays
         // One guide language for the trip: the one set in the header, else
         // the one most days came back with (guide-language.ts).
         const guideLanguage = rates ? (config.guideLanguage || majorityGuideLanguage(hydrated, rates.guide)) : null
@@ -1300,9 +1313,9 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         if (Array.isArray(list.nightProperties)) properties = list.nightProperties
       }
       const otherDate = !!from?.ask.start && from.ask.start !== itn.start_date
-      const ready = withOwnHotels(rateList ? hydrateDayRates(loadedDays, rateList, otherDate ? 'all' : 'missing').days : loadedDays, itn.own_hotels)
+      const ready = withOwnHotels(rateList ? hydrateDayRates(loadedDays, rateList, otherDate ? 'all' : 'missing', start).days : loadedDays, itn.own_hotels)
       const main = from?.group.main
-      const made = from ? makeVariant(ready, from.ask, { ...variantRates(rateList), properties, levels: from.levels }, itn.start_date ?? null) : null
+      const made = from ? makeVariant(ready, from.ask, { ...variantRates(rateList), startDate: start, properties, levels: from.levels }, itn.start_date ?? null) : null
       if (main && made && !made.ok) {
         showToast('warning', `${main.number}: ${made.error}`)
         router.push(`/quotes/b2c/${main.id}`)
@@ -1749,7 +1762,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   const throughoutGuide = computeThroughoutGuideExtras(
     days,
     config,
-    buildGuideRateIndex(rates ?? {})
+    buildGuideRateIndex(rates ?? {}, { days, startDate: config.startDate })
   )
   const totals: GridTotals = days.length > 0
     ? calculateGrandTotals(days, config, { throughoutGroupExtraEur: throughoutGuide.totalEur })
@@ -1763,7 +1776,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     if (known) return { passport: known, assumed: false }
     const totalOn = (passport: 'eu' | 'non_eu') => {
       const c = { ...config, passport }
-      return days.length ? calculateGrandTotals(days, c, { throughoutGroupExtraEur: computeThroughoutGuideExtras(days, c, buildGuideRateIndex(rates ?? {})).totalEur }).totalCost : 0
+      return days.length ? calculateGrandTotals(days, c, { throughoutGroupExtraEur: computeThroughoutGuideExtras(days, c, buildGuideRateIndex(rates ?? {}, { days, startDate: config.startDate })).totalEur }).totalCost : 0
     }
     const eu = totalOn('eu'), nonEu = totalOn('non_eu')
     return { passport: higherBasis(eu, nonEu), assumed: Math.abs(eu - nonEu) > 0.005 }
@@ -2014,6 +2027,26 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
                       Write {m.priced} in the text
                     </button>
                   </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {stays.gaps.length > 0 && (
+            <div role="status" className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
+              <p className="font-medium mb-1">No price for these nights</p>
+              <ul className="space-y-1">
+                {stays.gaps.map(g => (
+                  <li key={g.name}>{dayList(g.days)}: {g.name} has no price period for {g.dates.join(', ')}. Add one in Rates, or choose another. The quote cannot be sent without it.</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {stays.crossing.length > 0 && (
+            <div role="status" className="mb-2 px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-800">
+              <p className="font-medium mb-1">Stays with two prices: each night is priced at its own date</p>
+              <ul className="space-y-1">
+                {stays.crossing.map(c => (
+                  <li key={`${c.name}-${c.parts[0].days[0]}`}>{c.name}. {c.parts.map(p => partText(p, n => formatMoney(convertAmount(n, config.exchangeRate), config.currency))).join('; ')}, per person</li>
                 ))}
               </ul>
             </div>
