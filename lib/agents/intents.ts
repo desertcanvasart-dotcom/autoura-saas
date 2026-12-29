@@ -19,7 +19,7 @@ import type { AgentScope } from './scopes'
 import { fail } from './http'
 import { isUuid } from './queries'
 import { isSendParts, SEND_PARTS } from '@/lib/quotes/send-parts'
-import { quoteCompleteness } from '@/lib/pricing/quote-completeness'
+import { missingStayPrices, quoteCompleteness } from '@/lib/pricing/quote-completeness'
 import { ASKABLE_STATUSES, normalizeStatus } from '@/lib/bookings/service-booking-states'
 import { lineService, lineSupplier } from '@/lib/bookings/service-label'
 import { whatsappRecipient } from '@/lib/communication-utils'
@@ -141,6 +141,7 @@ export function quoteTarget(q: QuoteSnapshot, channel: IntentChannel): { ok: tru
     return { ok: false, status: 409, code: 'no_recipient', message: `The quote's ${who} has no ${channel === 'email' ? 'email address' : 'phone number'} on file.` }
   }
   const completeness = quoteCompleteness(q.services_snapshot)
+  const missing = missingStayPrices(completeness.gaps)
   const quoteType = q.table === 'b2b_quotes' ? 'b2b' : 'b2c'
   return {
     ok: true,
@@ -153,6 +154,7 @@ export function quoteTarget(q: QuoteSnapshot, channel: IntentChannel): { ok: tru
         recipient_name: q.recipient_name, recipient, channel,
         selling_price: q.selling_price === null ? null : Number(q.selling_price), currency: q.currency,
         complete: completeness.complete, unpriced_services: completeness.gaps.length,
+        ...(missing ? { missing_stay: missing } : {}),
       },
       fingerprint: ['quote', q.table, status, fpTime(q.updated_at), fpMoney(q.selling_price), q.currency ?? '', recipient].join('|'),
     },

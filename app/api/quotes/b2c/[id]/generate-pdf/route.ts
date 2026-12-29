@@ -7,6 +7,8 @@ import { b2cPdfProps } from '@/lib/customer-language/quote-pdf';
 import React from 'react';
 import type { Json, Tables } from '@/types/database.types';
 import { costsDenied, gateRole } from '@/lib/api-role-gate'
+import { allowsIncomplete, gapRefusal } from '@/lib/pricing/quote-completeness'
+import { loadQuotePrices } from '@/lib/quotes/quote-prices'
 
 type PdfQuote = React.ComponentProps<typeof B2CQuotePDF>['quote'];
 
@@ -70,6 +72,15 @@ function toPdfQuote(quote: QuoteWithRelations): PdfQuote {
   };
 }
 
+/** Services with no price are asked about; a hotel or ship with none is refused. */
+async function missingPrices(request: NextRequest, db: Parameters<typeof loadQuotePrices>[0], tenantId: string, quote: { itinerary_id?: unknown }) {
+  const prices = await loadQuotePrices(db, tenantId, 'b2c', quote);
+  if (!prices.ok) return NextResponse.json({ success: false, error: prices.error }, { status: prices.status });
+  const allowed = allowsIncomplete(new URL(request.url).searchParams.get('allow_incomplete'));
+  const refused = gapRefusal(prices.completeness, allowed, { of: 'This quote has', hint: '' });
+  return refused ? NextResponse.json({ ...refused, error: refused.error.trim() }, { status: 422 }) : null;
+}
+
 /**
  * POST /api/quotes/b2c/[id]/generate-pdf
  * Generate PDF for a B2C quote and store it in Supabase storage
@@ -129,6 +140,9 @@ export async function POST(
         { status: 404 }
       );
     }
+
+    const refused = await missingPrices(request, supabase as never, tenantId, quote);
+    if (refused) return refused;
 
     // Generate PDF using React PDF renderer
     const pdfBuffer = await renderToBuffer(
@@ -260,6 +274,9 @@ export async function GET(
         { status: 404 }
       );
     }
+
+    const refused = await missingPrices(request, supabase as never, tenantId, quote);
+    if (refused) return refused;
 
     // Generate PDF using React PDF renderer
     const pdfBuffer = await renderToBuffer(

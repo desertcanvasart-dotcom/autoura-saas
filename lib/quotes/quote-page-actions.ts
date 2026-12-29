@@ -12,6 +12,7 @@ import { notifyTeam } from '@/lib/notifications'
 import { quotePageState, VISIT_GAP_MS, type QuoteLinkRow } from './quote-link'
 import { loadQuoteRow } from './quote-page-data'
 import { otherVersionAccepted } from './quote-variants'
+import { missingStay } from './quote-prices'
 import { bookAccepted } from '@/lib/bookings/book-accepted'
 
 type Result = { ok: true } | { ok: false; status: number; error: string }
@@ -46,6 +47,9 @@ async function payLinkFor(admin: SupabaseClient, tenantId: string, quoteId: stri
   return depositPayLink((quote.data as { deposit_pay_link?: unknown } | null)?.deposit_pay_link, (tenant.data as { deposit_pay_link?: unknown } | null)?.deposit_pay_link) != null
 }
 
+const noPriceMessage = (missing: string) =>
+  `${missing} The page hides the total and they cannot accept it. Fix the price in the Quote Builder, save, and send the quote again.`
+
 /** A page view, counted from the browser (ViewPing). Best-effort. */
 export async function recordQuoteView(admin: SupabaseClient, link: QuoteLinkRow, now = new Date()): Promise<void> {
   const last = link.last_viewed_at ? new Date(link.last_viewed_at).getTime() : null
@@ -75,6 +79,13 @@ export async function recordQuoteView(admin: SupabaseClient, link: QuoteLinkRow,
       .eq('status', 'sent')
   }
   const { who, number } = quoteLabel(row)
+  if (quotePageState(link, row, now) === 'open') {
+    const { missing } = await missingStay(admin, link.tenant_id, row)
+    if (missing) {
+      await bell(link.tenant_id, link.quote_id, 'no-price', `${who} opened quote ${number}, but a price is missing`, noPriceMessage(missing))
+      return
+    }
+  }
   await bell(link.tenant_id, link.quote_id, 'viewed', `${who} opened quote ${number}`,
     link.first_viewed_at ? 'They came back to look at it again.' : 'They are looking at it for the first time.')
 }
@@ -86,6 +97,15 @@ export async function acceptQuote(admin: SupabaseClient, link: QuoteLinkRow, nam
   const state = quotePageState(link, row, now)
   if (state !== 'open') {
     return { ok: false, status: 409, error: state === 'accepted' ? 'You have already accepted this quote.' : 'This quote can no longer be accepted. Please contact us.' }
+  }
+
+  // A hotel or ship with no price: nothing is agreed at a price that leaves it out.
+  const { missing, unread } = await missingStay(admin, link.tenant_id, row)
+  if (unread) return { ok: false, status: 503, error: 'Something went wrong. Please try again.' }
+  if (missing) {
+    const { number: of } = quoteLabel(row)
+    await bell(link.tenant_id, link.quote_id, 'no-price', `${name} tried to accept quote ${of}, but a price is missing`, noPriceMessage(missing))
+    return { ok: false, status: 409, error: 'We are confirming the price of this trip. We will write to you shortly.' }
   }
 
   // Only once, even if two taps race: the row must still be unanswered.

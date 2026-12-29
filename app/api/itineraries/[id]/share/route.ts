@@ -2,7 +2,7 @@ import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
 import { NextRequest, NextResponse } from 'next/server'
 import { toApprovedGaps } from '@/lib/itineraries/share-approval'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
-import { allowsIncomplete, describeGaps } from '@/lib/pricing/quote-completeness'
+import { allowsIncomplete, gapRefusal } from '@/lib/pricing/quote-completeness'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { checkAmountDeliverable } from '@/lib/pricing-guards'
@@ -120,16 +120,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!itineraryLines.ok) {
     return NextResponse.json({ success: false, error: itineraryLines.error }, { status: itineraryLines.status })
   }
-  if (!itineraryLines.completeness.complete && !allowsIncomplete(body?.allow_incomplete)) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: `${itineraryLines.completeness.gaps.length} service(s) have no price: ${describeGaps(itineraryLines.completeness.gaps)}. Add the costs on the itinerary, or share it anyway.`,
-        gaps: itineraryLines.completeness.gaps,
-      },
-      { status: 422 }
-    )
-  }
+  const refused = gapRefusal(itineraryLines.completeness, allowsIncomplete(body?.allow_incomplete), { of: 'This trip has', hint: 'Add the costs on the itinerary, or share it anyway.' })
+  if (refused) return NextResponse.json(refused, { status: 422 })
 
   // The client total from the services (lib/itinerary-client-total), as the
   // email and WhatsApp sends use — the header cache can be 0 or stale, and a

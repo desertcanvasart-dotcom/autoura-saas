@@ -171,7 +171,16 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
     try {
       setPdfGenerating(true)
 
-      const response = await fetch(`/api/quotes/b2c/${quote.id}/generate-pdf`)
+      const pdf = (query = '') => fetch(`/api/quotes/b2c/${quote.id}/generate-pdf${query}`)
+      let response = await pdf()
+      // Services with no price: ask, as sending does.
+      if (response.status === 422) {
+        const refusal = await response.clone().json().catch(() => ({}))
+        if (Array.isArray(refusal.gaps) && refusal.gaps.length > 0) {
+          if (!(await dialog.confirm({ message: `${refusal.error} Make the PDF anyway?` }))) return
+          response = await pdf('?allow_incomplete=true')
+        }
+      }
 
       if (!response.ok) {
         // The route returns real reasons (e.g. 'Quote not found') — show
@@ -270,9 +279,10 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
   const previewPage = async () => {
     if (!quote) return
     try {
-      const res = await fetch(`/api/quotes/b2c/${quote.id}/page-link`, { method: 'POST' })
-      const data = await res.json()
-      if (!res.ok || !data.success) throw new Error(data.error || 'The link could not be made')
+      const made = await postQuoteSend(`/api/quotes/b2c/${quote.id}/page-link`, (message) => dialog.confirm({ message }), {}, 'Make the page anyway?')
+      if (made.cancelled) return
+      const { data } = made
+      if (!made.response.ok || !data.success || !data.link) throw new Error(data.error || 'The link could not be made')
       setPageUrl(data.link.url)
       setLinkRefresh(n => n + 1)
       window.open(data.link.url, '_blank', 'noopener')

@@ -178,6 +178,10 @@ async function planApproval(store: ApprovalStore, person: Person, intent: Intent
     target = switched.target
   }
 
+  // A hotel or ship with no price is not sent, whoever says so.
+  if (kind === 'quote.send' && target.preview.missing_stay) {
+    return refused(refuse(422, 'missing_price', `${String(target.preview.missing_stay)} Add the price and save the trip again.`))
+  }
   // Unpriced services: the person must say they mean it, as on the Send button.
   // Asked before claiming, so the proposal is still there to approve again.
   if (kind === 'quote.send' && target.preview.complete === false && body.allow_incomplete !== true) {

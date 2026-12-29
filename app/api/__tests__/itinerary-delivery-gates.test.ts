@@ -38,10 +38,10 @@ describe('every client-facing itinerary path is gated', () => {
     })
 
     it(`${rel} refuses an incomplete itinerary with 422, naming the services`, () => {
-      expect(src).toMatch(/!itineraryLines\.completeness\.complete && !allowsIncomplete\(/)
-      expect(src).toContain('describeGaps(itineraryLines.completeness.gaps)')
-      const gate = src.slice(src.indexOf('!itineraryLines.completeness.complete'))
-      expect(gate.slice(0, 800)).toMatch(/status: 422/)
+      // The shared rule (gapRefusal): a hotel or ship with no price is never
+      // sent; anything else only with the operator's yes.
+      expect(src).toMatch(/const refused = gapRefusal\(itineraryLines\.completeness, allowsIncomplete\(/)
+      expect(src).toMatch(/if \(refused\) return NextResponse\.json\(refused, \{ status: 422 \}\)/)
     })
   }
 })

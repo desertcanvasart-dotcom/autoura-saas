@@ -30,7 +30,8 @@ import { freshQuotePdf } from '@/lib/quotes/fresh-quote-pdf'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { firstNameOf } from '@/lib/whatsapp-templates'
 import { resolveSender } from '@/lib/tenant-email-domain'
-import { quoteCompleteness, describeGaps } from '@/lib/pricing/quote-completeness'
+import { gapRefusal } from '@/lib/pricing/quote-completeness'
+import { loadQuotePrices } from './quote-prices'
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { quoteSaleEnded, SALE_ENDED_ERROR, saleLine, utcToday } from '@/lib/promotions/sale'
 import { ensureQuoteLink, priceFingerprint, quotePageUrl } from '@/lib/quotes/quote-link'
@@ -209,18 +210,15 @@ async function loadQuote(db: SupabaseClient, tenantId: string, type: QuoteType, 
 }
 
 /** The completeness and deliverable-price gates both channels share. */
-function priceGates(quote: QuoteRow, type: QuoteType, allowIncomplete: boolean): SendQuoteResult | null {
+async function priceGates(db: SupabaseClient, tenantId: string, quote: QuoteRow, type: QuoteType, allowIncomplete: boolean): Promise<SendQuoteResult | null> {
   // The same completeness gate as the PDF download: a quote with services
   // still at no price was sent without a word. `allow_incomplete` is the
   // operator saying they mean it (the page asks them first).
-  const completeness = quoteCompleteness(quote.services_snapshot)
-  if (!completeness.complete && !allowIncomplete) {
-    return answer(422, {
-      success: false,
-      error: `This quote has ${completeness.gaps.length} service(s) with no price: ${describeGaps(completeness.gaps)}.`,
-      gaps: completeness.gaps,
-    })
-  }
+  // A hotel or ship with no price is never waved through.
+  const prices = await loadQuotePrices(db, tenantId, type, quote)
+  if (!prices.ok) return answer(prices.status, { success: false, error: prices.error })
+  const refused = gapRefusal(prices.completeness, allowIncomplete, { of: 'This quote has', hint: '' })
+  if (refused) return answer(422, { ...refused, error: refused.error.trim() })
   if (type === 'b2c' && quoteSaleEnded(quote, utcToday())) return answer(409, { success: false, error: SALE_ENDED_ERROR })
   // Output gate (harness Layer 2): never send a non-deliverable price.
   const priceCheck = checkQuoteRowDeliverable(quote, type)
@@ -346,7 +344,7 @@ async function checkOtherPrices(db: SupabaseClient, input: SendQuoteInput, parts
   for (const v of chosen) {
     const loaded = await loadQuote(db, input.tenantId, 'b2c', v.id, input.toName)
     if ('json' in loaded) return loaded
-    const gate = priceGates(loaded.quote, 'b2c', input.allowIncomplete)
+    const gate = await priceGates(db, input.tenantId, loaded.quote, 'b2c', input.allowIncomplete)
     if (gate) return answer(gate.status, { ...gate.json, error: `${v.number} (${v.label}): ${gate.json.error}` })
     others.push(loaded.quote)
   }
@@ -475,7 +473,7 @@ export async function sendQuoteEmail(db: SupabaseClient, sent: SendQuoteInput): 
   const toEmail = input.to || loaded.email
   if (!toEmail) return answer(400, { success: false, error: 'No recipient email address found' })
 
-  const gate = priceGates(quote, type, input.allowIncomplete)
+  const gate = await priceGates(db, tenantId, quote, type, input.allowIncomplete)
   if (gate) return gate
   const unready = type === 'b2c' ? await languageGate(db, tenantId, quote as Record<string, unknown>) : null
   if (unready) return answer(409, { success: false, error: unready })
@@ -656,7 +654,7 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, sent: SendQuoteInput
   const toPhone = input.to || loaded.phone
   if (!toPhone) return answer(400, { success: false, error: 'No recipient phone number found' })
 
-  const gate = priceGates(quote, type, input.allowIncomplete)
+  const gate = await priceGates(db, tenantId, quote, type, input.allowIncomplete)
   if (gate) return gate
   const unready = type === 'b2c' ? await languageGate(db, tenantId, quote as Record<string, unknown>) : null
   if (unready) return answer(409, { success: false, error: unready })

@@ -11,6 +11,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Globe, Copy, Eye, CheckCircle2, XCircle, ExternalLink, EyeOff, CreditCard } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
+import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { postQuoteSend } from '@/lib/quotes/send-quote-client'
 
 export interface PageLinkInfo {
   url: string
@@ -45,6 +47,7 @@ export default function QuotePageLinkCard({ quoteId, refreshKey, onLink }: {
   /** The live link, for the Send dialog's "Preview the page". */
   onLink?: (url: string | null) => void
 }) {
+  const dialog = useConfirmDialog()
   const [link, setLink] = useState<PageLinkInfo | null>(null)
   const [noPriceLink, setNoPriceLink] = useState<PageLinkInfo | null>(null)
   const [busy, setBusy] = useState(false)
@@ -104,11 +107,13 @@ export default function QuotePageLinkCard({ quoteId, refreshKey, onLink }: {
   const copy = async () => {
     setBusy(true)
     try {
-      const res = await fetch(`/api/quotes/b2c/${quoteId}/page-link`, { method: 'POST' })
-      const data = await res.json()
-      if (!res.ok || !data.success) throw new Error(data.error || 'The link could not be made')
+      // Services with no price: ask, as sending does.
+      const made = await postQuoteSend(`/api/quotes/b2c/${quoteId}/page-link`, message => dialog.confirm({ message }), {}, 'Copy the link anyway?')
+      if (made.cancelled) return
+      const { data } = made
+      if (!made.response.ok || !data.success || !data.link) throw new Error(data.error || 'The link could not be made')
       await navigator.clipboard.writeText(data.link.url).catch(() => {})
-      setLink(data.link)
+      setLink(data.link as unknown as PageLinkInfo)
       onLink?.(data.link.url)
       showToast('success', 'Quote page link copied. Paste it into your message.')
     } catch (e) {

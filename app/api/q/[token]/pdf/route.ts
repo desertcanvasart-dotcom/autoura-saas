@@ -5,6 +5,7 @@ import { adminDb } from '@/lib/supabase-server'
 import { loadDocumentIdentity } from '@/lib/document-identity'
 import { isValidQuoteToken, quotePageState } from '@/lib/quotes/quote-link'
 import { loadQuoteLink } from '@/lib/quotes/quote-page-data'
+import { missingStay } from '@/lib/quotes/quote-prices'
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit'
 import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
 import { b2cPdfProps } from '@/lib/customer-language/quote-pdf'
@@ -36,7 +37,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     .maybeSingle()
   if (!quote) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const state = quotePageState(link, quote as Record<string, unknown>, now)
-  if (state !== 'open' && state !== 'accepted' && state !== 'closed') {
+  const withheld = state === 'open' && (await missingStay(admin, link.tenant_id, quote)).missing
+  if (withheld || state !== 'open' && state !== 'accepted' && state !== 'closed') {
     return NextResponse.json({ error: 'This quote is no longer available as a PDF. Please contact us.' }, { status: 410 })
   }
 

@@ -19,13 +19,17 @@ export interface SendResult {
   /** What went (lib/quotes/send-parts), and the quote page link if it went. */
   parts?: string
   pageUrl?: string | null
+  /** The page-link route's answer. */
+  link?: { url: string; [k: string]: unknown }
 }
 
 export async function postQuoteSend(
   url: string,
   confirmIncomplete: (message: string) => Promise<boolean>,
   /** Sent with every attempt, e.g. { parts: 'both' }. */
-  extra: Record<string, unknown> = {}
+  extra: Record<string, unknown> = {},
+  /** What "anyway" does here. */
+  ask = 'Send it anyway?',
 ): Promise<{ cancelled: true } | { cancelled: false; response: Response; data: SendResult }> {
   const post = (body: Record<string, unknown>) =>
     fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...extra, ...body }) })
@@ -33,7 +37,7 @@ export async function postQuoteSend(
   let response = await post({})
   let data: SendResult = await response.json().catch(() => ({}))
   if (response.status === 422 && Array.isArray(data.gaps) && data.gaps.length > 0) {
-    if (!(await confirmIncomplete(`${data.error} Send it anyway?`))) return { cancelled: true }
+    if (!(await confirmIncomplete(`${data.error} ${ask}`))) return { cancelled: true }
     response = await post({ allow_incomplete: true })
     data = await response.json().catch(() => ({}))
   }
