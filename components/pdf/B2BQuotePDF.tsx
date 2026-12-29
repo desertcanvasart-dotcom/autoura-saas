@@ -1,4 +1,5 @@
 import React from 'react'
+import { isOnRequest, ON_REQUEST } from '@/lib/quotes/price-table'
 import type { CompanyIdentity } from '@/lib/company-identity'
 import { QuoteHeader, QuoteFooter, quotePalette, QUOTE_FOOTER_SPACE } from './QuoteLetterhead'
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
@@ -169,7 +170,7 @@ interface B2BQuotePDFProps {
     pp_meals: number
     pp_tips: number
     pp_domestic_flights: number
-    pricing_table: Record<string, { pp: number; total: number }>
+    pricing_table: Record<string, { pp: number; total: number; on_request?: true }>
     tour_leader_cost: number
     valid_from: string | null
     valid_until: string | null
@@ -331,10 +332,10 @@ const B2BQuotePDF: React.FC<B2BQuotePDFProps> = ({ quote, company = { name: '' }
                       {pax} {quote.tour_leader_included ? `(+1 = ${pax + 1})` : ''}
                     </Text>
                     <Text style={[styles.pricingTableCell, styles.col33]}>
-                      {formatMoney(pricing.pp, quote.currency)}
+                      {isOnRequest(pricing) ? ON_REQUEST : formatMoney(pricing.pp, quote.currency)}
                     </Text>
                     <Text style={[styles.pricingTableCell, styles.col33]}>
-                      {formatMoney(pricing.total, quote.currency)}
+                      {isOnRequest(pricing) ? '' : formatMoney(pricing.total, quote.currency)}
                     </Text>
                   </View>
                 )

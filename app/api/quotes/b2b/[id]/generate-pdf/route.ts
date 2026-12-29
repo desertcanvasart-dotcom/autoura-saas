@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { confirmedKeys } from '@/lib/pricing/expired-prices';
+import { expiredGate, sentRecord } from '@/lib/pricing/expired-check';
+import type { PriceTable } from '@/lib/quotes/price-table';
 import { loadDocumentIdentity } from '@/lib/document-identity'
-import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server';
+import { createAdminClient, createAuthenticatedClient, requireAuth } from '@/lib/supabase-server';
 import { renderToBuffer } from '@react-pdf/renderer';
 import B2BQuotePDF from '@/components/pdf/B2BQuotePDF';
 import React from 'react';
@@ -27,7 +30,7 @@ type B2BQuoteWithRelations = Tables<'b2b_quotes'> & {
 function toPdfQuote(quote: B2BQuoteWithRelations) {
   return {
     ...quote,
-    pricing_table: quote.pricing_table as Record<string, { pp: number; total: number }>,
+    pricing_table: quote.pricing_table as unknown as PriceTable,
     tour_leader_cost: quote.tour_leader_cost ?? 0,
     created_at: quote.created_at ?? '',
     b2b_partners: quote.b2b_partners && {
@@ -119,6 +122,9 @@ export async function POST(
         { status: 422 }
       );
     }
+
+    const expired = await expiredGate(createAdminClient() as never, tenantId, sentRecord('b2b', quote), { userId: user.id, confirmed: confirmedKeys(new URL(request.url).searchParams.get('confirm_expired')) });
+    if (expired) return NextResponse.json(expired.json, { status: expired.status });
 
     // Generate PDF using React PDF renderer
     const pdfBuffer = await renderToBuffer(
@@ -259,6 +265,9 @@ export async function GET(
         { status: 422 }
       );
     }
+
+    const expired = await expiredGate(createAdminClient() as never, tenantId, sentRecord('b2b', quote), { userId: user.id, confirmed: confirmedKeys(new URL(request.url).searchParams.get('confirm_expired')) });
+    if (expired) return NextResponse.json(expired.json, { status: expired.status });
 
     // Generate PDF using React PDF renderer
     const pdfBuffer = await renderToBuffer(

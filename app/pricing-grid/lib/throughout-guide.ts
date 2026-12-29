@@ -8,7 +8,7 @@
 // are one extra portion of each meal ticked "+ guide" (guide-meals.ts: on
 // by default when the party is ≤ 3) — a day guide's too; one
 // SEAT per flight pick at the option's guide fare else the customer fare;
-// the rate sheet sizes vehicles at pax+1. A night whose chosen property
+// no vehicle is chosen with him counted (owner, 2026-12-29). A night whose chosen property
 // has no guide rate is an AMBER count above the summary — never a silent
 // zero bed.
 

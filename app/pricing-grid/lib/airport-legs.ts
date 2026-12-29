@@ -19,19 +19,21 @@ import type { AirportChoice } from '@/lib/package-types'
 import { airportRoute, type AirportRoute, type AirportRouteKind } from '@/lib/rates/airport-route'
 import { airportTransfer } from '@/lib/day-blocks/grid-apply'
 import { optionItems } from './option-item'
+import { isNoVehicle, routeCards } from '@/lib/pricing/route-vehicles'
 import { onePerRoute } from './option-filters'
 
 type Routes = Pick<AllRates, 'route'>
+type Cards = ReturnType<typeof routeCards<RateOption>>
 type Located = RateOption & { origin_city?: string | null }
 
 const norm = (s: unknown) => String(s ?? '').trim().toLowerCase()
 const cityOf = (o: RateOption) => norm((o as Located).origin_city ?? o.city)
-const optionsById = (rates: Routes) => new Map(rates.route.map(o => [o.id, o]))
+const optionsById = (rates: Routes): Cards => routeCards(rates.route)
 
 /** An item's name without its vehicle and its kind: "Sedan (1-2 pax) — AIRPORT-HOTEL · Airport Transfer". */
 const bareName = (name: string) => name.replace(/^.*? — /, '').replace(/ · .*$/, '')
 
-function routeOfItem(item: SelectedItem, byId: Map<string, RateOption>): AirportRoute | null {
+function routeOfItem(item: SelectedItem, byId: Cards): AirportRoute | null {
   const opt = byId.get(item.rateId)
   return airportRoute(opt
     ? { service_type: opt.service_type, route_name: opt.route_name ?? bareName(opt.name) }
@@ -43,7 +45,7 @@ const hasFlight = (day: GridDay) => (day.slots.find(s => s.slotId === 'flights')
 
 /** How many ends of the day are priced to or from an airport. */
 export function airportLegs(day: GridDay, rates: Routes | null): number {
-  const byId = rates ? optionsById(rates) : new Map<string, RateOption>()
+  const byId = rates ? optionsById(rates) : routeCards<RateOption>([])
   return transportOf(day).reduce((n, it) => n + (routeOfItem(it, byId)?.legs ?? 0), 0)
 }
 
@@ -73,7 +75,7 @@ function cardFor(rates: Routes, kind: AirportRouteKind | 'day_tour', city: strin
   pool = inArea.length ? inArea : prefer(pool, o => !areaOf(o))
   pool = prefer(pool, o => o.default_area !== false)
   pool = prefer(pool, o => o.starred === true)
-  const seats = (o: RateOption) => ((o.capacity_max ?? 99) >= pax ? 0 : 1)
+  const seats = (o: RateOption) => (isNoVehicle(o.id) ? 1 : 0)
   return onePerRoute(pool, pax).sort((a, b) => seats(a) - seats(b) || a.rateEur - b.rateEur)[0] ?? null
 }
 

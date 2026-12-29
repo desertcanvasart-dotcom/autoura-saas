@@ -12,6 +12,7 @@
 // Pure: SlotRow and the tests share it.
 
 import type { GridDay, RateOption } from '../types'
+import { isNoVehicle, noVehicleOption, seatsOf, vehicleCount, vehicleThatSeats } from '@/lib/pricing/route-vehicles'
 
 type Located = RateOption & { origin_city?: string | null; destination_city?: string | null }
 
@@ -29,15 +30,11 @@ export const routeLabel = (name: string) => name.replace(/^.*?\(\d+(?:-\d+)? pax
 /** The vehicle part of a transport option's name: "Van (8-12 pax)". */
 export const vehicleLabel = (name: string) => name.match(/^(.*?\(\d+(?:-\d+)? pax\))\s*—/)?.[1] ?? null
 
-/** Of one route's vehicles, the one for `pax`: the band that holds the group
- *  (cheapest if several), else the smallest that seats it, else the largest —
- *  the same pick the day blocks make (grid-apply.ts). */
+/** Of one route's vehicles, the one for `pax` (lib/pricing/route-vehicles).
+ *  When none seats the group, the route comes back with no price: staff choose
+ *  the vehicle and how many. */
 export function vehicleForPax(tiers: RateOption[], pax: number): RateOption {
-  const fits = tiers.filter(o => (o.capacity_min ?? 1) <= pax && pax <= (o.capacity_max ?? 99))
-  if (fits.length) return [...fits].sort((a, b) => a.rateEur - b.rateEur)[0]
-  const seats = tiers.filter(o => (o.capacity_max ?? 99) >= pax).sort((a, b) => (a.capacity_max ?? 99) - (b.capacity_max ?? 99))
-  if (seats.length) return seats[0]
-  return [...tiers].sort((a, b) => (b.capacity_max ?? 0) - (a.capacity_max ?? 0))[0]
+  return vehicleThatSeats(tiers, pax) ?? noVehicleOption(tiers, pax)
 }
 
 /** Each route once, at the vehicle that seats `pax`. Options that are not
@@ -50,7 +47,7 @@ export function onePerRoute(options: RateOption[], pax: number): RateOption[] {
     if (g) g.push(o)
     else groups.set(k, [o])
   }
-  return [...groups.values()].map(g => (g.length === 1 ? g[0] : vehicleForPax(g, pax)))
+  return [...groups.values()].map(g => (g[0].id.includes('__') ? vehicleForPax(g, pax) : g[0]))
 }
 
 /** Every city an option is in or runs between. */
@@ -166,7 +163,8 @@ export function searchMatches(text: string, query: string): boolean {
 /** Every picked transport re-picked for `pax`: a tiered route's selection
  *  moves to the vehicle that seats the group (vehicleForPax), so changing the
  *  travellers changes the vehicle in the list, the live price and the save
- *  alike. A route with no tiers in `routeOptions` (a cruise package, a typed
+ *  alike. A group no vehicle seats leaves the route with no price, unless
+ *  staff chose several that seat it (lib/pricing/route-vehicles). A route with no tiers in `routeOptions` (a cruise package, a typed
  *  amount) is left as it is. Returns the same days when nothing moved. */
 export function repickVehicles(days: GridDay[], routeOptions: RateOption[], pax: number): GridDay[] {
   const tiersByRoute = new Map<string, RateOption[]>()
@@ -188,7 +186,13 @@ export function repickVehicles(days: GridDay[], routeOptions: RateOption[], pax:
         const tiers = sep === -1 ? undefined : tiersByRoute.get(item.rateId.slice(0, sep))
         if (!tiers) return item
         const pick = vehicleForPax(tiers, pax)
-        if (pick.id === item.rateId) return item
+        if (isNoVehicle(pick.id)) {
+          // Staff's own choice of several stays while they seat the group.
+          const { id, count } = vehicleCount(item.rateId)
+          const chosen = count > 1 ? tiers.find(o => o.id === id) : undefined
+          if (chosen && seatsOf(chosen) * count >= pax) return item
+        }
+        if (pick.id === item.rateId && (!isNoVehicle(pick.id) || pick.name === item.name)) return item
         slotChanged = true
         return { ...item, rateId: pick.id, name: pick.name, rateEur: pick.rateEur, rateNonEur: pick.rateNonEur }
       })

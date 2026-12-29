@@ -15,8 +15,9 @@ import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { getCurrencySymbol } from '@/lib/currency'
 import { optionCities } from '../lib/option-filters'
+import { routeCards } from '@/lib/pricing/route-vehicles'
 import { optionsOfEveryTier } from '../lib/rate-options'
-import { ratesForNight } from '@/lib/rates/night-rates'
+import { nightDate, ratesForNight } from '@/lib/rates/night-rates'
 import { guideMealByDefault } from '../lib/guide-meals'
 import { guideCitiesOfDay } from '../lib/two-guides'
 import { longDriveMessage, type DayDrive } from '@/lib/maps/day-drives'
@@ -309,7 +310,7 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
       // By city, never by the wording of the tip's name: an airport driver tip
       // matched none of the words and could not be picked (2026-12-15).
       const carCities = getSlotItems('route').flatMap(i => {
-        const car = rates.route.find(o => o.id === i.rateId)
+        const car = routeCards(rates.route).get(i.rateId)
         return car ? optionCities(car) : []
       })
       return tipsHere(allOptions, [city, overnightCity, ...carCities])
@@ -366,6 +367,7 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
       allOptions={getAllOptions(def.slotId)}
       passport={config.passport}
       pax={config.pax}
+      date={nightDate(config.startDate, day.dayNumber)}
       guideCities={def.slotId === 'guide' ? guideCitiesOfDay(allDays, day.id) : undefined}
       guideMealDefault={def.slotId === 'meals' && config.withGuide !== false ? guideMealByDefault(config) : undefined}
       onChange={(val) => onUpdateSlot(def.slotId, val)}

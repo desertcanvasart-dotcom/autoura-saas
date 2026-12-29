@@ -115,11 +115,11 @@ describe('calculatePaxRange — non-linear transport term', () => {
     expect(r.pricePerPerson).toBe(180)
   })
 
-  it('20 pax → exceeds every band → largest tier (Van €220): €158.75pp', () => {
+  it('20 pax → exceeds every band → on request, never one van', () => {
     const r = rowAt(result, 20).withoutLeader
-    // 120 + 220 + 110*20 = 2540 ; ×1.25 = 3175 ; /20 = 158.75
-    expect(r.totalCost).toBe(2540)
-    expect(r.pricePerPerson).toBe(158.75)
+    // It paid for one van of 12 (owner, 2026-12-29: staff choose the vehicles).
+    expect(r.onRequest).toBe(true)
+    expect(rowAt(result, 12).withoutLeader.onRequest).toBeUndefined()
   })
 
   it('ignores the originally-selected tier — re-resolves from capacity', () => {

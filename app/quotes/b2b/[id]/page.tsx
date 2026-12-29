@@ -1,6 +1,8 @@
 'use client'
 
 import { use, useState, useEffect, useMemo } from 'react'
+import { answersQuery, EXPIRED_ASK, postAsking } from '@/lib/quotes/post-asking'
+import type { PriceTable } from '@/lib/quotes/price-table'
 import { previewBeforeSend } from '@/lib/email/show-preview'
 import { createClient } from '@/app/supabase'
 import Link from 'next/link'
@@ -50,7 +52,7 @@ interface B2BQuote {
   pp_meals: number
   pp_tips: number
   pp_domestic_flights: number
-  pricing_table: Record<string, { pp: number; total: number }>
+  pricing_table: PriceTable
   tour_leader_cost: number | null
   valid_from: string | null
   valid_until: string | null
@@ -157,7 +159,7 @@ export default function B2BQuoteDetailPage({ params: paramsPromise }: { params: 
       setQuote({
         ...data,
         // JSONB column; the app-level shape is pax-count -> { pp, total }
-        pricing_table: data.pricing_table as B2BQuote['pricing_table'],
+        pricing_table: data.pricing_table as unknown as B2BQuote['pricing_table'],
       })
     } catch (err: any) {
       setError(err.message)
@@ -189,9 +191,11 @@ export default function B2BQuoteDetailPage({ params: paramsPromise }: { params: 
     try {
       setPdfGenerating(true)
 
-      const response = await fetch(
-        `/api/quotes/b2b/${quote.id}/generate-pdf${allowIncomplete ? '?allow_incomplete=true' : ''}`
-      )
+      const response = await postAsking(answers => fetch(`/api/quotes/b2b/${quote.id}/generate-pdf${answersQuery(answers)}`), {
+        gaps: error => dialog.confirm({ message: `${error} Make the PDF anyway?` }),
+        expired: error => dialog.confirm({ message: `${error} ${EXPIRED_ASK}` }),
+      }, allowIncomplete ? { allow_incomplete: true } : {})
+      if (!response) return
 
       if (!response.ok) {
         // The route returns real reasons (e.g. 'Quote not found') — show

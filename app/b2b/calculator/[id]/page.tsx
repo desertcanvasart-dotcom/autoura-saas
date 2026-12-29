@@ -54,6 +54,8 @@ interface PricingResult {
     included?: boolean
     /** Why the line is unpriced or included. */
     issue?: string
+    /** The price is used outside its dates. */
+    expired?: { key: string; note: string }
     // Present on catalogue-extra lines (rate_source 'extras_catalogue').
     extra?: { unit: 'per_person' | 'per_booking'; pinned: boolean; sell_total: number | null; margin_total: number; cost_known: boolean }
   }>
@@ -98,6 +100,8 @@ interface RateSheetRow {
   selling_price: number
   price_per_person: number
   single_supplement?: number
+  /** No vehicle seats this many on some route. */
+  on_request?: boolean
 }
 
 interface Partner {
@@ -386,7 +390,8 @@ export default function TourPriceCalculator() {
               total_cost: pricing.totalCost,
               margin_amount: pricing.marginAmount,
               selling_price: pricing.sellingPrice,
-              price_per_person: pricing.pricePerPerson
+              price_per_person: pricing.pricePerPerson,
+              on_request: pricing.onRequest === true,
             }
           })
         setRateSheet(sheet)
@@ -508,7 +513,7 @@ export default function TourPriceCalculator() {
     const tourLeaderSuffix = (tourLeaderIncluded ? ' (+1 TL)' : ' (+0)') + guideSuffix
     const cur = result?.currency || rateCurrency
     const headers = ['Passengers', `Total Cost (${cur})`, `Markup (${cur})`, `Selling Price (${cur})`, `Per Person (${cur})`]
-    const rows = rateSheet.map(row => [
+    const rows = rateSheet.map(row => row.on_request ? [row.pax, 'On request', '', '', ''] : [
       row.pax,
       row.total_cost.toFixed(2),
       row.margin_amount.toFixed(2),
@@ -721,7 +726,7 @@ export default function TourPriceCalculator() {
                 </select>
                 <p className="text-xs text-gray-500 mt-2">
                   {guideMode === 'throughout'
-                    ? 'One guide travels the whole trip: fee every day, bed each night at the property\u2019s guide rate, meals at group rates for small parties, one extra vehicle seat.'
+                    ? 'One guide travels the whole trip: fee every day, bed each night at the property\u2019s guide rate, meals at group rates for small parties. The vehicle is chosen for the travellers only.'
                     : 'Per-city guide on sightseeing days only (the historical model).'}
                 </p>
               </div>
@@ -994,6 +999,7 @@ export default function TourPriceCalculator() {
                           {service.unpriced && service.issue && (
                             <p className="text-xs text-red-600">{service.issue}</p>
                           )}
+                          {service.expired && <p className="text-xs text-amber-800">Price {service.expired.note}</p>}
                           {service.extra && service.pricing_note && (
                             <p className={`text-xs ${service.extra.cost_known === false ? 'text-red-600' : 'text-gray-500'}`}>
                               {service.pricing_note}
@@ -1143,10 +1149,14 @@ export default function TourPriceCalculator() {
                         {row.pax}
                         {tourLeaderIncluded && <span className="text-xs text-blue-500 ml-1">(+1)</span>}
                       </td>
+                      {row.on_request ? (
+                        <td colSpan={4} className="px-4 py-2 text-right text-gray-500">On request: no vehicle seats this many on every route</td>
+                      ) : (<>
                       <td className="px-4 py-2 text-right">{money(row.total_cost)}</td>
                       <td className="px-4 py-2 text-right text-green-600">{money(row.margin_amount)}</td>
                       <td className="px-4 py-2 text-right font-medium">{money(row.selling_price)}</td>
                       <td className="px-4 py-2 text-right font-bold text-primary-500">{money(row.price_per_person)}</td>
+                      </>)}
                     </tr>
                   ))}
                 </tbody>

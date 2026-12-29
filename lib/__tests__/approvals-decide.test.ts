@@ -29,7 +29,7 @@ function intentFor(kind: 'quote.send' | 'supplier.request', channel: 'email' | '
   }
 }
 
-function fakes(intent: IntentRow | null, now: { quote?: QuoteSnapshot | null; line?: LineSnapshot | null; claimWins?: boolean } = {}) {
+function fakes(intent: IntentRow | null, now: { quote?: QuoteSnapshot | null; line?: LineSnapshot | null; claimWins?: boolean; expired?: boolean } = {}) {
   const log: string[] = []
   const parts: string[] = []
   const finished: Record<string, unknown>[] = []
@@ -46,6 +46,7 @@ function fakes(intent: IntentRow | null, now: { quote?: QuoteSnapshot | null; li
     async line() { return now.line === undefined ? line({ updated_at: '2026-12-01T10:00:00+00:00' }) : now.line },
   }
   const run: Executors = {
+    async expiredPrices(input) { return now.expired && !input.confirmed.includes('k1') ? { status: 422, json: { success: false, error: 'old', expired: [{ key: 'k1' }] } } : null },
     async sendQuote(channel, input) { log.push(`quote:${channel}:${input.to}:${input.allowIncomplete}`); parts.push(input.parts); return { ok: true, status: 200, json: { success: true } } },
     async emailSupplier(input) { log.push(`supplier:email:${input.to}`); return { ok: true, detail: { emailed: input.to } } },
     async prepareSupplierWhatsApp(input) { log.push(`supplier:wa:${input.to}`); return { ok: true, whatsapp_url: `https://wa.me/${input.to}`, message: 'm' } },
@@ -64,6 +65,17 @@ describe('fingerprints agree across the two ways a record is read', () => {
     expect(fpTime('2026-12-01 12:00:00+02')).toBe(fpTime('2026-12-01T10:00:00Z'))
     expect(fpTime('2026-12-01 10:00:00.1+00')).not.toBe(fpTime('2026-12-01 10:00:00.2+00'))
     expect(fpMoney('1200.00')).toBe(fpMoney(1200))
+  })
+})
+
+describe('prices used outside their dates', () => {
+  it('ask the approver before the proposal is claimed, then it goes', async () => {
+    const intent = intentFor('quote.send', 'email')
+    const f = fakes(intent, { expired: true })
+    expect(await approveIntent(f.store, f.run, manager, intent, {}, NOW)).toMatchObject({ status: 422, body: { code: 'expired_prices', expired: [{ key: 'k1' }] } })
+    expect([f.log, f.claimed, f.finished]).toEqual([[], [], []])
+    expect((await approveIntent(f.store, f.run, manager, intent, { confirm_expired: ['k1'] }, NOW)).status).toBe(200)
+    expect(f.log).toHaveLength(1)
   })
 })
 

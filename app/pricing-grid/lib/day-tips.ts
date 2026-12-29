@@ -14,6 +14,7 @@
 //
 // Pure: the page and the tests share it.
 
+import { routeCards } from '@/lib/pricing/route-vehicles'
 import type { AllRates, GridDay, RateOption, SelectedItem } from '../types'
 import { DAY_TYPE_DEFAULTS, DEFAULT_DAY_TYPE } from '../types'
 import { tipLinesForTour, whyTipRowIsNotPriced, type DayOccasions, type TipLine, type TippingRow } from '@/lib/pricing/tipping'
@@ -54,7 +55,7 @@ export function tipsForDays(days: readonly GridDay[], rates: TipRates, tripLangu
   const tips = rates.tipping.filter(t => norm(t.tip_unit) !== 'per_person')
   if (tips.length === 0) return out
   const byId = new Map(tips.map(t => [t.id, t]))
-  const routes = new Map((rates.route as RouteOption[]).map(r => [r.id, r]))
+  const routes = routeCards(rates.route as RouteOption[])
   const rows = tips.map(tipRow)
   const guides = new Map((rates.guide ?? []).map(g => [g.id, g]))
 

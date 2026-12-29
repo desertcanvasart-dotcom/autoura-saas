@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { confirmedKeys } from '@/lib/pricing/expired-prices';
+import { expiredGate } from '@/lib/pricing/expired-check';
 import { loadDocumentIdentity } from '@/lib/document-identity'
 import { createAdminClient, createAuthenticatedClient, requireAuth } from '@/lib/supabase-server';
 import { renderToBuffer } from '@react-pdf/renderer';
@@ -72,13 +74,16 @@ function toPdfQuote(quote: QuoteWithRelations): PdfQuote {
   };
 }
 
-/** Services with no price are asked about; a hotel or ship with none is refused. */
-async function missingPrices(request: NextRequest, db: Parameters<typeof loadQuotePrices>[0], tenantId: string, quote: { itinerary_id?: unknown }) {
+/** Services with no price, and prices used outside their dates, are asked about; a hotel or ship with none is refused. */
+async function missingPrices(request: NextRequest, db: Parameters<typeof loadQuotePrices>[0], tenantId: string, quote: { itinerary_id?: unknown }, userId: string) {
   const prices = await loadQuotePrices(db, tenantId, 'b2c', quote);
   if (!prices.ok) return NextResponse.json({ success: false, error: prices.error }, { status: prices.status });
   const allowed = allowsIncomplete(new URL(request.url).searchParams.get('allow_incomplete'));
   const refused = gapRefusal(prices.completeness, allowed, { of: 'This quote has', hint: '' });
-  return refused ? NextResponse.json({ ...refused, error: refused.error.trim() }, { status: 422 }) : null;
+  if (refused) return NextResponse.json({ ...refused, error: refused.error.trim() }, { status: 422 });
+  const confirmed = confirmedKeys(new URL(request.url).searchParams.get('confirm_expired'));
+  const expired = await expiredGate(createAdminClient() as never, tenantId, { itinerary_id: quote.itinerary_id }, { userId, confirmed });
+  return expired ? NextResponse.json(expired.json, { status: expired.status }) : null;
 }
 
 /**
@@ -141,7 +146,7 @@ export async function POST(
       );
     }
 
-    const refused = await missingPrices(request, supabase as never, tenantId, quote);
+    const refused = await missingPrices(request, supabase as never, tenantId, quote, user.id);
     if (refused) return refused;
 
     // Generate PDF using React PDF renderer
@@ -275,7 +280,7 @@ export async function GET(
       );
     }
 
-    const refused = await missingPrices(request, supabase as never, tenantId, quote);
+    const refused = await missingPrices(request, supabase as never, tenantId, quote, user.id);
     if (refused) return refused;
 
     // Generate PDF using React PDF renderer

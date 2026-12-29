@@ -4,7 +4,10 @@
 // The send routes refuse a quote with services still at no price (422 with
 // `gaps`), as the PDF download does. The page asks the operator, and sends
 // it anyway only if they say so — rather than a dead-end error telling them
-// to add `allow_incomplete=true` to a request they cannot see.
+// to add `allow_incomplete=true` to a request they cannot see. Prices used
+// outside their dates are asked about the same way (post-asking.ts).
+
+import { EXPIRED_ASK, postAsking } from './post-asking'
 
 /** What the send routes answer. */
 export interface SendResult {
@@ -31,15 +34,11 @@ export async function postQuoteSend(
   /** What "anyway" does here. */
   ask = 'Send it anyway?',
 ): Promise<{ cancelled: true } | { cancelled: false; response: Response; data: SendResult }> {
-  const post = (body: Record<string, unknown>) =>
-    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...extra, ...body }) })
-
-  let response = await post({})
-  let data: SendResult = await response.json().catch(() => ({}))
-  if (response.status === 422 && Array.isArray(data.gaps) && data.gaps.length > 0) {
-    if (!(await confirmIncomplete(`${data.error} ${ask}`))) return { cancelled: true }
-    response = await post({ allow_incomplete: true })
-    data = await response.json().catch(() => ({}))
-  }
+  const response = await postAsking(
+    answers => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...extra, ...answers }) }),
+    { gaps: error => confirmIncomplete(`${error} ${ask}`), expired: error => confirmIncomplete(`${error} ${EXPIRED_ASK}`) },
+  )
+  if (!response) return { cancelled: true }
+  const data: SendResult = await response.json().catch(() => ({}))
   return { cancelled: false, response, data }
 }

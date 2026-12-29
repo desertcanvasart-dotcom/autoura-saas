@@ -1,6 +1,7 @@
 'use client'
 
 import { higherBasis, passportBasis } from '@/lib/passport-basis'
+import { expiredNotes } from './lib/expired-notes'
 import Link from 'next/link'
 import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react'
 import { todayLocal } from '@/lib/today'
@@ -816,6 +817,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   // itself. Said here, with the priced name one click away.
   // A stay across two price periods, and a night with none (stay-periods.ts).
   const stays = useMemo(() => stayNotes(days, rates ?? {}, config.startDate, config.passport), [days, rates, config.startDate, config.passport])
+  // Prices used outside their dates: used, and confirmed before sending.
+  const outOfDate = useMemo(() => expiredNotes(days, rates ?? {}, config.startDate, config.withGuide), [days, rates, config.startDate, config.withGuide])
   const nightMismatches = useMemo(() => nightTextMismatches(days, nightProperties), [days, nightProperties])
   // A cruise day whose text sails the other way than the priced ship (or calls
   // a one-way sailing a round trip): said here and before saving
@@ -2039,6 +2042,15 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
                   <li key={g.name}>{dayList(g.days)}: {g.name} has no price period for {g.dates.join(', ')}. Add one in Rates, or choose another. The quote cannot be sent without it.</li>
                 ))}
               </ul>
+            </div>
+          )}
+          {outOfDate.length > 0 && (
+            <div role="status" className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
+              <p className="font-medium mb-1">Prices used outside their dates</p>
+              <ul className="space-y-1">
+                {outOfDate.map((e, i) => <li key={`${e.dayNumber}-${e.name}-${i}`}>Day {e.dayNumber}: {e.name}, {e.note}</li>)}
+              </ul>
+              <p className="mt-1">They are still used. You will be asked to confirm them once before the quote goes out.</p>
             </div>
           )}
           {stays.crossing.length > 0 && (

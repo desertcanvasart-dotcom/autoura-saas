@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({}))
     const days = Array.isArray(body.itinerary) ? body.itinerary.slice(0, 60) : []
     const pax = Number.isInteger(body.pax) && body.pax >= 1 && body.pax <= 60 ? body.pax : 2
-    const data = await previewDayTransport({ tenantId: auth.tenant_id! }, days, { tourType: body.tour_type ?? null, pax, throughoutGuide: body.throughout_guide === true })
+    const data = await previewDayTransport({ tenantId: auth.tenant_id! }, days, { tourType: body.tour_type ?? null, pax })
     return NextResponse.json({ success: true, data, pax })
   } catch (err) {
     console.error('[transport-preview]', err)

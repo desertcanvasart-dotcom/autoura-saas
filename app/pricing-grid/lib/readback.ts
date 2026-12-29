@@ -8,6 +8,7 @@
 // seen in seconds, before pricing. Built from the grid as it stands, so it
 // follows the day-block match and every edit after the parse.
 
+import { isNoVehicle } from '@/lib/pricing/route-vehicles'
 import type { AirportChoice } from '@/lib/package-types'
 import { customAmountSold, soldItems } from './guide-rule'
 import { SLOT_DEFINITIONS, type GridDay, type SelectedItem } from '../types'
@@ -37,8 +38,9 @@ const WORD: Record<string, string> = {
 }
 
 const vehicleOf = (rateId: string) => {
+  if (isNoVehicle(rateId)) return ''
   const sep = rateId.indexOf('__')
-  return sep === -1 ? '' : rateId.slice(sep + 2).replace(/-p\d+$/, '').replace(/[-_]+/g, ' ')
+  return sep === -1 ? '' : rateId.slice(sep + 2).replace(/-[px]\d+$/, '').replace(/[-_]+/g, ' ')
 }
 
 const itemText = (slotId: string, it: SelectedItem) => {

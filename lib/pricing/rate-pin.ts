@@ -7,6 +7,7 @@
 // never re-chooses one by tier.
 
 import { mealRateRowId } from '@/lib/meals/meal-rate-meals'
+import { vehicleCount } from '@/lib/pricing/route-vehicles'
 
 /** Grid slot → the rate table its options come from (see /api/pricing-grid/rates). */
 const SLOT_RATE_TABLE: Record<string, string> = {
@@ -60,7 +61,9 @@ export function currencySource(
   if (typeof rateId !== 'string' || !rateId) return null
   if (slotId === 'route') {
     // By option id, or by the vehicle's own row id (an AI-parsed line).
-    const o = routeOptions.find(x => x.id === rateId) ?? routeOptions.find(x => x.row_id === rateId)
+    // Two of one vehicle are paid in that vehicle's currency.
+    const own = vehicleCount(rateId).id
+    const o = routeOptions.find(x => x.id === own) ?? routeOptions.find(x => x.row_id === rateId)
     if (!o?.row_id || !o.row_table || !UUID_RE.test(o.row_id)) return null
     return { table: o.row_table, id: o.row_id }
   }

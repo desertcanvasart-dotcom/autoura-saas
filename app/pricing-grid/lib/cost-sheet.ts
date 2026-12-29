@@ -54,6 +54,8 @@ export interface CostSheetSize {
   pax: number
   netCost: number
   sellingPrice: number
+  /** No vehicle seats this many: no price to list. */
+  onRequest?: true
 }
 
 export interface CostSheet {
@@ -149,7 +151,7 @@ export interface CostSheetInput {
   throughoutGroupExtraEur?: number
   quoteNumber?: string | null
   /** B2B: cost and markup adjustment at each group size (b2b-rate-sheet gridSheetCosts). */
-  sizes?: Array<{ pax: number; totalCost: number; markupAdjustment?: number }> | null
+  sizes?: Array<{ pax: number; totalCost: number; markupAdjustment?: number; onRequest?: true }> | null
 }
 
 export function buildCostSheet(input: CostSheetInput): CostSheet {
@@ -229,6 +231,7 @@ export function buildCostSheet(input: CostSheetInput): CostSheet {
   const sizes = input.sizes && input.sizes.length > 0
     ? input.sizes.map(s => ({
         pax: s.pax,
+        ...(s.onRequest ? { onRequest: true as const } : {}),
         netCost: round2(cv(s.totalCost)),
         sellingPrice: round2(cv(s.totalCost * (1 + general / 100) + (s.markupAdjustment ?? 0))),
       }))

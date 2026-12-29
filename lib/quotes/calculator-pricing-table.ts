@@ -7,9 +7,12 @@
 // (its selling price exactly); a rate sheet generated on the page adds its
 // sizes.
 
-export type PricingTable = Record<string, { pp: number; total: number }>
+import { onRequestRow, type PriceTable } from './price-table'
+
+export type PricingTable = PriceTable
 
 const MAX_ROWS = 40
+type PaxCell = { pricePerPerson?: unknown; sellingPrice?: unknown; onRequest?: unknown }
 
 export function calculatorPricingTable(
   own: { pax: unknown; sellingPrice: unknown; pricePerPerson: unknown },
@@ -26,6 +29,10 @@ export function calculatorPricingTable(
     for (const row of rateSheet.slice(0, MAX_ROWS)) {
       const r = row as { pax?: unknown; pp?: unknown; total?: unknown }
       const n = Number(r?.pax)
+      if ((row as { on_request?: unknown } | null)?.on_request === true && Number.isInteger(n) && n >= 1 && n <= 100) {
+        table[String(n)] = onRequestRow()
+        continue
+      }
       const rowPp = Number(r?.pp)
       const rowTotal = Number(r?.total)
       if (!Number.isInteger(n) || n < 1 || n > 100) continue
@@ -60,14 +67,18 @@ export function pickEditable(body: Record<string, unknown>): Record<string, unkn
 export function rateSheetFromPaxTable(
   paxTable: unknown,
   tourLeaderIncluded: boolean
-): Array<{ pax: number; pp: number; total: number }> {
+): Array<{ pax: number; pp: number; total: number; on_request?: true }> {
   if (!Array.isArray(paxTable)) return []
-  const rows: Array<{ pax: number; pp: number; total: number }> = []
+  const rows: Array<{ pax: number; pp: number; total: number; on_request?: true }> = []
   for (const row of paxTable) {
-    const r = row as { numPax?: unknown; withLeader?: { pricePerPerson?: unknown; sellingPrice?: unknown }; withoutLeader?: { pricePerPerson?: unknown; sellingPrice?: unknown } }
+    const r = row as { numPax?: unknown; withLeader?: PaxCell; withoutLeader?: PaxCell }
     const pax = Number(r?.numPax)
     if (!Number.isInteger(pax) || pax < 1 || pax > 10) continue
     const block = tourLeaderIncluded ? r.withLeader : r.withoutLeader
+    if (block?.onRequest === true) {
+      rows.push({ pax, ...onRequestRow() })
+      continue
+    }
     rows.push({ pax, pp: Number(block?.pricePerPerson), total: Number(block?.sellingPrice) })
   }
   return rows

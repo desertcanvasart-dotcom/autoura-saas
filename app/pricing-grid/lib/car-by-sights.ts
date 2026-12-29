@@ -12,11 +12,12 @@ import { carCoveringSights } from '@/lib/day-blocks/grid-apply'
 import { feeSights } from './cruise-day-car'
 import { optionItems } from './option-item'
 import { routeKey } from './option-filters'
+import { routeCards } from '@/lib/pricing/route-vehicles'
 
 const lower = (s: string) => s.trim().toLowerCase()
 
 export function carsBySights(days: GridDay[], rates: AllRates, pax: number): GridDay[] {
-  const byId = new Map(rates.route.map(o => [o.id, o]))
+  const byId = routeCards(rates.route)
   return days.map(day => {
     const slot = day.slots.find(s => s.slotId === 'route')
     const at = slot?.selectedItems.findIndex(i => !byId.get(i.rateId)?.on_request && ['day_tour', 'half_day'].includes(byId.get(i.rateId)?.service_type ?? '')) ?? -1

@@ -16,6 +16,7 @@
 import type { GridDay, RateOption } from '../types'
 import { optionItems } from './option-item'
 import { vehicleForPax } from './option-filters'
+import { routeCards } from '@/lib/pricing/route-vehicles'
 import { isLayoverRoute } from '@/lib/rates/layover-route'
 
 const routeIdOf = (optionId: string) => {
@@ -55,7 +56,7 @@ const AIRPORT = /\bairport\b|\b(cai|hbe|lxr|asw|hrg|ssh|rmf|spx)\b/i
 
 /** Transport picked on these days whose route is an airport but whose type is not an airport transfer. */
 export function transportTypeWarnings(days: GridDay[], routeOptions: RateOption[]): string[] {
-  const byId = new Map(routeOptions.map(o => [o.id, o]))
+  const byId = routeCards(routeOptions)
   const out: string[] = []
   for (const day of days) {
     const route = day.slots.find(s => s.slotId === 'route')

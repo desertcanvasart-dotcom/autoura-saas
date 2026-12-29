@@ -1,4 +1,6 @@
 import { tripPartyText } from '@/lib/quotes/quote-travellers'
+import { confirmedKeys } from '@/lib/pricing/expired-prices'
+import { expiredGate } from '@/lib/pricing/expired-check'
 import { sendGuard } from '@/lib/send-guard'
 // ============================================
 // API: SEND QUOTE VIA WHATSAPP
@@ -79,6 +81,9 @@ export async function POST(request: NextRequest) {
     }
     const refused = gapRefusal(itineraryLines.completeness, allowsIncomplete(body?.allow_incomplete), { of: 'This trip has', hint: 'Add the costs on the itinerary, or send it anyway.' })
     if (refused) return NextResponse.json(refused, { status: 422 })
+    const confirmExpired = confirmedKeys(body?.confirm_expired)
+    const expired = await expiredGate(createAdminClient() as never, authResult.tenant_id!, { itinerary_id: itineraryId }, { userId: authResult.user!.id, confirmed: confirmExpired })
+    if (expired) return NextResponse.json(expired.json, { status: expired.status })
 
     // The recipient is the trip's client, never a number the request names.
     const clientPhone = itinerary.client_phone
@@ -118,6 +123,7 @@ export async function POST(request: NextRequest) {
         appBase: appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url),
         sentBy: authResult.user!.id,
         allowIncomplete: allowsIncomplete(body?.allow_incomplete),
+        confirmExpired,
       })
       if (!sent.ok) return NextResponse.json(sent.json, { status: sent.status })
       await markTripSent()

@@ -1,6 +1,7 @@
 'use client'
 
 import { useVocabulary } from '@/hooks/useVocabulary'
+import { isOnRequest, type PriceTable } from '@/lib/quotes/price-table'
 import { TierBadge } from '@/components/vocabulary'
 import { useState, useEffect } from 'react'
 import { todayLocal } from '@/lib/today'
@@ -248,8 +249,8 @@ export default function B2BQuotesPage() {
   }
 
   const getLowestPPD = (pricingTableJson: Json) => {
-    const pricingTable = (pricingTableJson ?? {}) as Record<string, { pp: number; total: number }>
-    const prices = Object.values(pricingTable).map(p => p.pp)
+    const pricingTable = (pricingTableJson ?? {}) as unknown as PriceTable
+    const prices = Object.values(pricingTable).filter(p => !isOnRequest(p)).map(p => p.pp)
     return Math.min(...prices)
   }
 

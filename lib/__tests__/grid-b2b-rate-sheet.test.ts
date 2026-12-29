@@ -46,10 +46,10 @@ describe('gridSheetCosts', () => {
     expect(at(10)).toBe(400 + 60 + 20 * 10) // bus
   })
 
-  it('the throughout guide adds his extras and a seat in every vehicle', () => {
+  it('the throughout guide adds his extras, never a seat in the vehicle', () => {
     const t = gridSheetCosts([day], { ...config, guideMode: 'throughout' } as GridConfig, tiers, { groupExtraEur: 50 })
-    // 2 guests + the guide = 3 seats → the minivan.
-    expect(t.find(c => c.pax === 2)!.totalCost).toBe(150 + 60 + 20 * 2 + 50)
+    // 2 guests: the sedan, whoever guides them (owner, 2026-12-29).
+    expect(t.find(c => c.pax === 2)!.totalCost).toBe(100 + 60 + 20 * 2 + 50)
   })
 })
 

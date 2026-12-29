@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { confirmedKeys } from '@/lib/pricing/expired-prices'
+import { expiredGate } from '@/lib/pricing/expired-check'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { gateRole } from '@/lib/api-role-gate'
 import { appRedirectBase } from '@/lib/oauth-config'
@@ -76,7 +78,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const { user, tenant_id } = await requireAuth()
   if (!user || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
 
-  const body = await request.json().catch(() => null) as { noPrice?: unknown; allow_incomplete?: unknown } | null
+  const body = await request.json().catch(() => null) as { noPrice?: unknown; allow_incomplete?: unknown; confirm_expired?: unknown } | null
   const noPrice = body?.noPrice === true
 
   const admin = createAdminClient()
@@ -94,6 +96,8 @@ export async function POST(request: NextRequest, { params }: Params) {
     if (!prices.ok) return NextResponse.json({ success: false, error: prices.error }, { status: prices.status })
     const refused = gapRefusal(prices.completeness, allowsIncomplete(body?.allow_incomplete), { of: 'This quote has', hint: '' })
     if (refused) return NextResponse.json({ ...refused, error: refused.error.trim() }, { status: 422 })
+    const expired = await expiredGate(admin as never, tenant_id, quote, { userId: user.id, confirmed: confirmedKeys(body?.confirm_expired) })
+    if (expired) return NextResponse.json(expired.json, { status: expired.status })
   }
 
   const made = await ensureQuoteLink(admin as never, {
