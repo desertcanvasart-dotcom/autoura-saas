@@ -7,7 +7,7 @@ import { sendGuard } from '@/lib/send-guard'
 import { formatMoney } from '@/lib/currency-totals'
 import { NextRequest, NextResponse } from 'next/server'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
-import { allowsIncomplete, describeGaps } from '@/lib/pricing/quote-completeness'
+import { allowsIncomplete, gapRefusal } from '@/lib/pricing/quote-completeness'
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
@@ -77,16 +77,8 @@ export async function POST(request: NextRequest) {
         { status: itineraryLines.status }
       )
     }
-    if (!itineraryLines.completeness.complete && !allowsIncomplete(body?.allow_incomplete)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `${itineraryLines.completeness.gaps.length} service(s) have no price: ${describeGaps(itineraryLines.completeness.gaps)}. Add the costs on the itinerary, or send it anyway.`,
-          gaps: itineraryLines.completeness.gaps,
-        },
-        { status: 422 }
-      )
-    }
+    const refused = gapRefusal(itineraryLines.completeness, allowsIncomplete(body?.allow_incomplete), { of: 'This trip has', hint: 'Add the costs on the itinerary, or send it anyway.' })
+    if (refused) return NextResponse.json(refused, { status: 422 })
 
     // The recipient is the trip's client, never a number the request names.
     const clientPhone = itinerary.client_phone

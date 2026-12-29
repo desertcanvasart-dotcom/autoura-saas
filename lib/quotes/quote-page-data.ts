@@ -26,6 +26,7 @@ import type { CustomerLook } from '@/lib/customer-page/look'
 import { readOwnHotels, type OwnHotelNight } from './own-hotels'
 import { mainTripName, readVariantChoices, variantGuideNote, variantNightsNote, variantNotes } from './variant-choices'
 import { otherVersionAccepted } from './quote-variants'
+import { missingStay } from './quote-prices'
 import { loadVersionSwitch, NO_SWITCH, type VersionSwitch } from './version-switch'
 import {
   isValidQuoteToken, quotePageState, toClientQuote, QUOTE_LINK_COLUMNS,
@@ -216,7 +217,8 @@ export async function loadQuotePageFor(admin: SupabaseClient, link: QuoteLinkRow
   const tourPhoto = [tour?.image_url, ...(Array.isArray(tour?.gallery_urls) ? tour.gallery_urls : [])]
     .find((u): u is string => typeof u === 'string' && u.startsWith('https://')) ?? null
 
-  const state = quotePageState(link, row, now)
+  const asSent = quotePageState(link, row, now)
+  const state = asSent === 'open' && !link.hide_price && (await missingStay(admin, link.tenant_id, row)).missing ? 'unpriced' : asSent
   const guideNote = variantGuideNote(row.variant_choices)
   // Extra: without it, the page is the one quote it always was. A link without the price has no versions to price.
   const versions = link.hide_price ? NO_SWITCH : await loadVersionSwitch(admin, link.tenant_id, link.quote_id, now).catch(e => {

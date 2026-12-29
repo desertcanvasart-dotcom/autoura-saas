@@ -10,6 +10,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { openTripLinkToken } from '@/lib/trip-page/one-link'
+import { missingStay } from './quote-prices'
 import { linkIsLive, quotePageState, QUOTE_LINK_COLUMNS, type QuoteLinkRow } from './quote-link'
 import { quotePriceRows } from './quote-travellers'
 import { mainFingerprint } from './quote-variants'
@@ -92,7 +93,10 @@ export async function loadVersionSwitch(db: SupabaseClient, tenantId: string, qu
   if (accepted) {
     return { options: [], acceptedToken: accepted.id === quoteId ? null : await openTripLinkToken(db, tenantId, String(accepted.id), now) }
   }
-  const open = openVersions(rows, await loadLinks(db, tenantId, rows), quoteId, now)
+  const readable = openVersions(rows, await loadLinks(db, tenantId, rows), quoteId, now)
+  // A version whose hotel or ship has no price is not offered at that price.
+  const missing = await Promise.all(readable.map(o => missingStay(db, tenantId, o.row)))
+  const open = readable.filter((_, i) => !missing[i].missing)
   if (!open.some(o => o.row.id !== quoteId)) return NO_SWITCH
   // A page that is closed itself still names its own choices, to tell the rest apart.
   const named = rows.filter(r => r.id === quoteId || open.some(o => o.row === r))

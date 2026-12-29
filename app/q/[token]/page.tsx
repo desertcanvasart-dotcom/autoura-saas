@@ -598,6 +598,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
             {state === 'expired' && <p className={s.notice}>{data.otherChosen ? w.otherChosen : w.expired}
               {data.otherChosen && data.versions.acceptedToken && <>{' '}<a href={`/q/${data.versions.acceptedToken}`}>{w.openAccepted}</a>.</>}</p>}
             {state === 'updated' && <p className={s.notice}>{w.updated}</p>}
+            {state === 'unpriced' && <p className={s.notice}>{w.confirmingPrice}</p>}
             {state === 'declined' && <p className={s.notice}>{w.declined}</p>}
             {state === 'accepted' && (
               <p className={s.notice}>

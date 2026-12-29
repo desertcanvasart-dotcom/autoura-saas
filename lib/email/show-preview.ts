@@ -29,8 +29,9 @@ export async function previewBeforeSend(
 
 async function show(url: string, body: Record<string, unknown>, sendLabel?: (count: number) => string): Promise<boolean> {
   const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  const data = await res.json().catch(() => ({})) as { success?: boolean; error?: string; preview?: PreviewedEmail[] }
-  if (!res.ok || !data.success || !data.preview) throw new Error(data.error || 'The email could not be prepared')
+  const data = await res.json().catch(() => ({})) as { success?: boolean; error?: string; code?: string; preview?: PreviewedEmail[] }
+  // `code`: the route's reason, for a screen that can offer a way on.
+  if (!res.ok || !data.success || !data.preview) throw Object.assign(new Error(data.error || 'The email could not be prepared'), { code: data.code })
   if (!data.preview.length) throw new Error('There is nothing to send')
   return showEmails(data.preview, sendLabel?.(data.preview.length))
 }

@@ -11,6 +11,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ApprovalStore, Executors, IntentRow } from './decide'
 import type { LineSnapshot, QuoteSnapshot } from '@/lib/agents/intents'
+import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { sendQuoteEmail, sendQuoteWhatsApp } from '@/lib/quotes/send-quote'
 import {
   buildRequest, checkAskable, emailRequest, loadRequestLine, markRequestSent, requestEmail, waUrl, type RequestActor,
@@ -58,14 +59,16 @@ export function approvalStore(admin: SupabaseClient): ApprovalStore {
     async quote(tenantId, table, id): Promise<QuoteSnapshot | null> {
       if (table === 'b2c_quotes') {
         const { data } = await admin.from('b2c_quotes')
-          .select('id, quote_number, status, updated_at, selling_price, currency, clients ( full_name, email, phone ), itineraries ( trip_name )')
+          .select('id, itinerary_id, quote_number, status, updated_at, selling_price, currency, clients ( full_name, email, phone ), itineraries ( trip_name )')
           .eq('id', id).eq('tenant_id', tenantId).maybeSingle()
         if (!data) return null
         const c = one<{ full_name: string | null; email: string | null; phone: string | null }>(data.clients)
         const it = one<{ trip_name: string | null }>(data.itineraries)
+        // A client quote's lines are the trip's (lib/quotes/quote-prices). Unread, the send itself refuses.
+        const lines = data.itinerary_id ? await loadItineraryCompleteness(admin, data.itinerary_id, tenantId) : null
         return {
           table, id: data.id, quote_number: data.quote_number, status: data.status, updated_at: data.updated_at,
-          selling_price: data.selling_price, currency: data.currency, trip_name: it?.trip_name ?? null, services_snapshot: undefined,
+          selling_price: data.selling_price, currency: data.currency, trip_name: it?.trip_name ?? null, services_snapshot: lines?.ok ? lines.lines : undefined,
           recipient_name: c?.full_name ?? null, email: c?.email ?? null, phone: c?.phone ?? null,
         }
       }

@@ -215,6 +215,7 @@ export default function ApprovalsPage() {
       try {
         if (!(await previewBeforeSend(`/api/approvals/${i.id}/approve`, body))) return
       } catch (e) {
+        if ((e as { code?: string }).code === 'incomplete') setAnyway(a => ({ ...a, [i.id]: false }))
         showToast('error', e instanceof Error ? e.message : 'The email could not be prepared')
         await after()
         return
@@ -280,7 +281,8 @@ export default function ApprovalsPage() {
     const st = STATUS[i.status] ?? { label: i.status, cls: 'bg-gray-100 text-gray-600' }
     const proposed = (i.payload.channel === 'whatsapp' ? 'whatsapp' : 'email') as Channel
     const chosen = channel[i.id] ?? proposed
-    const incomplete = i.kind === 'quote.send' && i.preview.complete === false
+    // Also when a price went missing, or was only found missing, after it was proposed.
+    const incomplete = i.kind === 'quote.send' && (i.preview.complete === false || anyway[i.id] !== undefined)
     const clientQuote = i.kind === 'quote.send' && i.payload.quote_type !== 'b2b'
     const agentParts = isSendParts(i.payload.parts) ? i.payload.parts : null
     const chosenParts: SendParts = parts[i.id] ?? agentParts ?? CHANNEL_DEFAULT[chosen]
@@ -297,7 +299,7 @@ export default function ApprovalsPage() {
               <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${st.cls}`}>{st.label}</span>
               {incomplete && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-700">
-                  <AlertTriangle className="h-3 w-3" /> {String(i.preview.unpriced_services)} service(s) with no price
+                  <AlertTriangle className="h-3 w-3" /> {i.preview.unpriced_services ? `${String(i.preview.unpriced_services)} service(s)` : 'Some services'} with no price
                 </span>
               )}
               {i.preview.reminder === true && <span className="text-xs text-gray-500">reminder</span>}

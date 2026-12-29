@@ -12,7 +12,8 @@ import { b2bNumTravelers, b2bTotalAmount, b2cNumTravelers, b2cTotalAmount, calcu
 import { pastTripProblem } from '@/lib/bookings/past-trip'
 import { resolveDepositRule } from '@/lib/bookings/deposit-rule'
 import type { Tables, TablesInsert } from '@/types/database.types'
-import { quoteCompleteness, describeGaps } from '@/lib/pricing/quote-completeness'
+import { gapRefusal } from '@/lib/pricing/quote-completeness'
+import { loadQuotePrices } from '@/lib/quotes/quote-prices'
 import { syncBookingSuppliers } from '@/lib/bookings/booking-suppliers'
 import { roundToCurrency } from '@/lib/currency-totals'
 import { shiftDateISO } from '@/lib/today'
@@ -112,18 +113,6 @@ export async function bookQuote(adminClient: ReturnType<typeof createAdminClient
     }
   }
 
-  // A quote the engine could not fully price does not become a BOOKING by
-  // accident either: the missing services are exactly the ones nobody has a
-  // cost for, and the booking freezes the price. Explicit override only.
-  const completeness = quoteCompleteness((quote as { services_snapshot?: unknown }).services_snapshot)
-  if (!completeness.complete && !input.allowIncomplete) {
-    return answer(422, {
-      success: false,
-      error: `This quote has ${completeness.gaps.length} service(s) with no price: ${describeGaps(completeness.gaps)}. Add the rates before booking, or confirm booking it as it is.`,
-      gaps: completeness.gaps,
-    })
-  }
-
   // Only an accepted quote is booked. "They said yes" takes an open one, and marks it accepted below, once
   // nothing stands in the way of the booking.
   const markAccepted = input.saidYes === true && quote_type === 'b2c' && isOpenQuote(quote.status)
@@ -208,6 +197,15 @@ export async function bookQuote(adminClient: ReturnType<typeof createAdminClient
       })
     }
   }
+
+  // A quote the engine could not fully price does not become a BOOKING by
+  // accident either: the missing services are exactly the ones nobody has a
+  // cost for, and the booking freezes the price. Explicit override only.
+  // After the checks above: a trip already booked answers with its booking.
+  const prices = await loadQuotePrices(adminClient as never, tenant_id, quote_type, quote as { itinerary_id?: unknown; services_snapshot?: unknown })
+  if (!prices.ok) return answer(prices.status, { success: false, error: prices.error })
+  const refused = gapRefusal(prices.completeness, input.allowIncomplete === true, { of: 'This quote has', hint: 'Add the rates before booking, or confirm booking it as it is.' })
+  if (refused) return answer(422, { ...refused })
 
   let itinerary: Tables<'itineraries'> | null = null
   if (itinerary_id) {

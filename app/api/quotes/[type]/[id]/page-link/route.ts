@@ -4,6 +4,8 @@ import { gateRole } from '@/lib/api-role-gate'
 import { appRedirectBase } from '@/lib/oauth-config'
 import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { quoteBooking } from '@/lib/trip-page/one-link'
+import { allowsIncomplete, gapRefusal } from '@/lib/pricing/quote-completeness'
+import { loadQuotePrices } from '@/lib/quotes/quote-prices'
 import { ensureQuoteLink, priceFingerprint, quotePageUrl, QUOTE_LINK_COLUMNS, type QuoteLinkRow } from '@/lib/quotes/quote-link'
 
 /**
@@ -74,17 +76,25 @@ export async function POST(request: NextRequest, { params }: Params) {
   const { user, tenant_id } = await requireAuth()
   if (!user || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
 
-  const body = await request.json().catch(() => null) as { noPrice?: unknown } | null
+  const body = await request.json().catch(() => null) as { noPrice?: unknown; allow_incomplete?: unknown } | null
   const noPrice = body?.noPrice === true
 
   const admin = createAdminClient()
   const { data: quote } = await admin
     .from('b2c_quotes')
-    .select('id, selling_price, price_per_person, child_prices, currency, num_travelers, tier, valid_until')
+    .select('id, itinerary_id, selling_price, price_per_person, child_prices, currency, num_travelers, tier, valid_until')
     .eq('id', id)
     .eq('tenant_id', tenant_id)
     .maybeSingle()
   if (!quote) return NextResponse.json({ success: false, error: 'Quote not found' }, { status: 404 })
+
+  // The priced page is a way out like a send: the same check (lib/quotes/quote-prices).
+  if (!noPrice) {
+    const prices = await loadQuotePrices(admin as never, tenant_id, 'b2c', quote)
+    if (!prices.ok) return NextResponse.json({ success: false, error: prices.error }, { status: prices.status })
+    const refused = gapRefusal(prices.completeness, allowsIncomplete(body?.allow_incomplete), { of: 'This quote has', hint: '' })
+    if (refused) return NextResponse.json({ ...refused, error: refused.error.trim() }, { status: 422 })
+  }
 
   const made = await ensureQuoteLink(admin as never, {
     tenantId: tenant_id,
