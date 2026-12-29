@@ -1,3 +1,4 @@
+import { answersQuery } from '@/lib/quotes/post-asking'
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -61,7 +62,9 @@ describe('the override is explicit', () => {
 
   it('the quote page asks before it overrides', () => {
     const page = readFileSync(path.join(ROOT, 'app/quotes/b2b/[id]/page.tsx'), 'utf8')
-    expect(page).toContain('allow_incomplete=true')
+    expect(page).toMatch(/postAsking\(answers => fetch\(`[^`]*generate-pdf\$\{answersQuery\(answers\)\}`/)
+    expect(answersQuery({ allow_incomplete: true })).toContain('allow_incomplete=true')
+    expect(answersQuery({})).not.toContain('allow_incomplete')
     expect(page, 'the operator is asked, not silently overridden').toMatch(/window\.confirm\(/)
   })
 })

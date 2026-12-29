@@ -19,12 +19,13 @@ const routes = [
 describe('onePerRoute', () => {
   it('lists each route once, at the vehicle that seats the group', () => {
     const at30 = onePerRoute(routes, 30)
-    expect(at30.map(o => o.id)).toEqual(['CAIRO-AIRPORT__bus', 'Cairo → Alexandria__bus', 'Luxor East Bank__van'])
+    // The Luxor van does not seat 30: no price until staff choose (owner, 2026-12-29).
+    expect(at30.map(o => o.id)).toEqual(['CAIRO-AIRPORT__bus', 'Cairo → Alexandria__bus', 'Luxor East Bank__no-vehicle'])
     expect(onePerRoute(routes, 2).map(o => o.id)).toEqual(['CAIRO-AIRPORT__sedan', 'Cairo → Alexandria__van', 'Luxor East Bank__van'])
   })
 
-  it('a group larger than every vehicle takes the largest', () => {
-    expect(onePerRoute(routes, 60)[0].id).toBe('CAIRO-AIRPORT__bus')
+  it('a group larger than every vehicle takes none, at no price', () => {
+    expect(onePerRoute(routes, 60)[0]).toMatchObject({ id: 'CAIRO-AIRPORT__no-vehicle', rateEur: 0, rateNonEur: 0 })
   })
 
   it('names split into route and vehicle', () => {
