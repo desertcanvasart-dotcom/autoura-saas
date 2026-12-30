@@ -4,13 +4,17 @@ import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { requireAuth } from '@/lib/supabase-server'
 import { statusAfterMessage, type StatusMessage as BookingStatus } from '@/lib/whatsapp-status-after-message'
+import { ES_STATUS } from '@/lib/customer-language/booking-message-words'
+import { contractLanguage, type ContractLanguage } from '@/lib/customer-language/contract-words'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
 
 function getStatusMessage(
   businessName: string,
   clientName: string,
   tourName: string,
   status: BookingStatus,
-  notes?: string
+  notes?: string,
+  language: ContractLanguage = 'en'
 ): string {
   const emoji = {
     confirmed: '✅',
@@ -21,6 +25,13 @@ function getStatusMessage(
   }[status]
 
   let message = businessName ? `${emoji} *${businessName}* ${emoji}\n\n` : ''
+  if (language === 'es') {
+    const S = ES_STATUS
+    const body = status === 'cancelled'
+      ? `${S.body.cancelled(tourName)}\n\n${notes ? `${S.note}: ${notes}\n\n` : ''}${S.body.rebook}`
+      : status === 'completed' ? S.body.completed(tourName, businessName) : S.body[status](tourName)
+    return `${message}${S.dear(clientName)}\n\n${body}\n\n${S.bestRegards},\n${S.team(businessName)}`
+  }
   message += `Dear ${clientName},\n\n`
 
   switch (status) {
@@ -137,12 +148,14 @@ export async function POST(request: NextRequest) {
 
     // Build message
     const senderTenant = await loadSenderTenant(authResult.tenant_id)
+    const language = contractLanguage(await documentLanguage(supabase, authResult.tenant_id, { clientId: itinerary.client_id, itineraryId }))
     const message = getStatusMessage(
       senderTenant?.company_name || '',
-      itinerary.client_name || 'Valued Client',
-      itinerary.trip_name || 'your trip',
+      itinerary.client_name || (language === 'es' ? ES_STATUS.valuedClient : 'Valued Client'),
+      itinerary.trip_name || (language === 'es' ? ES_STATUS.yourTrip : 'your trip'),
       status as BookingStatus,
-      notes
+      notes,
+      language
     )
 
 

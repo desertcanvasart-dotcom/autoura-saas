@@ -52,8 +52,8 @@ export function emailHeaderRow(company: CompanyIdentity): string {
 }
 
 /** "Best regards, <name>" — or just "Best regards," when there is no name. */
-export function emailSignOff(company: CompanyIdentity): string {
-  return company.name ? `Best regards,<br><strong>${escapeHtml(company.name)}</strong>` : 'Best regards,'
+export function emailSignOff(company: CompanyIdentity, regards = 'Best regards'): string {
+  return company.name ? `${regards},<br><strong>${escapeHtml(company.name)}</strong>` : `${regards},`
 }
 
 /** The footer row: the same lines a document's footer prints, then `note`. */

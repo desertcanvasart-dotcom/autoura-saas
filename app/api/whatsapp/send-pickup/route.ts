@@ -5,6 +5,8 @@ import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { resolveAssigneeContact } from '@/lib/staff-link'
 import type { PickupPerson } from '@/lib/notify/pickup-message'
+import { contractLanguage } from '@/lib/customer-language/contract-words'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
 
 // ============================================
 // /api/whatsapp/send-pickup — the pickup details message
@@ -33,7 +35,7 @@ export async function GET(request: NextRequest) {
   if (!id || !isDay(date)) return NextResponse.json({ success: false, error: 'itineraryId and date (YYYY-MM-DD) are required' }, { status: 400 })
 
   const { data: itinerary } = await supabase
-    .from('itineraries').select('id, client_name, client_phone, trip_name, pickup_time, pickup_location').eq('id', id).maybeSingle()
+    .from('itineraries').select('id, client_id, client_name, client_phone, trip_name, pickup_time, pickup_location').eq('id', id).maybeSingle()
   if (!itinerary) return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
 
   const [{ data: days }, { data: resources }, sender] = await Promise.all([
@@ -62,9 +64,12 @@ export async function GET(request: NextRequest) {
   }
   const [guide, driver, vehicle, airport] = await Promise.all([contact('guide'), contact('driver'), contact('vehicle'), contact('airport_staff')])
 
+  const language = contractLanguage(await documentLanguage(supabase, tenant_id, { clientId: itinerary.client_id, itineraryId: id }))
+
   return NextResponse.json({
     success: true,
     data: {
+      language,
       date,
       dayNumber: day?.day_number ?? null,
       time: itinerary.pickup_time ?? null,
