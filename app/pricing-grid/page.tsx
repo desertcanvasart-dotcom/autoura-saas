@@ -71,6 +71,7 @@ import type { LibraryGap, WrittenSource } from './components/DayRow'
 import type { QuoteStart } from '@/lib/publish/quote-from-enquiry'
 import type { RequestQuoteStart } from '@/lib/request-card/quote-start'
 import { fillCruiseDayCars } from './lib/cruise-day-car'
+import { coverNewShips, coverShipDays, coveringShip } from './lib/ship-covers'
 import { resolveComponents, nightsWithoutStay, dayList } from './lib/grid-completeness'
 import { gridTickets, overnightCitiesFor } from '@/lib/itineraries/grid-overnight'
 import { savedSheet, sheetOutOfDate, type SavedSheet } from './lib/sheet-status'
@@ -340,7 +341,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     prevTierRef.current = ratesTier
     if (days.length === 0) return
 
-    setDays(prevDays => prevDays.map(day => {
+    setDays(prevDays => coverNewShips(prevDays, prevDays.map(day => {
       // Each night at its own date's price (lib/rates/night-rates).
       const night = ratesForNight(rates as AllRates, config.startDate, day.dayNumber)
       return {
@@ -367,7 +368,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         return slot
       }),
       }
-    }))
+    }), rates, { guideThroughout: config.guideMode === 'throughout' }).days)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rates, ratesTier])
 
@@ -674,6 +675,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   }, [rates, blocksTried, pendingTour])
 
   // --- Day Management ---
+  // Our own guide who travels the whole trip is paid on the ship's days too.
+  const shipCover = { guideThroughout: config.guideMode === 'throughout' }
   const addDay = () => setDays(prev => [...prev, createEmptyDay(prev.length + 1)])
 
   // --- Day blocks ---
@@ -698,7 +701,9 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   const addDayFromBlock = (block: GridBlock) => {
     if (!rates) return
     const fresh = createEmptyDay(days.length + 1)
-    const { day, filled, toPick } = applyBlockToGridDay(fresh, block, ratesForNight(rates, config.startDate, fresh.dayNumber), config.pax, { guideLanguage: tripGuideLanguage() })
+    const { day: fromBlock, filled, toPick } = applyBlockToGridDay(fresh, block, ratesForNight(rates, config.startDate, fresh.dayNumber), config.pax, { guideLanguage: tripGuideLanguage() })
+    const { days: [day], notes: covered } = coverShipDays([fromBlock], rates, shipCover)
+    if (covered.length) showToast('info', covered.join(' '))
     setDays(prev => followTips(prev, [...prev, { ...day, dayNumber: prev.length + 1, isExpanded: true }], rates, tripGuideLanguage()))
     setBlockNotes(prev => ({ ...prev, [day.id]: { kind: 'applied', code: block.code, by: 'manual', toPick } }))
     showToast(toPick.length ? 'warning' : 'success', `Day ${days.length + 1} from ${blockSummary(block.code, filled, toPick)}`)
@@ -710,7 +715,9 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     const { day: built, filled, toPick } = applyBlockToGridDay(target, block, ratesForNight(rates, config.startDate, target.dayNumber), config.pax, { guideLanguage: tripGuideLanguage() })
     // A block knows nothing of this trip's airport: what the day had stays.
     const wanted = Math.min(legsWanted(target, days, airport), airportLegs(target, rates))
-    const day = airportLegs(built, rates) < wanted ? fitAirportLegs(built, wanted, rates, config.pax, { text: config.requestText ?? '' }).day : built
+    const fitted = airportLegs(built, rates) < wanted ? fitAirportLegs(built, wanted, rates, config.pax, { text: config.requestText ?? '' }).day : built
+    const { days: [day], notes: covered } = coverShipDays([fitted], rates, shipCover)
+    if (covered.length) showToast('info', covered.join(' '))
     setDays(prev => followTips(prev, prev.map(d => (d.id === dayId ? day : d)), rates, tripGuideLanguage()))
     setBlockNotes(prev => ({ ...prev, [dayId]: { kind: 'applied', code: block.code, by: 'manual', toPick } }))
     showToast(toPick.length ? 'warning' : 'success', `Day ${target.dayNumber} ← ${blockSummary(block.code, filled, toPick)}`)
@@ -809,7 +816,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   // What the customer asked for, against the days as they stand now.
   const checkedRequest = useMemo(
     () => checkRequest(config.requestItems ?? [], { days, withGuide: config.withGuide, airportLegs: d => airportLegs(d, rates),
-      tickets: (rates?.entrance_fees ?? []).filter(f => f.rateEur > 0 || f.rateNonEur > 0).map(f => f.name) }),
+      tickets: (rates?.entrance_fees ?? []).filter(f => f.rateEur > 0 || f.rateNonEur > 0).map(f => f.name), shipCovers: d => !!coveringShip(d, rates) }),
     [config.requestItems, config.withGuide, days, rates],
   )
   // A day whose text names a hotel or ship other than the one priced that
@@ -902,8 +909,14 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   }
 
   const updateSlot = (dayId: string, slotId: string, value: SlotValue) => {
+    // A ship whose price includes the sightseeing: that day's tickets, guide
+    // and car come off, and staff are told (ship-covers.ts).
+    if (slotId === 'cruise') {
+      const { notes } = coverNewShips(days, days.map(d => (d.id === dayId ? { ...d, slots: d.slots.map(s => (s.slotId === slotId ? value : s)) } : d)), rates, shipCover)
+      if (notes.length) showToast('info', notes.join(' '))
+    }
     setDays(prev => {
-    const next = prev.map(d => {
+    const changed = prev.map(d => {
       if (d.id !== dayId) return d
       let updatedSlots = d.slots.map(s => s.slotId === slotId ? value : s)
 
@@ -948,6 +961,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
 
       return { ...d, slots: updatedSlots }
     })
+    const next = slotId === 'cruise' ? coverNewShips(prev, changed, rates, shipCover).days : changed
     // A meal, a car or a guide added or taken off brings or takes its tip.
     return slotId === 'tipping' || config.variantOf ? next : followTips(prev, next, rates, config.guideLanguage)
     })
@@ -984,13 +998,16 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       const byNumber = new Map(parsed.map(d => [d.dayNumber, d]))
       const applied = new Map<string, GridDay>()
       const notes: Record<string, BlockNote> = {}
+      const coveredNotes: string[] = []
       for (const m of matches) {
         const day = byNumber.get(m.dayNumber)
         if (!day) continue
         const block = m.code ? byCode.get(m.code) : undefined
         if (block && m.confidence === 'high') {
           const result = applyBlockToGridDay(day, block, ratesForNight(rates, config.startDate, day.dayNumber), pax, { guideLanguage })
-          applied.set(day.id, result.day)
+          const covered = coverShipDays([result.day], rates, shipCover)
+          coveredNotes.push(...covered.notes)
+          applied.set(day.id, covered.days[0])
           notes[day.id] = { kind: 'applied', code: block.code, by: m.by === 'shorthand' ? 'shorthand' : 'ai', toPick: result.toPick, reason: m.reason }
         } else if (block) {
           notes[day.id] = { kind: 'suggested', code: block.code, toPick: [], reason: m.reason }
@@ -1003,7 +1020,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         // A block rebuilds its day: the stay's hotel services again (stay-changes.ts).
         const sellsHotels = packageConfig(config.packageType).includes.accommodation
         setDays(prev => followTips(prev, fillStayServices(settle(prev.map(d => applied.get(d.id) ?? d)).days, rates, { tier: config.tier, sellsHotels }).days, rates, guideLanguage))
-        const said = settle(parsed.map(d => applied.get(d.id) ?? d)).notes
+        const said = [...coveredNotes, ...settle(parsed.map(d => applied.get(d.id) ?? d)).notes]
         if (said.length) setParseNotes(prev => [...new Set([...prev, ...said])])
       }
       setBlockNotes(prev => ({ ...prev, ...notes }))
@@ -1084,10 +1101,11 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       prevTierRef.current = tier
     }
     const { days: read, unmatched } = parseStructuredItinerary(text, list, header.pax ?? config.pax, () => crypto.randomUUID())
-    setDays(priceNights(read, list, header.startDate ?? config.startDate))
+    const covered = coverShipDays(read, list, shipCover)
+    setDays(priceNights(covered.days, list, header.startDate ?? config.startDate))
     setShowReadback(read.length > 0)
     const childrenNote = pastedChildrenNote(text, !!header.pax && !!config.childAges?.length)
-    setParseNotes([...(childrenNote ? [childrenNote] : []), ...unmatched, ...transportTypeWarnings(read, list.route)])
+    setParseNotes([...(childrenNote ? [childrenNote] : []), ...unmatched, ...covered.notes, ...transportTypeWarnings(covered.days, list.route)])
     setWrittenFrom({})
     setLibraryMissing([])
     setOfferWrite(read.length > 0)
@@ -1150,11 +1168,14 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         // (cruise-day-car.ts), each named for the operator to check.
         let carNotes: string[] = []
         if (rates) {
+          // First what a ship's price already covers: such a day takes no car.
+          const covered = coverShipDays(hydrated, rates, shipCover)
+          hydrated = covered.days
           // The car that covers the day's sights, not the one whose name read best.
           hydrated = carsBySights(hydrated, rates, parsedPax)
           const cars = fillCruiseDayCars(hydrated, rates, parsedPax)
           hydrated = cars.days
-          carNotes = cars.notes
+          carNotes = [...covered.notes, ...cars.notes]
         }
         // The airport as the request has it. What it does not say is as the
         // trip was ticked; a single day starts and ends there only if said.
@@ -1318,7 +1339,13 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       const otherDate = !!from?.ask.start && from.ask.start !== itn.start_date
       const ready = withOwnHotels(rateList ? hydrateDayRates(loadedDays, rateList, otherDate ? 'all' : 'missing', start).days : loadedDays, itn.own_hotels)
       const main = from?.group.main
-      const made = from ? makeVariant(ready, from.ask, { ...variantRates(rateList), startDate: start, properties, levels: from.levels }, itn.start_date ?? null) : null
+      const allServices = (savedDays as Array<{ services?: Array<{ description?: string | null }> }>).flatMap(d => d.services || [])
+      // (A day guide's meal carries the same tag, told apart: guide-meals.ts.)
+      const throughout = allServices.some(sv => {
+        const d = String(sv.description ?? '')
+        return d.includes('[pricing-grid:throughout_guide]') && !d.includes(DAY_GUIDE_MEAL)
+      })
+      const made = from ? makeVariant(ready, from.ask, { ...variantRates(rateList), guideThroughout: throughout, startDate: start, properties, levels: from.levels }, itn.start_date ?? null) : null
       if (main && made && !made.ok) {
         showToast('warning', `${main.number}: ${made.error}`)
         router.push(`/quotes/b2c/${main.id}`)
@@ -1400,14 +1427,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       // The guide as it was saved: a priced trip with no guide line was
       // saved with No Guide, and the throughout guide leaves its tagged
       // bed / meal / seat lines. Reopening reset both to the defaults.
-      const allServices = (savedDays as Array<{ services?: Array<{ description?: string | null }> }>).flatMap(d => d.services || [])
       if (allServices.length > 0) {
         const hasGuide = loadedDays.some(d => d.slots.some(sl => sl.slotId === 'guide' && (sl.selectedItems.length > 0 || sl.customAmount > 0)))
-        // (A day guide's meal carries the same tag, told apart: guide-meals.ts.)
-        const throughout = allServices.some(sv => {
-          const d = String(sv.description ?? '')
-          return d.includes('[pricing-grid:throughout_guide]') && !d.includes(DAY_GUIDE_MEAL)
-        })
         setConfig(prev => ({ ...prev, withGuide: hasGuide || throughout, guideMode: throughout ? 'throughout' : 'spot' }))
       }
       setDays(variant?.days ?? ready)

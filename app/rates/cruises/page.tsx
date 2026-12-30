@@ -1458,7 +1458,10 @@ export default function CruisesPage() {
                       onChange={handleCheckbox}
                       className="w-4 h-4 text-blue-600 rounded"
                     />
-                    <span className="text-sm text-gray-700">Sightseeing Included</span>
+                    <span className="text-sm text-gray-700">
+                      Sightseeing included
+                      <span className="block text-xs text-gray-500">The price covers tickets, guide and transport for the visits</span>
+                    </span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input

@@ -11,6 +11,7 @@ import type { NightProperty } from '@/lib/pricing/night-text'
 import { dayText, hotelLevel, type LevelChoice, type VariantChoices } from '@/lib/quotes/variant-choices'
 import type { GridDay, RateOption, SelectedItem } from '../types'
 import { dayList } from './grid-completeness'
+import { coverNewShips } from './ship-covers'
 import { optionsOfEveryTier } from './rate-options'
 import { alignGuideLanguage, daysNotInLanguage, guideLanguages, majorityGuideLanguage } from './guide-language'
 import { changeLevel, daysNotAtLevel, nightsOf, usualLevel, type Level, type NightSlot } from './night-level'
@@ -84,8 +85,13 @@ export interface VariantRates {
   ships: RateOption[]
   /** The version's first day: a new hotel or ship is priced for its own night. */
   startDate?: string | null
+  /** The cars, to know a sightseeing one. */
+  route?: RateOption[]
+  /** Our own guide travels the whole trip (ship-covers.ts). */
+  guideThroughout?: boolean
 }
 export const variantRates = (rates: object | null | undefined): VariantRates => ({
+  route: optionsOfEveryTier(rates ?? {}, 'route'),
   guides: optionsOfEveryTier(rates ?? {}, 'guide'),
   hotels: optionsOfEveryTier(rates ?? {}, 'accommodation'),
   ships: optionsOfEveryTier(rates ?? {}, 'cruise'),
@@ -170,8 +176,12 @@ export function makeVariant(main: GridDay[], ask: VariantAsk, rates: VariantRate
       if (except.length === nights && moved.toChoose.length === 0) {
         return { error: slotId === 'cruise' ? `No ${level.label} ship in your rates has a price for the same sailing on these dates.` : `No ${level.label} hotel in your rates has a price for the cities and dates of this trip.` }
       }
-      days = moved.days
-      notes.push(...moved.notes)
+      // A new ship that includes the visits takes them off its days.
+      const covered = slotId === 'cruise'
+        ? coverNewShips(days, moved.days, { cruise: options, route: rates.route }, { guideThroughout: rates.guideThroughout })
+        : { days: moved.days, notes: [] }
+      days = covered.days
+      notes.push(...moved.notes, ...covered.notes)
       return { choice: { level: level.key, name: level.label, main: usual && usual !== level.key ? rates.levels.find(l => l.key === usual)?.label ?? null : null, except } }
     }
     const hotels = move('accommodation', rates.hotels)

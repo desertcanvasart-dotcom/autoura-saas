@@ -88,6 +88,8 @@ interface TripLike {
   airportLegs: (day: GridDay) => number
   /** Names of the entrance tickets the company has a price for (free sites left out). */
   tickets?: readonly string[]
+  /** Days whose ship's price includes the tickets, the guide and the car. */
+  shipCovers?: (day: GridDay) => boolean
 }
 
 export function checkRequest(items: readonly RequestItem[], trip: TripLike): CheckedItem[] {
@@ -125,6 +127,7 @@ export function checkRequest(items: readonly RequestItem[], trip: TripLike): Che
       case 'stop':
         if (sells(ds, names, 'entrance_fees', 'experiences', 'boat_rides')) return as('priced')
         if (!ds.some(d => holds(`${d.title} ${d.description}`, names))) return as('open', 'not in the programme')
+        if (trip.shipCovers && ds.some(d => trip.shipCovers!(d) && holds(`${d.title} ${d.description}`, names))) return as('included', 'in the ship’s price')
         // Some customers buy their own tickets, so this is for a person to say.
         return trip.tickets?.some(t => holds(t, names))
           ? as('check', 'in the programme, but its ticket is not in the price')
@@ -132,7 +135,8 @@ export function checkRequest(items: readonly RequestItem[], trip: TripLike): Che
       case 'activity':
         return sells(ds, names, 'experiences', 'boat_rides', 'entrance_fees') ? as('priced') : as('open')
       case 'guide':
-        return has(ds, 'guide') ? as('priced') : as('open')
+        if (has(ds, 'guide')) return as('priced')
+        return trip.shipCovers && ds.some(trip.shipCovers) ? as('included', 'in the ship’s price') : as('open')
       case 'no_guide':
         return has(days, 'guide') ? as('open', 'a guide is in the price') : as('noted')
       case 'hotel':

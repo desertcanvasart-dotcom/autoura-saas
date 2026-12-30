@@ -25,6 +25,7 @@
 // - New: calculateDayBasedPricing() returns full pricing table
 // ============================================
 
+import { isSightseeingCar, shipCoversMessage } from './pricing/ship-sightseeing'
 import { createClient } from '@supabase/supabase-js'
 import { isDatedTable, validityKey, validityNote } from '@/lib/pricing/expired-prices'
 import { loadValidity } from '@/lib/pricing/expired-check'
@@ -1228,6 +1229,8 @@ export interface CruiseNightRate {
   durationNights: number
   season: 'low' | 'high' | 'peak'
   source: RateSource
+  /** The ship's price covers the visits (lib/pricing/ship-sightseeing). */
+  sightseeingIncluded?: boolean
   /** The weekday keys this sailing departs on (migration 382); empty = no
    *  fixed day. The day-loop warns when the boarding date does not match. */
   sailingDays?: string[]
@@ -1492,6 +1495,7 @@ export async function getCruiseRates(
       // The weekdays this sailing departs on (migration 382); empty = no fixed
       // day. The day-loop warns when the boarding date does not match.
       sailingDays: cruise.sailing_days ?? [],
+      sightseeingIncluded: cruise.sightseeing_included === true,
       source: 'db'
     }
     }
@@ -2899,6 +2903,31 @@ function applyLandCoverage(itinerary: ItineraryDay[], coverage: Coverage, packag
   }
 }
 
+/** What a ship whose price includes the sightseeing covers, taken off the days
+ *  aboard before anything is priced (lib/pricing/ship-sightseeing). A true
+ *  extra is an activity on the day, which stays. Says what was left out. */
+function applyShipCoverage(days: ItineraryDay[], shipName: string, throughoutGuide: boolean): string[] {
+  const said: string[] = []
+  for (const day of days) {
+    const sights = day.attractions.length > 0 || (day.attraction_ids?.length ?? 0) > 0
+    const ownLines = day.transport_lines?.filter(l => !isSightseeingCar(l.service_type))
+    const car = day.transport_lines ? ownLines!.length < day.transport_lines.length : sights || day.services.guide_required || !!day.day_trip_to
+    const out = [
+      ...(sights ? ['the tickets'] : []),
+      ...((sights || day.services.guide_required) && !throughoutGuide ? ['the guide'] : []),
+      ...(car ? ['the sightseeing car'] : []),
+    ]
+    if (out.length === 0) continue
+    said.push(`Day ${day.day}: ${shipCoversMessage(shipName, out)}`)
+    day.attractions = []
+    day.attraction_ids = []
+    day.services = { ...day.services, guide_required: false }
+    day.day_trip_to = undefined
+    if (ownLines) day.transport_lines = ownLines
+  }
+  return said
+}
+
 /** What a transport lookup outside the engine found. */
 export interface DayTransportRate { rate: number; rateId: string; vehicleType: string; serviceType: string }
 
@@ -3565,6 +3594,7 @@ export async function calculateDayBasedPricing(
       })
     } else if (cr && cr.source === 'db') {
       cruiseRates = cr
+      if (cr.sightseeingIncluded) warnings.push(...applyShipCoverage(cruiseDays, cr.shipName, throughoutGuide))
       // A sailing with fixed departure days cannot start on another one.
       // Priced, not blocked — the numbers are real and the operator may be
       // moving the itinerary to fit — but a quote nobody can book must not look

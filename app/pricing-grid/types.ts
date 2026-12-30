@@ -282,7 +282,7 @@ export interface RateOption {
   city?: string
   category?: string
   details?: string  // e.g., "4★", "Standard cabin", "Aswan → Luxor"
-  /** Cruises: the rate already includes the sightseeing (entrance fees). */
+  /** Cruises: the rate already includes the sightseeing: tickets, guide and transport. */
   sightseeing_included?: boolean
   /** Hotels and cruises: their tier. Cruises: the trip's own first; other tiers are offered after it. */
   tier?: string

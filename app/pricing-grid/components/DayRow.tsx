@@ -28,6 +28,7 @@ import { titleSaysAboard } from '@/lib/pricing/meal-cruise'
 import { isAboard } from '../lib/cruise-day-car'
 import { samePlace, stayChangeFor } from '../lib/stay-changes'
 import { tipsHere } from '../lib/day-tips'
+import { chargedBesideShip, coveringShip } from '../lib/ship-covers'
 
 /** The transport a day aboard can take in its port city: the sightseeing kinds. */
 const ON_BOARD_TRANSPORT = new Set(['day_tour', 'half_day', 'long_day_tour', 'sound_light', 'outside_dinner', 'transfer_within_city'])
@@ -357,10 +358,10 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
       : slotId === 'accommodation' ? optionsOfEveryTier(rates, slotId)
       : getSlotOptions(slotId)
 
-  // The cruise picked on this day, when its rate already includes the
-  // sightseeing: entrance fees added here would be charged twice.
-  const cruisePick = getSlotValue('cruise').selectedItems[0]
-  const cruiseCoversSites = !!cruisePick && [...(rates.cruise ?? []), ...(rates.cruise_other_tiers ?? [])].some(o => o.id === cruisePick.rateId && o.sightseeing_included === true)
+  // The day's ship when its price includes the sightseeing: a ticket, a guide
+  // or a sightseeing car here is charged on top of it (ship-covers.ts).
+  const shipThatCovers = coveringShip(day, rates)
+  const besideShip = chargedBesideShip(day, rates, { guideThroughout: config.guideMode === 'throughout' }).slotIds
 
   const renderSlot = (def: SlotDefinition) => (
     <div key={def.slotId} className="relative">
@@ -382,9 +383,11 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
         : undefined}
     />
     {party && <ChildSlotPrices slot={getSlotValue(def.slotId)} label={def.label} config={config} party={party} onChange={(val) => onUpdateSlot(def.slotId, val)} />}
-    {def.slotId === 'entrance_fees' && cruiseCoversSites && (
+    {shipThatCovers && (besideShip.includes(def.slotId) || (def.slotId === 'entrance_fees' && besideShip.length === 0)) && (
       <p className="px-5 pb-2 text-xs text-amber-700 sm:pl-[9.25rem]">
-        {cruisePick?.name} includes sightseeing: its entrance fees are in the cruise price. Add a site here only if the cruise doesn&apos;t cover it.
+        {besideShip.length === 0
+          ? <>{shipThatCovers} includes the sightseeing: tickets, guide and transport are in its price. Add one only if the ship doesn&apos;t cover it.</>
+          : <>Charged on top of {shipThatCovers}, whose price includes the sightseeing. Keep it only if the ship doesn&apos;t cover it.</>}
       </p>
     )}
     </div>
