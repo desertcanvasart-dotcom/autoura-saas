@@ -13,7 +13,8 @@ import { supplierSender } from '@/lib/whatsapp/supplier-sender'
 // ============================================
 // GET   ?conversation=<inbox conversation> | ?whatsapp=<WhatsApp conversation> | ?email=<address>
 //       The request it is about now, and the client's other ones. A chat with
-//       a supplier has neither: { data: null, supplier }.
+//       a supplier has neither: { data: null, supplier }. readsRequests: the
+//       company has its chats read into a request card (migration 560).
 // POST  { conversation, request }: it is about that one instead.
 
 export const dynamic = 'force-dynamic'
@@ -37,7 +38,11 @@ export async function GET(request: NextRequest) {
   const { auth, card } = ctx
   const db = auth.supabase
 
-  const talk = await findConversation(ctx, request.nextUrl.searchParams)
+  const [talk, feature] = await Promise.all([
+    findConversation(ctx, request.nextUrl.searchParams),
+    db.from('tenant_features').select('reads_requests').eq('tenant_id', auth.tenant_id).maybeSingle(),
+  ])
+  const readsRequests = Boolean(feature.data?.reads_requests)
   if (talk.error) {
     console.error('Chat request failed:', talk.error.message)
     return fail('Could not load the request', 500)
@@ -47,7 +52,7 @@ export async function GET(request: NextRequest) {
     const supplier = phone
       ? await supplierSender(adminDb() as never, auth.tenant_id, phone).catch(e => { console.error('Chat supplier:', e); return null })
       : null
-    return NextResponse.json({ success: true, data: null, supplier })
+    return NextResponse.json({ success: true, data: null, supplier, readsRequests })
   }
   const conversationId = talk.data.id
 
@@ -76,7 +81,7 @@ export async function GET(request: NextRequest) {
     team?.find(t => t.id === f.assigned_to)?.name ?? null))
 
   return NextResponse.json({
-    success: true,
+    success: true, readsRequests,
     data: { conversationId, current: requests.find(r => r.id === current) ?? null, others: requests.filter(r => r.id !== current) },
   })
 }

@@ -18,12 +18,14 @@ interface Card { details: CardEntries; suggested: CardEntries; readAt: string | 
 const LOOK_AGAIN_MS = 30_000
 const small = 'px-2 py-1 rounded-md text-xs font-medium disabled:opacity-50'
 
-export default function RequestCard({ request, conversation, refreshKey, startOpen = false }: {
+export default function RequestCard({ request, conversation, refreshKey, startOpen = false, oneLine = false }: {
   request: string
   /** The chat "Read again" reads; without one there is no such button. */
   conversation: string | null
   refreshKey?: string | number
   startOpen?: boolean
+  /** Inside another wrapping line: the button sits in it, the details open below it. */
+  oneLine?: boolean
 }) {
   const [card, setCard] = useState<Card | null>(null)
   const [open, setOpen] = useState(startOpen)
@@ -75,15 +77,16 @@ export default function RequestCard({ request, conversation, refreshKey, startOp
   const summary = known.map(f => (f.kind === 'number' ? `${valueText(card.details[f.key]!.value)} ${f.label.toLowerCase()}` : showValue(f.key, card.details[f.key]!.value))).join(' · ')
 
   return (
-    <div className="px-4 pb-2 text-sm" data-testid="request-card">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex w-full items-center gap-2 text-left">
+    <div className={oneLine ? 'contents' : 'px-4 pb-2 text-sm'} data-testid="request-card">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className={`flex items-center text-left ${oneLine ? 'gap-1' : 'w-full gap-2'}`}>
         <ChevronDown className={`w-4 h-4 flex-shrink-0 text-gray-500 transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden />
-        <span className="font-medium text-gray-900 whitespace-nowrap">Trip details</span>
+        <span className="font-medium text-gray-900 whitespace-nowrap">{oneLine ? 'Details' : 'Trip details'}</span>
         {waiting.length > 0 && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-xs font-medium text-amber-900 whitespace-nowrap">{waiting.length} to check</span>}
-        {!open && <span className="min-w-0 truncate text-gray-600">{summary || (waiting.length ? '' : 'None yet')}</span>}
+        {!open && !oneLine && <span className="min-w-0 truncate text-gray-600">{summary || (waiting.length ? '' : 'None yet')}</span>}
       </button>
       {open && (
-        <div className="mt-2 max-h-[45vh] overflow-y-auto">
+        <div className={`max-h-[45vh] overflow-y-auto ${oneLine ? 'order-last basis-full py-1' : 'mt-2'}`}>
+          {oneLine && summary && <p className="mb-2 text-gray-600">{summary}</p>}
           {card.failed && <p className="mb-2 text-red-700">The last messages could not be read. Read the chat again, or type the details.</p>}
           <dl className="divide-y divide-gray-100 border-y border-gray-100">
             {CARD_FIELDS.map(f => {

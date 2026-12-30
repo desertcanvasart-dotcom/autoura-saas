@@ -168,7 +168,7 @@ export default function TripPlansPage() {
       {!error && rows !== null && matching.length === 0 && (
         <div className="py-16 text-center text-sm text-gray-500 bg-white border border-dashed border-gray-200 rounded-xl">
           {query.trim() ? 'No plan matches your search.' : tab === 'plan'
-            ? 'No trip plans yet. Click New plan and paste a conversation, or use Parse › Plan first in the inbox.'
+            ? 'No trip plans yet. Click New plan and paste a conversation, or choose Plan first on a WhatsApp chat or an email in the inbox.'
             : 'No saved plans yet. Open a plan and click Save for reuse.'}
         </div>
       )}

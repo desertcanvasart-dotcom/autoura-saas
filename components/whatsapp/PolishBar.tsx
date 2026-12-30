@@ -17,11 +17,14 @@ export default function PolishBar({
   text,
   setText,
   disabled = false,
+  inBox = false,
 }: {
   conversationId: string | null | undefined
   text: string
   setText: (value: string) => void
   disabled?: boolean
+  /** Among the message box's tools: what it says goes above the text. */
+  inBox?: boolean
 }) {
   const [style, setStyle] = useState<PolishStyle>(DEFAULT_POLISH_STYLE)
   const [busy, setBusy] = useState(false)
@@ -77,9 +80,11 @@ export default function PolishBar({
 
   const showResult = info !== null && polished !== null && text === polished
 
+  const said = inBox ? 'order-1 basis-full px-2 text-xs' : ''
+
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-      <div className="flex items-center rounded-full border border-gray-200 bg-white">
+    <div className={inBox ? 'contents' : 'mb-2 flex flex-wrap items-center gap-2 text-xs'}>
+      <div className={`flex items-center rounded-full text-xs ${inBox ? 'order-3' : 'border border-gray-200 bg-white'}`}>
         <button
           type="button"
           onClick={polish}
@@ -95,30 +100,30 @@ export default function PolishBar({
           onChange={e => pickStyle(e.target.value as PolishStyle)}
           disabled={busy}
           aria-label="Polish style"
-          className="rounded-r-full border-l border-gray-200 bg-transparent py-1.5 pl-2 pr-6 text-gray-700 focus:outline-none"
+          className={`rounded-r-full bg-transparent py-1.5 text-gray-700 ${inBox ? '!border-0 !shadow-none pl-1 pr-6' : 'border-l border-gray-200 pl-2 pr-6 focus:outline-none'}`}
         >
           {POLISH_STYLES.map(s => <option key={s.key} value={s.key} title={s.hint}>{s.label}</option>)}
         </select>
       </div>
 
       {notes !== null && (
-        <button type="button" onClick={undo} disabled={busy} className="flex items-center gap-1 rounded-full px-2 py-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800">
+        <button type="button" onClick={undo} disabled={busy} className={`flex items-center gap-1 rounded-full px-2 py-1.5 text-xs text-gray-600 hover:bg-gray-100 hover:text-gray-800 ${inBox ? 'order-3' : ''}`}>
           <Undo2 className="h-3.5 w-3.5" /> Undo
         </button>
       )}
 
       {showResult && info.unsourced.length === 0 && (
-        <span className="flex items-center gap-1 text-green-700">
+        <span className={`flex items-center gap-1 text-green-700 ${said}`}>
           <Check className="h-3.5 w-3.5" /> Ready{info.language ? ` in ${info.language}` : ''} — read it, then send
         </span>
       )}
       {showResult && info.unsourced.length > 0 && (
-        <span className="flex items-center gap-1 text-amber-700">
+        <span className={`flex items-center gap-1 text-amber-700 ${said}`}>
           <AlertTriangle className="h-3.5 w-3.5" />
           Check {info.unsourced.join(', ')} — not in your notes or the chat
         </span>
       )}
-      {error && <span className="text-red-600">{error}</span>}
+      {error && <span className={`text-red-600 ${said}`}>{error}</span>}
     </div>
   )
 }
