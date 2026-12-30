@@ -182,7 +182,8 @@ describe('holding two memberships does not break the app', () => {
   // one row, pinned to that company, active only — two memberships cannot
   // make the read fail or pick at random.
   it('both contexts read the current membership through the shared helper', () => {
-    for (const f of files) expect(read(f), f).toMatch(/currentMembership(<[^>]*>)?\(/)
+    // The company context uses the side-by-side form of the same helper.
+    for (const f of files) expect(read(f), f).toMatch(/currentMembership(SideBySide)?(<[^>]*>)?\(/)
   })
 
   it('the helper pins one company, reads active rows, and never .single()', () => {
