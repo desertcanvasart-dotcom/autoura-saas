@@ -15,6 +15,8 @@ import {
   cancellationLines, contractPrice, defaultContractTerms, governingLawNote, standardTerms,
   type ContractSettings, type ContractTerms,
 } from '@/lib/contract-terms'
+import { contractWords, contractDate, type ContractLanguage } from '@/lib/customer-language/contract-words'
+import { documentText } from '@/lib/customer-language/document-words'
 
 interface ContractData {
   /** The operator issuing the contract — the "Service Provider" party. This
@@ -50,11 +52,17 @@ interface ContractData {
   terms?: Partial<ContractTerms>
   /** Noto Sans JP for non-Latin text (lib/pdf/jspdf-font); omitted = Helvetica. */
   font?: JsPdfFont | null
+  /** The customer's; English when absent. */
+  language?: ContractLanguage
 }
 
 export async function generateContractPDF(data: ContractData): Promise<Uint8Array> {
+  const language = data.language ?? 'en'
+  const w = contractWords(language)
+  const footer = documentText(language).w
   const c = data.company
   const company: CompanyIdentity = {
+    footerLabels: { license: footer.licenseNo, tax: footer.taxNo },
     name: c?.name || '',
     email: c?.email || undefined,
     phone: c?.phone || undefined,
@@ -78,13 +86,13 @@ export async function generateContractPDF(data: ContractData): Promise<Uint8Arra
 
   const settings = data.settings ?? {}
   const given = Object.fromEntries(Object.entries(data.terms ?? {}).filter(([, v]) => v !== undefined && v !== null))
-  const terms: ContractTerms = { ...defaultContractTerms(settings), ...given }
+  const terms: ContractTerms = { ...defaultContractTerms(settings, language), ...given }
 
   const [br, bg, bb] = brandColorRgb(company, [100, 124, 71])
   const brand = { r: br, g: bg, b: bb }
-  const issued = formatDateOnly(data.contractDate, 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  const issued = contractDate(data.contractDate, language)
 
-  let y = drawLetterhead(pdf, company, brand, { title: 'Travel Contract', number: data.contractNumber, dateLine: `Dated ${issued}` }, margin)
+  let y = drawLetterhead(pdf, company, brand, { title: w.title, number: data.contractNumber, dateLine: w.dated.replace('{date}', issued) }, margin)
 
   const bottomLimit = pageHeight - footerReserve(pdf, company, contentWidth) - 4
   const ensureSpace = (needed: number) => {
@@ -107,8 +115,16 @@ export async function generateContractPDF(data: ContractData): Promise<Uint8Arra
     y += 8
   }
 
+  // The values sit after the labels: 42 mm in English, more where the words
+  // are longer.
+  pdf.setFont('helvetica', 'bold')
+  pdf.setFontSize(9.5)
+  const valueX = margin + Math.max(42, ...[w.serviceProvider, w.licenseNo, w.totalPrice].map(l => pdf.getTextWidth(l) + 4))
+
   const line = (label: string, value: string, opts: { muted?: boolean } = {}) => {
-    const wrapped = pdf.splitTextToSize(value, contentWidth - 42) as string[]
+    pdf.setFontSize(9.5)
+    pdf.setFont('helvetica', 'normal')
+    const wrapped = pdf.splitTextToSize(value, pageWidth - margin - valueX) as string[]
     ensureSpace(wrapped.length * 5 + 1)
     pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(9.5)
@@ -116,40 +132,40 @@ export async function generateContractPDF(data: ContractData): Promise<Uint8Arra
     pdf.text(label, margin, y)
     pdf.setFont('helvetica', 'normal')
     pdf.setTextColor(opts.muted ? 100 : 30, opts.muted ? 100 : 30, opts.muted ? 100 : 30)
-    pdf.text(wrapped, margin + 42, y)
+    pdf.text(wrapped, valueX, y)
     y += wrapped.length * 5 + 1
   }
 
   // Parties
-  heading('Parties')
-  line('Service Provider', company.name || '(operator not specified)')
-  if (company.address) line('Address', company.address.replace(/\s*\n\s*/g, ', '), { muted: true })
-  if (company.licenseNumber) line('License No.', company.licenseNumber, { muted: true })
+  heading(w.parties)
+  line(w.serviceProvider, company.name || w.noOperator)
+  if (company.address) line(w.address, company.address.replace(/\s*\n\s*/g, ', '), { muted: true })
+  if (company.licenseNumber) line(w.licenseNo, company.licenseNumber, { muted: true })
   y += 3
-  line('Client', data.clientName)
-  if (data.clientEmail) line('Email', data.clientEmail, { muted: true })
-  line('Travelers', data.party ?? `${data.numTravelers} person${data.numTravelers > 1 ? 's' : ''}`)
+  line(w.client, data.clientName)
+  if (data.clientEmail) line(w.email, data.clientEmail, { muted: true })
+  line(w.travellers, data.party ?? w.persons(data.numTravelers))
   y += 6
 
   // Tour details
-  heading('Tour details')
-  line('Tour', data.tourName)
-  line('Dates', `${formatDateOnly(data.startDate, 'en-GB')} – ${formatDateOnly(data.endDate, 'en-GB')}`)
-  line('Destinations', data.destinations)
+  heading(w.tourDetails)
+  line(w.tour, data.tourName)
+  line(w.dates, `${formatDateOnly(data.startDate, w.locale)} – ${formatDateOnly(data.endDate, w.locale)}`)
+  line(w.destinations, data.destinations)
   y += 6
 
   // Financial terms
-  heading('Financial terms')
+  heading(w.financialTerms)
   ensureSpace(10)
   pdf.setFont('helvetica', 'bold')
   pdf.setFontSize(9.5)
   pdf.setTextColor(110, 110, 110)
-  pdf.text('Total price', margin, y)
+  pdf.text(w.totalPrice, margin, y)
   pdf.setFontSize(13)
   pdf.setTextColor(br, bg, bb)
-  pdf.text(contractPrice(data.totalCost, data.currency), margin + 42, y + 0.5)
+  pdf.text(contractPrice(data.totalCost, data.currency, language), valueX, y + 0.5)
   y += 7
-  line('Payment', terms.paymentTerms)
+  line(w.payment, terms.paymentTerms)
   y += 6
 
   const bullets = (title: string, items: string[]) => {
@@ -179,16 +195,16 @@ export async function generateContractPDF(data: ContractData): Promise<Uint8Arra
     y += 5
   }
 
-  if (terms.inclusions.length) bullets('Inclusions', terms.inclusions)
-  if (terms.exclusions.length) bullets('Exclusions', terms.exclusions)
+  if (terms.inclusions.length) bullets(w.inclusions, terms.inclusions)
+  if (terms.exclusions.length) bullets(w.exclusions, terms.exclusions)
 
-  bullets('Cancellation policy', cancellationLines(terms))
-  if (terms.flightCancellation.trim()) { heading('Flight cancellation'); paragraph(terms.flightCancellation) }
-  if (terms.noShowPolicy.trim()) { heading('No-show policy'); paragraph(terms.noShowPolicy) }
-  if (terms.forceMajeure.trim()) { heading('Force majeure'); paragraph(terms.forceMajeure) }
+  bullets(w.cancellationPolicy, cancellationLines(terms, language))
+  if (terms.flightCancellation.trim()) { heading(w.flightCancellation); paragraph(terms.flightCancellation) }
+  if (terms.noShowPolicy.trim()) { heading(w.noShow); paragraph(terms.noShowPolicy) }
+  if (terms.forceMajeure.trim()) { heading(w.forceMajeure); paragraph(terms.forceMajeure) }
 
-  heading('Terms and conditions')
-  standardTerms(company.name, settings).forEach((section, i) => {
+  heading(w.terms)
+  standardTerms(company.name, settings, language).forEach((section, i) => {
     ensureSpace(12)
     pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(9.5)
@@ -200,10 +216,10 @@ export async function generateContractPDF(data: ContractData): Promise<Uint8Arra
   })
   y += 3
 
-  if (terms.specialNotes.trim()) { heading('Special notes'); paragraph(terms.specialNotes) }
+  if (terms.specialNotes.trim()) { heading(w.specialNotes); paragraph(terms.specialNotes) }
 
   // Signatures
-  heading('Signatures', 30)
+  heading(w.signatures, 30)
   y += 12
   const sigWidth = (contentWidth - 16) / 2
   pdf.setDrawColor(170, 170, 170)
@@ -213,18 +229,18 @@ export async function generateContractPDF(data: ContractData): Promise<Uint8Arra
   pdf.setFont('helvetica', 'normal')
   pdf.setFontSize(8.5)
   pdf.setTextColor(110, 110, 110)
-  pdf.text(company.name ? `Service Provider — ${company.name}` : 'Service Provider', margin, y + 5)
-  pdf.text('Client', pageWidth - margin - sigWidth, y + 5)
-  pdf.text('Date: ______________', margin, y + 11)
-  pdf.text('Date: ______________', pageWidth - margin - sigWidth, y + 11)
+  pdf.text(company.name ? `${w.serviceProvider} — ${company.name}` : w.serviceProvider, margin, y + 5)
+  pdf.text(w.client, pageWidth - margin - sigWidth, y + 5)
+  pdf.text(`${w.signatureDate}: ______________`, margin, y + 11)
+  pdf.text(`${w.signatureDate}: ______________`, pageWidth - margin - sigWidth, y + 11)
   y += 20
-  const note = pdf.splitTextToSize(governingLawNote(settings), contentWidth) as string[]
+  const note = pdf.splitTextToSize(governingLawNote(settings, language), contentWidth) as string[]
   ensureSpace(note.length * 4.5)
   pdf.setFont('helvetica', 'italic')
   pdf.setFontSize(8.5)
   pdf.text(note, margin, y)
 
-  drawFooters(pdf, company, brand, data.contractNumber, margin)
+  drawFooters(pdf, company, brand, data.contractNumber, margin, footer.page)
 
   return new Uint8Array(pdf.output('arraybuffer'))
 }

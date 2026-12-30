@@ -15,16 +15,17 @@
 // says nothing about a country.
 
 import { formatMoney } from '@/lib/currency-totals'
-import { DEFAULT_DEPOSIT_PERCENT } from '@/lib/bookings/deposit-rule'
+import { moneyIn } from '@/lib/customer-language/money'
+import { fill } from '@/lib/customer-language/packs'
+import { isCustomerLanguage } from '@/lib/customer-language/languages'
+import type { ContractLanguage } from '@/lib/customer-language/contract-words'
+import {
+  DEFAULT_DEPOSIT_PERCENT, clausesIn, clean, contractDepositPercent, contractSettingsFromTenant, countryIn, paymentTermsText,
+  type ContractSettings,
+} from '@/lib/contract-payment'
 
-export interface ContractSettings {
-  /** Where the operator runs its trips, e.g. "Egypt". */
-  operatingCountry?: string | null
-  /** e.g. "Egyptian law" or "the laws of England and Wales". */
-  governingLaw?: string | null
-  /** Settings → Organization → deposit; the contract's default. */
-  depositPercent?: number | null
-}
+export { DEFAULT_DEPOSIT_PERCENT, contractDepositPercent, contractSettingsFromTenant, paymentTermsText }
+export type { ContractSettings }
 
 export interface ContractTerms {
   depositPercentage: number
@@ -41,42 +42,26 @@ export interface ContractTerms {
   specialNotes: string
 }
 
-// The same default a booking's deposit falls back to, so the contract asks for
-// what the booking will (it said 10% while bookings asked 30%).
-export { DEFAULT_DEPOSIT_PERCENT }
+/** The governing law is typed in Settings; the usual English ones are translated. */
+const lawIn = (law: string, language: ContractLanguage) => clausesIn(language)?.laws[law.toLowerCase()] ?? law
 
-const clean = (s: string | null | undefined) => (s ?? '').trim()
-
-/** The settings as the tenant row holds them (select('*') or a narrower read). */
-export function contractSettingsFromTenant(t: {
-  operating_country?: string | null
-  contract_governing_law?: string | null
-  deposit_percent?: number | string | null
-} | null | undefined): ContractSettings {
-  const deposit = t?.deposit_percent
-  return {
-    operatingCountry: typeof t?.operating_country === 'string' ? t.operating_country : null,
-    governingLaw: typeof t?.contract_governing_law === 'string' ? t.contract_governing_law : null,
-    depositPercent: deposit === null || deposit === undefined || deposit === '' ? null : Number(deposit),
-  }
-}
-
-export function contractDepositPercent(s: ContractSettings): number {
-  const p = s.depositPercent
-  return typeof p === 'number' && Number.isFinite(p) && p >= 0 && p <= 100 ? p : DEFAULT_DEPOSIT_PERCENT
-}
-
-/** The default payment-terms sentence for a deposit and the operator's country. */
-export function paymentTermsText(depositPercent: number, s: ContractSettings): string {
-  const country = clean(s.operatingCountry)
-  const balance = country
-    ? `The remaining balance is to be paid upon arrival in ${country}.`
-    : 'The remaining balance is to be paid before the tour starts.'
-  return `A ${depositPercent}% deposit is required at the time of booking to secure the reservation. ${balance}`
-}
-
-export function defaultContractTerms(s: ContractSettings): ContractTerms {
+export function defaultContractTerms(s: ContractSettings, language: ContractLanguage = 'en'): ContractTerms {
   const deposit = contractDepositPercent(s)
+  const own = clausesIn(language)
+  if (own) return {
+    depositPercentage: deposit,
+    paymentTerms: paymentTermsText(deposit, s, language),
+    inclusions: [...own.inclusions],
+    exclusions: [...own.exclusions],
+    cancellation45Days: own.cancellation45Days,
+    cancellation44to30Days: own.cancellation44to30Days,
+    cancellation29to15Days: own.cancellation29to15Days,
+    cancellation14to0Days: own.cancellation14to0Days,
+    flightCancellation: own.flightCancellation,
+    noShowPolicy: own.noShowPolicy,
+    forceMajeure: own.forceMajeure,
+    specialNotes: own.specialNotes,
+  }
   return {
     depositPercentage: deposit,
     paymentTerms: paymentTermsText(deposit, s),
@@ -110,22 +95,33 @@ export function defaultContractTerms(s: ContractSettings): ContractTerms {
 }
 
 /** The cancellation section, as both the page and the PDF print it. */
-export function cancellationLines(t: Pick<ContractTerms, 'cancellation45Days' | 'cancellation44to30Days' | 'cancellation29to15Days' | 'cancellation14to0Days'>): string[] {
+export function cancellationLines(t: Pick<ContractTerms, 'cancellation45Days' | 'cancellation44to30Days' | 'cancellation29to15Days' | 'cancellation14to0Days'>, language: ContractLanguage = 'en'): string[] {
+  const own = clausesIn(language)
   return [
-    'Domestic tickets are the only non-refundable part of the trip from day 1.',
+    own?.domesticTickets ?? 'Domestic tickets are the only non-refundable part of the trip from day 1.',
     t.cancellation45Days,
     t.cancellation44to30Days,
     t.cancellation29to15Days,
     t.cancellation14to0Days,
-    'Cancellation fees will be applied on accommodation portions only.',
+    own?.accommodationOnly ?? 'Cancellation fees will be applied on accommodation portions only.',
   ].filter(l => clean(l))
 }
 
 /** The fixed terms and conditions, numbered as the page shows them. */
-export function standardTerms(provider: string, s: ContractSettings): { title: string; text: string[] }[] {
-  const who = clean(provider) || 'The Service Provider'
-  const country = clean(s.operatingCountry)
-  const law = clean(s.governingLaw)
+export function standardTerms(provider: string, s: ContractSettings, language: ContractLanguage = 'en'): { title: string; text: string[] }[] {
+  const own = clausesIn(language)
+  const who = clean(provider) || own?.provider || 'The Service Provider'
+  const country = countryIn(clean(s.operatingCountry), language)
+  const law = lawIn(clean(s.governingLaw), language)
+  if (own) {
+    const values = { provider: who, to: country ? fill(own.documentsTo, { country }) : '' }
+    const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+    return own.standard.map((section, i) => ({
+      title: section.title,
+      // The sixth section is the dispute clause, which names the law when set.
+      text: (i === 5 && law ? [fill(own.disputeWithLaw, { law })] : section.text).map(t => capital(fill(t, values))),
+    }))
+  }
   return [
     { title: 'Booking confirmation', text: [`This contract becomes binding upon receipt of the required deposit and signed contract by ${who}.`] },
     {
@@ -162,16 +158,19 @@ export function standardTerms(provider: string, s: ContractSettings): { title: s
 }
 
 /** The closing line under the signatures. */
-export function governingLawNote(s: ContractSettings): string {
-  const law = clean(s.governingLaw)
+export function governingLawNote(s: ContractSettings, language: ContractLanguage = 'en'): string {
+  const law = lawIn(clean(s.governingLaw), language)
+  const own = clausesIn(language)
+  if (own) return law ? fill(own.lawNote, { law }) : own.lawNoteNone
   return law
     ? `This contract is governed by ${law}, and any disputes will be subject to the jurisdiction of its courts.`
     : 'This contract is governed by the law of the country in which the Service Provider is registered.'
 }
 
 /** "To be confirmed" for a trip with no price — never "NaN" or a crash. */
-export function contractPrice(total: number | null | undefined, currency: string | null | undefined): string {
-  if (typeof total !== 'number' || !Number.isFinite(total)) return 'To be confirmed'
+export function contractPrice(total: number | null | undefined, currency: string | null | undefined, language: ContractLanguage = 'en'): string {
+  if (typeof total !== 'number' || !Number.isFinite(total)) return clausesIn(language)?.toBeConfirmed ?? 'To be confirmed'
+  if (clausesIn(language) && currency) return moneyIn(language)(total, currency)
   // The currency's decimals and separators, the same on every reader's
   // screen — toLocaleString() followed the browser's locale and dropped the
   // cents ("EUR 1.234,5").
@@ -194,7 +193,7 @@ const TEXT_FIELDS = [
 const MAX_TEXT = 2000
 const MAX_ITEMS = 40
 
-export type ContractEdits = Partial<ContractTerms> & { tourName?: string; destinations?: string; totalCost?: number | null }
+export type ContractEdits = Partial<ContractTerms> & { tourName?: string; destinations?: string; totalCost?: number | null; language?: ContractLanguage }
 
 export function sanitizeContractEdits(input: unknown): ContractEdits {
   const out: ContractEdits = {}
@@ -211,6 +210,8 @@ export function sanitizeContractEdits(input: unknown): ContractEdits {
   }
   const dep = src.depositPercentage
   if (typeof dep === 'number' && Number.isFinite(dep) && dep >= 0 && dep <= 100) out.depositPercentage = dep
+  // The language chosen on the page; anything else is left to the client's own.
+  if (isCustomerLanguage(src.language) && (src.language === 'en' || src.language === 'es')) out.language = src.language
   const total = src.totalCost
   if (total === null || (typeof total === 'number' && Number.isFinite(total) && total >= 0)) out.totalCost = total
   return out

@@ -1,7 +1,9 @@
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { serverPdfFontFor } from '@/lib/pdf/jspdf-font-server'
-import { formatMoney } from '@/lib/currency-totals'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
+import { documentMessage } from '@/lib/customer-language/document-message-words'
+import type { CustomerLanguage } from '@/lib/customer-language/languages'
 import { NextRequest, NextResponse } from 'next/server'
 import { loadSenderTenant, type SenderTenant } from '@/lib/sender-tenant'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
@@ -16,7 +18,7 @@ import { checkPublicHttpUrl } from '@/lib/ssrf-guard'
 // The invoice PDF a customer receives on WhatsApp is the SAME document the
 // app downloads (lib/invoice-pdf-generator.ts) on the agency's letterhead —
 // it was a separate, plainer pdf-lib layout with a one-line footer.
-async function invoicePdfBytes(invoice: any, senderTenant: SenderTenant | null): Promise<Uint8Array> {
+async function invoicePdfBytes(invoice: any, senderTenant: SenderTenant | null, language: CustomerLanguage): Promise<Uint8Array> {
   // SSRF: validate the tenant logo URL before the server fetches it.
   const logoUrl = senderTenant?.logo_url
   const logoDataUrl = logoUrl && (await checkPublicHttpUrl(logoUrl)).ok
@@ -25,7 +27,7 @@ async function invoicePdfBytes(invoice: any, senderTenant: SenderTenant | null):
   const company = { ...identityFromTenant(senderTenant), logoDataUrl }
   // The letterhead's own text (address, footer, tagline) counts too: a
   // Japanese address was drawn in Helvetica when only the invoice was checked.
-  const pdf = generateInvoicePDF(invoice, company, await serverPdfFontFor(invoice, identityFromTenant(senderTenant)))
+  const pdf = generateInvoicePDF(invoice, company, await serverPdfFontFor(invoice, identityFromTenant(senderTenant)), language)
   return new Uint8Array(pdf.output('arraybuffer'))
 }
 
@@ -129,9 +131,11 @@ export async function POST(request: NextRequest) {
     const senderTenant = await loadSenderTenant(authResult.tenant_id)
     // The customer receives it SENT — the status flips to 'sent' below, after
     // the PDF was built, so a draft went out stamped "DRAFT".
+    const language = await documentLanguage(supabase, authResult.tenant_id, { clientId: invoice.client_id, itineraryId: invoice.itinerary_id })
     const pdfBytes = await invoicePdfBytes(
       { ...invoice, status: invoice.status === 'draft' ? 'sent' : invoice.status },
-      senderTenant
+      senderTenant,
+      language
     )
 
     // Upload to Supabase Storage (use admin client for storage)
@@ -154,33 +158,30 @@ export async function POST(request: NextRequest) {
     const businessName = senderTenant?.company_name || ''
     const businessEmail = senderTenant?.contact_email || ''
 
-    const issueDate = new Date(invoice.issue_date).toLocaleDateString('en-GB', {
-      day: 'numeric', month: 'long', year: 'numeric'
-    })
-    const dueDate = invoice.due_date 
-      ? new Date(invoice.due_date).toLocaleDateString('en-GB', {
-          day: 'numeric', month: 'long', year: 'numeric'
-        })
-      // No due date: the terms on the invoice say when — never "On Arrival".
-      : 'As per the payment terms on the invoice'
+    const text = documentMessage(language)
+    const { w, fill } = text
+    const longDate = { day: 'numeric', month: 'long', year: 'numeric' } as const
+    const issueDate = text.date(invoice.issue_date, longDate)
+    // No due date: the terms on the invoice say when — never "On Arrival".
+    const dueDate = invoice.due_date ? text.date(invoice.due_date, longDate) : w.dueByTerms
 
-    const typeLabel = invoice.invoice_type === 'deposit' 
-      ? `Deposit Invoice (${invoice.deposit_percent}%)`
+    const typeLabel = invoice.invoice_type === 'deposit'
+      ? fill(w.depositType, { p: invoice.deposit_percent ?? 0 })
       : invoice.invoice_type === 'final'
-        ? 'Final Balance Invoice'
-        : 'Invoice'
+        ? w.finalType
+        : w.invoiceLine
 
     const message = (businessName ? `📄 *${businessName}* 📄\n\n` : '') +
-      `Dear ${invoice.client_name},\n\n` +
-      `Please find your invoice attached.\n\n` +
+      `${fill(w.dear, { name: invoice.client_name })}\n\n` +
+      `${w.invoiceAttached}\n\n` +
       `🧾 *${typeLabel}*\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
-      `📋 *Invoice:* ${invoice.invoice_number}\n` +
-      `📅 *Issue Date:* ${issueDate}\n` +
-      `⏰ *Due Date:* ${dueDate}\n\n` +
-      `💰 *Balance Due: ${formatMoney(invoice.balance_due, invoice.currency)}*\n\n` +
-      (businessEmail ? `For questions, contact us:\n📧 ${businessEmail}\n\n` : '') +
-      `Thank you! 🙏\n${businessName ? businessName + ' Team' : 'Your travel team'}`
+      `📋 *${w.invoiceLine}:* ${invoice.invoice_number}\n` +
+      `📅 *${w.issueDate}* ${issueDate}\n` +
+      `⏰ *${w.dueDate}* ${dueDate}\n\n` +
+      `💰 *${w.balanceDue} ${text.money(invoice.balance_due ?? 0, invoice.currency ?? 'EUR')}*\n\n` +
+      (businessEmail ? `${w.questions}\n📧 ${businessEmail}\n\n` : '') +
+      `${w.thankYou} 🙏\n${businessName ? fill(w.team, { company: businessName }) : w.yourTeam}`
 
 
 

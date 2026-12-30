@@ -1,18 +1,18 @@
 'use client'
 
-import { pricedWithChildren, tripPartyText } from '@/lib/quotes/quote-travellers'
-import { formatMoney } from '@/lib/currency-totals'
+import { pricedWithChildren } from '@/lib/quotes/quote-travellers'
+import { CONTRACT_LANGUAGES, contractWords, contractDate, contractLanguage, contractPartyText, type ContractLanguage } from '@/lib/customer-language/contract-words'
+import { loadDocumentLanguage } from '@/lib/customer-language/document-language'
+import { moneyIn } from '@/lib/customer-language/money'
+import { createClient } from '@/app/supabase'
+import { fetchPack, packFor } from '@/lib/customer-language/packs'
 import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
 import { identityFromTenant } from '@/lib/company-identity'
 import { DocumentLetterhead, DocumentFooter } from '@/components/documents/Letterhead'
 import { todayLocal } from '@/lib/today'
-// A YYYY-MM-DD is a calendar day: new Date() read it as UTC midnight, so the
-// page said "October 11" for a 12 October trip west of Greenwich (the PDF
-// already used formatDateOnly).
-import { formatDateOnly } from '@/lib/date-utils'
 import { useTenant } from '@/app/contexts/TenantContext'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import WhatsAppButton from '@/app/components/whatsapp/whatsapp-button'
 import Link from 'next/link'
@@ -39,6 +39,7 @@ function contractTotal(itin: { total_cost?: unknown; margin_percent?: unknown; s
 // tour_name, destinations and parsed_data — none of which exist).
 interface Itinerary {
   id: string
+  client_id?: string | null
   itinerary_code: string
   client_name: string
   client_email: string
@@ -78,6 +79,15 @@ interface ContractData extends ContractTerms {
   totalCost: number | null
 }
 
+/** The terms that nobody has typed over, moved from one default to another. */
+function swapDefaults<T extends ContractTerms>(current: T, before: ContractTerms, after: ContractTerms): T {
+  const next = { ...current }
+  for (const key of Object.keys(after) as Array<keyof ContractTerms>) {
+    if (JSON.stringify(current[key]) === JSON.stringify(before[key])) Object.assign(next, { [key]: after[key] })
+  }
+  return next
+}
+
 export default function ContractPage() {
   const { tenant } = useTenant()
   const params = useParams()
@@ -85,6 +95,10 @@ export default function ContractPage() {
   const [loading, setLoading] = useState(true)
   const [editMode, setEditMode] = useState(true)
   const [saving, setSaving] = useState(false)
+  // The contract's language: the client's, until the operator picks another.
+  const [language, setLanguage] = useState<ContractLanguage>('en')
+  const picked = useRef(false)
+  const w = contractWords(language)
 
   const [contractData, setContractData] = useState<ContractData>({
     contractNumber: '',
@@ -113,12 +127,30 @@ export default function ContractPage() {
   // fields then, without overwriting anything already typed.
   const settings = contractSettingsFromTenant(tenant)
 
+  const changeLanguage = (next: ContractLanguage) => {
+    if (next === language) return
+    setContractData(prev => {
+      const own = { ...settings, depositPercent: prev.depositPercentage }
+      return swapDefaults(prev, defaultContractTerms(own, language), defaultContractTerms(own, next))
+    })
+    setLanguage(next)
+  }
+
+  useEffect(() => {
+    if (!itinerary || !tenant?.id || picked.current) return
+    let gone = false
+    loadDocumentLanguage(createClient(), tenant.id, { clientId: itinerary.client_id, itineraryId: itinerary.id })
+      .then(found => { if (!gone && !picked.current) changeLanguage(contractLanguage(found)) })
+    return () => { gone = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- looked up once per trip, never over the operator's own choice
+  }, [itinerary?.id, tenant?.id])
+
   useEffect(() => {
     if (!tenant) return
     // The operator's own deposit and country replace the generic defaults —
     // but only where nothing has been typed over them yet.
-    const generic = defaultContractTerms({})
-    const own = defaultContractTerms(contractSettingsFromTenant(tenant))
+    const generic = defaultContractTerms({}, language)
+    const own = defaultContractTerms(contractSettingsFromTenant(tenant), language)
     setContractData(prev => ({
       ...prev,
       serviceProvider: prev.serviceProvider || tenant.company_name || '',
@@ -127,6 +159,7 @@ export default function ContractPage() {
       ...(prev.depositPercentage === generic.depositPercentage ? { depositPercentage: own.depositPercentage } : {}),
       ...(prev.paymentTerms === generic.paymentTerms ? { paymentTerms: own.paymentTerms } : {}),
     }))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a language change moves the defaults itself (changeLanguage)
   }, [tenant])
 
 
@@ -183,8 +216,8 @@ export default function ContractPage() {
     setContractData(prev => ({
       ...prev,
       depositPercentage: pct,
-      paymentTerms: prev.paymentTerms === paymentTermsText(prev.depositPercentage, settings)
-        ? paymentTermsText(pct, settings)
+      paymentTerms: prev.paymentTerms === paymentTermsText(prev.depositPercentage, settings, language)
+        ? paymentTermsText(pct, settings, language)
         : prev.paymentTerms,
     }))
   }
@@ -227,7 +260,7 @@ export default function ContractPage() {
   }
 
   // "2 adults, 1 child (7)", unless the number was changed on the contract.
-  const party = itinerary && contractTravelers(itinerary) === contractData.numTravelers ? tripPartyText(itinerary) : null
+  const party = itinerary && contractTravelers(itinerary) === contractData.numTravelers ? contractPartyText(itinerary, language) : null
 
   const handleDownloadPDF = async () => {
     setSaving(true)
@@ -251,6 +284,7 @@ export default function ContractPage() {
         totalCost: contractData.totalCost,
         currency: itinerary?.currency || '',
         settings,
+        language,
         terms: editedTerms,
         font: await browserPdfFontFor(contractData, editedTerms, settings, identityFromTenant(tenant)),
       })
@@ -311,6 +345,14 @@ export default function ContractPage() {
           <BackLink fallbackHref={`/itineraries/${itinerary.id}`} fallbackLabel={tripRef.code || 'Trip'} trip={tripRef} />
           
           <div className="flex gap-2">
+            <select
+              aria-label="Contract language"
+              value={language}
+              onChange={(e) => { picked.current = true; const next = e.target.value as ContractLanguage; void fetchPack(next).then(() => changeLanguage(next)) }}
+              className="border border-gray-300 text-gray-700 px-2 py-1.5 rounded-md text-sm bg-white"
+            >
+              {CONTRACT_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+            </select>
             <button
               onClick={() => setEditMode(!editMode)}
               className="border border-gray-300 text-gray-700 px-3 py-1.5 rounded-md hover:bg-gray-50 flex items-center gap-1.5 text-sm font-medium"
@@ -341,7 +383,7 @@ export default function ContractPage() {
               <WhatsAppButton 
                 itineraryId={params.id as string}
                 type="contract"
-                contractEdits={{ ...editedTerms, tourName: contractData.tourPackage, destinations: contractData.destinations, totalCost: contractData.totalCost }}
+                contractEdits={{ ...editedTerms, tourName: contractData.tourPackage, destinations: contractData.destinations, totalCost: contractData.totalCost, language }}
                 clientPhone={itinerary.client_phone}
                 clientName={itinerary.client_name}
                 onSuccess={() => {
@@ -355,12 +397,12 @@ export default function ContractPage() {
         {/* COMPACT CONTRACT FORM/PREVIEW */}
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
           {/* Header: the agency's letterhead (Settings → Organization) */}
-          <DocumentLetterhead company={identityFromTenant(tenant)} title="Travel Contract" number={contractData.contractNumber} />
+          <DocumentLetterhead company={identityFromTenant(tenant)} title={w.title} number={contractData.contractNumber} />
           <div className="p-6 space-y-6">
 
           {/* Title */}
           <div className="text-center border-b border-gray-200 pb-4">
-            <h1 className="text-2xl font-semibold text-gray-900 mb-3">TRAVEL CONTRACT</h1>
+            <h1 className="text-2xl font-semibold text-gray-900 mb-3">{w.title.toUpperCase()}</h1>
             {editMode ? (
               <div className="space-y-2 max-w-2xl mx-auto">
                 <div className="flex items-center gap-3">
@@ -384,15 +426,15 @@ export default function ContractPage() {
               </div>
             ) : (
               <div className="space-y-0.5 text-xs text-gray-600">
-                <p><strong>Contract Number:</strong> {contractData.contractNumber}</p>
-                <p><strong>Date:</strong> {formatDateOnly(contractData.contractDate, 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                <p><strong>{w.contractNumber}:</strong> {contractData.contractNumber}</p>
+                <p><strong>{w.date}:</strong> {contractDate(contractData.contractDate, language)}</p>
               </div>
             )}
           </div>
 
           {/* Parties */}
           <div>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">PARTIES</h2>
+            <h2 className="text-lg font-bold text-gray-900 mb-3">{w.parties.toUpperCase()}</h2>
             
             {editMode ? (
               <>
@@ -458,19 +500,19 @@ export default function ContractPage() {
             ) : (
               <>
                 <div className="mb-4">
-                  <h3 className="font-semibold text-gray-900 mb-1 text-sm">Service Provider:</h3>
+                  <h3 className="font-semibold text-gray-900 mb-1 text-sm">{w.serviceProvider}:</h3>
                   <p className="text-sm text-gray-700">{contractData.serviceProvider}</p>
-                  <p className="text-gray-600 text-xs">Website: {contractData.providerWebsite}</p>
+                  <p className="text-gray-600 text-xs">{w.website}: {contractData.providerWebsite}</p>
                   <p className="text-gray-600 text-xs">{contractData.providerLocation}</p>
                 </div>
 
                 <div>
-                  <h3 className="font-semibold text-gray-900 mb-1 text-sm">Client(s):</h3>
-                  <p className="text-sm text-gray-700"><strong>Primary Traveler:</strong> {contractData.clientName}</p>
+                  <h3 className="font-semibold text-gray-900 mb-1 text-sm">{w.clients}:</h3>
+                  <p className="text-sm text-gray-700"><strong>{w.primaryTraveller}:</strong> {contractData.clientName}</p>
                   {contractData.clientEmail && (
                     <p className="text-gray-600 text-xs">{contractData.clientEmail}</p>
                   )}
-                  <p className="text-sm text-gray-700 mt-1"><strong>Number of Travelers:</strong> {party ?? `${contractData.numTravelers} ${contractData.numTravelers === 1 ? 'person' : 'persons'}`}</p>
+                  <p className="text-sm text-gray-700 mt-1"><strong>{w.travellerCount}:</strong> {party ?? w.persons(contractData.numTravelers)}</p>
                 </div>
               </>
             )}
@@ -478,7 +520,7 @@ export default function ContractPage() {
 
           {/* Tour Details */}
           <div>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">TOUR DETAILS</h2>
+            <h2 className="text-lg font-bold text-gray-900 mb-3">{w.tourDetails.toUpperCase()}</h2>
             {editMode ? (
               <div className="space-y-2">
                 <div>
@@ -533,18 +575,18 @@ export default function ContractPage() {
               </div>
             ) : (
               <div className="space-y-1 text-sm text-gray-700">
-                <p><strong>Tour Package:</strong> {contractData.tourPackage}</p>
-                <p><strong>Tour Start Date:</strong> {formatDateOnly(contractData.startDate, 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
-                <p><strong>Tour End Date:</strong> {formatDateOnly(contractData.endDate, 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
-                <p><strong>Total Duration:</strong> {contractData.duration}</p>
-                <p><strong>Destinations:</strong> {contractData.destinations}</p>
+                <p><strong>{w.tourPackage}:</strong> {contractData.tourPackage}</p>
+                <p><strong>{w.startDate}:</strong> {contractDate(contractData.startDate, language)}</p>
+                <p><strong>{w.endDate}:</strong> {contractDate(contractData.endDate, language)}</p>
+                <p><strong>{w.duration}:</strong> {itinerary && contractData.duration === contractDuration(itinerary) ? w.days(parseInt(contractData.duration, 10)) : contractData.duration}</p>
+                <p><strong>{w.destinations}:</strong> {contractData.destinations}</p>
               </div>
             )}
           </div>
 
           {/* Financial Terms */}
           <div>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">FINANCIAL TERMS</h2>
+            <h2 className="text-lg font-bold text-gray-900 mb-3">{w.financialTerms.toUpperCase()}</h2>
             {editMode ? (
               <div className="space-y-3">
                 <div>
@@ -585,19 +627,19 @@ export default function ContractPage() {
               <>
                 <div className="bg-primary-50 border border-primary-200 rounded-md p-4 mb-3">
                   <p className="text-lg font-bold text-gray-900">
-                    Total Package Price: <span className="text-primary-600">{contractPrice(contractData.totalCost, itinerary?.currency)}</span>
+                    {w.totalPackagePrice}: <span className="text-primary-600">{contractPrice(contractData.totalCost, itinerary?.currency, language)}</span>
                   </p>
                   {contractData.numTravelers > 0 && contractData.totalCost !== null && (
                     <p className="text-gray-600 text-xs mt-1">
                       {/* With child prices, total ÷ travellers is nobody's price. */}
                       {pricedWithChildren(itinerary)
-                        ? `(for ${party ?? `${contractData.numTravelers} travelers`})`
-                        : <>({formatMoney(contractData.totalCost / contractData.numTravelers, itinerary?.currency || 'EUR')} per person × {contractData.numTravelers} {contractData.numTravelers === 1 ? 'traveler' : 'travelers'})</>}
+                        ? `(${w.forParty(party ?? w.persons(contractData.numTravelers))})`
+                        : `(${w.perPerson(moneyIn(language)(contractData.totalCost / contractData.numTravelers, itinerary?.currency || 'EUR'), contractData.numTravelers)})`}
                     </p>
                   )}
                 </div>
 
-                <h3 className="font-semibold text-gray-900 mb-2 text-sm">PAYMENT SCHEDULE</h3>
+                <h3 className="font-semibold text-gray-900 mb-2 text-sm">{w.paymentSchedule.toUpperCase()}</h3>
                 <div className="bg-gray-50 rounded-md p-3 text-xs text-gray-700">
                   <p>{contractData.paymentTerms}</p>
                 </div>
@@ -607,8 +649,8 @@ export default function ContractPage() {
 
           {/* Inclusions */}
           <div>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">INCLUSIONS</h2>
-            <h3 className="font-semibold text-gray-900 mb-2 text-sm">What's Included</h3>
+            <h2 className="text-lg font-bold text-gray-900 mb-3">{w.inclusions.toUpperCase()}</h2>
+            <h3 className="font-semibold text-gray-900 mb-2 text-sm">{w.included}</h3>
             {editMode ? (
               <div className="space-y-1.5">
                 {contractData.inclusions.map((item, index) => (
@@ -644,7 +686,7 @@ export default function ContractPage() {
               </ul>
             )}
 
-            <h3 className="font-semibold text-gray-900 mb-2 mt-4 text-sm">What's Not Included</h3>
+            <h3 className="font-semibold text-gray-900 mb-2 mt-4 text-sm">{w.notIncluded}</h3>
             {editMode ? (
               <div className="space-y-1.5">
                 {contractData.exclusions.map((item, index) => (
@@ -683,7 +725,7 @@ export default function ContractPage() {
 
           {/* Cancellation Policy */}
           <div>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">CANCELLATION POLICY</h2>
+            <h2 className="text-lg font-bold text-gray-900 mb-3">{w.cancellationPolicy.toUpperCase()}</h2>
             
             {editMode ? (
               <div className="space-y-3">
@@ -760,29 +802,29 @@ export default function ContractPage() {
             ) : (
               <div className="space-y-3">
                 <div>
-                  <h3 className="font-semibold text-gray-900 mb-1.5 text-sm">Standard Cancellation Policy</h3>
+                  <h3 className="font-semibold text-gray-900 mb-1.5 text-sm">{w.standardCancellation}</h3>
                   <div className="bg-gray-50 rounded-md p-3 space-y-1 text-xs text-gray-700">
-                    <p>The following cancellation charges apply from the date written notice is received:</p>
-                    {cancellationLines(contractData).map((l, i) => <p key={i}>• {l}</p>)}
+                    <p>{w.cancellationIntro}</p>
+                    {cancellationLines(contractData, language).map((l, i) => <p key={i}>• {l}</p>)}
                   </div>
                 </div>
 
                 <div>
-                  <h3 className="font-semibold text-gray-900 mb-1.5 text-sm">Flight Cancellation Policy</h3>
+                  <h3 className="font-semibold text-gray-900 mb-1.5 text-sm">{w.flightPolicy}</h3>
                   <p className="text-xs text-gray-700 bg-gray-50 rounded-md p-3">
                     {contractData.flightCancellation}
                   </p>
                 </div>
 
                 <div>
-                  <h3 className="font-semibold text-gray-900 mb-1.5 text-sm">No-Show Policy</h3>
+                  <h3 className="font-semibold text-gray-900 mb-1.5 text-sm">{w.noShow}</h3>
                   <p className="text-xs text-gray-700 bg-gray-50 rounded-md p-3">
                     {contractData.noShowPolicy}
                   </p>
                 </div>
 
                 <div>
-                  <h3 className="font-semibold text-gray-900 mb-1.5 text-sm">Force Majeure</h3>
+                  <h3 className="font-semibold text-gray-900 mb-1.5 text-sm">{w.forceMajeure}</h3>
                   <p className="text-xs text-gray-700 bg-gray-50 rounded-md p-3">
                     {contractData.forceMajeure}
                   </p>
@@ -793,12 +835,12 @@ export default function ContractPage() {
 
           {/* Terms & Conditions */}
           <div>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">TERMS AND CONDITIONS</h2>
+            <h2 className="text-lg font-bold text-gray-900 mb-3">{w.terms.toUpperCase()}</h2>
             
             {/* lib/contract-terms: the same sections the PDF prints, naming the
                 country and governing law from Settings → Organization. */}
             <div className="space-y-3 text-xs">
-              {standardTerms(contractData.serviceProvider, settings).map((section, i) => (
+              {standardTerms(contractData.serviceProvider, settings, language).map((section, i) => (
                 <div key={section.title}>
                   <h3 className="font-semibold text-gray-900 mb-1">{i + 1}. {section.title.toUpperCase()}</h3>
                   {section.text.length > 1 ? (
@@ -815,7 +857,7 @@ export default function ContractPage() {
 
           {/* Special Notes */}
           <div>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">SPECIAL NOTES</h2>
+            <h2 className="text-lg font-bold text-gray-900 mb-3">{w.specialNotes.toUpperCase()}</h2>
             
             {editMode ? (
               <div>
@@ -837,37 +879,37 @@ export default function ContractPage() {
 
           {/* Signatures */}
           <div className="border-t border-gray-200 pt-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-3">SIGNATURES</h2>
+            <h2 className="text-lg font-bold text-gray-900 mb-3">{w.signatures.toUpperCase()}</h2>
             <p className="text-xs text-gray-700 mb-6">
-              By signing below, both parties acknowledge they have read, understood, and agree to be bound by the terms and conditions of this contract.
+              {w.acceptance}
             </p>
 
             <div className="space-y-6">
               <div>
                 <p className="font-semibold text-gray-900 mb-3 text-sm">{contractData.serviceProvider}</p>
                 <div className="border-b border-gray-300 w-80 mb-1.5"></div>
-                <p className="text-xs text-gray-600">Date: _______________</p>
+                <p className="text-xs text-gray-600">{w.signatureDate}: _______________</p>
               </div>
 
               <div>
-                <p className="font-semibold text-gray-900 mb-3 text-sm">Client Acceptance:</p>
+                <p className="font-semibold text-gray-900 mb-3 text-sm">{w.clientAcceptance}:</p>
                 <div className="mb-5">
                   <p className="text-xs text-gray-700 mb-1.5">{contractData.clientName}</p>
                   <div className="border-b border-gray-300 w-80 mb-1.5"></div>
-                  <p className="text-xs text-gray-600">Date: _______________</p>
+                  <p className="text-xs text-gray-600">{w.signatureDate}: _______________</p>
                 </div>
               </div>
             </div>
 
             <div className="mt-6 pt-5 border-t border-gray-200">
-              <p className="font-semibold text-gray-900 mb-1 text-sm">Contract Effective Date:</p>
-              <p className="text-xs text-gray-700">Upon receipt of signed contract and deposit payment</p>
+              <p className="font-semibold text-gray-900 mb-1 text-sm">{w.effectiveDate}:</p>
+              <p className="text-xs text-gray-700">{w.effectiveText}</p>
               
-              <p className="font-semibold text-gray-900 mb-1 mt-3 text-sm">Contract Expiration:</p>
-              <p className="text-xs text-gray-700">{formatDateOnly(contractData.endDate, 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })} (completion of tour services)</p>
+              <p className="font-semibold text-gray-900 mb-1 mt-3 text-sm">{w.expiration}:</p>
+              <p className="text-xs text-gray-700">{w.expirationText.replace('{date}', contractDate(contractData.endDate, language))}</p>
               
               <p className="text-xs text-gray-500 italic mt-5">
-                {governingLawNote(settings)}
+                {governingLawNote(settings, language)}
               </p>
             </div>
           </div>
@@ -875,7 +917,7 @@ export default function ContractPage() {
 
           {/* Footer: Settings → Organization */}
           <div className="border-t border-gray-100 bg-gray-50/60 px-6 py-4">
-            <DocumentFooter company={identityFromTenant(tenant)} />
+            <DocumentFooter company={{ ...identityFromTenant(tenant), footerLabels: language === 'es' ? { license: w.licenseNo, tax: String(packFor('es')?.document.taxNo ?? 'Tax No.') } : undefined }} />
           </div>
         </div>
       </div>
