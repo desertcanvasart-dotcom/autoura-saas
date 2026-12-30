@@ -5,6 +5,9 @@ import { describe, expect, it } from 'vitest'
 import SlotRow from '@/app/pricing-grid/components/SlotRow'
 import GridSummary from '@/app/pricing-grid/components/GridSummary'
 import { SLOT_DEFINITIONS, type RateOption, type SelectedItem } from '@/app/pricing-grid/types'
+import { getCurrencySymbol } from '@/lib/currency'
+
+const sym = getCurrencySymbol('EUR')
 
 // The calmer Quote Builder (owner, 2026-12-30): a day reads like a bill, what
 // changes a line waits on that line, and one price bar says the price once.
@@ -21,11 +24,11 @@ describe('a service line', () => {
   const tickets = [opt('a', 'Temple A', 10), opt('b', 'Temple B', 5)]
   it('says each price when there are several, and the sum once', () => {
     const html = row('entrance_fees', [item('a', 'Temple A', 10), item('b', 'Temple B', 5)], tickets)
-    for (const t of ['Temple A', '€10.00', 'Temple B', '€5.00', '€15.00']) expect(html).toContain(t)
+    for (const t of ['Temple A', `${sym}10.00`, 'Temple B', `${sym}5.00`, `${sym}15.00`]) expect(html).toContain(t)
     expect(html).toContain('aria-label="Remove Temple A"')
   })
   it('says the price of a single pick once', () => {
-    expect(row('entrance_fees', [item('a', 'Temple A', 10)], tickets).match(/€10\.00/g)).toHaveLength(1)
+    expect(row('entrance_fees', [item('a', 'Temple A', 10)], tickets).split(`${sym}10.00`)).toHaveLength(2)
   })
   it('keeps the actions reachable by keyboard and on a phone', () => {
     const html = row('entrance_fees', [item('a', 'Temple A', 10)], tickets)
@@ -45,7 +48,7 @@ describe('a service line', () => {
     const html = row('accommodation', [item('h', 'Hotel', 60), item('h~s', 'Single supplement', 20)], [opt('h', 'Hotel', 60)])
     expect(html).toContain('Single supplement')
     expect(html).not.toContain('aria-label="Remove Single supplement"')
-    expect(html).toContain('€80.00')
+    expect(html).toContain(`${sym}80.00`)
   })
   it('opens the list of a service just added', () => {
     expect(row('entrance_fees', [], tickets, { startOpen: true })).toContain('placeholder="Search…"')
