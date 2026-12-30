@@ -83,7 +83,8 @@ export type ModelCall = (req: {
   schema: Record<string, unknown>
 }) => Promise<ModelReply>
 
-const LANGUAGE_NAMES: Record<string, string> = { en: 'English', fr: 'French', es: 'Spanish' }
+// Spanish as on every customer page (owner, 2026-12-30).
+const LANGUAGE_NAMES: Record<string, string> = { en: 'English', fr: 'French', es: 'European Spanish (Spain)' }
 
 // ---------- the prompt ----------
 
@@ -161,6 +162,7 @@ export function draftPrompt(input: DraftInput, slots: SlotKey[]): string {
   }
   const parts = [
     `Language: write in ${LANGUAGE_NAMES[input.language] ?? input.language} only.`,
+    input.language === 'es' ? 'Address the traveller as "usted", never "tú".' : '',
     `Tone of voice: ${input.brand.tone}.`,
     input.brand.claims.length ? `Claims this agency may make (and no others): ${input.brand.claims.join('; ')}.` : 'This agency has listed no claims it may make: make none.',
     input.brand.avoid.length ? `Words and phrases to avoid: ${input.brand.avoid.join('; ')}.` : '',
