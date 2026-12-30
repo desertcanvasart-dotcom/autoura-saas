@@ -5,7 +5,7 @@
 // Signed in: the trip now, coming up, open quotes and past trips. Each trip
 // opens through /api/traveller/open, which checks it is theirs again.
 
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { adminDb } from '@/lib/supabase-server'
 import { loadCustomerLook } from '@/lib/customer-page/load-look'
@@ -14,19 +14,33 @@ import { whatsAppCodeTemplate } from '@/lib/supplier-accounts'
 import { travellerCookieName } from '@/lib/traveller-accounts'
 import { travellerCompany, travellerFromToken } from '@/lib/traveller-session'
 import { loadTravellerTrips, type TravellerBooking, type TravellerQuote } from '@/lib/traveller-trips'
+import { LANGUAGE_INFO } from '@/lib/customer-language/languages'
+import type { ContractLanguage } from '@/lib/customer-language/contract-words'
+import { fill } from '@/lib/customer-language/packs'
+import { browserLanguage, signInWords, travellerPageWords } from '@/lib/customer-language/traveller-page-words'
 import SignInForm from './SignInForm'
 import SignOutButton from './SignOutButton'
 import st from './my-trips.module.css'
 
-const day = (d: string | null) => d
-  ? new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-  : null
-const span = (a: string | null, b: string | null) => {
-  const s = day(a), e = day(b)
-  return s && e && s !== e ? `${s} – ${e}` : s ?? 'Dates to be set'
+const formats = (language: ContractLanguage, datesToSet: string) => {
+  const locale = LANGUAGE_INFO[language].locale
+  const day = (d: string | null) => d
+    ? new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    : null
+  const span = (a: string | null, b: string | null) => {
+    const s = day(a), e = day(b)
+    return s && e && s !== e ? `${s} – ${e}` : s ?? datesToSet
+  }
+  const money = (n: number, currency: string | null) => {
+    try { return new Intl.NumberFormat(locale, { style: 'currency', currency: currency || 'EUR', maximumFractionDigits: 2 }).format(n) } catch { return `${n} ${currency ?? ''}`.trim() }
+  }
+  return { day, span, money }
 }
-const money = (n: number, currency: string | null) => {
-  try { return new Intl.NumberFormat('en-GB', { style: 'currency', currency: currency || 'EUR', maximumFractionDigits: 2 }).format(n) } catch { return `${n} ${currency ?? ''}`.trim() }
+
+/** The tab's title, in the browser's language. */
+export async function myTripsMetadata() {
+  const w = travellerPageWords(browserLanguage((await headers()).get('accept-language')))
+  return { title: w.myTrips, robots: { index: false, follow: false } }
 }
 
 export default async function MyTrips({ companyId }: { companyId: string | null }) {
@@ -35,15 +49,19 @@ export default async function MyTrips({ companyId }: { companyId: string | null 
   if (!company) notFound()
   const look = await loadCustomerLook(db, company.id)
   const session = await travellerFromToken(db, company.id, (await cookies()).get(travellerCookieName(company.id))?.value)
+  const language = browserLanguage((await headers()).get('accept-language'))
+  const w = travellerPageWords(language)
+  const { day, span, money } = formats(language, w.datesToSet)
+  const title = fill(w.title, { company: look.companyName || company.name })
   const open = (q: string) => `/api/traveller/open?company=${company.id}&${q}`
 
   if (!session) {
     return (
-      <CustomerFrame look={look}>
+      <CustomerFrame look={look} words={w} lang={language}>
         <div className={st.wrap}>
-          <h1 className={st.title}>Your trips with {look.companyName || company.name}</h1>
-          <p className={st.intro}>See your coming trip, your quotes and your past journeys in one place.</p>
-          <SignInForm company={company.id} whatsApp={!!whatsAppCodeTemplate()} />
+          <h1 className={st.title}>{title}</h1>
+          <p className={st.intro}>{w.intro}</p>
+          <SignInForm company={company.id} whatsApp={!!whatsAppCodeTemplate()} language={language} words={signInWords(language)} />
         </div>
       </CustomerFrame>
     )
@@ -56,56 +74,56 @@ export default async function MyTrips({ companyId }: { companyId: string | null 
   const bookingCard = (b: TravellerBooking) => (
     <a key={b.id} className={st.card} href={open(`booking=${b.id}`)}>
       <div className={st.cardTop}>
-        <span className={st.tripName}>{b.tripName || 'Your trip'}</span>
+        <span className={st.tripName}>{b.tripName || w.yourTrip}</span>
         <span className={st.dates}>{span(b.startDate, b.endDate)}</span>
       </div>
       <div className={st.meta}>
-        {b.bookingNumber ? `Booking ${b.bookingNumber}` : 'Booking'}
-        {b.role === 'traveller' ? ' · you are travelling on this trip' : ''}
+        {b.bookingNumber ? fill(w.bookingNumber, { number: b.bookingNumber }) : w.booking}
+        {b.role === 'traveller' ? w.youTravel : ''}
       </div>
       {b.role === 'lead' && b.phase !== 'past' && b.balanceDue != null && b.balanceDue > 0 && (
-        <div className={st.due}>Still to pay: {money(b.balanceDue, b.currency)}</div>
+        <div className={st.due}>{fill(w.stillToPay, { amount: money(b.balanceDue, b.currency) })}</div>
       )}
     </a>
   )
   const quoteCard = (q: TravellerQuote) => (
     <a key={q.id} className={st.card} href={open(`quote=${q.id}`)}>
       <div className={st.cardTop}>
-        <span className={st.tripName}>{q.tripName || 'Your proposal'}</span>
+        <span className={st.tripName}>{q.tripName || w.yourProposal}</span>
         <span className={st.dates}>{span(q.startDate, q.endDate)}</span>
       </div>
       <div className={st.meta}>
-        {q.quoteNumber ? `Proposal ${q.quoteNumber}` : 'Proposal'}
-        {q.validUntil ? ` · valid until ${day(q.validUntil)}` : ''}
+        {q.quoteNumber ? fill(w.proposalNumber, { number: q.quoteNumber }) : w.proposal}
+        {q.validUntil ? fill(w.validUntil, { date: day(q.validUntil) ?? '' }) : ''}
       </div>
     </a>
   )
 
   return (
-    <CustomerFrame look={look}>
+    <CustomerFrame look={look} words={w} lang={language}>
       <div className={st.wrap}>
         <div className={st.who}>
-          <span>Signed in as {shownAs}</span>
-          <SignOutButton company={company.id} />
+          <span>{fill(w.signedInAs, { who: shownAs })}</span>
+          <SignOutButton company={company.id} label={signInWords(language).signOut} />
         </div>
-        <h1 className={st.title} style={{ marginTop: 16 }}>Your trips with {look.companyName || company.name}</h1>
+        <h1 className={st.title} style={{ marginTop: 16 }}>{title}</h1>
 
         {none && (
           <p className={st.empty}>
-            We have no trips under this address yet. If you booked with another email or number, sign out and use that one, or contact us.
+            {w.none}
           </p>
         )}
         {trips.now.length > 0 && (
-          <section className={st.group}><h2 className={st.groupTitle}>On your trip now</h2>{trips.now.map(bookingCard)}</section>
+          <section className={st.group}><h2 className={st.groupTitle}>{w.now}</h2>{trips.now.map(bookingCard)}</section>
         )}
         {trips.upcoming.length > 0 && (
-          <section className={st.group}><h2 className={st.groupTitle}>Coming up</h2>{trips.upcoming.map(bookingCard)}</section>
+          <section className={st.group}><h2 className={st.groupTitle}>{w.upcoming}</h2>{trips.upcoming.map(bookingCard)}</section>
         )}
         {trips.quotes.length > 0 && (
-          <section className={st.group}><h2 className={st.groupTitle}>Proposals for you</h2>{trips.quotes.map(quoteCard)}</section>
+          <section className={st.group}><h2 className={st.groupTitle}>{w.proposals}</h2>{trips.quotes.map(quoteCard)}</section>
         )}
         {trips.past.length > 0 && (
-          <section className={st.group}><h2 className={st.groupTitle}>Past trips</h2>{trips.past.map(bookingCard)}</section>
+          <section className={st.group}><h2 className={st.groupTitle}>{w.past}</h2>{trips.past.map(bookingCard)}</section>
         )}
       </div>
     </CustomerFrame>
