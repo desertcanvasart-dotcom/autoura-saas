@@ -18,10 +18,10 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
   const hasSummary = config.clientName || config.tourName
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl shadow-sm mb-4 overflow-hidden">
+    <div className="bg-white border border-gray-200 rounded-xl mb-3 overflow-hidden">
       {/* Collapsed Header */}
       <div
-        className="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors"
+        className="flex items-center gap-3 px-5 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors"
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <User className="w-4 h-4 text-gray-400" />
@@ -47,7 +47,7 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
               <span className="text-gray-600">{config.tourName}</span>
             )}
             {config.itineraryCode && (
-              <span className="px-2 py-0.5 text-xs font-bold bg-green-50 text-green-700 rounded-full border border-green-200">
+              <span className="px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-700 rounded-md">
                 {config.itineraryCode}
               </span>
             )}
@@ -60,11 +60,11 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
 
       {/* Expanded Fields */}
       {isExpanded && (
-        <div className="border-t border-gray-100 px-4 py-3">
+        <div className="border-t border-gray-100 px-5 py-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {/* Tour Name — full width on small screens */}
             <div className="sm:col-span-2 lg:col-span-3">
-              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">Tour Name</label>
+              <label className="mb-1 block text-xs font-medium text-gray-600">Tour Name</label>
               <input
                 type="text"
                 value={config.tourName}
@@ -76,7 +76,7 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
 
             {/* Client Name */}
             <div>
-              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">Client Name</label>
+              <label className="mb-1 block text-xs font-medium text-gray-600">Client Name</label>
               <input
                 type="text"
                 value={config.clientName}
@@ -91,7 +91,7 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
                 creates) the client by the new details. A name edit is a
                 spelling fix and keeps it. */}
             <div>
-              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">Email</label>
+              <label className="mb-1 block text-xs font-medium text-gray-600">Email</label>
               <input
                 type="email"
                 value={config.clientEmail}
@@ -103,7 +103,7 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
 
             {/* Phone */}
             <div>
-              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">Phone</label>
+              <label className="mb-1 block text-xs font-medium text-gray-600">Phone</label>
               <input
                 type="tel"
                 value={config.clientPhone}
@@ -115,7 +115,7 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
 
             {/* Nationality */}
             <div>
-              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">Nationality</label>
+              <label className="mb-1 block text-xs font-medium text-gray-600">Nationality</label>
               <input
                 type="text"
                 value={config.nationality}

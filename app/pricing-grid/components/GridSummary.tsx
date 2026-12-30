@@ -1,16 +1,16 @@
 'use client'
 
-import { Save, ExternalLink, Loader2, AlertTriangle, FileSpreadsheet, HardDrive } from 'lucide-react'
+import { Save, ExternalLink, Loader2, AlertTriangle, FileSpreadsheet, FileText, HardDrive, ChevronUp } from 'lucide-react'
 import { useState } from 'react'
 import type { GridTotals, GridConfig } from '../types'
 import { convertAmount, shownMarkup } from '../lib/calculator'
 import { getCurrencySymbol } from '@/lib/currency'
 import { gridPartyText, gridPriceRows } from '../lib/children'
+import MoreMenu, { type MenuItem } from './MoreMenu'
 
 interface GridSummaryProps {
   totals: GridTotals
   config: GridConfig
-  dayCount: number
   /** Throughout mode: nights whose chosen property has NO guide rate —
    *  shown amber above the summary, never a silent zero bed (B-item 3). */
   unpricedGuideBedDays?: number[]
@@ -27,7 +27,6 @@ interface GridSummaryProps {
   driveSheetNote?: string | null
   isSaving?: boolean
   savedItineraryId?: string | null
-  savedItineraryCode?: string | null
   savedQuoteId?: string | null
   savedQuoteNumber?: string | null
   saveMessage?: string | null
@@ -35,7 +34,7 @@ interface GridSummaryProps {
   savedSellingTotal?: number | null
 }
 
-export default function GridSummary({ totals, config, dayCount, unpricedGuideBedDays = [], childNotes = [], onSave, onDownloadCosts, onSaveToDrive, driveSheetUrl = null, driveSheetNote = null, isSaving, savedItineraryId, savedItineraryCode, savedQuoteId, savedQuoteNumber, saveMessage, savedSellingTotal = null }: GridSummaryProps) {
+export default function GridSummary({ totals, config, unpricedGuideBedDays = [], childNotes = [], onSave, onDownloadCosts, onSaveToDrive, driveSheetUrl = null, driveSheetNote = null, isSaving, savedItineraryId, savedQuoteId, savedQuoteNumber, saveMessage, savedSellingTotal = null }: GridSummaryProps) {
   const { currency } = config
   // With child prices: the adult's, each child's, the total.
   const priceRows = gridPriceRows(totals, config)
@@ -55,8 +54,8 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
       : null
 
   const viewLabel = isB2B && savedQuoteId
-    ? `View B2B Quote${savedQuoteNumber ? ` (${savedQuoteNumber})` : ''}`
-    : 'View Itinerary'
+    ? `View B2B quote${savedQuoteNumber ? ` (${savedQuoteNumber})` : ''}`
+    : 'View itinerary'
 
   // What a re-save would change: the selling total now vs as last saved.
   const priceDiff = savedItineraryId && savedSellingTotal != null
@@ -74,14 +73,25 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
           ? `Update itinerary & quote (${priceDiff! > 0 ? '+' : '−'}${sym}${fmt(cv(Math.abs(priceDiff!)))})`
           : 'Update itinerary & quote'
 
+  const run = async (work: () => Promise<void>, busy: (on: boolean) => void) => {
+    busy(true)
+    try { await work() } finally { busy(false) }
+  }
+  const more: MenuItem[] = [
+    ...(!isB2B && savedQuoteId ? [{ label: `View quote${savedQuoteNumber ? ` ${savedQuoteNumber}` : ''}`, icon: <FileText className="h-4 w-4" />, href: `/quotes/b2c/${savedQuoteId}` }] : []),
+    ...(onDownloadCosts ? [{ label: 'Download costs (Excel)', hint: 'Every net cost and markup, with formulas, for your own use', icon: <FileSpreadsheet className="h-4 w-4" />, off: downloading, onClick: () => void run(onDownloadCosts, setDownloading) }] : []),
+    ...(onSaveToDrive ? [{ label: 'Save to Google Drive', hint: 'The same cost sheet, in your company\u2019s Google Drive', icon: <HardDrive className="h-4 w-4" />, off: savingToDrive, onClick: () => void run(onSaveToDrive, setSavingToDrive) }] : []),
+  ]
+  const link = 'inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100'
+
   return (
     // Sticky: the price and the save button stay in view while the days
     // scroll above them.
-    <div className="sticky bottom-0 z-20 mt-4 bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden">
+    <div className="sticky bottom-0 z-20 mt-6 rounded-xl border border-gray-300 bg-white shadow-lg [&>:first-child]:rounded-t-xl">
       {/* Throughout guide: unpriced bed nights — amber, never a silent zero
           bed (B-item 3). */}
       {unpricedGuideBedDays.length > 0 && (
-        <div className="px-4 py-1.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-800">
+        <div className="px-5 py-1.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-800">
           <AlertTriangle className="inline w-3.5 h-3.5 -mt-0.5 mr-1 text-amber-600" />{unpricedGuideBedDays.length} night{unpricedGuideBedDays.length === 1 ? '' : 's'} without a guide bed rate
           (day{unpricedGuideBedDays.length === 1 ? '' : 's'} {unpricedGuideBedDays.join(', ')}) — the throughout
           guide&rsquo;s bed is NOT in this total. Add &ldquo;Guide Bed / Night&rdquo; to those properties&rsquo; rate periods.
@@ -89,7 +99,7 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
       )}
 
       {childNotes.length > 0 && (
-        <div role="status" className="px-4 py-1.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-800 space-y-0.5">
+        <div role="status" className="px-5 py-1.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-800 space-y-0.5">
           {childNotes.map(n => (
             <p key={n}><AlertTriangle className="inline w-3.5 h-3.5 -mt-0.5 mr-1 text-amber-600" />{n}</p>
           ))}
@@ -97,125 +107,66 @@ export default function GridSummary({ totals, config, dayCount, unpricedGuideBed
       )}
 
       {driveSheetNote && !savingToDrive && (
-        <div role="status" className="px-4 py-1.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-800">
+        <div role="status" className="px-5 py-1.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-800">
           <AlertTriangle className="inline w-3.5 h-3.5 -mt-0.5 mr-1 text-amber-600" />{driveSheetNote}
         </div>
       )}
 
-      <div className="px-4 py-2.5 flex flex-wrap items-center gap-x-6 gap-y-2">
-        {/* Numbers */}
-        <div className="flex flex-wrap items-end gap-x-5 gap-y-1">
-          <SummaryCell label={priceRows ? 'Cost / adult' : 'Cost / person'} value={cv(totals.costPerPerson)} symbol={sym} />
-          <SummaryCell label="Total cost" value={cv(totals.totalCost)} symbol={sym} />
-          <SummaryCell
-            label={`Markup (${shownMarkup(totals, config)}%)`}
-            value={cv(totals.marginAmount)}
-            symbol={sym}
-            color={totals.marginAmount > 0 ? 'text-amber-600' : 'text-red-500'}
-          />
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 px-5 py-3">
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
+          <SummaryCell label={`Selling price, ${gridPartyText(config)}`} value={cv(totals.sellingPriceTotal)} symbol={sym} strong />
           {priceRows
-            ? priceRows.map((r, i) => <SummaryCell key={i} label={r.label} value={cv(r.price)} symbol={sym} color="text-green-600" />)
-            : <SummaryCell label="Selling / person" value={cv(totals.sellingPricePerPerson)} symbol={sym} color="text-green-600" />}
-          <SummaryCell label="Selling total" value={cv(totals.sellingPriceTotal)} symbol={sym} color="text-green-700" strong />
+            ? priceRows.map((r, i) => <SummaryCell key={i} label={r.label} value={cv(r.price)} symbol={sym} />)
+            : <SummaryCell label="Per person" value={cv(totals.sellingPricePerPerson)} symbol={sym} />}
+          <SummaryCell label={`Cost (${sym}${fmt(cv(totals.costPerPerson))} ${priceRows ? 'per adult' : 'per person'})`} value={cv(totals.totalCost)} symbol={sym} quiet />
+          <SummaryCell label={`Markup ${shownMarkup(totals, config)}%`} value={cv(totals.marginAmount)} symbol={sym} quiet bad={totals.marginAmount <= 0} />
         </div>
 
-        {/* Save + links */}
         {onSave && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {viewLink && (
-              <a
-                href={viewLink}
-                className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                  isB2B ? 'text-primary-600 hover:bg-primary-50' : 'text-blue-600 hover:bg-blue-50'
-                }`}
-              >
-                {viewLabel}
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-            {!isB2B && savedQuoteId && (
-              <a
-                href={`/quotes/b2c/${savedQuoteId}`}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-              >
-                View quote{savedQuoteNumber ? ` ${savedQuoteNumber}` : ''}
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-            {onDownloadCosts && (
-              <button
-                type="button"
-                onClick={async () => { setDownloading(true); try { await onDownloadCosts() } finally { setDownloading(false) } }}
-                disabled={downloading}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-700 border border-gray-200 hover:bg-gray-50 rounded-lg disabled:opacity-50 transition-colors"
-                title="Every line's net cost and markup, with formulas, for your own use"
-              >
-                {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileSpreadsheet className="w-3.5 h-3.5" />}
-                Download costs (Excel)
-              </button>
-            )}
-            {onSaveToDrive && (
-              <button
-                type="button"
-                onClick={async () => { setSavingToDrive(true); try { await onSaveToDrive() } finally { setSavingToDrive(false) } }}
-                disabled={savingToDrive}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-700 border border-gray-200 hover:bg-gray-50 rounded-lg disabled:opacity-50 transition-colors"
-                title="The same cost sheet, saved as a Google Sheet in your company's Google Drive"
-              >
-                {savingToDrive ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <HardDrive className="w-3.5 h-3.5" />}
-                {savingToDrive ? 'Saving to Google Drive' : 'Save to Google Drive'}
-              </button>
-            )}
             {driveSheetUrl && !savingToDrive && (
-              <a
-                href={driveSheetUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-              >
+              <a href={driveSheetUrl} target="_blank" rel="noopener noreferrer" className={link}>
                 {driveSheetNote ? 'Open Google Sheet (out of date)' : 'Open Google Sheet'}
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
               </a>
             )}
+            {viewLink && <a href={viewLink} className={link}>{viewLabel}</a>}
+            <MoreMenu label="More for this quote" up items={more} className={`${link} border border-gray-200`}>
+              {downloading || savingToDrive
+                ? <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> {savingToDrive ? 'Saving to Google Drive' : 'Preparing the sheet'}</>
+                : <>More <ChevronUp className="h-3.5 w-3.5" aria-hidden /></>}
+            </MoreMenu>
             <button
               onClick={onSave}
               disabled={isSaving}
-              className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white rounded-lg disabled:opacity-50 transition-colors ${
-                isB2B ? 'bg-primary-600 hover:bg-primary-700' : 'bg-green-600 hover:bg-primary-700'
-              } ${priceChanged ? 'ring-2 ring-offset-1 ring-amber-400' : ''}`}
+              className="flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-700 disabled:opacity-50"
               title={priceChanged ? 'The price has changed since the last save' : undefined}
             >
-              {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
               {saveLabel}
             </button>
           </div>
         )}
       </div>
 
-      {/* Context + what the last save did */}
-      <div className="px-4 py-1 bg-gray-50 border-t border-gray-100 flex flex-wrap items-center gap-x-3 text-xs text-gray-500">
-        <span>
-          {dayCount} days {'\u00B7'} {gridPartyText(config)} {'\u00B7'} {config.passport === 'eu' ? 'EU' : 'Non-EU'} {'\u00B7'} {config.tier} {'\u00B7'} {config.clientType.toUpperCase()}
-          {savedItineraryCode && <span className="ml-1 font-medium text-green-700">{'\u00B7'} {savedItineraryCode}</span>}
-        </span>
-        {priceChanged && !isSaving && (
-          <span className="font-medium text-amber-700">Unsaved price change</span>
-        )}
-        {saveMessage && (
-          <span className={`whitespace-pre-line font-medium ${saveMessage.includes('not created') ? 'text-amber-700' : 'text-green-700'}`}>{saveMessage}</span>
-        )}
-      </div>
+      {/* What is not saved yet, and what the last save did */}
+      {((priceChanged && !isSaving) || saveMessage) && (
+        <div role="status" className="flex flex-wrap items-center gap-x-4 rounded-b-xl border-t border-gray-100 px-5 py-1.5 text-xs">
+          {priceChanged && !isSaving && <span className="font-medium text-amber-700">Price change not saved yet</span>}
+          {saveMessage && <span className={`whitespace-pre-line font-medium ${saveMessage.includes('not created') ? 'text-amber-700' : 'text-green-700'}`}>{saveMessage}</span>}
+        </div>
+      )}
     </div>
   )
 }
 
-function SummaryCell({ label, value, symbol, color, strong }: {
-  label: string; value: number; symbol: string; color?: string; strong?: boolean
+function SummaryCell({ label, value, symbol, strong, quiet, bad }: {
+  label: string; value: number; symbol: string; strong?: boolean; quiet?: boolean; bad?: boolean
 }) {
   return (
     <div>
-      <div className="text-xs text-gray-400 uppercase tracking-wider font-medium">{label}</div>
-      <div className={`${strong ? 'text-lg' : 'text-sm'} font-bold tabular-nums ${color || 'text-gray-900'}`}>
+      <div className="text-xs text-gray-500">{label}</div>
+      <div className={`tabular-nums ${strong ? 'text-xl font-semibold' : 'text-base'} ${bad ? 'text-red-600' : quiet ? 'text-gray-600' : 'text-gray-900'}`}>
         {symbol}{value.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
       </div>
     </div>

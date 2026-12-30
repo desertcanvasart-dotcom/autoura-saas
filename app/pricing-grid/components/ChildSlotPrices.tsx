@@ -34,7 +34,7 @@ export default function ChildSlotPrices({ slot, label, config, party, onChange }
   }
 
   return (
-    <div className="px-3 sm:pl-[152px] pb-2 pt-1 border-b border-gray-50 text-xs text-gray-600">
+    <div className="px-5 sm:pl-[9.25rem] pb-2 text-xs text-gray-600">
       <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open} aria-label={`Child prices: ${label}`}
         className="inline-flex flex-wrap items-center gap-x-2 text-left hover:text-blue-700">
         {party.ages.map((_, i) => (

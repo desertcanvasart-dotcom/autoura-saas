@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp } from 'lucide-react'
-import type { SlotDefinition, SlotValue, RateOption, PassportType } from '../types'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { X } from 'lucide-react'
+import type { SlotDefinition, SlotValue, RateOption, PassportType, SelectedItem } from '../types'
 import { citiesOf, facetsOf, filterOptions, humanize, onePerRoute, optionCities, routeKey, routeLabel, vehicleLabel, FACET_LABEL, type FacetField } from '../lib/option-filters'
 import { optionItems } from '../lib/option-item'
 import { optionNote } from '../lib/expired-notes'
@@ -36,13 +36,21 @@ interface SlotRowProps {
   date?: string | null
   /** Guide only: the cities the day touches, for a second guide (two-guides.ts). */
   guideCities?: string[]
+  /** Just added to the day: its list opens at once, ready to pick from. */
+  startOpen?: boolean
 }
 
-export default function SlotRow({ definition, value, options, allOptions, passport, onChange, hidden, onApplyToAllDays, pax = 2, date, guideCities, guideMealDefault }: SlotRowProps) {
+/** An action on a service line: out of sight until the line is pointed at,
+ *  reached by keyboard or open; always there where nothing can be pointed at
+ *  (a phone) and on a line with nothing picked yet. */
+const QUIET = 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'
+const ACTION = 'whitespace-nowrap rounded-md border border-gray-200 bg-white px-2 py-0.5 text-xs font-medium text-gray-700 hover:border-gray-300 hover:bg-gray-50'
+
+export default function SlotRow({ definition, value, options, allOptions, passport, onChange, hidden, onApplyToAllDays, pax = 2, date, guideCities, guideMealDefault, startOpen = false }: SlotRowProps) {
   const [search, setSearch] = useState('')
-  const [cityFilter, setCityFilter] = useState('')
+  const [cityFilter, setCityFilter] = useState(startOpen && options.length === 0 ? '*' : '')
   const [facetFilters, setFacetFilters] = useState<Partial<Record<FacetField, string>>>({})
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+  const [isDropdownOpen, setIsDropdownOpen] = useState(startOpen)
   const [addingGuide, setAddingGuide] = useState(false)
 
   // An open list closes on a click anywhere outside this service, or Escape.
@@ -50,15 +58,23 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
   useEffect(() => {
     if (!isDropdownOpen) return
     const close = () => { setIsDropdownOpen(false); setAddingGuide(false) }
-    const onDown = (e: PointerEvent) => { if (!area.current?.contains(e.target as Node)) close() }
+    // Closed once the press has done its work: closing on the way down moved
+    // the page up under the pointer, and the click was lost.
+    const onUp = () => { setTimeout(close, 0) }
+    const onDown = (e: PointerEvent) => { if (!area.current?.contains(e.target as Node)) document.addEventListener('pointerup', onUp, { once: true }) }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
     document.addEventListener('pointerdown', onDown)
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('pointerup', onUp)
       document.removeEventListener('keydown', onKey)
     }
   }, [isDropdownOpen])
+
+  // An open list is brought clear of the price bar at the foot of the page.
+  const panel = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (isDropdownOpen) panel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [isDropdownOpen])
 
   if (hidden) return null
 
@@ -131,13 +147,13 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
   // The filter panel shared by every list: city, the list's own filters
   // (type, category, language, board), search (option-filters.ts).
   const renderPanel = (onPick: (opt: RateOption) => void, multi: boolean) => (
-              <div className="border border-gray-200 rounded-md bg-white shadow-lg mt-1">
+              <div ref={panel} className="mt-2 mb-1 scroll-mb-28 scroll-mt-16 rounded-lg border border-gray-200 bg-white shadow-lg">
                 <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 border-b border-gray-100">
                   <select
                     value={cityFilter}
                     onChange={(e) => setCityFilter(e.target.value)}
                     aria-label="City"
-                    className="px-1.5 py-0.5 text-xs border border-gray-200 rounded bg-white focus:outline-none focus:ring-1 focus:ring-blue-300"
+                    className="px-2 py-1 text-sm border border-gray-200 rounded bg-white focus:outline-none focus:ring-1 focus:ring-blue-300"
                   >
                     <option value="">This day&rsquo;s cities</option>
                     <option value="*">All cities</option>
@@ -149,7 +165,7 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                       value={facetFilters[f.field] ?? ''}
                       onChange={(e) => setFacetFilters(prev => ({ ...prev, [f.field]: e.target.value }))}
                       aria-label={FACET_LABEL[f.field]}
-                      className="px-1.5 py-0.5 text-xs border border-gray-200 rounded bg-white focus:outline-none focus:ring-1 focus:ring-blue-300"
+                      className="px-2 py-1 text-sm border border-gray-200 rounded bg-white focus:outline-none focus:ring-1 focus:ring-blue-300"
                     >
                       <option value="">Any {FACET_LABEL[f.field]}</option>
                       {f.values.map(v => <option key={v} value={v}>{f.field === 'service_type' ? humanize(v) : v}</option>)}
@@ -161,22 +177,22 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search…"
                     aria-label="Search"
-                    className="flex-1 min-w-[8rem] px-1.5 py-0.5 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-300"
+                    className="flex-1 min-w-[8rem] px-2 py-1 text-sm border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-300"
                   />
                 </div>
                 {definition.slotId === 'accommodation' && !search && cityFilter === '' && (
-                  <div className="px-2 py-1 text-xs text-gray-400 border-b border-gray-50">
+                  <div className="px-2 py-1 text-xs text-gray-500 border-b border-gray-50">
                     Hotels of this trip&rsquo;s level. Search to find any hotel, at any level.
                   </div>
                 )}
                 {isRoute && (
-                  <div className="px-2 py-1 text-xs text-gray-400 border-b border-gray-50">
+                  <div className="px-2 py-1 text-xs text-gray-500 border-b border-gray-50">
                     Each route once, at the vehicle for {pax} pax — the vehicle follows the group size.
                   </div>
                 )}
                 <div className="max-h-[280px] overflow-y-auto">
                   {dropdownOptions.length === 0 && (
-                    <div className="text-xs text-gray-400 px-2 py-2">No matching options — try All cities</div>
+                    <div className="text-xs text-gray-500 px-2 py-2">No matching options — try All cities</div>
                   )}
                   {dropdownOptions.slice(0, 100).map(opt => {
                     const isSelected = isChosen(opt)
@@ -186,31 +202,31 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                     return (
                       <label
                         key={opt.id}
-                        className={`flex items-start gap-2 px-2 py-1 text-xs cursor-pointer hover:bg-blue-50 ${
-                          isSelected ? 'bg-blue-50/70 font-medium' : ''
+                        className={`flex items-start gap-2 px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 ${
+                          isSelected ? 'bg-primary-50 font-medium' : ''
                         }`}
                       >
                         <input
                           type={multi ? 'checkbox' : 'radio'}
                           checked={isSelected}
                           onChange={() => onPick(opt)}
-                          className="w-3 h-3 mt-0.5 text-blue-600 rounded"
+                          className="w-3.5 h-3.5 mt-0.5 text-blue-600 rounded"
                         />
                         <span className="flex-1 min-w-0">
                           <span className="block truncate" title={opt.name}>{isRoute ? routeLabel(opt.name) : opt.name}</span>
-                          {optionNote(opt, date) && <span className="block text-amber-800">{optionNote(opt, date)}</span>}
+                          {optionNote(opt, date) && <span className="block text-xs text-amber-800">{optionNote(opt, date)}</span>}
                           {(vehicle || kind || where || (!multi && opt.details)) && (
-                            <span className="block truncate text-xs text-gray-400 font-normal">
+                            <span className="block truncate text-xs text-gray-500 font-normal">
                               {[vehicle, kind, !multi ? opt.details : null, where].filter(Boolean).join(' · ')}
                             </span>
                           )}
                         </span>
-                        <span className="text-gray-500 whitespace-nowrap">{money(opt[rateKey])}</span>
+                        <span className="text-gray-600 whitespace-nowrap tabular-nums">{money(opt[rateKey])}</span>
                       </label>
                     )
                   })}
                   {dropdownOptions.length > 100 && (
-                    <div className="text-xs text-gray-400 px-2 py-1 border-t border-gray-100">
+                    <div className="text-xs text-gray-500 px-2 py-1 border-t border-gray-100">
                       +{dropdownOptions.length - 100} more — narrow by city, type or search
                     </div>
                   )}
@@ -218,245 +234,206 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
               </div>
   )
 
-  const unselectedCount = dayPool.filter(o => !isChosen(o)).length
-  const hasValue = slotCost > 0
+  const picked = value.selectedItems.length > 0
+  const quiet = picked && !isDropdownOpen ? QUIET : ''
+  const several = value.selectedItems.length > 1
+  const closeList = () => { setIsDropdownOpen(false); setAddingGuide(false) }
 
-  return (
-    <div className={`flex items-stretch border-b border-gray-50 min-h-[40px] transition-colors ${
-      hasValue ? 'hover:bg-blue-50/30' : 'hover:bg-gray-50/50'
-    }`}>
-      {/* Label */}
-      <div className="w-[140px] min-w-[140px] flex items-center gap-1.5 px-3 py-1.5 border-r border-gray-50">
-        <span className="text-sm opacity-70">{definition.icon}</span>
-        <span className={`text-xs font-medium ${hasValue ? 'text-gray-700' : 'text-gray-600'}`}>
-          {definition.label}
-        </span>
-      </div>
-
-      {/* Selection Area */}
-      <div ref={area} className="flex-1 px-3 py-1 border-r border-gray-50">
-        {definition.selectionMode === 'custom' ? (
-          <input
-            type="number"
-            min={0}
-            step={0.01}
-            value={value.customAmount || ''}
-            onChange={(e) => onChange({ ...value, customAmount: parseFloat(e.target.value) || 0 })}
-            placeholder="Enter amount..."
-            className="w-full px-2 py-0.5 text-xs border border-gray-200 rounded-md bg-gray-50 focus:bg-white focus:ring-1 focus:ring-blue-200 transition-all"
-          />
-        ) : PICKER_SLOTS.has(definition.slotId) ? (
-          /* Single choice from the filtered list (hotel, guide); a guide may have a second */
-          (() => {
-            const selected = value.selectedItems[0]
-            // A hotel's second item is its single supplement, not a choice.
-            const chosen = isGuide ? value.selectedItems : value.selectedItems.slice(0, 1)
-            const openList = (second: boolean) => {
-              setIsDropdownOpen(!isDropdownOpen || second !== addingGuide)
-              setAddingGuide(second)
-              setSearch('')
-              if (second !== addingGuide) setCityFilter('')
-            }
-            return (
-              <div className="space-y-0.5">
-                {chosen.map((item, i) => (
-                  <span
-                    key={`${item.rateId}-${i}`}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs bg-blue-50 text-blue-700 rounded cursor-pointer hover:bg-red-50 hover:text-red-600 transition-colors"
-                    onClick={() => {
-                      setIsDropdownOpen(false)
-                      if (chosen.length > 1) onChange({ ...value, selectedItems: chosen.filter((_, n) => n !== i) })
-                      else selectSingle(null)
-                    }}
-                    title={`${item.name} — click to remove`}
-                  >
-                    {item.name.length > 60 ? item.name.substring(0, 60) + '…' : item.name}
-                    {' '}{money(item[rateKey])}
-                    {expiredNote(item.rateId) && <span className="ml-1 rounded bg-amber-100 px-1 font-medium text-amber-900">{expiredNote(item.rateId)}</span>}
-                    <span className="font-bold ml-0.5 text-xs">×</span>
-                  </span>
-                ))}
-                {guides.length > 0 && chosen.length < MAX_GUIDES && (
-                  <button
-                    type="button"
-                    onClick={() => openList(false)}
-                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                  >
-                    {isDropdownOpen && !adding ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                    {selected ? `Change (${options.length} here)` : `Select… (${options.length} here)`}
-                  </button>
-                )}
-                {isGuide && chosen.length === 1 && guides.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => openList(true)}
-                    className="ml-1 text-xs text-blue-600 hover:text-blue-800 hover:underline whitespace-nowrap"
-                    title="For a day in two cities, with a guide in each"
-                  >
-                    Add a second guide
-                  </button>
-                )}
-                {guides.length === 0 && !selected && (
-                  <span className="text-xs text-gray-300 px-1 italic">No options</span>
-                )}
-                {onApplyToAllDays && selected && (
-                  <button
-                    type="button"
-                    onClick={onApplyToAllDays}
-                    className="ml-1 text-xs text-blue-600 hover:text-blue-800 hover:underline whitespace-nowrap"
-                    title="Put this on every day of the trip"
-                  >
-                    Apply to all days
-                  </button>
-                )}
-                {isDropdownOpen && renderPanel(opt => {
-                  if (adding) onChange({ ...value, selectedItems: addSecondGuide(value.selectedItems, opt, guides, guideCities ?? []), customAmount: 0 })
-                  else selectSingle(opt)
-                  setIsDropdownOpen(false)
-                  setAddingGuide(false)
-                }, false)}
-              </div>
-            )
-          })()
-        ) : definition.selectionMode === 'single' || definition.selectionMode === 'auto' ? (
-          (() => {
-            const selected = value.selectedItems[0]
-            const selectedInOptions = selected && options.some(o => o.id === selected.rateId)
-            const displayOpts = selected && !selectedInOptions
-              ? [{ id: selected.rateId, name: selected.name, rateEur: selected.rateEur, rateNonEur: selected.rateNonEur } as RateOption, ...options]
-              : options
-            return (
-              <div className="flex items-center gap-2">
-              <select
-                value={selected?.rateId || ''}
-                onChange={(e) => {
-                  const opt = displayOpts.find(o => o.id === e.target.value)
-                    || (allOptions || []).find(o => o.id === e.target.value)
-                    || null
-                  selectSingle(opt)
-                }}
-                className={`w-full px-2 py-0.5 text-xs border rounded-md transition-all ${
-                  selected ? 'border-gray-200 bg-white' : 'border-gray-100 bg-gray-50 text-gray-400'
-                } focus:bg-white focus:ring-1 focus:ring-blue-200`}
-              >
-                <option value="">— Select —</option>
-                {displayOpts.map(opt => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.name} — {money(opt[rateKey])}
-                    {opt.details ? ` (${opt.details})` : ''}
-                  </option>
-                ))}
-              </select>
-              {onApplyToAllDays && selected && (
-                <button
-                  type="button"
-                  onClick={onApplyToAllDays}
-                  className="shrink-0 text-xs text-blue-600 hover:text-blue-800 hover:underline whitespace-nowrap"
-                  title="Put this on every day of the trip"
-                >
-                  Apply to all days
-                </button>
-              )}
-              </div>
-            )
-          })()
-        ) : (
-          /* Multi-select */
-          <div className="space-y-0.5">
-            {value.selectedItems.length > 0 && (
-              // Each pick is a tag; only its × takes it off (a click on the
-              // name took meals off by mistake, 2026-12-19). Meals put the
-              // guide's meal on a line of its own under the tag (guide-meals.ts).
-              <div className={guideMealDefault !== undefined ? 'flex flex-col items-start gap-1' : 'flex flex-wrap gap-1'}>
-                {value.selectedItems.map((item, i) => {
-                  const remove = () => onChange({ ...value, selectedItems: value.selectedItems.filter((_, n) => n !== i) })
-                  const tag = (
-                    <span className="inline-flex max-w-full items-center gap-1 px-1.5 py-0.5 text-xs bg-blue-50 text-blue-700 rounded" title={item.name}>
-                      <span className="truncate">
-                        {(() => {
-                          const shown = isRoute ? routeLabel(item.name) : item.name
-                          return shown.length > 48 ? shown.substring(0, 48) + '…' : shown
-                        })()}
-                        {' '}{money(item[rateKey])}
-                        {item.pricingBasis === 'per_person' && <span className="opacity-70">/person</span>}
-                        {item.pricingBasis === 'per_unit' && (
-                          <span className="opacity-70">/unit{item.unitCapacity ? ` of ${item.unitCapacity}` : ''}</span>
-                        )}
-                      </span>
-                      {expiredNote(item.rateId) && <span className="ml-1 rounded bg-amber-100 px-1 font-medium text-amber-900">{expiredNote(item.rateId)}</span>}
-                      <button type="button" onClick={remove} aria-label={`Remove ${item.name}`} title="Remove"
-                        className="shrink-0 rounded px-0.5 font-bold text-xs hover:bg-red-100 hover:text-red-600">×</button>
-                    </span>
-                  )
-                  if (guideMealDefault === undefined) {
-                    return (
-                      <div key={`${item.rateId}-${i}`} className="max-w-full">
-                        {tag}
-                        {isRoute && <BigGroupVehicles item={item} routes={guides} pax={pax} priceOf={o => money(o[rateKey])}
-                          onChange={next => onChange({ ...value, selectedItems: value.selectedItems.map((it, n) => (n === i ? next : it)) })} />}
-                      </div>
-                    )
-                  }
-                  // The guide's portion of this meal, for a restaurant that
-                  // does not feed the guide.
-                  const on = item.guideMeal ?? guideMealDefault
-                  const toggle = () => onChange({ ...value, selectedItems: value.selectedItems.map((it, n) => n === i ? { ...it, guideMeal: !on } : it) })
-                  return (
-                    <div key={`${item.rateId}-${i}`} className="max-w-full">
-                      {tag}
-                      <div className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap pl-1.5 text-[11px] text-gray-500">
-                        <span>Guide&rsquo;s meal:</span>
-                        <button type="button" aria-pressed={on} onClick={toggle}
-                          title={on ? 'The guide\u2019s meal is paid: click to take it off' : 'This restaurant does not feed the guide: pay the guide\u2019s meal'}
-                          className={`shrink-0 whitespace-nowrap rounded border px-1.5 leading-4 ${on ? 'border-green-600 bg-green-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:border-blue-400 hover:text-blue-700'}`}>
-                          {on ? '\u2713 Added' : '+ Add'}
-                        </button>
-                        {!on && <span className="hidden text-gray-400 sm:inline">when the restaurant does not feed the guide</span>}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-
-            {options.length > 0 && (
-              <button
-                type="button"
-                onClick={() => { setIsDropdownOpen(!isDropdownOpen); setSearch('') }}
-                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-              >
-                {isDropdownOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                {value.selectedItems.length === 0 ? 'Select...' : `Change (${unselectedCount} more)`}
-              </button>
-            )}
-            {options.length === 0 && (guides.length > 0 || value.selectedItems.length === 0) && (
-              guides.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => { setIsDropdownOpen(!isDropdownOpen); setSearch(''); setCityFilter('*') }}
-                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                >
-                  {isDropdownOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                  {value.selectedItems.length > 0 ? 'Choose from all cities' : <>None for this day&rsquo;s city: choose from all</>}
-                </button>
-              ) : <span className="text-xs text-gray-400 px-1 italic">None in your rates yet</span>
-            )}
-
-            {isDropdownOpen && (
-              renderPanel(toggleItem, true)
-            )}
-          </div>
+  // One pick, as words: its name (a click opens the list), its price when the
+  // line has several, and an × that alone takes it off (a click on the name
+  // took meals off by mistake, 2026-12-19).
+  const pickLine = (item: SelectedItem, i: number, remove: (() => void) | null, openList?: () => void) => {
+    const shown = isRoute ? routeLabel(item.name) : item.name
+    const note = expiredNote(item.rateId)
+    return (
+      <div key={`${item.rateId}-${i}`} className="flex max-w-full flex-wrap items-baseline gap-x-2 text-sm leading-6">
+        {openList && remove
+          ? <button type="button" onClick={openList} title={item.name} className="min-w-0 text-left text-gray-900 hover:underline underline-offset-2">{shown}</button>
+          : <span className={`min-w-0 ${remove ? 'text-gray-900' : 'text-gray-500'}`} title={item.name}>{shown}</span>}
+        {(several || item.pricingBasis === 'per_person' || item.pricingBasis === 'per_unit') && (
+          <span className="tabular-nums text-xs text-gray-500">
+            {money(item[rateKey])}
+            {item.pricingBasis === 'per_person' && ' a person'}
+            {item.pricingBasis === 'per_unit' && ` each${item.unitCapacity ? `, seats ${item.unitCapacity}` : ''}`}
+          </span>
+        )}
+        {note && <span className="rounded bg-amber-100 px-1.5 text-xs font-medium text-amber-900">{note}</span>}
+        {remove && (
+          <button type="button" onClick={remove} aria-label={`Remove ${item.name}`} title="Remove"
+            className={`self-center rounded p-0.5 text-gray-400 hover:bg-red-50 hover:text-red-600 ${quiet}`}><X className="h-3.5 w-3.5" aria-hidden /></button>
         )}
       </div>
+    )
+  }
 
-      {/* Cost */}
-      <div className="w-[90px] min-w-[90px] flex items-center justify-end px-3 py-1.5">
-        <span className={`text-xs font-bold tabular-nums ${
-          slotCost > 0 ? 'text-green-600' : 'text-gray-200'
-        }`}>
-          {money(slotCost)}
-        </span>
+  // The picks on the left, what can be done with them on the right, the open
+  // list under both.
+  const body = (picks: ReactNode, actions: ReactNode, list: ReactNode) => (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0 flex-1">{picks}</div>
+        <div className={`flex flex-wrap items-center gap-1.5 ${quiet}`}>{actions}</div>
       </div>
+      {list}
+    </>
+  )
+
+  const applyToAll = onApplyToAllDays && picked && (
+    <button type="button" onClick={onApplyToAllDays} className={ACTION} title="Put this on every day of the trip">Apply to all days</button>
+  )
+
+  const custom = () => (
+    <input
+      type="number"
+      min={0}
+      step={0.01}
+      value={value.customAmount || ''}
+      onChange={(e) => onChange({ ...value, customAmount: parseFloat(e.target.value) || 0 })}
+      placeholder="Enter amount"
+      aria-label={definition.label}
+      className="w-40 rounded-md border border-gray-200 bg-white px-2 py-1 text-sm focus:ring-1 focus:ring-primary-200"
+    />
+  )
+
+  // Single choice from the filtered list (hotel, guide); a guide may have a second.
+  const picker = () => {
+    // A hotel's second item is its single supplement, not a choice.
+    const chosen = isGuide ? value.selectedItems : value.selectedItems.slice(0, 1)
+    const openList = (second: boolean) => {
+      setIsDropdownOpen(!isDropdownOpen || second !== addingGuide)
+      setAddingGuide(second)
+      setSearch('')
+      if (second !== addingGuide) setCityFilter('')
+    }
+    const canChange = guides.length > 0 && chosen.length < MAX_GUIDES
+    return body(
+      <>
+        {value.selectedItems.map((item, i) => pickLine(item, i, i < chosen.length ? () => {
+          closeList()
+          if (chosen.length > 1) onChange({ ...value, selectedItems: chosen.filter((_, n) => n !== i) })
+          else selectSingle(null)
+        } : null, canChange ? () => openList(false) : undefined))}
+        {!picked && <span className="text-sm leading-6 text-gray-400">{guides.length === 0 ? 'None in your rates yet' : 'Nothing picked yet'}</span>}
+      </>,
+      <>
+        {canChange && (
+          <button type="button" onClick={() => openList(false)} aria-expanded={isDropdownOpen && !adding} className={ACTION} title={`${options.length} for this day`}>
+            {isDropdownOpen && !adding ? 'Close' : picked ? 'Change' : 'Choose'}
+          </button>
+        )}
+        {isGuide && chosen.length === 1 && guides.length > 1 && (
+          <button type="button" onClick={() => openList(true)} aria-expanded={isDropdownOpen && adding} className={ACTION} title="For a day in two cities, with a guide in each">
+            {isDropdownOpen && adding ? 'Close' : 'Add a second guide'}
+          </button>
+        )}
+        {applyToAll}
+      </>,
+      isDropdownOpen && renderPanel(opt => {
+        if (adding) onChange({ ...value, selectedItems: addSecondGuide(value.selectedItems, opt, guides, guideCities ?? []), customAmount: 0 })
+        else selectSingle(opt)
+        closeList()
+      }, false),
+    )
+  }
+
+  const plainSelect = () => {
+    const selected = value.selectedItems[0]
+    const selectedInOptions = selected && options.some(o => o.id === selected.rateId)
+    const displayOpts = selected && !selectedInOptions
+      ? [{ id: selected.rateId, name: selected.name, rateEur: selected.rateEur, rateNonEur: selected.rateNonEur } as RateOption, ...options]
+      : options
+    return (
+      <div className="flex items-center gap-2">
+        <select
+          value={selected?.rateId || ''}
+          aria-label={definition.label}
+          onChange={(e) => {
+            const opt = displayOpts.find(o => o.id === e.target.value)
+              || (allOptions || []).find(o => o.id === e.target.value)
+              || null
+            selectSingle(opt)
+          }}
+          className={`w-full min-w-0 rounded-md border border-gray-200 bg-white px-2 py-1 text-sm focus:ring-1 focus:ring-primary-200 ${selected ? 'text-gray-900' : 'text-gray-500'}`}
+        >
+          <option value="">Choose…</option>
+          {displayOpts.map(opt => (
+            <option key={opt.id} value={opt.id}>
+              {opt.name} — {money(opt[rateKey])}
+              {opt.details ? ` (${opt.details})` : ''}
+            </option>
+          ))}
+        </select>
+        {applyToAll}
+      </div>
+    )
+  }
+
+  const multi = () => {
+    // Nothing for this day's city: the list opens on every city.
+    const elsewhere = options.length === 0
+    const openList = () => {
+      setIsDropdownOpen(!isDropdownOpen)
+      setSearch('')
+      if (elsewhere) setCityFilter('*')
+    }
+    const canChange = options.length > 0 || guides.length > 0
+    return body(
+      <>
+        {value.selectedItems.map((item, i) => {
+          const remove = () => onChange({ ...value, selectedItems: value.selectedItems.filter((_, n) => n !== i) })
+          const line = pickLine(item, i, remove, canChange ? openList : undefined)
+          if (isRoute) {
+            return (
+              <div key={`${item.rateId}-${i}`}>
+                {line}
+                <BigGroupVehicles item={item} routes={guides} pax={pax} priceOf={o => money(o[rateKey])}
+                  onChange={next => onChange({ ...value, selectedItems: value.selectedItems.map((it, n) => (n === i ? next : it)) })} />
+              </div>
+            )
+          }
+          if (guideMealDefault === undefined) return line
+          // The guide's portion of this meal, for a restaurant that does not
+          // feed the guide (guide-meals.ts).
+          const on = item.guideMeal ?? guideMealDefault
+          const toggle = () => onChange({ ...value, selectedItems: value.selectedItems.map((it, n) => n === i ? { ...it, guideMeal: !on } : it) })
+          return (
+            <div key={`${item.rateId}-${i}`}>
+              {line}
+              <div className="flex items-center gap-1.5 whitespace-nowrap text-xs text-gray-500">
+                <span>Guide&rsquo;s meal:</span>
+                <button type="button" aria-pressed={on} onClick={toggle}
+                  title={on ? 'The guide\u2019s meal is paid: click to take it off' : 'This restaurant does not feed the guide: pay the guide\u2019s meal'}
+                  className={`rounded-md border px-1.5 leading-5 ${on ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50'}`}>
+                  {on ? '\u2713 Added' : '+ Add'}
+                </button>
+              </div>
+            </div>
+          )
+        })}
+        {!picked && <span className="text-sm leading-6 text-gray-400">{!canChange ? 'None in your rates yet' : elsewhere ? <>None for this day&rsquo;s city</> : 'Nothing picked yet'}</span>}
+      </>,
+      canChange && (
+        <button type="button" onClick={openList} aria-expanded={isDropdownOpen} className={ACTION}
+          title={elsewhere ? 'From all cities' : `${unselectedCount} more for this day`}>
+          {isDropdownOpen ? 'Close' : elsewhere ? 'Choose from all cities' : picked ? 'Change' : 'Choose'}
+        </button>
+      ),
+      isDropdownOpen && renderPanel(toggleItem, true),
+    )
+  }
+
+  const unselectedCount = dayPool.filter(o => !isChosen(o)).length
+
+  return (
+    <div className={`group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 px-5 py-2 sm:grid-cols-[7rem_minmax(0,1fr)_5.5rem] ${isDropdownOpen ? 'bg-gray-50' : 'hover:bg-gray-50'}`}>
+      <span className="text-sm leading-6 text-gray-500">{definition.label}</span>
+      <div ref={area} className="order-last col-span-2 min-w-0 sm:order-none sm:col-span-1">
+        {definition.selectionMode === 'custom' ? custom()
+          : PICKER_SLOTS.has(definition.slotId) ? picker()
+          : definition.selectionMode === 'single' || definition.selectionMode === 'auto' ? plainSelect()
+          : multi()}
+      </div>
+      <span className={`text-right text-sm leading-6 tabular-nums ${slotCost > 0 ? 'text-gray-900' : 'text-gray-400'}`}>{money(slotCost)}</span>
     </div>
   )
 }
