@@ -9,8 +9,11 @@ import { sendMail } from '@/lib/email-send'
 import { resolveSender } from '@/lib/tenant-email-domain'
 import { messageEmailHtml } from '@/lib/supplier-reply-link'
 import {
-  CLIENT_TOLD, buildClientDayMessage, linesForDay, serviceDays, tomorrowOf, type DayLine,
+  CLIENT_TOLD, buildClientDayMessage, dayName, linesForDay, serviceDays, tomorrowOf, type DayLine,
 } from '@/lib/bookings/client-day-message'
+import { ES_DAY } from '@/lib/customer-language/booking-message-words'
+import { contractLanguage } from '@/lib/customer-language/contract-words'
+import { documentLanguage } from '@/lib/customer-language/document-language'
 
 // ============================================
 // The client's day details, pre-typed for the office's WhatsApp (D2)
@@ -93,7 +96,9 @@ async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
       : Promise.resolve({ data: null }),
   ])
 
+  const language = contractLanguage(await documentLanguage(supabase, tenant_id, { clientId: booking.client_id, itineraryId: booking.itinerary_id }))
   const message = buildClientDayMessage({
+    language,
     clientName: (client?.first_name || itinerary?.client_name || client?.full_name) as string | null,
     agency: tenant?.company_name as string | null,
     date: body.date,
@@ -104,8 +109,8 @@ async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
     // The same message by email, sent now (the office pressed it).
     const to = ((client?.email || itinerary?.client_email) as string | null)?.trim()
     if (!to) return NextResponse.json({ success: false, error: 'No email for this client — add one on the client, or use WhatsApp' }, { status: 409 })
-    const day = new Date(`${body.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-    const mail = { to, subject: `Your details for ${day}`, html: messageEmailHtml(message) }
+    const day = dayName(body.date, language)
+    const mail = { to, subject: language === 'es' ? ES_DAY.subject(day) : `Your details for ${day}`, html: messageEmailHtml(message) }
     if (preview) return previewResponse(mail)
     const sent = await sendMail({
       ...mail,
