@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import type { PlanAnswerWords } from '@/lib/customer-language/trip-plan-words'
 import s from '@/components/customer-page/customer-page.module.css'
 
 /**
@@ -9,7 +10,7 @@ import s from '@/components/customer-page/customer-page.module.css'
  * changes" (with what to change). Nothing is booked or priced here: the team
  * is told, and sends the price or a new plan.
  */
-export default function PlanAnswer({ token, staff, firstName, askHref, answered, options = [], answeredOption = null }: {
+export default function PlanAnswer({ token, staff, firstName, askHref, answered, options = [], answeredOption = null, w }: {
   token: string
   staff: boolean
   firstName: string | null
@@ -18,6 +19,8 @@ export default function PlanAnswer({ token, staff, firstName, askHref, answered,
   /** The options' names when there are 2–3; the customer picks one. */
   options?: string[]
   answeredOption?: number | null
+  /** The buttons' words, in the plan's language. */
+  w: PlanAnswerWords
 }) {
   const router = useRouter()
   const [open, setOpen] = useState<null | 'agreed' | 'changes'>(null)
@@ -35,7 +38,7 @@ export default function PlanAnswer({ token, staff, firstName, askHref, answered,
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer, note, name, ...(option !== null && options.length > 1 ? { option } : {}) }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.')
+      if (!res.ok) throw new Error(data.error || w.wrong)
       setOpen(null)
       router.refresh()
     } catch (e) {
@@ -49,11 +52,11 @@ export default function PlanAnswer({ token, staff, firstName, askHref, answered,
     <>
       <div className={s.priceActions} style={{ justifyContent: 'center' }}>
         <button type="button" className={s.button} disabled={staff} onClick={() => setOpen('agreed')}>
-          {answered === 'agreed' ? 'This works for us ✓' : options.length > 1 ? 'Choose a plan' : 'This works for us'}
+          {answered === 'agreed' ? `${w.works} ✓` : options.length > 1 ? w.choose : w.works}
         </button>
-        <button type="button" className={s.buttonGhost} disabled={staff} onClick={() => setOpen('changes')}>I&apos;d like changes</button>
-        {askHref && <a className={s.linkArrow} href={askHref}>Ask us a question</a>}
-        <a className={s.linkArrow} href={`/api/p/${token}/pdf`}>Download PDF</a>
+        <button type="button" className={s.buttonGhost} disabled={staff} onClick={() => setOpen('changes')}>{w.changes}</button>
+        {askHref && <a className={s.linkArrow} href={askHref}>{w.ask}</a>}
+        <a className={s.linkArrow} href={`/api/p/${token}/pdf`}>{w.pdf}</a>
       </div>
       {staff && (
         <p className={`${s.small} ${s.muted}`} style={{ marginTop: 16 }}>
@@ -65,7 +68,7 @@ export default function PlanAnswer({ token, staff, firstName, askHref, answered,
         <div className={s.overlay} role="dialog" aria-modal="true" onClick={e => { if (e.target === e.currentTarget && !busy) setOpen(null) }}>
           <div className={s.dialog}>
             <form onSubmit={e => { e.preventDefault(); void post(open) }}>
-              <h2 className={s.h3}>{open === 'agreed' ? (options.length > 1 ? 'Which plan works for you?' : 'This plan works for us') : 'What would you like to change?'}</h2>
+              <h2 className={s.h3}>{open === 'agreed' ? (options.length > 1 ? w.whichWorks : w.thisWorks) : w.whatChange}</h2>
               {open === 'agreed' && options.length > 1 && (
                 <div role="radiogroup" style={{ marginTop: 12 }}>
                   {options.map((label, k) => (
@@ -78,17 +81,17 @@ export default function PlanAnswer({ token, staff, firstName, askHref, answered,
               )}
               <p className={s.small} style={{ marginTop: 10 }}>
                 {open === 'agreed'
-                  ? 'We will prepare the price for this plan and send it to you. Nothing is booked yet.'
-                  : 'Tell us in your own words: days, places, pace, hotels, anything. We will send you a new plan.'}
+                  ? w.agreedText
+                  : w.changesText}
               </p>
-              <label className={s.label} htmlFor="plan-name">Your name</label>
+              <label className={s.label} htmlFor="plan-name">{w.yourName}</label>
               <input id="plan-name" className={s.input} value={name} onChange={e => setName(e.target.value)} maxLength={120} autoComplete="name" />
-              <label className={s.label} htmlFor="plan-note">{open === 'agreed' ? 'Anything to add? (optional)' : 'What to change'}</label>
+              <label className={s.label} htmlFor="plan-note">{open === 'agreed' ? w.addOptional : w.whatToChange}</label>
               <AutoFocusArea id="plan-note" value={note} onChange={setNote} required={open === 'changes'} />
               {error && <p className={s.error}>{error}</p>}
               <div className={s.priceActions}>
-                <button type="submit" className={s.button} disabled={busy || (open === 'changes' && !note.trim()) || (open === 'agreed' && options.length > 1 && option === null)}>{busy ? 'Sending…' : 'Send'}</button>
-                <button type="button" className={s.buttonGhost} onClick={() => setOpen(null)} disabled={busy}>Cancel</button>
+                <button type="submit" className={s.button} disabled={busy || (open === 'changes' && !note.trim()) || (open === 'agreed' && options.length > 1 && option === null)}>{busy ? w.sending : w.send}</button>
+                <button type="button" className={s.buttonGhost} onClick={() => setOpen(null)} disabled={busy}>{w.cancel}</button>
               </div>
             </form>
           </div>

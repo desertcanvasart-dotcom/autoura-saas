@@ -92,6 +92,7 @@ const TRANSLATION_SCHEMA: Record<string, unknown> = {
 
 /** The variety the fixed wording is written in, so the trip's text matches it. */
 const TRANSLATE_INTO: Partial<Record<TranslatedLanguage, string>> = {
+  es: 'European Spanish (Spain), addressing the traveller as "usted"',
   pt: 'Brazilian Portuguese, addressing the traveller as "você"',
   nl: 'Dutch, addressing the traveller as "u"',
   ru: 'Russian, addressing the traveller formally as "Вы"',

@@ -12,18 +12,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ClientTripMessage } from '@/lib/itinerary-share'
 import t from '@/components/customer-page/trip-story.module.css'
 import s from '@/components/customer-page/customer-page.module.css'
-import { chatWords, PAGE_WORDS_EN, type ChatWords } from '@/lib/customer-language/page-words'
+import type { ChatWords } from '@/lib/customer-language/page-words'
 
-const ENGLISH = chatWords(PAGE_WORDS_EN)
 
-export default function QuoteChat({ token, companyName, initialMessages, disabled = false, w = ENGLISH, locale = 'en-GB' }: {
+export default function QuoteChat({ token, companyName, initialMessages, disabled = false, w, locale = 'en-GB' }: {
   token: string
   companyName: string
   initialMessages: ClientTripMessage[]
   /** Staff preview: shown, but sending is left to the customer. */
   disabled?: boolean
   /** The page's language (lib/customer-language/page-words) and its dates. */
-  w?: ChatWords
+  w: ChatWords
   locale?: string
 }) {
   const [messages, setMessages] = useState<ClientTripMessage[]>(initialMessages)

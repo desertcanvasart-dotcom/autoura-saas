@@ -28,8 +28,11 @@ import { includesPage, includesPdf } from '@/lib/quotes/send-parts'
 import TripPlanPDF from '@/components/pdf/TripPlanPDF'
 import { optionName, planOptions, type PlanRow } from './core'
 import { PLAN_COLS } from './server'
+import { planSnapshotIn } from './language'
+import { documentText } from '@/lib/customer-language/document-words'
+import '@/lib/customer-language/document-language-server'
 import {
-  makeSnapshot, planEmailHtml, planEmailSubject, planLinkExpiresAt, planPageUrl, planWhatsAppText, readSnapshot,
+  planEmailHtml, planEmailSubject, planLinkExpiresAt, planPageUrl, planWhatsAppText, readSnapshot,
   statusAfterSend, type PlanSnapshot, type SendRequest,
 } from './send'
 
@@ -76,11 +79,13 @@ export async function hotelLevelLabel(db: SupabaseClient, tenantId: string, leve
 }
 
 export async function renderPlanPdf(snapshot: PlanSnapshot, tenantId: string, reference: string): Promise<Buffer> {
-  const company = await loadDocumentIdentity(tenantId)
+  const identity = await loadDocumentIdentity(tenantId)
+  const es = snapshot.language === 'es' ? documentText('es').w : null
+  const company = es ? { ...identity, footerLabels: { license: es.licenseNo, tax: es.taxNo } } : identity
   return (await renderToBuffer(createElement(TripPlanPDF, { snapshot, company, reference }) as never)) as Buffer
 }
 
-export const pdfFileName = (s: PlanSnapshot) => `${s.name.replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(0, 80) || 'trip-plan'}.pdf`
+export const pdfFileName = (s: PlanSnapshot) => `${s.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(0, 80) || 'trip-plan'}.pdf`
 
 export type SendOutcome =
   | { ok: true; send: PlanSendRow; pageUrl: string | null; warning?: string }
@@ -104,7 +109,9 @@ export async function sendPlan(db: SupabaseClient, o: {
   if (empty === 0 && planOptions(plan).length === 1) return { ok: false, status: 400, error: 'Add the days before sending the plan.' }
   if (empty >= 0) return { ok: false, status: 400, error: `${optionName(planOptions(plan)[empty], empty)} has no days yet: add them, or remove that option.` }
 
-  const snapshot = makeSnapshot(plan, await hotelLevelLabel(db, tenantId, plan.hotel_level))
+  const made = await planSnapshotIn(db, tenantId, plan, await hotelLevelLabel(db, tenantId, plan.hotel_level), req.language ?? 'en', req.asWritten === true)
+  if ('error' in made) return { ok: false, status: 409, error: made.error }
+  const { snapshot } = made
   const now = new Date()
   const token = generateShareToken()
   const base = await customerLinkBaseFor(db, tenantId, o.appBase)
