@@ -15,6 +15,7 @@ import { Toaster } from './contexts/ToastContext'
 import MarketingAnalytics from '@/components/MarketingAnalytics'
 import { getCurrencySymbol } from '@/lib/currency'
 import { previewBeforeSend } from '@/lib/email/show-preview'
+import { LanguageProvider } from '@/components/i18n/LanguageProvider'
 
 // Used by most pages, so held by the shell: each is then shipped once. A file
 // many pages use and no layout does is copied into every page's own code;
@@ -63,6 +64,11 @@ export default function ClientShell({
     pathname.startsWith('/onboarding') ||
     isTokenPage
   const isSuperAdminPage = pathname.startsWith('/super-admin')
+  // Where the chosen language applies: the staff app and its sign-in pages.
+  // Travellers' pages follow the client's own language, the public site is
+  // English for now, and platform admin stays English.
+  const SIGN_IN_PAGES = ['/login', '/forgot-password', '/reset-password']
+  const translated = SIGN_IN_PAGES.includes(pathname) || (!isPublicPage && !isSuperAdminPage)
   // The Settings area has its own frame (components/nav/SettingsFrame.tsx): its own
   // grouped sidebar and a way back, never the main sidebar.
   const isSettingsPage = inSettingsArea(pathname)
@@ -77,6 +83,7 @@ export default function ClientShell({
   return (
     <AuthProvider>
       <TenantProvider>
+        <LanguageProvider enabled={translated}>
         <ConfirmDialogProvider>
           <Toaster />
           <ImpersonationBanner />
@@ -116,6 +123,7 @@ export default function ClientShell({
             </div>
           )}
         </ConfirmDialogProvider>
+        </LanguageProvider>
       </TenantProvider>
     </AuthProvider>
   )

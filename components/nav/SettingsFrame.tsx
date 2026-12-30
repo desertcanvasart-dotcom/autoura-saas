@@ -7,6 +7,7 @@ import { ChevronDown, ChevronLeft, Lock } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
 import { useTeamBadges } from '@/lib/use-inbox-unread'
 import NavCount from '@/components/nav/NavCount'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { settingsNavFor, settingsEntryFor, settingsItems, activeHref, inSettingsArea, LAST_APP_PATH_KEY, type SettingsItem } from '@/lib/nav/config'
 
 // The Settings area: "← Back to app", then the grouped settings sidebar from
@@ -40,6 +41,7 @@ function useStoredKeys(storageKey: string) {
 }
 
 export default function SettingsFrame({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n()
   const pathname = usePathname()
   const router = useRouter()
   const { role, canAccess } = useRole()
@@ -86,8 +88,8 @@ export default function SettingsFrame({ children }: { children: React.ReactNode 
           isActive ? 'bg-primary-100/70 text-primary-800 font-medium' : 'text-gray-700 hover:bg-gray-100'
         }`}
       >
-        {item.label}
-        {item.badge === 'approvals' && waiting !== null && <NavCount n={waiting} label="waiting for approval" />}
+        {t(item.label)}
+        {item.badge === 'approvals' && waiting !== null && <NavCount n={waiting} label={t('waiting for approval')} />}
       </Link>
     )
   }
@@ -99,21 +101,21 @@ export default function SettingsFrame({ children }: { children: React.ReactNode 
           seemed to do nothing (operator, 2026-10-31). */}
       <div className="md:hidden bg-white border-b border-gray-200 px-4 py-3 space-y-2">
         <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900">
-          <ChevronLeft size={16} strokeWidth={1.7} aria-hidden /> Back to app
+          <ChevronLeft size={16} strokeWidth={1.7} aria-hidden /> {t('Back to app')}
         </Link>
-        <label className="sr-only" htmlFor="settings-page">Settings page</label>
+        <label className="sr-only" htmlFor="settings-page">{t('Settings page')}</label>
         <select
           id="settings-page"
           value={current ?? ''}
           onChange={e => router.push(e.target.value)}
           className="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm"
         >
-          {!current && <option value="">Settings</option>}
+          {!current && <option value="">{t('Settings')}</option>}
           {groups.map(group => (
-            <optgroup key={group.key} label={group.title}>
+            <optgroup key={group.key} label={t(group.title)}>
               {settingsItems(group).map(item => (
                 <option key={item.href} value={item.href}>
-                  {item.badge === 'approvals' && waiting !== null ? `${item.label} (${waiting})` : item.label}
+                  {item.badge === 'approvals' && waiting !== null ? `${t(item.label)} (${waiting})` : t(item.label)}
                 </option>
               ))}
             </optgroup>
@@ -123,13 +125,13 @@ export default function SettingsFrame({ children }: { children: React.ReactNode 
 
       <nav
         ref={navRef}
-        aria-label="Settings"
+        aria-label={t('Settings')}
         className="hidden md:block md:w-60 lg:w-64 shrink-0 bg-white border-r border-gray-200 md:sticky md:top-0 md:h-[calc(100vh_-_var(--app-chrome))] overflow-y-auto px-3 py-4 [scrollbar-width:thin] [scrollbar-color:#d1d5db_transparent]"
       >
         <Link href={backHref} className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900">
-          <ChevronLeft size={16} strokeWidth={1.7} aria-hidden /> Back to app
+          <ChevronLeft size={16} strokeWidth={1.7} aria-hidden /> {t('Back to app')}
         </Link>
-        <p className="px-3 pt-3 pb-2 text-lg font-semibold text-gray-900">Settings</p>
+        <p className="px-3 pt-3 pb-2 text-lg font-semibold text-gray-900">{t('Settings')}</p>
         {/* A thin line between groups, inset to the items' edges. */}
         <div className="divide-y divide-gray-100">
           {groups.map(group => {
@@ -144,9 +146,9 @@ export default function SettingsFrame({ children }: { children: React.ReactNode 
               >
                 {/* A title that wraps ("Messaging & integrations") starts at the
                     left like the others: a button centres its text by default. */}
-                <span className="min-w-0">{group.title}</span>
+                <span className="min-w-0">{t(group.title)}</span>
                 {!isOpen && waiting !== null && group.items.some(i => i.badge === 'approvals') && (
-                  <span className="ml-1 shrink-0 w-2 h-2 rounded-full bg-primary-700" title="Something new inside" />
+                  <span className="ml-1 shrink-0 w-2 h-2 rounded-full bg-primary-700" title={t('Something new inside')} />
                 )}
                 <ChevronDown
                   size={14}
@@ -168,7 +170,7 @@ export default function SettingsFrame({ children }: { children: React.ReactNode 
                         aria-expanded={innerOpen}
                         className="flex items-center gap-1.5 w-full px-3 py-1.5 rounded-lg text-[14px] text-left text-gray-700 hover:bg-gray-100"
                       >
-                        {inner.title}
+                        {t(inner.title)}
                         <ChevronDown
                           size={14}
                           strokeWidth={1.7}
@@ -195,13 +197,13 @@ export default function SettingsFrame({ children }: { children: React.ReactNode 
           <div className="max-w-5xl px-4 sm:px-6 lg:px-8 pt-6">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-sm text-gray-500">Settings › {entry.group.title}</p>
-                <h1 className="text-2xl font-semibold mt-1 text-gray-900">{entry.item.label}</h1>
-                <p className="mt-1 text-sm text-gray-600">{entry.item.description}</p>
+                <p className="text-sm text-gray-500">{t('Settings')} › {t(entry.group.title)}</p>
+                <h1 className="text-2xl font-semibold mt-1 text-gray-900">{t(entry.item.label)}</h1>
+                <p className="mt-1 text-sm text-gray-600">{t(entry.item.description)}</p>
               </div>
               {entry.item.adminOnly && (
                 <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 text-xs font-medium">
-                  <Lock size={12} strokeWidth={1.7} aria-hidden /> Admins only
+                  <Lock size={12} strokeWidth={1.7} aria-hidden /> {t('Admins only')}
                 </span>
               )}
             </div>

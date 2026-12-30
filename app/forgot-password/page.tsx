@@ -4,8 +4,11 @@ import { useState } from 'react'
 import { createClient } from '@/app/supabase'
 import { ArrowLeft, Loader2, CheckCircle } from 'lucide-react'
 import Link from 'next/link'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 
 export default function ForgotPasswordPage() {
+  const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -29,7 +32,7 @@ export default function ForgotPasswordPage() {
 
       setSuccess(true)
     } catch (err: any) {
-      setError(err.message || 'Failed to send reset email')
+      setError(err.message || msg('Failed to send reset email'))
     } finally {
       setLoading(false)
     }
@@ -42,16 +45,16 @@ export default function ForgotPasswordPage() {
           <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <CheckCircle className="w-8 h-8 text-green-600" />
           </div>
-          <h1 className="text-xl font-semibold text-gray-900 mb-2">Check Your Email</h1>
+          <h1 className="text-xl font-semibold text-gray-900 mb-2">{t('Check Your Email')}</h1>
           <p className="text-gray-600 mb-6">
-            We&apos;ve sent a password reset link to <strong>{email}</strong>
+            {t('We’ve sent a password reset link to')} <strong>{email}</strong>
           </p>
           <Link
             href="/login"
             className="inline-flex items-center gap-2 text-primary-500 hover:underline"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to login
+            {t('Back to login')}
           </Link>
         </div>
       </div>
@@ -62,22 +65,22 @@ export default function ForgotPasswordPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <div className="max-w-md w-full">
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-900">Forgot Password</h1>
+          <h1 className="text-2xl font-bold text-gray-900">{t('Forgot Password')}</h1>
           <p className="text-gray-600 mt-2">
-            Enter your email and we&apos;ll send you a reset link
+            {t('Enter your email and we’ll send you a reset link')}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-lg p-6 space-y-4">
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">
-              {error}
+              {t(error)}
             </div>
           )}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Email Address
+              {t('Email Address')}
             </label>
             <div className="relative">
               <input
@@ -85,7 +88,7 @@ export default function ForgotPasswordPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                placeholder="Enter your email"
+                placeholder={t('Enter your email')}
                 required
               />
             </div>
@@ -99,10 +102,10 @@ export default function ForgotPasswordPage() {
             {loading ? (
               <>
                 <Loader2 className="w-5 h-5 animate-spin" />
-                Sending...
+                {t('Sending...')}
               </>
             ) : (
-              'Send Reset Link'
+              t('Send Reset Link')
             )}
           </button>
         </form>
@@ -110,7 +113,7 @@ export default function ForgotPasswordPage() {
         <p className="text-center text-sm text-gray-500 mt-6">
           <Link href="/login" className="text-primary-500 hover:underline inline-flex items-center gap-1">
             <ArrowLeft className="w-4 h-4" />
-            Back to login
+            {t('Back to login')}
           </Link>
         </p>
       </div>
