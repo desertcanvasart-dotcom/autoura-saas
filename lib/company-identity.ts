@@ -13,7 +13,7 @@
 // name on your invoice is not. There is no non-tenant default identity, and
 // there must never be one.
 
-import { contractSettingsFromTenant, contractDepositPercent, paymentTermsText } from '@/lib/contract-terms'
+import { contractSettingsFromTenant, contractDepositPercent, paymentTermsText } from '@/lib/contract-payment'
 
 export interface CompanyIdentity {
   /** The footer's labels in a customer document's language; English when absent. */

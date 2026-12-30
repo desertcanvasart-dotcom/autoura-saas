@@ -2,13 +2,15 @@
 // The fixed wording of the travel contract (page, PDF and WhatsApp)
 // ============================================
 // The clauses themselves are in lib/contract-terms; this is everything around
-// them. English and Spanish; any other language gets the whole contract in
-// English. TO CHECK: es (drafted 2026-12-30; the owner reads it, and the
-// clauses should be read by someone legally qualified).
+// them. English is here, Spanish in public/locales/es/documents.json (./packs);
+// any other language gets the whole contract in English. TO CHECK: es (drafted
+// 2026-12-30; the owner reads it, and the clauses should be read by someone
+// legally qualified).
 
 import { formatDateOnly } from '@/lib/date-utils'
 import { tripPartyText, type TripParty } from '@/lib/quotes/quote-travellers'
-import type { CustomerLanguage } from './languages'
+import { LANGUAGE_INFO, type CustomerLanguage } from './languages'
+import { fill, packFor, plural } from './packs'
 
 export type ContractLanguage = 'en' | 'es'
 export const CONTRACT_LANGUAGES: Array<{ code: ContractLanguage; label: string }> = [
@@ -117,46 +119,35 @@ const EN: ContractWords = {
   bestRegards: 'Best regards', team: '{company} Team', yourTeam: 'Your travel team',
 }
 
-const ES: ContractWords = {
-  locale: 'es-ES', title: 'Contrato de viaje', dated: 'Fecha: {date}', contractNumber: 'N.º de contrato', date: 'Fecha',
-  parties: 'Partes', serviceProvider: 'Prestador del servicio', noOperator: '(operador no indicado)', address: 'Dirección',
-  website: 'Sitio web', licenseNo: 'N.º de licencia', client: 'Cliente', clients: 'Cliente(s)', primaryTraveller: 'Viajero principal',
-  email: 'Correo', travellers: 'Viajeros', travellerCount: 'Número de viajeros',
-  persons: n => `${n} persona${n === 1 ? '' : 's'}`,
-  tourDetails: 'Datos del viaje', tour: 'Viaje', tourPackage: 'Viaje', startDate: 'Fecha de inicio', endDate: 'Fecha de fin',
-  duration: 'Duración total', days: n => `${n} día${n === 1 ? '' : 's'}`, dates: 'Fechas', destinations: 'Destinos',
-  financialTerms: 'Condiciones económicas', totalPrice: 'Precio total', totalPackagePrice: 'Precio total del viaje', payment: 'Pago',
-  paymentSchedule: 'Calendario de pagos', perPerson: (each, n) => `${each} por persona × ${n} ${n === 1 ? 'viajero' : 'viajeros'}`,
-  forParty: party => `para ${party}`, inclusions: 'Qué incluye', included: 'Incluido', exclusions: 'Qué no incluye',
-  notIncluded: 'No incluido', cancellationPolicy: 'Política de cancelación', standardCancellation: 'Política general de cancelación',
-  cancellationIntro: 'Se aplican los siguientes gastos de cancelación desde la fecha en que se recibe el aviso por escrito:',
-  flightCancellation: 'Cancelación de vuelos', flightPolicy: 'Política de cancelación de vuelos', noShow: 'No presentación',
-  forceMajeure: 'Fuerza mayor', terms: 'Términos y condiciones', specialNotes: 'Notas especiales', signatures: 'Firmas',
-  acceptance: 'Con su firma, ambas partes declaran haber leído y entendido este contrato y aceptan quedar obligadas por sus términos y condiciones.',
-  clientAcceptance: 'Aceptación del cliente', signatureDate: 'Fecha', effectiveDate: 'Entrada en vigor del contrato',
-  effectiveText: 'Al recibirse el contrato firmado y el pago del depósito', expiration: 'Fin del contrato',
-  expirationText: '{date} (finalización de los servicios del viaje)',
-  dear: 'Estimado/a {name}:', valuedGuest: 'cliente', yourTour: 'Su viaje', ready: '¡El contrato de su viaje está listo!',
-  details: 'Datos del contrato', total: 'Total', review: 'Lea con atención el contrato adjunto.', nextSteps: 'Próximos pasos',
-  steps: ['Revise los términos y condiciones', 'Firme el contrato', 'Envíenos la copia firmada', 'Realice el pago'],
-  questions: 'Si tiene alguna pregunta, escríbanos sin compromiso.', lookingForward: '¡Le deseamos un viaje inolvidable!',
-  bestRegards: 'Un cordial saludo', team: 'El equipo de {company}', yourTeam: 'Su equipo de viajes',
+/** The contract's words; wholly English when the language's are not loaded. */
+export function contractWords(language: ContractLanguage): ContractWords {
+  const own = language === 'en' ? null : packFor(language)?.contract
+  if (!own) return EN
+  return {
+    ...(own as unknown as ContractWords),
+    locale: LANGUAGE_INFO[language].locale,
+    persons: n => fill(plural(own.persons, n), { n }),
+    days: n => fill(plural(own.days, n), { n }),
+    perPerson: (each, n) => fill(plural(own.perPerson, n), { each, n }),
+    forParty: party => fill(own.forParty, { party }),
+  }
 }
 
-export const CONTRACT_WORDS: Record<ContractLanguage, ContractWords> = { en: EN, es: ES }
+export const CONTRACT_WORDS_EN = EN
 
 /** A date written out in the contract's language. */
 export const contractDate = (value: string | null | undefined, language: ContractLanguage) =>
-  formatDateOnly(value, CONTRACT_WORDS[language].locale, { day: 'numeric', month: 'long', year: 'numeric' })
+  formatDateOnly(value, contractWords(language).locale, { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** "2 adults, 1 child (7)" in the contract's language; null without children. */
 export function contractPartyText(trip: TripParty | null | undefined, language: ContractLanguage): string | null {
   const english = tripPartyText(trip)
-  if (language === 'en' || !english) return english
+  const own = language === 'en' ? null : packFor(language)?.contract.party
+  if (!own || !english) return english
   const adults = Math.floor(Number(trip?.num_adults) || 0)
   const children = Math.floor(Number(trip?.num_children) || 0)
   const ages = (Array.isArray(trip?.child_ages) ? trip.child_ages : []).slice(0, children)
   const known = ages.filter((a): a is number => typeof a === 'number' && Number.isFinite(a) && a >= 0)
-  const list = known.length === children ? ` (${known.map(a => (a < 1 ? 'menor de 1 año' : String(Math.floor(a)))).join(', ')})` : ''
-  return `${adults} adulto${adults === 1 ? '' : 's'}, ${children} niño${children === 1 ? '' : 's'}${list}`
+  const list = known.length === children ? ` (${known.map(a => (a < 1 ? own.underOne : String(Math.floor(a)))).join(', ')})` : ''
+  return `${fill(plural(own.adults, adults), { n: adults })}, ${fill(plural(own.children, children), { n: children })}${list}`
 }

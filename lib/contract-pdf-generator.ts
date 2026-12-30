@@ -15,7 +15,7 @@ import {
   cancellationLines, contractPrice, defaultContractTerms, governingLawNote, standardTerms,
   type ContractSettings, type ContractTerms,
 } from '@/lib/contract-terms'
-import { CONTRACT_WORDS, contractDate, type ContractLanguage } from '@/lib/customer-language/contract-words'
+import { contractWords, contractDate, type ContractLanguage } from '@/lib/customer-language/contract-words'
 import { documentText } from '@/lib/customer-language/document-words'
 
 interface ContractData {
@@ -58,7 +58,7 @@ interface ContractData {
 
 export async function generateContractPDF(data: ContractData): Promise<Uint8Array> {
   const language = data.language ?? 'en'
-  const w = CONTRACT_WORDS[language]
+  const w = contractWords(language)
   const footer = documentText(language).w
   const c = data.company
   const company: CompanyIdentity = {

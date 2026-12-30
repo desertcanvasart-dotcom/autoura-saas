@@ -7,6 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isCustomerLanguage, type CustomerLanguage } from './languages'
 import { customerReplyLanguage } from './reply-language'
+import { fetchPack } from './packs'
 
 export async function documentLanguage(
   db: SupabaseClient,
@@ -39,4 +40,11 @@ export async function documentLanguage(
   } catch {
     return 'en'
   }
+}
+
+/** For a screen: the language, with its wording fetched and ready. */
+export async function loadDocumentLanguage(...of: Parameters<typeof documentLanguage>): Promise<CustomerLanguage> {
+  const language = await documentLanguage(...of)
+  await fetchPack(language)
+  return language
 }

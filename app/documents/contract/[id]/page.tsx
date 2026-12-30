@@ -1,11 +1,11 @@
 'use client'
 
 import { pricedWithChildren } from '@/lib/quotes/quote-travellers'
-import { CONTRACT_LANGUAGES, CONTRACT_WORDS, contractDate, contractLanguage, contractPartyText, type ContractLanguage } from '@/lib/customer-language/contract-words'
-import { documentLanguage } from '@/lib/customer-language/document-language'
+import { CONTRACT_LANGUAGES, contractWords, contractDate, contractLanguage, contractPartyText, type ContractLanguage } from '@/lib/customer-language/contract-words'
+import { loadDocumentLanguage } from '@/lib/customer-language/document-language'
 import { moneyIn } from '@/lib/customer-language/money'
 import { createClient } from '@/app/supabase'
-import { documentText } from '@/lib/customer-language/document-words'
+import { fetchPack, packFor } from '@/lib/customer-language/packs'
 import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
 import { identityFromTenant } from '@/lib/company-identity'
@@ -98,7 +98,7 @@ export default function ContractPage() {
   // The contract's language: the client's, until the operator picks another.
   const [language, setLanguage] = useState<ContractLanguage>('en')
   const picked = useRef(false)
-  const w = CONTRACT_WORDS[language]
+  const w = contractWords(language)
 
   const [contractData, setContractData] = useState<ContractData>({
     contractNumber: '',
@@ -139,7 +139,7 @@ export default function ContractPage() {
   useEffect(() => {
     if (!itinerary || !tenant?.id || picked.current) return
     let gone = false
-    documentLanguage(createClient(), tenant.id, { clientId: itinerary.client_id, itineraryId: itinerary.id })
+    loadDocumentLanguage(createClient(), tenant.id, { clientId: itinerary.client_id, itineraryId: itinerary.id })
       .then(found => { if (!gone && !picked.current) changeLanguage(contractLanguage(found)) })
     return () => { gone = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- looked up once per trip, never over the operator's own choice
@@ -348,7 +348,7 @@ export default function ContractPage() {
             <select
               aria-label="Contract language"
               value={language}
-              onChange={(e) => { picked.current = true; changeLanguage(e.target.value as ContractLanguage) }}
+              onChange={(e) => { picked.current = true; const next = e.target.value as ContractLanguage; void fetchPack(next).then(() => changeLanguage(next)) }}
               className="border border-gray-300 text-gray-700 px-2 py-1.5 rounded-md text-sm bg-white"
             >
               {CONTRACT_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
@@ -917,7 +917,7 @@ export default function ContractPage() {
 
           {/* Footer: Settings → Organization */}
           <div className="border-t border-gray-100 bg-gray-50/60 px-6 py-4">
-            <DocumentFooter company={{ ...identityFromTenant(tenant), footerLabels: language === 'es' ? { license: documentText('es').w.licenseNo, tax: documentText('es').w.taxNo } : undefined }} />
+            <DocumentFooter company={{ ...identityFromTenant(tenant), footerLabels: language === 'es' ? { license: w.licenseNo, tax: String(packFor('es')?.document.taxNo ?? 'Tax No.') } : undefined }} />
           </div>
         </div>
       </div>

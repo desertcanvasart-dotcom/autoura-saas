@@ -1,5 +1,5 @@
 'use client'
-import { documentLanguage } from '@/lib/customer-language/document-language'
+import { loadDocumentLanguage } from '@/lib/customer-language/document-language'
 import { createClient } from '@/app/supabase'
 import { fetchItineraryClientTotal } from '@/lib/invoices/fetch-itinerary-client-total'
 
@@ -420,7 +420,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     setGeneratingPDF(true)
     try {
       const { downloadInvoicePDF } = await import('@/lib/invoice-pdf-generator')
-      const language = await documentLanguage(createClient(), tenant?.id, { invoiceId: invoice.id })
+      const language = await loadDocumentLanguage(createClient(), tenant?.id, { invoiceId: invoice.id })
       downloadInvoicePDF(invoice, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(invoice, identityFromTenant(tenant)), language)
     } catch (error) {
       console.error('Error generating PDF:', error)
@@ -474,7 +474,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     }
     
     const { downloadReceiptPDF } = await import('@/lib/receipt-pdf-generator')
-    const language = await documentLanguage(createClient(), tenant?.id, { invoiceId: invoice.id })
+    const language = await loadDocumentLanguage(createClient(), tenant?.id, { invoiceId: invoice.id })
     downloadReceiptPDF(receiptData, invoice, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(receiptData, identityFromTenant(tenant)), language)
   }
 

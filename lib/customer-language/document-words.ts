@@ -1,17 +1,17 @@
 // ============================================
 // The fixed wording of invoices and receipts
 // ============================================
-// Like ./words.ts for quotes: written once per language and checked by a
-// person, never translated by AI. A language with no entry here gets the whole
-// document in English, never half of it. Adding one: an entry in
-// DOCUMENT_WORDS (docs/plans/LOCALIZATION.md, stage 9 for ja and fr).
-// TO CHECK: es (drafted 2026-12-30, the owner reads it).
+// Written once per language and checked by a person, never translated by AI.
+// English is here; other languages are in public/locales/<code>/documents.json
+// (./packs). A language without that file gets the whole document in English,
+// never half of it. TO CHECK: es (drafted 2026-12-30, the owner reads it).
 //
 // The traveller is addressed as "usted" in Spanish (owner, 2026-12-30).
 
 import { formatDateOnly } from '@/lib/date-utils'
 import { LANGUAGE_INFO, type CustomerLanguage } from './languages'
 import { moneyIn } from './money'
+import { fill, packFor, plural, type LanguagePack } from './packs'
 
 export interface DocumentWords {
   // headings
@@ -72,25 +72,6 @@ export interface DocumentWords {
   thanksForPayment: string
   /** Saved method codes; one that is not here is written as saved. */
   methods: Record<string, string>
-  // WhatsApp messages
-  dear: string              // "Dear {name},"
-  valuedCustomer: string
-  invoiceAttached: string
-  invoiceLine: string
-  depositType: string       // "Deposit Invoice ({p}%)"
-  finalType: string
-  dueByTerms: string
-  questions: string
-  thankYou: string
-  team: string              // "{company} Team"
-  yourTeam: string
-  receiptTitle: string
-  receiptIntro: string
-  receiptNumber: string
-  date: string
-  receiptConfirms: string
-  anyQuestions: string
-  bestRegards: string
 }
 
 const EN: DocumentWords = {
@@ -111,54 +92,13 @@ const EN: DocumentWords = {
   receivedFrom: 'Received From:', paymentDetails: 'Payment Details', referenceInvoice: 'Invoice', referenceItinerary: 'Itinerary',
   referenceBooking: 'Booking', paymentMethod: 'Payment Method', transactionRef: 'Transaction Ref', amountReceived: 'AMOUNT RECEIVED',
   thanksForPayment: 'Thank you for your payment!', methods: {},
-  dear: 'Dear {name},', valuedCustomer: 'Valued Customer', invoiceAttached: 'Please find your invoice attached.', invoiceLine: 'Invoice',
-  depositType: 'Deposit Invoice ({p}%)', finalType: 'Final Balance Invoice', dueByTerms: 'As per the payment terms on the invoice',
-  questions: 'For questions, contact us:', thankYou: 'Thank you!', team: '{company} Team', yourTeam: 'Your travel team',
-  receiptTitle: 'PAYMENT RECEIPT', receiptIntro: 'Thank you for your payment! Here are the details:', receiptNumber: 'Receipt Number',
-  date: 'Date', receiptConfirms: 'This receipt confirms your payment has been received and processed.',
-  anyQuestions: 'For any questions, please contact us:', bestRegards: 'Best regards',
 }
 
-const ES: DocumentWords = {
-  invoice: 'FACTURA', depositInvoice: 'FACTURA DE DEPÓSITO', finalInvoice: 'FACTURA FINAL', receipt: 'Recibo de pago',
-  issued: 'Emitida el {date}', paidOn: 'Pagado el {date}', page: 'Página {n} de {total}', licenseNo: 'N.º de licencia', taxNo: 'NIF',
-  depositBadge: 'Depósito de reserva del {p} %', balanceBadge: 'Saldo tras el depósito del {p} %', costBreakdown: 'Desglose del precio del viaje',
-  fullTripCost: 'Precio total del viaje', depositShare: 'Depósito ({p} %)', balance: 'Saldo', invoiceNumber: 'N.º de factura:',
-  billTo: 'Facturar a:', issueDate: 'Fecha de emisión:', dueDate: 'Vencimiento:', seeTerms: 'Ver condiciones de pago', status: 'Estado:',
-  statuses: {
-    draft: 'BORRADOR', sent: 'ENVIADA', viewed: 'VISTA', partial: 'PAGO PARCIAL', partially_paid: 'PAGO PARCIAL',
-    paid: 'PAGADA', overdue: 'VENCIDA', cancelled: 'ANULADA',
-  },
-  types: { deposit: 'DEPÓSITO', final: 'FINAL' },
-  description: 'Concepto', qty: 'Cant.', unitPrice: 'Precio unitario', amount: 'Importe', subtotal: 'Subtotal:', tax: 'Impuestos ({p} %):',
-  discount: 'Descuento:', total: 'Total:', depositAmount: 'Depósito:', balanceDue: 'Saldo pendiente:', amountPaid: 'Pagado:',
-  paidInFull: 'PAGADA EN SU TOTALIDAD', paymentTerms: 'Condiciones de pago', paymentInstructions: 'Instrucciones de pago', notes: 'Notas',
-  importantNotice: 'Aviso importante',
-  depositNotice: 'Este depósito es necesario para confirmar su reserva. El saldo restante se paga según las condiciones de pago.',
-  balancePayment: 'Pago del saldo',
-  finalNotice: 'Esta factura corresponde al saldo restante tras su depósito y se paga según las condiciones de pago.',
-  thanks: '¡Gracias por elegir {company}!', thanksNoName: '¡Gracias por su confianza!',
-  receivedFrom: 'Recibido de:', paymentDetails: 'Datos del pago', referenceInvoice: 'Factura', referenceItinerary: 'Itinerario',
-  referenceBooking: 'Reserva', paymentMethod: 'Forma de pago', transactionRef: 'Ref. de la operación', amountReceived: 'IMPORTE RECIBIDO',
-  thanksForPayment: '¡Gracias por su pago!',
-  methods: {
-    cash: 'Efectivo', bank_transfer: 'Transferencia bancaria', wire_transfer: 'Transferencia bancaria', credit_card: 'Tarjeta de crédito',
-    debit_card: 'Tarjeta de débito', card: 'Tarjeta', check: 'Cheque', cheque: 'Cheque', paypal: 'PayPal', stripe: 'Stripe', wise: 'Wise',
-    online: 'Pago en línea', other: 'Otra',
-  },
-  dear: 'Estimado/a {name}:', valuedCustomer: 'cliente', invoiceAttached: 'Le adjuntamos su factura.', invoiceLine: 'Factura',
-  depositType: 'Factura de depósito ({p} %)', finalType: 'Factura del saldo final', dueByTerms: 'Según las condiciones de pago de la factura',
-  questions: 'Si tiene alguna pregunta, escríbanos:', thankYou: '¡Gracias!', team: 'El equipo de {company}', yourTeam: 'Su equipo de viajes',
-  receiptTitle: 'RECIBO DE PAGO', receiptIntro: '¡Gracias por su pago! Estos son los datos:', receiptNumber: 'N.º de recibo',
-  date: 'Fecha', receiptConfirms: 'Este recibo confirma que hemos recibido y registrado su pago.',
-  anyQuestions: 'Si tiene alguna pregunta, escríbanos:', bestRegards: 'Un cordial saludo',
-}
-
-export const DOCUMENT_WORDS: Partial<Record<CustomerLanguage, DocumentWords>> & { en: DocumentWords } = { en: EN, es: ES }
+export const DOCUMENT_WORDS_EN = EN
 
 /** Everything a document needs to write itself in one language. */
 export function documentText(language: CustomerLanguage = 'en') {
-  const own = DOCUMENT_WORDS[language]
+  const own = packFor(language)?.document as unknown as DocumentWords | undefined
   const used: CustomerLanguage = own ? language : 'en'
   const locale = LANGUAGE_INFO[used].locale
   return {
@@ -166,8 +106,7 @@ export function documentText(language: CustomerLanguage = 'en') {
     w: own ?? EN,
     money: moneyIn(used),
     date: (value: string | null | undefined, options: Intl.DateTimeFormatOptions) => formatDateOnly(value, locale, options),
-    fill: (text: string, values: Record<string, string | number>) =>
-      text.replace(/\{(\w+)\}/g, (whole, key) => (key in values ? String(values[key]) : whole)),
+    fill,
     /** "bank_transfer" → "Bank Transfer", or the language's word for it. */
     method: (code: string) =>
       own?.methods[code.toLowerCase()] ?? code.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
@@ -179,38 +118,39 @@ export function documentText(language: CustomerLanguage = 'en') {
 // is made (app/api/invoices). These, and only these, are recognised and said
 // in the customer's language; anything a person typed stays as typed.
 
-const COUNTRY_ES: Record<string, string> = { Egypt: 'Egipto', Jordan: 'Jordania', Morocco: 'Marruecos', Turkey: 'Turquía', Spain: 'España', Japan: 'Japón' }
+type Said = (m: string[], pack: LanguagePack, again: (text: string) => string) => string
+const phrase = (pack: LanguagePack, key: string) => (pack.sentences as Record<string, string>)[key]
+const terms = (pack: LanguagePack, m: string[]) => fill(m[2] ? pack.terms.depositOnArrival : pack.terms.depositBeforeStart,
+  { p: m[1], country: m[2] ? pack.terms.countries[m[2]] ?? m[2] : '' })
 
-const ES_SENTENCES: Array<[RegExp, (m: string[]) => string]> = [
-  [/^Booking Deposit \((\d+(?:\.\d+)?)%\) - ([\s\S]*)$/, m => `Depósito de reserva (${m[1]} %) - ${storedEs(m[2])}`],
-  [/^Balance Payment - ([\s\S]*)$/, m => `Pago del saldo - ${storedEs(m[1])}`],
-  [/^Less: Deposit Paid \((\d+(?:\.\d+)?)%\)$/, m => `Menos: depósito pagado (${m[1]} %)`],
+const SENTENCES: Array<[RegExp, Said]> = [
+  [/^Booking Deposit \((\d+(?:\.\d+)?)%\) - ([\s\S]*)$/, (m, k, again) => fill(phrase(k, 'bookingDeposit'), { p: m[1], rest: again(m[2]) })],
+  [/^Balance Payment - ([\s\S]*)$/, (m, k, again) => fill(phrase(k, 'balancePayment'), { rest: again(m[1]) })],
+  [/^Less: Deposit Paid \((\d+(?:\.\d+)?)%\)$/, (m, k) => fill(phrase(k, 'depositPaid'), { p: m[1] })],
   // The saved sentence also quotes the trip total in English figures
   // ("1,000.00", which reads as one in Spain) and the deposit. The cost
-  // breakdown above the table states both, written the Spanish way.
-  [/^Final Balance - ([\s\S]*) \(Total: .* minus (\d+(?:\.\d+)?)% deposit\)$/, m => `Saldo final - ${storedEs(m[1])}`],
-  [/^Tour Package$/, () => 'Paquete de viaje'],
-  [/^Payment for (\S+)$/, m => `Pago de ${m[1]}`],
-  [/^([\s\S]*) \(upgrade\)$/, m => `${m[1]} (mejora)`],
-  [/^Deposit required to confirm booking\. Non-refundable once services are confirmed\.$/, () => 'Se requiere un depósito para confirmar la reserva. No es reembolsable una vez confirmados los servicios.'],
-  [/^Balance payable before the first day of service\.$/, () => 'El saldo se paga antes del primer día de servicio.'],
-  [/^Payment due within (\d+) days$/, m => `Pago en un plazo de ${m[1]} días`],
+  // breakdown above the table states both, written the reader's way.
+  [/^Final Balance - ([\s\S]*) \(Total: .* minus (\d+(?:\.\d+)?)% deposit\)$/, (m, k, again) => fill(phrase(k, 'finalBalance'), { rest: again(m[1]) })],
+  [/^Tour Package$/, (m, k) => phrase(k, 'tourPackage')],
+  [/^Payment for (\S+)$/, (m, k) => fill(phrase(k, 'paymentFor'), { code: m[1] })],
+  [/^([\s\S]*) \(upgrade\)$/, (m, k) => fill(phrase(k, 'upgrade'), { rest: m[1] })],
+  [/^Deposit required to confirm booking\. Non-refundable once services are confirmed\.$/, (m, k) => phrase(k, 'depositRequired')],
+  [/^Balance payable before the first day of service\.$/, (m, k) => phrase(k, 'balanceBeforeService')],
+  [/^Payment due within (\d+) days$/, (m, k) => fill(phrase(k, 'dueWithin'), { n: m[1] })],
   [/^A (\d+(?:\.\d+)?)% deposit is required at the time of booking to secure the reservation\. The remaining balance is to be paid before the tour starts\.$/,
-    m => `Al reservar se requiere un depósito del ${m[1]} % para asegurar la reserva. El saldo restante se paga antes del inicio del viaje.`],
+    (m, k) => terms(k, m)],
   [/^A (\d+(?:\.\d+)?)% deposit is required at the time of booking to secure the reservation\. The remaining balance is to be paid upon arrival in (.+)\.$/,
-    m => `Al reservar se requiere un depósito del ${m[1]} % para asegurar la reserva. El saldo restante se paga a la llegada a ${COUNTRY_ES[m[2]] ?? m[2]}.`],
+    (m, k) => terms(k, m)],
   [/^(\d+(?:\.\d+)?)% deposit due within (\d+) days?, balance before departure$/,
-    m => `Depósito del ${m[1]} % en un plazo de ${m[2]} ${m[2] === '1' ? 'día' : 'días'}; el saldo, antes de la salida`],
+    (m, k) => fill(plural((k.sentences as unknown as { ruleDeposit: { one: string; other: string } }).ruleDeposit, Number(m[2])), { p: m[1], n: m[2] })],
 ]
 
-function storedEs(text: string): string {
-  for (const [pattern, say] of ES_SENTENCES) {
+export function storedSentence(text: string, language: CustomerLanguage): string {
+  const pack = packFor(language)
+  if (!pack) return text
+  for (const [pattern, say] of SENTENCES) {
     const m = pattern.exec(text)
-    if (m) return say(m)
+    if (m) return say(m, pack, inner => storedSentence(inner, language))
   }
   return text
-}
-
-export function storedSentence(text: string, language: CustomerLanguage): string {
-  return language === 'es' ? storedEs(text) : text
 }
