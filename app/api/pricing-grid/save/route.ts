@@ -33,6 +33,8 @@ import { gridDayComponents } from '@/lib/pricing/grid-day-components'
 import { gridOvernightCities } from '@/lib/itineraries/grid-overnight'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { resolveGridClient } from '@/lib/grid-client-link'
+import { shipsWithNoSinglePrice } from '@/lib/pricing/single-price'
+import { resaveStop } from '@/lib/pricing/resave-guard'
 import { findOpenGridQuote, quotePriceFields } from '@/lib/pricing/grid-quote-sync'
 import { ownHotelNights } from '@/app/pricing-grid/lib/own-hotels'
 import { currentChoices, levelMissing, notAsNamed, variantRates } from '@/app/pricing-grid/lib/make-variant'
@@ -116,6 +118,18 @@ export async function POST(request: NextRequest) {
     const found = await variantForSave(supabase as never, tenant_id, config)
     if ('refuse' in found) return NextResponse.json({ success: false, error: found.refuse }, { status: 409 })
     const { variant } = found
+
+    // A booked trip keeps its costs, and a quote the customer has changes only
+    // when staff say so (lib/pricing/resave-guard).
+    if (config.itineraryId) {
+      const stop = await resaveStop(supabase as never, tenant_id, { itineraryId: String(config.itineraryId), type: config.clientType === 'b2b' ? 'b2b' : 'b2c' }, body.updateSent === true)
+      if (stop) return NextResponse.json({ success: false, ...stop }, { status: 409 })
+    }
+    // Saved apart from a quote already sent: said on the new one, and the
+    // customer's coupon comes with it.
+    const newVersionOf = !config.itineraryId && typeof body.newVersionOf === 'string'
+      ? (await supabase.from('b2c_quotes').select('quote_number, itineraries ( coupon_code, client_id )').eq('id', body.newVersionOf).eq('tenant_id', tenant_id).maybeSingle()).data as { quote_number: string; itineraries: { coupon_code: string | null; client_id: string | null } | null } | null
+      : null
 
     const pax = Math.max(Math.floor(Number(config.pax)) || 1, 1)
     const passport: 'eu' | 'non_eu' = config.passport === 'eu' ? 'eu' : 'non_eu'
@@ -235,6 +249,7 @@ export async function POST(request: NextRequest) {
     const warnings: string[] = repriceWarnings(priced.repriced, priced.kept, passport, priced.unpriced)
     const unseated = unseatedWarning(days, pax)
     if (unseated) warnings.push(unseated)
+    warnings.push(...shipsWithNoSinglePrice(days, pax))
     if (variant && !variant.making && exceptions.length > 0) {
       warnings.push(`${exceptions.map(e => e.text).join(' ')} The quote tells the customer so.`)
     }
@@ -301,6 +316,7 @@ export async function POST(request: NextRequest) {
       // The tour it is (518), for a sale on that tour. Set when the trip is
       // made; after that only the quote page's Sale card changes it.
       ...(!config.itineraryId && config.tourTemplateId ? { tour_template_id: await ownTour(supabase as never, tenant_id, config.tourTemplateId) } : {}),
+      ...(newVersionOf?.itineraries?.coupon_code && newVersionOf.itineraries.client_id === clientId ? { coupon_code: newVersionOf.itineraries.coupon_code } : {}),
       // The guides' language, which the customer's page names.
       ...(choices?.guide ? { language: choices.guide.language } : {}),
       // The nights the customer books themselves (514); none on any other trip.
@@ -668,7 +684,7 @@ export async function POST(request: NextRequest) {
             status: 'draft',
             // Rounded as the quote editor rounds (grid-quote-sync.ts).
             ...quotePrice,
-            internal_notes: [variant ? `${variant.main.number}: ${variantName(variant.choices)}` : 'Created via Pricing Grid', config.passportAssumed ? unknownNationalityNote(passport) : null].filter(Boolean).join('\n'),
+            internal_notes: [variant ? `${variant.main.number}: ${variantName(variant.choices)}` : newVersionOf ? `New version of ${newVersionOf.quote_number}` : 'Created via Pricing Grid', config.passportAssumed ? unknownNationalityNote(passport) : null].filter(Boolean).join('\n'),
             ...variantFields,
           })
           .select()

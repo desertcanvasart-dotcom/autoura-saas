@@ -109,7 +109,7 @@ export default function B2CPricingPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">B2C Quotes</h2>
         <p className="text-gray-600 mb-3">
-          Saving a B2C trip makes its quote, or reprices the open one. They are on the <strong>B2C quotes</strong> tab of <strong>Sell &rarr; Quotes</strong> (the tab Quotes opens on; B2B quotes are on the other tab, for managers and admins):
+          Saving a B2C trip makes its quote, or reprices its draft. If the quote was already sent, you are asked first: make a new quote and leave the customer&apos;s as it is, or change theirs. A booked trip is never saved over, so the booking keeps its costs; save your changes as a new trip. They are on the <strong>B2C quotes</strong> tab of <strong>Sell &rarr; Quotes</strong> (the tab Quotes opens on; B2B quotes are on the other tab, for managers and admins):
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>All</strong>, <strong>Draft</strong>, <strong>Sent</strong>, <strong>Viewed</strong>, <strong>Accepted</strong>, <strong>Rejected</strong> and <strong>Expired</strong>, each with its count; click one to see only those</li>

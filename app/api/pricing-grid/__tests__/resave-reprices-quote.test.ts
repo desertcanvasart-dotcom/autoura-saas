@@ -90,7 +90,7 @@ const water = (days = 1) => Array.from({ length: days }, (_, i) => ({
   ],
 }))
 
-async function save(config: Row, days = water()) {
+async function save(config: Row, days = water(), extra: Row = {}) {
   const { POST } = await import('@/app/api/pricing-grid/save/route')
   const res = await POST(new Request('http://x', {
     method: 'POST',
@@ -100,6 +100,7 @@ async function save(config: Row, days = water()) {
         startDate: '2026-11-01', clientName: 'Smith', tourName: 'Cairo', tier: 'standard', ...config,
       },
       days,
+      ...extra,
     }),
   }) as never)
   return { status: res.status, ...(await res.json()) }
@@ -109,6 +110,7 @@ beforeEach(() => {
   seq = 100
   gridRates = {}
   adminRpc.mockClear()
+  savedDays.mockClear()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   tables = {
     itineraries: [{
@@ -117,7 +119,7 @@ beforeEach(() => {
     }],
     b2c_quotes: [
       { id: 'q-old', itinerary_id: 'it1', quote_number: 'Q-1', status: 'rejected', selling_price: 10, created_at: '0001' },
-      { id: 'q1', itinerary_id: 'it1', quote_number: 'Q-2', status: 'sent', selling_price: 30, created_at: '0002' },
+      { id: 'q1', itinerary_id: 'it1', quote_number: 'Q-2', status: 'draft', selling_price: 30, created_at: '0002' },
     ],
   }
 })
@@ -296,5 +298,53 @@ describe('another version of a quote', () => {
     await save({ itineraryId: 'it1' })
     expect(itinerary().own_hotels).toBeNull()
     expect(quote('q1').variant_choices).toBeUndefined()
+  })
+})
+
+// Owner, 2026-12-30: a sent quote changes only when staff say so, and a booked
+// trip keeps the costs it was booked with.
+describe('saving a trip again after it was sent or booked', () => {
+  const before = () => structuredClone(tables)
+
+  it.each(['sent', 'viewed'])('a %s quote: nothing is written until staff choose', async status => {
+    quote('q1').status = status
+    tables.bookings ??= []
+    const was = before()
+    const body = await save({ itineraryId: 'it1' }, water(2))
+    expect(body).toMatchObject({ status: 409, success: false, reason: 'sent', number: 'Q-2', quoteId: 'q1' })
+    expect(tables).toEqual(was)
+    expect(savedDays).not.toHaveBeenCalled()
+  })
+
+  it('told to change it, the quote sent is repriced', async () => {
+    quote('q1').status = 'sent'
+    const body = await save({ itineraryId: 'it1' }, water(2), { updateSent: true })
+    expect(body).toMatchObject({ success: true, quoteId: 'q1', quoteAction: 'updated' })
+    expect(quote('q1').selling_price).toBe(60)
+  })
+
+  it('a new version is its own trip and quote; the one sent is untouched', async () => {
+    quote('q1').status = 'sent'
+    const [trip, sent] = structuredClone([itinerary(), quote('q1')])
+    const body = await save({ itineraryId: null }, water(2), { newVersionOf: 'q1' })
+    expect(body.success).toBe(true)
+    expect(body.itineraryId).not.toBe('it1')
+    expect(body.quoteId).not.toBe('q1')
+    expect([itinerary(), quote('q1')]).toEqual([trip, sent])
+  })
+
+  it.each([undefined, true])('a booked trip is never saved over (updateSent: %s)', async updateSent => {
+    tables.bookings = [{ tenant_id: 't1', itinerary_id: 'it1', booking_number: 'BK-9', status: 'confirmed' }]
+    tables.bookings ??= []
+    const was = before()
+    const body = await save({ itineraryId: 'it1' }, water(2), { updateSent })
+    expect(body).toMatchObject({ status: 409, reason: 'booked', number: 'BK-9' })
+    expect(tables).toEqual(was)
+    expect(savedDays).not.toHaveBeenCalled()
+  })
+
+  it('a cancelled booking protects nothing', async () => {
+    tables.bookings = [{ tenant_id: 't1', itinerary_id: 'it1', booking_number: 'BK-9', status: 'cancelled' }]
+    expect((await save({ itineraryId: 'it1' })).success).toBe(true)
   })
 })

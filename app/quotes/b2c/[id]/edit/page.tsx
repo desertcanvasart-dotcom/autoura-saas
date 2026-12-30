@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { b2cPriceInputsChanged, priceB2cQuote, repriceFamilyQuote } from '@/lib/quotes/b2c-quote-price'
 import { quoteChildren, quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { priceWithSale, quoteSaleEnded, readQuoteSale, utcToday, withoutSale } from '@/lib/promotions/sale'
+import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
 import { MARGIN_MAX } from '@/lib/pricing-guards'
 import { VocabSelect } from '@/components/vocabulary'
@@ -18,6 +19,7 @@ interface B2CQuote {
   id: string
   quote_number: string
   num_travelers: number
+  itinerary_id: string | null
   tier: string
   currency: string
   total_cost: number
@@ -45,6 +47,7 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
   const params = use(paramsPromise)
   const supabase = createClient()
   const router = useRouter()
+  const dialog = useConfirmDialog()
 
   const [quote, setQuote] = useState<B2CQuote | null>(null)
   const [loading, setLoading] = useState(true)
@@ -160,7 +163,7 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
       setSaving(true)
       setError(null)
 
-      const response = await fetch(`/api/quotes/b2c/${quote.id}`, {
+      const send = (extra: Record<string, unknown> = {}) => fetch(`/api/quotes/b2c/${quote.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -175,10 +178,23 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
           valid_until: validUntil || null,
           internal_notes: internalNotes,
           client_notes: clientNotes,
+          ...extra,
         }),
       })
 
-      const data = await response.json()
+      let response = await send()
+      let data = await response.json()
+      // The customer has this quote: its price changes only when staff say so.
+      if (data.reason === 'sent') {
+        if (!(await dialog.confirm({
+          title: `${data.number} was already sent`,
+          message: 'The customer will see the new price on the same link. To leave theirs as it is, cancel, open the trip in the Quote Builder and save it as a new quote.',
+          confirmText: 'Change their price',
+          variant: 'warning',
+        }))) return
+        response = await send({ update_sent: true })
+        data = await response.json()
+      }
 
       if (!response.ok) {
         throw new Error(data.error || 'Failed to update quote')
@@ -277,10 +293,10 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Number of Travelers
                 </label>
-                {party ? (
+                {party || quote.itinerary_id ? (
                   <>
-                    <div className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700">{party}</div>
-                    <p className="mt-1 text-xs text-gray-500">To change who travels, open the trip in the Quote Builder.</p>
+                    <div className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700">{party || numTravelers}</div>
+                    <p className="mt-1 text-xs text-gray-500">To change who travels, open the trip in the Quote Builder: the vehicle and shared costs are priced again there.</p>
                   </>
                 ) : <input
                   type="number"

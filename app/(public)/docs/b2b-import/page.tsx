@@ -80,7 +80,7 @@ export default function B2BImportPage() {
           The quote is on the <strong>B2B quotes</strong> tab of <strong>Sell &rarr; Quotes</strong>, with the quotes saved from the calculator; the template is in <strong>Products &rarr; Tours</strong> (the Tour Manager). Both, and the B2B Calculator, are for managers and admins.
         </p>
         <Tip>
-          A trip has one B2B quote and one template: saving again updates them while the quote is a Draft or Sent. Once it is Accepted, Rejected or Expired, the next save makes a new quote.
+          A trip has one B2B quote and one template: saving again updates them while the quote is a Draft. If it was already Sent, you are asked first: change it, or make a new quote and leave the partner&apos;s as it is. A booked trip is never saved over. Once it is Accepted, Rejected or Expired, the next save makes a new quote.
         </Tip>
       </section>
 

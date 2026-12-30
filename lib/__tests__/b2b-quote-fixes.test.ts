@@ -26,7 +26,7 @@ describe('B2B quotes are not duplicated', () => {
   it('the calculator opened from the Quote Builder updates that quote', () => {
     expect(src('app/pricing-grid/page.tsx')).toContain("?quote=${quoteId}")
     const page = src('app/b2b/calculator/[id]/page.tsx')
-    expect(page).toContain("...(linkedQuoteId ? { quote_id: linkedQuoteId } : {}),")
+    expect(page).toContain("...(linkedQuoteId && sent !== 'new' ? { quote_id: linkedQuoteId } : {}),")
     expect(page).toContain("{linkedQuote ? 'Update Quote' : 'Save as Quote'}")
     const route = src('app/api/b2b/quotes/route.ts')
     expect(route).toContain(".in('status', ['draft', 'sent'])")

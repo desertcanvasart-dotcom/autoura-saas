@@ -124,7 +124,7 @@ describe('sending', () => {
 })
 
 describe('editing a family quote', () => {
-  const saved = { ...family, total_cost: 946.4, margin_percent: 25 }
+  const saved = { ...family, total_cost: 946.4, margin_percent: 25, status: 'draft', quote_number: 'Q-1' }
   const put = (body: unknown) => PUT({ json: async () => body } as unknown as NextRequest, { params: Promise.resolve({ id: 'q1' }) })
   const adds = (q: Record<string, unknown>) => quotePriceRows({ num_travelers: 3, ...q })!.reduce((sum, r) => sum + r.count * r.price, 0)
 
@@ -150,9 +150,36 @@ describe('editing a family quote', () => {
     db.current = saved
     expect((await put({ num_travelers: 4 })).status).toBe(400)
     expect(db.update).toBeNull()
-    db.current = { ...saved, ...couple }
+    db.current = { ...saved, ...couple, status: 'draft' }
     expect((await put({ num_travelers: 4 })).status).toBe(200)
     expect(db.update!.child_prices).toBeNull()
+  })
+  // Owner, 2026-12-30: a price the customer has changes only when staff say so.
+  it('a sent quote asks first; an accepted one never changes; notes are free', async () => {
+    const dearer = { num_travelers: 3, total_cost: 946.4, margin_percent: 30 }
+    for (const status of ['sent', 'viewed']) {
+      db.update = null
+      db.current = { ...saved, status }
+      const res = await put(dearer)
+      expect(res.status).toBe(409)
+      expect(await res.json()).toMatchObject({ reason: 'sent', number: 'Q-1' })
+      expect(db.update).toBeNull()
+      expect((await put({ client_notes: 'Hi' })).status).toBe(200)
+      expect((await put({ ...dearer, update_sent: true })).status).toBe(200)
+      expect(db.update).toMatchObject({ margin_percent: 30 })
+    }
+    db.update = null
+    db.current = { ...saved, status: 'accepted' }
+    expect((await put({ ...dearer, update_sent: true })).status).toBe(409)
+    expect(db.update).toBeNull()
+  })
+  it('another number of travellers on a trip is priced in the Quote Builder, never divided', async () => {
+    db.update = null
+    db.current = { ...saved, ...couple, status: 'draft', itinerary_id: 'i1' }
+    const res = await put({ num_travelers: 4 })
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toContain('Quote Builder')
+    expect(db.update).toBeNull()
   })
   it('a quote is not made by splitting a family trip equally', async () => {
     db.current = { id: 'i1', child_ages: [7], itinerary_services: [] }
