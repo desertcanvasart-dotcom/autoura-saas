@@ -12,7 +12,7 @@ import {
   type ConfirmationBooking,
 } from '@/lib/bookings/confirmation-message'
 import { contractLanguage } from '@/lib/customer-language/contract-words'
-import { documentLanguage } from '@/lib/customer-language/document-language'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
 
 // POST /api/bookings/[id]/send-confirmation  { send_via: 'email' | 'whatsapp' }
 //

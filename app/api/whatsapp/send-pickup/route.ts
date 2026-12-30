@@ -6,7 +6,7 @@ import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { resolveAssigneeContact } from '@/lib/staff-link'
 import type { PickupPerson } from '@/lib/notify/pickup-message'
 import { contractLanguage } from '@/lib/customer-language/contract-words'
-import { documentLanguage } from '@/lib/customer-language/document-language'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
 
 // ============================================
 // /api/whatsapp/send-pickup — the pickup details message

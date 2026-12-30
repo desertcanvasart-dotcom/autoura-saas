@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import '@/lib/customer-language/document-language-server'
 import { confirmationEmail, confirmationText } from '@/lib/bookings/confirmation-message'
 import { buildPickupMessage } from '@/lib/notify/pickup-message'
 import { buildClientDayMessage } from '@/lib/bookings/client-day-message'
@@ -45,5 +47,15 @@ describe('booking messages in Spanish', () => {
       expect(ES_REMINDER.banner(kind, 3)).toBeTruthy()
     }
     expect(ES_REMINDER.banner('overdue', 1)).toContain('1 día de retraso')
+  })
+
+  // Without the server import, the party line and footer come out in English.
+  it('every sender loads the Spanish wording', () => {
+    for (const route of [
+      'bookings/[id]/send-confirmation', 'bookings/[id]/client-day-message', 'invoices/[id]/reminder', 'invoices/reminders',
+      'whatsapp/send-status', 'whatsapp/send-pickup', 'cron/send-reminders',
+    ]) {
+      expect(readFileSync(`app/api/${route}/route.ts`, 'utf8'), route).toContain("customer-language/document-language-server'")
+    }
   })
 })

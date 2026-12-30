@@ -1,7 +1,7 @@
 import { sendGuard } from '@/lib/send-guard'
 import { ES_REMINDER, type ReminderKind } from '@/lib/customer-language/booking-message-words'
 import { contractLanguage, type ContractLanguage } from '@/lib/customer-language/contract-words'
-import { documentLanguage } from '@/lib/customer-language/document-language'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
 import { moneyIn } from '@/lib/customer-language/money'
 import { documentText } from '@/lib/customer-language/document-words'
 import { formatMoney } from '@/lib/currency-totals'

@@ -13,7 +13,7 @@ import {
 } from '@/lib/bookings/client-day-message'
 import { ES_DAY } from '@/lib/customer-language/booking-message-words'
 import { contractLanguage } from '@/lib/customer-language/contract-words'
-import { documentLanguage } from '@/lib/customer-language/document-language'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
 
 // ============================================
 // The client's day details, pre-typed for the office's WhatsApp (D2)
