@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { generateStaffToken, resolveAssigneeContact } from '@/lib/staff-link'
@@ -26,9 +27,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .eq('tenant_id', tenant_id!)
     .maybeSingle()
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
-  if (!resource) return NextResponse.json({ success: false, error: 'Assignment not found' }, { status: 404 })
+  if (!resource) return NextResponse.json({ success: false, error: msg('Assignment not found') }, { status: 404 })
   if (resource.status === 'cancelled') {
-    return NextResponse.json({ success: false, error: 'This assignment is cancelled' }, { status: 422 })
+    return NextResponse.json({ success: false, error: msg('This assignment is cancelled') }, { status: 422 })
   }
 
   const { data: existing } = await supabase!

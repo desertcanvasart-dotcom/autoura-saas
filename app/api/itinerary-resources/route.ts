@@ -7,6 +7,7 @@
 // Security: Requires authentication for all operations
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { NextRequest, NextResponse } from 'next/server'
 import { gateRole } from '@/lib/api-role-gate'
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('❌ Error fetching itinerary resources:', error)
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to fetch resources' },
+      { success: false, error: error.message || msg('Failed to fetch resources') },
       { status: 500 }
     )
   }
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -126,14 +127,14 @@ export async function POST(request: NextRequest) {
 
     if (itineraryError || !itinerary) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary not found or access denied' },
+        { success: false, error: msg('Itinerary not found or access denied') },
         { status: 404 }
       )
     }
 
     if (itinerary.tenant_id !== tenant_id) {
       return NextResponse.json(
-        { success: false, error: 'Cannot assign resources to itinerary from another tenant' },
+        { success: false, error: msg('Cannot assign resources to itinerary from another tenant') },
         { status: 403 }
       )
     }
@@ -172,7 +173,7 @@ export async function POST(request: NextRequest) {
     // Handle unique constraint violation
     if (error.code === '23505') {
       return NextResponse.json(
-        { success: false, error: 'This resource is already assigned for this date' },
+        { success: false, error: msg('This resource is already assigned for this date') },
         { status: 400 }
       )
     }
@@ -186,7 +187,7 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to create resource assignment' },
+      { success: false, error: error.message || msg('Failed to create resource assignment') },
       { status: 500 }
     )
   }
@@ -225,7 +226,7 @@ export async function DELETE(request: NextRequest) {
       // RLS will return a generic error, check for permission issues
       if (error.code === 'PGRST116' || error.message.includes('permission')) {
         return NextResponse.json(
-          { success: false, error: 'Resource not found or you do not have permission to delete it' },
+          { success: false, error: msg('Resource not found or you do not have permission to delete it') },
           { status: 403 }
         )
       }
@@ -236,7 +237,7 @@ export async function DELETE(request: NextRequest) {
   } catch (error: any) {
     console.error('❌ Error deleting itinerary resource:', error)
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to delete resource' },
+      { success: false, error: error.message || msg('Failed to delete resource') },
       { status: 500 }
     )
   }
@@ -258,7 +259,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const id = new URL(request.url).searchParams.get('id')
     const body = await request.json().catch(() => ({}))
@@ -269,7 +270,7 @@ export async function PATCH(request: NextRequest) {
     if (!isDay(start) || !isDay(end)) {
       return NextResponse.json({ success: false, error: 'start_date and end_date must be dates (YYYY-MM-DD)' }, { status: 400 })
     }
-    if (end < start) return NextResponse.json({ success: false, error: 'The end date is before the start date' }, { status: 400 })
+    if (end < start) return NextResponse.json({ success: false, error: msg('The end date is before the start date') }, { status: 400 })
 
     const { data, error } = await supabase
       .from('itinerary_resources')
@@ -278,11 +279,11 @@ export async function PATCH(request: NextRequest) {
       .select('id, start_date, end_date')
     if (error) throw error
     if (!data || data.length === 0) {
-      return NextResponse.json({ success: false, error: 'Assignment not found, or you do not have permission to change it' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Assignment not found, or you do not have permission to change it') }, { status: 404 })
     }
     return NextResponse.json({ success: true, data: data[0] })
   } catch (error) {
     console.error('❌ Error updating itinerary resource dates:', error)
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Failed to update the dates' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : msg('Failed to update the dates') }, { status: 500 })
   }
 }

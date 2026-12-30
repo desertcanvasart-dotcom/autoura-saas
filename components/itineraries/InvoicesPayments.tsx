@@ -5,6 +5,8 @@
 // (POST /api/invoices/[id]/payments; a trigger moves the invoice's paid,
 // balance and status). The P&L reads these same invoices (lib/trip-pnl.ts).
 
+import { msg } from '@/lib/i18n/core'
+import { useTripWords } from '@/components/itineraries/useTripWords'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Loader2, Plus, Receipt } from 'lucide-react'
@@ -38,8 +40,8 @@ interface Payment {
 
 /** The methods invoice_payments accepts (its CHECK, migration 400). */
 const METHOD_LABELS: Record<string, string> = {
-  bank_transfer: 'Bank transfer', cash: 'Cash', credit_card: 'Credit card',
-  paypal: 'PayPal', stripe: 'Stripe', tab: 'Tab', other: 'Other',
+  bank_transfer: msg('Bank transfer'), cash: msg('Cash'), credit_card: msg('Credit card'),
+  paypal: 'PayPal', stripe: 'Stripe', tab: 'Tab', other: msg('Other'),
 }
 
 const STATUS: Record<string, string> = {
@@ -51,10 +53,13 @@ const STATUS: Record<string, string> = {
   cancelled: 'bg-gray-100 text-gray-500',
 }
 
-const money = (currency: string, n: number) => `${currency} ${Number(n || 0).toFixed(2)}`
-const shortDate = (d: string | null) =>
-  d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''
-const typeLabel = (t: string | null) => (t && t !== 'standard' ? t.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()) : null)
+const INVOICE_TYPES: Record<string, string> = { deposit: msg('Deposit'), final: msg('Final'), balance: msg('Balance'), credit_note: msg('Credit note') }
+const typeLabel = (type: string | null) =>
+  (type && type !== 'standard' ? INVOICE_TYPES[type] ?? type.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()) : '')
+const INVOICE_STATES: Record<string, string> = {
+  draft: msg('Draft'), sent: msg('Sent'), viewed: msg('Viewed'), partial: msg('Partial'), partially_paid: msg('Partially paid'),
+  paid: msg('Paid'), overdue: msg('Overdue'), cancelled: msg('Cancelled'),
+}
 
 export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, creatingInvoice, onChanged, openSignal = 0, onOpened, tripCancelled = false }: {
   itineraryId: string
@@ -72,6 +77,9 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
   /** The trip is cancelled: an open invoice offers Void / Write off instead of Record payment. */
   tripCancelled?: boolean
 }) {
+  const { t, total, shortDate } = useTripWords()
+  const money = (cur: string, n: number) => total(Number(n || 0), cur)
+  const day = (d: string | null) => (d ? shortDate(`${d.slice(0, 10)}T00:00:00`) : '')
   const [invoices, setInvoices] = useState<Invoice[] | null>(null)
   const [payments, setPayments] = useState<Record<string, Payment[]>>({})
   const [failed, setFailed] = useState(false)
@@ -124,8 +132,8 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
     const action = cancelActionFor(inv)
     if (!action) return
     const ok = await confirm(action.action === 'void'
-      ? { title: `Void ${inv.invoice_number}?`, message: `The trip is cancelled. ${money(inv.currency, action.due)} will no longer be due and the invoice is marked cancelled.`, confirmText: 'Void invoice', cancelText: 'Keep it', variant: 'danger' }
-      : { title: `Write off the rest of ${inv.invoice_number}?`, message: `The trip is cancelled. The ${money(inv.currency, action.paid)} paid is kept and ${money(inv.currency, action.due)} is written off, so nothing is due. Refunds are not recorded here.`, confirmText: 'Write off balance', cancelText: 'Keep it open', variant: 'warning' })
+      ? { title: t('Void {number}?', { number: inv.invoice_number }), message: t('The trip is cancelled. {amount} will no longer be due and the invoice is marked cancelled.', { amount: money(inv.currency, action.due) }), confirmText: t('Void invoice'), cancelText: t('Keep it'), variant: 'danger' }
+      : { title: t('Write off the rest of {number}?', { number: inv.invoice_number }), message: t('The trip is cancelled. The {paid} paid is kept and {due} is written off, so nothing is due. Refunds are not recorded here.', { paid: money(inv.currency, action.paid), due: money(inv.currency, action.due) }), confirmText: t('Write off balance'), cancelText: t('Keep it open'), variant: 'warning' })
     if (!ok) return
     setClosing(inv.id)
     const res = action.action === 'void'
@@ -133,22 +141,22 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
       : await fetch(`/api/invoices/${inv.id}/write-off`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
     const d = await res.json().catch(() => ({}))
     setClosing(null)
-    if (!res.ok || d.success === false) { showToast('error', d.error || `Could not change ${inv.invoice_number}`); return }
-    showToast('success', action.action === 'void' ? `${inv.invoice_number} voided` : `${money(inv.currency, action.due)} written off on ${inv.invoice_number}`)
+    if (!res.ok || d.success === false) { showToast('error', d.error ? t(d.error) : t('Could not change {number}', { number: inv.invoice_number })); return }
+    showToast('success', action.action === 'void' ? t('{number} voided', { number: inv.invoice_number }) : t('{amount} written off on {number}', { amount: money(inv.currency, action.due), number: inv.invoice_number }))
     await load()
     onChanged?.()
   }
 
   const save = async (inv: Invoice) => {
     const amount = Number(form.amount)
-    if (!Number.isFinite(amount) || amount <= 0) { showToast('error', 'Enter the amount received'); return }
+    if (!Number.isFinite(amount) || amount <= 0) { showToast('error', t('Enter the amount received')); return }
     // A draft invoice takes no payment: offer to mark it sent first.
     if (inv.status === 'draft') {
       const ok = await confirm({
-        title: 'Mark it as sent first?',
-        message: `${inv.invoice_number} is still a draft. A payment can only be recorded on a sent invoice. Mark it as sent now and record ${money(inv.currency, amount)}?`,
-        confirmText: 'Mark sent and record',
-        cancelText: 'Cancel',
+        title: t('Mark it as sent first?'),
+        message: t('{number} is still a draft. A payment can only be recorded on a sent invoice. Mark it as sent now and record {amount}?', { number: inv.invoice_number, amount: money(inv.currency, amount) }),
+        confirmText: t('Mark sent and record'),
+        cancelText: t('Cancel'),
       })
       if (!ok) return
     }
@@ -161,7 +169,7 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
           body: JSON.stringify({ status: 'sent', sent_at: new Date().toISOString() }),
         })
         const d = await sent.json().catch(() => ({}))
-        if (!sent.ok) throw new Error(d.error || `Could not mark ${inv.invoice_number} sent`)
+        if (!sent.ok) throw new Error(d.error ? t(d.error) : t('Could not mark {number} sent', { number: inv.invoice_number }))
       }
       const res = await fetch(`/api/invoices/${inv.id}/payments`, {
         method: 'POST',
@@ -175,13 +183,13 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
         }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || 'Could not record the payment')
-      showToast('success', `Payment of ${money(inv.currency, amount)} recorded on ${inv.invoice_number}`)
+      if (!res.ok) throw new Error(t(data.error || 'Could not record the payment'))
+      showToast('success', t('Payment of {amount} recorded on {number}', { amount: money(inv.currency, amount), number: inv.invoice_number }))
       setRecording(null)
       await load()
       onChanged?.()
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not record the payment')
+      showToast('error', err instanceof Error ? t(err.message) : t('Could not record the payment'))
     } finally {
       setSaving(false)
     }
@@ -190,31 +198,31 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
   const live = (invoices ?? []).filter(i => i.status !== 'cancelled')
   const currency = live[0]?.currency ?? invoices?.[0]?.currency ?? ''
   const oneCurrency = live.every(i => i.currency === currency)
-  const totals = live.reduce((t, i) => ({ invoiced: t.invoiced + Number(i.total_amount || 0), paid: t.paid + Number(i.amount_paid || 0), due: t.due + Number(i.balance_due || 0) }), { invoiced: 0, paid: 0, due: 0 })
+  const totals = live.reduce((acc, i) => ({ invoiced: acc.invoiced + Number(i.total_amount || 0), paid: acc.paid + Number(i.amount_paid || 0), due: acc.due + Number(i.balance_due || 0) }), { invoiced: 0, paid: 0, due: 0 })
 
   return (
     <div id="invoices-payments" className="bg-white rounded-lg border border-gray-200 shadow-sm scroll-mt-40">
       <div className="px-4 py-3 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-1.5"><Receipt className="w-4 h-4 text-gray-500" /> Invoices &amp; payments</h3>
+        <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-1.5"><Receipt className="w-4 h-4 text-gray-500" /> {t('Invoices & payments')}</h3>
         {live.length > 0 && oneCurrency && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
-            <span>Invoiced <span className="font-semibold text-gray-900">{money(currency, totals.invoiced)}</span></span>
-            <span>Paid <span className="font-semibold text-gray-900">{money(currency, totals.paid)}</span></span>
+            <span>{t('Invoiced')} <span className="font-semibold text-gray-900">{money(currency, totals.invoiced)}</span></span>
+            <span>{t('Paid')} <span className="font-semibold text-gray-900">{money(currency, totals.paid)}</span></span>
             <span className={`px-2 py-0.5 rounded-full font-medium ${totals.due > 0.005 ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800'}`}>
-              {totals.due > 0.005 ? `Balance due ${money(currency, totals.due)}` : 'Paid in full'}
+              {totals.due > 0.005 ? `${t('Balance due')} ${money(currency, totals.due)}` : t('Paid in full')}
             </span>
           </div>
         )}
       </div>
 
       <div className="p-4">
-        {invoices === null && !failed && <p className="text-xs text-gray-400">Loading…</p>}
-        {failed && <p className="text-xs text-gray-500">Could not load the invoices.</p>}
+        {invoices === null && !failed && <p className="text-xs text-gray-400">{t('Loading…')}</p>}
+        {failed && <p className="text-xs text-gray-500">{t('Could not load the invoices.')}</p>}
         {invoices && invoices.length === 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-gray-500">No invoice yet.</p>
+            <p className="text-sm text-gray-500">{t('No invoice yet.')}</p>
             <button type="button" onClick={onCreateInvoice} disabled={creatingInvoice} className="px-3 py-1.5 border border-gray-300 bg-white text-gray-700 rounded-md hover:bg-gray-50 text-sm font-medium flex items-center gap-1.5 disabled:opacity-50">
-              {creatingInvoice ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Create invoice
+              {creatingInvoice ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} {t('Create invoice')}
             </button>
           </div>
         )}
@@ -232,17 +240,17 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <Link href={withReturnTo(`/invoices/${inv.id}`, `/itineraries/${itineraryId}`)} className="text-sm font-medium text-primary-700 hover:underline">{inv.invoice_number}</Link>
-                        {typeLabel(inv.invoice_type) && <span className="text-xs text-gray-500">{typeLabel(inv.invoice_type)}</span>}
-                        <span className={`text-xs px-1.5 py-0.5 rounded ${STATUS[status] ?? 'bg-gray-100 text-gray-700'}`}>{status.charAt(0).toUpperCase() + status.slice(1)}</span>
+                        {typeLabel(inv.invoice_type) && <span className="text-xs text-gray-500">{t(typeLabel(inv.invoice_type))}</span>}
+                        <span className={`text-xs px-1.5 py-0.5 rounded ${STATUS[status] ?? 'bg-gray-100 text-gray-700'}`}>{t(INVOICE_STATES[status] ?? status.charAt(0).toUpperCase() + status.slice(1), undefined, 'invoice')}</span>
                       </div>
                       <p className="text-xs text-gray-500 mt-0.5">
-                        {inv.issue_date && <>Issued {shortDate(inv.issue_date)}</>}
-                        {inv.due_date && <span className={overdue ? 'text-red-600 font-medium' : ''}> · due {shortDate(inv.due_date)}</span>}
+                        {inv.issue_date && <>{t('Issued {day}', { day: day(inv.issue_date) })}</>}
+                        {inv.due_date && <span className={overdue ? 'text-red-600 font-medium' : ''}> · {t('due {day}', { day: day(inv.due_date) })}</span>}
                       </p>
                     </div>
                     <div className="text-right text-xs text-gray-600">
                       <p className="text-sm font-semibold text-gray-900">{money(inv.currency, inv.total_amount)}</p>
-                      <p>Paid {money(inv.currency, inv.amount_paid)}{due > 0.005 && <> · <span className="text-amber-700 font-medium">due {money(inv.currency, due)}</span></>}</p>
+                      <p>{t('Paid')} {money(inv.currency, inv.amount_paid)}{due > 0.005 && <> · <span className="text-amber-700 font-medium">{t('due {day}', { day: money(inv.currency, due) }, 'amount')}</span></>}</p>
                     </div>
                   </div>
 
@@ -250,7 +258,7 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
                     <ul className="mt-2 space-y-1">
                       {list.map(p => (
                         <li key={p.id} className="flex flex-wrap justify-between gap-2 text-xs text-gray-600 bg-gray-50 rounded px-2 py-1">
-                          <span>{shortDate(p.payment_date)} · {METHOD_LABELS[p.payment_method ?? ''] ?? p.payment_method ?? '—'}{p.transaction_reference && <span className="text-gray-400"> · {p.transaction_reference}</span>}</span>
+                          <span>{day(p.payment_date)} · {p.payment_method ? t(METHOD_LABELS[p.payment_method] ?? p.payment_method) : '—'}{p.transaction_reference && <span className="text-gray-400"> · {p.transaction_reference}</span>}</span>
                           <span className="font-medium text-gray-900">{money(p.currency || inv.currency, p.amount)}</span>
                         </li>
                       ))}
@@ -258,14 +266,14 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
                   )}
 
                   {!tripCancelled && inv.status !== 'cancelled' && due > 0.005 && recording !== inv.id && (
-                    <button type="button" onClick={() => startRecording(inv)} className="mt-2 text-xs font-medium text-primary-600 hover:underline">Record payment</button>
+                    <button type="button" onClick={() => startRecording(inv)} className="mt-2 text-xs font-medium text-primary-600 hover:underline">{t('Record payment')}</button>
                   )}
                   {tripCancelled && cancelActionFor(inv) && (
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="text-gray-500">Trip cancelled —</span>
+                      <span className="text-gray-500">{t('Trip cancelled —')}</span>
                       <button type="button" onClick={() => closeOut(inv)} disabled={closing === inv.id} className="font-medium text-red-700 hover:underline disabled:opacity-50 flex items-center gap-1">
                         {closing === inv.id && <Loader2 className="w-3 h-3 animate-spin" />}
-                        {cancelActionFor(inv)?.action === 'void' ? 'Void invoice' : 'Write off balance'}
+                        {cancelActionFor(inv)?.action === 'void' ? t('Void invoice') : t('Write off balance')}
                       </button>
                     </div>
                   )}
@@ -279,30 +287,30 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
                       onSubmit={e => { e.preventDefault(); save(inv) }}
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-                        <h4 className="text-sm font-semibold text-gray-900">Record payment · {inv.invoice_number}</h4>
-                        <span className="text-xs text-gray-600">Balance due <span className="font-semibold text-amber-700">{money(inv.currency, due)}</span></span>
+                        <h4 className="text-sm font-semibold text-gray-900">{t('Record payment')} · {inv.invoice_number}</h4>
+                        <span className="text-xs text-gray-600">{t('Balance due')} <span className="font-semibold text-amber-700">{money(inv.currency, due)}</span></span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">Amount ({inv.currency})
+                        <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">{t('Amount')} ({inv.currency})
                           <input type="number" step="0.01" min="0.01" max={due.toFixed(2)} value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} className="h-10" required />
                         </label>
-                        <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">Method
+                        <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">{t('Method')}
                           <select value={form.payment_method} onChange={e => setForm(f => ({ ...f, payment_method: e.target.value }))} className="h-10">
-                            {PAYMENT_METHODS.map(m => <option key={m} value={m}>{METHOD_LABELS[m] ?? m}</option>)}
+                            {PAYMENT_METHODS.map(m => <option key={m} value={m}>{t(METHOD_LABELS[m] ?? m)}</option>)}
                           </select>
                         </label>
-                        <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">Date
+                        <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">{t('Date')}
                           <input type="date" value={form.payment_date} onChange={e => setForm(f => ({ ...f, payment_date: e.target.value }))} className="h-10" required />
                         </label>
                       </div>
                       <div className="mt-3 flex flex-col sm:flex-row sm:items-end gap-3">
-                        <label className="flex flex-1 flex-col gap-1 text-xs font-medium text-gray-600">Reference
-                          <input type="text" value={form.transaction_reference} onChange={e => setForm(f => ({ ...f, transaction_reference: e.target.value }))} className="h-10" placeholder="Optional — bank ref, receipt no." />
+                        <label className="flex flex-1 flex-col gap-1 text-xs font-medium text-gray-600">{t('Reference')}
+                          <input type="text" value={form.transaction_reference} onChange={e => setForm(f => ({ ...f, transaction_reference: e.target.value }))} className="h-10" placeholder={t('Optional — bank ref, receipt no.')} />
                         </label>
                         <div className="flex justify-end gap-2">
-                          <button type="button" onClick={() => setRecording(null)} className="h-10 px-4 text-sm font-medium text-gray-700 border border-gray-300 bg-white rounded-lg hover:bg-gray-50">Cancel</button>
+                          <button type="button" onClick={() => setRecording(null)} className="h-10 px-4 text-sm font-medium text-gray-700 border border-gray-300 bg-white rounded-lg hover:bg-gray-50">{t('Cancel')}</button>
                           <button type="submit" disabled={saving} className="h-10 px-4 text-sm font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-1.5">
-                            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Save payment
+                            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {t('Save payment')}
                           </button>
                         </div>
                       </div>

@@ -38,6 +38,7 @@
 // covering it, still becomes a checklist row — flagged "not priced yet" —
 // instead of silently missing.
 
+import { msg } from '@/lib/i18n/core'
 import { normalizeServiceType } from '@/lib/service-types'
 
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
@@ -102,15 +103,15 @@ interface CategoryRule {
 
 /** The categories generated, in the order tasks are listed. */
 export const TASK_CATEGORIES: Readonly<Record<string, CategoryRule>> = {
-  accommodation: { label: 'Accommodation', leadDays: 14, priority: 'high' },
-  flight: { label: 'Flights', leadDays: 14, priority: 'high' },
-  transportation: { label: 'Transportation', leadDays: 7, priority: 'medium' },
-  guide: { label: 'Guides', leadDays: 7, priority: 'medium' },
-  airport_service: { label: 'Airport services', leadDays: 5, priority: 'medium' },
-  hotel_service: { label: 'Hotel services', leadDays: 5, priority: 'medium' },
-  meal: { label: 'Meals', leadDays: 5, priority: 'medium' },
-  entrance: { label: 'Entrance tickets', leadDays: 3, priority: 'low' },
-  other: { label: 'Other services', leadDays: 7, priority: 'medium' },
+  accommodation: { label: msg('Accommodation'), leadDays: 14, priority: 'high' },
+  flight: { label: msg('Flights'), leadDays: 14, priority: 'high' },
+  transportation: { label: msg('Transportation'), leadDays: 7, priority: 'medium' },
+  guide: { label: msg('Guides'), leadDays: 7, priority: 'medium' },
+  airport_service: { label: msg('Airport services'), leadDays: 5, priority: 'medium' },
+  hotel_service: { label: msg('Hotel services'), leadDays: 5, priority: 'medium' },
+  meal: { label: msg('Meals'), leadDays: 5, priority: 'medium' },
+  entrance: { label: msg('Entrance tickets'), leadDays: 3, priority: 'low' },
+  other: { label: msg('Other services'), leadDays: 7, priority: 'medium' },
 }
 
 /** Anything else an operator has added (a custom type) still gets a task. */

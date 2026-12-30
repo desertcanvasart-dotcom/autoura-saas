@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
@@ -17,7 +18,7 @@ export async function GET(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -98,7 +99,7 @@ export async function GET(
     return NextResponse.json(
       { 
         success: false, 
-        error: 'Failed to fetch itinerary days',
+        error: msg('Failed to fetch itinerary days'),
         message: error instanceof Error ? error.message : 'Unknown error'
       },
       { status: 500 }

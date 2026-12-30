@@ -20,19 +20,20 @@
 //
 // Pure: the page and the tests share it.
 
+import { msg } from '@/lib/i18n/core'
 import { taskCategoryOf } from '@/lib/tasks/itinerary-tasks'
 
 export type CoverageType = 'guide' | 'vehicle' | 'driver' | 'airport_staff' | 'hotel' | 'cruise' | 'restaurant' | 'hotel_staff'
 
 export const COVERAGE_LABELS: Record<CoverageType, string> = {
-  guide: 'Guide',
-  vehicle: 'Vehicle',
-  driver: 'Driver',
-  airport_staff: 'Airport staff',
-  hotel: 'Hotel',
-  cruise: 'Nile cruise',
-  restaurant: 'Restaurant',
-  hotel_staff: 'Hotel staff',
+  guide: msg('Guide'),
+  vehicle: msg('Vehicle'),
+  driver: msg('Driver'),
+  airport_staff: msg('Airport staff'),
+  hotel: msg('Hotel'),
+  cruise: msg('Nile cruise'),
+  restaurant: msg('Restaurant'),
+  hotel_staff: msg('Hotel staff'),
 }
 
 const ORDER: CoverageType[] = ['guide', 'vehicle', 'driver', 'airport_staff', 'hotel', 'cruise', 'restaurant', 'hotel_staff']

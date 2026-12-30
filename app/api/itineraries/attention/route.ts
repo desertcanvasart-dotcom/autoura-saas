@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { loadTripPnls } from '@/lib/trip-pnl-load'
@@ -5,6 +6,7 @@ import type { PnlItinerary } from '@/lib/trip-pnl'
 import { buildTripAttention, type AttentionDay, type AttentionService } from '@/lib/itineraries/attention'
 import type { CoverageAssignment } from '@/lib/itineraries/coverage'
 import { propertyFromService, propertyRateStatus } from '@/lib/itineraries/overnight-property'
+import { serverWords } from '@/lib/i18n/server'
 import { cruiseSailingNotes, type CruiseShip } from '@/lib/rates/cruise-sailing'
 
 // ============================================
@@ -52,7 +54,7 @@ export async function GET(request: NextRequest) {
   }
   const { supabase, tenant_id } = auth
   if (!supabase || !tenant_id) {
-    return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
   }
   const asked = request.nextUrl.searchParams.get('today')
   const today = isDay(asked) ? asked! : new Date().toISOString().slice(0, 10)
@@ -119,6 +121,7 @@ export async function GET(request: NextRequest) {
       resourcesByTrip.set(r.itinerary_id, list)
     }
 
+    const words = await serverWords(request.nextUrl.searchParams.get('lang'))
     const data: Record<string, { count: number; warnings: number; items: string[] }> = {}
     for (const trip of itineraries) {
       const tripDays = (daysByTrip.get(trip.id) ?? []).sort((a, b) => a.day_number - b.day_number)
@@ -132,7 +135,7 @@ export async function GET(request: NextRequest) {
         }),
       }))
       const cruiseNotes = loadedFor.cruise
-        ? cruiseSailingNotes(tripDays.map(d => ({ ...d, itinerary_services: servicesByDay.get(d.id) ?? [] })), shipById)
+        ? cruiseSailingNotes(tripDays.map(d => ({ ...d, itinerary_services: servicesByDay.get(d.id) ?? [] })), shipById, words, words.day)
         : []
       const pnl = pnlById.get(trip.id) ?? null
       const { attention } = buildTripAttention({
@@ -145,7 +148,7 @@ export async function GET(request: NextRequest) {
         assignments: resources ? resourcesByTrip.get(trip.id) ?? [] : null,
         cruiseNotes,
         minMarginPercent: minMargin,
-      })
+      }, words)
       if (attention.length > 0) {
         data[trip.id] = {
           count: attention.length,
@@ -157,6 +160,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in itineraries attention GET:', error)
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : msg('Internal server error') }, { status: 500 })
   }
 }

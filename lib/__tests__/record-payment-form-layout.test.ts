@@ -10,8 +10,8 @@ describe('itinerary Finance tab: Record payment form layout', () => {
   const panel = read('components/itineraries/InvoicesPayments.tsx')
 
   it('a titled panel naming the invoice and its balance due', () => {
-    expect(panel).toContain('Record payment · {inv.invoice_number}')
-    expect(panel).toContain('Balance due <span')
+    expect(panel).toContain("{t('Record payment')} · {inv.invoice_number}")
+    expect(panel).toContain("{t('Balance due')} <span")
   })
 
   it('amount, method and date on one row, all the same height; reference and buttons below', () => {

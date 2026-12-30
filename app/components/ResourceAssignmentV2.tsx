@@ -1,7 +1,9 @@
 // app/components/ResourceAssignmentV2.tsx
 'use client'
 
+import { msg } from '@/lib/i18n/core'
 import { useEffect, useState, useCallback } from 'react'
+import { useTripWords } from '@/components/itineraries/useTripWords'
 import { 
   Users, Truck, Hotel, UtensilsCrossed, Ship, Plane, UserCheck,
   Check, AlertCircle, Loader2, MapPin, Clock, Plus, Trash2, Calendar,
@@ -96,18 +98,20 @@ const AIRPORT_LOCATION_OPTIONS = [
 ]
 
 // Cruise route options
+const RESOURCE_STATES: Record<string, string> = { confirmed: msg('confirmed'), pending: msg('pending'), assigned: msg('assigned'), cancelled: msg('cancelled') }
 const CRUISE_ROUTE_OPTIONS = [
-  { value: 'all', label: 'All Routes' },
-  { value: 'luxor_aswan', label: 'Luxor → Aswan (4 nights)' },
-  { value: 'aswan_luxor', label: 'Aswan → Luxor (3 nights)' },
-  { value: 'round_trip', label: 'Round Trip (7 nights)' }
+  { value: 'all', label: msg('All Routes') },
+  { value: 'luxor_aswan', label: msg('Luxor → Aswan (4 nights)') },
+  { value: 'aswan_luxor', label: msg('Aswan → Luxor (3 nights)') },
+  { value: 'round_trip', label: msg('Round Trip (7 nights)') }
 ]
 
 // Resource type configurations - using existing API endpoints
 const RESOURCE_TYPES = [
   { 
     key: 'guide', 
-    label: 'Guides', 
+    label: msg('Guides'),
+    one: msg('Guide'),
     icon: Users, 
     color: 'blue',
     apiEndpoint: '/api/guides',
@@ -122,7 +126,8 @@ const RESOURCE_TYPES = [
   },
   { 
     key: 'vehicle', 
-    label: 'Vehicles', 
+    label: msg('Vehicles'),
+    one: msg('Vehicle'),
     icon: Truck, 
     color: 'green',
     apiEndpoint: '/api/resources/vehicles',
@@ -135,7 +140,8 @@ const RESOURCE_TYPES = [
   },
   {
     key: 'driver',
-    label: 'Drivers',
+    label: msg('Drivers'),
+    one: msg('Driver'),
     icon: Car,
     color: 'teal',
     // Unified staff identity (mig 288): drivers ARE team_members rows with
@@ -149,7 +155,8 @@ const RESOURCE_TYPES = [
   },
   { 
     key: 'hotel', 
-    label: 'Hotels', 
+    label: msg('Hotels'),
+    one: msg('Hotel'),
     icon: Hotel, 
     color: 'purple',
     apiEndpoint: '/api/resources/hotels/assignable',
@@ -162,7 +169,8 @@ const RESOURCE_TYPES = [
   },
   { 
     key: 'restaurant', 
-    label: 'Restaurants', 
+    label: msg('Restaurants'),
+    one: msg('Restaurant'),
     icon: UtensilsCrossed, 
     color: 'orange',
     apiEndpoint: '/api/resources/restaurants/assignable',
@@ -175,7 +183,8 @@ const RESOURCE_TYPES = [
   },
   { 
     key: 'cruise', 
-    label: 'Cruises', 
+    label: msg('Cruises'),
+    one: msg('Cruise'),
     icon: Ship, 
     color: 'indigo',
     apiEndpoint: '/api/cruises/assignable',
@@ -196,7 +205,8 @@ const RESOURCE_TYPES = [
   },
   { 
     key: 'airport_staff', 
-    label: 'Airport Staff', 
+    label: msg('Airport Staff'),
+    one: msg('Airport Staff'),
     icon: Plane, 
     color: 'cyan',
     apiEndpoint: '/api/resources/airport-staff',
@@ -210,7 +220,8 @@ const RESOURCE_TYPES = [
   },
   { 
     key: 'hotel_staff', 
-    label: 'Hotel Staff', 
+    label: msg('Hotel Staff'),
+    one: msg('Hotel Staff'),
     icon: UserCheck, 
     color: 'pink',
     apiEndpoint: '/api/resources/hotel-staff',
@@ -250,6 +261,7 @@ export default function ResourceAssignmentV2({
   onUpdate,
   types
 }: ResourceAssignmentV2Props) {
+  const { t, tn, language, shortDay } = useTripWords()
   const dialog = useConfirmDialog()
   const { tenant } = useTenant()
   const { labelFor: languageLabel } = useVocabulary('guide_language')
@@ -258,7 +270,7 @@ export default function ResourceAssignmentV2({
   // Changing an assignment's dates in place (PATCH /api/itinerary-resources).
   const [editingDates, setEditingDates] = useState<{ id: string; start: string; end: string } | null>(null)
   const [savingDates, setSavingDates] = useState(false)
-  const usedTypes = (types ?? []).filter(t => RESOURCE_TYPES.some(r => r.key === t))
+  const usedTypes = (types ?? []).filter(used => RESOURCE_TYPES.some(r => r.key === used))
   const limited = usedTypes.length > 0 && !showAllTypes
   const visibleTypes = limited ? RESOURCE_TYPES.filter(r => usedTypes.includes(r.key) || r.key === activeTab) : RESOURCE_TYPES
   // Open on the trip's first used type once it is known, unless one was picked.
@@ -388,7 +400,7 @@ export default function ResourceAssignmentV2({
   // Get filtered resources for the modal dropdown
   const getFilteredResourcesForModal = (): Resource[] => {
     const resources = availableResources[activeTab] || []
-    const typeConfig = RESOURCE_TYPES.find(t => t.key === activeTab)
+    const typeConfig = RESOURCE_TYPES.find(r => r.key === activeTab)
 
     if (!typeConfig) return resources
 
@@ -462,7 +474,7 @@ export default function ResourceAssignmentV2({
 
   const getUniqueCities = (type: string): string[] => {
     const resources = availableResources[type] || []
-    const typeConfig = RESOURCE_TYPES.find(t => t.key === type)
+    const typeConfig = RESOURCE_TYPES.find(r => r.key === type)
     const cityField = typeConfig?.cityField || 'city'
 
     const cities = new Set<string>()
@@ -473,19 +485,19 @@ export default function ResourceAssignmentV2({
   }
 
   const handleAddResource = async () => {
-    const manual = manualMode && Boolean(RESOURCE_TYPES.find(t => t.key === activeTab)?.allowManual)
+    const manual = manualMode && Boolean(RESOURCE_TYPES.find(r => r.key === activeTab)?.allowManual)
     if (manual && !manualName.trim()) {
-      showToast('error', 'Please enter a name')
+      showToast('error', t('Please enter a name'))
       return
     }
     if (!manual && !addFormData.resource_id) {
-      showToast('error', 'Please select a resource')
+      showToast('error', t('Please select a resource'))
       return
     }
 
     setSaving(true)
     try {
-      const activeType = RESOURCE_TYPES.find(t => t.key === activeTab)
+      const activeType = RESOURCE_TYPES.find(r => r.key === activeTab)
       const filteredResources = getFilteredResourcesForModal()
       const selectedResource = filteredResources.find(r => r.id === addFormData.resource_id)
 
@@ -543,11 +555,11 @@ export default function ResourceAssignmentV2({
         resetAddForm()
         if (onUpdate) onUpdate()
       } else {
-        showToast('error', data.error || 'Failed to add resource')
+        showToast('error', t(data.error || 'Failed to add resource'))
       }
     } catch (error) {
       console.error('Error adding resource:', error)
-      showToast('error', 'Failed to add resource')
+      showToast('error', t('Failed to add resource'))
     } finally {
       setSaving(false)
     }
@@ -563,20 +575,20 @@ export default function ResourceAssignmentV2({
         body: JSON.stringify({ start_date: editingDates.start, end_date: editingDates.end }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) throw new Error(data.error || 'Could not change the dates')
+      if (!res.ok || !data.success) throw new Error(t(data.error || 'Could not change the dates'))
       setEditingDates(null)
       await fetchAssignedResources()
       await fetchConflicts()
       if (onUpdate) onUpdate()
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not change the dates')
+      showToast('error', err instanceof Error ? t(err.message) : t('Could not change the dates'))
     } finally {
       setSavingDates(false)
     }
   }
 
   const handleRemoveResource = async (resourceId: string) => {
-    if (!(await dialog.confirm({ message: 'Remove this resource assignment?', variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Remove this resource assignment?'), variant: 'danger', confirmText: t('Delete') }))) return
 
     try {
       const response = await fetch(`/api/itinerary-resources?id=${resourceId}`, {
@@ -590,11 +602,11 @@ export default function ResourceAssignmentV2({
         await fetchConflicts()
         if (onUpdate) onUpdate()
       } else {
-        showToast('error', data.error || 'Failed to remove resource')
+        showToast('error', t(data.error || 'Failed to remove resource'))
       }
     } catch (error) {
       console.error('Error removing resource:', error)
-      showToast('error', 'Failed to remove resource')
+      showToast('error', t('Failed to remove resource'))
     }
   }
 
@@ -604,14 +616,14 @@ export default function ResourceAssignmentV2({
     try {
       const res = await fetch(`/api/itinerary-resources/${resourceId}/staff-link`, { method: 'POST' })
       const data = await res.json()
-      if (!res.ok || !data.success || !data.url) throw new Error(data.error || 'Failed')
+      if (!res.ok || !data.success || !data.url) throw new Error(t(data.error || 'Failed'))
       await navigator.clipboard.writeText(data.url)
       setLinkCopied(prev => new Set([...prev, resourceId]))
       setTimeout(() => {
         setLinkCopied(prev => { const n = new Set(prev); n.delete(resourceId); return n })
       }, 3000)
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Could not create the staff link')
+      alert(t(err instanceof Error ? err.message : 'Could not create the staff link'))
     } finally {
       setCopyingLink(null)
     }
@@ -631,15 +643,15 @@ export default function ResourceAssignmentV2({
     try {
       const res = await fetch(`/api/itinerary-resources/${resourceId}/staff-link`, { method: 'POST' })
       const data = await res.json()
-      if (!res.ok || !data.success || !data.url) throw new Error(data.error || 'Failed')
+      if (!res.ok || !data.success || !data.url) throw new Error(t(data.error || 'Failed'))
       const phone = data.contact?.phone as string | undefined
       if (!phone) {
         waTab?.close()
         try {
           await navigator.clipboard.writeText(data.url)
-          showToast('error', 'No phone number on file for this person — link copied instead')
+          showToast('error', t('No phone number on file for this person — link copied instead'))
         } catch {
-          showToast('error', 'No phone number on file for this person')
+          showToast('error', t('No phone number on file for this person'))
         }
         return
       }
@@ -664,7 +676,7 @@ export default function ResourceAssignmentV2({
       else window.location.href = waUrl
     } catch (err) {
       waTab?.close()
-      showToast('error', err instanceof Error ? err.message : 'Could not create the staff link')
+      showToast('error', err instanceof Error ? t(err.message) : t('Could not create the staff link'))
     } finally {
       setCopyingLink(null)
     }
@@ -678,7 +690,7 @@ export default function ResourceAssignmentV2({
     try {
       const res = await fetch(`/api/itinerary-resources/${resource.id}/staff-link`, { method: 'POST' })
       const data = await res.json()
-      if (!res.ok || !data.success || !data.url) throw new Error(data.error || 'Failed')
+      if (!res.ok || !data.success || !data.url) throw new Error(t(data.error || 'Failed'))
       const text = buildAssignmentMessage({
         name: (data.contact?.name as string | undefined) ?? resource.resource_name,
         agency: tenant?.company_name,
@@ -694,23 +706,23 @@ export default function ResourceAssignmentV2({
       if (!email) {
         try {
           await navigator.clipboard.writeText(text)
-          showToast('error', 'No email on file for this person — the brief is copied instead')
+          showToast('error', t('No email on file for this person — the brief is copied instead'))
         } catch {
-          showToast('error', 'No email on file for this person')
+          showToast('error', t('No email on file for this person'))
         }
         return
       }
       const subject = `Assignment${tripName ? `: ${tripName}` : ''}`
       window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not prepare the brief')
+      showToast('error', err instanceof Error ? t(err.message) : t('Could not prepare the brief'))
     } finally {
       setCopyingLink(null)
     }
   }
 
   const handleSendWhatsApp = async (resource: AssignedResource) => {
-    const typeConfig = RESOURCE_TYPES.find(t => t.key === resource.resource_type)
+    const typeConfig = RESOURCE_TYPES.find(r => r.key === resource.resource_type)
     if (!typeConfig?.canNotify) return
 
     setSendingWhatsApp(resource.id)
@@ -750,7 +762,7 @@ export default function ResourceAssignmentV2({
       const data = await response.json()
 
       if (data.success) {
-        if (data.warning) showToast('warning', data.warning)
+        if (data.warning) showToast('warning', t(data.warning))
         setWhatsAppSent(prev => new Set([...prev, resource.id]))
         setTimeout(() => {
           setWhatsAppSent(prev => {
@@ -760,11 +772,11 @@ export default function ResourceAssignmentV2({
           })
         }, 3000)
       } else {
-        showToast('error', data.error || 'Failed to send WhatsApp notification')
+        showToast('error', t(data.error || 'Failed to send WhatsApp notification'))
       }
     } catch (error) {
       console.error('Error sending WhatsApp:', error)
-      showToast('error', 'Failed to send WhatsApp notification')
+      showToast('error', t('Failed to send WhatsApp notification'))
     } finally {
       setSendingWhatsApp(null)
     }
@@ -798,7 +810,7 @@ export default function ResourceAssignmentV2({
   }
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    return shortDay(dateStr)
   }
 
   if (loading) {
@@ -806,13 +818,16 @@ export default function ResourceAssignmentV2({
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
         <div className="flex items-center justify-center py-8">
           <Loader2 className="w-8 h-8 text-primary-600 animate-spin" />
-          <span className="ml-3 text-gray-600">Loading resources...</span>
+          <span className="ml-3 text-gray-600">{t('Loading resources...')}</span>
         </div>
       </div>
     )
   }
 
-  const activeTypeConfig = RESOURCE_TYPES.find(t => t.key === activeTab)!
+  const activeTypeConfig = RESOURCE_TYPES.find(r => r.key === activeTab)!
+  // "Add Guide", "Añadir guía": Spanish keeps its nouns small inside a sentence.
+  const many = t(activeTypeConfig.label).toLowerCase()
+  const one = language === 'en' ? activeTypeConfig.one : t(activeTypeConfig.one).toLowerCase()
   const activeColor = COLOR_CLASSES[activeTypeConfig.color] ?? COLOR_CLASSES.blue
   const activeResources = getResourcesForType(activeTab)
   const activeConflicts = getConflictsForType(activeTab)
@@ -824,15 +839,15 @@ export default function ResourceAssignmentV2({
       {/* Header */}
       <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-bold text-gray-900">Resource Assignment</h3>
+          <h3 className="text-lg font-bold text-gray-900">{t('Resource Assignment')}</h3>
           <p className="text-sm text-gray-500 mt-0.5">
-            {formatDate(startDate)} - {formatDate(endDate)} • {numTravelers} travelers
+            {formatDate(startDate)} - {formatDate(endDate)} • {tn(numTravelers ?? 0, { one: '{count} traveler', other: '{count} travelers' })}
           </p>
         </div>
         {conflicts.length > 0 && (
           <div className="flex items-center gap-2 px-3 py-1.5 bg-amber-100 text-amber-700 rounded-lg text-sm">
             <AlertCircle className="w-4 h-4" />
-            <span className="font-medium">{conflicts.length} Conflict{conflicts.length > 1 ? 's' : ''}</span>
+            <span className="font-medium">{tn(conflicts.length, { one: '{count} Conflict', other: '{count} Conflicts' })}</span>
           </div>
         )}
       </div>
@@ -858,7 +873,7 @@ export default function ResourceAssignmentV2({
                 }`}
               >
                 <Icon className="w-4 h-4" />
-                <span>{type.label}</span>
+                <span>{t(type.label)}</span>
                 {count > 0 && (
                   <span className={`px-1.5 py-0.5 text-xs rounded-full ${
                     isActive ? colorClass.light + ' ' + colorClass.text : 'bg-gray-100 text-gray-600'
@@ -878,7 +893,7 @@ export default function ResourceAssignmentV2({
               onClick={() => setShowAllTypes(v => !v)}
               className="px-4 py-3 text-xs font-medium text-gray-500 hover:text-gray-700 whitespace-nowrap"
             >
-              {showAllTypes ? 'Fewer types' : 'More types'}
+              {showAllTypes ? t('Fewer types') : t('More types')}
             </button>
           )}
         </div>
@@ -892,11 +907,11 @@ export default function ResourceAssignmentV2({
             <div className="flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium text-amber-800">Scheduling Conflicts Detected</p>
+                <p className="font-medium text-amber-800">{t('Scheduling Conflicts Detected')}</p>
                 <ul className="mt-2 text-sm text-amber-700 space-y-1">
                   {activeConflicts.map((conflict, idx) => (
                     <li key={idx}>
-                      <strong>{conflict.resource_name}</strong> is also booked for {conflict.conflicting_itinerary} ({conflict.dates})
+                      <strong>{conflict.resource_name}</strong> {t('is also booked for {trip} ({dates})', { trip: conflict.conflicting_itinerary, dates: conflict.dates })}
                     </li>
                   ))}
                 </ul>
@@ -909,7 +924,7 @@ export default function ResourceAssignmentV2({
         {activeResources.length > 0 ? (
           <div className="space-y-3 mb-4">
             {activeResources.map((resource) => {
-              const typeConfig = RESOURCE_TYPES.find(t => t.key === resource.resource_type)
+              const typeConfig = RESOURCE_TYPES.find(r => r.key === resource.resource_type)
               // Typed in by hand: no record, so no number to message. The staff
               // link still works for them.
               const inDirectory = !typeConfig?.allowManual ||
@@ -937,7 +952,7 @@ export default function ResourceAssignmentV2({
                           resource.status === 'pending' ? 'bg-amber-100 text-amber-700' :
                           'bg-gray-100 text-gray-700'
                         }`}>
-                          {resource.status}
+                          {t(RESOURCE_STATES[resource.status] ?? resource.status)}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-gray-600">
@@ -950,18 +965,18 @@ export default function ResourceAssignmentV2({
                                 const start = e.target.value
                                 setEditingDates(d => d && ({ ...d, start, end: SINGLE_DAY_TYPES.has(resource.resource_type) || d.end < start ? start : d.end }))
                               }}
-                              className="px-2 py-1 text-sm border border-gray-300 rounded" aria-label="Start date"
+                              className="px-2 py-1 text-sm border border-gray-300 rounded" aria-label={t('Start date')}
                             />
                             <span>–</span>
                             <input
                               type="date" value={editingDates.end} min={editingDates.start} max={endDate}
                               onChange={e => setEditingDates(d => d && ({ ...d, end: e.target.value }))}
-                              className="px-2 py-1 text-sm border border-gray-300 rounded" aria-label="End date"
+                              className="px-2 py-1 text-sm border border-gray-300 rounded" aria-label={t('End date')}
                             />
                             <button type="button" onClick={handleSaveDates} disabled={savingDates} className="px-2 py-1 text-xs font-medium bg-primary-600 text-white rounded hover:bg-primary-700 disabled:opacity-50">
-                              {savingDates ? 'Saving…' : 'Save'}
+                              {savingDates ? t('Saving…') : t('Save')}
                             </button>
-                            <button type="button" onClick={() => setEditingDates(null)} className="px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 rounded">Cancel</button>
+                            <button type="button" onClick={() => setEditingDates(null)} className="px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 rounded">{t('Cancel')}</button>
                           </span>
                         ) : (
                           <span className="flex items-center gap-1">
@@ -982,29 +997,29 @@ export default function ResourceAssignmentV2({
                         out of the way in ⋯ (the itinerary page redesign). */}
                     <div className="flex items-center gap-2">
                       <HeaderMenu
-                        label={isSending ? 'Sending…' : wasSent ? 'Sent' : copyingLink === resource.id ? 'Preparing…' : 'Send brief'}
+                        label={isSending ? t('Sending…') : wasSent ? t('Sent') : copyingLink === resource.id ? t('Preparing…') : t('Send brief')}
                         icon={isSending || copyingLink === resource.id ? <Loader2 className="w-4 h-4 animate-spin" /> : wasSent ? <Check className="w-4 h-4" /> : <Send className="w-4 h-4" />}
                         items={[
                           canNotify && {
-                            label: 'Notify on WhatsApp',
+                            label: t('Notify on WhatsApp'),
                             icon: <MessageCircle className="w-4 h-4" />,
                             onSelect: () => handleSendWhatsApp(resource),
                             disabled: isSending,
-                            title: 'Send the assignment from the agency’s WhatsApp number',
+                            title: t('Send the assignment from the agency’s WhatsApp number'),
                           },
                           {
-                            label: 'Send via my WhatsApp',
+                            label: t('Send via my WhatsApp'),
                             icon: <MessageCircle className="w-4 h-4" />,
                             onSelect: () => handleWhatsAppStaffLink(resource),
                             disabled: copyingLink === resource.id,
-                            title: 'Open your own WhatsApp with the assignment and check-in link typed in — works for anyone, no Meta template needed',
+                            title: t('Open your own WhatsApp with the assignment and check-in link typed in — works for anyone, no Meta template needed'),
                           },
                           {
-                            label: 'Send by email',
+                            label: t('Send by email'),
                             icon: <Mail className="w-4 h-4" />,
                             onSelect: () => handleEmailBrief(resource),
                             disabled: copyingLink === resource.id,
-                            title: 'Open your email with the assignment and check-in link written in',
+                            title: t('Open your email with the assignment and check-in link written in'),
                           },
                         ]}
                       />
@@ -1018,20 +1033,20 @@ export default function ResourceAssignmentV2({
                             ? 'bg-green-100 text-green-700'
                             : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                         } disabled:opacity-50`}
-                        title="Copy staff tap-link (no login needed)"
+                        title={t('Copy staff tap-link (no login needed)')}
                       >
                         {linkCopied.has(resource.id) ? <Check className="w-4 h-4" /> : <Link2 className="w-4 h-4" />}
                         <span className="hidden sm:inline">
-                          {linkCopied.has(resource.id) ? 'Copied!' : 'Staff link'}
+                          {linkCopied.has(resource.id) ? t('Copied!') : t('Staff link')}
                         </span>
                       </button>
 
                       <HeaderMenu
                         icon={<MoreHorizontal className="w-4 h-4" />}
-                        ariaLabel="More actions"
+                        ariaLabel={t('More actions')}
                         items={[
-                          { label: 'Change dates', icon: <Calendar className="w-4 h-4" />, onSelect: () => setEditingDates({ id: resource.id, start: resource.start_date.slice(0, 10), end: (resource.end_date || resource.start_date).slice(0, 10) }) },
-                          { label: 'Remove', icon: <Trash2 className="w-4 h-4" />, onSelect: () => handleRemoveResource(resource.id), danger: true },
+                          { label: t('Change dates'), icon: <Calendar className="w-4 h-4" />, onSelect: () => setEditingDates({ id: resource.id, start: resource.start_date.slice(0, 10), end: (resource.end_date || resource.start_date).slice(0, 10) }) },
+                          { label: t('Remove'), icon: <Trash2 className="w-4 h-4" />, onSelect: () => handleRemoveResource(resource.id), danger: true },
                         ]}
                       />
                     </div>
@@ -1043,7 +1058,7 @@ export default function ResourceAssignmentV2({
         ) : (
           <div className="text-center py-8 text-gray-500 mb-4">
             <activeTypeConfig.icon className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-            <p>No {activeTypeConfig.label.toLowerCase()} assigned yet</p>
+            <p>{t('No {what} assigned yet', { what: many })}</p>
           </div>
         )}
 
@@ -1056,12 +1071,12 @@ export default function ResourceAssignmentV2({
           className={`w-full py-3 border-2 border-dashed rounded-lg flex items-center justify-center gap-2 text-sm font-medium transition-colors ${activeColor.border} ${activeColor.text} hover:${activeColor.light}`}
         >
           <Plus className="w-4 h-4" />
-          Add {activeTypeConfig.label.slice(0, -1)}
+          {t('Add {what}', { what: one })}
         </button>
 
         {/* Available count */}
         <p className="text-xs text-gray-500 mt-2 text-center">
-          {allAvailableForType.length} {activeTypeConfig.label.toLowerCase()} available
+          {t('{n} {what} available', { n: allAvailableForType.length, what: many })}
         </p>
       </div>
 
@@ -1071,7 +1086,7 @@ export default function ResourceAssignmentV2({
           <div className="bg-white rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
               <h3 className="text-lg font-semibold text-gray-900">
-                Add {activeTypeConfig.label.slice(0, -1)}
+                {t('Add {what}', { what: one })}
               </h3>
               <button
                 onClick={() => setShowAddModal(false)}
@@ -1090,7 +1105,7 @@ export default function ResourceAssignmentV2({
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <MapPin className="w-4 h-4 inline mr-1.5 text-gray-400" />
-                    Filter by City
+                    {t('Filter by City')}
                   </label>
                   <select
                     value={modalCityFilter}
@@ -1100,8 +1115,8 @@ export default function ResourceAssignmentV2({
                     }}
                     className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
                   >
-                    <option value="all">All Cities ({allAvailableForType.length})</option>
-                    <option value="none">No City Assigned ({allAvailableForType.filter(r => !r[activeTypeConfig.cityField || 'city']).length})</option>
+                    <option value="all">{t('All Cities')} ({allAvailableForType.length})</option>
+                    <option value="none">{t('No City Assigned')} ({allAvailableForType.filter(r => !r[activeTypeConfig.cityField || 'city']).length})</option>
                      {getUniqueCities(activeTab).map((city) => {
                       const count = allAvailableForType.filter(r => r[activeTypeConfig.cityField || 'city'] === city).length
                       return (
@@ -1119,7 +1134,7 @@ export default function ResourceAssignmentV2({
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <Plane className="w-4 h-4 inline mr-1.5 text-gray-400" />
-                    Filter by Airport
+                    {t('Filter by Airport')}
                   </label>
                   <select
                     value={modalAirportFilter}
@@ -1129,7 +1144,7 @@ export default function ResourceAssignmentV2({
                     }}
                     className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
                   >
-                    <option value="all">All Airports ({allAvailableForType.length})</option>
+                    <option value="all">{t('All Airports')} ({allAvailableForType.length})</option>
                     {getUniqueAirportLocations().map((location) => {
                       const count = allAvailableForType.filter(r => r.airport_location === location).length
                       return (
@@ -1147,7 +1162,7 @@ export default function ResourceAssignmentV2({
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <Hotel className="w-4 h-4 inline mr-1.5 text-gray-400" />
-                    Filter by Hotel City
+                    {t('Filter by Hotel City')}
                   </label>
                   <select
                     value={modalCityFilter}
@@ -1157,7 +1172,7 @@ export default function ResourceAssignmentV2({
                     }}
                     className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
                   >
-                    <option value="all">All Cities ({allAvailableForType.length})</option>
+                    <option value="all">{t('All Cities')} ({allAvailableForType.length})</option>
                     {getUniqueHotelCities().map((city) => {
                       const count = allAvailableForType.filter(r => r.hotel?.city === city).length
                       return (
@@ -1175,7 +1190,7 @@ export default function ResourceAssignmentV2({
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <Anchor className="w-4 h-4 inline mr-1.5 text-gray-400" />
-                    Filter by Route
+                    {t('Filter by Route')}
                   </label>
                   <select
                     value={modalRouteFilter}
@@ -1185,7 +1200,7 @@ export default function ResourceAssignmentV2({
                     }}
                     className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
                   >
-                    <option value="all">All Routes ({allAvailableForType.length})</option>
+                    <option value="all">{t('All Routes')} ({allAvailableForType.length})</option>
                     {/* Every route the cruises actually sail — a route written
                         in its own words is offered too, not hidden. */}
                     {getUniqueCruiseRoutes().sort().map((value) => {
@@ -1193,7 +1208,7 @@ export default function ResourceAssignmentV2({
                       const count = allAvailableForType.filter(r => r.route === value).length
                       return (
                         <option key={value} value={value}>
-                          {label} ({count})
+                          {t(label)} ({count})
                         </option>
                       )
                     })}
@@ -1206,20 +1221,20 @@ export default function ResourceAssignmentV2({
                 <div className="space-y-3">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Name *
+                      {t('Name *')}
                     </label>
                     <input
                       type="text"
                       value={manualName}
                       onChange={(e) => setManualName(e.target.value)}
-                      placeholder="e.g. Ahmed Hassan"
+                      placeholder={t('e.g. Ahmed Hassan')}
                       autoFocus
                       className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Phone <span className="font-normal text-gray-400">(optional)</span>
+                      {t('Phone')} <span className="font-normal text-gray-400">{t('(optional)')}</span>
                     </label>
                     <input
                       type="tel"
@@ -1230,28 +1245,27 @@ export default function ResourceAssignmentV2({
                     />
                   </div>
                   <p className="text-xs text-gray-500">
-                    For this trip only — they won’t be added to your directory. WhatsApp notify isn’t available
-                    for them; use the staff link instead.
+                    {t('For this trip only — they won’t be added to your directory. WhatsApp notify isn’t available for them; use the staff link instead.')}
                   </p>
                   <button
                     type="button"
                     onClick={() => setManualMode(false)}
                     className="text-sm font-medium text-primary-700 hover:underline"
                   >
-                    ← Choose from your list instead
+                    {t('← Choose from your list instead')}
                   </button>
                 </div>
               ) : (
               <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Select {activeTypeConfig.label.slice(0, -1)} *
+                    {t('Select {what}', { what: one })} *
                   </label>
                   <select
                     value={addFormData.resource_id}
                     onChange={(e) => setAddFormData({ ...addFormData, resource_id: e.target.value })}
                     className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
                   >
-                    <option value="">Choose...</option>
+                    <option value="">{t('Choose...')}</option>
                     {filteredAvailableResources.map((resource) => (
                       <option key={resource.id} value={resource.id}>
                         {(activeTypeConfig.displayField as (r: Resource, lang: (k: string) => string) => string)(resource, languageLabel)}
@@ -1260,12 +1274,12 @@ export default function ResourceAssignmentV2({
                   </select>
                   {filteredAvailableResources.length === 0 && (
                     <p className="text-sm text-amber-600 mt-2">
-                      No {activeTypeConfig.label.toLowerCase()} found for this filter. Try selecting a different option.
+                      {t('No {what} found for this filter. Try selecting a different option.', { what: many })}
                     </p>
                   )}
                   {(modalCityFilter !== 'all' || modalAirportFilter !== 'all' || modalRouteFilter !== 'all') && filteredAvailableResources.length > 0 && (
                     <p className="text-xs text-gray-500 mt-1">
-                      Showing {filteredAvailableResources.length} of {allAvailableForType.length}
+                      {t('Showing {shown} of {total}', { shown: filteredAvailableResources.length, total: allAvailableForType.length })}
                     </p>
                   )}
                 </div>
@@ -1276,7 +1290,7 @@ export default function ResourceAssignmentV2({
                   onClick={() => { setManualMode(true); setAddFormData({ ...addFormData, resource_id: '' }) }}
                   className="-mt-2 text-sm font-medium text-primary-700 hover:underline"
                 >
-                  Not in the list? Enter a name manually
+                  {t('Not in the list? Enter a name manually')}
                 </button>
               )}
 
@@ -1284,7 +1298,7 @@ export default function ResourceAssignmentV2({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Start Date
+                    {t('Start Date')}
                   </label>
                   <input
                     type="date"
@@ -1302,7 +1316,7 @@ export default function ResourceAssignmentV2({
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    End Date
+                    {t('End Date')}
                   </label>
                   <input
                     type="date"
@@ -1319,7 +1333,7 @@ export default function ResourceAssignmentV2({
               {['hotel', 'vehicle'].includes(activeTab) && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Quantity {activeTab === 'hotel' ? '(rooms)' : '(vehicles)'}
+                    {t('Quantity')} {activeTab === 'hotel' ? t('(rooms)') : t('(vehicles)')}
                   </label>
                   <input
                     type="number"
@@ -1334,13 +1348,13 @@ export default function ResourceAssignmentV2({
               {/* Notes */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Notes
+                  {t('Notes')}
                 </label>
                 <textarea
                   rows={2}
                   value={addFormData.notes}
                   onChange={(e) => setAddFormData({ ...addFormData, notes: e.target.value })}
-                  placeholder="Special requirements, room type, meal preferences..."
+                  placeholder={t('Special requirements, room type, meal preferences...')}
                   className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
                 />
               </div>
@@ -1351,7 +1365,7 @@ export default function ResourceAssignmentV2({
                 onClick={() => setShowAddModal(false)}
                 className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 onClick={handleAddResource}
@@ -1361,12 +1375,12 @@ export default function ResourceAssignmentV2({
                 {saving ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Adding...
+                    {t('Adding...')}
                   </>
                 ) : (
                   <>
                     <Check className="w-4 h-4" />
-                    Add {activeTypeConfig.label.slice(0, -1)}
+                    {t('Add {what}', { what: one })}
                   </>
                 )}
               </button>

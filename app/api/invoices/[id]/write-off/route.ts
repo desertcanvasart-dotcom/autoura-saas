@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
 import { gateRole } from '@/lib/api-role-gate'
@@ -23,8 +24,8 @@ export async function POST(
       .select('invoice_number, invoice_type, line_items, tax_rate, discount_amount, total_amount, amount_paid, currency, status, paid_at, notes')
       .eq('id', id)
       .maybeSingle()
-    if (fetchError) return NextResponse.json({ success: false, error: 'Could not load the invoice' }, { status: 500 })
-    if (!inv) return NextResponse.json({ success: false, error: 'Invoice not found' }, { status: 404 })
+    if (fetchError) return NextResponse.json({ success: false, error: msg('Could not load the invoice') }, { status: 500 })
+    if (!inv) return NextResponse.json({ success: false, error: msg('Invoice not found') }, { status: 404 })
 
     const result = writeOffBalance(inv as never, reason)
     if (!result.ok) return NextResponse.json({ success: false, error: `${inv.invoice_number}: ${result.error}` }, { status: 409 })
@@ -37,6 +38,6 @@ export async function POST(
     return NextResponse.json({ success: true, written_off: result.written_off })
   } catch (error) {
     console.error('❌ Error in invoice write-off:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

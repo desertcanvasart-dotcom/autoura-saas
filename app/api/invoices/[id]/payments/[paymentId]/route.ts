@@ -7,6 +7,7 @@
 // Security: Requires manager role (via RLS policy)
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
@@ -34,7 +35,7 @@ export async function DELETE(
       .single()
 
     if (fetchError || !payment) {
-      return NextResponse.json({ error: 'Payment not found or access denied' }, { status: 404 })
+      return NextResponse.json({ error: msg('Payment not found or access denied') }, { status: 404 })
     }
 
     // Delete the payment (RLS requires manager role)
@@ -49,14 +50,14 @@ export async function DELETE(
       // RLS will return error if not manager role
       if (error.code === 'PGRST116' || error.message.includes('permission')) {
         return NextResponse.json(
-          { error: 'Payment not found or you do not have permission to delete it' },
+          { error: msg('Payment not found or you do not have permission to delete it') },
           { status: 403 }
         )
       }
-      return NextResponse.json({ error: 'Failed to delete payment' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to delete payment') }, { status: 500 })
     }
     if (!removed || removed.length === 0) {
-      return NextResponse.json({ error: 'Payment not found or you do not have permission to delete it' }, { status: 404 })
+      return NextResponse.json({ error: msg('Payment not found or you do not have permission to delete it') }, { status: 404 })
     }
 
     // The invoice's paid amount, balance and status are recomputed by the
@@ -67,6 +68,6 @@ export async function DELETE(
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('❌ Error in payment DELETE:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

@@ -7,6 +7,7 @@
 // Security: Requires authentication
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
@@ -32,7 +33,7 @@ export async function GET(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -44,13 +45,13 @@ export async function GET(
 
     if (error) {
       console.error('❌ Error fetching expense:', error)
-      return NextResponse.json({ error: 'Expense not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Expense not found') }, { status: 404 })
     }
 
     return NextResponse.json(data)
   } catch (error) {
     console.error('❌ Error in expense GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -74,7 +75,7 @@ export async function PUT(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -136,7 +137,7 @@ export async function PUT(
         .eq('id', updateData.supplier_id)
         .maybeSingle()
       if (!supplier) {
-        return NextResponse.json({ success: false, error: 'Supplier not found or access denied' }, { status: 404 })
+        return NextResponse.json({ success: false, error: msg('Supplier not found or access denied') }, { status: 404 })
       }
     }
 
@@ -149,13 +150,13 @@ export async function PUT(
 
     if (error) {
       console.error('❌ Error updating expense:', error)
-      return NextResponse.json({ error: 'Failed to update expense' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to update expense') }, { status: 500 })
     }
 
     return NextResponse.json(data)
   } catch (error) {
     console.error('❌ Error in expense PUT:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -178,7 +179,7 @@ export async function DELETE(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -193,20 +194,20 @@ export async function DELETE(
       // RLS will return a generic error if permission denied
       if (error.code === 'PGRST116' || error.message.includes('permission')) {
         return NextResponse.json(
-          { error: 'Expense not found or you do not have permission to delete it' },
+          { error: msg('Expense not found or you do not have permission to delete it') },
           { status: 403 }
         )
       }
-      return NextResponse.json({ error: 'Failed to delete expense' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to delete expense') }, { status: 500 })
     }
     // Nothing deleted is not a success (it was reported as one).
     if (!removed || removed.length === 0) {
-      return NextResponse.json({ error: 'Expense not found or you do not have permission to delete it' }, { status: 404 })
+      return NextResponse.json({ error: msg('Expense not found or you do not have permission to delete it') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('❌ Error in expense DELETE:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

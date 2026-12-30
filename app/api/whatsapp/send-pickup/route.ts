@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { supabase, tenant_id } = auth
-  if (!supabase) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+  if (!supabase) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
   const id = request.nextUrl.searchParams.get('itineraryId')
   const date = request.nextUrl.searchParams.get('date')
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
 
   const { data: itinerary } = await supabase
     .from('itineraries').select('id, client_id, client_name, client_phone, trip_name, pickup_time, pickup_location').eq('id', id).maybeSingle()
-  if (!itinerary) return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+  if (!itinerary) return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
 
   const [{ data: days }, { data: resources }, sender] = await Promise.all([
     supabase.from('itinerary_days').select('id, day_number, date').eq('itinerary_id', id),
@@ -94,7 +95,7 @@ export async function POST(request: NextRequest) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { supabase } = auth
-  if (!supabase) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+  if (!supabase) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
   const body = await request.json().catch(() => ({}))
   const { itineraryId, message, pickup_time, pickup_location, send = true } = body as {
@@ -103,7 +104,7 @@ export async function POST(request: NextRequest) {
   if (!itineraryId) return NextResponse.json({ success: false, error: 'itineraryId is required' }, { status: 400 })
 
   const { data: itinerary } = await supabase.from('itineraries').select('id, client_phone').eq('id', itineraryId).maybeSingle()
-  if (!itinerary) return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+  if (!itinerary) return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
 
   // The pickup time and place stay on the trip, sent or not.
   const { error: saveError } = await supabase
@@ -113,10 +114,10 @@ export async function POST(request: NextRequest) {
   if (saveError) return NextResponse.json({ success: false, error: saveError.message }, { status: 500 })
   if (!send) return NextResponse.json({ success: true, sent: false })
 
-  if (!message?.trim()) return NextResponse.json({ success: false, error: 'The message is empty' }, { status: 400 })
-  if (!itinerary.client_phone) return NextResponse.json({ success: false, error: 'This itinerary has no client phone number' }, { status: 400 })
+  if (!message?.trim()) return NextResponse.json({ success: false, error: msg('The message is empty') }, { status: 400 })
+  if (!itinerary.client_phone) return NextResponse.json({ success: false, error: msg('This itinerary has no client phone number') }, { status: 400 })
 
   const result = await sendWhatsAppMessage({ chat: 'save', to: itinerary.client_phone, body: message.trim(), tenantId: auth.tenant_id })
-  if (!result.success) return NextResponse.json({ success: false, error: result.error || 'Could not send the WhatsApp message' }, { status: 502 })
+  if (!result.success) return NextResponse.json({ success: false, error: result.error || msg('Could not send the WhatsApp message') }, { status: 502 })
   return NextResponse.json({ success: true, sent: true, messageId: result.messageId })
 }

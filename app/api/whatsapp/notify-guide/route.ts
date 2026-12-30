@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
 
     if (!itineraryId || !guideId) {
       return NextResponse.json(
-        { success: false, error: 'Missing required fields' },
+        { success: false, error: msg('Missing required fields') },
         { status: 400 }
       )
     }
@@ -48,14 +49,14 @@ export async function POST(request: NextRequest) {
     if (itinError || !itinerary) {
       console.error('❌ Itinerary error:', itinError)
       return NextResponse.json(
-        { success: false, error: 'Itinerary not found' },
+        { success: false, error: msg('Itinerary not found') },
         { status: 404 }
       )
     }
 
     if (!itinerary.start_date || !itinerary.end_date) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary start and end dates are required' },
+        { success: false, error: msg('Itinerary start and end dates are required') },
         { status: 400 }
       )
     }
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest) {
     if (guideError || !guide) {
       console.error('❌ Guide error:', guideError)
       return NextResponse.json(
-        { success: false, error: 'Guide not found' },
+        { success: false, error: msg('Guide not found') },
         { status: 404 }
       )
     }
@@ -83,7 +84,7 @@ export async function POST(request: NextRequest) {
 
     if (!guidePhone) {
       return NextResponse.json(
-        { success: false, error: 'Guide phone number not found. Please add contact_phone to the supplier.' },
+        { success: false, error: msg('Guide phone number not found. Please add contact_phone to the supplier.') },
         { status: 400 }
       )
     }

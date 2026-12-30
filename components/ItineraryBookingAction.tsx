@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { BookOpen, Loader2 } from 'lucide-react'
+import { useTripWords } from '@/components/itineraries/useTripWords'
 import { createClient } from '@/app/supabase'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { useRole } from '@/hooks/useRole'
@@ -41,6 +42,7 @@ export default function ItineraryBookingAction({
   /** Where back from the booking goes; the trip page unless said. */
   returnTo?: string
 }) {
+  const { t, bookingNote } = useTripWords()
   const router = useRouter()
   // Back from the booking returns here (lib/nav/return-to).
   const toBooking = (id: string) => withReturnTo(`/bookings/${id}`, returnTo ?? `/itineraries/${itineraryId}`)
@@ -74,7 +76,7 @@ export default function ItineraryBookingAction({
     return variant === 'tag' ? (
       <Link
         href={toBooking(booking.id)}
-        title="This itinerary is booked — open the booking"
+        title={t('This itinerary is booked — open the booking')}
         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-xs font-medium bg-green-50 text-green-700 border-green-200 hover:bg-green-100 ${className}`}
       >
         <BookOpen className="w-3 h-3" />
@@ -86,7 +88,7 @@ export default function ItineraryBookingAction({
         className={`px-3 py-1.5 rounded-md text-sm font-medium flex items-center gap-1.5 bg-primary-600 text-white hover:bg-primary-700 transition-colors flex-shrink-0 ${className}`}
       >
         <BookOpen className="w-4 h-4" />
-        Go to Booking {booking.booking_number}
+        {t('Go to Booking {number}', { number: booking.booking_number })}
       </Link>
     )
   }
@@ -97,12 +99,12 @@ export default function ItineraryBookingAction({
 
   const run = async () => {
     const ok = await confirm({
-      title: isConfirmed ? 'Create the booking' : 'Convert to booking',
+      title: isConfirmed ? t('Create the booking') : t('Convert to booking'),
       message: isConfirmed
-        ? 'This creates the booking for this confirmed itinerary, with your deposit terms.'
-        : 'This confirms the itinerary and creates its booking, with your deposit terms.',
-      confirmText: isConfirmed ? 'Create Booking' : 'Convert',
-      cancelText: 'Cancel',
+        ? t('This creates the booking for this confirmed itinerary, with your deposit terms.')
+        : t('This confirms the itinerary and creates its booking, with your deposit terms.'),
+      confirmText: isConfirmed ? t('Create Booking') : t('Convert'),
+      cancelText: t('Cancel'),
       variant: 'info',
     })
     if (!ok) return
@@ -121,10 +123,10 @@ export default function ItineraryBookingAction({
       // may book it anyway (the server checks the role again).
       if (data.capacity_full && canOverride) {
         const anyway = await confirm({
-          title: 'Over capacity',
-          message: `${data.booking_note || data.error}\n\nBook it anyway?`,
-          confirmText: 'Book anyway',
-          cancelText: 'Cancel',
+          title: t('Over capacity'),
+          message: `${bookingNote(data)}\n\n${t('Book it anyway?')}`,
+          confirmText: t('Book anyway'),
+          cancelText: t('Cancel'),
           variant: 'warning',
         })
         if (!anyway) return
@@ -134,21 +136,21 @@ export default function ItineraryBookingAction({
           body: JSON.stringify({ override_capacity: true }),
         })
         data = await again.json()
-        if (!again.ok || !data.success) throw new Error(data.error || 'Could not create the booking')
+        if (!again.ok || !data.success) throw new Error(bookingNote(data) || t('Could not create the booking'))
       } else if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Could not create the booking')
+        throw new Error(bookingNote(data) || t('Could not create the booking'))
       }
 
       const made = data.booking as Booking | undefined
       if (made?.id) {
-        showToast('success', `Booking ${made.booking_number} created`)
+        showToast('success', t('Booking {number} created', { number: made.booking_number }))
         router.push(toBooking(made.id))
         return
       }
       // Confirmed, but no booking could be made (e.g. no price) — say why.
-      showToast('info', data.booking_note || 'Itinerary confirmed, but no booking was created')
+      showToast('info', data.booking_note ? bookingNote(data) : t('Itinerary confirmed, but no booking was created'))
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not create the booking')
+      showToast('error', err instanceof Error ? t(err.message) : t('Could not create the booking'))
     } finally {
       setWorking(false)
     }
@@ -162,7 +164,7 @@ export default function ItineraryBookingAction({
       className={`px-3 py-1.5 rounded-md text-sm font-medium flex items-center gap-1.5 bg-primary-600 text-white hover:bg-primary-700 transition-colors disabled:opacity-50 flex-shrink-0 ${className}`}
     >
       {working ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookOpen className="w-4 h-4" />}
-      {isConfirmed ? 'Create Booking' : 'Convert to Booking'}
+      {isConfirmed ? t('Create Booking') : t('Convert to Booking')}
     </button>
   )
 }

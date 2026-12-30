@@ -9,6 +9,8 @@
 //
 // Derived, never stored. Pure: the page and the tests share it.
 
+import { ENGLISH, msg, type TripWords } from '@/lib/i18n/core'
+
 export type StepKey = 'quoted' | 'confirmed' | 'booked' | 'invoiced' | 'paid' | 'operated' | 'closed'
 
 export interface TripFacts {
@@ -34,13 +36,13 @@ export interface Step {
 }
 
 const LABELS: Record<StepKey, string> = {
-  quoted: 'Quoted',
-  confirmed: 'Confirmed',
-  booked: 'Booked',
-  invoiced: 'Invoiced',
-  paid: 'Paid',
-  operated: 'Operated',
-  closed: 'Closed',
+  quoted: msg('Quoted'),
+  confirmed: msg('Confirmed'),
+  booked: msg('Booked'),
+  invoiced: msg('Invoiced'),
+  paid: msg('Paid'),
+  operated: msg('Operated'),
+  closed: msg('Closed'),
 }
 
 const day = (d: string | null | undefined) => (d ? String(d).slice(0, 10) : null)
@@ -98,14 +100,14 @@ export function nextAction(f: TripFacts): PrimaryAction | null {
   const end = day(f.endDate)
   const ended = !!end && end < f.today
 
-  if (ended) return { kind: 'close_out', label: 'Close out trip' }
+  if (ended) return { kind: 'close_out', label: msg('Close out trip') }
   // A booked trip is past quoting, whatever its status says.
-  if ((status === 'draft' || status === '') && !f.hasBooking) return { kind: 'send_quote', label: 'Send quote' }
-  if (!f.hasBooking) return { kind: 'convert', label: status === 'confirmed' ? 'Create booking' : 'Convert to booking' }
-  if (!f.hasInvoice) return { kind: 'create_invoice', label: 'Create invoice' }
-  if (!isPaidInFull(f)) return { kind: 'record_payment', label: 'Record payment' }
-  if (start && f.today >= start) return { kind: 'open_trip_log', label: 'Open trip log' }
-  return { kind: 'assign_resources', label: 'Assign resources' }
+  if ((status === 'draft' || status === '') && !f.hasBooking) return { kind: 'send_quote', label: msg('Send quote') }
+  if (!f.hasBooking) return { kind: 'convert', label: status === 'confirmed' ? msg('Create booking') : msg('Convert to booking') }
+  if (!f.hasInvoice) return { kind: 'create_invoice', label: msg('Create invoice') }
+  if (!isPaidInFull(f)) return { kind: 'record_payment', label: msg('Record payment') }
+  if (start && f.today >= start) return { kind: 'open_trip_log', label: msg('Open trip log') }
+  return { kind: 'assign_resources', label: msg('Assign resources') }
 }
 
 // ── Which section to open ─────────────────────────────────────────────────
@@ -150,11 +152,26 @@ export interface AttentionInput extends TripFacts {
   actualMargin?: { profit: number; percent: number | null } | null
 }
 
+/** By the English name of the kind (COVERAGE_LABELS in ./coverage). */
+const NOBODY: Record<string, string> = {
+  Guide: msg('No guide assigned for {days}.'),
+  Vehicle: msg('No vehicle assigned for {days}.'),
+  Driver: msg('No driver assigned for {days}.'),
+  'Airport staff': msg('No airport staff assigned for {days}.'),
+  Hotel: msg('No hotel assigned for {days}.'),
+  'Nile cruise': msg('No nile cruise assigned for {days}.'),
+  Restaurant: msg('No restaurant assigned for {days}.'),
+  'Hotel staff': msg('No hotel staff assigned for {days}.'),
+}
+const STATUS_WORDS: Record<string, string> = { '': msg('open'), draft: msg('draft'), sent: msg('sent'), confirmed: msg('confirmed') }
+
 const pct = (n: number) => `${(Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '')}%`
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
 
-export function tripAttention(i: AttentionInput): Attention[] {
+export function tripAttention(i: AttentionInput, words: TripWords = ENGLISH): Attention[] {
+  const { t, tn } = words
+  const cost = (value: number) => words.money?.(value, i.currency) ?? `${i.currency} ${value.toFixed(2)}`
   const out: Attention[] = []
   const status = String(i.status ?? '').toLowerCase()
   if (status === 'cancelled') return out
@@ -166,9 +183,9 @@ export function tripAttention(i: AttentionInput): Attention[] {
     out.push({
       severity: 'warning',
       message: n.switchedOff
-        ? `Day ${n.day}: ${n.property} is switched off in your rates — the night can no longer be re-priced or booked from it.`
-        : `Day ${n.day}: ${n.property} is no longer in your rates — it was removed after this trip was priced.`,
-      action: { kind: 'go_to_day', label: `Go to day ${n.day}`, day: n.day },
+        ? t('Day {n}: {property} is switched off in your rates — the night can no longer be re-priced or booked from it.', { n: n.day, property: n.property })
+        : t('Day {n}: {property} is no longer in your rates — it was removed after this trip was priced.', { n: n.day, property: n.property }),
+      action: { kind: 'go_to_day', label: t('Go to day {n}', { n: n.day }), day: n.day },
     })
   }
   for (const note of i.cruiseNotes) out.push({ severity: 'warning', message: note })
@@ -178,14 +195,14 @@ export function tripAttention(i: AttentionInput): Attention[] {
   const ended = !!end && end < i.today
 
   if (!ended && untilStart != null && untilStart <= dueDays) {
-    const when = untilStart < 0 ? 'already started' : untilStart === 0 ? 'starts today' : `starts in ${untilStart} day${untilStart === 1 ? '' : 's'}`
+    const when = untilStart < 0 ? t('already started') : untilStart === 0 ? t('starts today') : tn(untilStart, { one: 'starts in {count} day', other: 'starts in {count} days' })
     if ((status === 'confirmed' || i.hasBooking) && !i.hasInvoice) {
-      out.push({ severity: 'warning', message: `The trip ${when} and has no invoice.`, action: { kind: 'create_invoice', label: 'Create invoice' } })
+      out.push({ severity: 'warning', message: t('The trip {when} and has no invoice.', { when }), action: { kind: 'create_invoice', label: msg('Create invoice') } })
     } else if (i.hasInvoice && balance != null && balance > 0.005) {
       out.push({
         severity: 'warning',
-        message: `The trip ${when} with ${i.currency} ${balance.toFixed(2)} still unpaid.`,
-        action: { kind: 'record_payment', label: 'Record payment' },
+        message: t('The trip {when} with {amount} still unpaid.', { when, amount: cost(balance) }),
+        action: { kind: 'record_payment', label: msg('Record payment') },
       })
     }
   }
@@ -194,11 +211,11 @@ export function tripAttention(i: AttentionInput): Attention[] {
   if (!ended && untilStart != null && untilStart <= dueDays && (status === 'confirmed' || i.hasBooking)) {
     for (const m of i.missingResources ?? []) {
       if (m.days.length === 0) continue
-      const which = m.days.length === 1 ? `day ${m.days[0]}` : `days ${m.days.slice(0, -1).join(', ')} and ${m.days[m.days.length - 1]}`
+      const which = m.days.length === 1 ? t('day {n}', { n: m.days[0] }) : t('days {list} and {last}', { list: m.days.slice(0, -1).join(', '), last: m.days[m.days.length - 1] })
       out.push({
         severity: 'warning',
-        message: `No ${m.label.toLowerCase()} assigned for ${which}.`,
-        action: { kind: 'assign_resources', label: 'Assign' },
+        message: NOBODY[m.label] ? t(NOBODY[m.label], { days: which }) : `No ${m.label.toLowerCase()} assigned for ${which}.`,
+        action: { kind: 'assign_resources', label: msg('Assign') },
       })
     }
   }
@@ -210,28 +227,28 @@ export function tripAttention(i: AttentionInput): Attention[] {
   if (actual && actual.profit < -0.005) {
     out.push({
       severity: 'warning',
-      message: `This trip is losing money so far: ${i.currency} ${actual.profit.toFixed(2)} after the costs recorded.`,
-      action: { kind: 'open_finance', label: 'Open finance' },
+      message: t('This trip is losing money so far: {amount} after the costs recorded.', { amount: cost(actual.profit) }),
+      action: { kind: 'open_finance', label: msg('Open finance') },
     })
   } else if (min != null && actual?.percent != null && actual.percent < min - 0.05) {
     out.push({
       severity: 'warning',
-      message: `Profit so far is ${pct(actual.percent)} on cost — below your ${pct(min)} minimum.`,
-      action: { kind: 'open_finance', label: 'Open finance' },
+      message: t('Profit so far is {percent} on cost — below your {minimum} minimum.', { percent: pct(actual.percent), minimum: pct(min) }),
+      action: { kind: 'open_finance', label: msg('Open finance') },
     })
   } else if (min != null && !actual && i.quotedMarginPercent != null && i.quotedMarginPercent < min - 0.05) {
     out.push({
       severity: 'warning',
-      message: `The quoted margin is ${pct(i.quotedMarginPercent)} on cost — below your ${pct(min)} minimum.`,
-      action: { kind: 'open_finance', label: 'Open finance' },
+      message: t('The quoted margin is {percent} on cost — below your {minimum} minimum.', { percent: pct(i.quotedMarginPercent), minimum: pct(min) }),
+      action: { kind: 'open_finance', label: msg('Open finance') },
     })
   }
 
   if (ended && status !== 'completed') {
     out.push({
       severity: 'info',
-      message: `The trip ended on ${end} and is still marked ${status || 'open'}.`,
-      action: { kind: 'close_out', label: 'Close out trip' },
+      message: t('The trip ended on {day} and is still marked {status}.', { day: end, status: t(STATUS_WORDS[status] ?? (status || 'open')) }),
+      action: { kind: 'close_out', label: msg('Close out trip') },
     })
   }
   return out

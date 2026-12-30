@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { gateRole, roleDenied } from '@/lib/api-role-gate'
 import { checkCommissionFields } from '@/lib/commissions/commission-fields'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -72,7 +73,7 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('Error fetching commissions:', error)
-      return NextResponse.json({ error: 'Failed to fetch commissions' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to fetch commissions') }, { status: 500 })
     }
 
     // Calculate summary stats. Cancelled commissions are not money in or out.
@@ -122,7 +123,7 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Error in commissions GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -145,7 +146,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -159,7 +160,7 @@ export async function POST(request: NextRequest) {
     }
     if (!body.commission_type || !body.category || commissionAmount === undefined || commissionAmount === null || commissionAmount === '') {
       return NextResponse.json(
-        { error: 'Commission type, category, and amount (or base and rate) are required' },
+        { error: msg('Commission type, category, and amount (or base and rate) are required') },
         { status: 400 }
       )
     }
@@ -183,7 +184,7 @@ export async function POST(request: NextRequest) {
     if (!refs.ok) return NextResponse.json({ error: refs.error }, { status: refs.status })
     if (body.supplier_id) {
       const { data: sup } = await supabase.from('suppliers').select('id').eq('id', body.supplier_id).maybeSingle()
-      if (!sup) return NextResponse.json({ error: 'Supplier not found or access denied' }, { status: 404 })
+      if (!sup) return NextResponse.json({ error: msg('Supplier not found or access denied') }, { status: 404 })
     }
     // No currency picked: the agency's (it was always EUR).
     let currency = checked.currency as string | null
@@ -228,12 +229,12 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('Error creating commission:', error)
-      return NextResponse.json({ error: 'Failed to create commission' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to create commission') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, data }, { status: 201 })
   } catch (error) {
     console.error('Error in commissions POST:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

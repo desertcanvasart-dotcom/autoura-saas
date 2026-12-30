@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
     }
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
 
     const body = await request.json()
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
       .eq('id', itinerary_id)
       .maybeSingle()
     if (itinErr || !itin) {
-      return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
     }
 
     // If the event names an assignment, it must belong to this itinerary —
@@ -104,13 +105,13 @@ export async function POST(request: NextRequest) {
 
     if (insertErr) {
       console.error('[trip-events POST]', insertErr.message)
-      return NextResponse.json({ success: false, error: 'Failed to record the event' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to record the event') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, event })
   } catch (err) {
     console.error('[trip-events POST]', err)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -122,7 +123,7 @@ export async function GET(request: NextRequest) {
     }
     const { supabase } = authResult
     if (!supabase) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
 
     const itineraryId = request.nextUrl.searchParams.get('itinerary_id')
@@ -139,11 +140,11 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('[trip-events GET]', error.message)
-      return NextResponse.json({ success: false, error: 'Failed to load events' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to load events') }, { status: 500 })
     }
     return NextResponse.json({ success: true, events: events ?? [] })
   } catch (err) {
     console.error('[trip-events GET]', err)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

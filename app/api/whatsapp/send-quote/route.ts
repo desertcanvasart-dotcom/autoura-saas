@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { tripPartyText } from '@/lib/quotes/quote-travellers'
 import { confirmedKeys } from '@/lib/pricing/expired-prices'
 import { expiredGate } from '@/lib/pricing/expired-check'
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
     if (dbError || !itinerary) {
       console.error('❌ Database error:', dbError)
       return NextResponse.json(
-        { success: false, error: 'Itinerary not found' },
+        { success: false, error: msg('Itinerary not found') },
         { status: 404 }
       )
     }
@@ -92,7 +93,7 @@ export async function POST(request: NextRequest) {
     const clientName = itinerary.client_name
     if (!clientPhone) {
       return NextResponse.json(
-        { success: false, error: 'Client phone number is required' },
+        { success: false, error: msg('Client phone number is required') },
         { status: 400 }
       )
     }
@@ -146,7 +147,7 @@ export async function POST(request: NextRequest) {
       ? await supabase.from('itinerary_services').select('total_cost, client_price, markup_percent').in('itinerary_day_id', dayIds)
       : { data: [], error: null }
     if (daysError || servicesError) {
-      return NextResponse.json({ success: false, error: 'Could not read the itinerary services' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Could not read the itinerary services') }, { status: 500 })
     }
     const total = effectiveItineraryTotal(itinerary, services || [])
 
@@ -154,7 +155,7 @@ export async function POST(request: NextRequest) {
     const priceCheck = checkAmountDeliverable(total, { currency: itinerary.currency })
     if (!priceCheck.ok) {
       return NextResponse.json(
-        { success: false, error: 'Quote price is not deliverable', violations: priceCheck.violations },
+        { success: false, error: msg('Quote price is not deliverable'), violations: priceCheck.violations },
         { status: 422 }
       )
     }
@@ -162,7 +163,7 @@ export async function POST(request: NextRequest) {
     // A null date would render as 1 Jan 1970 in the client message.
     if (!itinerary.start_date || !itinerary.end_date) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary is missing start or end date' },
+        { success: false, error: msg('Itinerary is missing start or end date') },
         { status: 422 }
       )
     }
