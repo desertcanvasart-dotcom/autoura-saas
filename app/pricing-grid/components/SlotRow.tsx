@@ -425,8 +425,8 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
   const unselectedCount = dayPool.filter(o => !isChosen(o)).length
 
   return (
-    <div className={`group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 px-5 py-2 sm:grid-cols-[7rem_minmax(0,1fr)_5.5rem] ${isDropdownOpen ? 'bg-gray-50' : 'hover:bg-gray-50'}`}>
-      <span className="text-sm leading-6 text-gray-500">{definition.label}</span>
+    <div className={`group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 px-5 py-2 sm:grid-cols-[7rem_minmax(0,1fr)_5.5rem] ${isDropdownOpen ? 'bg-gray-900/[0.03]' : 'hover:bg-gray-900/[0.03]'}`}>
+      <span className="text-sm font-medium leading-6 text-gray-700">{definition.label}</span>
       <div ref={area} className="order-last col-span-2 min-w-0 sm:order-none sm:col-span-1">
         {definition.selectionMode === 'custom' ? custom()
           : PICKER_SLOTS.has(definition.slotId) ? picker()

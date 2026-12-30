@@ -363,7 +363,7 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
   const cruiseCoversSites = !!cruisePick && [...(rates.cruise ?? []), ...(rates.cruise_other_tiers ?? [])].some(o => o.id === cruisePick.rateId && o.sightseeing_included === true)
 
   const renderSlot = (def: SlotDefinition) => (
-    <div key={def.slotId}>
+    <div key={def.slotId} className="relative">
     <SlotRow
       key={def.slotId}
       definition={def}
@@ -406,12 +406,28 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
       {rewriting ? 'Writing…' : text ? 'Rewrite from library' : 'Write from library'}
     </button>
   )
-  const sectionHead = (label: string, right: string) => (
-    <div className="flex items-baseline justify-between gap-4 px-5 pt-3 pb-1 text-xs">
-      <span className="font-medium text-gray-700">{label}</span>
-      <span className="tabular-nums text-gray-500">{right}</span>
-    </div>
-  )
+  // The two halves of a day's cost, each a small sheet: a coloured title bar
+  // with its total, and a shaded column behind the names of the services.
+  const section = (part: 'group' | 'per-person', label: string, hint: string, total: string, slots: SlotDefinition[]) => {
+    const look = part === 'group'
+      ? { bar: 'border-primary-500 bg-primary-100 text-primary-800', column: 'sm:before:bg-primary-50' }
+      : { bar: 'border-secondary-600 bg-secondary-200 text-secondary-900', column: 'sm:before:bg-secondary-100' }
+    return (
+      <section data-day-part={part} aria-label={label}>
+        <div className={`flex items-baseline justify-between gap-4 border-t-2 px-5 py-2 text-xs ${look.bar}`}>
+          <div className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+            <span className="font-semibold uppercase tracking-wide">{label}</span>
+            {hint && <span className="text-xs font-normal">{hint}</span>}
+          </div>
+          <span className="shrink-0 text-[13px] font-semibold tabular-nums">{total}</span>
+        </div>
+        <div className={`relative py-1 sm:before:absolute sm:before:inset-y-0 sm:before:left-0 sm:before:w-[8.75rem] sm:before:content-[''] ${look.column}`}>
+          {slots.filter(shown).map(def => renderSlot(def))}
+          {!slots.some(shown) && <p className="relative px-5 py-2 text-sm text-gray-500 sm:pl-[9.25rem]">Nothing yet</p>}
+        </div>
+      </section>
+    )
+  }
 
   return (
     <div id={`grid-day-${day.id}`} className={`scroll-mt-16 rounded-xl border bg-white transition-colors ${day.isExpanded ? 'border-gray-300' : 'border-gray-200 hover:border-gray-300'}`}>
@@ -645,16 +661,9 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
             </div>
           )}
 
-          <div className="border-t border-gray-100 pb-2">
-            {sectionHead('Shared by the group', `${fmt(calc.groupTotal)} in total`)}
-            {GROUP_SLOTS.filter(shown).map(def => renderSlot(def))}
-            {!GROUP_SLOTS.some(shown) && <p className="px-5 py-2 text-sm text-gray-400">Nothing yet</p>}
-          </div>
-
-          <div data-day-part="per-person" className="border-t border-gray-100 pb-2">
-            {sectionHead(party ? 'For each adult' : 'For each person', `${fmt(calc.perPersonTotal)} each`)}
-            {PP_SLOTS.filter(shown).map(def => renderSlot(def))}
-            {!PP_SLOTS.some(shown) && <p className="px-5 py-2 text-sm text-gray-400">Nothing yet</p>}
+          <div className="space-y-3">
+            {section('group', 'Shared by the group', config.pax > 1 ? `split between ${config.pax} people` : '', `${fmt(calc.groupTotal)} in total`, GROUP_SLOTS)}
+            {section('per-person', party ? 'For each adult' : 'For each person', party ? 'children’s prices are under each service' : config.pax > 1 ? 'every traveller pays this' : '', `${fmt(calc.perPersonTotal)} each`, PP_SLOTS)}
           </div>
 
           {/* Add what the day does not have yet, and how its price is made */}

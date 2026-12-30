@@ -92,7 +92,7 @@ export default function ItineraryCreationPage() {
       {/* Slots */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">The Days and Their Services</h2>
-        <p className="text-gray-600 mb-3">Each day has fifteen services:</p>
+        <p className="text-gray-600 mb-3">Each day has fifteen services, in two coloured sections: green for what the group shares, sand for what each person pays. Each section shows its own total:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Shared by the group</strong> &mdash; Transport, Guide, Airport services, Hotel services, Tipping, Boat rides, Other (Group)</li>
           <li><strong>For each person</strong> &mdash; Accommodation, Entrance fees, Flights, Activities, Meals, Water, Nile cruise, Other (PP)</li>
