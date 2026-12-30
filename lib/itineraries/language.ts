@@ -46,15 +46,18 @@ export function shareTexts(it: ClientItinerary, pins: ReadonlyArray<{ kind: stri
   ])
 }
 
+/** What the page's days and road lines are made of (lib/itinerary-share, lib/maps/day-drives). */
+const DAY_COLUMNS = 'id, day_number, date, title, description, city, overnight_city, attractions, flight_from, flight_to, intercity, transport_type, is_cruise_day, day_type'
+
 interface TripTexts { sources: string[]; paymentTerms: string }
 
 /** Every sentence of the trip's page and PDF. `breakdown`: the PDF lists the services too. */
 async function tripTexts(db: SupabaseClient, tenantId: string, itineraryId: string, breakdown: boolean): Promise<TripTexts> {
   const [trip, dayRows, roads, tenant, nameRule, pins] = await Promise.all([
-    db.from('itineraries').select('*').eq('tenant_id', tenantId).eq('id', itineraryId).maybeSingle(),
-    db.from('itinerary_days').select('*').eq('itinerary_id', itineraryId),
+    db.from('itineraries').select('trip_name, tier, own_hotels').eq('tenant_id', tenantId).eq('id', itineraryId).maybeSingle(),
+    db.from('itinerary_days').select(DAY_COLUMNS).eq('itinerary_id', itineraryId),
     db.from('road_times').select('city_a, city_b, km, minutes').eq('tenant_id', tenantId),
-    db.from('tenants').select('*').eq('id', tenantId).maybeSingle(),
+    db.from('tenants').select('customer_page, operating_country, contract_governing_law, deposit_percent').eq('id', tenantId).maybeSingle(),
     loadPropertyNameRule(db as never, tenantId, { itineraryId }),
     loadTripPins(db, tenantId, itineraryId).catch(() => []),
   ])

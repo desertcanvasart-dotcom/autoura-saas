@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { TRIP_WORDS_EN, type TripWords } from '@/lib/customer-language/trip-words'
+import type { TripWords } from '@/lib/customer-language/trip-words'
 
 // "Report a problem" — the traveller's escape hatch when something on the
 // ground goes wrong. Collapsed by default so it never competes with the
@@ -10,8 +10,8 @@ import { TRIP_WORDS_EN, type TripWords } from '@/lib/customer-language/trip-word
 // ("your operator has been notified") is literal. Used by the share page
 // (/api/share/<token>/report) and the trip page (/api/q/<token>/report).
 
-export default function ReportProblem({ endpoint, brandHex, w = TRIP_WORDS_EN, errors }: {
-  endpoint: string; brandHex: string; w?: TripWords
+export default function ReportProblem({ endpoint, brandHex, w, errors }: {
+  endpoint: string; brandHex: string; w: TripWords
   /** The server's answers in the page's language, by their English. */
   errors?: Record<string, string>
 }) {

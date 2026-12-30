@@ -18,7 +18,7 @@ export function generateEmailTemplate(
   /** The customer's language; English without one. */
   wording?: TripWording | null
 ): string {
-  const { t } = sayer(wording)
+  const { phrase } = sayer(wording)
   // Every value is the operator's or the client's text: escaped. The template
   // named one company's destination and brand for every tenant ("Your Egypt
   // Adventure Awaits!", "A 30% deposit secures your adventure!",
@@ -26,7 +26,7 @@ export function generateEmailTemplate(
   const e = escapeHtml
   const company = signer.company?.trim() || ''
   const deposit = typeof depositPercent === 'number' && Number.isFinite(depositPercent) && depositPercent > 0
-    ? t('A {n}% deposit confirms your booking.', { n: depositPercent })
+    ? phrase('A {n}% deposit confirms your booking.', { n: depositPercent })
     : ''
   return `
 <html>
@@ -71,25 +71,25 @@ export function generateEmailTemplate(
 </head>
 <body>
   <div class="header">
-    <h1 style="margin: 0;">${company ? e(t('Your itinerary from {company}', { company })) : t('Your itinerary')}</h1>
-    <p style="margin: 10px 0 0 0; opacity: 0.9;">${e(t('Itinerary & quote'))}</p>
+    <h1 style="margin: 0;">${company ? e(phrase('Your itinerary from {company}', { company })) : phrase('Your itinerary')}</h1>
+    <p style="margin: 10px 0 0 0; opacity: 0.9;">${e(phrase('Itinerary & quote'))}</p>
   </div>
 
   <div class="content">
-    <p>${t('Dear {name},', { name: `<strong>${e(clientName)}</strong>` })}</p>
+    <p>${phrase('Dear {name},', { name: `<strong>${e(clientName)}</strong>` })}</p>
 
-    <p>${t("Thank you for your interest. We're pleased to send you your personalised itinerary.")}</p>
+    <p>${phrase("Thank you for your interest. We're pleased to send you your personalised itinerary.")}</p>
 
     <div class="highlight">
-      <h3 style="margin-top: 0; color: #2563eb;">${t('Your trip')}</h3>
-      <p><strong>${t('Quote reference:')}</strong> ${e(itineraryCode)}</p>
-      <p><strong>${t('Tour:')}</strong> ${e(tripName)}</p>
-      <p><strong>${t('Total:')}</strong> ${e(totalPrice)}</p>
+      <h3 style="margin-top: 0; color: #2563eb;">${phrase('Your trip')}</h3>
+      <p><strong>${phrase('Quote reference:')}</strong> ${e(itineraryCode)}</p>
+      <p><strong>${phrase('Tour:')}</strong> ${e(tripName)}</p>
+      <p><strong>${phrase('Total:')}</strong> ${e(totalPrice)}</p>
     </div>
 
-    <p>${t('Your itinerary is attached as a PDF, with the day-by-day programme and the price.')}</p>
+    <p>${phrase('Your itinerary is attached as a PDF, with the day-by-day programme and the price.')}</p>
 
-    <p><strong>${t('Ready to book?')}</strong> ${t("Reply to this email or contact us and we'll take care of the rest.")}${deposit ? ` ${deposit}` : ''}</p>
+    <p><strong>${phrase('Ready to book?')}</strong> ${phrase("Reply to this email or contact us and we'll take care of the rest.")}${deposit ? ` ${deposit}` : ''}</p>
 
     <div class="signature">
       ${company ? `<p style="margin: 5px 0;"><strong>${e(company)}</strong></p>` : ''}

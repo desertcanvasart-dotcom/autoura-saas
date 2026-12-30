@@ -272,7 +272,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   if (!data) notFound()
 
   const { look, itinerary: it, wording, operator: op, team, events, messages, mapCities, mapDays, mapPins } = data
-  const { t, say, lines, title, road, party, money, locale } = sayer(wording)
+  const { phrase, say, lines, title, road, party, money, locale } = sayer(wording)
   const language = wording ? 'es' : 'en'
   const date = (d: string | null) => fmtDate(d, locale)
   const EVENT_LABEL: Record<ClientTripEvent['kind'], string> = {
@@ -325,13 +325,13 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
       {/* Header, in the company's website look */}
       <section className={cs.hero} style={{ paddingBottom: 24 }}>
         <div className={cs.narrow}>
-          <p className={cs.eyebrow}>{t('Your itinerary')}{it.code ? ` · ${it.code}` : ''}</p>
+          <p className={cs.eyebrow}>{phrase('Your itinerary')}{it.code ? ` · ${it.code}` : ''}</p>
           <h1 className={cs.display}>{say(it.tripName)}</h1>
           <div className={cs.facts}>
-            {it.startDate && <span className={cs.fact}>{t('Dates')}<strong>{date(it.startDate)}{it.endDate ? ` – ${date(it.endDate)}` : ''}</strong></span>}
-            {it.totalDays ? <span className={cs.fact}>{t('Length')}<strong>{t('{n} days', { n: it.totalDays })}</strong></span> : null}
-            {travellers > 0 && <span className={cs.fact}>{t('Travellers')}<strong>{it.party ? party(it.party) : travellers}</strong></span>}
-            {it.tier && <span className={cs.fact}>{t('Service level')}<strong>{say(it.tier.charAt(0).toUpperCase() + it.tier.slice(1))}</strong></span>}
+            {it.startDate && <span className={cs.fact}>{phrase('Dates')}<strong>{date(it.startDate)}{it.endDate ? ` – ${date(it.endDate)}` : ''}</strong></span>}
+            {it.totalDays ? <span className={cs.fact}>{phrase('Length')}<strong>{phrase('{n} days', { n: it.totalDays })}</strong></span> : null}
+            {travellers > 0 && <span className={cs.fact}>{phrase('Travellers')}<strong>{it.party ? party(it.party) : travellers}</strong></span>}
+            {it.tier && <span className={cs.fact}>{phrase('Service level')}<strong>{say(it.tier.charAt(0).toUpperCase() + it.tier.slice(1))}</strong></span>}
           </div>
         </div>
       </section>
@@ -342,7 +342,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
           <ItineraryMap
             defaultExpanded
             forClient
-            title={t('Your route')}
+            title={phrase('Your route')}
             color={op.brandHex}
             cities={mapCities}
             days={mapDays}
@@ -350,7 +350,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
             words={mapWords(language, { days: mapDays, pins: mapPins }, say)}
             taps={events.filter(e => e.lat !== null && e.lng !== null).map(e => ({
               lat: e.lat as number, lng: e.lng as number,
-              label: `${e.teamMemberName || t('Your team')} — ${t(EVENT_LABEL[e.kind])} · ${fmtTime(e.occurredAt)}`,
+              label: `${e.teamMemberName || phrase('Your team')} — ${phrase(EVENT_LABEL[e.kind])} · ${fmtTime(e.occurredAt)}`,
             }))}
           />
         </div>
@@ -389,7 +389,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                     hotel_name column). */}
                 {(day.overnightProperty || day.overnightCity) && (
                   <p className="mt-3 text-sm text-gray-700">
-                    <span className="text-gray-500">{t('Overnight:')}</span>{' '}
+                    <span className="text-gray-500">{phrase('Overnight:')}</span>{' '}
                     <span className="font-medium">{say((day.overnightProperty || day.overnightCity)!)}</span>
                     {day.overnightProperty && day.overnightCity ? (
                       <span className="text-gray-500">, {say(day.overnightCity)}</span>
@@ -408,16 +408,16 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                 )}
 
                 <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-500">
-                  {day.isArrival && <span>✈️ {t('Arrival')}</span>}
-                  {day.isDeparture && <span>✈️ {t('Departure')}</span>}
+                  {day.isArrival && <span>✈️ {phrase('Arrival')}</span>}
+                  {day.isDeparture && <span>✈️ {phrase('Departure')}</span>}
                   {(day.flightFrom || day.flightTo) && (
                     <span>🛫 {[day.flightFrom, day.flightTo].filter(f => f !== null).map(say).join(' → ')}</span>
                   )}
-                  {day.isCruiseDay && <span>🚢 {t('Cruise')}</span>}
-                  {day.isFreeDay && <span>🌴 {t('Free day')}</span>}
-                  {day.lunchIncluded && <span>🍽 {t('Lunch included')}</span>}
-                  {day.dinnerIncluded && <span>🌙 {t('Dinner included')}</span>}
-                  {day.hotelIncluded && <span>🏨 {day.hotelName || t('Hotel included')}</span>}
+                  {day.isCruiseDay && <span>🚢 {phrase('Cruise')}</span>}
+                  {day.isFreeDay && <span>🌴 {phrase('Free day')}</span>}
+                  {day.lunchIncluded && <span>🍽 {phrase('Lunch included')}</span>}
+                  {day.dinnerIncluded && <span>🌙 {phrase('Dinner included')}</span>}
+                  {day.hotelIncluded && <span>🏨 {day.hotelName || phrase('Hotel included')}</span>}
                 </div>
               </div>
             </li>
@@ -427,15 +427,15 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         {/* Live updates — the checkpoint log, newest first */}
         {events.length > 0 && (
           <section className="mt-8">
-            <h2 className="text-lg font-semibold text-gray-900 mb-3">{t('Live updates')}</h2>
+            <h2 className="text-lg font-semibold text-gray-900 mb-3">{phrase('Live updates')}</h2>
             <ol className="bg-white rounded-xl border border-gray-200 shadow-sm divide-y divide-gray-100">
               {events.map((e, i) => (
                 <li key={i} className="px-4 py-3 flex items-center gap-3">
                   <span className={`shrink-0 w-2 h-2 rounded-full ${i === 0 ? 'animate-pulse' : ''}`} style={{ background: op.brandHex }} />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-gray-900">
-                      <span className="font-medium">{e.teamMemberName || t('Your team')}</span>
-                      {' — '}{t(EVENT_LABEL[e.kind])}
+                      <span className="font-medium">{e.teamMemberName || phrase('Your team')}</span>
+                      {' — '}{phrase(EVENT_LABEL[e.kind])}
                     </p>
                   </div>
                   <div className="shrink-0 flex items-center gap-2 text-xs text-gray-500">
@@ -445,7 +445,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                         target="_blank" rel="noopener noreferrer"
                         className="underline"
                       >
-                        📍 {t('map')}
+                        📍 {phrase('map')}
                       </a>
                     )}
                     <span>{fmtTime(e.occurredAt)}</span>
@@ -459,7 +459,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         {/* Your team — confirmed assignments only; contacts for the people */}
         {team.length > 0 && (
           <section className="mt-8">
-            <h2 className="text-lg font-semibold text-gray-900 mb-3">{t('Who’s with you')}</h2>
+            <h2 className="text-lg font-semibold text-gray-900 mb-3">{phrase('Who’s with you')}</h2>
             <ul className="grid gap-3 sm:grid-cols-2">
               {team.map((m, i) => (
                 <li key={i} className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 flex gap-3">
@@ -472,16 +472,16 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                     </span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs text-gray-500">{t(TEAM_META[m.type].label)}</p>
+                    <p className="text-xs text-gray-500">{phrase(TEAM_META[m.type].label)}</p>
                     <p className="font-semibold text-gray-900 truncate">{m.name}</p>
                     {m.type === 'vehicle' && m.driverName && (
-                      <p className="text-xs text-gray-600">{t('Driver: {name}', { name: m.driverName })}</p>
+                      <p className="text-xs text-gray-600">{phrase('Driver: {name}', { name: m.driverName })}</p>
                     )}
                     <p className="text-xs text-gray-500 mt-0.5">
                       {date(m.startDate)}{m.endDate && m.endDate !== m.startDate ? ` – ${date(m.endDate)}` : ''}
                       {withYouToday(m) && (
                         <span className="ml-2 inline-block px-1.5 py-0.5 rounded text-white text-[10px] font-medium align-middle" style={{ background: op.brandHex }}>
-                          {t('with you today')}
+                          {phrase('with you today')}
                         </span>
                       )}
                     </p>
@@ -496,7 +496,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                         {m.phone && (
                           <a href={telLink(m.phone)}
                              className="text-xs px-2.5 py-1 rounded-full border border-gray-300 text-gray-700 font-medium">
-                            {t('Call')}
+                            {phrase('Call')}
                           </a>
                         )}
                       </p>
@@ -512,12 +512,12 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         {it.totalPrice !== null && it.totalPrice > 0 && (
           <div className="mt-8 bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">{t('Total for {who}', { who: it.party ? party(it.party) : travellers ? t(travellers === 1 ? '{n} traveller' : '{n} travellers', { n: travellers }) : t('your travellers') })}</p>
+              <p className="text-sm text-gray-500">{phrase('Total for {who}', { who: it.party ? party(it.party) : travellers ? phrase(travellers === 1 ? '{n} traveller' : '{n} travellers', { n: travellers }) : phrase('your travellers') })}</p>
               <p className="text-2xl font-bold text-gray-900">
                 {it.currency ? money(it.totalPrice, it.currency) : it.totalPrice.toLocaleString(wording ? locale : 'en-US', { maximumFractionDigits: 2 })}
               </p>
             </div>
-            {it.code && <span className="text-xs text-gray-400">{t('Ref: {code}', { code: it.code })}</span>}
+            {it.code && <span className="text-xs text-gray-400">{phrase('Ref: {code}', { code: it.code })}</span>}
           </div>
         )}
 
@@ -528,7 +528,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         <ReportProblem endpoint={`/api/share/${token}/report`} brandHex={op.brandHex} w={wording ? TRIP_WORDS.es : TRIP_WORDS_EN} errors={wording?.words} />
 
         <p className="mt-8 text-xs" style={{ opacity: 0.6 }}>
-          {t('This page always shows the latest version of your itinerary.')}
+          {phrase('This page always shows the latest version of your itinerary.')}
         </p>
       </div>
       </div>

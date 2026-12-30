@@ -30,33 +30,33 @@ export const roadPlace = (line: string | null | undefined) => line?.match(ROAD)?
 
 export function sayer(w?: TripWording | null) {
   /** A fixed phrase, "{n}" filled in. */
-  const t = (en: string, values: Record<string, string | number> = {}) =>
+  const phrase = (en: string, values: Record<string, string | number> = {}) =>
     (w?.words[en] ?? en).replace(/\{(\w+)\}/g, (all, k) => (k in values ? String(values[k]) : all))
   /** The trip's own text. */
   const say = (s: string) => (w ? w.texts[fold(s)] ?? w.words[fold(s)] ?? s : s)
   return {
     locale: w?.locale ?? 'en-GB',
-    t,
+    phrase,
     say,
     /** Text of several lines, each approved on its own. */
     lines: (s: string) => (w ? s.split('\n').map(say).join('\n') : s),
     title: (s: string | null, day: number) => {
       const own = withoutDayPrefix(s)
-      return own ? say(own) : t('Day {n}', { n: day })
+      return own ? say(own) : phrase('Day {n}', { n: day })
     },
     /** "About 3h30 by road from Luxor". */
     road: (s: string) => {
       const m = w && s.match(ROAD)
-      return m ? t(m[2] ? 'About {time} each way by road from {place}' : 'About {time} by road from {place}', { time: m[1], place: say(m[3]) }) : s
+      return m ? phrase(m[2] ? 'About {time} each way by road from {place}' : 'About {time} by road from {place}', { time: m[1], place: say(m[3]) }) : s
     },
     /** "2 adults, 1 child (7)". */
     party: (s: string) => {
       const m = w && s.match(PARTY)
       if (!m) return s
-      const some = (n: string, one: string, many: string) => t(n === '1' ? one : many, { n })
+      const some = (n: string, one: string, many: string) => phrase(n === '1' ? one : many, { n })
       return some(m[1], '{n} adult', '{n} adults')
         + (m[2] ? `, ${some(m[2], '{n} child', '{n} children')}` : '')
-        + (m[3] ? ` (${m[3].replace(/under 1/g, () => t('under 1'))})` : '')
+        + (m[3] ? ` (${m[3].replace(/under 1/g, () => phrase('under 1'))})` : '')
     },
     money: moneyIn(w?.language ?? 'en'),
   }

@@ -176,7 +176,7 @@ export async function POST(request: NextRequest) {
     const businessWebsite = senderTenant?.company_website || ''
 
     // In the customer's language once the itinerary is approved in it.
-    const { t, say, party, money, locale } = sayer(await messageWording(createAdminClient() as never, authResult.tenant_id!, itineraryId))
+    const { phrase, say, party, money, locale } = sayer(await messageWording(createAdminClient() as never, authResult.tenant_id!, itineraryId))
 
     // Format dates
     const startDate = new Date(itinerary.start_date).toLocaleDateString(locale, {
@@ -188,22 +188,22 @@ export async function POST(request: NextRequest) {
 
     // Build message
     const message = (businessName ? `🌟 *${businessName}* 🌟\n\n` : '') +
-      `${t('Dear {name},', { name: clientName || itinerary.client_name || '' })}\n\n` +
-      `${t('Thank you for your interest in travelling with us!')}\n\n` +
-      `📋 *${t('Your Tour Quote')}*\n` +
+      `${phrase('Dear {name},', { name: clientName || itinerary.client_name || '' })}\n\n` +
+      `${phrase('Thank you for your interest in travelling with us!')}\n\n` +
+      `📋 *${phrase('Your Tour Quote')}*\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
-      `🎯 *${t('Tour:')}* ${itinerary.trip_name ? say(itinerary.trip_name) : t('Your tour')}\n` +
-      `📅 *${t('Dates:')}* ${startDate} - ${endDate}\n` +
-      `👥 *${t('Travelers:')}* ${party(tripPartyText({ ...itinerary, num_adults: itinerary.num_adults || 1 }) ?? `${itinerary.num_adults || 1} adult${(itinerary.num_adults || 1) > 1 ? 's' : ''}`)}\n` +
-      `💰 *${t('Total Cost:')}* ${money(total, itinerary.currency || 'EUR')}\n\n` +
+      `🎯 *${phrase('Tour:')}* ${itinerary.trip_name ? say(itinerary.trip_name) : phrase('Your tour')}\n` +
+      `📅 *${phrase('Dates:')}* ${startDate} - ${endDate}\n` +
+      `👥 *${phrase('Travelers:')}* ${party(tripPartyText({ ...itinerary, num_adults: itinerary.num_adults || 1 }) ?? `${itinerary.num_adults || 1} adult${(itinerary.num_adults || 1) > 1 ? 's' : ''}`)}\n` +
+      `💰 *${phrase('Total Cost:')}* ${money(total, itinerary.currency || 'EUR')}\n\n` +
       // No fixed "What's Included" list: it promised a guide, entrance fees,
       // meals and pickups whatever the trip held.
-      `💳 *${t('Ready to Book?')}*\n` +
-      `${t('Reply to this message or contact us:')}\n` +
+      `💳 *${phrase('Ready to Book?')}*\n` +
+      `${phrase('Reply to this message or contact us:')}\n` +
       (businessEmail ? `📧 ${businessEmail}\n` : '') +
       (businessWebsite ? `🌐 ${businessWebsite}\n` : '') + '\n' +
-      `${t('We look forward to creating unforgettable memories with you!')} ✨\n\n` +
-      `${t('Best regards,')}\n${businessName ? t('{company} Team', { company: businessName }) : t('Your travel team')}`
+      `${phrase('We look forward to creating unforgettable memories with you!')} ✨\n\n` +
+      `${phrase('Best regards,')}\n${businessName ? phrase('{company} Team', { company: businessName }) : phrase('Your travel team')}`
 
 
 

@@ -4,7 +4,7 @@ import type { SendPurpose } from '@/lib/quotes/send-quote'
 import { answersQuery, EXPIRED_ASK, postAsking } from '@/lib/quotes/post-asking'
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { previewBeforeSend } from '@/lib/email/show-preview'
-import { use, useState, useEffect, useCallback } from 'react'
+import { use, useState, useEffect, useCallback, lazy, Suspense } from 'react'
 import { formatMoney } from '@/lib/currency-totals'
 import { formatDateOnly } from '@/lib/date-utils'
 import { quoteMoney } from '@/lib/quotes/list-view'
@@ -21,7 +21,6 @@ import { postQuoteSend } from '@/lib/quotes/send-quote-client'
 import { openItems, savedChecklist } from '@/lib/requests/checklist'
 import SendQuoteDialog, { type WordingPreview } from '@/components/quotes/SendQuoteDialog'
 import type { SendWording } from '@/lib/quotes/send-wording'
-import QuoteLanguageCard from '@/components/quotes/QuoteLanguageCard'
 import QuoteVariantsCard, { type OfferedLevel } from '@/components/quotes/QuoteVariantsCard'
 import QuoteSaleCard from '@/components/quotes/QuoteSaleCard'
 import { readQuoteSale } from '@/lib/promotions/sale'
@@ -30,6 +29,10 @@ import { isOpenQuote } from '@/lib/quotes/variant-choices'
 import QuotePageLinkCard from '@/components/quotes/QuotePageLinkCard'
 import TripWritingCard from '@/components/quotes/TripWritingCard'
 import { initialSendParts, SEND_PARTS_LABEL, type SendChannel, type SendParts } from '@/lib/quotes/send-parts'
+
+// Loaded when shown: three screens share one copy. React's own lazy, not
+// next/dynamic, whose helper would be added to each screen.
+const QuoteLanguageCard = lazy(() => import('@/components/quotes/QuoteLanguageCard'))
 
 interface CostBreakdown {
   accommodation?: number
@@ -527,7 +530,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           {/* What the customer gets */}
           <div className="min-w-0 space-y-4">
             <QuotePageLinkCard quoteId={quote.id} refreshKey={linkRefresh} onLink={setPageUrl} />
-            <QuoteLanguageCard url={`/api/quotes/b2c/${quote.id}/language`} refreshKey={storyVersion} />
+            <Suspense fallback={null}><QuoteLanguageCard url={`/api/quotes/b2c/${quote.id}/language`} refreshKey={storyVersion} /></Suspense>
             {trip?.id && <TripWritingCard quoteId={quote.id} onChanged={() => setStoryVersion(n => n + 1)} />}
             <QuoteSaleCard quoteId={quote.id} refreshKey={quote.status} onChanged={() => { setLinkRefresh(n => n + 1); void fetchQuote() }} />
           </div>

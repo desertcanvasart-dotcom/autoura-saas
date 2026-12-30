@@ -168,7 +168,7 @@ async function handle(request: Request, preview: boolean) {
     // No client quote (a partner's trip, say): the PDF alone.
     // In the customer's language when the PDF is (every sentence approved).
     const wording = await messageWording(createAdminClient() as never, auth.tenant_id!, itinerary.id, breakdown === true)
-    const { t, say, money } = sayer(wording)
+    const { phrase, say, money } = sayer(wording)
     // Generate email HTML
     const emailHtml = generateEmailTemplate(
       recipientName,
@@ -187,7 +187,7 @@ async function handle(request: Request, preview: boolean) {
       wording,
     )
 
-    const subject = t('Your Tour Itinerary - {trip} ({code})', { trip: say(tripName), code: itineraryCode })
+    const subject = phrase('Your Tour Itinerary - {trip} ({code})', { trip: say(tripName), code: itineraryCode })
     if (preview) {
       return previewResponse({ to: clientEmail, bcc: tenant?.contact_email || undefined, subject, html: emailHtml, attachments: [pdfName] })
     }

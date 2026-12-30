@@ -10,7 +10,7 @@ import { withReturnTo } from '@/lib/nav/return-to'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useAuth } from '@/app/contexts/AuthContext'
 import ComposeEmailModal from '@/components/unified/ComposeEmailModal'
-import { useCallback, useEffect, useState, useMemo } from 'react'
+import { useCallback, useEffect, useState, useMemo, lazy, Suspense } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Share2, ArrowLeft, FileText, Download, Send, Edit2, ChevronDown, ChevronUp, Receipt, Calculator, Settings, Check, X, Handshake, MoreHorizontal, BookOpen, AlertTriangle, Info, ClipboardList, Copy, XCircle, RotateCcw, Hotel, Car, UserRound, Ticket, UtensilsCrossed, Drama, Briefcase, Banknote, Droplets, Smartphone, Mail, Moon, type LucideIcon } from 'lucide-react'
@@ -38,7 +38,6 @@ import TripCommissions from '@/components/itineraries/TripCommissions'
 import PickupDetailsDialog from '@/components/itineraries/PickupDetailsDialog'
 import { overnightProperty, overnightLabel } from '@/lib/itineraries/overnight-property'
 import HotelNamesToggle from '@/components/quotes/HotelNamesToggle'
-import QuoteLanguageCard from '@/components/quotes/QuoteLanguageCard'
 import type { PdfNameMask } from '@/lib/customer-page/property-names'
 import { effectiveItineraryTotal, itineraryClientTotal, resolveItineraryMargin, type PricedService } from '@/lib/itinerary-client-total'
 import { roundToCurrency } from '@/lib/currency-totals'
@@ -52,6 +51,10 @@ import { defaultTab, nextAction, tripSteps, type AttentionAction, type PrimaryKi
 import HeaderMenu from '@/components/HeaderMenu'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { useRoadTimes } from '@/components/maps/useRoadTimes'
+
+// Loaded when shown: three screens share one copy. React's own lazy, not
+// next/dynamic, whose helper would be added to each screen.
+const QuoteLanguageCard = lazy(() => import('@/components/quotes/QuoteLanguageCard'))
 
 interface Itinerary {
   id: string
@@ -868,7 +871,7 @@ export default function ViewItineraryPage() {
   }
 
   // The page, the PDF and the messages in the client's language, approved here.
-  const languageCard = <QuoteLanguageCard noun="itinerary" url={`${languageUrl}?breakdown=${pdfShowBreakdown ? 1 : 0}`} />
+  const languageCard = <Suspense fallback={null}><QuoteLanguageCard noun="itinerary" url={`${languageUrl}?breakdown=${pdfShowBreakdown ? 1 : 0}`} /></Suspense>
 
   /** A day's services added up, for its subtotal. */
   const dayTotal = (day: DayWithServices) => day.services.reduce((n, sv) => n + (Number(sv.total_cost) || 0), 0)

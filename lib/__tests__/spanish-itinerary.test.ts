@@ -70,7 +70,7 @@ describe('the itinerary in Spanish', () => {
     expect(s.title('Day 3', 3)).toBe('Día 3')
   })
   it('the email is Spanish, and the client’s name is still escaped', () => {
-    const html = generateEmailTemplate('A <b>', 'ITN-1', 'Viaje', '1000 €', { company: 'Demo Travel' }, 20, { language: 'es', locale: 'es-ES', words: itineraryWordsEs(), texts: {} })
+    const html = generateEmailTemplate('A <b>', 'ITN-1', 'Viaje', '1000 EUR', { company: 'Demo Travel' }, 20, { language: 'es', locale: 'es-ES', words: itineraryWordsEs(), texts: {} })
     expect(html).toContain('Estimado/a <strong>A &lt;b&gt;</strong>:')
     expect(html).toContain('Un depósito del 20 % confirma su reserva.')
     expect(html).not.toMatch(/Your|Thank you|Ready to|Reply/)
@@ -87,7 +87,7 @@ describe('every fixed phrase has its Spanish', () => {
   const files = ['app/share/[token]/page.tsx', 'app/share/[token]/TripChat.tsx', 'lib/pdf-generator.ts', 'lib/email/itinerary-email.ts', 'app/api/send-email/route.ts', 'app/api/whatsapp/send-quote/route.ts', 'lib/itineraries/wording.ts']
   it.each(files)('%s', file => {
     const src = readFileSync(file, 'utf8')
-    const used = [...src.matchAll(/\bt\(\s*(?:'((?:[^'\\]|\\.)+)'|"([^"]+)")/g)].map(m => (m[1] ?? m[2]).replace(/\\'/g, "'"))
+    const used = [...src.matchAll(/\bphrase\(\s*(?:'((?:[^'\\]|\\.)+)'|"([^"]+)")/g)].map(m => (m[1] ?? m[2]).replace(/\\'/g, "'"))
     expect(used.length).toBeGreaterThan(0)
     expect(used.filter(s => !(s in words))).toEqual([])
   })
