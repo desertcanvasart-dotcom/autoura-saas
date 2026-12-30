@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import { collectHistoryChanges, isInboxArrival } from '@/lib/email/poll-history'
 import { pollBackoffMs, MAX_POLL_BACKOFF_MS } from '@/lib/use-email-polling'
 
@@ -72,5 +74,28 @@ describe('pollBackoffMs', () => {
     expect(pollBackoffMs(4, I)).toBe(4 * I)
     expect(pollBackoffMs(50, I)).toBe(MAX_POLL_BACKOFF_MS)
     expect(Number.isFinite(pollBackoffMs(1000, I))).toBe(true)
+  })
+})
+
+// The hook has no DOM test bed here, so its one structural promise is read
+// from the source: the timer must not depend on the caller's callbacks. When
+// it did, every render of the inbox re-armed the 2-second first poll and the
+// inbox asked Gmail every 2.5 seconds instead of every 2 minutes.
+describe('useEmailPolling keeps one timer', () => {
+  const src = readFileSync(join(__dirname, '..', 'use-email-polling.ts'), 'utf8')
+  const hook = src.slice(src.indexOf('export function useEmailPolling'), src.indexOf('export function useEmailCache'))
+
+  it('poll depends only on the user and the interval', () => {
+    const deps = /const poll = useCallback\(async \(\) => \{[\s\S]*?\n {2}\}, \[([^\]]*)\]\)/.exec(hook)?.[1]
+    expect(deps).toBe('userId, interval')
+  })
+
+  it('reads the callbacks and the history id through refs', () => {
+    expect(hook).toContain('callbacksRef.current')
+    expect(hook).toContain('historyIdRef.current')
+  })
+
+  it('does not ask while the tab is hidden', () => {
+    expect(hook).toContain("document.visibilityState === 'hidden'")
   })
 })
