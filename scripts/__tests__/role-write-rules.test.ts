@@ -94,12 +94,13 @@ describe('424: viewers read; they do not write', () => {
     expect(await count(`SELECT count(*) AS n FROM clients WHERE full_name = 'Existing Client'`)).toBe(1)
   })
 
-  it('a viewer can still read', async () => {
+  it('a viewer can still read (not customers: 571)', async () => {
     const r = await db.transaction(async tx => {
       await tx.exec(`SET LOCAL ROLE authenticated; SELECT set_config('test.uid', '${people.viewer}', true);`)
-      return tx.query(`SELECT count(*) AS n FROM clients WHERE tenant_id = '${tenant}'`)
+      return tx.query(`SELECT (SELECT count(*) FROM tenant_members WHERE tenant_id = '${tenant}') AS n, (SELECT count(*) FROM clients WHERE tenant_id = '${tenant}') AS clients`)
     })
     expect(Number((r.rows[0] as { n: number }).n)).toBeGreaterThan(0)
+    expect(Number((r.rows[0] as { clients: number }).clients)).toBe(0)
   })
 
   it('a member still writes as before', async () => {
