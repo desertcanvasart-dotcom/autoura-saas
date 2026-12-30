@@ -8,11 +8,8 @@ import { createClient } from '@/app/supabase'
 import Link from 'next/link'
 import PricingTable from '@/components/quotes/PricingTable'
 import StatusManager from '@/components/quotes/StatusManager'
-import {
-  FileText, Building2, Mail, Phone, Calendar, DollarSign,
-  ArrowLeft, Edit, Download, Send, Clock, AlertCircle, Loader2,
-  MapPin, Users, CheckCircle, XCircle, Eye, Globe, MessageCircle, Calculator
-} from 'lucide-react'
+import { BUTTON, Card, Fact, OUTLINE, PriceLine, PRIMARY } from '@/components/quotes/QuotePageParts'
+import { AlertCircle, ArrowLeft, Download, Loader2, Mail, MessageCircle, Pencil } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { quoteCompleteness } from '@/lib/pricing/quote-completeness'
 import { sortByItineraryFlow } from '@/lib/pricing/breakdown-order'
@@ -29,7 +26,10 @@ type SavedQuoteLine = {
   issue?: string
 }
 import { useConfirmDialog } from '@/components/ConfirmDialog'
-import { VocabLabel } from '@/components/vocabulary'
+import { TierBadge, VocabLabel } from '@/components/vocabulary'
+import { formatDateOnly } from '@/lib/date-utils'
+import { quoteMoney } from '@/lib/quotes/list-view'
+import { pricedSizes } from '@/lib/quotes/price-table'
 import ConvertToBookingButton from '@/components/quotes/ConvertToBookingButton'
 import { postQuoteSend } from '@/lib/quotes/send-quote-client'
 
@@ -87,14 +87,6 @@ interface B2BQuote {
     end_date: string | null
     total_days: number | null
   } | null
-}
-
-const STATUS_COLORS: Record<string, { bg: string; text: string; border: string; icon: any }> = {
-  draft: { bg: 'bg-gray-100', text: 'text-gray-700', border: 'border-gray-300', icon: Clock },
-  sent: { bg: 'bg-blue-100', text: 'text-blue-700', border: 'border-blue-300', icon: Send },
-  accepted: { bg: 'bg-green-100', text: 'text-green-700', border: 'border-green-300', icon: CheckCircle },
-  rejected: { bg: 'bg-red-100', text: 'text-red-700', border: 'border-red-300', icon: XCircle },
-  expired: { bg: 'bg-amber-100', text: 'text-amber-700', border: 'border-amber-300', icon: AlertCircle }
 }
 
 // params is a Promise in a client page (Next 15+): reading params.id
@@ -294,7 +286,7 @@ export default function B2BQuoteDetailPage({ params: paramsPromise }: { params: 
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <Loader2 className="w-8 h-8 text-primary-600 animate-spin mx-auto mb-3" />
+          <Loader2 className="w-8 h-8 text-gray-400 animate-spin mx-auto mb-3" />
           <p className="text-sm text-gray-500">Loading quote...</p>
         </div>
       </div>
@@ -319,482 +311,233 @@ export default function B2BQuoteDetailPage({ params: paramsPromise }: { params: 
     )
   }
 
-  const statusConfig = STATUS_COLORS[quote.status] || STATUS_COLORS.draft
-  const StatusIcon = statusConfig.icon
+  const money = (value: unknown) => quoteMoney(value, quote.currency) ?? 'No price'
+  const partner = quote.b2b_partners
+  const trip = quote.itineraries
+  // What matters most next: sending it, then, once accepted, booking it.
+  const sendStyle = quote.status === 'accepted' ? OUTLINE : PRIMARY
+  const dates = [
+    quote.created_at && `Created ${formatDateOnly(quote.created_at)}${quote.agent_name ? ` by ${quote.agent_name} (AI agent)` : ''}`,
+    quote.valid_from && `Valid from ${formatDateOnly(quote.valid_from)}`,
+    quote.valid_until && `Valid until ${formatDateOnly(quote.valid_until)}`,
+  ].filter(Boolean).join(' · ')
+  const prices = pricedSizes(quote.pricing_table).map(n => quote.pricing_table[n].pp)
+  const lowest = Math.min(...prices), highest = Math.max(...prices)
+  // Why the sending buttons are off, and where to put it right.
+  const cannotSend = !partner
+    ? 'This quote has no partner, so it cannot be sent by email or WhatsApp.'
+    : !partner.email && !partner.phone
+      ? 'This partner has no email address or phone number, so the quote cannot be sent to them.'
+      : null
+  const costs = [
+    { title: 'For each person, in a double room', lines: [
+      { label: 'Accommodation, per night', value: quote.ppd_accommodation },
+      { label: 'Cruise, per night', value: quote.ppd_cruise },
+      { label: 'Single supplement', value: quote.single_supplement },
+    ] },
+    { title: 'For each person', lines: [
+      { label: 'Entrance fees', value: quote.pp_entrance_fees },
+      { label: 'Meals', value: quote.pp_meals },
+      { label: 'Tips', value: quote.pp_tips },
+      { label: 'Domestic flights', value: quote.pp_domestic_flights },
+    ] },
+    { title: 'Fixed, for the whole trip', lines: [
+      { label: 'Transportation', value: quote.fixed_transport },
+      { label: 'Guide', value: quote.fixed_guide },
+      { label: 'Other', value: quote.fixed_other },
+    ] },
+    { title: 'Tour leader, shared by the paying travellers', lines: [
+      { label: 'Tour leader', value: quote.tour_leader_included ? quote.tour_leader_cost : null },
+    ] },
+  ].map(g => ({ ...g, lines: g.lines.filter(l => Number(l.value) > 0) })).filter(g => g.lines.length > 0)
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between mb-4">
-            <Link
-              href="/quotes?tab=b2b"
-              className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
-            >
-              <ArrowLeft className="w-5 h-5" />
-              <span className="text-sm font-medium">Back to B2B Quotes</span>
-            </Link>
+    <div className="mx-auto max-w-7xl space-y-4 p-4 lg:p-6">
+      <Link href="/quotes?tab=b2b" className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900">
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        B2B quotes
+      </Link>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={handleDownloadPDF}
-                disabled={pdfGenerating}
-                className="h-10 px-4 whitespace-nowrap shrink-0 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {pdfGenerating ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-4 h-4" />
-                    Quote PDF
-                  </>
-                )}
-              </button>
-              <Link
-                href={`/quotes/b2b/${quote.id}/edit`}
-                className="h-10 px-4 whitespace-nowrap shrink-0 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 inline-flex items-center justify-center gap-2"
-              >
-                <Edit className="w-4 h-4" />
-                Edit
-              </Link>
-              <button
-                type="button"
-                onClick={() => handleSendQuote('email')}
-                disabled={sending || !quote.b2b_partners?.email}
-                className="h-10 px-4 whitespace-nowrap shrink-0 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {sending ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Sending...
-                  </>
-                ) : (
-                  <>
-                    <Mail className="w-4 h-4" />
-                    Send Email
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSendQuote('whatsapp')}
-                disabled={sending || !quote.b2b_partners?.phone}
-                className="h-10 px-4 whitespace-nowrap shrink-0 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                title={!quote.b2b_partners?.phone ? 'No phone number available' : 'Send via WhatsApp'}
-              >
-                {sending ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Sending...
-                  </>
-                ) : (
-                  <>
-                    <MessageCircle className="w-4 h-4" />
-                    WhatsApp
-                  </>
-                )}
-              </button>
-              <ConvertToBookingButton quoteId={quote.id} quoteType="b2b" quoteNumber={quote.quote_number} status={quote.status} />
-            </div>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-semibold text-gray-900">{quote.quote_number}</h1>
+            <StatusManager
+              quoteId={quote.id}
+              quoteType="b2b"
+              currentStatus={quote.status}
+              onStatusChange={fetchQuote}
+            />
           </div>
+          {prices.length > 0 && (
+            <p className="mt-2 text-sm text-gray-600">
+              <span className="text-lg font-semibold tabular-nums text-gray-900">
+                {lowest === highest ? money(lowest) : `${money(lowest)} to ${money(highest)}`}
+              </span>
+              {' '}per person{lowest === highest ? '' : ', by group size'}
+            </p>
+          )}
+          {dates && <p className="mt-0.5 text-sm text-gray-500">{dates}</p>}
+        </div>
 
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-2xl font-semibold text-gray-900">{quote.quote_number}</h1>
-                <StatusManager
-                  quoteId={quote.id}
-                  quoteType="b2b"
-                  currentStatus={quote.status}
-                  onStatusChange={fetchQuote}
-                />
-                {quote.tour_leader_included && (
-                  <span className="px-3 py-1 rounded-full text-sm font-medium bg-amber-100 text-amber-700">
-                    Tour Leader +1
-                  </span>
-                )}
-                {quote.guide_mode === 'throughout' && (
-                  <span className="px-3 py-1 rounded-full text-sm font-medium bg-[#e8ede3] text-[#4a5c35]">
-                    +1 Guide{quote.guide_grade ? <>{' \u00b7 '}<VocabLabel kind="guide_grade" value={quote.guide_grade} /></> : null}
-                  </span>
-                )}
-              </div>
-              <p className="text-sm text-gray-500">
-                Created {quote.created_at ? new Date(quote.created_at).toLocaleDateString() : '—'}
-                {quote.agent_name && ` • Drafted by ${quote.agent_name} (AI agent)`}
-                {quote.season && ` • ${quote.season}`}
-              </p>
-            </div>
-
-            <div className="text-right">
-              <div className="text-sm text-gray-500 mb-1">Service Tier</div>
-              <div className="text-2xl font-bold text-gray-900">
-                {quote.tier.charAt(0).toUpperCase() + quote.tier.slice(1)}
-              </div>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/quotes/b2b/${quote.id}/edit`} className={`${BUTTON} ${OUTLINE}`}>
+            <Pencil className="h-4 w-4" aria-hidden />
+            Edit
+          </Link>
+          <button type="button" onClick={handleDownloadPDF} disabled={pdfGenerating} className={`${BUTTON} ${OUTLINE}`}>
+            {pdfGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" aria-hidden />}
+            {pdfGenerating ? 'Generating...' : 'Quote PDF'}
+          </button>
+          <button
+            type="button" onClick={() => handleSendQuote('email')} disabled={sending || !partner?.email} className={`${BUTTON} ${sendStyle}`}
+            title={partner?.email ? 'Send by email' : 'No email address for this partner'}
+          >
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" aria-hidden />}
+            Send Email
+          </button>
+          <button
+            type="button" onClick={() => handleSendQuote('whatsapp')} disabled={sending || !partner?.phone} className={`${BUTTON} ${sendStyle}`}
+            title={partner?.phone ? 'Send by WhatsApp' : 'No phone number for this partner'}
+          >
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" aria-hidden />}
+            WhatsApp
+          </button>
+          <ConvertToBookingButton quoteId={quote.id} quoteType="b2b" quoteNumber={quote.quote_number} status={quote.status} />
         </div>
       </div>
 
-      {/* Content */}
-      <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-        {/* What this quote could not price. The PDF and the booking refuse it
-            until an operator says otherwise, so it is said plainly here. */}
-        {!completeness.complete && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-4">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 shrink-0" />
-              <div>
-                <h3 className="text-sm font-semibold text-red-800">
-                  {completeness.gaps.length} service{completeness.gaps.length === 1 ? '' : 's'} in this quote {completeness.gaps.length === 1 ? 'has' : 'have'} no price
-                </h3>
-                <ul className="mt-2 space-y-1 text-sm text-red-700">
-                  {completeness.gaps.slice(0, 8).map((gap, i) => (
-                    <li key={i}>
-                      {gap.day ? <span className="font-medium">Day {gap.day}: </span> : null}
-                      {gap.name} — {gap.issue}
-                    </li>
-                  ))}
-                  {completeness.gaps.length > 8 && (
-                    <li>…and {completeness.gaps.length - 8} more</li>
-                  )}
-                </ul>
-              </div>
-            </div>
-          </div>
-        )}
-        {/* Partner Information */}
-        {quote.b2b_partners && (
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-primary-600" />
-              Partner Information
-            </h2>
-            <div className="grid grid-cols-3 gap-4">
-              <div>
-                <label className="text-xs text-gray-500 uppercase tracking-wide">Company Name</label>
-                <div className="text-sm font-medium text-gray-900 mt-1">{quote.b2b_partners.company_name}</div>
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 uppercase tracking-wide">Partner Code</label>
-                <div className="text-sm font-medium text-gray-900 mt-1">{quote.b2b_partners.partner_code}</div>
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 uppercase tracking-wide">Country</label>
-                <div className="text-sm font-medium text-gray-900 mt-1 flex items-center gap-2">
-                  <Globe className="w-4 h-4 text-gray-400" />
-                  {quote.b2b_partners.country}
-                </div>
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 uppercase tracking-wide">Contact Person</label>
-                <div className="text-sm font-medium text-gray-900 mt-1">{quote.b2b_partners.contact_name || 'Not specified'}</div>
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 uppercase tracking-wide">Email</label>
-                <div className="text-sm font-medium text-gray-900 mt-1 flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-gray-400" />
-                  {quote.b2b_partners.email}
-                </div>
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 uppercase tracking-wide">Phone</label>
-                <div className="text-sm font-medium text-gray-900 mt-1 flex items-center gap-2">
-                  <Phone className="w-4 h-4 text-gray-400" />
-                  {quote.b2b_partners.phone || 'Not provided'}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+      {cannotSend && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          <span>{cannotSend}</span>
+          {partner && <Link href="/b2b/partners" className="font-medium underline">Add it to the partner</Link>}
+        </div>
+      )}
 
-        {/* Itinerary Information */}
-        {quote.itineraries && (
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-primary-600" />
-                Linked Itinerary
-              </h2>
-              <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-                <Link href={`/pricing-grid?itinerary=${quote.itineraries.id}`} className="text-sm text-primary-600 hover:text-primary-700 font-medium flex items-center gap-1">
-                  <Calculator className="w-4 h-4" aria-hidden />
-                  Open in Quote Builder
-                </Link>
-                <Link
-                  href={`/itineraries/${quote.itineraries.id}`}
-                  className="text-sm text-primary-600 hover:text-primary-700 font-medium flex items-center gap-1"
-                >
-                  View Full Itinerary
-                  <ArrowLeft className="w-4 h-4 rotate-180" />
-                </Link>
-              </div>
-            </div>
-            <div className="grid grid-cols-4 gap-4">
-              <div>
-                <label className="text-xs text-gray-500 uppercase tracking-wide">Itinerary Code</label>
-                <div className="text-sm font-medium text-gray-900 mt-1">{quote.itineraries.itinerary_code}</div>
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 uppercase tracking-wide">Trip Name</label>
-                <div className="text-sm font-medium text-gray-900 mt-1">{quote.itineraries.trip_name}</div>
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 uppercase tracking-wide">Start Date</label>
-                <div className="text-sm font-medium text-gray-900 mt-1 flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-gray-400" />
-                  {quote.itineraries.start_date ? new Date(quote.itineraries.start_date).toLocaleDateString() : '—'}
-                </div>
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 uppercase tracking-wide">Duration</label>
-                <div className="text-sm font-medium text-gray-900 mt-1">{quote.itineraries.total_days} days</div>
-              </div>
-            </div>
-          </div>
-        )}
+      {/* What this quote could not price. The PDF and the booking refuse it
+          until an operator says otherwise, so it is said plainly here. */}
+      {!completeness.complete && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <p className="flex items-center gap-2 font-semibold">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
+            {completeness.gaps.length} service{completeness.gaps.length === 1 ? '' : 's'} in this quote {completeness.gaps.length === 1 ? 'has' : 'have'} no price
+          </p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-11">
+            {completeness.gaps.slice(0, 8).map((gap, i) => (
+              <li key={i}>
+                {gap.day ? <span className="font-medium">Day {gap.day}: </span> : null}
+                {gap.name} — {gap.issue}
+              </li>
+            ))}
+            {completeness.gaps.length > 8 && <li>…and {completeness.gaps.length - 8} more</li>}
+          </ul>
+        </div>
+      )}
 
-        {/* Multi-Pax Pricing Table */}
-        <PricingTable
-          pricingTable={quote.pricing_table}
-          currency={quote.currency}
-          tourLeaderIncluded={quote.tour_leader_included}
-        />
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+        {/* The prices, and what is behind them */}
+        <div className="min-w-0 space-y-4 lg:col-span-2">
+          <PricingTable pricingTable={quote.pricing_table} currency={quote.currency} tourLeaderIncluded={quote.tour_leader_included} />
 
-        {/* What the quote actually holds, line by line. The page showed
-            category TOTALS and never the saved lines, so the services a
-            partner is quoted for could not be checked against the programme
-            at all. Ordered and banded by day like every other breakdown. */}
-        {savedLines.length > 0 && (
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <FileText className="w-5 h-5 text-blue-600" />
-              Services in this quote
-            </h2>
-            <div className="space-y-3">
-              {groupByDay(savedLines, l => l.day_number).map(group => (
-                <DayBandBlock key={group.day ?? 'whole-trip'} day={group.day}>
-                  {group.lines.map((line, idx) => (
-                    <div key={idx} className="flex items-start justify-between gap-3 text-sm">
-                      <span className={line.unpriced ? 'text-red-700' : 'text-gray-700'}>
-                        {line.service_name}
-                        {line.unpriced && line.issue && (
-                          <span className="block text-xs text-red-600">{line.issue}</span>
-                        )}
-                      </span>
-                      {line.unpriced ? (
-                        <span className="shrink-0 text-xs font-medium text-red-700">No rate</span>
-                      ) : (
-                        <span className="shrink-0 font-medium text-gray-900">
-                          {quote.currency} {Number(line.line_total ?? 0).toLocaleString()}
+          {/* The saved lines, by day, so the services a partner is quoted for
+              can be checked against the programme. */}
+          {savedLines.length > 0 && (
+            <Card title="Services in this quote">
+              <div className="space-y-3">
+                {groupByDay(savedLines, l => l.day_number).map(group => (
+                  <DayBandBlock key={group.day ?? 'whole-trip'} day={group.day}>
+                    {group.lines.map((line, idx) => (
+                      <div key={idx} className="flex items-start justify-between gap-4 px-2 py-0.5 text-sm">
+                        <span className={line.unpriced ? 'text-red-700' : 'text-gray-700'}>
+                          {line.service_name}
+                          {line.unpriced && line.issue && <span className="block text-xs">{line.issue}</span>}
                         </span>
-                      )}
+                        {line.unpriced
+                          ? <span className="shrink-0 text-xs font-medium text-red-700">No rate</span>
+                          : <span className="shrink-0 tabular-nums text-gray-900">{money(line.line_total ?? 0)}</span>}
+                      </div>
+                    ))}
+                  </DayBandBlock>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {costs.length > 0 && (
+            <Card title="Cost breakdown">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+                {costs.map(g => (
+                  <div key={g.title}>
+                    <h3 className="text-xs font-medium text-gray-500">{g.title}</h3>
+                    <div className="divide-y divide-gray-100">
+                      {g.lines.map(l => <PriceLine key={l.label} label={l.label} amount={money(l.value)} />)}
                     </div>
-                  ))}
-                </DayBandBlock>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Cost Breakdown */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
-          <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-            <DollarSign className="w-5 h-5 text-primary-600" />
-            Cost Breakdown
-          </h2>
-
-          <div className="grid grid-cols-2 gap-6">
-            {/* PPD Costs */}
-            <div>
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">Per Person Double (PPD)</h3>
-              <div className="space-y-2">
-                {quote.ppd_accommodation > 0 && (
-                  <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                    <span className="text-sm text-gray-600">Accommodation</span>
-                    <span className="text-sm font-medium text-gray-900">
-                      {quote.currency} {quote.ppd_accommodation.toLocaleString()} / night
-                    </span>
                   </div>
-                )}
-                {quote.ppd_cruise > 0 && (
-                  <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                    <span className="text-sm text-gray-600">Cruise</span>
-                    <span className="text-sm font-medium text-gray-900">
-                      {quote.currency} {quote.ppd_cruise.toLocaleString()} / night
-                    </span>
-                  </div>
-                )}
-                {quote.single_supplement > 0 && (
-                  <div className="flex items-center justify-between py-2 bg-amber-50 rounded px-2">
-                    <span className="text-sm text-amber-700 font-medium">Single Supplement</span>
-                    <span className="text-sm font-bold text-amber-700">
-                      {quote.currency} {quote.single_supplement.toLocaleString()}
-                    </span>
-                  </div>
-                )}
+                ))}
               </div>
-            </div>
+            </Card>
+          )}
 
-            {/* Fixed Costs */}
-            <div>
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">Fixed Costs (Per Trip)</h3>
-              <div className="space-y-2">
-                {quote.fixed_transport > 0 && (
-                  <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                    <span className="text-sm text-gray-600">Transportation</span>
-                    <span className="text-sm font-medium text-gray-900">
-                      {quote.currency} {quote.fixed_transport.toLocaleString()}
-                    </span>
-                  </div>
-                )}
-                {quote.fixed_guide > 0 && (
-                  <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                    <span className="text-sm text-gray-600">Guide</span>
-                    <span className="text-sm font-medium text-gray-900">
-                      {quote.currency} {quote.fixed_guide.toLocaleString()}
-                    </span>
-                  </div>
-                )}
-                {quote.fixed_other > 0 && (
-                  <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                    <span className="text-sm text-gray-600">Other</span>
-                    <span className="text-sm font-medium text-gray-900">
-                      {quote.currency} {quote.fixed_other.toLocaleString()}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
+          {quote.terms_and_conditions && (
+            <Card title="Terms and conditions">
+              <p className="whitespace-pre-wrap text-sm text-gray-700">{quote.terms_and_conditions}</p>
+            </Card>
+          )}
+        </div>
 
-            {/* Per Person Costs */}
-            <div>
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">Per Person Costs</h3>
-              <div className="space-y-2">
-                {quote.pp_entrance_fees > 0 && (
-                  <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                    <span className="text-sm text-gray-600">Entrance Fees</span>
-                    <span className="text-sm font-medium text-gray-900">
-                      {quote.currency} {quote.pp_entrance_fees.toLocaleString()}
-                    </span>
-                  </div>
-                )}
-                {quote.pp_meals > 0 && (
-                  <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                    <span className="text-sm text-gray-600">Meals</span>
-                    <span className="text-sm font-medium text-gray-900">
-                      {quote.currency} {quote.pp_meals.toLocaleString()}
-                    </span>
-                  </div>
-                )}
-                {quote.pp_tips > 0 && (
-                  <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                    <span className="text-sm text-gray-600">Tips</span>
-                    <span className="text-sm font-medium text-gray-900">
-                      {quote.currency} {quote.pp_tips.toLocaleString()}
-                    </span>
-                  </div>
-                )}
-                {quote.pp_domestic_flights > 0 && (
-                  <div className="flex items-center justify-between py-2 border-b border-gray-100">
-                    <span className="text-sm text-gray-600">Domestic Flights</span>
-                    <span className="text-sm font-medium text-gray-900">
-                      {quote.currency} {quote.pp_domestic_flights.toLocaleString()}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
+        {/* Who and what it is for */}
+        <div className="min-w-0 space-y-4">
+          {partner && (
+            <Card title={partner.company_name} actions={<Link href="/b2b/partners" className="text-sm font-medium text-primary-700 hover:underline">Partners</Link>}>
+              <dl className="grid grid-cols-2 gap-3">
+                <Fact label="Contact">{partner.contact_name || 'Not given'}</Fact>
+                <Fact label="Country">{partner.country || 'Not given'}</Fact>
+                <Fact label="Email">{partner.email || 'Not given'}</Fact>
+                <Fact label="Phone">{partner.phone || 'Not given'}</Fact>
+                <Fact label="Partner code">{partner.partner_code}</Fact>
+              </dl>
+            </Card>
+          )}
 
-            {/* Tour Leader */}
-            {quote.tour_leader_included && quote.tour_leader_cost !== null && (
-              <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-3">Tour Leader</h3>
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm text-amber-700 font-medium">Tour Leader Cost</span>
-                    <span className="text-sm font-bold text-amber-700">
-                      {quote.currency} {quote.tour_leader_cost.toLocaleString()}
-                    </span>
-                  </div>
-                  <p className="text-xs text-amber-600">
-                    Cost distributed across paying passengers
-                  </p>
-                </div>
+          <Card title={trip ? trip.trip_name || 'Trip' : 'This quote'}>
+            <dl className="grid grid-cols-2 gap-3">
+              {trip && <Fact label="Starts">{trip.start_date ? formatDateOnly(trip.start_date) : 'Not set'}</Fact>}
+              {trip && <Fact label="Length">{trip.total_days ? `${trip.total_days} ${trip.total_days === 1 ? 'day' : 'days'}` : 'Not set'}</Fact>}
+              <Fact label="Tier"><TierBadge tier={quote.tier} /></Fact>
+              {quote.season && <Fact label="Season">{quote.season}</Fact>}
+              {quote.tour_leader_included && <Fact label="Tour leader">Included, one extra person</Fact>}
+              {quote.guide_mode === 'throughout' && (
+                <Fact label="Guide">With the group all the way{quote.guide_grade ? <>, <VocabLabel kind="guide_grade" value={quote.guide_grade} /></> : null}</Fact>
+              )}
+              {trip && <Fact label="Itinerary">{trip.itinerary_code}</Fact>}
+            </dl>
+            {trip && (
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+                <Link href={`/pricing-grid?itinerary=${trip.id}`} className="text-primary-700 hover:underline">Open in Quote Builder</Link>
+                <Link href={`/itineraries/${trip.id}`} className="text-primary-700 hover:underline">View itinerary</Link>
               </div>
             )}
-          </div>
-        </div>
+          </Card>
 
-        {/* Validity & Notes */}
-        <div className="grid grid-cols-2 gap-6">
-          {/* Validity */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Validity</h2>
-            <div className="space-y-3 text-sm">
-              {quote.valid_from && (
-                <div>
-                  <div className="text-xs text-gray-500 uppercase tracking-wide">Valid From</div>
-                  <div className="text-gray-900 mt-1">{new Date(quote.valid_from).toLocaleDateString()}</div>
-                </div>
-              )}
-              {quote.valid_until && (
-                <div>
-                  <div className="text-xs text-gray-500 uppercase tracking-wide">Valid Until</div>
-                  <div className="text-gray-900 mt-1">{new Date(quote.valid_until).toLocaleDateString()}</div>
-                </div>
-              )}
-              {quote.season && (
-                <div>
-                  <div className="text-xs text-gray-500 uppercase tracking-wide">Season</div>
-                  <div className="text-gray-900 mt-1">{quote.season}</div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* The client and notes entered on the calculator's Save Quote —
-              stored, but never shown anywhere until now. */}
+          {/* The client and notes entered on the calculator's Save Quote. */}
           {(quote.client_name || quote.client_email || quote.client_phone || quote.client_nationality || quote.notes) && (
-            <div className="bg-white rounded-xl border border-gray-200 p-6">
-              <h2 className="text-lg font-bold text-gray-900 mb-4">Client &amp; Notes</h2>
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
-                {quote.client_name && (<><dt className="text-gray-500">Client</dt><dd className="text-gray-900">{quote.client_name}</dd></>)}
-                {quote.client_email && (<><dt className="text-gray-500">Email</dt><dd className="text-gray-900 break-all">{quote.client_email}</dd></>)}
-                {quote.client_phone && (<><dt className="text-gray-500">Phone</dt><dd className="text-gray-900">{quote.client_phone}</dd></>)}
-                {quote.client_nationality && (<><dt className="text-gray-500">Nationality</dt><dd className="text-gray-900">{quote.client_nationality}</dd></>)}
+            <Card title={<>Client &amp; Notes</>}>
+              <dl className="grid grid-cols-2 gap-3">
+                {quote.client_name && <Fact label="Client">{quote.client_name}</Fact>}
+                {quote.client_nationality && <Fact label="Nationality">{quote.client_nationality}</Fact>}
+                {quote.client_email && <Fact label="Email">{quote.client_email}</Fact>}
+                {quote.client_phone && <Fact label="Phone">{quote.client_phone}</Fact>}
               </dl>
-              {quote.notes && (
-                <div className="mt-3 text-sm text-gray-700 bg-gray-50 rounded-lg p-3 whitespace-pre-wrap">{quote.notes}</div>
-              )}
-            </div>
+              {quote.notes && <p className="mt-3 whitespace-pre-wrap text-sm text-gray-700">{quote.notes}</p>}
+            </Card>
           )}
 
-          {/* Internal Notes */}
           {quote.internal_notes && (
-            <div className="bg-white rounded-xl border border-gray-200 p-6">
-              <h2 className="text-lg font-bold text-gray-900 mb-4">Internal Notes</h2>
-              <div className="text-sm text-gray-700 bg-gray-50 rounded-lg p-3">
-                {quote.internal_notes}
-              </div>
-            </div>
+            <Card title="Internal notes">
+              <p className="whitespace-pre-wrap text-sm text-gray-700">{quote.internal_notes}</p>
+            </Card>
           )}
         </div>
-
-        {/* Terms & Conditions */}
-        {quote.terms_and_conditions && (
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Terms & Conditions</h2>
-            <div className="text-sm text-gray-700 bg-gray-50 rounded-lg p-4 whitespace-pre-wrap">
-              {quote.terms_and_conditions}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   )
