@@ -46,11 +46,12 @@ export default function BookingsPage() {
           Go to <strong>Bookings</strong> in the sidebar (Sell section):
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Tabs</strong> &mdash; <strong>All Bookings</strong>, <strong>B2C (Direct Clients)</strong> and <strong>B2B (Partners)</strong>. Bookings made from an itinerary show under All Bookings.</li>
-          <li><strong>Stat cards</strong> &mdash; Total Bookings, Pending Deposit, Confirmed (including paid in full), In Progress and Completed</li>
-          <li><strong>Search</strong> by booking number, client name or trip, and the <strong>status filter</strong></li>
+          <li><strong>All bookings</strong>, <strong>B2C (direct clients)</strong> or <strong>B2B (partners)</strong>, at the top right. Bookings made from an itinerary show under All bookings.</li>
+          <li><strong>Statuses</strong>, each with its count: click one to see only those bookings</li>
+          <li><strong>Search</strong> by booking number, client name or trip</li>
+          <li><strong>Table</strong>, <strong>Cards</strong> or <strong>Compact</strong>: three ways to show the list. Your choice is remembered on this browser</li>
         </ul>
-        <DocScreenshot src="/docs/bookings/bookings-list.webp" alt="The Bookings list with its tabs, stat cards, search and status filter" />
+        <DocScreenshot src="/docs/bookings/bookings-list.webp" alt="The Bookings list as a table, with the status buttons, search and the view switch" />
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Statuses</h3>
         <p className="text-gray-600 mb-3">Three follow the payments by themselves:</p>
