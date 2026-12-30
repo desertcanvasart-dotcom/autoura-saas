@@ -90,20 +90,19 @@ export default function B2CPricingPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Reading the Results</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Live Quote</strong> (header) &mdash; Cost/PP, Total Cost, Markup, Sell/PP and Sell Total, once something is priced</li>
-          <li><strong>The bottom bar</strong> &mdash; Cost / person, Total cost, Markup, Selling / person and Selling total, beside the save button</li>
-          <li><strong>Each day</strong> &mdash; Its own cost, also in the day bar</li>
+          <li><strong>The bottom bar</strong> &mdash; Always in view: the selling price, the price per person, the cost and the markup, beside the save button</li>
+          <li><strong>Each day</strong> &mdash; Its own cost per person, also in the day bar; at the foot of an open day, how it is made up</li>
         </ul>
         <p className="text-gray-600 mt-3">
           The <strong>Currency</strong> setting shows the prices in any of 12 currencies. The itinerary and its quote are saved in the currency your rates are in.
         </p>
         <p className="text-gray-600 mt-3">
-          <strong>Download costs (Excel)</strong>, beside the save button, gives you the trip as a spreadsheet for your own use: one row for each service with its day, city, type of service, how it is charged, unit cost, quantity and net cost, and the markup it sells at. The selling price, the profit and the totals are formulas, so changing one row&apos;s markup in Excel updates the whole trip. A second sheet adds the trip up by type of service, and a B2B quote gets a third with each group size. The figures are in the currency the Quote Builder is showing. Changes made in the file do not come back into Autoura, and viewers do not get the button.
+          <strong>Download costs (Excel)</strong>, under <strong>More</strong> beside the save button, gives you the trip as a spreadsheet for your own use: one row for each service with its day, city, type of service, how it is charged, unit cost, quantity and net cost, and the markup it sells at. The selling price, the profit and the totals are formulas, so changing one row&apos;s markup in Excel updates the whole trip. A second sheet adds the trip up by type of service, and a B2B quote gets a third with each group size. The figures are in the currency the Quote Builder is showing. Changes made in the file do not come back into Autoura, and viewers do not get the button.
         </p>
         <p className="text-gray-600 mt-3">
-          <strong>Save to Google Drive</strong> keeps the same sheet in your company&apos;s Google Drive as a Google Sheet, in a folder for the trip. An admin connects the Drive once in Settings → Google Drive. Each save adds a new dated sheet and never replaces an older one. If you change the quote afterwards, the Quote Builder tells you the sheet is out of date: save again for a new one. Autoura can only see the files it makes there. The sheets show your net costs, so share that folder with care.
+          <strong>Save to Google Drive</strong>, in the same menu, keeps the same sheet in your company&apos;s Google Drive as a Google Sheet, in a folder for the trip. An admin connects the Drive once in Settings → Google Drive. Each save adds a new dated sheet and never replaces an older one. If you change the quote afterwards, the Quote Builder tells you the sheet is out of date: save again for a new one. Autoura can only see the files it makes there. The sheets show your net costs, so share that folder with care.
         </p>
-        <DocScreenshot src="/docs/b2c-pricing/pricing-grid.webp" alt="The Quote Builder: the live price at the top, the days as tabs, and one day open with its services and costs" />
+        <DocScreenshot src="/docs/b2c-pricing/pricing-grid.webp" alt="The Quote Builder: the days as tabs, one day open with its services and costs, and the price bar at the bottom" />
       </section>
 
       {/* B2C quotes */}

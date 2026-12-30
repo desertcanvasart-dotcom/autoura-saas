@@ -4,7 +4,7 @@ import { useState, useRef } from 'react'
 import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { PACKAGE_TYPE_CONFIGS, type AirportChoice, type PackageType } from '@/lib/package-types'
-import { Plus, FileText, Upload, Loader2, Trash2, X, File, Image, FileSpreadsheet, Map } from 'lucide-react'
+import { Plus, FileText, Upload, Loader2, X, File, Image, FileSpreadsheet, Map } from 'lucide-react'
 import { ACCEPTED_EXTENSIONS, fileProblem, fileToBase64, formatFileSize, readFileText, type UploadedFile } from '@/lib/ai/file-text'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 
@@ -104,6 +104,7 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
 
       // This triggers the "Building your itinerary..." loading state
       await onParseDays(rawText)
+      setOpened(false)
     } catch (err: any) {
       console.error('File upload error:', err)
       setUploadError(err.message || 'Failed to process file.')
@@ -114,33 +115,50 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
 
   const isWorking = isParsing || isExtracting || isBusy
 
+  // With days on the screen this is done with: one line, opened when wanted.
+  const [opened, setOpened] = useState(false)
+  const folded = !!hasDays && !opened && !showPaste && !uploadedFile && !isExtracting && !uploadError
+  const newQuote = async () => {
+    const ok = await confirm({
+      title: 'Start New Quote',
+      message: 'This will clear all days and reset the Quote Builder. Any unsaved changes will be lost.',
+      confirmText: 'New Quote',
+      cancelText: 'Cancel',
+      variant: 'warning',
+    })
+    if (ok) { setOpened(false); onClearAll?.() }
+  }
+  const plain = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-40'
+  if (folded) {
+    const ends = [airport.pickup && 'pick-up', airport.dropoff && 'drop-off'].filter(Boolean).join(' and ')
+    return (
+      <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-gray-200 bg-white px-5 py-2">
+        <p className="mr-auto text-sm text-gray-600">
+          <span className="font-medium text-gray-900">{PACKAGE_TYPE_CONFIGS.find(p => p.slug === packageType)?.name}</span>
+          {ends && <>, airport {ends}</>}
+        </p>
+        <button type="button" onClick={() => setOpened(true)} disabled={isWorking} className={plain} title="Change the package, paste text, upload a file or open another trip">Change or import</button>
+        <button type="button" onClick={onAddDay} disabled={isWorking} className={plain}><Plus className="h-4 w-4" aria-hidden />Add a day</button>
+        {blocks && onAddDayFromBlock && (
+          <BlockPicker blocks={blocks} onPick={onAddDayFromBlock} label="Day from block" title="Add a day from one of your day blocks" disabled={isWorking} />
+        )}
+        {onClearAll && <button type="button" onClick={newQuote} disabled={isWorking} className={plain}>New quote</button>}
+      </div>
+    )
+  }
+
   // No overflow-hidden on the panel: the Day from block list opens below it
   // and was cut off at its edge (2026-12-06). The coloured strips round their
   // own corners instead.
   return (
-    <div className="bg-white border border-gray-200 rounded-xl shadow-sm mb-4">
-      {/* New Quote banner — shown when existing itinerary is loaded */}
-      {hasDays && onClearAll && (
-        <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200 rounded-t-xl flex items-center justify-between">
-          <span className="text-sm text-amber-700">An existing itinerary is loaded. Start fresh?</span>
-          <button
-            type="button"
-            onClick={async () => {
-              const ok = await confirm({
-                title: 'Start New Quote',
-                message: 'This will clear all days and reset the Quote Builder. Any unsaved changes will be lost.',
-                confirmText: 'New Quote',
-                cancelText: 'Cancel',
-                variant: 'warning',
-              })
-              if (ok) onClearAll()
-            }}
-            disabled={isWorking}
-            className="flex items-center gap-1.5 px-3 py-1 text-sm font-semibold text-amber-700 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg transition-colors disabled:opacity-40"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            New Quote
-          </button>
+    <div className="bg-white border border-gray-200 rounded-xl mb-3">
+      {hasDays && (
+        <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-2">
+          <span className="text-sm text-gray-600">Text or a file read here replaces the days below.</span>
+          <span className="flex items-center gap-1">
+            {onClearAll && <button type="button" onClick={newQuote} disabled={isWorking} className={plain}>New quote</button>}
+            <button type="button" onClick={() => { setOpened(false); setShowPaste(false); setUploadedFile(null); setUploadError(null) }} disabled={isWorking} className={plain}>Close</button>
+          </span>
         </div>
       )}
 
@@ -149,8 +167,8 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
           airport is ticked beside it, for any package. */}
       <div className="px-4 pt-3 pb-2.5 border-b border-gray-100">
         <div className="flex items-center gap-2 mb-1.5">
-          <div className="text-xs font-bold text-gray-400 uppercase tracking-widest">Package Type</div>
-          <div className="text-xs text-gray-400">— decides what each day must include</div>
+          <div className="text-sm font-medium text-gray-700">Package type</div>
+          <div className="text-xs text-gray-500">— decides what each day must include</div>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {PACKAGE_TYPE_CONFIGS.map(pkg => (
@@ -159,9 +177,9 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
               type="button"
               onClick={() => onPackageTypeChange(pkg.slug)}
               title={pkg.description}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all ${
+              className={`px-3 py-1.5 text-sm font-medium rounded-lg border transition-all ${
                 packageType === pkg.slug
-                  ? 'bg-primary-500 border-[#4a5c35] text-white shadow-sm'
+                  ? 'bg-primary-600 border-primary-600 text-white'
                   : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'
               }`}
             >
@@ -187,11 +205,11 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
       </div>
 
       {/* Action Bar — three modes */}
-      <div className="flex items-stretch divide-x divide-gray-200">
+      <div className="flex flex-col divide-y divide-gray-100 md:flex-row md:items-stretch md:divide-x md:divide-y-0">
 
         {/* Mode 1: Paste Text */}
         <div className="flex-1 px-4 py-2.5">
-          <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Paste Text</div>
+          <div className="text-sm font-medium text-gray-700 mb-1.5">From text</div>
           <button
             type="button"
             onClick={() => { setShowPaste(!showPaste); setUploadedFile(null); setUploadError(null) }}
@@ -203,13 +221,13 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
             } disabled:opacity-50`}
           >
             <FileText className="w-4 h-4" />
-            Paste Text
+            Paste text
           </button>
         </div>
 
         {/* Mode 2: Upload File */}
         <div className="flex-1 px-4 py-2.5">
-          <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Upload File</div>
+          <div className="text-sm font-medium text-gray-700 mb-1.5">From a file</div>
           <div
             className={`relative flex items-center justify-center gap-2 px-3 py-1.5 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
               isDragging
@@ -256,7 +274,7 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
 
         {/* Mode 3: Load / Build */}
         <div className="flex-1 px-4 py-2.5">
-          <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Load / Build</div>
+          <div className="text-sm font-medium text-gray-700 mb-1.5">From a trip, or by hand</div>
           <div className="flex items-center gap-1">
             <input
               type="text"
@@ -267,7 +285,9 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
             />
             <button
               type="button"
-              onClick={() => itineraryId && onLoadItinerary(itineraryId)}
+              aria-label="Open this trip"
+              title="Open this trip"
+              onClick={() => { if (itineraryId) { setOpened(false); void onLoadItinerary(itineraryId) } }}
               disabled={!itineraryId || isWorking}
               className="flex items-center gap-1 px-2.5 py-1.5 text-sm font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-40 transition-colors whitespace-nowrap"
             >
@@ -277,32 +297,14 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
               type="button"
               onClick={onAddDay}
               disabled={isWorking}
+              aria-label="Add a day"
+              title="Add a day"
               className="flex items-center gap-1 px-2.5 py-1.5 text-sm font-medium border-2 border-dashed border-gray-300 text-gray-600 rounded-lg hover:border-gray-400 hover:text-gray-700 transition-colors disabled:opacity-40"
             >
               <Plus className="w-4 h-4" />
             </button>
             {blocks && onAddDayFromBlock && (
               <BlockPicker blocks={blocks} onPick={onAddDayFromBlock} label="Day from block" title="Add a day from one of your day blocks" disabled={isWorking} />
-            )}
-            {hasDays && onClearAll && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const ok = await confirm({
-                    title: 'Clear All Days',
-                    message: 'This will remove all days and reset the Quote Builder. This cannot be undone.',
-                    confirmText: 'Clear All',
-                    cancelText: 'Cancel',
-                    variant: 'danger',
-                  })
-                  if (ok) onClearAll()
-                }}
-                disabled={isWorking}
-                className="flex items-center px-2 py-1.5 text-sm font-medium text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-40"
-                title="Clear all days"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
             )}
           </div>
         </div>
@@ -405,6 +407,7 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
                   await onParseDays(text)
                   setText('')
                   setShowPaste(false)
+                  setOpened(false)
                 }
               }}
               disabled={isWorking || !text.trim()}

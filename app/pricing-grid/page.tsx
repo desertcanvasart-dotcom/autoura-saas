@@ -1860,8 +1860,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-8 bg-gray-50 min-h-screen">
-      {/* Sticky Header (not on a phone, where it would fill the screen): above the day tabs and the bottom bar (z-20), which its markup list opens over */}
-      <div className="sm:sticky top-0 z-[25] -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-2 bg-gray-50">
+      {/* Not sticky: the price is always in the bottom bar, and the day tabs stick here instead (they slid under this one). Above both (z-20), which its markup list opens over */}
+      <div className="relative z-[25] pt-4 pb-3">
         <GridHeader config={config} onChange={changeConfig} totals={totals} guideLanguages={guideLanguageList} companyDefaults={companyDefaults} />
       </div>
 
@@ -1932,36 +1932,23 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       ) : (
         <>
           {/* Toolbar */}
-          <div className="flex items-center justify-between mb-2 px-1">
-            <div className="text-xs text-gray-500">
-              <span className="font-semibold text-gray-700">{days.length}</span> days
-              {' · '}
-              <span className="font-semibold text-gray-700">{gridPartyText(config)}</span>
-              {' · '}
-              <span className="font-semibold text-gray-700 capitalize">{config.tier}</span>
-              {config.itineraryCode && (
-                <>
-                  {' · '}
-                  <span className="font-semibold text-green-700">{config.itineraryCode}</span>
-                </>
-              )}
-            </div>
+          <div className="mb-2 mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <p className="text-sm text-gray-600">
+              <span className="font-semibold text-gray-900">{days.length} day{days.length === 1 ? '' : 's'}</span>
+              {' · '}{gridPartyText(config)}{' · '}<span className="capitalize">{config.tier}</span>
+              {config.itineraryCode && <>{' · '}{config.itineraryCode}</>}
+            </p>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => writeDescriptions('fill')}
                 disabled={writing !== null}
                 title="Write the days that have no description, from your Content Library and Writing Rules"
-                className="px-2.5 py-1 text-xs font-medium text-[#556B2F] hover:bg-[#556B2F]/10 rounded-md transition-colors disabled:opacity-50"
+                className="rounded-md px-2.5 py-1 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
               >
                 {writing === 'all' ? 'Writing…' : 'Write descriptions'}
               </button>
-              <span className="text-gray-300">|</span>
-              <button onClick={expandAll} className="px-2.5 py-1 text-xs font-medium text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors">
-                Expand All
-              </button>
-              <span className="text-gray-300">|</span>
-              <button onClick={collapseAll} className="px-2.5 py-1 text-xs font-medium text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors">
-                Collapse All
+              <button type="button" onClick={days.every(d => d.isExpanded) ? collapseAll : expandAll} className="rounded-md px-2.5 py-1 text-sm font-medium text-gray-700 hover:bg-gray-100">
+                {days.every(d => d.isExpanded) ? 'Close all days' : 'Open all days'}
               </button>
             </div>
           </div>
@@ -2118,7 +2105,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           )}
 
           {/* Day bar: every day at a glance, one click to jump to it */}
-          <div className="sticky top-0 z-20 -mx-1 mb-2 px-1 py-1.5 bg-gray-50/95 backdrop-blur border-b border-gray-200">
+          <div className="sticky top-0 z-20 -mx-1 mb-3 px-1 py-2 bg-gray-50/95 backdrop-blur border-b border-gray-200">
             <div className="flex gap-1.5 overflow-x-auto">
               {days.map(day => {
                 const perPerson = calculateDay(day, config).dailyPerPerson
@@ -2129,8 +2116,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
                     onClick={() => jumpToDay(day.id)}
                     className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full border transition-colors ${
                       day.isExpanded
-                        ? 'bg-[#556B2F] text-white border-[#556B2F]'
-                        : 'bg-white text-gray-700 border-gray-200 hover:border-[#556B2F]'
+                        ? 'bg-primary-100 text-primary-800 border-primary-300'
+                        : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300'
                     }`}
                     title={day.title || `Day ${day.dayNumber}`}
                   >
@@ -2146,7 +2133,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           </div>
 
           {/* Day Cards */}
-          <div className="space-y-3">
+          <div className="space-y-4">
             {days.map(day => (
               <DayRow
                 key={day.id}
@@ -2193,7 +2180,6 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           <GridSummary
             totals={totals}
             config={config}
-            dayCount={days.length}
             unpricedGuideBedDays={config.guideMode === 'throughout' ? throughoutGuide.unpricedBedDays : []}
             childNotes={childNotes(config, days)}
             onSave={handleSave}
@@ -2203,7 +2189,6 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
             driveSheetNote={sheetOutOfDate(driveSheet, days, config, totals)}
             isSaving={isSaving}
             savedItineraryId={config.itineraryId}
-            savedItineraryCode={config.itineraryCode}
             savedQuoteId={savedQuoteId}
             savedQuoteNumber={savedQuoteNumber}
             saveMessage={saveMessage}

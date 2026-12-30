@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertTriangle, BookmarkPlus, Car, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, BookmarkPlus, ChevronDown, ChevronUp, MoreVertical, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
 import type { GridDay, GridConfig, AllRates, SlotValue, DayCalc, SelectedItem, DayType, Intercity, SlotDefinition } from '../types'
 import { GROUP_SLOTS, PP_SLOTS, DAY_TYPES, DAY_TYPE_LABELS, DEFAULT_DAY_TYPE, DAY_TYPE_DEFAULTS } from '../types'
 import { calculateDay, convertAmount } from '../lib/calculator'
 import SlotRow from './SlotRow'
+import MoreMenu from './MoreMenu'
 import ChildSlotPrices from './ChildSlotPrices'
 import { gridPartyText } from '../lib/children'
 import { childParty } from '@/lib/pricing/child-price'
@@ -88,7 +89,7 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
   const calc: DayCalc = calculateDay(day, config)
   // Children with prices of their own: "per person" is then the adult's.
   const party = childParty(config)
-  const each = party ? '/adult' : '/pp'
+  const each = party ? 'per adult' : 'per person'
   const cv = (n: number) => convertAmount(n, config.exchangeRate)
   // The app's own symbols for all 12 currencies (it knew three).
   const sym = getCurrencySymbol(config.currency)
@@ -126,6 +127,10 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
   // "— Select —" rows.
   const [showEmpty, setShowEmpty] = useState(false)
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set())
+  // The service just added: its list opens by itself.
+  const [justAdded, setJustAdded] = useState<string | null>(null)
+  // The day's text shows one line until it is opened.
+  const [textOpen, setTextOpen] = useState(false)
   const isFilled = (slotId: string) => {
     const slot = day.slots.find(s => s.slotId === slotId)
     return !!slot && (slot.selectedItems.length > 0 || slot.customAmount > 0)
@@ -370,6 +375,7 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
       date={nightDate(config.startDate, day.dayNumber)}
       guideCities={def.slotId === 'guide' ? guideCitiesOfDay(allDays, day.id) : undefined}
       guideMealDefault={def.slotId === 'meals' && config.withGuide !== false ? guideMealByDefault(config) : undefined}
+      startOpen={justAdded === def.slotId}
       onChange={(val) => onUpdateSlot(def.slotId, val)}
       onApplyToAllDays={onApplyToAllDays && APPLY_TO_ALL_SLOTS.has(def.slotId) && allDays.length > 1
         ? () => onApplyToAllDays(def.slotId, getSlotValue(def.slotId))
@@ -377,143 +383,127 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
     />
     {party && <ChildSlotPrices slot={getSlotValue(def.slotId)} label={def.label} config={config} party={party} onChange={(val) => onUpdateSlot(def.slotId, val)} />}
     {def.slotId === 'entrance_fees' && cruiseCoversSites && (
-      <p className="px-3 pb-2 text-xs text-amber-700">
+      <p className="px-5 pb-2 text-xs text-amber-700 sm:pl-[9.25rem]">
         {cruisePick?.name} includes sightseeing: its entrance fees are in the cruise price. Add a site here only if the cruise doesn&apos;t cover it.
       </p>
     )}
     </div>
   )
 
-  return (
-    <div id={`grid-day-${day.id}`} className={`scroll-mt-24 bg-white border rounded-xl shadow-sm overflow-hidden transition-shadow ${
-      day.isExpanded ? 'shadow-md ring-1 ring-gray-200' : 'hover:shadow-md'
-    }`}>
-      {/* Day Header — always visible, acts as collapsed summary card */}
-      <div
-        className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors ${
-          day.isExpanded ? 'bg-white border-b border-gray-100' : 'hover:bg-gray-50/80'
-        }`}
-        onClick={onToggleExpand}
-      >
-        {/* Day Number Badge */}
-        <div className="w-9 h-9 rounded-full flex items-center justify-center text-white text-sm font-bold shrink-0"
-          style={{ backgroundColor: '#556B2F' }}
-        >
-          {day.dayNumber}
-        </div>
+  // Said differently from what this kind of day usually holds.
+  const adjusted = (['overnight', 'hasSightseeing', 'airportArrival', 'airportDeparture', 'hotelCheckIn', 'hotelCheckOut', 'intercity'] as const).some(k => day[k] !== undefined && day[k] !== null)
+  const fmt = (n: number) => `${sym}${cv(n).toFixed(2)}`
+  // A day built from a block in the catalog says which one — it is already a
+  // catalog day, so no "use a block" offer (operator, 2026-10-10). A code the
+  // catalog no longer holds (block renamed or deleted since) reads as a new
+  // day again.
+  const fromBlock = day.blockCode ? blocks?.find(b => b.code === day.blockCode) : undefined
+  const text = (day.description ?? '').trim()
+  const rewriteButton = onRewriteDescription && (
+    <button type="button" onClick={() => { setTextOpen(true); onRewriteDescription() }} disabled={rewriting}
+      title="Write this day from your Content Library and Writing Rules"
+      className="shrink-0 text-xs font-medium text-primary-700 hover:underline disabled:opacity-50">
+      {rewriting ? 'Writing…' : text ? 'Rewrite from library' : 'Write from library'}
+    </button>
+  )
+  const sectionHead = (label: string, right: string) => (
+    <div className="flex items-baseline justify-between gap-4 px-5 pt-3 pb-1 text-xs">
+      <span className="font-medium text-gray-700">{label}</span>
+      <span className="tabular-nums text-gray-500">{right}</span>
+    </div>
+  )
 
-        {/* Title + City + Collapsed Mini Summary */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={day.title}
-              onChange={(e) => onUpdateDay({ title: e.target.value })}
-              onClick={(e) => e.stopPropagation()}
-              className="text-sm font-semibold text-gray-900 bg-white border border-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-300 rounded-lg px-2 py-1.5 w-full max-w-md"
-              placeholder={`Day ${day.dayNumber}`}
-            />
-          </div>
-          <div className="flex items-center gap-3 mt-0.5">
+  return (
+    <div id={`grid-day-${day.id}`} className={`scroll-mt-16 rounded-xl border bg-white transition-colors ${day.isExpanded ? 'border-gray-300' : 'border-gray-200 hover:border-gray-300'}`}>
+      {/* Always there: what the day is, and its price */}
+      <div className="flex cursor-pointer items-start gap-3 px-5 py-3.5" onClick={onToggleExpand}>
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-semibold text-primary-700">{day.dayNumber}</span>
+
+        <div className="min-w-0 flex-1">
+          <input
+            type="text"
+            value={day.title}
+            onChange={(e) => onUpdateDay({ title: e.target.value })}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Title of day ${day.dayNumber}`}
+            className={`-ml-1.5 w-full max-w-xl truncate rounded-md border !border-transparent bg-transparent px-1.5 py-0.5 font-semibold text-gray-900 hover:!border-gray-200 focus:!border-gray-300 focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary-200 ${day.isExpanded ? 'text-base' : 'text-sm'}`}
+            placeholder={`Day ${day.dayNumber}`}
+          />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-500">
             <CitySelect
               value={day.city}
               onChange={(city) => onUpdateDay({ city })}
               onClick={(e) => e.stopPropagation()}
               placeholder="City"
               aria-label="City"
-              className="text-xs text-gray-500 bg-transparent border-none focus:outline-none focus:ring-1 focus:ring-blue-300 rounded px-1 w-28"
+              className="-ml-1 w-28 rounded border-none bg-transparent px-1 text-xs text-gray-600 focus:outline-none focus:ring-1 focus:ring-primary-200"
             />
-            {drive && (
+            {day.isExpanded && (
+              <select
+                value={activeDayType}
+                onChange={(e) => onUpdateDay({ dayType: e.target.value as DayType })}
+                onClick={(e) => e.stopPropagation()}
+                aria-label="Kind of day"
+                title="What happens on this day: saved with the itinerary"
+                className="max-w-full rounded border-none bg-transparent px-1 text-xs text-gray-600 focus:outline-none focus:ring-1 focus:ring-primary-200"
+              >
+                {DAY_TYPES.map(t => (
+                  <option key={t} value={t}>{DAY_TYPE_LABELS[t]}</option>
+                ))}
+              </select>
+            )}
+            {day.isExpanded && adjusted && !showDayTypeOverrides && (
+              <button type="button" onClick={(e) => { e.stopPropagation(); setShowDayTypeOverrides(true) }} className="font-medium text-primary-700 hover:underline">Adjusted</button>
+            )}
+            {drive && !(drive.long && day.isExpanded) && (
               <span
-                className={`flex items-center gap-1 text-xs ${drive.long ? 'text-amber-700 font-medium' : 'text-gray-500'}`}
+                className={`flex items-center gap-1 ${drive.long ? 'font-medium text-amber-700' : ''}`}
                 title={drive.long ? longDriveMessage(drive) : `${drive.kind === 'day-trip' ? `${drive.from} ↔ ${drive.to}, there and back` : drive.legs.map(l => l.from).concat(drive.to).join(' → ')}${drive.estimate ? ' (rough estimate)' : ''}`}
               >
-                {drive.long ? <AlertTriangle className="w-3 h-3" /> : <Car className="w-3 h-3" />}
+                {drive.long && <AlertTriangle className="h-3 w-3" aria-hidden />}
                 {formatDriveTime(drive.minutes)} by road
               </span>
             )}
           </div>
           {drive?.long && day.isExpanded && (
-            <p className="mt-1 text-xs text-amber-700">{longDriveMessage(drive)}</p>
+            <p className="mt-1 flex items-start gap-1 text-xs text-amber-700"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />{longDriveMessage(drive)}</p>
           )}
-          {/* Collapsed: what the day has, at a glance */}
           {!day.isExpanded && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1">
-              {chosen.length === 0 ? (
-                <span className="text-xs text-gray-400 italic">No services yet</span>
-              ) : (
-                <>
-                  {chosen.slice(0, 6).map((name, i) => (
-                    <span key={i} className="max-w-[220px] truncate px-1.5 py-0.5 text-xs bg-gray-100 text-gray-600 rounded">
-                      {name}
-                    </span>
-                  ))}
-                  {chosen.length > 6 && (
-                    <span className="text-xs text-gray-400">+{chosen.length - 6} more</span>
-                  )}
-                </>
-              )}
-            </div>
+            <p className="mt-0.5 truncate text-xs text-gray-500" title={chosen.join(' · ')}>{chosen.length === 0 ? 'No services yet' : chosen.join(' · ')}</p>
           )}
         </div>
 
-        {/* Price */}
-        <div className="text-right shrink-0 mr-2">
-          <div className={`text-sm font-bold ${calc.dailyPerPerson > 0 ? 'text-gray-900' : 'text-gray-300'}`}>
-            {sym}{cv(calc.dailyPerPerson).toFixed(2)}{each}
-          </div>
-          <div className="text-xs text-gray-400">
-            {sym}{cv(calc.dailyTotal).toFixed(2)} total
-          </div>
+        <div className="shrink-0 text-right tabular-nums">
+          <div className={`font-semibold ${day.isExpanded ? 'text-lg leading-6' : 'text-sm'} ${calc.dailyPerPerson > 0 ? 'text-gray-900' : 'text-gray-400'}`}>{fmt(calc.dailyPerPerson)}</div>
+          <div className="text-xs text-gray-500">{each}</div>
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center gap-1 shrink-0">
-          {blocks && onApplyBlock && (() => {
-            // A day built from a block in the catalog says which one — it is
-            // already a catalog day, so no "use a block" offer (operator,
-            // 2026-10-10). A code the catalog no longer holds (block renamed
-            // or deleted since) reads as a new day again.
-            const fromBlock = day.blockCode ? blocks.find(b => b.code === day.blockCode) : undefined
-            return fromBlock ? (
-              <BlockPicker
-                blocks={blocks}
-                onPick={onApplyBlock}
-                label="Use a block"
-                current={fromBlock.code}
-                title={`Built from your day block ${fromBlock.code} — ${fromBlock.name}. Click to switch to another block.`}
-                compact
-              />
-            ) : (
-              <>
-                <BlockPicker blocks={blocks} onPick={onApplyBlock} label="Use a block" title="Use a day block for this day" compact />
-                {onSaveAsBlock && (
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); onSaveAsBlock() }}
-                    className="p-1.5 text-gray-400 hover:text-green-700 rounded-md hover:bg-green-50 transition-colors"
-                    title="New day: save it to your catalog as a day block"
-                  >
-                    <BookmarkPlus className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </>
-            )
-          })()}
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onRemoveDay() }}
-            className="p-1.5 text-gray-300 hover:text-red-500 rounded-md hover:bg-red-50 transition-colors"
-            title="Remove day"
+        <div className="flex shrink-0 items-center gap-0.5">
+          {blocks && onApplyBlock && (
+            <BlockPicker
+              blocks={blocks}
+              onPick={onApplyBlock}
+              label="Use a block"
+              current={fromBlock?.code}
+              title={fromBlock ? `Built from your day block ${fromBlock.code} — ${fromBlock.name}. Click to switch to another block.` : 'Use a day block for this day'}
+              compact
+            />
+          )}
+          <MoreMenu
+            label={`More for day ${day.dayNumber}`}
+            className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100"
+            items={[
+              ...(onSaveAsBlock && blocks && onApplyBlock && !fromBlock ? [{ label: 'Save as a day block', hint: 'Keep this day in your catalog', icon: <BookmarkPlus className="h-4 w-4" />, onClick: onSaveAsBlock }] : []),
+              ...(day.isExpanded ? [{ label: showDayTypeOverrides ? 'Hide what happens this day' : 'What happens this day', hint: 'Check-in, airport, sightseeing, road or flight', icon: <SlidersHorizontal className="h-4 w-4" />, onClick: () => setShowDayTypeOverrides(v => !v) }] : []),
+              { label: 'Remove day', icon: <Trash2 className="h-4 w-4" />, onClick: onRemoveDay, red: true },
+            ]}
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <MoreVertical className="h-4 w-4" aria-hidden />
+          </MoreMenu>
+          <button type="button" onClick={(e) => { e.stopPropagation(); onToggleExpand() }} aria-expanded={day.isExpanded} aria-label={`${day.isExpanded ? 'Close' : 'Open'} day ${day.dayNumber}`}
+            className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100">
+            {day.isExpanded ? <ChevronUp className="h-4 w-4" aria-hidden /> : <ChevronDown className="h-4 w-4" aria-hidden />}
           </button>
-          <div className="p-1">
-            {day.isExpanded
-              ? <ChevronUp className="w-4 h-4 text-gray-400" />
-              : <ChevronDown className="w-4 h-4 text-gray-400" />
-            }
-          </div>
         </div>
       </div>
 
@@ -525,7 +515,7 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
           : 'bg-amber-50 border-amber-100 text-amber-900'
         const by = blockNote.by === 'shorthand' ? ' (your shorthand)' : blockNote.by === 'ai' ? ' (matched by AI)' : ''
         return (
-          <div className={`px-4 py-2 border-t text-xs flex items-start justify-between gap-2 ${tone}`} onClick={(e) => e.stopPropagation()}>
+          <div className={`px-5 py-2 border-t text-xs flex items-start justify-between gap-2 ${tone}`} onClick={(e) => e.stopPropagation()}>
             <span>
               {blockNote.kind === 'applied' && (
                 <>
@@ -554,63 +544,49 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
         )
       })()}
 
-      {/* Expanded Grid */}
       {day.isExpanded && (
         <div>
-          {/* Description */}
-          {(day.description || day.isExpanded) && (
-            <div className="px-4 py-2 bg-gray-50/50 border-b border-gray-100">
-              <textarea
-                value={day.description}
-                onChange={(e) => onUpdateDay({ description: e.target.value })}
-                rows={2}
-                className="w-full text-xs leading-5 text-gray-600 bg-transparent border-none focus:outline-none focus:ring-1 focus:ring-blue-300 rounded px-1 resize-none"
-                placeholder="Day description / activities..."
-              />
-              <div className="flex items-center justify-between gap-2 mt-0.5 px-1">
-                <span className="text-xs text-gray-400 truncate">
-                  {writtenFrom && (writtenFrom.length > 0
-                    ? <>From your library: {writtenFrom.map(s => `${s.name}${s.otherTier ? ` (${s.tier} text)` : ''}`).join(' · ')}</>
-                    : 'Nothing for this day in your library — written from the day’s services')}
-                </span>
-                {onRewriteDescription && (
-                  <button type="button" onClick={onRewriteDescription} disabled={rewriting}
-                    title="Write this day from your Content Library and Writing Rules"
-                    className="shrink-0 text-xs text-[#556B2F] hover:underline disabled:opacity-50">
-                    {rewriting ? 'Writing…' : day.description.trim() ? 'Rewrite from library' : 'Write from library'}
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Day Type + Component Overrides (rich gate inputs) */}
-          <div className="px-4 py-2 bg-primary-50/40 border-b border-primary-100/40">
-            <div className="flex items-center gap-3 flex-wrap">
-              <label className="text-xs font-semibold text-primary-700 uppercase tracking-wider">Day Type</label>
-              <select
-                value={activeDayType}
-                onChange={(e) => onUpdateDay({ dayType: e.target.value as DayType })}
-                className="text-xs border border-primary-200 bg-white rounded px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-primary-400"
-              >
-                {DAY_TYPES.map(t => (
-                  <option key={t} value={t}>{DAY_TYPE_LABELS[t]}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => setShowDayTypeOverrides(s => !s)}
-                className="text-xs text-primary-600 hover:text-primary-800 underline-offset-2 hover:underline"
-              >
-                {showDayTypeOverrides ? 'hide overrides' : 'override components'}
+          {/* The day's text: one line, opened to read and edit */}
+          <div className="px-5 pb-3 sm:pl-[3.75rem]">
+            {textOpen ? (
+              <>
+                <textarea
+                  value={day.description}
+                  onChange={(e) => onUpdateDay({ description: e.target.value })}
+                  rows={5}
+                  autoFocus
+                  aria-label={`Description of day ${day.dayNumber}`}
+                  className="w-full resize-y rounded-md border border-gray-200 bg-white px-2.5 py-2 text-sm leading-6 text-gray-700 focus:outline-none focus:ring-1 focus:ring-primary-200"
+                  placeholder="What the customer reads about this day"
+                />
+                <div className="mt-1 flex items-center justify-between gap-3">
+                  <span className="truncate text-xs text-gray-500">
+                    {writtenFrom && (writtenFrom.length > 0
+                      ? <>From your library: {writtenFrom.map(s => `${s.name}${s.otherTier ? ` (${s.tier} text)` : ''}`).join(' · ')}</>
+                      : 'Nothing for this day in your library — written from the day’s services')}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-3">
+                    {rewriteButton}
+                    <button type="button" onClick={() => setTextOpen(false)} className="text-xs font-medium text-gray-600 hover:underline">Close</button>
+                  </span>
+                </div>
+              </>
+            ) : text ? (
+              <button type="button" onClick={() => setTextOpen(true)} className="group/text flex w-full items-baseline gap-2 text-left">
+                <span className="min-w-0 flex-1 truncate text-sm text-gray-600">{text}</span>
+                <span className="shrink-0 text-xs font-medium text-primary-700 group-hover/text:underline">Read and edit</span>
               </button>
-              <span className="text-xs text-primary-500/80 ml-auto">
-                What happens on this day — saved with the itinerary.
-              </span>
-            </div>
+            ) : (
+              <div className="flex items-center gap-4">
+                <button type="button" onClick={() => setTextOpen(true)} className="text-xs font-medium text-primary-700 hover:underline">Add a description</button>
+                {rewriteButton}
+              </div>
+            )}
+          </div>
 
-            {showDayTypeOverrides && (
-              <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5 text-xs">
+          {showDayTypeOverrides && (
+            <div className="border-t border-gray-100 bg-gray-50 px-5 py-3 sm:pl-[3.75rem]">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-sm">
                 {([
                   ['overnight', 'Overnight'],
                   ['hasSightseeing', 'Sightseeing'],
@@ -666,71 +642,42 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
                   )}
                 </label>
               </div>
-            )}
-          </div>
-
-          {/* GROUP SERVICES */}
-          <div className="border-b border-gray-100">
-            <div className="px-4 py-1.5 bg-amber-50/70 border-b border-amber-100/50 flex items-center justify-between">
-              <span className="text-xs font-bold text-amber-700 uppercase tracking-wider">Group Services</span>
-              <span className="text-xs text-amber-600 font-medium">
-                {sym}{cv(calc.groupTotal).toFixed(2)} ÷ {config.pax} pax = <strong>{sym}{cv(calc.groupPerPerson).toFixed(2)}/pp</strong>
-              </span>
             </div>
+          )}
+
+          <div className="border-t border-gray-100 pb-2">
+            {sectionHead('Shared by the group', `${fmt(calc.groupTotal)} in total`)}
             {GROUP_SLOTS.filter(shown).map(def => renderSlot(def))}
-            {!GROUP_SLOTS.some(shown) && (
-              <div className="px-4 py-2 text-xs text-gray-400 italic">No group services</div>
-            )}
+            {!GROUP_SLOTS.some(shown) && <p className="px-5 py-2 text-sm text-gray-400">Nothing yet</p>}
           </div>
 
-          {/* PER-PERSON SERVICES — a line and a gap above: the same day, in two parts */}
-          <div data-day-part="per-person" className="mt-3 border-t-2 border-primary-600">
-            <div className="px-4 py-1.5 bg-primary-50/70 border-b border-primary-100/50 flex items-center justify-between">
-              <span className="text-xs font-bold text-primary-700 uppercase tracking-wider">Per-Person Services</span>
-              <span className="text-xs text-primary-600 font-medium">
-                <strong>{sym}{cv(calc.perPersonTotal).toFixed(2)}{each}</strong>
-              </span>
-            </div>
+          <div data-day-part="per-person" className="border-t border-gray-100 pb-2">
+            {sectionHead(party ? 'For each adult' : 'For each person', `${fmt(calc.perPersonTotal)} each`)}
             {PP_SLOTS.filter(shown).map(def => renderSlot(def))}
-            {!PP_SLOTS.some(shown) && (
-              <div className="px-4 py-2 text-xs text-gray-400 italic">No per-person services</div>
-            )}
+            {!PP_SLOTS.some(shown) && <p className="px-5 py-2 text-sm text-gray-400">Nothing yet</p>}
           </div>
 
-          {/* Add a service this day does not have yet */}
-          <div className="px-4 py-2 border-t border-gray-100 flex flex-wrap items-center gap-1.5">
-            {addable.length > 0 && (
-              <>
-                <span className="text-xs font-medium text-gray-500 mr-1">Add service:</span>
-                {addable.map(def => (
-                  <button
-                    key={def.slotId}
-                    type="button"
-                    onClick={() => setRevealed(prev => new Set(prev).add(def.slotId))}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 text-xs text-gray-600 bg-white border border-gray-200 rounded-full hover:border-blue-300 hover:text-blue-700 hover:bg-blue-50"
-                  >
-                    <Plus className="w-3 h-3" />
-                    {def.label}
-                  </button>
-                ))}
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => { setShowEmpty(v => !v); setRevealed(new Set()) }}
-              className="ml-auto text-xs text-gray-400 hover:text-gray-700 underline-offset-2 hover:underline"
+          {/* Add what the day does not have yet, and how its price is made */}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-gray-100 px-5 py-3">
+            <MoreMenu
+              label={`Add a service to day ${day.dayNumber}`}
+              up
+              align="left"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:border-gray-300 hover:bg-gray-50"
+              items={[
+                ...addable.map(def => ({
+                  label: def.label,
+                  onClick: () => { setRevealed(prev => new Set(prev).add(def.slotId)); setJustAdded(def.slotId) },
+                })),
+                { label: showEmpty ? 'Hide empty services' : 'Show all services', apart: addable.length > 0, onClick: () => { setShowEmpty(v => !v); setRevealed(new Set()); setJustAdded(null) } },
+              ]}
             >
-              {showEmpty ? 'Hide empty services' : 'Show all services'}
-            </button>
-          </div>
-
-          {/* DAY TOTAL */}
-          <div className="px-4 py-2.5 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-600 uppercase tracking-wider">Day {day.dayNumber} Total</span>
-            <div className="text-right flex items-center gap-4">
-              <span className="text-xs text-gray-400">{party ? `${gridPartyText(config)}:` : `× ${config.pax} pax =`} {sym}{cv(calc.dailyTotal).toFixed(2)}</span>
-              <span className="text-sm font-bold text-gray-900">{sym}{cv(calc.dailyPerPerson).toFixed(2)}{each}</span>
-            </div>
+              <Plus className="h-4 w-4" aria-hidden /> Add a service
+            </MoreMenu>
+            <p className="text-xs tabular-nums text-gray-500">
+              Group share {fmt(calc.groupPerPerson)} + own {fmt(calc.perPersonTotal)} = <span className="text-sm font-semibold text-gray-900">{fmt(calc.dailyPerPerson)}</span> {each}
+              <span className="mx-1.5" aria-hidden>·</span>{gridPartyText(config)}: {fmt(calc.dailyTotal)}
+            </p>
           </div>
         </div>
       )}
