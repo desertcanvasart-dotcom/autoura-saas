@@ -1629,15 +1629,45 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       setIsSaving(true)
       setSaveMessage(null)
 
-      const send = (as: typeof config) => fetch('/api/pricing-grid/save', {
+      const send = (as: typeof config, extra: Record<string, unknown> = {}) => fetch('/api/pricing-grid/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // The picks only: the save prices them from the rates as they are now
         // and works out the totals and the throughout guide itself.
-        body: JSON.stringify({ config: { ...as, keptDays }, days, requestChecklist: checkedRequest })
+        body: JSON.stringify({ config: { ...as, keptDays }, days, requestChecklist: checkedRequest, ...extra })
       }).then(r => r.json())
 
       let data = await send(config)
+      // Said yes to changing a quote the partner has: the B2B quote is made next.
+      let updateSent = false
+      // A new trip, with this one left as it is.
+      const apart = { ...config, itineraryId: null, itineraryCode: null, serverUpdatedAt: null, variantOf: null }
+      if (!data.success && data.reason === 'booked') {
+        if (!(await dialog.confirm({
+          title: `${data.number} is booked`,
+          message: `The booking keeps the costs it was made with, so this trip cannot be saved over. Save your changes as a new trip with its own quote?`,
+          confirmText: 'Save as a new trip',
+        }))) return
+        setSavedQuoteId(null)
+        setSavedQuoteNumber(null)
+        data = await send(apart)
+      } else if (!data.success && data.reason === 'sent') {
+        const who = config.clientType === 'b2b' ? 'partner' : 'customer'
+        const answer = await dialog.choose({
+          title: `${data.number} was already sent`,
+          message: `Make a new quote and leave the one the ${who} has as it is, or change theirs?${who === 'customer' ? ' If you change it, the customer sees the new price on the same link.' : ''}`,
+          confirmText: 'Make a new quote',
+          otherText: `Change ${data.number}`,
+        })
+        if (!answer) return
+        updateSent = answer === 'other'
+        if (updateSent) data = await send(config, { updateSent })
+        else {
+          setSavedQuoteId(null)
+          setSavedQuoteNumber(null)
+          data = await send(apart, config.clientType === 'b2b' ? {} : { newVersionOf: data.quoteId })
+        }
+      }
       // Deleted while it was open here: the work is kept, as a new trip.
       if (!data.success && data.tripGone) {
         if (!(await dialog.confirm({
@@ -1703,6 +1733,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
                 // The partner price list (b2b-rate-sheet.ts) is worked out by
                 // the route from these picks, priced from today's rates.
                 grid: { days, config },
+                ...(updateSent ? { update_sent: true } : {}),
               })
             })
             const quoteData = await quoteRes.json()

@@ -87,6 +87,8 @@ export interface DayOccasions {
   airportServices: number
   hotelServices: number
   night: 'hotel' | 'cruise' | null
+  /** The cars working side by side (2 vans for 20 people): each has its driver. */
+  vehicles?: number
   /** The languages the day's guides work in, written as the rows write them. */
   guideLanguages?: readonly string[]
 }
@@ -169,6 +171,10 @@ export function howTipIsCounted(row: Pick<TippingRow, 'context' | 'rate_unit'>):
   }
 }
 
+/** How many of this role there are for so many cars: a driver for each, one of anybody else. */
+export const driversFor = (role: string | null | undefined, vehicles: number | null | undefined): number =>
+  norm(role) === 'driver' ? Math.max(1, Math.floor(Number(vehicles)) || 1) : 1
+
 /**
  * Every tip a tour is charged, day by day. `days` must be in order.
  */
@@ -221,6 +227,7 @@ export function tipLinesForTour(
           : d.night ? 1 : 0
       } else if (unit === 'per_cruise') quantity = sailingStarts.has(d.day) ? 1 : 0
       if (quantity <= 0) continue
+      if (unit !== 'per_person') quantity *= driversFor(role, d.vehicles)
 
       lines.push({
         day: d.day, role: row.role_type ?? '', context: row.context ?? '', unit,

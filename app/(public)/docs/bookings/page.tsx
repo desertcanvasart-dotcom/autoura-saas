@@ -148,7 +148,7 @@ export default function BookingsPage() {
           <li>Answer the options and upgrades you offer, and ask for others</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          A request to add travellers shows on the <strong>Passengers</strong> tab: <strong>Approve</strong> re-prices it per person and adds empty passenger rows; <strong>Reject</strong> declines it.
+          A request to add travellers shows on the <strong>Passengers</strong> tab: <strong>Approve</strong> re-prices it per person and adds empty passenger rows. If a day&apos;s vehicle does not seat everyone, you are shown the one that does and its cost, and choose whether to change it; <strong>Reject</strong> declines it.
         </p>
         <p className="text-gray-600 mt-3">
           Once the details are final, <strong>Lock details</strong> (beside <strong>Portal link</strong>) stops changes: travellers still see the portal but can no longer edit their details, upload documents or ask for extras. <strong>Unlock details</strong> opens it again.

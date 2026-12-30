@@ -429,7 +429,7 @@ export default function TourPriceCalculator() {
     }
   }
 
-  const handleSaveQuote = async (allowIncomplete = false) => {
+  const handleSaveQuote = async (allowIncomplete = false, sent: 'ask' | 'change' | 'new' = 'ask') => {
     if (!result || !pricedInputs) return
     
     setSaving(true)
@@ -454,12 +454,26 @@ export default function TourPriceCalculator() {
           pricing: pricedInputs,
           include_rate_sheet: rateSheet.length > 0,
           notes: quoteForm.notes || null,
-          ...(linkedQuoteId ? { quote_id: linkedQuoteId } : {}),
+          ...(linkedQuoteId && sent !== 'new' ? { quote_id: linkedQuoteId } : {}),
+          ...(sent === 'change' ? { update_sent: true } : {}),
           ...(allowIncomplete ? { allow_incomplete: true } : {}),
         })
       })
       
       const data = await res.json()
+
+      // The partner has this quote: changed only when staff say so.
+      if (data.reason === 'sent' && sent === 'ask') {
+        setSaving(false)
+        const answer = await dialog.choose({
+          title: `${data.number} was already sent`,
+          message: 'Make a new quote and leave the one the partner has as it is, or change theirs?',
+          confirmText: 'Make a new quote',
+          otherText: `Change ${data.number}`,
+        })
+        if (answer) await handleSaveQuote(allowIncomplete, answer === 'other' ? 'change' : 'new')
+        return
+      }
 
       // Services with no rate: the price is short of them. Saved only when
       // the operator chooses to keep it as it is.
@@ -472,7 +486,7 @@ export default function TourPriceCalculator() {
           confirmText: 'Save anyway',
           variant: 'warning',
         })
-        if (ok) await handleSaveQuote(true)
+        if (ok) await handleSaveQuote(true, sent)
         return
       }
       

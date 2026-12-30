@@ -1,3 +1,4 @@
+import { isSentQuote } from '@/lib/pricing/resave-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server';
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
@@ -153,7 +154,7 @@ export async function PUT(
     if (total_cost !== undefined || margin_percent !== undefined || num_travelers !== undefined || currency !== undefined || valid_until !== undefined) {
       const { data: savedQuote } = await supabase
         .from('b2c_quotes')
-        .select('total_cost, margin_percent, num_travelers, currency, itinerary_id, selling_price, price_per_person, child_prices, valid_until, sale')
+        .select('quote_number, status, total_cost, margin_percent, num_travelers, currency, itinerary_id, selling_price, price_per_person, child_prices, valid_until, sale')
         .eq('id', id)
         .eq('tenant_id', authResult.tenant_id)
         .maybeSingle();
@@ -174,6 +175,19 @@ export async function PUT(
         return NextResponse.json({ success: false, error: FAMILY_TRAVELLERS_ERROR }, { status: 400 });
       }
       if (b2cPriceInputsChanged(currentQuote, { total_cost, margin_percent, num_travelers, currency })) {
+        // The customer agreed this price; a booking may stand on it.
+        if (currentQuote.status === 'accepted') {
+          return NextResponse.json({ success: false, error: `${currentQuote.quote_number} was accepted, so its price stays as agreed. Make a new quote for another price.` }, { status: 409 });
+        }
+        // Another number of travellers needs its own vehicle, and shares the
+        // guide differently: the old cost divided by a new number is no price.
+        if (currentQuote.itinerary_id && num_travelers !== undefined && Number(num_travelers) !== Number(currentQuote.num_travelers)) {
+          return NextResponse.json({ success: false, error: 'To change the number of travellers, open the trip in the Quote Builder: the vehicle and the shared costs are priced again there.' }, { status: 400 });
+        }
+        // The customer has it: changed only when staff say so.
+        if (isSentQuote('b2c', currentQuote.status) && body.update_sent !== true) {
+          return NextResponse.json({ success: false, reason: 'sent', number: currentQuote.quote_number, error: `${currentQuote.quote_number} was already sent. Say whether to change it.` }, { status: 409 });
+        }
         const cost = total_cost !== undefined ? total_cost : currentQuote.total_cost;
         const margin = margin_percent !== undefined ? margin_percent : currentQuote.margin_percent;
         const inputError = b2cPriceInputError(cost, margin);

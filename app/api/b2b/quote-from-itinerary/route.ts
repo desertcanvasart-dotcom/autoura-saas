@@ -4,6 +4,7 @@ import { getCatalogScope } from '@/lib/catalog-scope'
 import { getEntranceFee, getHotelRates, getCruiseRates, getGuideRate, getMealRates } from '@/lib/pricing/rate-resolution'
 import { getTieredActivityRate } from '@/lib/rates/activity-tiers'
 import { getCurrencySymbol } from '@/lib/currency'
+import { resaveStop } from '@/lib/pricing/resave-guard'
 import { repriceItineraryServices } from '@/lib/b2b/quote-from-itinerary-pricing'
 import type { Json } from '@/types/database.types'
 import { gridSheetCosts, keyedPricingTable, type SheetCost } from '@/app/pricing-grid/lib/b2b-rate-sheet'
@@ -188,6 +189,11 @@ export async function POST(request: NextRequest) {
         tour_leader_cost: tourLeaderCost,
         single_supplement: singleSupplement,
     }
+
+    // A quote the partner has changes only when staff say so, and a booked
+    // trip's never (lib/pricing/resave-guard).
+    const stop = await resaveStop(supabase as never, tenant_id, { itineraryId: itinerary_id, type: 'b2b' }, body.update_sent === true)
+    if (stop) return NextResponse.json({ success: false, ...stop }, { status: 409 })
 
     // "Update B2B Quote" reprices the itinerary's open quote (draft or sent),
     // as a B2C re-save does — it used to add a new quote on every save, so
