@@ -51,6 +51,10 @@ describe('a trip plan in Spanish', () => {
     expect(snapshotOptions(s).map(o => o.label)).toEqual(['ES By train', 'ES By plane'])
     expect(snapshotOptions(s)[1].days[0].title).toBe('ES Flight')
   })
+  it('keeps the paragraphs of a day', async () => {
+    const s = await make({ ...plan, days: [day({ title: 'Arrival', city: 'Cairo', description: 'First.\n\nSecond.' })] })
+    expect(s.days[0].description).toBe('ES First.\n\nES Second.')
+  })
   it('a plan staff wrote in Spanish goes as written', async () => {
     approved.skip = 'Arrival'
     const s = await make(plan, true)

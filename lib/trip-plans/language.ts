@@ -17,7 +17,8 @@ import { planWords, type PlanLanguage } from '@/lib/customer-language/trip-plan-
 import type { PlanDay, PlanRow } from './core'
 import { makeSnapshot, snapshotOptions, type PlanSnapshot } from './send'
 
-const dayTexts = (d: PlanDay) => [d.title, d.city, d.overnight, d.travel, d.description, ...d.sights]
+// A description is read paragraph by paragraph, so its breaks are kept.
+const dayTexts = (d: PlanDay) => [d.title, d.city, d.overnight, d.travel, ...d.description.split('\n'), ...d.sights]
 
 /** Every sentence of the plan the customer reads, each once. The name is left out when the app made it up. */
 export function planSources(s: PlanSnapshot, named: boolean): string[] {
@@ -34,7 +35,7 @@ type PlanLike = Parameters<typeof makeSnapshot>[0]
 /** The plan's days and names with each text replaced. */
 function withTexts(plan: PlanLike, tx: (s: string) => string): PlanLike {
   const day = (d: PlanDay): PlanDay => ({
-    ...d, title: tx(d.title), city: tx(d.city), overnight: tx(d.overnight), travel: tx(d.travel), description: tx(d.description), sights: d.sights.map(tx),
+    ...d, title: tx(d.title), city: tx(d.city), overnight: tx(d.overnight), travel: tx(d.travel), description: d.description.split('\n').map(tx).join('\n'), sights: d.sights.map(tx),
   })
   const days = (v: unknown) => (Array.isArray(v) ? (v as PlanDay[]).map(day) : v)
   return {
