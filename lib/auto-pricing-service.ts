@@ -75,7 +75,8 @@ import { narrowCruiseCandidates } from '@/lib/rates/cruise-candidates'
 import { guideLanguageKey, pickGuideRateRow, rateSpeaks, type GuideRateRow } from '@/lib/guides/guide-language'
 import { roadShapeAt, type RoadShape } from '@/lib/pricing/road-trips'
 import { dayTripFrom } from '@/lib/pricing/day-trip'
-import { tipLinesForTour, tipTotals, type TippingRow, type DayOccasions, type TipLine } from '@/lib/pricing/tipping'
+import { noSinglePriceText } from '@/lib/pricing/single-price'
+import { driversFor, tipLinesForTour, tipTotals, type TippingRow, type DayOccasions, type TipLine } from '@/lib/pricing/tipping'
 import { chooseEntranceFee, ambiguousFeeMessage } from '@/lib/pricing/entrance-fee-match'
 // The shared multi-pax rate-sheet primitive — the ONE engine both the pricing
 // grid and this service feed. See lib/pricing/pax-range.ts and STEP 10 below.
@@ -3875,6 +3876,14 @@ export async function calculateDayBasedPricing(
     singleSupplement += rate.singleSuppNight
     tripleReduction += rate.tripleRedNight || 0
   }
+  // One guest alone, on a ship with no single supplement: said, never guessed.
+  if (requestedPax === 1) {
+    const missing = new Map<string, number[]>()
+    for (const { day, rate } of cruiseNightRates) {
+      if (rate.ppdNight > 0 && !(rate.singleSuppNight > 0)) missing.set(rate.shipName, [...(missing.get(rate.shipName) ?? []), day])
+    }
+    for (const [ship, on] of missing) warnings.push(noSinglePriceText(ship, on))
+  }
 
   // ----- THROUGHOUT GUIDE: bed each night (fixed) — B-item 1 -----
   // From that night's period guide_rate ("Guide Bed / Night" on the rate
@@ -4284,7 +4293,8 @@ export async function calculateDayBasedPricing(
   const tipLanguage = tippingRows.some(r => r.guide_language)
     ? guideLanguageKey(language, [...(await tenantVocabularyLabels(catalogScope.tenantId, 'guide_language'))].map(([key, label]) => ({ key, label })))
     : ''
-  const tips = tipLinesForTour(tippingRows, tipOccasionsFor(itinerary, [language, tipLanguage]))
+  const tipDays = tipOccasionsFor(itinerary, [language, tipLanguage])
+  const tips = tipLinesForTour(tippingRows, tipDays)
   const tipSums = tipTotals(tips.lines)
   fixedCosts += tipSums.group
   const tipsPerPax = tipSums.perPerson
@@ -5118,6 +5128,14 @@ export async function calculateDayBasedPricing(
   // tours page) keeps the two-passenger lines it always had.
   // The guide is never counted (owner, 2026-12-29).
   const shownSeats = requestedPax ?? 2
+  // The most cars at once each day, at each group size: every car has a driver to tip.
+  const carsAt = new Map<number, Map<number, number>>()
+  const noteCars = (people: number, day: number, cars: number) => {
+    if (cars < 2) return
+    const byDay = carsAt.get(people) ?? new Map<number, number>()
+    byDay.set(day, Math.max(byDay.get(day) ?? 1, cars))
+    carsAt.set(people, byDay)
+  }
   const vehicleFor = (seats: number, city: string | undefined): VehicleType =>
     getVehicleTypeByPax(seats, city, vehicleBands)
 
@@ -5357,7 +5375,9 @@ export async function calculateDayBasedPricing(
       const match = findDayTransport(info, vehicleType, pax)
 
       if (match && match.source === 'db') {
-        transportCost += carCost(match.rate, pax).cost
+        const priced = carCost(match.rate, pax)
+        transportCost += priced.cost
+        noteCars(pax, info.day, priced.cars)
       } else if (match?.source === 'too_small' && pax !== shownSeats) {
         onRequestSizes.add(pax)
       } else {
@@ -5392,7 +5412,9 @@ export async function calculateDayBasedPricing(
         const vehicleType = extra.vehicleType ?? vehicleFor(pax, where)
         const match = findExtraTransfer(day, extra, vehicleType, pax)
         if (match && match.source === 'db') {
-          transportCost += carCost(match.rate, pax).cost
+          const priced = carCost(match.rate, pax)
+          transportCost += priced.cost
+          noteCars(pax, day.day, priced.cars)
         } else if (match?.source === 'too_small' && pax !== shownSeats) {
           onRequestSizes.add(pax)
         } else {
@@ -5413,6 +5435,14 @@ export async function calculateDayBasedPricing(
     return transportCost
   }
 
+  // The tips of the second car's driver, and the third's. Asked after
+  // transportAtPax has counted the cars for that many people.
+  const extraDriverTips = (people: number): number => {
+    const byDay = carsAt.get(people)
+    if (!byDay) return 0
+    return tipTotals(tipLinesForTour(tippingRows, tipDays.map(d => ({ ...d, vehicles: byDay.get(d.day) }))).lines).group - tipSums.group
+  }
+
   // The whole group's cost by type at one size: the same parts as the total
   // below, sorted. The tour leader is one more person, in a single room, and
   // leaves no tips.
@@ -5423,10 +5453,10 @@ export async function calculateDayBasedPricing(
       transport: transport + (ticketFaresPerPax - flightFaresPerPax) * people,
       guide: guideFixed,
       tickets: entranceFeesPerPax * people,
-      activities: activitiesFixed + groupSized + (activitiesPerPax + landPackagesPerPax) * people,
+      activities: activitiesFixed + groupSized - extraDriverTips(people) + (activitiesPerPax + landPackagesPerPax) * people,
       meals: externalMealsPerPax * people,
       flights: flightFaresPerPax * people,
-      other: fixedCosts - guideFixed - activitiesFixed + (waterPerPax + staffPerPax) * people + tipsPerPax * pax,
+      other: fixedCosts - guideFixed - activitiesFixed + extraDriverTips(people) + (waterPerPax + staffPerPax) * people + tipsPerPax * pax,
     }
   }
 
@@ -5437,7 +5467,7 @@ export async function calculateDayBasedPricing(
     // Sized for the travellers; a tour leader is one, a guide is not.
     transportAt: transportAtPax,
     onRequestAt: people => onRequestSizes.has(people),
-    groupSizedAt: (pax: number) => groupSizedActivities.reduce((sum, at) => sum + at(pax), 0),
+    groupSizedAt: (pax: number) => groupSizedActivities.reduce((sum, at) => sum + at(pax), extraDriverTips(pax)),
     markupAdjustmentAt: markupByType
       ? ({ pax, transport, groupSized, leader }) =>
           markupAdjustment(costByTypeAt(pax, transport, groupSized, leader), marginPercent, markupByType)
@@ -5449,6 +5479,16 @@ export async function calculateDayBasedPricing(
     // A group larger than the sheet is priced at its own size: 50 travellers
     // used to be priced as the 40-pax row and that total split 50 ways.
     paxTo: Math.max(PAX_COUNTS[PAX_COUNTS.length - 1], Math.floor(Number(requestedPax) || 0)),
+  })
+
+  // The drivers' tip lines as the group itself is charged them.
+  tips.lines.forEach((tip, n) => {
+    const drivers = tip.perPerson ? 1 : driversFor(tip.role, carsAt.get(shownSeats)?.get(tip.day))
+    const line = drivers > 1 ? services.find(s => s.id === `day${tip.day}-tip-${n}`) : undefined
+    if (!line) return
+    line.quantity = tip.quantity * drivers
+    line.lineTotal = tip.amount * line.quantity
+    line.notes = `${tip.amount} × ${line.quantity}, one for each driver`
   })
 
   // ============================================

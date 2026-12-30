@@ -110,6 +110,22 @@ describe('the tour calculator', () => {
   }
   const JEEP = { service_type: 'day_tour', vehicle_type: '4x4' }
 
+  it('every jeep has a driver to tip: in the total at each size, and on the line', async () => {
+    const tip = { id: 'tip-d', role_type: 'driver', context: 'day_tour', rate_unit: 'per_day', rate_eur: 10, is_active: true }
+    const run = async (tips: unknown[], requestedPax: number) => {
+      const t = fullRateTables(); t.tour_templates = [{ ...cairoTemplateRow, itinerary: ITIN({ transport_lines: [JEEP] }) }]; t.transportation_rates = RATES; t.tipping_rates = tips as never; setMockTables(t)
+      return calculateDayBasedPricing({ templateId: TEMPLATE_ID, tenantId: 'test-tenant', tier: 'standard', isEurPassport: true, language: 'English', marginPercent: 0, requestedPax } as never)
+    }
+    for (const [pax, drivers] of [[4, 1], [5, 2], [8, 2], [9, 3]]) {
+      const [tipped, plain] = [await run([tip], pax), await run([], pax)]
+      const at = (r: typeof tipped, size: number) => r.paxPricing.find(p => p.numPax === size)!.withoutLeader.totalCost
+      expect(at(tipped, pax) - at(plain, pax)).toBeCloseTo(10 * drivers)
+      // The rate sheet's other sizes count their own cars.
+      expect(at(tipped, 12) - at(plain, 12)).toBeCloseTo(30)
+      expect(tipped.services.find(s => s.serviceType === 'tips')).toMatchObject({ quantity: drivers, lineTotal: 10 * drivers })
+    }
+  })
+
   it('not asked for: the ordinary car, at every size', async () => {
     expect((await price({}, 4)).car).toEqual([40])
   })

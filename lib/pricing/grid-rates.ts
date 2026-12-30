@@ -625,6 +625,7 @@ export function groupVehicleRowsToTiers(
           capacity_min: people,
           capacity_max: people,
           on_request: true,
+          ...(cars > 1 ? { cars } : {}),
         })
       }
     }
