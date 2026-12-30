@@ -113,7 +113,8 @@ export default function B2CPricingPage() {
           Saving a B2C trip makes its quote, or reprices the open one. They are on the <strong>B2C quotes</strong> tab of <strong>Sell &rarr; Quotes</strong> (the tab Quotes opens on; B2B quotes are on the other tab, for managers and admins):
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Total Quotes</strong>, <strong>Drafts</strong>, <strong>Sent/Viewed</strong> and <strong>Accepted</strong>; the status filter counts every status</li>
+          <li><strong>All</strong>, <strong>Draft</strong>, <strong>Sent</strong>, <strong>Viewed</strong>, <strong>Accepted</strong>, <strong>Rejected</strong> and <strong>Expired</strong>, each with its count; click one to see only those</li>
+          <li><strong>Table</strong>, <strong>Cards</strong> or <strong>Compact</strong>: three ways to show the list. Your choice is remembered on this browser</li>
           <li><strong>Search</strong> by quote number, client name or trip, and <strong>Filters</strong> by tier, currency, created date and validity</li>
           <li>Tick quotes to change their status, export them as CSV, or delete them</li>
           <li><strong>New Quote</strong> opens the Quote Builder</li>
@@ -124,7 +125,7 @@ export default function B2CPricingPage() {
         <p className="text-gray-600 mt-3">
           The <strong>Sale</strong> card on a quote puts a sale or a customer&apos;s coupon code on it, never below your cost: see <Link href="/docs/sales-coupons" className="text-primary-600 hover:underline">Sales and Coupons</Link>.
         </p>
-        <DocScreenshot src="/docs/b2c-pricing/b2c-quotes.webp" alt="The B2C quotes tab of Quotes, with its stats, search, filters and the New Quote button" />
+        <DocScreenshot src="/docs/b2c-pricing/b2c-quotes.webp" alt="The B2C quotes tab of Quotes, as a table, with the status buttons, search, filters and the view switch" />
       </section>
 
       {/* Previous / next — from the docs order (pager.tsx) */}

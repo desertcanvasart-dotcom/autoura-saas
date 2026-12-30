@@ -52,13 +52,13 @@ export default function B2BQuotesPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">The Quotes List</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Stats</strong> &mdash; Total Quotes, Drafts, Sent, Accepted</li>
-          <li><strong>Search</strong> by quote number, partner or trip; filter by status (Draft, Sent, Accepted, Rejected, Expired, each with its count); <strong>Filters</strong> adds tier, currency, tour leader, created date and validity</li>
+          <li><strong>Table</strong>, <strong>Cards</strong> or <strong>Compact</strong>: three ways to show the list. Your choice is remembered on this browser</li>
+          <li><strong>Search</strong> by quote number, partner or trip; click a status (Draft, Sent, Accepted, Rejected, Expired, each with its count) to see only those; <strong>Filters</strong> adds tier, currency, tour leader, created date and validity</li>
           <li><strong>Each quote</strong> shows its number, status, tier, partner, trip and start date, and its lowest per-person price (<strong>From</strong>). Click it to open it.</li>
           <li><strong>Tick quotes</strong> to <strong>Change Status&hellip;</strong>, <strong>Export CSV</strong> or <strong>Delete</strong> them together</li>
           <li><strong>New Quote</strong> opens the Quote Builder in B2B mode</li>
         </ul>
-        <DocScreenshot src="/docs/b2b-quotes/quotes-list.webp" alt="The B2B quotes tab of Quotes, with its stats, search and status filter" />
+        <DocScreenshot src="/docs/b2b-quotes/quotes-list.webp" alt="The B2B quotes tab of Quotes, as a table, with the status buttons, search, filters and the view switch" />
       </section>
 
       {/* Detail */}
