@@ -1,0 +1,171 @@
+// ============================================
+// The itinerary's fixed wording: share page, PDF, map, email, WhatsApp
+// ============================================
+// Server only: a page or a PDF is handed what it needs, so no visitor
+// downloads a language they do not read. The key is the English phrase as the
+// code writes it. English and Spanish; any other language reads the itinerary
+// in English. TO CHECK: es (drafted 2026-12-30, the owner reads it).
+
+import { TRIP_WORDS, TRIP_WORDS_EN } from './trip-words'
+
+export const ITINERARY_ES: Record<string, string> = {
+  // Facts and headings
+  'Your trip': 'Su viaje',
+  'Your itinerary': 'Su itinerario',
+  'Your route': 'Su ruta',
+  'Length': 'Duración',
+  '{n} days': '{n} días',
+  '{n} day': '{n} día',
+  '{n} adult': '{n} adulto',
+  '{n} adults': '{n} adultos',
+  '{n} child': '{n} niño',
+  '{n} children': '{n} niños',
+  '{n} traveller': '{n} viajero',
+  '{n} travellers': '{n} viajeros',
+  'under 1': 'menos de 1 año',
+  'Service level': 'Categoría',
+  'Budget': 'Económica',
+  'Standard': 'Estándar',
+  'Deluxe': 'Superior',
+  'Luxury': 'Lujo',
+  'Day {n}': 'Día {n}',
+  'Day': 'Día',
+  'Days': 'Días',
+  // Days
+  'About {time} by road from {place}': 'Aproximadamente {time} por carretera desde {place}',
+  'About {time} each way by road from {place}': 'Aproximadamente {time} por carretera desde {place}, por trayecto',
+  'Overnight:': 'Noche en:',
+  'Arrival': 'Llegada',
+  'Departure': 'Salida',
+  'Free day': 'Día libre',
+  'Lunch included': 'Almuerzo incluido',
+  'Dinner included': 'Cena incluida',
+  'Hotel included': 'Hotel incluido',
+  '3-star hotel': 'Hotel de 3 estrellas',
+  '4-star hotel': 'Hotel de 4 estrellas',
+  '5-star hotel': 'Hotel de 5 estrellas',
+  '5-star luxury hotel': 'Hotel de lujo de 5 estrellas',
+  'Nile cruise': 'Crucero por el Nilo',
+  '3-star Nile cruise': 'Crucero por el Nilo de 3 estrellas',
+  '4-star Nile cruise': 'Crucero por el Nilo de 4 estrellas',
+  '5-star Nile cruise': 'Crucero por el Nilo de 5 estrellas',
+  '5-star luxury Nile cruise': 'Crucero de lujo por el Nilo de 5 estrellas',
+  // The rest of the page
+  'map': 'mapa',
+  'with you today': 'con usted hoy',
+  'Driver: {name}': 'Conductor: {name}',
+  'Total for {who}': 'Total para {who}',
+  'your travellers': 'sus viajeros',
+  'Ref: {code}': 'Ref.: {code}',
+  'This page always shows the latest version of your itinerary.': 'Esta página muestra siempre la última versión de su itinerario.',
+  // The map
+  '{n} stop': '{n} parada',
+  '{n} stops': '{n} paradas',
+  'By road': 'Por carretera',
+  'Flight': 'Vuelo',
+  'Train': 'Tren',
+  'Transfer': 'Traslado',
+  'Hotels': 'Hoteles',
+  'Sites': 'Lugares de interés',
+  'Guide and driver updates': 'Avisos del guía y del conductor',
+  'Not on the map yet:': 'Aún no aparece en el mapa:',
+  // Messages
+  'Messages': 'Mensajes',
+  'Need anything during your trip? Write to {company} here — replies show up on this page.': '¿Necesita algo durante su viaje? Escriba aquí a {company}: las respuestas aparecerán en esta página.',
+  'your operator': 'su operador',
+  'Write a message…': 'Escriba un mensaje…',
+  'Send': 'Enviar',
+  'Could not send': 'No se ha podido enviar',
+  'Could not send — try again': 'No se ha podido enviar. Inténtelo de nuevo.',
+  'Could not send — please try again.': 'No se ha podido enviar. Inténtelo de nuevo.',
+  'Please write a message.': 'Escriba un mensaje.',
+  'Too many messages — please slow down.': 'Demasiados mensajes. Espere un momento.',
+  'Too many messages this hour — please contact your operator directly.': 'Demasiados mensajes en esta hora. Póngase en contacto directamente con su operador.',
+  'Please describe the problem.': 'Describa el problema.',
+  'Too many requests — please try again in a minute.': 'Demasiadas solicitudes. Inténtelo de nuevo dentro de un minuto.',
+  'Too many reports for this trip — please contact your operator directly.': 'Demasiados avisos sobre este viaje. Póngase en contacto directamente con su operador.',
+  'Could not send your report — please contact your operator directly.': 'No se ha podido enviar su aviso. Póngase en contacto directamente con su operador.',
+  'Not found': 'No encontrado',
+  'Invalid request': 'Solicitud no válida.',
+  'Internal server error': 'Algo ha fallado. Inténtelo de nuevo.',
+  // PDF
+  'Quote: {code}': 'Presupuesto: {code}',
+  'Date: {date}': 'Fecha: {date}',
+  'Tour Package': 'Viaje organizado',
+  'Client: {name}': 'Cliente: {name}',
+  'Travel Dates: {from} - {to}': 'Fechas del viaje: {from} - {to}',
+  'Duration: {n} days': 'Duración: {n} días',
+  'Travelers: {who}': 'Viajeros: {who}',
+  'Package: {tier} Tier': 'Categoría: {tier}',
+  'ITINERARY OVERVIEW': 'RESUMEN DEL ITINERARIO',
+  'Date': 'Fecha',
+  'Activities': 'Actividades',
+  'Overnight': 'Noche',
+  'PRICING SUMMARY': 'RESUMEN DEL PRECIO',
+  'Service': 'Servicio',
+  'Qty': 'Cant.',
+  'Rate': 'Tarifa',
+  'No services calculated yet': 'Todavía no hay servicios calculados',
+  'Package includes all services as per itinerary.': 'El precio incluye todos los servicios indicados en el itinerario.',
+  'TOTAL PRICE': 'PRECIO TOTAL',
+  '({amount} per person)': '({amount} por persona)',
+  'INCLUSIONS': 'INCLUIDO',
+  'EXCLUSIONS': 'NO INCLUIDO',
+  'Accommodation as listed in the itinerary': 'Alojamiento según el itinerario',
+  'Cruise as listed in the itinerary': 'Crucero según el itinerario',
+  'Transport for the transfers and tours listed': 'Transporte para los traslados y visitas indicados',
+  'Guiding for the tours listed': 'Guía para las visitas indicadas',
+  'Entrance fees for the sites listed': 'Entradas a los lugares indicados',
+  'Meals as listed in the itinerary': 'Comidas según el itinerario',
+  'Flights as listed in the itinerary': 'Vuelos según el itinerario',
+  'Bottled water': 'Agua embotellada',
+  'Hotels: you book your own.': 'Hoteles: los reserva usted.',
+  'International flights': 'Vuelos internacionales',
+  'Travel insurance': 'Seguro de viaje',
+  'Personal expenses and tips (optional)': 'Gastos personales y propinas (opcionales)',
+  'Any items not mentioned in inclusions': 'Todo lo no mencionado como incluido',
+  'PAYMENT TERMS': 'CONDICIONES DE PAGO',
+  'Page {n} of {total}': 'Página {n} de {total}',
+  // Email
+  'Your Tour Itinerary - {trip} ({code})': 'Su itinerario - {trip} ({code})',
+  'Your itinerary from {company}': 'Su itinerario de {company}',
+  'Itinerary & quote': 'Itinerario y presupuesto',
+  'Dear {name},': 'Estimado/a {name}:',
+  "Thank you for your interest. We're pleased to send you your personalised itinerary.": 'Gracias por su interés. Tenemos el placer de enviarle su itinerario personalizado.',
+  'Quote reference:': 'Referencia del presupuesto:',
+  'Tour:': 'Viaje:',
+  'Total:': 'Total:',
+  'Your itinerary is attached as a PDF, with the day-by-day programme and the price.': 'Le adjuntamos su itinerario en PDF, con el programa día a día y el precio.',
+  'Ready to book?': '¿Quiere reservar?',
+  "Reply to this email or contact us and we'll take care of the rest.": 'Responda a este correo o póngase en contacto con nosotros y nos ocuparemos del resto.',
+  'A {n}% deposit confirms your booking.': 'Un depósito del {n} % confirma su reserva.',
+  // WhatsApp
+  'Thank you for your interest in travelling with us!': '¡Gracias por su interés en viajar con nosotros!',
+  'Your Tour Quote': 'El presupuesto de su viaje',
+  'Your tour': 'Su viaje',
+  'Dates:': 'Fechas:',
+  'Travelers:': 'Viajeros:',
+  'Total Cost:': 'Precio total:',
+  'Ready to Book?': '¿Quiere reservar?',
+  'Reply to this message or contact us:': 'Responda a este mensaje o póngase en contacto con nosotros:',
+  'We look forward to creating unforgettable memories with you!': '¡Estaremos encantados de ayudarle a crear recuerdos inolvidables!',
+  'Best regards,': 'Un cordial saludo,',
+  '{company} Team': 'El equipo de {company}',
+  'Your travel team': 'Su equipo de viaje',
+}
+
+/** Every fixed phrase, the booked trip page's own included. */
+export const itineraryWordsEs = (): Record<string, string> => ({
+  ...Object.fromEntries(Object.entries(TRIP_WORDS_EN).map(([k, en]) => [en, TRIP_WORDS.es[k as keyof typeof TRIP_WORDS_EN]])),
+  ...ITINERARY_ES,
+})
+
+/** What the trip map writes: its labels, and the places and sites as the page translates them. English: none. */
+export function mapWords(
+  language: string, map: { days: ReadonlyArray<{ city?: string | null; overnight_city?: string | null }>; pins: ReadonlyArray<{ name: string }> }, tx: (s: string) => string,
+): Record<string, string> | undefined {
+  if (language !== 'es') return undefined
+  const names = [...map.days.flatMap(d => [d.city, d.overnight_city]), ...map.pins.map(p => p.name)].filter((s): s is string => !!s)
+  const labels = ['{n} stop', '{n} stops', 'By road', 'Flight', 'Train', 'Nile cruise', 'Transfer', 'Hotels', 'Sites', 'Guide and driver updates', 'Not on the map yet:', 'Day', 'Days']
+  return Object.fromEntries([...names.map(n => [n, tx(n)]), ...labels.map(l => [l, ITINERARY_ES[l]])])
+}

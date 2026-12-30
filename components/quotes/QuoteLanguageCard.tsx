@@ -33,7 +33,7 @@ const STATUS_TEXT: Record<Status, string> = {
  *  (its story), so the sentences are read again. */
 export default function QuoteLanguageCard({ url, noun = 'quote', refreshKey, onPick, onState }: {
   url: string
-  noun?: 'quote' | 'plan'
+  noun?: 'quote' | 'plan' | 'itinerary'
   refreshKey?: number
   /** The page keeps the choice (a plan's, made each time it is sent); without it the choice is saved on the quote. */
   onPick?: (language: string) => void
@@ -117,8 +117,8 @@ export default function QuoteLanguageCard({ url, noun = 'quote', refreshKey, onP
         <>
           <p className={`mt-2 text-xs ${state.ready ? 'text-green-700' : 'text-amber-700'}`}>
             {state.ready
-              ? `Ready: the ${noun === 'plan' ? 'plan' : 'PDF'} goes out in ${name(state.language)}.`
-              : `Not ready: ${state.items.length - counts.approved} of ${state.items.length} sentences to approve. Until then it cannot be sent.`}
+              ? `Ready: the ${noun === 'quote' ? 'PDF' : noun} goes out in ${name(state.language)}.`
+              : `Not ready: ${state.items.length - counts.approved} of ${state.items.length} sentences to approve. Until then ${noun === 'itinerary' ? 'the customer reads it in English' : 'it cannot be sent'}.`}
           </p>
           <div className="mt-2 flex flex-col gap-2">
             {(counts.missing > 0 || counts.failed_check > 0) && (

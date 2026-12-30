@@ -13,6 +13,7 @@ import t from '@/components/customer-page/trip-story.module.css'
 import { readTripThread } from '@/lib/trips/trip-thread'
 import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import { quotePageLanguage } from '@/lib/customer-language/quote-page'
+import { mapWords } from '@/lib/customer-language/itinerary-words'
 import { actionWords, chatWords, PAGE_WORDS, PAGE_WORDS_EN } from '@/lib/customer-language/page-words'
 import { fill } from '@/lib/customer-language/words'
 import { isCustomerLanguage } from '@/lib/customer-language/languages'
@@ -453,7 +454,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
             {data.map && (
               <div style={{ marginBottom: 48 }}>
                 <ItineraryMap defaultExpanded forClient title={w.yourRoute} color={look.palette.primary}
-                  days={data.map.days} cities={data.map.cities} pins={data.map.pins} />
+                  days={data.map.days} cities={data.map.cities} pins={data.map.pins} words={mapWords(L.language, data.map, tx)} />
               </div>
             )}
             {storyDays.map(st => {

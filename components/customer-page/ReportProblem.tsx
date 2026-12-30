@@ -10,7 +10,11 @@ import { TRIP_WORDS_EN, type TripWords } from '@/lib/customer-language/trip-word
 // ("your operator has been notified") is literal. Used by the share page
 // (/api/share/<token>/report) and the trip page (/api/q/<token>/report).
 
-export default function ReportProblem({ endpoint, brandHex, w = TRIP_WORDS_EN }: { endpoint: string; brandHex: string; w?: TripWords }) {
+export default function ReportProblem({ endpoint, brandHex, w = TRIP_WORDS_EN, errors }: {
+  endpoint: string; brandHex: string; w?: TripWords
+  /** The server's answers in the page's language, by their English. */
+  errors?: Record<string, string>
+}) {
   const [open, setOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [name, setName] = useState('')
@@ -84,7 +88,7 @@ export default function ReportProblem({ endpoint, brandHex, w = TRIP_WORDS_EN }:
             className="mt-2 w-full text-sm border border-gray-300 rounded-lg p-3 text-gray-900 focus:outline-none focus:ring-2"
             style={{ ['--tw-ring-color' as string]: brandHex }}
           />
-          {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+          {error && <p className="mt-2 text-sm text-red-600">{errors?.[error] ?? error}</p>}
           <div className="mt-3 flex gap-2 justify-end">
             <button
               onClick={() => setOpen(false)}

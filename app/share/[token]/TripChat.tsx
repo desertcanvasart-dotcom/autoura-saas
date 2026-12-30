@@ -15,12 +15,18 @@ export default function TripChat({
   brandHex,
   operatorName,
   initialMessages,
+  words = {},
+  locale = 'en-GB',
 }: {
   token: string
   brandHex: string
   operatorName: string
   initialMessages: ClientTripMessage[]
+  /** This box's phrases in the page's language, by their English. */
+  words?: Record<string, string>
+  locale?: string
 }) {
+  const t = (s: string) => words[s] ?? s
   const [messages, setMessages] = useState<ClientTripMessage[]>(initialMessages)
   const [draft, setDraft] = useState('')
   const [name, setName] = useState('')
@@ -67,7 +73,7 @@ export default function TripChat({
 
   const fmtTime = (iso: string) => {
     try {
-      return new Date(iso).toLocaleString('en-GB', {
+      return new Date(iso).toLocaleString(locale, {
         day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
       })
     } catch { return iso }
@@ -75,12 +81,12 @@ export default function TripChat({
 
   return (
     <section className="mt-8">
-      <h2 className="text-lg font-semibold text-gray-900 mb-3">Messages</h2>
+      <h2 className="text-lg font-semibold text-gray-900 mb-3">{t('Messages')}</h2>
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
         <div className="px-4 py-3 max-h-96 overflow-y-auto">
           {messages.length === 0 ? (
             <p className="text-sm text-gray-500 py-2">
-              Need anything during your trip? Write to {operatorName || 'your operator'} here — replies show up on this page.
+              {t('Need anything during your trip? Write to {company} here — replies show up on this page.').replace('{company}', () => operatorName || t('your operator'))}
             </p>
           ) : (
             <ol className="space-y-2">
@@ -109,7 +115,7 @@ export default function TripChat({
               value={name}
               onChange={e => setName(e.target.value)}
               maxLength={120}
-              placeholder="Your name (optional)"
+              placeholder={t('Your name (optional)')}
               className="mb-2 w-full text-sm border border-gray-300 rounded-lg px-3 py-2 text-gray-900 focus:outline-none focus:ring-2"
               style={{ ['--tw-ring-color' as string]: brandHex }}
             />
@@ -121,7 +127,7 @@ export default function TripChat({
               onFocus={() => { if (messages.length === 0) setAskName(true) }}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
               maxLength={2000}
-              placeholder="Write a message…"
+              placeholder={t('Write a message…')}
               className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2 text-gray-900 focus:outline-none focus:ring-2"
               style={{ ['--tw-ring-color' as string]: brandHex }}
             />
@@ -131,10 +137,10 @@ export default function TripChat({
               className="px-4 py-2 text-sm font-medium text-white rounded-lg disabled:opacity-40"
               style={{ background: brandHex }}
             >
-              {sending ? '…' : 'Send'}
+              {sending ? '…' : t('Send')}
             </button>
           </div>
-          {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+          {error && <p className="mt-2 text-sm text-red-600">{t(error)}</p>}
         </div>
       </div>
     </section>

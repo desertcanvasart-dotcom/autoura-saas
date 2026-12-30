@@ -4,7 +4,7 @@
 // ============================================
 
 import { pricedWithChildren, tripPartyText } from '@/lib/quotes/quote-travellers'
-import { formatMoney, roundLinesToTotal } from '@/lib/currency-totals'
+import { roundLinesToTotal } from '@/lib/currency-totals'
 import { readStandardLines, standardItems } from '@/lib/customer-page/standard-lines'
 import { applyDocumentFont, type JsPdfFont } from '@/lib/pdf/jspdf-font'
 import { jsPDF } from 'jspdf'
@@ -16,6 +16,7 @@ import { identityFooterLine, brandColorRgb, tint, type CompanyIdentity } from '.
 import { effectiveItineraryTotal, serviceClientPrice, type PricedService } from '@/lib/itinerary-client-total'
 import { dayDrives, documentDriveLine, ticketLine } from '@/lib/maps/day-drives'
 import type { RoadTimeRow } from '@/lib/maps/road-times'
+import { cleanServiceName, sayer, type TripWording } from '@/lib/itineraries/wording'
 
 // ============================================
 // TYPES
@@ -95,6 +96,9 @@ interface PDFOptions {
   /** tenants.customer_page: the company's own included / not included lines
    *  for every trip (lib/customer-page/standard-lines). */
   customerPage?: unknown
+  /** The customer's language, once every sentence is approved
+   *  (GET /api/itineraries/[id]/language). Omitted = English. */
+  wording?: TripWording | null
 }
 
 /**
@@ -152,39 +156,11 @@ export function tripInclusions(services: Array<{ service_type?: string | null; s
 }
 
 /**
- * Clean up service names for display
- */
-function cleanServiceName(name: string, type: string): string {
-  if (!name) return type || 'Service'
-
-  let cleaned = name
-    .replace(/^(Daily |Per Day |Standard )/i, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-
-  return cleaned || type || 'Service'
-}
-
-/**
- * Clean day title - remove duplicate "Day X:" prefix if present
- */
-function cleanDayTitle(title: string, dayNumber: number): string {
-  if (!title) return `Day ${dayNumber}`
-
-  // Remove existing "Day X:" or "Day X -" prefix patterns
-  const cleaned = title
-    .replace(/^Day\s*\d+\s*[:\-–—]\s*/i, '')
-    .trim()
-
-  return cleaned || `Day ${dayNumber}`
-}
-
-/**
  * Format date for display
  */
-function formatDate(dateStr: string): string {
+function formatDate(dateStr: string, locale: string): string {
   if (!dateStr) return ''
-  return formatDateOnly(dateStr, 'en-GB', {
+  return formatDateOnly(dateStr, locale, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -195,21 +171,12 @@ function formatDate(dateStr: string): string {
 /**
  * Format short date (day + month only)
  */
-function formatShortDate(dateStr: string): string {
+function formatShortDate(dateStr: string, locale: string): string {
   if (!dateStr) return ''
-  return formatDateOnly(dateStr, 'en-GB', {
+  return formatDateOnly(dateStr, locale, {
     day: 'numeric',
     month: 'short'
   })
-}
-
-/**
- * Format currency amount
- */
-function formatCurrency(amount: number, currency: string): string {
-  // The currency's own decimals and separators — "JPY450000.00" was the yen
-  // total, beside an email body reading "¥450,000".
-  return formatMoney(Number(amount), currency)
 }
 
 /**
@@ -316,6 +283,10 @@ export function generateItineraryPDF(
 
   const opts = { ...DEFAULT_OPTIONS, ...options }
   ;({ itinerary, days } = applyPdfNameMask(itinerary, days ?? [], opts.nameMask))
+  const { t, say, lines: sayLines, title, road, party, locale, money } = sayer(opts.wording)
+  // The currency's own decimals and separators — "JPY450000.00" was the yen
+  // total, beside an email body reading "¥450,000".
+  const formatCurrency = (amount: number, code: string) => money(Number(amount), code)
 
   // Tenant brand when set; the existing olive otherwise, with the light panel
   // tints derived from whatever the brand is so panels always match.
@@ -367,8 +338,8 @@ export function generateItineraryPDF(
     doc.setFontSize(10)
     doc.setFont('helvetica', 'normal')
     doc.setTextColor(100, 100, 100)
-    doc.text(`Quote: ${itinerary.itinerary_code || 'N/A'}`, pageWidth - margin, yPos + 5, { align: 'right' })
-    doc.text(`Date: ${formatDate(new Date().toISOString())}`, pageWidth - margin, yPos + 10, { align: 'right' })
+    doc.text(t('Quote: {code}', { code: itinerary.itinerary_code || 'N/A' }), pageWidth - margin, yPos + 5, { align: 'right' })
+    doc.text(t('Date: {date}', { date: formatDate(new Date().toISOString(), locale) }), pageWidth - margin, yPos + 10, { align: 'right' })
 
     yPos += 20
 
@@ -386,7 +357,7 @@ export function generateItineraryPDF(
     doc.setFontSize(18)
     doc.setFont('helvetica', 'bold')
     doc.setTextColor(40, 40, 40)
-    doc.text(itinerary.trip_name || 'Tour Package', margin, yPos)
+    doc.text(itinerary.trip_name ? say(itinerary.trip_name) : t('Tour Package'), margin, yPos)
 
     yPos += 10
 
@@ -399,14 +370,14 @@ export function generateItineraryPDF(
     doc.setTextColor(80, 80, 80)
 
     const infoLines = [
-      `Client: ${itinerary.client_name || 'N/A'}`,
-      `Travel Dates: ${formatDate(itinerary.start_date)} - ${formatDate(itinerary.end_date)}`,
-      `Duration: ${itinerary.total_days || 0} days`,
-      `Travelers: ${tripPartyText(itinerary) ?? `${itinerary.num_adults || 0} adult${(itinerary.num_adults || 0) > 1 ? 's' : ''}${(itinerary.num_children || 0) > 0 ? `, ${itinerary.num_children} child${(itinerary.num_children || 0) > 1 ? 'ren' : ''}` : ''}`}`,
+      t('Client: {name}', { name: itinerary.client_name || 'N/A' }),
+      t('Travel Dates: {from} - {to}', { from: formatDate(itinerary.start_date, locale), to: formatDate(itinerary.end_date, locale) }),
+      t('Duration: {n} days', { n: itinerary.total_days || 0 }),
+      t('Travelers: {who}', { who: party(tripPartyText(itinerary) ?? `${itinerary.num_adults || 0} adult${(itinerary.num_adults || 0) > 1 ? 's' : ''}${(itinerary.num_children || 0) > 0 ? `, ${itinerary.num_children} child${(itinerary.num_children || 0) > 1 ? 'ren' : ''}` : ''}`) }),
     ]
 
     if (itinerary.tier) {
-      infoLines.push(`Package: ${itinerary.tier.charAt(0).toUpperCase() + itinerary.tier.slice(1)} Tier`)
+      infoLines.push(t('Package: {tier} Tier', { tier: say(itinerary.tier.charAt(0).toUpperCase() + itinerary.tier.slice(1)) }))
     }
 
     infoLines.forEach(line => {
@@ -424,20 +395,27 @@ export function generateItineraryPDF(
       doc.setFontSize(14)
       doc.setFont('helvetica', 'bold')
       doc.setTextColor(...brand)
-      doc.text('ITINERARY OVERVIEW', margin, yPos)
+      doc.text(t('ITINERARY OVERVIEW'), margin, yPos)
 
       yPos += 8
 
+      const night = (day: DayWithServices) => {
+        const property = overnightProperty(day.services as never)
+        const label = overnightLabel(property, day.overnight_city)
+        if (!property) return say(label)
+        return label === property.name ? say(label) : `${say(property.name)}, ${say(day.overnight_city.trim())}`
+      }
+
       // Build table data - clean the titles to avoid "Day X: Day X:"
       const daysData = days.map(day => [
-        `Day ${day.day_number || '?'}`,
-        formatShortDate(day.date),
-        cleanDayTitle(day.title, day.day_number) || day.city || '',
+        t('Day {n}', { n: day.day_number || '?' }),
+        formatShortDate(day.date, locale),
+        title(day.title, day.day_number),
         // The hotel or ship, not just the city (lib/itineraries/overnight-property).
-        overnightLabel(overnightProperty(day.services as never), day.overnight_city) || ''
+        night(day)
       ])
 
-      yPos = drawTable(doc, yPos, ['Day', 'Date', 'Activities', 'Overnight'], daysData, [20, 25, 90, 45], margin, brand, brandTintLight)
+      yPos = drawTable(doc, yPos, ['Day', 'Date', 'Activities', 'Overnight'].map(h => t(h)), daysData, [20, 25, 90, 45], margin, brand, brandTintLight)
 
       yPos += 5
     }
@@ -480,13 +458,13 @@ export function generateItineraryPDF(
       doc.setTextColor(74, 92, 53)
 
       // FIX: Clean the title to avoid "Day X: Day X:" duplication
-      const cleanedTitle = cleanDayTitle(day.title, day.day_number)
-      doc.text(`Day ${day.day_number || index + 1}: ${cleanedTitle}`, margin + 3, yPos + 3)
+      const cleanedTitle = title(day.title, day.day_number)
+      doc.text(`${t('Day {n}', { n: day.day_number || index + 1 })}: ${cleanedTitle}`, margin + 3, yPos + 3)
 
       doc.setFontSize(9)
       doc.setFont('helvetica', 'normal')
       doc.setTextColor(120, 120, 120)
-      doc.text(formatShortDate(day.date), pageWidth - margin - 3, yPos + 3, { align: 'right' })
+      doc.text(formatShortDate(day.date, locale), pageWidth - margin - 3, yPos + 3, { align: 'right' })
 
       yPos += 12
 
@@ -495,7 +473,7 @@ export function generateItineraryPDF(
         doc.setFontSize(8)
         doc.setFont('helvetica', 'italic')
         doc.setTextColor(110, 110, 110)
-        doc.text(roadLine, margin + 5, yPos)
+        doc.text(road(roadLine), margin + 5, yPos)
         yPos += 5
       }
 
@@ -505,7 +483,7 @@ export function generateItineraryPDF(
         doc.setFont('helvetica', 'normal')
         doc.setTextColor(60, 60, 60)
 
-        const lines = doc.splitTextToSize(day.description, contentWidth - 10) as string[]
+        const lines = doc.splitTextToSize(sayLines(day.description), contentWidth - 10) as string[]
         for (const line of lines) {
           ensureRoom(4)
           doc.text(line, margin + 5, yPos)
@@ -529,7 +507,7 @@ export function generateItineraryPDF(
     doc.setFontSize(14)
     doc.setFont('helvetica', 'bold')
     doc.setTextColor(...brand)
-    doc.text('PRICING SUMMARY', margin, yPos)
+    doc.text(t('PRICING SUMMARY'), margin, yPos)
 
     yPos += 8
 
@@ -576,19 +554,19 @@ export function generateItineraryPDF(
       const services = Array.from(serviceMap.values())
       const rowTotals = roundLinesToTotal(services.map(s => s.total), currency)
       const serviceRows = services.map((s, i) => [
-        s.name,
+        say(s.name),
         s.quantity.toString(),
         formatCurrency(s.quantity > 0 ? rowTotals[i] / s.quantity : rowTotals[i], currency),
         formatCurrency(rowTotals[i], currency)
       ])
 
       if (serviceRows.length > 0) {
-        yPos = drawTable(doc, yPos, ['Service', 'Qty', 'Rate', 'Total'], serviceRows, [85, 20, 35, 40], margin, brand, brandTintLight)
+        yPos = drawTable(doc, yPos, ['Service', 'Qty', 'Rate', 'Total'].map(h => t(h)), serviceRows, [85, 20, 35, 40], margin, brand, brandTintLight)
       } else {
         doc.setFontSize(10)
         doc.setFont('helvetica', 'italic')
         doc.setTextColor(150, 150, 150)
-        doc.text('No services calculated yet', margin, yPos)
+        doc.text(t('No services calculated yet'), margin, yPos)
         yPos += 10
       }
     } else {
@@ -596,7 +574,7 @@ export function generateItineraryPDF(
       doc.setFontSize(10)
       doc.setFont('helvetica', 'normal')
       doc.setTextColor(80, 80, 80)
-      doc.text('Package includes all services as per itinerary.', margin, yPos)
+      doc.text(t('Package includes all services as per itinerary.'), margin, yPos)
       yPos += 10
     }
 
@@ -624,7 +602,7 @@ export function generateItineraryPDF(
     doc.setFontSize(9)
     doc.setFont('helvetica', 'normal')
     doc.setTextColor(255, 255, 255)
-    doc.text('TOTAL PRICE', pageWidth - margin - 75, yPos + 7)
+    doc.text(t('TOTAL PRICE'), pageWidth - margin - 75, yPos + 7)
 
     doc.setFontSize(16)
     doc.setFont('helvetica', 'bold')
@@ -639,7 +617,7 @@ export function generateItineraryPDF(
       doc.setFont('helvetica', 'normal')
       doc.setTextColor(100, 100, 100)
       const perPerson = totalPrice / totalPax
-      doc.text(`(${formatCurrency(perPerson, currency)} per person)`, pageWidth - margin, yPos, { align: 'right' })
+      doc.text(t('({amount} per person)', { amount: formatCurrency(perPerson, currency) }), pageWidth - margin, yPos, { align: 'right' })
       yPos += 10
     }
 
@@ -657,15 +635,15 @@ export function generateItineraryPDF(
     // water — printed on a hotel-only trip as much as a full tour.
     const tripServices = days.flatMap(d => (d.services || []) as Array<{ service_type?: string | null; service_name?: string | null }>)
     const standard = standardItems(readStandardLines(opts.customerPage), tripServices.map(s => s.service_type))
-    const line = (c: { heading: string; text: string | null }) => (c.text ? `${c.heading}: ${c.text}` : c.heading)
+    const line = (c: { heading: string; text: string | null }) => (c.text ? `${say(c.heading)}: ${say(c.text)}` : say(c.heading))
     const own = new Set(standard.included.map(c => c.heading.toLowerCase()))
-    const inclusions = [...tripInclusions(tripServices).filter(i => !own.has(i.toLowerCase())), ...standard.included.map(line)]
+    const inclusions = [...tripInclusions(tripServices).filter(i => !own.has(i.toLowerCase())).map(i => t(i)), ...standard.included.map(line)]
 
     if (inclusions.length > 0) {
       doc.setFontSize(12)
       doc.setFont('helvetica', 'bold')
       doc.setTextColor(...brand)
-      doc.text('INCLUSIONS', margin, yPos)
+      doc.text(t('INCLUSIONS'), margin, yPos)
       yPos += 6
 
       doc.setFontSize(9)
@@ -687,7 +665,7 @@ export function generateItineraryPDF(
     doc.setFontSize(12)
     doc.setFont('helvetica', 'bold')
     doc.setTextColor(...brand)
-    doc.text('EXCLUSIONS', margin, yPos)
+    doc.text(t('EXCLUSIONS'), margin, yPos)
     yPos += 6
 
     doc.setFontSize(9)
@@ -696,12 +674,12 @@ export function generateItineraryPDF(
 
     const ownHotels = ownHotelsNote(readOwnHotels(itinerary.own_hotels))
     const exclusions = [
-      ...(ownHotels ? [`Hotels: you book your own. ${ownHotels}`] : []),
-      'International flights',
-      'Travel insurance',
-      'Personal expenses and tips (optional)',
+      ...(ownHotels ? [`${t('Hotels: you book your own.')} ${say(ownHotels)}`] : []),
+      t('International flights'),
+      t('Travel insurance'),
+      t('Personal expenses and tips (optional)'),
       ...standard.notIncluded.map(line),
-      'Any items not mentioned in inclusions'
+      t('Any items not mentioned in inclusions')
     ]
 
     exclusions.flatMap(item => doc.splitTextToSize(`• ${item}`, pageWidth - margin * 2 - 3) as string[]).forEach(line => {
@@ -725,7 +703,7 @@ export function generateItineraryPDF(
       doc.setFontSize(12)
       doc.setFont('helvetica', 'bold')
       doc.setTextColor(...brand)
-      doc.text('PAYMENT TERMS', margin, yPos)
+      doc.text(t('PAYMENT TERMS'), margin, yPos)
       yPos += 6
     }
 
@@ -735,7 +713,7 @@ export function generateItineraryPDF(
 
     // The agency's own deposit and terms (Settings → Organization). This
     // printed "30% deposit… balance due 14 days before arrival" for everyone.
-    const terms = company.paymentTerms ? (doc.splitTextToSize(company.paymentTerms, contentWidth - 6) as string[]) : []
+    const terms = company.paymentTerms ? (doc.splitTextToSize(opts.wording?.paymentTerms ?? company.paymentTerms, contentWidth - 6) as string[]) : []
     terms.forEach(term => {
       ensureRoom(5)
       doc.text(term, margin + 3, yPos)
@@ -759,7 +737,7 @@ export function generateItineraryPDF(
       doc.setTextColor(150, 150, 150)
       const footerLine = identityFooterLine(company)
       if (footerLine) doc.text(footerLine, pageWidth / 2, footerY, { align: 'center' })
-      doc.text(`Page ${i} of ${totalPages}`, pageWidth - margin, footerY, { align: 'right' })
+      doc.text(t('Page {n} of {total}', { n: i, total: totalPages }), pageWidth - margin, footerY, { align: 'right' })
     }
 
 
