@@ -166,7 +166,7 @@ export default function ClientsPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Members, managers and admins</strong> add and edit clients.</li>
           <li><strong>Managers and admins</strong> delete them.</li>
-          <li><strong>Viewers</strong> see clients and change nothing.</li>
+          <li><strong>Viewers</strong> do not see clients, emails, chats or notes. Their dashboard shows how many messages need a reply.</li>
         </ul>
         <Tip>
           Keep preferences &mdash; dietary needs, hotel likes, interests &mdash; on the client, so the next trip starts from them.

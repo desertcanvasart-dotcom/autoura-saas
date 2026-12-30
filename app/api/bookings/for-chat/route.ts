@@ -6,6 +6,7 @@
 // their messages wait for someone (lib/extras-chat).
 
 import { NextRequest, NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 import { extrasAdmin } from '@/lib/booking-extras-db'
 import { tenantToday } from '@/lib/tenant-today'
@@ -19,6 +20,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export async function GET(request: NextRequest) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ error: auth.error }, { status: auth.status })
+  const closed = messagesDenied(auth.role)
+  if (closed) return closed
   const tenantId = auth.tenant_id
   const db = extrasAdmin()
   const q = request.nextUrl.searchParams

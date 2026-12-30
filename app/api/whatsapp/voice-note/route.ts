@@ -10,6 +10,7 @@
 // inbox plays it back through /api/whatsapp/media/[id] like an inbound one.
 
 import { assignOnReply } from '@/lib/inbox/who-replied'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
@@ -40,6 +41,8 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await requireAuth()
     if (auth.error !== null) return fail(auth.error, auth.status)
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const { supabase, tenant_id, user } = auth
     if (!supabase || !tenant_id || !user) return fail('Authentication failed', 401)
 

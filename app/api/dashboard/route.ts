@@ -211,7 +211,8 @@ export async function GET() {
     today,
     departures: { count: departuresRes.count ?? departures.length, items: departures.slice(0, 5) },
     outstanding: seesMoney ? { ...outstanding, totals, overdueTotals, items: topOwing } : null,
-    inbox: { count: inboxRes.count ?? inbox.length, items: inbox.slice(0, 3) },
+    // A viewer sees how many need a reply, not who wrote or what.
+    inbox: { count: inboxRes.count ?? inbox.length, items: seesMoney ? inbox.slice(0, 3) : [] },
     proposals: { count: proposals.length, items: proposals },
     quotes,
     clients: { total: clientsRes.error ? null : clientsRes.count ?? 0 },

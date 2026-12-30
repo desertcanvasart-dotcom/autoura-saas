@@ -59,3 +59,13 @@ export async function gateRole(level: RoleLevel): Promise<NextResponse | null> {
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   return roleDenied(auth.role, level)
 }
+
+/**
+ * A 403 for a viewer, on a route that sends customers' emails, chats or the
+ * team's notes; null for everybody who answers them. The database refuses a
+ * viewer's own login (migration 571); a route using the server's key has to
+ * ask here. A viewer's dashboard shows only how many need a reply.
+ */
+export function messagesDenied(role: string | null | undefined): NextResponse | null {
+  return costsDenied(role)
+}

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 
 // ============================================
@@ -21,6 +22,8 @@ export async function GET() {
   if (auth.error !== null) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   }
+  const closed = messagesDenied(auth.role)
+  if (closed) return closed
   const { supabase, tenant_id } = auth
 
   const { data: clients, error } = await supabase

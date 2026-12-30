@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { sendGuard } from '@/lib/send-guard'
 import { requireAuth } from '@/lib/supabase-server'
 import { sendFollowUp } from '@/lib/whatsapp/follow-up'
@@ -27,6 +28,8 @@ import { languageFromPreferred } from '@/lib/customer-language/languages'
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+  const closed = messagesDenied(auth.role)
+  if (closed) return closed
   const { supabase, tenant_id } = auth
   if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
   const { id } = await params
@@ -71,6 +74,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (sendGate) return sendGate
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+  const closed = messagesDenied(auth.role)
+  if (closed) return closed
   const { supabase, tenant_id } = auth
   if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
   const { id } = await params

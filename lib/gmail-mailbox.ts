@@ -1,3 +1,4 @@
+import { messagesDenied } from '@/lib/api-role-gate'
 import { sealToken } from '@/lib/token-crypto'
 // ============================================
 // The signed-in person's Gmail, in the company being worked in
@@ -67,6 +68,8 @@ export async function mailboxForSession(requestedUserId?: string | null): Promis
   if (auth.error !== null) {
     return { ok: false, response: NextResponse.json({ success: false, error: auth.error }, { status: auth.status }) }
   }
+  const closed = messagesDenied(auth.role)
+  if (closed) return { ok: false, response: closed }
   const userId = auth.user!.id
   if (requestedUserId && requestedUserId !== userId) {
     return { ok: false, response: NextResponse.json({ error: 'Unauthorized access to this user data' }, { status: 403 }) }

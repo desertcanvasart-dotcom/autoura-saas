@@ -2,7 +2,7 @@ import { orIlikeContains } from '@/lib/postgrest-search'
 import { NextRequest, NextResponse } from 'next/server'
 import { DEFAULT_CLIENT_STAGE } from '@/lib/client-stage'
 import { requireAuth } from '@/lib/supabase-server'
-import { roleDenied } from '@/lib/api-role-gate'
+import { roleDenied, messagesDenied } from '@/lib/api-role-gate'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { parseClientWrite, clientFullName, LEAD_SOURCES } from '@/lib/clients/client-fields'
 
@@ -24,6 +24,8 @@ export async function GET(request: NextRequest) {
     if (authResult.error !== null) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase, tenant_id } = authResult
 
     const { searchParams } = new URL(request.url)

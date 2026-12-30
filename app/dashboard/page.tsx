@@ -325,7 +325,8 @@ export default function DashboardPage() {
         </Panel>
         )}
 
-        <Panel
+        {/* Who wrote and what: staff only. A viewer has the number, above. */}
+        {staff && <Panel
           title="Waiting on your reply"
           icon={Inbox}
           href={staff ? '/inbox' : null}
@@ -345,7 +346,7 @@ export default function DashboardPage() {
               </span>
             </Row>
           ))}
-        </Panel>
+        </Panel>}
       </div>
 
       {/* Only the shortcuts this role can open (a viewer has none). */}

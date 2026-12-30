@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 import { latestReplyText } from '@/lib/email/translate-email'
 
@@ -12,6 +13,8 @@ interface StoredFile { filename?: string; mimeType?: string; size?: number }
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+  const closed = messagesDenied(auth.role)
+  if (closed) return closed
   const { supabase, tenant_id } = auth
   if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
   const { id } = await params

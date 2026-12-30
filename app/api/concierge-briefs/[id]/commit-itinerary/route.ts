@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 import { promoteBriefToThread } from '@/lib/concierge/promote-brief-to-thread'
 import { commitBriefToItinerary } from '@/lib/concierge/commit-brief-to-itinerary'
@@ -45,6 +46,8 @@ export async function GET(
         { status: authResult.status || 401 }
       )
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase } = authResult
 
     // The committed itinerary (if any) is reachable via the brief's thread.
@@ -84,6 +87,8 @@ export async function POST(
         { status: authResult.status || 401 }
       )
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase, tenant_id: tenantId } = authResult
     if (!tenantId) {
       return NextResponse.json(

@@ -212,7 +212,8 @@ describe('media', () => {
 describe('leads (enquiries)', () => {
   it('another company sees none of them', async () => {
     expect(await seen('bOwner', `SELECT 1 FROM publish_enquiries WHERE tenant_id = '${T.A}'`)).toBe(0)
-    expect(await seen('aViewer', `SELECT 1 FROM publish_enquiries`)).toBe(1)
+    expect(await seen('aMember', `SELECT 1 FROM publish_enquiries`)).toBe(1)
+    expect(await seen('aViewer', `SELECT 1 FROM publish_enquiries`)).toBe(0) // customers' words: staff only (571)
   })
   it('nobody signed in writes or alters one — enquiries come in through the server', async () => {
     expect(await as('bOwner', `INSERT INTO publish_enquiries (tenant_id, source) VALUES ('${T.A}', 'web_form')`)).toMatch(/permission denied/)

@@ -103,6 +103,20 @@ describe('travellers', () => {
   })
 })
 
+describe('messages and notes', () => {
+  it('the dashboard says how many need a reply, not who or what', async () => {
+    const inbox = async () => JSON.parse((await call('dashboard')).text).inbox
+    expect(await inbox()).toEqual({ count: 1, items: [] })
+    h.role = 'member'
+    expect((await inbox()).items).toHaveLength(1)
+  })
+  it.each(['bookings', 'bookings/[id]'])('%s: no notes for a viewer, notes for staff', async route => {
+    expect((await call(route)).text).not.toContain('SECRET-NOTE')
+    h.role = 'member'
+    expect((await call(route)).text).toContain('SECRET-NOTE')
+  })
+})
+
 describe('refused to a viewer, not to staff', () => {
   const CLOSED: Array<[string, string?]> = [
     ['supplier-rates'], ['cruises'], ['cruises/[id]'], ['guides/[id]'], ['resources/attractions'], ['resources/attractions/[id]'],
@@ -110,7 +124,13 @@ describe('refused to a viewer, not to staff', () => {
     ['partners'], ['partners/[id]/template-data'], ['quotes/b2c'], ['quotes/b2c/[id]/generate-pdf'], ['quotes/[type]/[id]/trip-writing'],
     ['bookings/[id]/extras'], ['bookings/[id]/extras/catalog'], ['bookings/[id]/rooming'], ['bookings/[id]/suppliers'],
     ['itineraries/[id]/generate-documents'], ['tasks/[id]/rate-requests'], ['tasks/[id]/run'], ['trip-cash/spends/[spendId]/receipt'],
-    ['whatsapp/media/[id]'], ['email/attachments'], ['pricing-grid/parse', 'POST'], ['whatsapp/send-quote', 'POST'],
+    ['whatsapp/media/[id]'], ['email/attachments'],
+    // Emails, chats and notes (571). The rest of the inbox reads with the viewer's own login, which 571 closes.
+    ['gmail/emails'], ['gmail/attachments'], ['gmail/labels'], ['email/conversations'], ['email/messages'], ['email/contacts'], ['leads'], ['clients'],
+    ['clients/past'], ['bookings/for-chat'], ['copilot/threads'], ['copilot/threads/[id]'], ['itineraries/[id]/messages'],
+    ['whatsapp/activity'], ['whatsapp/conversations/[id]/follow-up'], ['ai/suggest-reply'], ['ai/suggest-email-reply'], ['rate-requests/[id]/reply'],
+    ['whatsapp/messages', 'POST'], ['whatsapp/conversations', 'POST'], ['itineraries/[id]/messages', 'POST'], ['copilot/drafts/[id]/send', 'POST'],
+    ['email/polish', 'POST'], ['whatsapp/polish', 'POST'], ['pricing-grid/parse', 'POST'], ['whatsapp/send-quote', 'POST'],
   ]
   it.each(CLOSED)('%s', async (route, method = 'GET') => {
     const { status, text } = await call(route, method)
@@ -145,7 +165,7 @@ describe('a new route cannot forget', () => {
       if (!get) continue
       const head = src.split(/\nexport (?:async function|const) (?:GET|POST|PUT|PATCH|DELETE)\b/)[0]
       if (!/createAdminClient\(|adminDb\(|extrasAdmin\(|SERVICE_ROLE/.test(head + get)) continue
-      const asks = /costsDenied\(|gateRole\(|roleDenied\(|roleAllows\(|salesContext\(|approvalSession\(|canManage\(|pageReader\(|isViewer\(|_ROLES\.includes|ROLE_RANK|'owner'[^\]]*\]\.includes/
+      const asks = /costsDenied\(|messagesDenied\(|gateRole\(|roleDenied\(|roleAllows\(|salesContext\(|approvalSession\(|canManage\(|pageReader\(|isViewer\(|_ROLES\.includes|ROLE_RANK|'owner'[^\]]*\]\.includes/
       if (!asks.test(get) && !REVIEWED.has(route)) unchecked.push(route)
     }
     expect(unchecked).toEqual([])

@@ -5,8 +5,10 @@ import { bearerMatches } from '@/lib/support/probe-auth'
 // Passport scans are the most sensitive thing this system holds; the promise
 // made at upload is that we do not keep them past the trip. This executes
 // that promise: it deletes the OBJECT and keeps the ROW stamped purged_at —
-// the record that we held a document and destroyed it on schedule. The
-// extracted text fields on booking_passengers are untouched.
+// the record that we held a document and destroyed it on schedule.
+//
+// It also clears the typed passport numbers and expiry dates of trips that
+// ended more than 30 days ago (lib/portal/passport-details.ts); names stay.
 //
 // purge_after is READ, never recomputed — stamped at upload from the
 // booking's end date precisely so moving a booking later cannot silently
@@ -18,6 +20,7 @@ import { bearerMatches } from '@/lib/support/probe-auth'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-server'
 import { TRAVELLER_DOCS_BUCKET } from '@/lib/portal/traveller-documents'
+import { clearOldPassportDetails } from '@/lib/portal/passport-details'
 import { withJobRun } from '@/lib/support/job-runs'
 
 export const dynamic = 'force-dynamic'
@@ -37,6 +40,9 @@ async function getHandler(request: NextRequest) {
   try {
     const supabase = createAdminClient()
     const now = new Date().toISOString()
+    // First, so a problem with the files never keeps the numbers.
+    const passports = await clearOldPassportDetails(supabase, now.slice(0, 10))
+    const failures: string[] = passports.error ? [`passport details: ${passports.error}`] : []
 
     const { data: due, error } = await supabase
       .from('booking_passenger_documents')
@@ -47,11 +53,10 @@ async function getHandler(request: NextRequest) {
       .limit(500)
     if (error) {
       // Table absent = migration 301 pending; nothing to purge.
-      return NextResponse.json({ success: true, purged: 0, note: 'table not available' })
+      return NextResponse.json({ success: failures.length === 0, purged: 0, passportsCleared: passports.cleared, failures, note: 'table not available' })
     }
 
     let purged = 0
-    const failures: string[] = []
     for (let i = 0; i < (due ?? []).length; i += BATCH) {
       const batch = due!.slice(i, i + BATCH)
       const { error: removeError } = await supabase.storage
@@ -71,7 +76,7 @@ async function getHandler(request: NextRequest) {
       else purged += batch.length
     }
 
-    return NextResponse.json({ success: failures.length === 0, purged, failures })
+    return NextResponse.json({ success: failures.length === 0, purged, passportsCleared: passports.cleared, failures })
   } catch (err) {
     console.error('[purge-traveller-documents]', err)
     return NextResponse.json({ success: false, error: 'Purge failed' }, { status: 500 })

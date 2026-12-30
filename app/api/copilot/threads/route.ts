@@ -6,6 +6,7 @@
 // company and the policy allowed every company the person belonged to, so
 // someone in two companies got both queues at once.
 import { NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 import type { CopilotThreadSummary } from '@/app/types/copilot'
 
@@ -17,6 +18,8 @@ export async function GET() {
     if (auth.error || !auth.supabase || !auth.tenant_id) {
       return NextResponse.json({ success: false, error: auth.error || 'Not authenticated' }, { status: auth.status || 401 })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const { supabase, tenant_id } = auth
 
     // Latest inbox row per thread
