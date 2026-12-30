@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { DOCUMENT_WORDS, documentText, storedSentence } from '@/lib/customer-language/document-words'
+import { DOCUMENT_WORDS_EN, documentText, storedSentence } from '@/lib/customer-language/document-words'
+import '@/lib/customer-language/document-language-server'
+import { MESSAGE_WORDS_EN } from '@/lib/customer-language/document-message-words'
+import { packFor } from '@/lib/customer-language/packs'
 import { documentLanguage } from '@/lib/customer-language/document-language'
 import { generateInvoicePDF } from '@/lib/invoice-pdf-generator'
 import { generateReceiptPDF } from '@/lib/receipt-pdf-generator'
 import { cancellationLines, contractPrice, defaultContractTerms, governingLawNote, paymentTermsText, sanitizeContractEdits, standardTerms } from '@/lib/contract-terms'
-import { CONTRACT_WORDS, contractPartyText } from '@/lib/customer-language/contract-words'
+import { CONTRACT_WORDS_EN, contractPartyText } from '@/lib/customer-language/contract-words'
 import { generateContractPDF } from '@/lib/contract-pdf-generator'
 
 const invoice = {
@@ -25,8 +28,8 @@ const textOf = (pdf: { output: () => string }) =>
 
 describe('invoice and receipt wording', () => {
   it('Spanish has every phrase English has, with the same placeholders', () => {
-    const en = DOCUMENT_WORDS.en
-    const es = DOCUMENT_WORDS.es!
+    const en = { ...DOCUMENT_WORDS_EN, ...MESSAGE_WORDS_EN }
+    const es = packFor('es')!.document as unknown as typeof en
     for (const [key, value] of Object.entries(en)) {
       const own = es[key as keyof typeof es]
       expect(own, key).toBeDefined()
@@ -83,7 +86,8 @@ describe('the contract', () => {
     expect(standardTerms('Acme', settings, 'es').map(t => t.text.length)).toEqual(standardTerms('Acme', settings).map(t => t.text.length))
     expect(governingLawNote(settings, 'es')).toContain('la legislación egipcia')
     expect(es.paymentTerms).toContain('a la llegada a Egipto')
-    expect(Object.keys(CONTRACT_WORDS.es).sort()).toEqual(Object.keys(CONTRACT_WORDS.en).sort())
+    const own = Object.keys(packFor('es')!.contract).filter(k => k !== 'party')
+    expect(own.sort()).toEqual(Object.keys(CONTRACT_WORDS_EN).filter(k => k !== 'locale').sort())
   })
 
   it('writes the party and the price the Spanish way', () => {

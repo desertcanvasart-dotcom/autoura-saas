@@ -1,8 +1,8 @@
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { receiptNumberFor } from '@/lib/receipt-pdf-generator'
-import { documentLanguage } from '@/lib/customer-language/document-language'
-import { documentText } from '@/lib/customer-language/document-words'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
+import { documentMessage } from '@/lib/customer-language/document-message-words'
 import { NextRequest, NextResponse } from 'next/server'
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
@@ -142,7 +142,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Client phone not found' }, { status: 400 })
     }
 
-    const text = documentText(await documentLanguage(supabase, authResult.tenant_id, receipt.of))
+    const text = documentMessage(await documentLanguage(supabase, authResult.tenant_id, receipt.of))
     const { w, fill } = text
     const receiptNumber = receipt.receiptNumber
     const amount = text.money(receipt.amount, receipt.currency)

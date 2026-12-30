@@ -1,8 +1,8 @@
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { serverPdfFontFor } from '@/lib/pdf/jspdf-font-server'
-import { documentLanguage } from '@/lib/customer-language/document-language'
-import { documentText } from '@/lib/customer-language/document-words'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
+import { documentMessage } from '@/lib/customer-language/document-message-words'
 import type { CustomerLanguage } from '@/lib/customer-language/languages'
 import { NextRequest, NextResponse } from 'next/server'
 import { loadSenderTenant, type SenderTenant } from '@/lib/sender-tenant'
@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
     const businessName = senderTenant?.company_name || ''
     const businessEmail = senderTenant?.contact_email || ''
 
-    const text = documentText(language)
+    const text = documentMessage(language)
     const { w, fill } = text
     const longDate = { day: 'numeric', month: 'long', year: 'numeric' } as const
     const issueDate = text.date(invoice.issue_date, longDate)

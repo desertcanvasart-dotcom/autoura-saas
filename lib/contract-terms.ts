@@ -16,18 +16,16 @@
 
 import { formatMoney } from '@/lib/currency-totals'
 import { moneyIn } from '@/lib/customer-language/money'
+import { fill } from '@/lib/customer-language/packs'
 import { isCustomerLanguage } from '@/lib/customer-language/languages'
 import type { ContractLanguage } from '@/lib/customer-language/contract-words'
-import { DEFAULT_DEPOSIT_PERCENT } from '@/lib/bookings/deposit-rule'
+import {
+  DEFAULT_DEPOSIT_PERCENT, clausesIn, clean, contractDepositPercent, contractSettingsFromTenant, countryIn, paymentTermsText,
+  type ContractSettings,
+} from '@/lib/contract-payment'
 
-export interface ContractSettings {
-  /** Where the operator runs its trips, e.g. "Egypt". */
-  operatingCountry?: string | null
-  /** e.g. "Egyptian law" or "the laws of England and Wales". */
-  governingLaw?: string | null
-  /** Settings → Organization → deposit; the contract's default. */
-  depositPercent?: number | null
-}
+export { DEFAULT_DEPOSIT_PERCENT, contractDepositPercent, contractSettingsFromTenant, paymentTermsText }
+export type { ContractSettings }
 
 export interface ContractTerms {
   depositPercentage: number
@@ -44,88 +42,25 @@ export interface ContractTerms {
   specialNotes: string
 }
 
-// The same default a booking's deposit falls back to, so the contract asks for
-// what the booking will (it said 10% while bookings asked 30%).
-export { DEFAULT_DEPOSIT_PERCENT }
-
-const clean = (s: string | null | undefined) => (s ?? '').trim()
-
-/** The settings as the tenant row holds them (select('*') or a narrower read). */
-export function contractSettingsFromTenant(t: {
-  operating_country?: string | null
-  contract_governing_law?: string | null
-  deposit_percent?: number | string | null
-} | null | undefined): ContractSettings {
-  const deposit = t?.deposit_percent
-  return {
-    operatingCountry: typeof t?.operating_country === 'string' ? t.operating_country : null,
-    governingLaw: typeof t?.contract_governing_law === 'string' ? t.contract_governing_law : null,
-    depositPercent: deposit === null || deposit === undefined || deposit === '' ? null : Number(deposit),
-  }
-}
-
-export function contractDepositPercent(s: ContractSettings): number {
-  const p = s.depositPercent
-  return typeof p === 'number' && Number.isFinite(p) && p >= 0 && p <= 100 ? p : DEFAULT_DEPOSIT_PERCENT
-}
-
-/** Country names as Spanish writes them; one not listed stays as typed. */
-const COUNTRY_ES: Record<string, string> = { Egypt: 'Egipto', Jordan: 'Jordania', Morocco: 'Marruecos', Turkey: 'Turquía', Spain: 'España', Japan: 'Japón' }
-/** The governing law is typed in Settings; the usual English ones are said in Spanish. */
-const LAW_ES: Record<string, string> = {
-  'egyptian law': 'la legislación egipcia', 'spanish law': 'la legislación española', 'jordanian law': 'la legislación jordana',
-  'moroccan law': 'la legislación marroquí', 'japanese law': 'la legislación japonesa',
-  'the laws of england and wales': 'la legislación de Inglaterra y Gales',
-}
-const lawIn = (law: string, language: ContractLanguage) => (language === 'es' ? LAW_ES[law.toLowerCase()] ?? law : law)
-const countryIn = (country: string, language: ContractLanguage) => (language === 'es' ? COUNTRY_ES[country] ?? country : country)
-
-/** The default payment-terms sentence for a deposit and the operator's country. */
-export function paymentTermsText(depositPercent: number, s: ContractSettings, language: ContractLanguage = 'en'): string {
-  const country = countryIn(clean(s.operatingCountry), language)
-  if (language === 'es') {
-    const balance = country
-      ? `El saldo restante se paga a la llegada a ${country}.`
-      : 'El saldo restante se paga antes del inicio del viaje.'
-    return `Al reservar se requiere un depósito del ${depositPercent} % para asegurar la reserva. ${balance}`
-  }
-  const balance = country
-    ? `The remaining balance is to be paid upon arrival in ${country}.`
-    : 'The remaining balance is to be paid before the tour starts.'
-  return `A ${depositPercent}% deposit is required at the time of booking to secure the reservation. ${balance}`
-}
+/** The governing law is typed in Settings; the usual English ones are translated. */
+const lawIn = (law: string, language: ContractLanguage) => clausesIn(language)?.laws[law.toLowerCase()] ?? law
 
 export function defaultContractTerms(s: ContractSettings, language: ContractLanguage = 'en'): ContractTerms {
   const deposit = contractDepositPercent(s)
-  if (language === 'es') return {
+  const own = clausesIn(language)
+  if (own) return {
     depositPercentage: deposit,
-    paymentTerms: paymentTermsText(deposit, s, 'es'),
-    inclusions: [
-      'Transporte privado en todo momento: todos los traslados de aeropuerto',
-      'Guía privado y acreditado para las visitas',
-      'Entradas a todos los lugares indicados',
-      'Alojamiento según el itinerario',
-      'Vuelos internos según el itinerario',
-      'Comidas según el itinerario',
-      'Todos los impuestos y cargos por servicio',
-    ],
-    exclusions: [
-      'Vuelos internacionales',
-      'Comidas no indicadas en el itinerario',
-      'Propinas para su guía (se agradecen, pero no son obligatorias)',
-      'Seguro de viaje',
-      'Gastos personales',
-      'Tasas de visado (si corresponde)',
-      'Actividades opcionales no mencionadas en el itinerario',
-    ],
-    cancellation45Days: 'Las cancelaciones recibidas 45 días antes de la fecha del viaje se reembolsan en su totalidad.',
-    cancellation44to30Days: 'Las cancelaciones recibidas entre 44 y 30 días antes de la fecha del viaje tienen unos gastos de cancelación del 15 %.',
-    cancellation29to15Days: 'Las cancelaciones recibidas entre 29 y 15 días antes de la fecha del viaje tienen unos gastos de cancelación del 40 %.',
-    cancellation14to0Days: 'Las cancelaciones recibidas entre 14 y 0 días antes de la fecha del viaje tienen unos gastos de cancelación del 100 %.',
-    flightCancellation: 'La cancelación de cualquier billete (nacional y/o internacional) tiene un cargo del 50 % del precio del vuelo desde el primer día de la reserva.',
-    noShowPolicy: 'Los clientes que no se presenten a la salida sin aviso previo perderán el 100 % del precio del viaje.',
-    forceMajeure: 'En caso de cancelación por causas de fuerza mayor (catástrofes naturales, inestabilidad política, restricciones por pandemia, etc.), el Prestador del servicio colaborará con los clientes para cambiar las fechas o emitir un saldo para un viaje futuro, según las condiciones de los proveedores.',
-    specialNotes: 'Seguridad y comodidad: asistencia en todos los aeropuertos, equipos de confianza verificados y atención por WhatsApp las 24 horas.\nA tener en cuenta: agua embotellada cada día y restaurantes elegidos por su limpieza e higiene.',
+    paymentTerms: paymentTermsText(deposit, s, language),
+    inclusions: [...own.inclusions],
+    exclusions: [...own.exclusions],
+    cancellation45Days: own.cancellation45Days,
+    cancellation44to30Days: own.cancellation44to30Days,
+    cancellation29to15Days: own.cancellation29to15Days,
+    cancellation14to0Days: own.cancellation14to0Days,
+    flightCancellation: own.flightCancellation,
+    noShowPolicy: own.noShowPolicy,
+    forceMajeure: own.forceMajeure,
+    specialNotes: own.specialNotes,
   }
   return {
     depositPercentage: deposit,
@@ -161,58 +96,32 @@ export function defaultContractTerms(s: ContractSettings, language: ContractLang
 
 /** The cancellation section, as both the page and the PDF print it. */
 export function cancellationLines(t: Pick<ContractTerms, 'cancellation45Days' | 'cancellation44to30Days' | 'cancellation29to15Days' | 'cancellation14to0Days'>, language: ContractLanguage = 'en'): string[] {
+  const own = clausesIn(language)
   return [
-    language === 'es'
-      ? 'Los billetes de vuelos internos son la única parte del viaje no reembolsable desde el primer día.'
-      : 'Domestic tickets are the only non-refundable part of the trip from day 1.',
+    own?.domesticTickets ?? 'Domestic tickets are the only non-refundable part of the trip from day 1.',
     t.cancellation45Days,
     t.cancellation44to30Days,
     t.cancellation29to15Days,
     t.cancellation14to0Days,
-    language === 'es'
-      ? 'Los gastos de cancelación se aplican solo a la parte de alojamiento.'
-      : 'Cancellation fees will be applied on accommodation portions only.',
+    own?.accommodationOnly ?? 'Cancellation fees will be applied on accommodation portions only.',
   ].filter(l => clean(l))
 }
 
 /** The fixed terms and conditions, numbered as the page shows them. */
 export function standardTerms(provider: string, s: ContractSettings, language: ContractLanguage = 'en'): { title: string; text: string[] }[] {
-  const who = clean(provider) || (language === 'es' ? 'el Prestador del servicio' : 'The Service Provider')
+  const own = clausesIn(language)
+  const who = clean(provider) || own?.provider || 'The Service Provider'
   const country = countryIn(clean(s.operatingCountry), language)
   const law = lawIn(clean(s.governingLaw), language)
-  if (language === 'es') return [
-    { title: 'Confirmación de la reserva', text: [`Este contrato es vinculante desde que ${who} recibe el depósito exigido y el contrato firmado.`] },
-    {
-      title: 'Documentación de viaje',
-      text: [`Los clientes son responsables de disponer de pasaportes, visados y cualquier documentación sanitaria en vigor necesaria para viajar${country ? ` a ${country}` : ''}.`],
-    },
-    {
-      title: 'Salud y seguridad',
-      text: [
-        'Los clientes deben informar de cualquier enfermedad o condición médica que pueda afectar a su participación en las actividades del viaje',
-        'El seguro de viaje es muy recomendable y puede ser obligatorio',
-        'Los clientes participan en todas las actividades bajo su propia responsabilidad',
-      ],
-    },
-    {
-      title: 'Cambios en el itinerario',
-      text: [`${who.charAt(0).toUpperCase() + who.slice(1)} se reserva el derecho de modificar el itinerario por circunstancias ajenas a su control. Se hará todo lo posible por ofrecer alternativas adecuadas de igual valor. No se reembolsan las actividades perdidas por circunstancias personales del cliente.`],
-    },
-    {
-      title: 'Limitación de responsabilidad',
-      text: [`La responsabilidad de ${who} se limita al precio del viaje contratado. No respondemos de retrasos, cancelaciones o cambios realizados por proveedores externos.`],
-    },
-    {
-      title: 'Resolución de conflictos',
-      text: [law
-        ? `Cualquier disputa derivada de este contrato se resolverá mediante arbitraje conforme a ${law}.`
-        : 'Cualquier disputa derivada de este contrato se resolverá mediante arbitraje conforme a la legislación del país en el que esté registrado el Prestador del servicio.'],
-    },
-    {
-      title: 'Protección de datos',
-      text: ['Los datos del cliente se utilizan únicamente para prestar los servicios del viaje y se tratan conforme a la normativa de privacidad aplicable.'],
-    },
-  ]
+  if (own) {
+    const values = { provider: who, to: country ? fill(own.documentsTo, { country }) : '' }
+    const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+    return own.standard.map((section, i) => ({
+      title: section.title,
+      // The sixth section is the dispute clause, which names the law when set.
+      text: (i === 5 && law ? [fill(own.disputeWithLaw, { law })] : section.text).map(t => capital(fill(t, values))),
+    }))
+  }
   return [
     { title: 'Booking confirmation', text: [`This contract becomes binding upon receipt of the required deposit and signed contract by ${who}.`] },
     {
@@ -251,11 +160,8 @@ export function standardTerms(provider: string, s: ContractSettings, language: C
 /** The closing line under the signatures. */
 export function governingLawNote(s: ContractSettings, language: ContractLanguage = 'en'): string {
   const law = lawIn(clean(s.governingLaw), language)
-  if (language === 'es') {
-    return law
-      ? `Este contrato se rige por ${law}, y cualquier disputa se someterá a la jurisdicción de sus tribunales.`
-      : 'Este contrato se rige por la legislación del país en el que esté registrado el Prestador del servicio.'
-  }
+  const own = clausesIn(language)
+  if (own) return law ? fill(own.lawNote, { law }) : own.lawNoteNone
   return law
     ? `This contract is governed by ${law}, and any disputes will be subject to the jurisdiction of its courts.`
     : 'This contract is governed by the law of the country in which the Service Provider is registered.'
@@ -263,8 +169,8 @@ export function governingLawNote(s: ContractSettings, language: ContractLanguage
 
 /** "To be confirmed" for a trip with no price — never "NaN" or a crash. */
 export function contractPrice(total: number | null | undefined, currency: string | null | undefined, language: ContractLanguage = 'en'): string {
-  if (typeof total !== 'number' || !Number.isFinite(total)) return language === 'es' ? 'Por confirmar' : 'To be confirmed'
-  if (language === 'es' && currency) return moneyIn('es')(total, currency)
+  if (typeof total !== 'number' || !Number.isFinite(total)) return clausesIn(language)?.toBeConfirmed ?? 'To be confirmed'
+  if (clausesIn(language) && currency) return moneyIn(language)(total, currency)
   // The currency's decimals and separators, the same on every reader's
   // screen — toLocaleString() followed the browser's locale and dropped the
   // cents ("EUR 1.234,5").

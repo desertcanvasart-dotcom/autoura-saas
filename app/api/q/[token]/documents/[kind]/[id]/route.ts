@@ -12,7 +12,7 @@ import { checkPublicHttpUrl } from '@/lib/ssrf-guard'
 import { serverPdfFontFor } from '@/lib/pdf/jspdf-font-server'
 import { generateInvoicePDF } from '@/lib/invoice-pdf-generator'
 import { generateReceiptPDF } from '@/lib/receipt-pdf-generator'
-import { documentLanguage } from '@/lib/customer-language/document-language'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
 
 /**
  * GET /api/q/<token>/documents/<kind>/<id>: an invoice or receipt PDF from the

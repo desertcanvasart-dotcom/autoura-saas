@@ -1,6 +1,6 @@
 'use client'
 
-import { documentLanguage } from '@/lib/customer-language/document-language'
+import { loadDocumentLanguage } from '@/lib/customer-language/document-language'
 import { createClient } from '@/app/supabase'
 import { formatMoney } from '@/lib/currency-totals'
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
@@ -14,7 +14,7 @@ import { Download, Loader2 } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { BackLink } from '@/components/nav/TripNav'
 import { paymentInvoiceShape } from '@/lib/payment-invoice'
-import { contractDepositPercent, contractSettingsFromTenant, paymentTermsText } from '@/lib/contract-terms'
+import { contractDepositPercent, contractSettingsFromTenant, paymentTermsText } from '@/lib/contract-payment'
 
 interface Payment {
   id: string
@@ -118,7 +118,7 @@ export default function InvoicePage() {
       }
       
       const { downloadInvoicePDF } = await import('@/lib/invoice-pdf-generator')
-      const language = await documentLanguage(createClient(), tenant?.id, { itineraryId: payment.itinerary_id })
+      const language = await loadDocumentLanguage(createClient(), tenant?.id, { itineraryId: payment.itinerary_id })
       downloadInvoicePDF(invoiceData, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(invoiceData, identityFromTenant(tenant)), language)
     } catch (error) {
       console.error('Error downloading PDF:', error)

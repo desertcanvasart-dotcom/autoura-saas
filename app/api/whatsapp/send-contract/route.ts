@@ -13,8 +13,8 @@ import { generateContractPDF } from '@/lib/contract-pdf-generator'
 import { identityFromTenant } from '@/lib/company-identity'
 import { checkPublicHttpUrl } from '@/lib/ssrf-guard'
 import { contractPrice, contractSettingsFromTenant, sanitizeContractEdits } from '@/lib/contract-terms'
-import { CONTRACT_WORDS, contractDate, contractLanguage, contractPartyText } from '@/lib/customer-language/contract-words'
-import { documentLanguage } from '@/lib/customer-language/document-language'
+import { contractWords, contractDate, contractLanguage, contractPartyText } from '@/lib/customer-language/contract-words'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
 
 export async function POST(request: NextRequest) {
   // Staff only, and a per-person and per-company ceiling (lib/send-guard).
@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
       ? edits.totalCost
       : clientTotal > 0 ? clientTotal : null
     const language = edits.language ?? contractLanguage(await documentLanguage(supabase, authResult.tenant_id, { clientId: itinerary.client_id, itineraryId }))
-    const w = CONTRACT_WORDS[language]
+    const w = contractWords(language)
     const tourName = edits.tourName?.trim() || itinerary.trip_name || w.yourTour
 
     // Generate contract PDF
