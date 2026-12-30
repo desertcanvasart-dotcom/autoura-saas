@@ -8,6 +8,7 @@
 // supplier's reply link and the deadline job all call this — never an
 // UPDATE of `status` of their own.
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   canTransition, isCovered, normalizeStatus, replyDeadline, type CoveredBy, type ServiceBookingStatus,
@@ -73,7 +74,7 @@ export async function transitionServiceBooking(
     .eq('booking_id', input.bookingId)
     .maybeSingle()
   if (readErr) return { ok: false, status: 500, error: readErr.message }
-  if (!row) return { ok: false, status: 404, error: 'Service booking not found' }
+  if (!row) return { ok: false, status: 404, error: msg('Service booking not found') }
 
   const check = canTransition(row.status as string | null, input.to, (row.resource_kind as CoveredBy) ?? 'supplier')
   if (!check.ok) return { ok: false, status: 409, error: check.reason }
@@ -87,7 +88,7 @@ export async function transitionServiceBooking(
     .select()
     .maybeSingle()
   if (error) return { ok: false, status: 500, error: error.message }
-  if (!updated) return { ok: false, status: 409, error: 'Someone else changed this line just now — reload and try again' }
+  if (!updated) return { ok: false, status: 409, error: msg('Someone else changed this line just now — reload and try again') }
 
   // Back to To arrange, or not needed: the direct assignment it made is
   // cancelled too, so "who is assigned" (itinerary_resources) stays true.

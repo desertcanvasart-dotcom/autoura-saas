@@ -1,6 +1,6 @@
 # Autoura in Spanish, then French and Japanese
 
-Status: **2026-12-30. Stages 1 and 2 are live; stage 3: sales board and trip plans are live, quotes are built. The owner's choices are in section 6.**
+Status: **2026-12-31. Stages 1 and 2 are live; stage 3: sales board, trip plans and quotes are live, bookings are built. The owner's choices are in section 6.**
 
 Goal: a travel company in Spain can use Autoura, and its travellers can read what it sends, in Spanish. French and Japanese follow on the same structure.
 
@@ -100,7 +100,7 @@ Each line is one or a few small pull requests. Nothing is merged, deployed or ch
 |---|---|---|
 | 1 | **Built.** Foundation, language choice for each person, date and money formats, the missing-translation check, sidebar, top bar, settings menu, search box and sign-in in Spanish. The notification bell waits for other work on it to land; the company-default setting comes with stage 7 | 1 |
 | 2 | What travellers receive: close the gaps in section 1; make customer and website Spanish use one tone | 2–3 |
-| 3 | **Started: sales board and trip plans built.** Daily selling: Quote Builder, quotes, bookings, itineraries, trip plans, sales board (with their server messages) | 4–5 |
+| 3 | **Started: sales board, trip plans, quotes and bookings built.** Daily selling: Quote Builder, quotes, bookings, itineraries, trip plans, sales board (with their server messages) | 4–5 |
 | 4 | Communicate, Home, Reports | 3 |
 | 5 | Contacts, Operate, Finance | 4 |
 | 6 | Rates, Products, Settings, Publish; comma decimals in imports | 4–5 |

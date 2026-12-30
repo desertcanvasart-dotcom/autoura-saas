@@ -1,5 +1,7 @@
 // What a flight is, and what counts as one. Pure: the form uses it too.
 
+import { msg } from '@/lib/i18n/core'
+
 export const DIRECTIONS = ['arrival', 'departure'] as const
 export type Direction = (typeof DIRECTIONS)[number]
 
@@ -30,7 +32,7 @@ function realDate(v: string): boolean {
 export function cleanFlight(body: unknown): { ok: true; direction: Direction; fields: FlightFields | null } | { ok: false; error: string } {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
   const direction = DIRECTIONS.find(d => d === b.direction)
-  if (!direction) return { ok: false, error: 'Say whether it is the arrival or the departure.' }
+  if (!direction) return { ok: false, error: msg('Say whether it is the arrival or the departure.') }
   const fields: FlightFields = {
     flight_number: text(b.flight_number, 12)?.toUpperCase().replace(/\s+/g, '') ?? null,
     flight_date: text(b.flight_date, 10),
@@ -38,9 +40,9 @@ export function cleanFlight(body: unknown): { ok: true; direction: Direction; fi
     airport: text(b.airport, 80),
     note: text(b.note, 300),
   }
-  if (fields.flight_number && !/^[A-Z0-9-]+$/.test(fields.flight_number)) return { ok: false, error: 'Please check the flight number.' }
-  if (fields.flight_date && !realDate(fields.flight_date)) return { ok: false, error: 'Please check the date.' }
-  if (fields.flight_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(fields.flight_time)) return { ok: false, error: 'Please check the time.' }
+  if (fields.flight_number && !/^[A-Z0-9-]+$/.test(fields.flight_number)) return { ok: false, error: msg('Please check the flight number.') }
+  if (fields.flight_date && !realDate(fields.flight_date)) return { ok: false, error: msg('Please check the date.') }
+  if (fields.flight_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(fields.flight_time)) return { ok: false, error: msg('Please check the time.') }
   return { ok: true, direction, fields: Object.values(fields).some(Boolean) ? fields : null }
 }
 
@@ -53,3 +55,9 @@ export function flightComplete(f: Pick<FlightFields, 'flight_number' | 'flight_d
 export function flightLine(f: FlightFields): string {
   return [f.flight_number, [f.flight_date, f.flight_time?.slice(0, 5)].filter(Boolean).join(' '), f.airport].filter(Boolean).join(', ')
 }
+
+/** The trip page's words that the office's copy of the form says too. */
+export const FLIGHT_WORDS = [
+  'flightsText', 'flightsLoadFailed', 'loading', 'saveFailed', 'flightCheck', 'flightArrival', 'flightDeparture', 'flightNotYet', 'flightChange', 'add',
+  'flightNumber', 'flightAirport', 'flightDate', 'flightLands', 'flightLeaves', 'flightNote', 'saving', 'flightSave', 'cancel', 'saved', 'flightsTitle',
+] as const

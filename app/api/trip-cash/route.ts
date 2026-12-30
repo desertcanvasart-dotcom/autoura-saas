@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -28,6 +29,6 @@ export async function GET() {
     return NextResponse.json({ success: true, data: cashOut(rows as never, spends.data ?? [], today) })
   } catch (e) {
     console.error('trip cash list:', e)
-    return NextResponse.json({ success: false, error: 'The trip cash could not be read.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The trip cash could not be read.') }, { status: 500 })
   }
 }

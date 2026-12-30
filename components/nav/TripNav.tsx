@@ -13,6 +13,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { safeReturnPath, tripIdOfPath, FROM_PARAM } from '@/lib/nav/return-to'
 
 export interface TripSummary {
@@ -69,6 +70,7 @@ export function BackLink({ fallbackHref, fallbackLabel, trip }: {
   /** The trip this record belongs to, when the page already has it. */
   trip?: TripSummary | null
 }) {
+  const { t } = useI18n()
   const from = useReturnPath()
   const fromTripId = tripIdOfPath(from)
   const fromTrip = useTrip(fromTripId, trip)
@@ -77,13 +79,13 @@ export function BackLink({ fallbackHref, fallbackLabel, trip }: {
   const pathOf = (h: string) => h.split(/[?#]/)[0]
   const label = !from || pathOf(from) === pathOf(fallbackHref)
     ? fallbackLabel
-    : fromTripId ? (fromTrip?.code || 'Trip') : 'Back'
+    : fromTripId ? (fromTrip?.code || t('Trip')) : t('Back')
 
   return (
     <Link
       href={href}
-      title={`Back to ${label}`}
-      aria-label={`Back to ${label}`}
+      title={t('Back to {page}', { page: label })}
+      aria-label={t('Back to {page}', { page: label })}
       className="inline-flex items-center gap-1.5 -ml-2 px-2 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors shrink-0"
       data-testid="back-link"
     >
@@ -99,18 +101,19 @@ export function TripBreadcrumb({ itineraryId, trip, current }: {
   /** This page's own name (e.g. the booking code); the last, unlinked crumb. */
   current?: string | null
 }) {
+  const { t } = useI18n()
   const info = useTrip(itineraryId, trip)
   if (!itineraryId) return null
 
   const tripLabel = info?.code
     ? (info.name ? `${info.code} · ${info.name}` : info.code)
-    : 'Trip'
+    : t('Trip')
 
   return (
-    <nav aria-label="Breadcrumb" className="mb-2 text-xs text-gray-500" data-testid="trip-breadcrumb">
+    <nav aria-label={t('Breadcrumb')} className="mb-2 text-xs text-gray-500" data-testid="trip-breadcrumb">
       <ol className="flex flex-wrap items-center gap-1 min-w-0">
         <li>
-          <Link href="/itineraries" className="hover:text-gray-800 hover:underline">Itineraries</Link>
+          <Link href="/itineraries" className="hover:text-gray-800 hover:underline">{t('Itineraries')}</Link>
         </li>
         <li aria-hidden="true"><ChevronRight className="w-3 h-3" /></li>
         <li className="min-w-0">

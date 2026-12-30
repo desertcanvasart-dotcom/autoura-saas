@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { CalendarDays, Sparkles, X } from 'lucide-react'
+import { useBookingWords } from '@/components/booking/useBookingWords'
 import BookingExtrasPanel from '@/components/BookingExtrasPanel'
 import type { ChatRef } from '@/lib/extras-chat/chat-ref'
 
@@ -36,6 +37,7 @@ export default function ChatBookingBar({ lookup, chat, refreshKey, ask, onAskDon
   onOffer?: (text: string) => void
   className?: string
 }) {
+  const { t, tn, day } = useBookingWords()
   const [bookings, setBookings] = useState<ChatBooking[]>([])
   const [chosen, setChosen] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
@@ -57,8 +59,8 @@ export default function ChatBookingBar({ lookup, chat, refreshKey, ask, onAskDon
   // A message is read a few seconds after it arrives: look once more.
   useEffect(() => {
     if (refreshKey === undefined) return
-    const t = setTimeout(() => { void load() }, 20_000)
-    return () => clearTimeout(t)
+    const later = setTimeout(() => { void load() }, 20_000)
+    return () => clearTimeout(later)
   }, [load, refreshKey])
   useEffect(() => { onBookings?.(bookings.length) }, [bookings.length, onBookings])
 
@@ -74,10 +76,10 @@ export default function ChatBookingBar({ lookup, chat, refreshKey, ask, onAskDon
   if (!bookings.length) return null
   const booking = bookings.find(b => b.id === chosen) ?? bookings.find(b => b.waiting > 0) ?? bookings[0]
   const label = (b: ChatBooking) =>
-    [b.booking_number, b.start_date && new Date(`${b.start_date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })].filter(Boolean).join(' · ')
+    [b.booking_number, b.start_date && day(b.start_date)].filter(Boolean).join(' · ')
 
   const picker = bookings.length > 1 && (
-    <select aria-label="Which booking" value={booking.id} onChange={e => setChosen(e.target.value)}
+    <select aria-label={t('Which booking')} value={booking.id} onChange={e => setChosen(e.target.value)}
       className="text-xs border border-gray-300 rounded-lg px-2 py-1 bg-white max-w-[14rem]">
       {bookings.map(b => <option key={b.id} value={b.id}>{label(b)}</option>)}
     </select>
@@ -95,20 +97,20 @@ export default function ChatBookingBar({ lookup, chat, refreshKey, ask, onAskDon
         <button type="button" onClick={() => setOpen(true)}
           className={`ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border ${booking.waiting ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100' : 'text-primary-500 border-primary-500 hover:bg-[#e8ede3]'}`}>
           <Sparkles className="w-3.5 h-3.5" />
-          {booking.waiting ? `${booking.waiting} extra${booking.waiting === 1 ? '' : 's'} to add` : 'Extras'}
+          {booking.waiting ? tn(booking.waiting, { one: '{count} extra to add', other: '{count} extras to add' }) : t('Extras')}
         </button>
       </div>
 
       {showing && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={close}>
-          <div role="dialog" aria-modal="true" aria-label="Extras on the booking" onClick={e => e.stopPropagation()}
+          <div role="dialog" aria-modal="true" aria-label={t('Extras on the booking')} onClick={e => e.stopPropagation()}
             className="bg-white w-full max-w-xl h-full overflow-y-auto p-5 shadow-2xl">
             <div className="flex items-center justify-between gap-3 mb-4">
               <div className="min-w-0">
                 {picker || <p className="text-sm font-medium text-gray-900">{label(booking)}</p>}
                 {booking.trip_name && <p className="text-xs text-gray-600 truncate">{booking.trip_name}</p>}
               </div>
-              <button type="button" onClick={close} aria-label="Close" className="p-2 rounded-lg hover:bg-gray-100"><X className="w-4 h-4 text-gray-500" /></button>
+              <button type="button" onClick={close} aria-label={t('Close')} className="p-2 rounded-lg hover:bg-gray-100"><X className="w-4 h-4 text-gray-500" /></button>
             </div>
             <BookingExtrasPanel key={booking.id + (ask ?? '')} bare bookingId={booking.id}
               chat={{ ...chat, words: ask?.trim().slice(0, 300) || null }}

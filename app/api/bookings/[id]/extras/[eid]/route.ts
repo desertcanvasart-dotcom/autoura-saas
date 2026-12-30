@@ -8,6 +8,7 @@
 // it does so through the single recompute in ../recompute.ts. Withdrawing a
 // confirmed extra runs the same recompute and takes the money back out.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { extrasAdmin } from '@/lib/booking-extras-db'
@@ -42,12 +43,12 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
     .eq('booking_id', id)
     .eq('tenant_id', tenantId)
     .maybeSingle()
-  if (!extra) return NextResponse.json({ error: 'Extra not found' }, { status: 404 })
+  if (!extra) return NextResponse.json({ error: msg('Extra not found') }, { status: 404 })
 
   if (extra.invoiced_at) {
     // Once it is on a customer's invoice it is a document, not a draft.
     return NextResponse.json(
-      { error: 'This extra has already been invoiced. Issue a credit or a new invoice instead.' },
+      { error: msg('This extra has already been invoiced. Issue a credit or a new invoice instead.') },
       { status: 409 }
     )
   }
@@ -58,7 +59,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
   // ---------- the editable fields ----------
   if (typeof body?.title === 'string') {
     const title = body.title.trim()
-    if (!title) return NextResponse.json({ error: 'A title is required' }, { status: 400 })
+    if (!title) return NextResponse.json({ error: msg('A title is required') }, { status: 400 })
     updates.title = title
   }
   if (body?.description !== undefined) {
@@ -66,7 +67,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
   }
   if (body?.quantity !== undefined) {
     const q = Math.floor(Number(body.quantity))
-    if (!Number.isFinite(q) || q < 1) return NextResponse.json({ error: 'Quantity must be at least 1' }, { status: 400 })
+    if (!Number.isFinite(q) || q < 1) return NextResponse.json({ error: msg('Quantity must be at least 1') }, { status: 400 })
     updates.quantity = q
   }
   if (body?.unit_price !== undefined) {
@@ -79,7 +80,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
       const currency =
         typeof body?.currency === 'string' && body.currency.trim() ? body.currency.trim().toUpperCase() : extra.currency || null
       if (!isPriced({ unit_price: price, currency })) {
-        return NextResponse.json({ error: 'That price is not a usable amount' }, { status: 400 })
+        return NextResponse.json({ error: msg('That price is not a usable amount') }, { status: 400 })
       }
       updates.unit_price = price
       updates.currency = currency
@@ -95,7 +96,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
     } else {
       const cost = Number(body.supplier_cost)
       if (!Number.isFinite(cost) || cost < 0) {
-        return NextResponse.json({ error: 'That supplier cost is not a usable amount' }, { status: 400 })
+        return NextResponse.json({ error: msg('That supplier cost is not a usable amount') }, { status: 400 })
       }
       updates.supplier_cost = cost
       updates.supplier_currency =
@@ -144,7 +145,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
     }
   }
 
-  if (Object.keys(updates).length === 0) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 })
+  if (Object.keys(updates).length === 0) return NextResponse.json({ error: msg('Nothing to change') }, { status: 400 })
   updates.updated_at = new Date().toISOString()
 
   const { data: saved, error } = await admin
@@ -156,7 +157,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
     .single()
   if (error) {
     console.error('booking extras: could not update', error)
-    return NextResponse.json({ error: 'Could not update the extra' }, { status: 500 })
+    return NextResponse.json({ error: msg('Could not update the extra') }, { status: 500 })
   }
 
   // A priced change to an already-confirmed extra moves money too, not just a
@@ -197,19 +198,19 @@ export async function DELETE(_request: NextRequest, { params }: Ctx) {
     .eq('booking_id', id)
     .eq('tenant_id', tenantId)
     .maybeSingle()
-  if (!extra) return NextResponse.json({ error: 'Extra not found' }, { status: 404 })
+  if (!extra) return NextResponse.json({ error: msg('Extra not found') }, { status: 404 })
 
   // Anything that ever became money stays on the record. Withdraw it instead —
   // that reverses the total and leaves the history intact.
   if (extra.status === 'confirmed' || extra.confirmed_at || extra.invoiced_at) {
     return NextResponse.json(
-      { error: 'This extra was sold. Withdraw it rather than deleting it, so the change is on the record.' },
+      { error: msg('This extra was sold. Withdraw it rather than deleting it, so the change is on the record.') },
       { status: 409 }
     )
   }
 
   const { error } = await admin.from('booking_extras').delete().eq('id', eid).eq('tenant_id', tenantId)
-  if (error) return NextResponse.json({ error: 'Could not delete the extra' }, { status: 500 })
+  if (error) return NextResponse.json({ error: msg('Could not delete the extra') }, { status: 500 })
   return NextResponse.json({ success: true })
 }
 

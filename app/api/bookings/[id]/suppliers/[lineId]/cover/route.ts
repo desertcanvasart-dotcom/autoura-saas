@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAuth } from '@/lib/supabase-server'
@@ -60,11 +61,11 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { supabase, tenant_id } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { id, lineId } = await params
 
   const found = await loadCoverLine(supabase, tenant_id, id, lineId)
-  if (!found) return NextResponse.json({ success: false, error: 'Service booking not found' }, { status: 404 })
+  if (!found) return NextResponse.json({ success: false, error: msg('Service booking not found') }, { status: 404 })
   const { line, rateTable, rateId } = found
 
   const [own, supplierOptions, { data: daysOff }] = await Promise.all([
@@ -127,22 +128,22 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   const denied = roleDenied(auth.role, 'manage')
   if (denied) return denied
   const { supabase, tenant_id, user } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { id, lineId } = await params
   const body = await request.json().catch(() => ({}))
 
   const found = await loadCoverLine(supabase, tenant_id, id, lineId)
-  if (!found) return NextResponse.json({ success: false, error: 'Service booking not found' }, { status: 404 })
+  if (!found) return NextResponse.json({ success: false, error: msg('Service booking not found') }, { status: 404 })
   const { line, rateTable, rateId } = found
   if (!CHANGEABLE.includes(normalizeStatus(line.status))) {
-    return NextResponse.json({ success: false, error: 'Move the line back to To arrange before changing who covers it' }, { status: 409 })
+    return NextResponse.json({ success: false, error: msg('Move the line back to To arrange before changing who covers it') }, { status: 409 })
   }
   const actor = { actorUserId: user?.id ?? null, actorLabel: user?.email ?? null }
 
   if (body.kind === 'supplier') {
     const supplierId = String(body.supplier_id ?? '')
     const { data: supplier } = await supabase.from('suppliers').select('id, name, company_name').eq('id', supplierId).eq('tenant_id', tenant_id).maybeSingle()
-    if (!supplier) return NextResponse.json({ success: false, error: 'Supplier not found' }, { status: 404 })
+    if (!supplier) return NextResponse.json({ success: false, error: msg('Supplier not found') }, { status: 404 })
     const rates = await loadSameServiceRates(supabase, tenant_id, rateTable, rateId)
     const c = alternativeCost(rateTable, line.quoted_cost, rates.pinned, rates.candidates, supplierId, line.service_date)
     const name = ((supplier.name || supplier.company_name) as string).trim()
@@ -179,19 +180,19 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     const type = String(body.resource_type ?? '')
     const resourceId = String(body.resource_id ?? '')
     if (!ownResourceTypes(line.supplier_type, rateTable).includes(type)) {
-      return NextResponse.json({ success: false, error: 'That kind of resource cannot cover this line' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('That kind of resource cannot cover this line') }, { status: 400 })
     }
     const options = await ownOptions(supabase, tenant_id, [type])
     const chosen = options.find(o => o.resource_id === resourceId)
-    if (!chosen) return NextResponse.json({ success: false, error: 'Not found in your team or cars' }, { status: 404 })
-    if (!line.service_date) return NextResponse.json({ success: false, error: 'The line has no date to assign' }, { status: 400 })
+    if (!chosen) return NextResponse.json({ success: false, error: msg('Not found in your team or cars') }, { status: 404 })
+    if (!line.service_date) return NextResponse.json({ success: false, error: msg('The line has no date to assign') }, { status: 400 })
     // The move is checked before anything is written: a refused move must not
     // leave the line marked 'own' with an assignment standing alone (audit SN-8).
     const allowed = canTransition(line.status, 'assigned', 'own')
     if (!allowed.ok) return NextResponse.json({ success: false, error: allowed.reason }, { status: 409 })
 
     const { data: booking } = await supabase.from('bookings').select('itinerary_id').eq('id', id).maybeSingle()
-    if (!booking?.itinerary_id) return NextResponse.json({ success: false, error: 'The booking has no itinerary' }, { status: 400 })
+    if (!booking?.itinerary_id) return NextResponse.json({ success: false, error: msg('The booking has no itinerary') }, { status: 400 })
 
     // Clash: the same person or car on another trip those days.
     const { data: others } = await supabase.from('itinerary_resources')
@@ -207,7 +208,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
       resource_name: chosen.name, start_date: line.service_date, end_date: line.service_date,
       status: 'confirmed', notes: `Covers: ${line.supplier_name}`,
     }).select('id').single()
-    if (assignErr || !assignment) return NextResponse.json({ success: false, error: assignErr?.message || 'Could not assign' }, { status: 500 })
+    if (assignErr || !assignment) return NextResponse.json({ success: false, error: assignErr?.message || msg('Could not assign') }, { status: 500 })
 
     const { error: lineErr } = await supabase.from('booking_supplier_status').update({
       resource_kind: 'own',
@@ -234,5 +235,5 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     return NextResponse.json({ success: true, data: moved.row, clashes })
   }
 
-  return NextResponse.json({ success: false, error: "kind must be 'own' or 'supplier'" }, { status: 400 })
+  return NextResponse.json({ success: false, error: msg("kind must be 'own' or 'supplier'") }, { status: 400 })
 }

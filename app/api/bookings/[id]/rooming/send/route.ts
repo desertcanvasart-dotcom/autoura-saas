@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -22,7 +23,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ id: 
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { tenant_id } = auth
-  if (!tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const denied = roleDenied(auth.role, 'staff')
   if (denied) return denied
   const { id } = await params
@@ -30,10 +31,10 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ id: 
 
   const db = adminDb()
   const rooming = await loadRooming(db, tenant_id, id)
-  if (!rooming) return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
+  if (!rooming) return NextResponse.json({ success: false, error: msg('Booking not found') }, { status: 404 })
   const stay = rooming.stays.find(s => s.key === body.stay_key)
-  if (!stay) return NextResponse.json({ success: false, error: 'That hotel or cruise is no longer on the booking: reload' }, { status: 409 })
-  if (!rooming.rooms.length) return NextResponse.json({ success: false, error: 'Put the travellers in rooms first' }, { status: 409 })
+  if (!stay) return NextResponse.json({ success: false, error: msg('That hotel or cruise is no longer on the booking: reload') }, { status: 409 })
+  if (!rooming.rooms.length) return NextResponse.json({ success: false, error: msg('Put the travellers in rooms first') }, { status: 409 })
 
   const remember = async (): Promise<string | null> => {
     const { error } = await db.from('booking_supplier_status')
@@ -68,7 +69,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ id: 
     ...(tenant?.contact_email ? { replyTo: tenant.contact_email as string } : {}),
   })
   if (!sent.success) {
-    return NextResponse.json({ success: false, error: sent.suppressed ? 'That address bounced before: check it on the supplier' : `Email not sent: ${sent.error ?? 'unknown error'}` }, { status: 502 })
+    return NextResponse.json({ success: false, error: sent.suppressed ? msg('That address bounced before: check it on the supplier') : `Email not sent: ${sent.error ?? 'unknown error'}` }, { status: 502 })
   }
   const err = await remember()
   if (err) return NextResponse.json({ success: false, error: `Emailed ${stay.email}, but it could not be recorded: ${err}` }, { status: 500 })

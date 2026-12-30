@@ -14,6 +14,7 @@
 //   emailRequest      the request (or reminder) by email now → Requested
 //   supplierNotice    "no longer needed", or our own words, by email
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { lineService, lineSupplier } from '@/lib/bookings/service-label'
 import { generateWhatsAppLink, whatsappRecipient } from '@/lib/communication-utils'
@@ -94,10 +95,10 @@ export async function loadRequestLine(db: SupabaseClient, bookingId: string, lin
 
 /** Someone to ask, and the line still waits for an answer. */
 export function checkAskable(line: RequestLine): { ok: true; status: ServiceBookingStatus } | Failure {
-  if (line.resource_kind === 'own') return failure(409, 'This line is covered by your own team — nothing to request')
-  if (!line.supplier_id && !lineSupplier(line)) return failure(409, 'Choose who covers this line first (Who covers it)')
+  if (line.resource_kind === 'own') return failure(409, msg('This line is covered by your own team — nothing to request'))
+  if (!line.supplier_id && !lineSupplier(line)) return failure(409, msg('Choose who covers this line first (Who covers it)'))
   const status = normalizeStatus(line.status)
-  if (!ASKABLE_STATUSES.includes(status)) return failure(409, 'This line has already been answered')
+  if (!ASKABLE_STATUSES.includes(status)) return failure(409, msg('This line has already been answered'))
   return { ok: true, status }
 }
 
@@ -107,7 +108,7 @@ export async function markRequestSent(
 ): Promise<{ ok: true; reminded: true } | { ok: true; reminded: false; row: unknown } | Failure> {
   const by = { actor: 'operator' as const, channel: 'whatsapp' as const, actorUserId: actor.userId, actorLabel: actor.userLabel }
   if (status === 'requested') {
-    await recordServiceBookingEvent(db, { tenantId: actor.tenantId, bookingId, serviceBookingId: line.id, ...by, note: 'Reminder sent', details: { kind: REMINDER_SENT } })
+    await recordServiceBookingEvent(db, { tenantId: actor.tenantId, bookingId, serviceBookingId: line.id, ...by, note: msg('Reminder sent'), details: { kind: REMINDER_SENT } })
     return { ok: true, reminded: true }
   }
   const moved = await transitionServiceBooking(db, actor.tenantId, {
@@ -207,7 +208,7 @@ export async function requestEmail(
   db: SupabaseClient, actor: RequestActor, line: RequestLine, status: ServiceBookingStatus, built: { url: string; message: string },
 ): Promise<{ ok: true; email: { to: string; subject: string; html: string } } | Failure> {
   const to = await supplierEmail(db, actor.tenantId, line.supplier_id, line.contact_email)
-  if (!to) return failure(409, 'No email address for this supplier — add one on the supplier, or use WhatsApp')
+  if (!to) return failure(409, msg('No email address for this supplier — add one on the supplier, or use WhatsApp'))
   return {
     ok: true,
     email: {
@@ -228,7 +229,7 @@ export async function emailRequest(
   const mail = await requestEmail(db, actor, line, status, built)
   if (!mail.ok) return mail
   const { to } = mail.email
-  if (expectedTo !== undefined && to !== expectedTo) return failure(409, 'The supplier\'s email address changed after this was proposed')
+  if (expectedTo !== undefined && to !== expectedTo) return failure(409, msg('The supplier\'s email address changed after this was proposed'))
   const reminder = status === 'requested'
   const { tenant } = built
   const sent = await sendMail({
@@ -237,7 +238,7 @@ export async function emailRequest(
     ...(tenant?.contact_email ? { replyTo: tenant.contact_email } : {}),
   })
   if (!sent.success) {
-    return failure(502, sent.suppressed ? 'That address bounced before — check it on the supplier' : `Email not sent: ${sent.error ?? 'unknown error'}`)
+    return failure(502, sent.suppressed ? msg('That address bounced before — check it on the supplier') : `Email not sent: ${sent.error ?? 'unknown error'}`)
   }
   const by = { actor: 'operator' as const, channel: 'email' as const, actorUserId: actor.userId, actorLabel: actor.userLabel }
   if (reminder) {
@@ -271,8 +272,8 @@ export async function supplierNotice(
   const { data } = await db.from('tenants').select(REQUEST_TENANT_SELECT).eq('id', actor.tenantId).maybeSingle()
   const tenant = data as RequestTenant | null
   const to = await supplierEmail(db, actor.tenantId, line.supplier_id, line.contact_email)
-  if (!to) return failure(409, 'No email address for this supplier — add one on the supplier, or use WhatsApp')
-  if (expectedTo !== undefined && to !== expectedTo) return failure(409, 'The supplier\'s email address changed after this was proposed')
+  if (!to) return failure(409, msg('No email address for this supplier — add one on the supplier, or use WhatsApp'))
+  if (expectedTo !== undefined && to !== expectedTo) return failure(409, msg('The supplier\'s email address changed after this was proposed'))
   const cancel = what.kind === 'cancel'
   const when = line.service_date ? `, ${line.service_date.slice(0, 10)}` : ''
   const email = {
@@ -291,7 +292,7 @@ export async function supplierNotice(
         ...(replyTo ? { replyTo } : {}),
       })
       if (!sent.success) {
-        return failure(502, sent.suppressed ? 'That address bounced before — check it on the supplier' : `Email not sent: ${sent.error ?? 'unknown error'}`)
+        return failure(502, sent.suppressed ? msg('That address bounced before — check it on the supplier') : `Email not sent: ${sent.error ?? 'unknown error'}`)
       }
       await recordServiceBookingEvent(db, {
         tenantId: actor.tenantId, bookingId, serviceBookingId: line.id, actor: 'operator', channel: 'email',

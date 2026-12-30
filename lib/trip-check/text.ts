@@ -1,71 +1,76 @@
 // What each check says, on the booking's card and the dashboard alike.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
 import { PASSPORT_MONTHS, TRIP_CHECK_TYPES, type TripCheckType } from '@/lib/trip-check/rules'
 
 export const isTripCheckType = (type: string): type is TripCheckType => (TRIP_CHECK_TYPES as readonly string[]).includes(type)
 
 const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
-const some = (v: unknown, one: string, many: string) => (n(v) === 1 ? `1 ${one}` : `${n(v) || 'Some'} ${many}`)
 
-/** The problem, in words. */
-export function checkText(type: TripCheckType, d: Record<string, unknown>): string {
+/** The problem, in words. `day` writes a date the way the screen does. */
+export function checkText(type: TripCheckType, d: Record<string, unknown>, { t, tn }: Words = ENGLISH, day: (iso: string) => string = iso => iso): string {
+  // How many is not always known: "Some hotels or cruises…".
+  const some = n(d.count) ? undefined : { count: t('Some') }
+  const deadline = d.deadline ? { day: day(String(d.deadline)) } : null
   switch (type) {
     case 'balance_due':
-      if (d.deposit) return `Deposit not paid yet${d.deadline ? `: due ${d.deadline}` : ''}`
-      return d.overdue
-        ? `Balance overdue${d.deadline ? ` since ${d.deadline}` : ''}`
-        : `Balance due${d.deadline ? ` by ${d.deadline}` : ' before departure'}`
+      if (d.deposit) return deadline ? t('Deposit not paid yet: due {day}', deadline) : t('Deposit not paid yet')
+      if (d.overdue) return deadline ? t('Balance overdue since {day}', deadline) : t('Balance overdue')
+      return deadline ? t('Balance due by {day}', deadline) : t('Balance due before departure')
     case 'travellers_missing':
-      return n(d.entered) === 0 ? 'No travellers entered yet' : `Travellers entered: ${d.entered} of ${d.expected}`
+      return n(d.entered) === 0 ? t('No travellers entered yet') : t('Travellers entered: {entered} of {expected}', { entered: n(d.entered), expected: n(d.expected) })
     case 'details_missing':
-      return `Traveller details: ${d.complete} of ${d.total} complete`
+      return t('Traveller details: {complete} of {total} complete', { complete: n(d.complete), total: n(d.total) })
     case 'passport_expiring':
-      return `${some(d.count, 'passport expires', 'passports expire')} less than ${PASSPORT_MONTHS} months after the trip`
+      return tn(n(d.count), { one: '{count} passport expires less than {months} months after the trip', other: '{count} passports expire less than {months} months after the trip' }, { months: PASSPORT_MONTHS, ...some })
     case 'traveller_needs':
-      return `${some(d.count, 'traveller has', 'travellers have')} diet, mobility or medical needs: tell the suppliers`
+      return tn(n(d.count), { one: '{count} traveller has diet, mobility or medical needs: tell the suppliers', other: '{count} travellers have diet, mobility or medical needs: tell the suppliers' }, some)
     case 'flights_missing': {
       const missing = Array.isArray(d.missing) ? d.missing : []
-      return missing.length === 1 ? `The ${missing[0]} flight is missing or not complete` : 'Arrival and departure flights are missing or not complete'
+      if (missing.length !== 1) return t('Arrival and departure flights are missing or not complete')
+      return missing[0] === 'arrival' ? t('The arrival flight is missing or not complete') : t('The departure flight is missing or not complete')
     }
     case 'no_guide':
-      return 'No guide assigned'
+      return t('No guide assigned')
     case 'stay_not_asked':
-      return `${some(d.count, 'hotel or cruise', 'hotels or cruises')} not asked yet`
+      return tn(n(d.count), { one: '{count} hotel or cruise not asked yet', other: '{count} hotels or cruises not asked yet' }, some)
     case 'stay_not_confirmed':
-      return `${some(d.count, 'hotel or cruise has', 'hotels or cruises have')} not confirmed`
+      return tn(n(d.count), { one: '{count} hotel or cruise has not confirmed', other: '{count} hotels or cruises have not confirmed' }, some)
     case 'guide_not_asked':
-      return `${some(d.count, 'guide service', 'guide services')} not asked yet`
+      return tn(n(d.count), { one: '{count} guide service not asked yet', other: '{count} guide services not asked yet' }, some)
     case 'guide_not_confirmed':
-      return `${some(d.count, 'guide service', 'guide services')} not confirmed`
+      return tn(n(d.count), { one: '{count} guide service not confirmed', other: '{count} guide services not confirmed' }, some)
     case 'car_not_asked':
-      return `${some(d.count, 'car service', 'car services')} not asked yet`
+      return tn(n(d.count), { one: '{count} car service not asked yet', other: '{count} car services not asked yet' }, some)
     case 'car_not_confirmed':
-      return `${some(d.count, 'car service', 'car services')} not confirmed`
+      return tn(n(d.count), { one: '{count} car service not confirmed', other: '{count} car services not confirmed' }, some)
     case 'supplier_declined':
-      return `${some(d.count, 'service was', 'services were')} declined or got no reply`
+      return tn(n(d.count), { one: '{count} service was declined or got no reply', other: '{count} services were declined or got no reply' }, some)
     case 'service_details_missing':
-      return `${some(d.count, 'car service has', 'car services have')} no time or pickup place`
-    case 'double_booked':
-      return `${d.name || 'Someone'} is also on ${d.trip || 'another trip'} the same day${n(d.count) > 1 ? ` (and ${n(d.count) - 1} more)` : ''}`
+      return tn(n(d.count), { one: '{count} car service has no time or pickup place', other: '{count} car services have no time or pickup place' }, some)
+    case 'double_booked': {
+      const text = t('{name} is also on {trip} the same day', { name: String(d.name || t('Someone')), trip: String(d.trip || t('another trip')) })
+      return n(d.count) > 1 ? `${text} ${t('(and {count} more)', { count: n(d.count) - 1 })}` : text
+    }
   }
 }
 
 /** The same check when there is nothing wrong. */
 export const CHECK_FINE: Record<TripCheckType, string> = {
-  balance_due: 'Nothing left to pay',
-  travellers_missing: 'All travellers entered',
-  details_missing: 'Passport numbers and birth dates complete',
-  passport_expiring: 'Passports valid long enough',
-  traveller_needs: 'Traveller needs passed on',
-  flights_missing: 'Flights and times known',
-  no_guide: 'Guide assigned',
-  stay_not_asked: 'Hotels and cruises asked',
-  stay_not_confirmed: 'Hotels and cruises confirmed',
-  guide_not_asked: 'Guides asked',
-  guide_not_confirmed: 'Guides confirmed',
-  car_not_asked: 'Cars asked',
-  car_not_confirmed: 'Cars confirmed',
-  supplier_declined: 'No supplier declined',
-  service_details_missing: 'Cars have a time and pickup place',
-  double_booked: 'Nobody is double booked',
+  balance_due: msg('Nothing left to pay'),
+  travellers_missing: msg('All travellers entered'),
+  details_missing: msg('Passport numbers and birth dates complete'),
+  passport_expiring: msg('Passports valid long enough'),
+  traveller_needs: msg('Traveller needs passed on'),
+  flights_missing: msg('Flights and times known'),
+  no_guide: msg('Guide assigned'),
+  stay_not_asked: msg('Hotels and cruises asked'),
+  stay_not_confirmed: msg('Hotels and cruises confirmed'),
+  guide_not_asked: msg('Guides asked'),
+  guide_not_confirmed: msg('Guides confirmed'),
+  car_not_asked: msg('Cars asked'),
+  car_not_confirmed: msg('Cars confirmed'),
+  supplier_declined: msg('No supplier declined'),
+  service_details_missing: msg('Cars have a time and pickup place'),
+  double_booked: msg('Nobody is double booked'),
 }

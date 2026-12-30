@@ -23,6 +23,7 @@
 // the option is offered, and anything that cannot be priced honestly comes
 // back unpriced with the reason attached — never as zero.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { costsDenied } from '@/lib/api-role-gate'
@@ -32,7 +33,7 @@ import { resolveMarkup } from '@/lib/pricing/resolve-margin'
 import { markupFor, markupTypeOfService, type MarkupType } from '@/lib/pricing/markup'
 import { loadFxContext } from '@/lib/fx-report'
 import { convertOnDate } from '@/lib/fx-conversion'
-import { priceCatalogItem, entranceFeeBasis, type CatalogItem, type Converter } from '@/lib/extras-catalog'
+import { priceCatalogItem, entranceFeeBasis, priceNote, type CatalogItem, type Converter } from '@/lib/extras-catalog'
 
 export const dynamic = 'force-dynamic'
 
@@ -52,14 +53,14 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     .eq('id', id)
     .eq('tenant_id', tenantId)
     .maybeSingle()
-  if (!booking) return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
+  if (!booking) return NextResponse.json({ error: msg('Booking not found') }, { status: 404 })
 
   const bookingCurrency = booking.currency || 'EUR'
   const [rateCurrency, tenantRow] = await Promise.all([
     getTenantRunCurrency(typed, tenantId),
     admin.from('tenants').select('default_margin_percent, markup_by_type').eq('id', tenantId).maybeSingle(),
   ])
-  if (tenantRow.error) return NextResponse.json({ error: 'Could not read the company’s markup' }, { status: 500 })
+  if (tenantRow.error) return NextResponse.json({ error: msg('Could not read the company’s markup') }, { status: 500 })
   // The house rate — the same resolver every quote uses (explicit → user →
   // tenant → floor); a catalogue pre-fill has no per-quote figure to prefer.
   const { marginPercent, byType } = resolveMarkup({
@@ -157,7 +158,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       ...priced,
       // A booking does not record passport type, so the office is told which
       // rate this price came from.
-      price_note: basis ? `${basis}, ${priced.price_note}` : priced.price_note,
+      ...(basis ? priceNote([{ text: basis }, ...priced.note_parts]) : {}),
       currency: bookingCurrency,
       // An entrance ticket is inherently per person.
       unit: 'per_person',
@@ -181,7 +182,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       source_kind: 'catalogue_extra',
       source_id: String(c.id),
       title: String(c.name),
-      subtitle: [c.category, c.description, c.unit === 'per_booking' ? 'per booking' : 'per person'].filter(Boolean).join(' · ') || null,
+      subtitle: [c.category, c.description, c.unit === 'per_booking' ? msg('per booking') : msg('per person')].filter(Boolean).join(' · ') || null,
       supplier_id: c.supplier_id ?? null,
       ...priced,
       currency: bookingCurrency,
@@ -196,9 +197,9 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     // The party size, so the picker can add per-person rows × pax.
     num_travelers: booking.num_travelers ?? 1,
     groups: [
-      { source: 'package', label: 'Options in this programme', items: packageItems },
-      { source: 'addon', label: 'Attraction extras', items: addonItems },
-      { source: 'catalogue', label: 'Extras', items: catalogueItems },
+      { source: 'package', label: msg('Options in this programme'), items: packageItems },
+      { source: 'addon', label: msg('Attraction extras'), items: addonItems },
+      { source: 'catalogue', label: msg('Extras'), items: catalogueItems },
     ].filter(g => g.items.length > 0),
   })
 }

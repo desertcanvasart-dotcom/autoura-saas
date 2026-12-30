@@ -13,7 +13,7 @@ describe('the portal lock', () => {
     expect(r).toContain('export async function PATCH(')
     expect(r).toContain('.update({ form_locked: body.locked })')
     expect(r).toContain('export async function GET(')
-    expect(src('app/bookings/[id]/page.tsx')).toContain("{portalLock.locked ? 'Unlock details' : 'Lock details'}")
+    expect(src('app/bookings/[id]/page.tsx')).toContain("{portalLock.locked ? t('Unlock details') : t('Lock details')}")
   })
 
   it('the portal link is absolute even without NEXT_PUBLIC_APP_URL', () => {
@@ -24,9 +24,9 @@ describe('the portal lock', () => {
 describe('the booking page', () => {
   const page = src('app/bookings/[id]/page.tsx')
   it('statuses read as words, in the header and the payment toast', () => {
-    expect(page).toContain("paid_full: 'Paid in full'")
-    expect(page).toContain("{part ? 'Deposit part paid' : statusLabel(booking.status)}")
-    expect(page).toContain('Booking: ${statusLabel(data.booking_status)}')
+    expect(page).toContain("paid_full: msg('Paid in full')")
+    expect(page).toContain("{part ? t('Deposit part paid') : t(statusLabel(booking.status))}")
+    expect(page).toContain("t('Payment recorded. Booking: {status}', { status: t(statusLabel(data.booking_status)) })")
   })
   it('the payment bar stays 0–100 and is 0 with no total', () => {
     expect(page).toContain('const paymentProgress = booking.total_amount > 0')

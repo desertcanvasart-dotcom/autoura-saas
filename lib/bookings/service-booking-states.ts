@@ -14,6 +14,8 @@
 // are read through LEGACY_STATUS (contacted = requested, confirmed = accepted,
 // no_response = expired). Pure, so tested.
 
+import { msg } from '@/lib/i18n/core'
+
 export const SERVICE_BOOKING_STATUSES = [
   'pending', 'requested', 'accepted', 'assigned', 'done', 'declined', 'expired', 'cancelled',
 ] as const
@@ -84,7 +86,7 @@ export function canTransition(
   if (f === to) return { ok: false, reason: `already ${STATUS_LABEL[to].toLowerCase()}` }
   // An own car or guide is never asked: it is assigned or not.
   if (coveredBy === 'own' && (to === 'requested' || to === 'accepted' || to === 'declined' || to === 'expired')) {
-    return { ok: false, reason: 'your own cars, guides and staff are assigned directly, not requested' }
+    return { ok: false, reason: msg('your own cars, guides and staff are assigned directly, not requested') }
   }
   if (!NEXT[f].includes(to)) {
     return { ok: false, reason: `a line that is ${STATUS_LABEL[f].toLowerCase()} cannot become ${STATUS_LABEL[to].toLowerCase()}` }
@@ -94,14 +96,14 @@ export function canTransition(
 
 /** Plain words for the operator. */
 export const STATUS_LABEL: Record<ServiceBookingStatus, string> = {
-  pending: 'To arrange',
-  requested: 'Requested',
-  accepted: 'Accepted',
-  assigned: 'Assigned',
-  done: 'Done',
-  declined: 'Declined',
-  expired: 'No reply',
-  cancelled: 'Not needed',
+  pending: msg('To arrange'),
+  requested: msg('Requested'),
+  accepted: msg('Accepted'),
+  assigned: msg('Assigned'),
+  done: msg('Done'),
+  declined: msg('Declined'),
+  expired: msg('No reply'),
+  cancelled: msg('Not needed'),
 }
 
 // ============================================

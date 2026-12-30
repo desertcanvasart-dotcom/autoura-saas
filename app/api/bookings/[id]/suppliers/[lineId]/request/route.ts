@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { previewResponse } from '@/lib/email/email-preview'
 import { requireAuth } from '@/lib/supabase-server'
@@ -34,26 +35,26 @@ async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
   const denied = roleDenied(auth.role, 'manage')
   if (denied) return denied
   const { supabase, tenant_id, user } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { id, lineId } = await params
   const body = await request.json().catch(() => ({}))
 
   const line = await loadRequestLine(supabase, id, lineId)
-  if (!line) return NextResponse.json({ success: false, error: 'Service booking not found' }, { status: 404 })
+  if (!line) return NextResponse.json({ success: false, error: msg('Service booking not found') }, { status: 404 })
   if (line.resource_kind === 'own') {
-    return NextResponse.json({ success: false, error: 'This line is covered by your own team — nothing to request' }, { status: 409 })
+    return NextResponse.json({ success: false, error: msg('This line is covered by your own team — nothing to request') }, { status: 409 })
   }
   const status = normalizeStatus(line.status)
 
   if (body.notice === 'cancelled') {
     if (status !== 'cancelled' || !line.requested_at) {
-      return NextResponse.json({ success: false, error: 'Only a line that was asked and is now Not needed has a supplier to tell' }, { status: 409 })
+      return NextResponse.json({ success: false, error: msg('Only a line that was asked and is now Not needed has a supplier to tell') }, { status: 409 })
     }
     if (body.sent === true && body.channel !== 'email' && !preview) {
       await recordServiceBookingEvent(supabase, {
         tenantId: tenant_id, bookingId: id, serviceBookingId: line.id, actor: 'operator', channel: 'whatsapp',
         actorUserId: user?.id ?? null, actorLabel: user?.email ?? null,
-        note: 'Told the supplier it is not needed', details: { kind: 'cancel_sent' },
+        note: msg('Told the supplier it is not needed'), details: { kind: 'cancel_sent' },
       })
       return NextResponse.json({ success: true, told: true })
     }

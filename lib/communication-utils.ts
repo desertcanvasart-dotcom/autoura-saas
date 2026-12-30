@@ -3,6 +3,8 @@
 // The signer of client emails. Was a hardcoded person at one company —
 // every tenant's itinerary emails were signed "Islam Mohamed, Travel2Egypt".
 // Callers pass the tenant's identity; blanks render nothing.
+import { msg } from '@/lib/i18n/core'
+
 export interface EmailSignerInfo {
   name?: string
   company?: string
@@ -72,7 +74,7 @@ export function formatPhoneForWhatsApp(phone: string, operatingCountry?: string 
 }
 
 export const NO_COUNTRY_WARNING =
-  'This number has no country code and your agency has no country set — pick the chat in WhatsApp, and set your country in Settings → Company (or save the number as +20…).'
+  msg('This number has no country code and your agency has no country set — pick the chat in WhatsApp, and set your country in Settings → Company (or save the number as +20…).')
 
 /**
  * The number for a wa.me link, or none with a warning: a local number (trunk

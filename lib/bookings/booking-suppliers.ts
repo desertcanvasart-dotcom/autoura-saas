@@ -17,6 +17,7 @@
 //     (accepted, assigned or done) — an empty list is not backing ("all zero
 //     suppliers confirmed" is the claim that made the sibling add this rule).
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supplierOwnMoney, type OwnCurrencyLine } from '@/lib/supplier-own-currency'
 import { isCancelled, isCovered } from '@/lib/bookings/service-booking-states'
@@ -262,7 +263,7 @@ export async function syncBookingSuppliers(
     .eq('id', bookingId)
     .eq('tenant_id', tenantId)
     .maybeSingle()
-  if (!booking) return { ok: false, error: 'Booking not found' }
+  if (!booking) return { ok: false, error: msg('Booking not found') }
   if (!booking.itinerary_id) return { ok: true, added: 0, replaced: 0 }
 
   const [{ data: days }, { data: services }, { data: existing }] = await Promise.all([
@@ -324,7 +325,7 @@ export async function syncBookingSuppliers(
 
   const { error: evErr } = await db.from('service_booking_events').insert((inserted ?? []).map(r => eventRow({
     tenantId, bookingId, serviceBookingId: r.id as string, channel: actor.actor === 'system' ? 'system' : 'app',
-    toStatus: 'pending', note: 'Listed from the itinerary', ...actor,
+    toStatus: 'pending', note: msg('Listed from the itinerary'), ...actor,
   })))
   if (evErr) console.error('[booking-suppliers] events:', evErr.message)
   return { ok: true, added: plan.add.length, replaced: plan.replace.length }

@@ -26,7 +26,7 @@ export type UiLanguage = keyof typeof UI_LANGUAGES
 export const RELEASED_LANGUAGES: readonly UiLanguage[] = ['en']
 
 /** The lists a language is made of. */
-export const DICTIONARY_AREAS = ['frame', 'auth', 'sales', 'quotes'] as const
+export const DICTIONARY_AREAS = ['frame', 'auth', 'sales', 'quotes', 'bookings'] as const
 
 export type PluralEntry = { one: string; other: string; many?: string }
 export type Dictionary = Record<string, string | PluralEntry>
@@ -79,3 +79,13 @@ export function translatePlural(
  * held in state, so the missing-translation test can see it.
  */
 export const msg = (english: string) => english
+
+/** How a lib/ function that also runs on the server is told the screen's words. */
+export interface Words {
+  t: (english: string, vars?: Vars, context?: string) => string
+  tn: (count: number, forms: { one: string; other: string }, vars?: Vars) => string
+}
+export const ENGLISH: Words = {
+  t: (text, vars, context) => translate({}, text, vars, context),
+  tn: (count, forms, vars) => translatePlural({}, 'en', count, forms, vars),
+}

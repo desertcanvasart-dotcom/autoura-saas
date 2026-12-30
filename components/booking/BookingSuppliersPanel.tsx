@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, Loader2, RefreshCw, AlertTriangle } from 'lucide-react'
+import { useBookingWords } from '@/components/booking/useBookingWords'
 import { supplierBacking, supplierCostCurrency } from '@/lib/bookings/booking-suppliers'
 import CoverLinePicker from '@/components/booking/CoverLinePicker'
 import RequestOnWhatsApp from '@/components/booking/RequestOnWhatsApp'
 import LineHistory from '@/components/booking/LineHistory'
 import LineWhenWhere from '@/components/booking/LineWhenWhere'
-import { lineService, lineSupplier } from '@/lib/bookings/service-label'
+import { msg } from '@/lib/i18n/core'
+import { lineSupplier } from '@/lib/bookings/service-label'
 import RequestByEmail from '@/components/booking/RequestByEmail'
 import ClientDayMessage from '@/components/booking/ClientDayMessage'
 import {
@@ -71,11 +73,13 @@ const STATUS_STYLE: Record<string, string> = {
 
 // The EXPENSE's state (what the agency owes this supplier), not the
 // supplier's: a fresh expense still has to be approved, then paid.
+/** Said inside a sentence: "Expense 12 is already approved". */
+const EXPENSE_WORD: Record<string, string> = { pending: msg('pending'), approved: msg('approved'), paid: msg('paid'), rejected: msg('rejected') }
 const EXPENSE_STATE: Record<string, { label: string; style: string }> = {
-  pending: { label: 'To approve', style: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' },
-  approved: { label: 'To pay', style: 'bg-blue-50 text-blue-800 ring-1 ring-blue-200' },
-  paid: { label: 'Paid', style: 'bg-green-50 text-green-800 ring-1 ring-green-200' },
-  rejected: { label: 'Rejected', style: 'bg-gray-100 text-gray-500 ring-1 ring-gray-200' },
+  pending: { label: msg('To approve'), style: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' },
+  approved: { label: msg('To pay'), style: 'bg-blue-50 text-blue-800 ring-1 ring-blue-200' },
+  paid: { label: msg('Paid'), style: 'bg-green-50 text-green-800 ring-1 ring-green-200' },
+  rejected: { label: msg('Rejected'), style: 'bg-gray-100 text-gray-500 ring-1 ring-gray-200' },
 }
 
 export default function BookingSuppliersPanel({
@@ -94,6 +98,7 @@ export default function BookingSuppliersPanel({
   focusLineId?: string | null
   notify: (type: 'success' | 'error' | 'info', message: string) => void
 }) {
+  const { t, tn, amount, dayMonth, moment, service, supplierKind } = useBookingWords()
   const [rows, setRows] = useState<SupplierRow[]>([])
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
@@ -104,7 +109,7 @@ export default function BookingSuppliersPanel({
       const res = await fetch(`/api/bookings/${bookingId}/suppliers`)
       const data = await res.json().catch(() => ({}))
       if (res.ok && data.success) setRows(data.data)
-      else notify('error', data.error || 'Could not load the suppliers')
+      else notify('error', t(data.error || 'Could not load the suppliers'))
     } finally {
       setLoading(false)
     }
@@ -125,8 +130,13 @@ export default function BookingSuppliersPanel({
     try {
       const res = await fetch(`/api/bookings/${bookingId}/sync-suppliers`, { method: 'POST' })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) { notify('error', data.error || 'Could not sync the suppliers'); return }
-      notify(data.data?.added ? 'success' : 'info', data.message)
+      if (!res.ok || !data.success) { notify('error', t(data.error || 'Could not sync the suppliers')); return }
+      const { added = 0, replaced = 0, expenses_added = 0 } = data.data ?? {}
+      notify(added ? 'success' : 'info', [
+        added ? tn(added, { one: 'Listed {count} service from the itinerary', other: 'Listed {count} services from the itinerary' }) : t('Every service is already listed'),
+        replaced ? tn(replaced, { one: 'replaced {count} older row', other: 'replaced {count} older rows' }) : '',
+        expenses_added ? tn(expenses_added, { one: 'recorded {count} expense for accepted services', other: 'recorded {count} expenses for accepted services' }) : '',
+      ].filter(Boolean).join('; '))
       await load()
     } finally {
       setSyncing(false)
@@ -142,15 +152,15 @@ export default function BookingSuppliersPanel({
         body: JSON.stringify({ id: row.id, ...patch }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) { notify('error', data.error || 'Could not update the supplier'); return }
+      if (!res.ok || !data.success) { notify('error', t(data.error || 'Could not update the supplier')); return }
       setRows(prev => prev.map(r => (r.id === row.id ? { ...r, ...data.data } : r)))
       const exp = data.data?.expense as SupplierRow['expense']
-      if (data.expense_error) notify('error', data.expense_error)
-      else if (data.expense_action === 'create' && exp) notify('success', `Expense ${exp.expense_number} recorded for ${row.supplier_name}`)
-      else if (data.expense_action === 'update' && exp) notify('info', `Expense ${exp.expense_number} updated`)
-      else if (data.expense_action === 'remove') notify('info', `Pending expense for ${row.supplier_name} removed`)
+      if (data.expense_error) notify('error', t(data.expense_error))
+      else if (data.expense_action === 'create' && exp) notify('success', t('Expense {number} recorded for {name}', { number: exp.expense_number, name: row.supplier_name }))
+      else if (data.expense_action === 'update' && exp) notify('info', t('Expense {number} updated', { number: exp.expense_number }))
+      else if (data.expense_action === 'remove') notify('info', t('Pending expense for {name} removed', { name: row.supplier_name }))
       else if (data.expense_action === 'kept' && exp && (patch.status !== undefined || patch.confirmed_cost !== undefined)) {
-        notify('info', `Expense ${exp.expense_number} is already ${exp.status} — change it on the Expenses page`)
+        notify('info', t('Expense {number} is already {status} — change it on the Expenses page', { number: exp.expense_number, status: t(EXPENSE_WORD[exp.status] ?? exp.status) }))
       }
     } finally {
       setSavingId(null)
@@ -163,12 +173,12 @@ export default function BookingSuppliersPanel({
     <div className="bg-white rounded-xl border border-gray-200 p-6">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-lg font-semibold text-gray-900">Suppliers</h3>
+          <h3 className="text-lg font-semibold text-gray-900">{t('Suppliers')}</h3>
           <p className={`text-sm mt-0.5 flex items-center gap-1 ${backing.backed ? 'text-green-700' : 'text-gray-500'}`}>
             {backing.backed && <CheckCircle2 className="w-4 h-4" />}
             {backing.total === 0
-              ? 'No suppliers listed yet'
-              : `${backing.confirmed} of ${backing.total} covered`}
+              ? t('No suppliers listed yet')
+              : t('{confirmed} of {total} covered', { confirmed: backing.confirmed, total: backing.total })}
           </p>
         </div>
         {hasItinerary && canEdit && (
@@ -178,7 +188,7 @@ export default function BookingSuppliersPanel({
             className="px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center gap-1.5 disabled:opacity-50"
           >
             {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-            Sync from itinerary
+            {t('Sync from itinerary')}
           </button>
         )}
       </div>
@@ -190,50 +200,52 @@ export default function BookingSuppliersPanel({
       )}
 
       {loading ? (
-        <p className="text-sm text-gray-500">Loading…</p>
+        <p className="text-sm text-gray-500">{t('Loading…')}</p>
       ) : rows.length === 0 ? (
         <p className="text-sm text-gray-500">
-          {hasItinerary ? 'Nothing listed — use “Sync from itinerary”.' : 'This booking has no itinerary to list suppliers from.'}
+          {hasItinerary ? t('Nothing listed — use “Sync from itinerary”.') : t('This booking has no itinerary to list suppliers from.')}
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-gray-500 border-b border-gray-200">
-                <th className="py-2 pr-3 font-medium">Date</th>
-                <th className="py-2 pr-3 font-medium">Supplier</th>
-                <th className="py-2 pr-3 font-medium">Type</th>
-                <th className="py-2 pr-3 font-medium text-right">Cost</th>
-                <th className="py-2 pr-3 font-medium">Status</th>
-                <th className="py-2 pr-3 font-medium">Confirmation no.</th>
-                <th className="py-2 font-medium" title="What the agency owes this supplier, recorded when the supplier accepts">Expense</th>
+                <th className="py-2 pr-3 font-medium">{t('Date')}</th>
+                <th className="py-2 pr-3 font-medium">{t('Supplier')}</th>
+                <th className="py-2 pr-3 font-medium">{t('Type')}</th>
+                <th className="py-2 pr-3 font-medium text-right">{t('Cost')}</th>
+                <th className="py-2 pr-3 font-medium">{t('Status')}</th>
+                <th className="py-2 pr-3 font-medium">{t('Confirmation no.')}</th>
+                <th className="py-2 font-medium" title={t('What the agency owes this supplier, recorded when the supplier accepts')}>{t('Expense')}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map(r => (
                 <tr key={r.id} id={`service-line-${r.id}`} className={`border-b border-gray-100 last:border-0 ${r.id === focusLineId ? 'bg-amber-50' : ''}`}>
                   <td className="py-2 pr-3 whitespace-nowrap text-gray-600">
-                    {r.service_date ? new Date(`${r.service_date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '—'}
+                    {r.service_date ? dayMonth(r.service_date) : '—'}
                     {r.service_time && <div className="text-xs text-gray-400">{r.service_time.slice(0, 5)}</div>}
                   </td>
                   <td className="py-2 pr-3 text-gray-900">
-                    {lineSupplier(r) ?? <span className="text-gray-400 italic">{['accepted', 'assigned', 'done'].includes(normalizeStatus(r.status)) ? 'Supplier not recorded' : 'No supplier yet'}</span>}
-                    {r.resource_kind === 'own' && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-primary-50 text-primary-700 text-xs font-medium">Your team</span>}
+                    {lineSupplier(r) ?? <span className="text-gray-400 italic">{['accepted', 'assigned', 'done'].includes(normalizeStatus(r.status)) ? t('Supplier not recorded') : t('No supplier yet')}</span>}
+                    {r.resource_kind === 'own' && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-primary-50 text-primary-700 text-xs font-medium">{t('Your team')}</span>}
                     {r.assigned_vehicle_plate && <span className="ml-1.5 text-xs text-gray-500">{r.assigned_vehicle_plate}</span>}
-                    <div className="text-xs text-gray-500">{lineService(r)}</div>
+                    <div className="text-xs text-gray-500">{service(r)}</div>
                     {(r.pickup_location || r.dropoff_location) && (
-                      <div className="text-xs text-gray-500">{[r.pickup_location && `From ${r.pickup_location}`, r.dropoff_location && `to ${r.dropoff_location}`].filter(Boolean).join(' ')}</div>
+                      <div className="text-xs text-gray-500">{r.pickup_location && r.dropoff_location
+                        ? t('From {pickup} to {dropoff}', { pickup: r.pickup_location, dropoff: r.dropoff_location })
+                        : r.pickup_location ? t('From {place}', { place: r.pickup_location }) : t('to {place}', { place: r.dropoff_location ?? '' })}</div>
                     )}
-                    {r.assigned_guide_name && r.resource_kind !== 'own' && <div className="text-xs text-gray-600">Guide: {r.assigned_guide_name}</div>}
-                    {r.driver_note && <div className="text-xs text-gray-600">Driver: {r.driver_note}</div>}
+                    {r.assigned_guide_name && r.resource_kind !== 'own' && <div className="text-xs text-gray-600">{t('Guide: {name}', { name: r.assigned_guide_name })}</div>}
+                    {r.driver_note && <div className="text-xs text-gray-600">{t('Driver: {name}', { name: r.driver_note })}</div>}
                     {r.supplier_day_off && normalizeStatus(r.status) !== 'cancelled' && (
-                      <div className="flex items-center gap-1 text-xs text-amber-700"><AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> This supplier marked this day off</div>
+                      <div className="flex items-center gap-1 text-xs text-amber-700"><AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> {t('This supplier marked this day off')}</div>
                     )}
                     {normalizeStatus(r.status) === 'requested' && r.reply_deadline && (
                       <div className={`text-xs ${new Date(r.reply_deadline) < new Date() ? 'text-amber-700' : 'text-gray-500'}`}>
-                        Answer by {new Date(r.reply_deadline).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        {t('Answer by {when}', { when: moment(r.reply_deadline) })}
                         {r.seen !== undefined && (
-                          <span className="ml-1.5 text-gray-400">· {r.seen ? `seen ${new Date(r.seen).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'not opened yet'}</span>
+                          <span className="ml-1.5 text-gray-400">· {r.seen ? t('seen {when}', { when: moment(r.seen) }) : t('not opened yet')}</span>
                         )}
                       </div>
                     )}
@@ -247,7 +259,7 @@ export default function BookingSuppliersPanel({
                           </>
                         )}
                         {!lineSupplier(r) && normalizeStatus(r.status) === 'pending' && (
-                          <span className="text-xs text-gray-400">Choose who covers it, then ask them</span>
+                          <span className="text-xs text-gray-400">{t('Choose who covers it, then ask them')}</span>
                         )}
                         <LineWhenWhere key={`${r.id}:${r.service_time ?? ''}:${r.pickup_location ?? ''}:${r.dropoff_location ?? ''}`} bookingId={bookingId} line={r} onSaved={load} notify={notify} />
                         {r.resource_kind !== 'own' && normalizeStatus(r.status) === 'cancelled' && r.requested_at && (
@@ -260,7 +272,7 @@ export default function BookingSuppliersPanel({
                       </div>
                     )}
                   </td>
-                  <td className="py-2 pr-3 text-gray-500 capitalize">{r.supplier_type}</td>
+                  <td className="py-2 pr-3 text-gray-500">{supplierKind(r.supplier_type)}</td>
                   <td className="py-2 pr-3 text-right text-gray-700 whitespace-nowrap">
                     {canEdit ? (
                       // The cost the supplier confirmed (defaults to the quote);
@@ -269,7 +281,7 @@ export default function BookingSuppliersPanel({
                         <span className="text-xs text-gray-400">{supplierCostCurrency(r, currency)}</span>
                         <input
                           key={`${r.id}:${r.confirmed_cost ?? ''}:${r.quoted_cost ?? ''}:${r.supplier_name}`}
-                          aria-label={`Confirmed cost for ${lineService(r)}`}
+                          aria-label={t('Confirmed cost for {name}', { name: service(r) })}
                           type="number"
                           step="0.01"
                           min="0"
@@ -285,14 +297,14 @@ export default function BookingSuppliersPanel({
                           className="!w-24 !px-2 !py-1 !text-xs text-right border border-gray-200 rounded-md"
                         />
                       </span>
-                    ) : (r.confirmed_cost ?? r.quoted_cost) != null ? `${supplierCostCurrency(r, currency)} ${Number(r.confirmed_cost ?? r.quoted_cost).toFixed(2)}` : '—'}
+                    ) : (r.confirmed_cost ?? r.quoted_cost) != null ? amount(r.confirmed_cost ?? r.quoted_cost, supplierCostCurrency(r, currency)) : '—'}
                     {r.confirmed_cost != null && r.quoted_cost != null && Number(r.confirmed_cost) !== Number(r.quoted_cost) && (
-                      <div className="text-xs text-gray-400">quoted {Number(r.quoted_cost).toFixed(2)}</div>
+                      <div className="text-xs text-gray-400">{t('quoted {amount}', { amount: amount(r.quoted_cost, supplierCostCurrency(r, currency)) ?? '' })}</div>
                     )}
                   </td>
                   <td className="py-2 pr-3">
                     <select
-                      aria-label={`Status of ${lineService(r)}`}
+                      aria-label={t('Status of {name}', { name: service(r) })}
                       value={normalizeStatus(r.status)}
                       disabled={!canEdit || savingId === r.id}
                       onChange={e => update(r, { status: e.target.value })}
@@ -301,13 +313,13 @@ export default function BookingSuppliersPanel({
                       className={`!w-32 !px-2 !py-1 rounded-md text-xs font-medium !border-0 ${STATUS_STYLE[normalizeStatus(r.status)] ?? ''}`}
                     >
                       {statusChoices(r.status, r.resource_kind ?? 'supplier').map(s => (
-                        <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+                        <option key={s} value={s}>{t(STATUS_LABEL[s])}</option>
                       ))}
                     </select>
                   </td>
                   <td className="py-2 pr-3">
                     <input
-                      aria-label={`Confirmation number for ${lineService(r)}`}
+                      aria-label={t('Confirmation number for {name}', { name: service(r) })}
                       defaultValue={r.confirmation_number ?? ''}
                       disabled={!canEdit}
                       onBlur={e => {
@@ -322,12 +334,12 @@ export default function BookingSuppliersPanel({
                     {r.expense ? (
                       <Link
                         href={`/expenses/${r.expense.id}`}
-                        title="Open the expense"
+                        title={t('Open the expense')}
                         className="inline-flex items-center gap-2 group"
                       >
                         <span className="font-medium text-gray-900 group-hover:underline">{r.expense.expense_number}</span>
                         <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${EXPENSE_STATE[r.expense.status]?.style ?? 'bg-gray-100 text-gray-700'}`}>
-                          {EXPENSE_STATE[r.expense.status]?.label ?? r.expense.status}
+                          {t(EXPENSE_STATE[r.expense.status]?.label ?? r.expense.status)}
                         </span>
                       </Link>
                     ) : <span className="text-gray-300">—</span>}
@@ -343,20 +355,21 @@ export default function BookingSuppliersPanel({
   )
 }
 
-const shortDay = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-
 /** Under the expense: when the supplier is to be paid, or that it is paid. */
 function PayNote({ pay }: { pay: SupplierRow['pay'] }) {
+  const { t, dayMonth, cash } = useBookingWords()
   if (!pay || pay.state === 'no_price') return null
-  const m = (n: number) => `${pay.currency} ${Math.round(n).toLocaleString('en-GB')}`
-  if (pay.state === 'paid') return <p className="mt-1 text-xs text-green-700">Paid {pay.paid > 0 ? m(pay.paid) : ''}</p>
+  const m = (n: number) => cash(n, pay.currency)
+  if (pay.state === 'paid') return <p className="mt-1 text-xs text-green-700">{t('Paid')} {pay.paid > 0 ? m(pay.paid) : ''}</p>
   if (!pay.next) return null
   return (
     <p className={`mt-1 text-xs ${pay.state === 'overdue' ? 'text-red-700 font-medium' : 'text-gray-600'}`}>
       <Link href="/supplier-bills?tab=to-pay" className="hover:underline">
-        {pay.next.kind === 'deposit' ? 'Deposit' : 'Pay'} {m(pay.next.amount)} by {shortDay(pay.next.on)}{pay.state === 'overdue' ? ' (overdue)' : ''}
+        {pay.next.kind === 'deposit'
+          ? t('Deposit {amount} by {day}', { amount: m(pay.next.amount), day: dayMonth(pay.next.on) })
+          : t('Pay {amount} by {day}', { amount: m(pay.next.amount), day: dayMonth(pay.next.on) })}{pay.state === 'overdue' ? ` ${t('(overdue)')}` : ''}
       </Link>
-      {pay.paid > 0 && <span className="text-green-700"> · {m(pay.paid)} paid</span>}
+      {pay.paid > 0 && <span className="text-green-700"> · {t('{amount} paid', { amount: m(pay.paid) })}</span>}
     </p>
   )
 }

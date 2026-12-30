@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { loadPayData } from '@/lib/supplier-payments-server'
@@ -30,7 +31,7 @@ export async function GET(
     const hidden = costsDenied(authResult.role)
     if (hidden) return hidden
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const { id } = await params
 
@@ -112,7 +113,7 @@ export async function GET(
     })
   } catch (error) {
     console.error('Suppliers GET error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -127,7 +128,7 @@ export async function POST(
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id, user } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const { id } = await params
     const body = await request.json()
@@ -144,7 +145,7 @@ export async function POST(
       if (body.service_time !== undefined) {
         const t = typeof body.service_time === 'string' ? body.service_time.trim() : ''
         if (t && !/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/.test(t)) {
-          return NextResponse.json({ success: false, error: 'Time must look like 09:30' }, { status: 400 })
+          return NextResponse.json({ success: false, error: msg('Time must look like 09:30') }, { status: 400 })
         }
         updates.service_time = t || null
       }
@@ -175,7 +176,7 @@ export async function POST(
           .select()
           .maybeSingle()
         if (res.error) return NextResponse.json({ success: false, error: res.error.message }, { status: 500 })
-        if (!res.data) return NextResponse.json({ success: false, error: 'Service booking not found' }, { status: 404 })
+        if (!res.data) return NextResponse.json({ success: false, error: msg('Service booking not found') }, { status: 404 })
         data = res.data
       }
 
@@ -197,7 +198,7 @@ export async function POST(
 
       if (!sync.ok) {
         console.error('[bookings/suppliers] expense sync:', sync.error)
-        return NextResponse.json({ success: true, data: { ...data, expense: null }, expense_error: 'Saved, but the expense could not be recorded' })
+        return NextResponse.json({ success: true, data: { ...data, expense: null }, expense_error: msg('Saved, but the expense could not be recorded') })
       }
       return NextResponse.json({ success: true, data: { ...data, expense: sync.expense }, expense_action: sync.action })
     }
@@ -212,7 +213,7 @@ export async function POST(
     // booking's own currency is stored as null (= the booking's). Only set
     // here: saving a status or a confirmed cost never changes it.
     const { data: booking } = await supabase.from('bookings').select('currency').eq('id', id).eq('tenant_id', tenant_id).maybeSingle()
-    if (!booking) return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
+    if (!booking) return NextResponse.json({ success: false, error: msg('Booking not found') }, { status: 404 })
     const bookingCurrency = String(booking.currency || 'EUR').trim().toUpperCase()
     const costCurrency = typeof body.cost_currency === 'string' && body.cost_currency.trim()
       ? body.cost_currency.trim().toUpperCase()
@@ -244,12 +245,12 @@ export async function POST(
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
     const logged = await recordServiceBookingEvent(supabase, {
       tenantId: tenant_id, bookingId: id, serviceBookingId: data.id, actor: 'operator', channel: 'app',
-      actorUserId: user?.id ?? null, actorLabel: user?.email ?? null, toStatus: 'pending', note: 'Added by hand',
+      actorUserId: user?.id ?? null, actorLabel: user?.email ?? null, toStatus: 'pending', note: msg('Added by hand'),
     })
     if (!logged.ok) console.error('[bookings/suppliers] event:', logged.error)
     return NextResponse.json({ success: true, data }, { status: 201 })
   } catch (error) {
     console.error('Suppliers POST error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
