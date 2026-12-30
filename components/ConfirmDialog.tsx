@@ -14,6 +14,8 @@ interface DialogOptions {
   message: string
   confirmText?: string
   cancelText?: string
+  /** A second answer beside the main one: `choose` returns 'other' for it. */
+  otherText?: string
   variant?: 'danger' | 'warning' | 'info' | 'success'
   placeholder?: string
   defaultValue?: string
@@ -27,6 +29,8 @@ interface DialogState extends DialogOptions {
 
 interface ConfirmDialogContextType {
   confirm: (options: DialogOptions) => Promise<boolean>
+  /** A question with two answers, or neither (closed, cancelled). */
+  choose: (options: DialogOptions & { otherText: string }) => Promise<'main' | 'other' | null>
   alert: (title: string, message: string, variant?: 'info' | 'success' | 'warning') => Promise<boolean>
   prompt: (title: string, message: string, options?: Partial<DialogOptions>) => Promise<string | null>
   confirmDelete: (itemName: string, customMessage?: string) => Promise<boolean>
@@ -41,6 +45,7 @@ const ConfirmDialogContext = createContext<ConfirmDialogContextType | null>(null
 // No-op fallback for SSR/prerendering when ConfirmDialogProvider isn't available
 const noopConfirmDialogContext: ConfirmDialogContextType = {
   confirm: async () => false,
+  choose: async () => null,
   alert: async () => true,
   prompt: async () => null,
   confirmDelete: async () => false,
@@ -158,6 +163,18 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
         isOpen: true,
         resolve: resolve as (value: boolean | string | null) => void,
         ...options,
+        otherText: undefined,
+      })
+    })
+  }, [])
+
+  const choose = useCallback((options: DialogOptions & { otherText: string }): Promise<'main' | 'other' | null> => {
+    return new Promise((resolve) => {
+      setState({
+        type: 'confirm',
+        isOpen: true,
+        ...options,
+        resolve: v => resolve(v === 'other' ? 'other' : v === true ? 'main' : null),
       })
     })
   }, [])
@@ -263,7 +280,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
   const isDestructive = variant === 'danger'
 
   return (
-    <ConfirmDialogContext.Provider value={{ confirm, alert, prompt, confirmDelete }}>
+    <ConfirmDialogContext.Provider value={{ confirm, choose, alert, prompt, confirmDelete }}>
       {children}
       
       {state.isOpen && (
@@ -308,7 +325,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
                   </h3>
                   <p 
                     id="dialog-description"
-                    className="mt-2 text-sm text-gray-600 leading-relaxed"
+                    className="mt-2 text-sm text-gray-600 leading-relaxed whitespace-pre-line"
                   >
                     {state.message}
                   </p>
@@ -341,13 +358,21 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
             </div>
             
             {/* Actions */}
-            <div className="flex items-center justify-end gap-3 px-6 py-4 bg-gray-50 border-t border-gray-100">
+            <div className="flex flex-wrap items-center justify-end gap-3 px-6 py-4 bg-gray-50 border-t border-gray-100">
               {!isAlert && (
                 <button
                   onClick={handleCancel}
                   className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300 transition-colors"
                 >
                   {state.cancelText || 'Cancel'}
+                </button>
+              )}
+              {state.otherText && (
+                <button
+                  onClick={() => { state.resolve?.('other'); setState(prev => ({ ...prev, isOpen: false, resolve: null })) }}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300 transition-colors"
+                >
+                  {state.otherText}
                 </button>
               )}
               <button

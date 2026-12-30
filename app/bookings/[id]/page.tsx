@@ -239,16 +239,33 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
     fetchChangeRequests()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const resolveChangeRequest = async (cid: string, action: 'approve' | 'reject') => {
+  const resolveChangeRequest = async (cid: string, action: 'approve' | 'reject', vehicles?: 'change' | 'keep') => {
     if (resolvingCR) return
     setResolvingCR(cid)
     try {
       const res = await fetch(`/api/bookings/${resolvedParams.id}/change-requests/${cid}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, ...(vehicles ? { vehicles } : {}) }),
       })
       const data = await res.json().catch(() => ({}))
+      // A day's vehicle does not seat the larger group: staff decide.
+      if (data.reason === 'vehicles' && !vehicles) {
+        setResolvingCR(null)
+        const list = (data.changes as Array<{ dayNumber: number; from: string; oldCost: number; to: { name: string; cost: number } | null }>)
+        const text = list.map(c => c.to
+          ? `Day ${c.dayNumber}: ${c.from} (${c.oldCost}) → ${c.to.name} (${c.to.cost})`
+          : `Day ${c.dayNumber}: ${c.from} — no one vehicle seats ${data.people}; arrange it by hand`).join('\n')
+        const answer = await choose({
+          title: `${data.people} travellers do not fit every vehicle`,
+          message: `${text}\n\nCosts are in ${data.currency || "the trip's currency"}. Tell the transport supplier yourself: their booking is not changed.`,
+          confirmText: list.some(c => c.to) ? 'Approve and change vehicles' : 'Approve',
+          otherText: 'Approve, keep vehicles',
+          variant: 'warning',
+        })
+        if (answer) await resolveChangeRequest(cid, action, answer === 'main' ? 'change' : 'keep')
+        return
+      }
       if (res.ok && data.success) {
         if (action === 'approve') {
           const r = data.reprice
@@ -321,7 +338,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
 
   // A cancelled booking with no money on it can be deleted (the API's rule).
   // Without this, an itinerary it pointed at could never be deleted either.
-  const { confirm } = useConfirmDialog()
+  const { confirm, choose } = useConfirmDialog()
 
   // Less than the deposit came in, and the manager agrees to it (lib/bookings/deposit).
   const [acceptingDeposit, setAcceptingDeposit] = useState(false)
