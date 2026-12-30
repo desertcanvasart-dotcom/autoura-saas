@@ -31,7 +31,8 @@ const MAX_ATTEMPTS = 3
 
 export interface LabelItem { source: string; text: string }
 
-const LANGUAGE_NAMES: Record<string, string> = { en: 'English', fr: 'French', es: 'Spanish' }
+// Spanish as on every customer page (owner, 2026-12-30).
+const LANGUAGE_NAMES: Record<string, string> = { en: 'English', fr: 'French', es: 'European Spanish (Spain), addressing the traveller as "usted", never "tú"' }
 
 /** The agency's own words a page shows from its records, each once, in order. */
 export function labelSources(facts: TourFacts | null, tourName: string): string[] {
