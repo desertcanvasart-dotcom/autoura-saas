@@ -6,6 +6,7 @@
 // passed, so a quote whose ship had no price for the date was sent at the
 // price of the water. This reads the right place for each.
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { missingStayPrices, quoteCompleteness, type QuoteCompleteness } from '@/lib/pricing/quote-completeness'
@@ -19,7 +20,7 @@ export async function loadQuotePrices(
     return { ok: true, completeness: quoteCompleteness(quote.services_snapshot) }
   }
   const lines = await loadItineraryCompleteness(db, quote.itinerary_id, tenantId)
-  return lines.ok ? { ok: true, completeness: lines.completeness } : { ok: false, status: lines.status, error: "Could not check this quote's prices. Try again." }
+  return lines.ok ? { ok: true, completeness: lines.completeness } : { ok: false, status: lines.status, error: msg("Could not check this quote's prices. Try again.") }
 }
 
 /**

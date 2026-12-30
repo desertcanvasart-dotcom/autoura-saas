@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { confirmedKeys } from '@/lib/pricing/expired-prices'
 import { expiredGate, sentRecord } from '@/lib/pricing/expired-check'
@@ -36,7 +37,7 @@ export async function GET(
 
     if (type !== 'b2c' && type !== 'b2b') {
       return NextResponse.json(
-        { success: false, error: 'Invalid quote type. Must be b2c or b2b' },
+        { success: false, error: msg('Invalid quote type. Must be b2c or b2b') },
         { status: 400 }
       )
     }
@@ -101,7 +102,7 @@ export async function GET(
 
     if (!quote) {
       return NextResponse.json(
-        { success: false, error: 'Quote not found' },
+        { success: false, error: msg('Quote not found') },
         { status: 404 }
       )
     }
@@ -159,7 +160,7 @@ export async function GET(
   } catch (error: any) {
     console.error('PDF generation error:', error)
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to generate PDF' },
+      { success: false, error: error.message || msg('Failed to generate PDF') },
       { status: 500 }
     )
   }

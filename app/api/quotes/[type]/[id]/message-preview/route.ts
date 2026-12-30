@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { gateRole } from '@/lib/api-role-gate'
@@ -13,19 +14,19 @@ import { previewQuoteMessage } from '@/lib/quotes/send-quote'
 export async function POST(request: NextRequest, { params }: { params: Promise<{ type: string; id: string }> }) {
   try {
     const { type, id } = await params
-    if (type !== 'b2c') return NextResponse.json({ success: false, error: 'Only client quotes have editable wording' }, { status: 400 })
+    if (type !== 'b2c') return NextResponse.json({ success: false, error: msg('Only client quotes have editable wording') }, { status: 400 })
     const gate = await gateRole('staff')
     if (gate) return gate
     const { user, tenant_id } = await requireAuth()
-    if (!user || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!user || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const body = await request.json().catch(() => ({}))
     const channel = body.channel
     if (channel !== 'email' && channel !== 'whatsapp') {
-      return NextResponse.json({ success: false, error: 'channel must be email or whatsapp' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('channel must be email or whatsapp') }, { status: 400 })
     }
     const parts = parseSendParts(body.parts)
-    if (!parts) return NextResponse.json({ success: false, error: 'parts must be page, pdf or both' }, { status: 400 })
+    if (!parts) return NextResponse.json({ success: false, error: msg('parts must be page, pdf or both') }, { status: 400 })
     const withVersions = otherVersionIds(body) ?? []
 
     const result = await previewQuoteMessage(createAdminClient(), { tenantId: tenant_id, id, channel, parts, withVersions, sentBy: user.id, purpose: body.purpose === 'confirm' ? 'confirm' : 'quote' })
@@ -33,6 +34,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, ...result.preview })
   } catch (error: unknown) {
     console.error('Quote message preview error:', error)
-    return NextResponse.json({ success: false, error: 'The message could not be prepared' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The message could not be prepared') }, { status: 500 })
   }
 }

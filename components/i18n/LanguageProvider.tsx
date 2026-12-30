@@ -48,6 +48,14 @@ const LanguageContext = createContext<I18n>({ ...english({}, 'en'), setLanguage:
 
 export const useI18n = () => useContext(LanguageContext)
 
+// What the screen is in now, for a window drawn in a React root of its own
+// (components/inbox/AppEmailPreview), which cannot see the provider.
+let onScreen: I18n | null = null
+export function ScreenLanguage({ children }: { children: React.ReactNode }) {
+  const outside = useI18n()
+  return <LanguageContext.Provider value={onScreen ?? outside}>{children}</LanguageContext.Provider>
+}
+
 const loaded = new Map<UiLanguage, Promise<Dictionary>>()
 
 function loadDictionary(language: UiLanguage): Promise<Dictionary> {
@@ -131,6 +139,8 @@ export function LanguageProvider({ enabled, children }: { enabled: boolean; chil
       setRemembered(language)
     },
   }), [current, user])
+
+  useEffect(() => { onScreen = value }, [value])
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
 }

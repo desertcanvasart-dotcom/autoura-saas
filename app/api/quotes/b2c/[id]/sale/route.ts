@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -16,7 +17,7 @@ const bad = (error: string, status: number) => NextResponse.json({ success: fals
 export async function GET(_request: NextRequest, { params }: Params) {
   const { id } = await params
   const { supabase, tenant_id } = await requireAuth()
-  if (!supabase || !tenant_id) return bad('Authentication failed', 401)
+  if (!supabase || !tenant_id) return bad(msg('Authentication failed'), 401)
   try {
     const today = await tenantToday(supabase as never, tenant_id)
     const [quote, live] = await Promise.all([
@@ -27,7 +28,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
         .lte('tour_promotions.starts_on', today).gte('tour_promotions.ends_on', today),
     ])
     if (quote.error || live.error) throw quote.error ?? live.error
-    if (!quote.data) return bad('Quote not found', 404)
+    if (!quote.data) return bad(msg('Quote not found'), 404)
     const trip = quote.data.itineraries
     const tour = trip?.tour_templates ? { id: trip.tour_templates.id, name: trip.tour_templates.template_name } : null
     const onSale = new Map((live.data ?? []).map(r => [r.tour_templates.id, r.tour_templates.template_name]))
@@ -55,7 +56,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     })
   } catch (error) {
     console.error('Quote sale GET:', (error as Error)?.message ?? error)
-    return bad('Could not read the sale on this quote', 500)
+    return bad(msg('Could not read the sale on this quote'), 500)
   }
 }
 
@@ -67,7 +68,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
 export async function PUT(request: NextRequest, { params }: Params) {
   const { id } = await params
   const { tenant_id, role, user } = await requireAuth()
-  if (!tenant_id || !user) return bad('Authentication failed', 401)
+  if (!tenant_id || !user) return bad(msg('Authentication failed'), 401)
   const denied = roleDenied(role, 'staff')
   if (denied) return denied
   const body = await request.json().catch(() => ({})) as { tour_id?: unknown; coupon_code?: unknown }
@@ -76,16 +77,16 @@ export async function PUT(request: NextRequest, { params }: Params) {
     let couponCode: string | null | undefined
     if ('coupon_code' in body) {
       couponCode = body.coupon_code ? normalizeCode(body.coupon_code) : null
-      if (body.coupon_code && !couponCode) return bad('A code is 3 to 30 letters, numbers or dashes.', 400)
+      if (body.coupon_code && !couponCode) return bad(msg('A code is 3 to 30 letters, numbers or dashes.'), 400)
     }
     let tourId: string | null
     if ('tour_id' in body) {
       tourId = body.tour_id ? await ownTour(admin as never, tenant_id, body.tour_id) : null
-      if (body.tour_id && !tourId) return bad('This tour is no longer there. Reload the page.', 404)
+      if (body.tour_id && !tourId) return bad(msg('This tour is no longer there. Reload the page.'), 404)
     } else {
       const { data: q, error } = await admin.from('b2c_quotes').select('itineraries ( tour_template_id )').eq('id', id).eq('tenant_id', tenant_id).maybeSingle()
       if (error) throw error
-      if (!q) return bad('Quote not found', 404)
+      if (!q) return bad(msg('Quote not found'), 404)
       tourId = q.itineraries?.tour_template_id ?? null
     }
     const result = await setQuoteTour(admin as never, tenant_id, id, tourId, couponCode)
@@ -97,6 +98,6 @@ export async function PUT(request: NextRequest, { params }: Params) {
     return NextResponse.json({ success: true, changed: result.changed.length, refused: result.refused })
   } catch (error) {
     console.error('Quote sale PUT:', (error as Error)?.message ?? error)
-    return bad('The sale could not be changed. Please try again.', 500)
+    return bad(msg('The sale could not be changed. Please try again.'), 500)
   }
 }

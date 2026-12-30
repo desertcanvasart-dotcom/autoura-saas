@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server';
 import { createAuthenticatedClient } from '@/lib/supabase-server';
 
@@ -16,7 +17,7 @@ export async function DELETE(request: NextRequest) {
 
     if (!quote_ids || !Array.isArray(quote_ids) || quote_ids.length === 0) {
       return NextResponse.json(
-        { success: false, error: 'quote_ids array is required' },
+        { success: false, error: msg('quote_ids array is required') },
         { status: 400 }
       );
     }

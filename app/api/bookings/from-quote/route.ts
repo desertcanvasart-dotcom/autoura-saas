@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { bookQuote } from '@/lib/bookings/book-quote'
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
         (typeof requestedDeposit !== 'number' || !Number.isFinite(requestedDeposit) ||
          requestedDeposit < 0 || requestedDeposit > 100)) {
       return NextResponse.json(
-        { success: false, error: 'deposit_percent must be a number between 0 and 100' },
+        { success: false, error: msg('deposit_percent must be a number between 0 and 100') },
         { status: 400 }
       )
     }
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('❌ Error in booking creation:', error)
     return NextResponse.json(
-      { success: false, error: error?.message || 'Internal server error' },
+      { success: false, error: error?.message || msg('Internal server error') },
       { status: 500 }
     )
   }

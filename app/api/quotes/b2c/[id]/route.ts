@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { isSentQuote } from '@/lib/pricing/resave-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server';
@@ -28,7 +29,7 @@ export async function GET(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -65,7 +66,7 @@ export async function GET(
     if (error) {
       if (error.code === 'PGRST116') {
         return NextResponse.json(
-          { success: false, error: 'Quote not found' },
+          { success: false, error: msg('Quote not found') },
           { status: 404 }
         );
       }
@@ -114,7 +115,7 @@ export async function PUT(
     const { supabase, user } = authResult;
     if (!supabase || !user) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       );
     }
@@ -166,7 +167,7 @@ export async function PUT(
       // Priced from the regular price; today's sale goes on again after.
       const currentQuote = savedQuote ? withoutSale(savedQuote) : null;
       if (!currentQuote) {
-        return NextResponse.json({ success: false, error: 'Quote not found' }, { status: 404 });
+        return NextResponse.json({ success: false, error: msg('Quote not found') }, { status: 404 });
       }
       // With children the travellers' ages set the price: who travels is
       // changed in the Quote Builder, never by a number here.
@@ -182,7 +183,7 @@ export async function PUT(
         // Another number of travellers needs its own vehicle, and shares the
         // guide differently: the old cost divided by a new number is no price.
         if (currentQuote.itinerary_id && num_travelers !== undefined && Number(num_travelers) !== Number(currentQuote.num_travelers)) {
-          return NextResponse.json({ success: false, error: 'To change the number of travellers, open the trip in the Quote Builder: the vehicle and the shared costs are priced again there.' }, { status: 400 });
+          return NextResponse.json({ success: false, error: msg('To change the number of travellers, open the trip in the Quote Builder: the vehicle and the shared costs are priced again there.') }, { status: 400 });
         }
         // The customer has it: changed only when staff say so.
         if (isSentQuote('b2c', currentQuote.status) && body.update_sent !== true) {
@@ -222,7 +223,7 @@ export async function PUT(
           ? repriceFamilyQuote({ selling_price: currentQuote.selling_price, price_per_person: currentQuote.price_per_person, children }, priceInput)
           : priceB2cQuote(priceInput);
         if (!price) {
-          return NextResponse.json({ success: false, error: 'This quote has no saved price to work from. Price the trip again in the Quote Builder.' }, { status: 400 });
+          return NextResponse.json({ success: false, error: msg('This quote has no saved price to work from. Price the trip again in the Quote Builder.') }, { status: 400 });
         }
         const onSale = await applySale(supabase as never, authResult.tenant_id!, { tourId, departure, coupon }, {
           selling_price: price.selling_price, price_per_person: price.price_per_person,
@@ -338,7 +339,7 @@ export async function DELETE(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 

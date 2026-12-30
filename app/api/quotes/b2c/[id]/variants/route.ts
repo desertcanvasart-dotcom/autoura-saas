@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { languagesWithRates } from '@/lib/guides/guide-language'
@@ -13,10 +14,10 @@ import { loadLinks, loadVersionRows, openVersions } from '@/lib/quotes/version-s
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const { supabase, tenant_id } = await requireAuth()
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
   try {
     const group = await loadQuoteGroup(supabase as never, tenant_id, id)
-    if (!group) return NextResponse.json({ success: false, error: 'Quote not found' }, { status: 404 })
+    if (!group) return NextResponse.json({ success: false, error: msg('Quote not found') }, { status: 404 })
     // The languages to offer: those with a guide price. Extra: without them the
     // rest of the card still works.
     const [items, { data: rates, error: ratesError }, tiers, { data: hotels, error: hotelsError }, { data: ships, error: shipsError }] = await Promise.all([
@@ -41,6 +42,6 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, group, languages, levels, onPage })
   } catch (error) {
     console.error('Quote versions error:', error)
-    return NextResponse.json({ success: false, error: 'Could not read the versions of this quote' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not read the versions of this quote') }, { status: 500 })
   }
 }

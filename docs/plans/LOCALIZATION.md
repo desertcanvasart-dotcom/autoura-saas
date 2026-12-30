@@ -1,6 +1,6 @@
 # Autoura in Spanish, then French and Japanese
 
-Status: **2026-12-30. Stages 1 and 2 are live; stage 3 has started. The owner's choices are in section 6.**
+Status: **2026-12-30. Stages 1 and 2 are live; stage 3: sales board and trip plans are live, quotes are built. The owner's choices are in section 6.**
 
 Goal: a travel company in Spain can use Autoura, and its travellers can read what it sends, in Spanish. French and Japanese follow on the same structure.
 

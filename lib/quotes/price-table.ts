@@ -6,11 +6,13 @@
 // its amounts at 0 so nothing that only knows prices can show one
 // (lib/pricing/route-vehicles). Whatever shows or sums the list asks here.
 
+import { msg } from '@/lib/i18n/core'
+
 // A type, not an interface: it is stored as JSON.
 export type PriceRow = { pp: number; total: number; on_request?: true }
 export type PriceTable = Record<string, PriceRow>
 
-export const ON_REQUEST = 'On request'
+export const ON_REQUEST = msg('On request')
 export const onRequestRow = (): PriceRow => ({ pp: 0, total: 0, on_request: true })
 export const isOnRequest = (row: unknown): boolean => (row as PriceRow | null | undefined)?.on_request === true
 
