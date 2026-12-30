@@ -60,7 +60,7 @@ export default function QuoteLanguageCard({ quoteId, refreshKey, onChanged }: { 
 
   if (!state) {
     return (
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 text-sm text-gray-500">
+      <div className="bg-white rounded-lg border border-gray-200 p-4 text-sm text-gray-500">
         {error ?? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Customer language…</span>}
       </div>
     )
@@ -83,7 +83,7 @@ export default function QuoteLanguageCard({ quoteId, refreshKey, onChanged }: { 
   }
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+    <div className="bg-white rounded-lg border border-gray-200 p-4">
       <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Languages className="h-4 w-4 text-gray-500" />Customer language</h3>
       <div className="mt-2 flex items-center gap-2">
         <select

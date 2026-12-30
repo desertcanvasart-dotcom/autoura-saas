@@ -197,7 +197,6 @@ describe('no new place splits a price equally', () => {
     expect(found.sort()).toEqual([
       'app/documents/contract/[id]/page.tsx',
       'app/quotes/_views/B2CQuotesView.tsx',
-      'app/quotes/b2c/[id]/page.tsx',
       'lib/pdf-generator.ts',
       'lib/quotes/b2c-quote-price.ts',
       'lib/reprice-add-traveller.ts',

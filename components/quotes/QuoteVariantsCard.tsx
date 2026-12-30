@@ -42,14 +42,14 @@ export default function QuoteVariantsCard({ quoteId, group, languages, levels, o
   const { main, variants } = group
   if (variants.length === 0 && !group.canMake) return null
 
-  const button = 'inline-flex w-full items-center justify-center rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50'
+  const button = 'inline-flex w-full sm:w-auto items-center justify-center rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50'
   const accepted = [main, ...variants].find(q => q.status === 'accepted')
   const same = variants.find(v => sameAsk(askOf(v.choices), ask))
   const offered = levels.filter(l => (l.hotels || l.ships) && l.key !== main.tier)
   const chosen = ask.hotels || !!ask.level || !!ask.guide || ask.restaurants || !!ask.start
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+    <div className="bg-white rounded-lg border border-gray-200 p-4">
       <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Layers className="h-4 w-4 text-gray-500" />Versions of this trip</h3>
       {variants.length === 0 ? (
         <p className="mt-2 text-xs text-gray-600">Give the customer the same trip at other prices: with hotels of another level or without hotels, with a guide in another language, without restaurants, or on another date. They accept one.</p>

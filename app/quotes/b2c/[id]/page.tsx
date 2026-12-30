@@ -4,16 +4,15 @@ import type { SendPurpose } from '@/lib/quotes/send-quote'
 import { answersQuery, EXPIRED_ASK, postAsking } from '@/lib/quotes/post-asking'
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { previewBeforeSend } from '@/lib/email/show-preview'
-import { use, useState, useEffect, useCallback } from 'react'
+import { use, useState, useEffect, useCallback, type ReactNode } from 'react'
 import { formatMoney } from '@/lib/currency-totals'
+import { formatDateOnly } from '@/lib/date-utils'
+import { quoteMoney } from '@/lib/quotes/list-view'
 import { createClient } from '@/app/supabase'
 import Link from 'next/link'
+import { TierBadge } from '@/components/vocabulary'
 import StatusManager from '@/components/quotes/StatusManager'
-import {
-  FileText, User, Mail, Phone, Calendar, DollarSign, Percent,
-  ArrowLeft, Edit, Download, Send, Eye, CheckCircle, XCircle,
-  Clock, AlertCircle, Loader2, MapPin, Users, MessageCircle, Calculator
-} from 'lucide-react'
+import { AlertCircle, ArrowLeft, Download, Loader2, Mail, MessageCircle, Pencil } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import ConvertToBookingButton from '@/components/quotes/ConvertToBookingButton'
@@ -92,14 +91,33 @@ interface B2CQuote {
   } | null
 }
 
-const STATUS_COLORS: Record<string, { bg: string; text: string; border: string; icon: any }> = {
-  draft: { bg: 'bg-gray-100', text: 'text-gray-700', border: 'border-gray-300', icon: Clock },
-  sent: { bg: 'bg-blue-100', text: 'text-blue-700', border: 'border-blue-300', icon: Send },
-  viewed: { bg: 'bg-primary-100', text: 'text-primary-700', border: 'border-primary-300', icon: Eye },
-  accepted: { bg: 'bg-green-100', text: 'text-green-700', border: 'border-green-300', icon: CheckCircle },
-  rejected: { bg: 'bg-red-100', text: 'text-red-700', border: 'border-red-300', icon: XCircle },
-  expired: { bg: 'bg-amber-100', text: 'text-amber-700', border: 'border-amber-300', icon: AlertCircle }
-}
+const OUTLINE = 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+const PRIMARY = 'bg-primary-600 text-white hover:bg-primary-700'
+const BUTTON = 'h-10 px-4 whitespace-nowrap shrink-0 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:border disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400'
+
+const Card = ({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) => (
+  <section className="rounded-lg border border-gray-200 bg-white p-4">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <h2 className="text-base font-semibold text-gray-900">{title}</h2>
+      {actions}
+    </div>
+    {children}
+  </section>
+)
+
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="min-w-0">
+    <dt className="text-xs text-gray-500">{label}</dt>
+    <dd className="mt-0.5 break-words text-sm text-gray-900">{children}</dd>
+  </div>
+)
+
+const PriceLine = ({ label, amount, strong, className = '' }: { label: ReactNode; amount: ReactNode; strong?: boolean; className?: string }) => (
+  <div className={`flex items-baseline justify-between gap-4 py-2 text-sm ${strong ? 'font-semibold text-gray-900' : 'text-gray-700'} ${className}`}>
+    <span>{label}</span>
+    <span className="shrink-0 tabular-nums">{amount}</span>
+  </div>
+)
 
 // params is a Promise in a client page (Next 15+): reading params.id
 // directly gave undefined, and the page asked for quote "undefined".
@@ -292,7 +310,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto mb-3" />
+          <Loader2 className="w-8 h-8 text-gray-400 animate-spin mx-auto mb-3" />
           <p className="text-sm text-gray-500">Loading quote...</p>
         </div>
       </div>
@@ -317,10 +335,24 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
     )
   }
 
-  const statusConfig = STATUS_COLORS[quote.status] || STATUS_COLORS.draft
-  const StatusIcon = statusConfig.icon
-
-  const costBreakdownEntries = Object.entries(quote.cost_breakdown || {}).filter(([_, value]) => value > 0)
+  const money = (value: unknown) => quoteMoney(value, quote.currency) ?? 'No price'
+  const costBreakdownEntries = Object.entries(quote.cost_breakdown || {}).filter(([, value]) => value > 0)
+  const trip = quote.itineraries
+  const client = quote.clients
+  // What matters most next: sending it, then, once accepted, booking it.
+  const sendStyle = quote.status === 'accepted' ? OUTLINE : PRIMARY
+  const dates = [
+    quote.created_at && `Created ${formatDateOnly(quote.created_at)}${quote.agent_name ? ` by ${quote.agent_name} (AI agent)` : ''}`,
+    quote.sent_at && `Sent ${formatDateOnly(quote.sent_at)}`,
+    quote.viewed_at && `Viewed ${formatDateOnly(quote.viewed_at)}`,
+    quote.valid_until && `Valid until ${formatDateOnly(quote.valid_until)}`,
+  ].filter(Boolean).join(' · ')
+  // Why the sending buttons are off, and where to put it right.
+  const cannotSend = !client
+    ? 'This quote has no client yet, so it cannot be sent by email or WhatsApp.'
+    : !client.email && !client.phone
+      ? 'This client has no email address or phone number, so the quote cannot be sent to them.'
+      : null
 
   // The Send dialog can add the other versions' prices, from the main quote.
   const otherPrices = versions?.group.main.id === quote.id && isOpenQuote(versions.group.main.status)
@@ -353,478 +385,181 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           onClose={() => setSendChannel(null)}
         />
       )}
-      <div className="min-h-screen bg-gray-50">
-        {/* Header */}
-        <div className="bg-white border-b border-gray-200">
-          <div className="max-w-6xl mx-auto px-4 py-4">
-            <div className="flex items-center justify-between mb-4">
-              <Link
-              href="/quotes?tab=b2c"
-              className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
-            >
-              <ArrowLeft className="w-5 h-5" />
-              <span className="text-sm font-medium">Back to B2C Quotes</span>
-            </Link>
+      <div className="mx-auto max-w-7xl space-y-4 p-4 lg:p-6">
+        <Link href="/quotes?tab=b2c" className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900">
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          B2C quotes
+        </Link>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={handleDownloadPDF}
-                disabled={pdfGenerating}
-                className="h-10 px-4 whitespace-nowrap shrink-0 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {pdfGenerating ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-4 h-4" />
-                    Quote PDF
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSendQuote('email')}
-                disabled={sending || !quote.clients?.email}
-                className="h-10 px-4 whitespace-nowrap shrink-0 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {sending ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Sending...
-                  </>
-                ) : (
-                  <>
-                    <Mail className="w-4 h-4" />
-                    Send Email
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSendQuote('whatsapp')}
-                disabled={sending || !quote.clients?.phone}
-                className="h-10 px-4 whitespace-nowrap shrink-0 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                title={!quote.clients?.phone ? 'No phone number available' : 'Send via WhatsApp'}
-              >
-                {sending ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Sending...
-                  </>
-                ) : (
-                  <>
-                    <MessageCircle className="w-4 h-4" />
-                    WhatsApp
-                  </>
-                )}
-              </button>
-              <ConvertToBookingButton quoteId={quote.id} quoteType="b2c" quoteNumber={quote.quote_number} status={quote.status} />
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-semibold text-gray-900">{quote.quote_number}</h1>
+              <StatusManager
+                quoteId={quote.id}
+                quoteType="b2c"
+                currentStatus={quote.status}
+                onStatusChange={fetchQuote}
+              />
             </div>
+            <p className="mt-2 text-sm text-gray-600">
+              <span className="text-lg font-semibold tabular-nums text-gray-900">{money(quote.selling_price)}</span>
+              {' '}· {party ?? `${money(quote.price_per_person)} per person`}
+            </p>
+            {dates && <p className="mt-0.5 text-sm text-gray-500">{dates}</p>}
           </div>
 
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-2xl font-semibold text-gray-900">{quote.quote_number}</h1>
-                <StatusManager
-                  quoteId={quote.id}
-                  quoteType="b2c"
-                  currentStatus={quote.status}
-                  onStatusChange={fetchQuote}
-                />
-              </div>
-              {quote.created_at && (
-                <p className="text-sm text-gray-500">
-                  Created {new Date(quote.created_at).toLocaleDateString()} at {new Date(quote.created_at).toLocaleTimeString()}{quote.agent_name && ` • Drafted by ${quote.agent_name} (AI agent)`}
-                </p>
-              )}
-            </div>
-
-            <div className="text-right">
-              <div className="text-sm text-gray-500 mb-1">Total Selling Price</div>
-              <div className="text-3xl font-bold text-gray-900">
-                {quote.currency} {Number(quote.selling_price ?? 0).toLocaleString()}
-              </div>
-              <div className="text-sm text-gray-500 mt-1">
-                {party ?? <>{quote.currency} {Number(quote.price_per_person ?? 0).toLocaleString()} per person × {quote.num_travelers}</>}
-              </div>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={`/quotes/b2c/${quote.id}/edit`} className={`${BUTTON} ${OUTLINE}`}>
+              <Pencil className="h-4 w-4" aria-hidden />
+              Edit
+            </Link>
+            <button type="button" onClick={handleDownloadPDF} disabled={pdfGenerating} className={`${BUTTON} ${OUTLINE}`}>
+              {pdfGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" aria-hidden />}
+              {pdfGenerating ? 'Generating...' : 'Quote PDF'}
+            </button>
+            <button
+              type="button" onClick={() => handleSendQuote('email')} disabled={sending || !client?.email} className={`${BUTTON} ${sendStyle}`}
+              title={client?.email ? 'Send by email' : 'No email address for this client'}
+            >
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" aria-hidden />}
+              Send Email
+            </button>
+            <button
+              type="button" onClick={() => handleSendQuote('whatsapp')} disabled={sending || !client?.phone} className={`${BUTTON} ${sendStyle}`}
+              title={client?.phone ? 'Send by WhatsApp' : 'No phone number for this client'}
+            >
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" aria-hidden />}
+              WhatsApp
+            </button>
+            <ConvertToBookingButton quoteId={quote.id} quoteType="b2c" quoteNumber={quote.quote_number} status={quote.status} />
           </div>
         </div>
-      </div>
 
-      {/* Content */}
-      <div className="max-w-6xl mx-auto px-4 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column - Main Info */}
-          <div className="lg:col-span-2 min-w-0 space-y-6">
+        {cannotSend && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+            <span>{cannotSend}</span>
+            {client
+              ? <Link href={`/clients/${client.id}/edit`} className="font-medium underline">Add it to the client</Link>
+              : trip && <Link href={`/pricing-grid?itinerary=${trip.id}`} className="font-medium underline">Add the client in the Quote Builder</Link>}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+          {/* The quote itself */}
+          <div className="min-w-0 space-y-4 lg:col-span-2">
             {notInQuote.length > 0 && (
-              <div role="status" className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900">
+              <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                 <p className="font-semibold">The customer asked for this, and it is not in the quote</p>
                 <ul className="mt-1 list-disc pl-5">
                   {notInQuote.map((i, n) => <li key={n}>{i.label}{i.why ? ` (${i.why})` : ''}</li>)}
                 </ul>
-                {quote.itineraries && (
-                  <Link href={`/pricing-grid?itinerary=${quote.itineraries.id}`} className="inline-block mt-2 font-medium underline">Open it in the Quote Builder</Link>
+                {trip && (
+                  <Link href={`/pricing-grid?itinerary=${trip.id}`} className="inline-block mt-2 font-medium underline">Open it in the Quote Builder</Link>
                 )}
               </div>
             )}
-            {/* Client Information */}
-            {quote.clients && (
-              <div className="bg-white rounded-xl border border-gray-200 p-6">
-                <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                  <User className="w-5 h-5 text-blue-600" />
-                  Client Information
-                </h2>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs text-gray-500 uppercase tracking-wide">Full Name</label>
-                    <div className="text-sm font-medium text-gray-900 mt-1">{quote.clients.full_name}</div>
+
+            {trip && (
+              <Card
+                title={trip.trip_name || 'Trip'}
+                actions={
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium">
+                    <Link href={`/pricing-grid?itinerary=${trip.id}`} className="text-primary-700 hover:underline">Open in Quote Builder</Link>
+                    <Link href={`/itineraries/${trip.id}`} className="text-primary-700 hover:underline">View itinerary</Link>
                   </div>
-                  <div>
-                    <label className="text-xs text-gray-500 uppercase tracking-wide">Nationality</label>
-                    <div className="text-sm font-medium text-gray-900 mt-1">{quote.clients.nationality || 'Not specified'}</div>
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-500 uppercase tracking-wide">Email</label>
-                    <div className="text-sm font-medium text-gray-900 mt-1 flex items-center gap-2">
-                      <Mail className="w-4 h-4 text-gray-400" />
-                      {quote.clients.email || 'Not provided'}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-500 uppercase tracking-wide">Phone</label>
-                    <div className="text-sm font-medium text-gray-900 mt-1 flex items-center gap-2">
-                      <Phone className="w-4 h-4 text-gray-400" />
-                      {quote.clients.phone || 'Not provided'}
-                    </div>
-                  </div>
-                </div>
-              </div>
+                }
+              >
+                <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  <Fact label="Starts">{trip.start_date ? formatDateOnly(trip.start_date) : 'Not set'}</Fact>
+                  <Fact label="Length">{trip.total_days ? `${trip.total_days} ${trip.total_days === 1 ? 'day' : 'days'}` : 'Not set'}</Fact>
+                  <Fact label="Travellers">
+                    {party ?? `${trip.num_adults ?? quote.num_travelers} ${(trip.num_adults ?? quote.num_travelers) === 1 ? 'adult' : 'adults'}${(trip.num_children ?? 0) > 0 ? `, ${trip.num_children} ${trip.num_children === 1 ? 'child' : 'children'}` : ''}`}
+                  </Fact>
+                  <Fact label="Tier"><TierBadge tier={quote.tier} /></Fact>
+                </dl>
+                <p className="mt-4 text-xs text-gray-500">Itinerary {trip.itinerary_code}</p>
+              </Card>
             )}
 
-            {/* Itinerary Information */}
-            {quote.itineraries && (
-              <div className="bg-white rounded-xl border border-gray-200 p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                    <MapPin className="w-5 h-5 text-blue-600" />
-                    Linked Itinerary
-                  </h2>
-                  <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-                    <Link href={`/pricing-grid?itinerary=${quote.itineraries.id}`} className="text-sm text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1">
-                      <Calculator className="w-4 h-4" aria-hidden />
-                      Open in Quote Builder
-                    </Link>
-                    <Link
-                      href={`/itineraries/${quote.itineraries.id}`}
-                      className="text-sm text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1"
-                    >
-                      View Full Itinerary
-                      <ArrowLeft className="w-4 h-4 rotate-180" />
-                    </Link>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs text-gray-500 uppercase tracking-wide">Itinerary Code</label>
-                    <div className="text-sm font-medium text-gray-900 mt-1">{quote.itineraries.itinerary_code}</div>
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-500 uppercase tracking-wide">Trip Name</label>
-                    <div className="text-sm font-medium text-gray-900 mt-1">{quote.itineraries.trip_name}</div>
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-500 uppercase tracking-wide">Start Date</label>
-                    <div className="text-sm font-medium text-gray-900 mt-1 flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-gray-400" />
-                      {quote.itineraries.start_date
-                        ? new Date(quote.itineraries.start_date).toLocaleDateString()
-                        : 'Not set'}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-500 uppercase tracking-wide">Duration</label>
-                    <div className="text-sm font-medium text-gray-900 mt-1">{quote.itineraries.total_days} days</div>
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-500 uppercase tracking-wide">Travelers</label>
-                    <div className="text-sm font-medium text-gray-900 mt-1 flex items-center gap-2">
-                      <Users className="w-4 h-4 text-gray-400" />
-                      {party ?? <>
-                        {quote.itineraries.num_adults} adults
-                        {(quote.itineraries.num_children ?? 0) > 0 && `, ${quote.itineraries.num_children} children`}
-                      </>}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs text-gray-500 uppercase tracking-wide">Service Tier</label>
-                    <div className="text-sm font-medium text-gray-900 mt-1">
-                      {quote.tier.charAt(0).toUpperCase() + quote.tier.slice(1)}
-                    </div>
-                  </div>
-                </div>
-              </div>
+            {client && (
+              <Card title="Client" actions={<Link href={`/clients/${client.id}`} className="text-sm font-medium text-primary-700 hover:underline">Open client</Link>}>
+                <dl className="grid grid-cols-2 gap-4 sm:grid-cols-2">
+                  <Fact label="Name">{client.full_name || 'Not given'}</Fact>
+                  <Fact label="Nationality">{client.nationality || 'Not given'}</Fact>
+                  <Fact label="Email">{client.email || 'Not given'}</Fact>
+                  <Fact label="Phone">{client.phone || 'Not given'}</Fact>
+                </dl>
+              </Card>
             )}
 
-            {/* Pricing Breakdown */}
-            <div className="bg-white rounded-xl border border-gray-200 p-6">
-              <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                <DollarSign className="w-5 h-5 text-blue-600" />
-                Pricing Breakdown
-              </h2>
-
-              {/* Cost Breakdown */}
-              <div className="space-y-2 mb-4">
-                <div className="text-sm font-semibold text-gray-700 mb-2">Cost Components</div>
-                {costBreakdownEntries.length > 0 ? (
-                  costBreakdownEntries.map(([key, value]) => (
-                    <div key={key} className="flex items-center justify-between py-2 border-b border-gray-100">
-                      <span className="text-sm text-gray-600 capitalize">{key.replace(/_/g, ' ')}</span>
-                      <span className="text-sm font-medium text-gray-900">
-                        {quote.currency} {value.toLocaleString()}
-                      </span>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-sm text-gray-500 italic">No cost breakdown available</p>
-                )}
-              </div>
-
-              {/* Total Cost */}
-              <div className="flex items-center justify-between py-3 border-t-2 border-gray-200">
-                <span className="text-base font-bold text-gray-900">Total Cost</span>
-                <span className="text-base font-bold text-gray-900">
-                  {quote.currency} {quote.total_cost.toLocaleString()}
-                </span>
-              </div>
-
-              {/* Margin */}
-              <div className="flex items-center justify-between py-2 bg-blue-50 rounded-lg px-3 mt-2">
-                <span className="text-sm text-blue-700 flex items-center gap-2">
-                  <Percent className="w-4 h-4" />
-                  Margin ({quote.margin_percent}%)
-                </span>
-                <span className="text-sm font-bold text-blue-700">
-                  {quote.currency} {(quote.selling_price + (sale?.discount ?? 0) - Number(quote.season_premium ?? 0) - quote.total_cost).toLocaleString()}
-                </span>
-              </div>
-
+            <Card title="Price">
+              {costBreakdownEntries.length > 0 && (
+                <div className="divide-y divide-gray-100 border-b border-gray-200">
+                  {costBreakdownEntries.map(([key, value]) => (
+                    <PriceLine key={key} label={<span className="capitalize">{key.replace(/_/g, ' ')}</span>} amount={money(value)} />
+                  ))}
+                </div>
+              )}
+              <PriceLine label="Total cost" amount={money(quote.total_cost)} />
+              <PriceLine
+                label={`Margin (${quote.margin_percent}%)`}
+                amount={money(quote.selling_price + (sale?.discount ?? 0) - Number(quote.season_premium ?? 0) - quote.total_cost)}
+              />
               {/* Seasonal premium (Settings → Seasonal Premiums), its own line */}
               {Number(quote.season_premium ?? 0) > 0 && (
-                <div className="flex items-center justify-between py-2 bg-amber-50 rounded-lg px-3 mt-2">
-                  <span className="text-sm text-amber-800">
-                    Seasonal premium{quote.season_name ? ` — ${quote.season_name}` : ''} ({Number(quote.season_percent ?? 0)}%)
-                  </span>
-                  <span className="text-sm font-bold text-amber-800">
-                    {quote.currency} {Number(quote.season_premium).toLocaleString()}
-                  </span>
-                </div>
+                <PriceLine
+                  label={`Seasonal premium${quote.season_name ? `: ${quote.season_name}` : ''} (${Number(quote.season_percent ?? 0)}%)`}
+                  amount={money(quote.season_premium)}
+                />
               )}
-
               {/* The sale (Settings → Sales and discounts), its own line */}
               {sale && (
-                <div className="flex items-center justify-between py-2 bg-green-50 rounded-lg px-3 mt-2">
-                  <span className="text-sm text-green-800">
-                    Sale: {sale.name}{sale.kind === 'percent' ? ` (${sale.value}%)` : ''}
-                  </span>
-                  <span className="text-sm font-bold text-green-800">
-                    −{quote.currency} {sale.discount.toLocaleString()}
-                  </span>
-                </div>
+                <PriceLine className="text-green-800" label={`Sale: ${sale.name}${sale.kind === 'percent' ? ` (${sale.value}%)` : ''}`} amount={`−${money(sale.discount)}`} />
               )}
-
-              {/* Selling Price */}
-              <div className="flex items-center justify-between py-3 border-t-2 border-gray-300 mt-3">
-                <span className="text-lg font-bold text-gray-900">Selling Price</span>
-                <span className="text-lg font-bold text-blue-600">
-                  {quote.currency} {Number(quote.selling_price ?? 0).toLocaleString()}
-                </span>
+              <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-gray-200 pt-3">
+                <span className="text-base font-semibold text-gray-900">Selling price</span>
+                <span className="text-xl font-semibold tabular-nums text-gray-900">{money(quote.selling_price)}</span>
               </div>
-
-              {/* Per Person: with children, what each traveller pays */}
+              {/* Per person: with children, what each traveller pays */}
               {priceRows ? priceRows.map((row, i) => (
-                <div key={i} className="flex items-center justify-between py-2 bg-gray-50 rounded-lg px-3 mt-2">
-                  <span className="text-sm text-gray-600">{row.label}{row.count > 1 ? ` × ${row.count}` : ''}</span>
-                  <span className="text-sm font-bold text-gray-900">{rowPrice(row, v => `${quote.currency} ${v.toLocaleString()}`)}</span>
-                </div>
-              )) : <div className="flex items-center justify-between py-2 bg-gray-50 rounded-lg px-3 mt-2">
-                <span className="text-sm text-gray-600">Price per Person ({quote.num_travelers} travelers)</span>
-                <span className="text-sm font-bold text-gray-900">
-                  {quote.currency} {Number(quote.price_per_person ?? 0).toLocaleString()}
-                </span>
-              </div>}
-            </div>
+                <PriceLine key={i} label={`${row.label}${row.count > 1 ? ` × ${row.count}` : ''}`} amount={rowPrice(row, money)} />
+              )) : (
+                <PriceLine label={`Per person (${quote.num_travelers} ${quote.num_travelers === 1 ? 'traveller' : 'travellers'})`} amount={money(quote.price_per_person)} />
+              )}
+            </Card>
 
-            {/* Notes */}
+            {versions && <QuoteVariantsCard quoteId={quote.id} group={versions.group} languages={versions.languages} levels={versions.levels} onPage={versions.onPage} />}
+
             {(quote.internal_notes || quote.client_notes) && (
-              <div className="bg-white rounded-xl border border-gray-200 p-6">
-                <h2 className="text-lg font-bold text-gray-900 mb-4">Notes</h2>
-                {quote.internal_notes && (
-                  <div className="mb-4">
-                    <label className="text-xs text-gray-500 uppercase tracking-wide">Internal Notes</label>
-                    <div className="text-sm text-gray-700 mt-2 bg-gray-50 rounded-lg p-3">
-                      {quote.internal_notes}
+              <Card title="Notes">
+                <div className="space-y-3 text-sm text-gray-800">
+                  {quote.internal_notes && (
+                    <div>
+                      <div className="text-xs text-gray-500">Internal, the client does not see it</div>
+                      <p className="mt-0.5 whitespace-pre-line">{quote.internal_notes}</p>
                     </div>
-                  </div>
-                )}
-                {quote.client_notes && (
-                  <div>
-                    <label className="text-xs text-gray-500 uppercase tracking-wide">Client-Facing Notes</label>
-                    <div className="text-sm text-gray-700 mt-2 bg-blue-50 rounded-lg p-3">
-                      {quote.client_notes}
+                  )}
+                  {quote.client_notes && (
+                    <div>
+                      <div className="text-xs text-gray-500">For the client</div>
+                      <p className="mt-0.5 whitespace-pre-line">{quote.client_notes}</p>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              </Card>
             )}
           </div>
 
-          {/* Right Column - Quick Actions & Metadata */}
-          <div className="space-y-6">
-            {versions && <QuoteVariantsCard quoteId={quote.id} group={versions.group} languages={versions.languages} levels={versions.levels} onPage={versions.onPage} />}
-            <QuoteLanguageCard quoteId={quote.id} refreshKey={storyVersion} />
-            <QuoteSaleCard quoteId={quote.id} refreshKey={quote.status} onChanged={() => { setLinkRefresh(n => n + 1); void fetchQuote() }} />
+          {/* What the customer gets */}
+          <div className="min-w-0 space-y-4">
             <QuotePageLinkCard quoteId={quote.id} refreshKey={linkRefresh} onLink={setPageUrl} />
-            {quote.itineraries?.id && <TripWritingCard quoteId={quote.id} onChanged={() => setStoryVersion(n => n + 1)} />}
-            {/* Quick Actions */}
-            <div className="bg-white rounded-xl border border-gray-200 p-4">
-              <h3 className="text-sm font-bold text-gray-900 mb-3">Quick Actions</h3>
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => handleSendQuote('email')}
-                  disabled={sending || !quote.clients?.email}
-                  className="w-full px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {sending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Sending...
-                    </>
-                  ) : (
-                    <>
-                      <Mail className="w-4 h-4" />
-                      Send via Email
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSendQuote('whatsapp')}
-                  disabled={sending || !quote.clients?.phone}
-                  className="w-full px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                  title={!quote.clients?.phone ? 'No phone number available' : 'Send via WhatsApp'}
-                >
-                  {sending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Sending...
-                    </>
-                  ) : (
-                    <>
-                      <MessageCircle className="w-4 h-4" />
-                      Send via WhatsApp
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadPDF}
-                  disabled={pdfGenerating}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {pdfGenerating ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Generating...
-                    </>
-                  ) : (
-                    <>
-                      <Download className="w-4 h-4" />
-                      Quote PDF
-                    </>
-                  )}
-                </button>
-                <Link
-                  href={`/quotes/b2c/${quote.id}/edit`}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 flex items-center justify-center gap-2"
-                >
-                  <Edit className="w-4 h-4" />
-                  Edit Quote
-                </Link>
-              </div>
-            </div>
-
-            {/* Metadata */}
-            <div className="bg-white rounded-xl border border-gray-200 p-4">
-              <h3 className="text-sm font-bold text-gray-900 mb-3">Quote Details</h3>
-              <div className="space-y-3 text-sm">
-                <div>
-                  <div className="text-xs text-gray-500 uppercase tracking-wide">Created</div>
-                  <div className="text-gray-900 mt-1">
-                    {quote.created_at ? new Date(quote.created_at).toLocaleDateString() : 'Unknown'}
-                  </div>
-                </div>
-                {quote.valid_until && (
-                  <div>
-                    <div className="text-xs text-gray-500 uppercase tracking-wide">Valid Until</div>
-                    <div className="text-gray-900 mt-1">
-                      {new Date(quote.valid_until).toLocaleDateString()}
-                    </div>
-                  </div>
-                )}
-                {quote.sent_at && (
-                  <div>
-                    <div className="text-xs text-gray-500 uppercase tracking-wide">Sent At</div>
-                    <div className="text-gray-900 mt-1">
-                      {new Date(quote.sent_at).toLocaleDateString()}
-                    </div>
-                  </div>
-                )}
-                {quote.viewed_at && (
-                  <div>
-                    <div className="text-xs text-gray-500 uppercase tracking-wide">Viewed At</div>
-                    <div className="text-gray-900 mt-1">
-                      {new Date(quote.viewed_at).toLocaleDateString()}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Currency & Travelers */}
-            <div className="bg-white rounded-xl border border-gray-200 p-4">
-              <h3 className="text-sm font-bold text-gray-900 mb-3">Configuration</h3>
-              <div className="space-y-3 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-500">Currency</span>
-                  <span className="font-medium text-gray-900">{quote.currency}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-500">Travelers</span>
-                  <span className="font-medium text-gray-900">{party ?? quote.num_travelers}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-500">Tier</span>
-                  <span className="font-medium text-gray-900">
-                    {quote.tier.charAt(0).toUpperCase() + quote.tier.slice(1)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-500">Margin</span>
-                  <span className="font-medium text-gray-900">{quote.margin_percent}%</span>
-                </div>
-              </div>
-            </div>
+            <QuoteLanguageCard quoteId={quote.id} refreshKey={storyVersion} />
+            {trip?.id && <TripWritingCard quoteId={quote.id} onChanged={() => setStoryVersion(n => n + 1)} />}
+            <QuoteSaleCard quoteId={quote.id} refreshKey={quote.status} onChanged={() => { setLinkRefresh(n => n + 1); void fetchQuote() }} />
           </div>
         </div>
       </div>
-    </div>
     </>
   )
 }
