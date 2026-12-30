@@ -7,6 +7,7 @@
 //
 // Pure: the Quote Builder, the routes and the tests share it.
 
+import { translate, type Vars } from '@/lib/i18n/core'
 import { listWords } from '@/lib/trip-page/story'
 
 /** Hotels or a ship at another level (tier). `level`: its key in the rates.
@@ -90,9 +91,17 @@ export function withStart(c: VariantChoices | null, start: string | null | undef
 export const variantKey = (c: VariantChoices): string =>
   [c.hotels === 'without' ? 'without' : c.hotels ? `level ${c.hotels.level}` : '', c.ship?.level ?? '', c.guide?.language.toLowerCase() ?? '', c.restaurants ? 'without' : '', c.dates?.start ?? ''].join('|')
 
-/** "Deluxe hotels, Spanish guide, without restaurants" */
-export const variantName = (c: VariantChoices): string =>
-  [c.hotels && (c.hotels === 'without' ? 'without hotels' : `${c.hotels.name} hotels`), c.ship && `${c.ship.name} ship`, c.guide && `${c.guide.language} guide`, c.restaurants && 'without restaurants', c.dates && `starting ${dayText(c.dates.start)}`].filter(Boolean).join(', ')
+type Say = (english: string, vars?: Vars) => string
+const inEnglish: Say = (english, vars) => translate({}, english, vars)
+
+/** "Deluxe hotels, Spanish guide, without restaurants". A staff screen gives its own t and dates. */
+export const variantName = (c: VariantChoices, t: Say = inEnglish, day: (iso: string) => string = dayText): string => [
+  c.hotels && (c.hotels === 'without' ? t('without hotels') : t('{name} hotels', { name: c.hotels.name })),
+  c.ship && t('{name} ship', { name: c.ship.name }),
+  c.guide && t('{language} guide', { language: c.guide.language }),
+  c.restaurants && t('without restaurants'),
+  c.dates && t('starting {date}', { date: day(c.dates.start) }),
+].filter(Boolean).join(', ')
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 

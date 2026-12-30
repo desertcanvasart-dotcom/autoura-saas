@@ -2,12 +2,14 @@
 
 // The menu of one card. Fixed to the window: the columns scroll and would cut it off.
 
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 const WIDTH = 288
 const GAP = 8
 
 export default function CardMenu({ anchor, name, onClose, children }: { anchor: HTMLElement; name: string; onClose: () => void; children: ReactNode }) {
+  const { t } = useI18n()
   const box = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState<{ left: number; top: number } | null>(null)
 
@@ -32,8 +34,8 @@ export default function CardMenu({ anchor, name, onClose, children }: { anchor: 
   useEffect(() => {
     box.current?.querySelector('button')?.focus()
     const outside = (e: Event) => {
-      const t = e.target as Node
-      if (!box.current?.contains(t) && !anchor.contains(t)) onClose()
+      const target = e.target as Node
+      if (!box.current?.contains(target) && !anchor.contains(target)) onClose()
     }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { onClose(); anchor.focus() } }
     document.addEventListener('mousedown', outside)
@@ -47,7 +49,7 @@ export default function CardMenu({ anchor, name, onClose, children }: { anchor: 
   }, [anchor, onClose])
 
   return (
-    <div ref={box} role="dialog" aria-label={`Actions for ${name}`} style={{ width: WIDTH, left: at?.left ?? 0, top: at?.top ?? 0, visibility: at ? 'visible' : 'hidden' }}
+    <div ref={box} role="dialog" aria-label={t('Actions for {name}', { name })} style={{ width: WIDTH, left: at?.left ?? 0, top: at?.top ?? 0, visibility: at ? 'visible' : 'hidden' }}
       className="fixed z-[70] max-h-[calc(100vh-1rem)] overflow-y-auto p-3 bg-white border border-gray-200 rounded-lg shadow-xl">
       {children}
     </div>

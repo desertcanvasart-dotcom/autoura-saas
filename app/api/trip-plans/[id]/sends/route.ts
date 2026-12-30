@@ -4,6 +4,7 @@
 // With the customer's answer and views; the page link of each (the live one
 // opens, older ones are closed). Reads only.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { gate, bad } from '@/lib/trip-plans/server'
 import { SEND_COLS, type PlanSendRow } from '@/lib/trip-plans/send-server'
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params
   const { data, error } = await g.supabase.from('trip_plan_sends').select(SEND_COLS)
     .eq('tenant_id', g.tenantId).eq('plan_id', id).order('created_at', { ascending: false }).limit(50)
-  if (error) return bad('Could not load the sendings', 500)
+  if (error) return bad(msg('Could not load the sendings'), 500)
   const base = await customerLinkBaseFor(g.db, g.tenantId, process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin)
   const now = Date.now()
   const rows = ((data ?? []) as PlanSendRow[]).map(r => {

@@ -30,6 +30,24 @@ const TRANSLATED = [
   'app/login/login-content.tsx',
   'app/forgot-password/page.tsx',
   'app/reset-password/page.tsx',
+  'app/sales-board/page.tsx',
+  'app/sales-board/CardMenu.tsx',
+  'app/sales-board/CasePanel.tsx',
+  'app/sales-board/NewRequestDialog.tsx',
+  'app/sales-board/QuietList.tsx',
+  'app/sales-board/RequestActions.tsx',
+  'app/sales-board/WorkingHoursDialog.tsx',
+  'app/trip-plans/page.tsx',
+  'app/trip-plans/new/page.tsx',
+  'app/trip-plans/[id]/page.tsx',
+  'components/trip-plans/ClientField.tsx',
+  'components/trip-plans/NewPlanDialog.tsx',
+  'components/trip-plans/PlanSendings.tsx',
+  'components/trip-plans/SendPlanDialog.tsx',
+  'components/inbox/RequestCard.tsx',
+  'components/AssigneeSelect.tsx',
+  'components/LoadError.tsx',
+  'components/quotes/QuoteLanguageCard.tsx',
 ]
 
 /** The same in every language: names, keys, examples. */
@@ -41,6 +59,11 @@ const FROM_SERVICES = [
   'Invalid login credentials',
   'Email link is invalid or has expired',
   'User already registered',
+  // The words every company starts with (migration 507). One it renamed shows as it wrote it.
+  'Too expensive', 'No reply from the customer', 'Booked elsewhere', 'Dates not available', 'Not travelling now', "We don't offer it", 'Other',
+  'Budget', 'Standard', 'Deluxe', 'Luxury',
+  // The customer languages (lib/customer-language/languages.ts).
+  'English', 'Spanish', 'French', 'German', 'Italian', 'Japanese', 'Portuguese', 'Dutch', 'Russian', 'Chinese', 'Korean', 'Not translated.',
 ]
 
 function sources(dir: string): string[] {

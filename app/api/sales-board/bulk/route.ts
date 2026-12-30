@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -27,8 +28,8 @@ export async function POST(request: NextRequest) {
   if (ctx instanceof NextResponse) return ctx
   const body = await request.json().catch(() => null) as Record<string, unknown> | null
   const ids = Array.isArray(body?.ids) ? [...new Set(body.ids as unknown[])] : []
-  if (!ids.length || !ids.every(isUuid)) return fail('Choose the requests first.')
-  if (ids.length > MOST) return fail(`Choose up to ${MOST} at a time.`)
+  if (!ids.length || !ids.every(isUuid)) return fail(msg('Choose the requests first.'))
+  if (ids.length > MOST) return fail(msg('Too many at once. Choose fewer cards.'))
   const chosen = ids as string[]
 
   if (body?.action === 'undo') return undo(ctx, chosen, Array.isArray(body.unblock) ? body.unblock.slice(0, MOST) : [])
@@ -36,10 +37,10 @@ export async function POST(request: NextRequest) {
 
   const action = parseCaseAction(body)
   if ('error' in action) return fail(action.error)
-  if (action.action === 'quoted' || action.action === 'reopen') return fail('Unknown action.')
-  if (action.action === 'lost' && !(await isLostReason(ctx.auth.supabase, ctx.auth.tenant_id, action.reason))) return fail('Choose a reason from your list.')
+  if (action.action === 'quoted' || action.action === 'reopen') return fail(msg('Unknown action.'))
+  if (action.action === 'lost' && !(await isLostReason(ctx.auth.supabase, ctx.auth.tenant_id, action.reason))) return fail(msg('Choose a reason from your list.'))
   if (action.action === 'assign' && action.assignedTo && !(await isActiveMember(ctx.auth.supabase, ctx.auth.tenant_id, action.assignedTo))) {
-    return fail('Choose an active person from your team.')
+    return fail(msg('Choose an active person from your team.'))
   }
 
   let target = chosen
@@ -51,13 +52,13 @@ export async function POST(request: NextRequest) {
     ])
     if (open.error || recent instanceof Error) {
       console.error('Changing quiet requests failed:', open.error?.message ?? (recent as Error).message)
-      return fail('Could not save the change', 500)
+      return fail(msg('Could not save the change'), 500)
     }
     const wanted = new Set(chosen)
     target = open.data.filter(c => wanted.has(c.id) && quietSince(c, recent, card.now)).map(c => c.id)
   }
   const { changed, error } = await apply(ctx, target, action)
-  if (error) return fail(changed.length ? `Only ${changed.length} of ${chosen.length} were changed. Try the rest again.` : 'Could not save the change', 500)
+  if (error) return fail(changed.length ? msg('Not all of them were changed. Try the rest again.') : msg('Could not save the change'), 500)
   return NextResponse.json({ success: true, data: { changed, left: chosen.length - changed.length, blocked: [] } })
 }
 
@@ -89,17 +90,17 @@ async function block(ctx: SalesContext, ids: string[]) {
       .in('id', part).eq('tenant_id', auth.tenant_id).is('closed_as', null).is('booking_id', null)
     if (error) {
       console.error('Blocking requests failed:', error.message)
-      return fail('Could not block them', 500)
+      return fail(msg('Could not block them'), 500)
     }
     cases.push(...data)
   }
   const contacts = await contactsOf(auth.supabase, auth.tenant_id, cases.map(c => c.client_id)).catch((e: Error) => e)
   if (contacts instanceof Error) {
     console.error('Blocking requests failed:', contacts.message)
-    return fail('Could not block them', 500)
+    return fail(msg('Could not block them'), 500)
   }
   const numbered = cases.flatMap(c => { const number = contacts.get(c.client_id)?.blockable; return number ? [{ id: c.id, number }] : [] })
-  if (!numbered.length) return fail('None of these has a WhatsApp number to block.')
+  if (!numbered.length) return fail(msg('None of these has a WhatsApp number to block.'))
 
   // Already blocked numbers are left as they are, so Undo does not unblock them.
   const { data: made, error } = await adminDb().from('whatsapp_blocked_numbers')
@@ -109,10 +110,10 @@ async function block(ctx: SalesContext, ids: string[]) {
     .select('phone_number')
   if (error) {
     console.error('Blocking requests failed:', error.message)
-    return fail('Could not block them', 500)
+    return fail(msg('Could not block them'), 500)
   }
   const { changed, error: closing } = await apply(ctx, numbered.map(n => n.id), { action: 'not_enquiry', kind: 'spam' })
-  if (closing) return fail('The numbers are blocked, but not every card was closed. Close the rest as Not an enquiry.', 500)
+  if (closing) return fail(msg('The numbers are blocked, but not every card was closed. Close the rest as Not an enquiry.'), 500)
   return NextResponse.json({ success: true, data: { changed, left: ids.length - changed.length, blocked: (made ?? []).map(b => b.phone_number) } })
 }
 
@@ -131,7 +132,7 @@ async function undo({ auth, card }: SalesContext, ids: string[], unblock: unknow
       .eq('tenant_id', auth.tenant_id).eq('blocked_by', auth.user.id).gte('created_at', since).in('phone_number', numbers)
     if (error) {
       console.error('Undo: unblocking failed:', error.message)
-      return fail('Could not undo it', 500)
+      return fail(msg('Could not undo it'), 500)
     }
   }
   const changed: string[] = []
@@ -140,7 +141,7 @@ async function undo({ auth, card }: SalesContext, ids: string[], unblock: unknow
       .in('id', part).eq('tenant_id', auth.tenant_id).eq('closed_by', auth.user.id).gte('closed_at', since).select('id')
     if (error) {
       console.error('Undo failed:', error.message)
-      return fail('Could not undo all of it. Open the cards in Closed and click Reopen.', 500)
+      return fail(msg('Could not undo all of it. Open the cards in Closed and click Reopen.'), 500)
     }
     const back = (data ?? []).map(r => r.id)
     changed.push(...back)
@@ -150,6 +151,6 @@ async function undo({ auth, card }: SalesContext, ids: string[], unblock: unknow
       .in('event', ['lost', 'not_enquiry', 'reopened'])
     if (kept) console.error('Undo: history not cleared:', kept.message)
   }
-  if (!changed.length) return fail('Too late to undo. Open the card in Closed and click Reopen.', 409)
+  if (!changed.length) return fail(msg('Too late to undo. Open the card in Closed and click Reopen.'), 409)
   return NextResponse.json({ success: true, data: { changed, left: ids.length - changed.length, blocked: [] } })
 }

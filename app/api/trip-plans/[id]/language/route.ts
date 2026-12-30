@@ -8,6 +8,7 @@
 // The language is ?language=, else the client's own; nothing is stored on the
 // plan: the sender chooses it each time they send.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { billTo } from '@/lib/ai/usage'
 import { aiBudgetDenied } from '@/lib/ai-guard'
@@ -34,7 +35,7 @@ async function read(request: NextRequest, { params }: Params): Promise<{ res: Ne
   // The caller's own client: the plan is theirs or it is not there.
   const { data } = await g.supabase.from('trip_plans').select(PLAN_COLS).eq('tenant_id', g.tenantId).eq('id', id).maybeSingle()
   const plan = data as PlanRow | null
-  if (!plan) return { res: bad('This plan is not there any more.', 404) }
+  if (!plan) return { res: bad(msg('This plan is not there any more.'), 404) }
   const suggested = planLanguage(await documentLanguage(g.db, g.tenantId, { clientId: plan.client_id }))
   const asked = request.nextUrl.searchParams.get('language')
   const language = asked ? planLanguage(asked) : suggested
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest, ctx: Params) {
     return NextResponse.json(await state(x.r))
   } catch (e) {
     console.error('Plan language: read failed:', e instanceof Error ? e.message : e)
-    return bad('Could not read the translation', 500)
+    return bad(msg('Could not read the translation'), 500)
   }
 }
 
@@ -69,19 +70,19 @@ export async function POST(request: NextRequest, ctx: Params) {
   const x = await read(request, ctx)
   if ('res' in x) return x.res
   const { db, tenantId, userId, language, sources } = x.r
-  if (language === 'en') return bad('Choose the customer\'s language first.')
+  if (language === 'en') return bad(msg('Choose the customer\'s language first.'))
   const retry = ((await request.json().catch(() => ({}))) as { retry?: unknown })?.retry === true
   try {
     const items = await translationItems(db, tenantId, language, sources)
     if (items.some(i => i.status === 'missing' || (retry && i.status === 'failed_check'))) {
-      const over = userId ? await aiBudgetDenied(userId, tenantId) : bad('Authentication failed', 401)
+      const over = userId ? await aiBudgetDenied(userId, tenantId) : bad(msg('Authentication failed'), 401)
       if (over) return over
       await billTo(tenantId, 'Customer language', () => draftMissing(db, { tenantId, language, sources, retry }, claudeModelCall))
     }
     return NextResponse.json(await state(x.r))
   } catch (e) {
     console.error('Plan language: translate failed:', e instanceof Error ? e.message : e)
-    return bad('The translation could not be made. Try again in a minute.', 502)
+    return bad(msg('The translation could not be made. Try again in a minute.'), 502)
   }
 }
 
@@ -89,13 +90,13 @@ export async function PATCH(request: NextRequest, ctx: Params) {
   const x = await read(request, ctx)
   if ('res' in x) return x.res
   const { db, tenantId, userId, language, sources } = x.r
-  if (language === 'en') return bad('Choose the customer\'s language first.')
-  if (!userId) return bad('Authentication failed', 401)
+  if (language === 'en') return bad(msg('Choose the customer\'s language first.'))
+  if (!userId) return bad(msg('Authentication failed'), 401)
   const body = await request.json().catch(() => null) as { items?: unknown } | null
   const valid = (Array.isArray(body?.items) ? body.items as Array<{ source?: unknown; text?: unknown }> : [])
     .filter((i): i is { source: string; text: string } => typeof i?.source === 'string' && typeof i.text === 'string')
     .slice(0, 1000)
-  if (valid.length === 0) return bad('Nothing to approve.')
+  if (valid.length === 0) return bad(msg('Nothing to approve.'))
   // Only sentences this plan shows; the rest were edited since the list opened.
   const shown = new Set(sources)
   const items = valid.filter(i => shown.has(i.source))
@@ -104,6 +105,6 @@ export async function PATCH(request: NextRequest, ctx: Params) {
     return NextResponse.json({ ...(await state(x.r)), refused: done.refused, outdated: valid.length - items.length })
   } catch (e) {
     console.error('Plan language: approve failed:', e instanceof Error ? e.message : e)
-    return bad('Could not approve the translation', 500)
+    return bad(msg('Could not approve the translation'), 500)
   }
 }

@@ -9,6 +9,7 @@
 // message never carries a link that does not open; the plan's earlier link
 // is closed only after the message went.
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createElement } from 'react'
 import { renderToBuffer } from '@react-pdf/renderer'
@@ -103,10 +104,10 @@ export async function sendPlan(db: SupabaseClient, o: {
   const { tenantId, req } = o
   const { data } = await db.from('trip_plans').select(PLAN_COLS).eq('tenant_id', tenantId).eq('id', o.planId).maybeSingle()
   const plan = data as PlanRow | null
-  if (!plan) return { ok: false, status: 404, error: 'This plan is not there any more.' }
-  if (plan.kind !== 'plan') return { ok: false, status: 400, error: 'A saved plan is not sent: start a plan from it for the customer.' }
+  if (!plan) return { ok: false, status: 404, error: msg('This plan is not there any more.') }
+  if (plan.kind !== 'plan') return { ok: false, status: 400, error: msg('A saved plan is not sent: start a plan from it for the customer.') }
   const empty = planOptions(plan).findIndex(o => !o.days.length)
-  if (empty === 0 && planOptions(plan).length === 1) return { ok: false, status: 400, error: 'Add the days before sending the plan.' }
+  if (empty === 0 && planOptions(plan).length === 1) return { ok: false, status: 400, error: msg('Add the days before sending the plan.') }
   if (empty >= 0) return { ok: false, status: 400, error: `${optionName(planOptions(plan)[empty], empty)} has no days yet: add them, or remove that option.` }
 
   const made = await planSnapshotIn(db, tenantId, plan, await hotelLevelLabel(db, tenantId, plan.hotel_level), req.language ?? 'en', req.asWritten === true)
@@ -146,7 +147,7 @@ export async function sendPlan(db: SupabaseClient, o: {
   }).select(SEND_COLS).single()
   if (insErr || !inserted) {
     console.error('sendPlan insert:', insErr)
-    return { ok: false, status: 500, error: 'Could not keep the sending' }
+    return { ok: false, status: 500, error: msg('Could not keep the sending') }
   }
   const send = inserted as PlanSendRow
   const undo = async () => { await db.from('trip_plan_sends').delete().eq('id', send.id) }
@@ -158,7 +159,7 @@ export async function sendPlan(db: SupabaseClient, o: {
       let mediaUrl: string | undefined
       if (pdf) {
         const up = await uploadShareablePdf(db, { tenantId, kind: 'quotes', fileName: `plan-${plan.id}-${Date.now()}.pdf`, bytes: pdf, bucket: 'quote-pdfs' })
-        if (!up.ok) { await undo(); return { ok: false, status: 500, error: 'Could not make the PDF for WhatsApp' } }
+        if (!up.ok) { await undo(); return { ok: false, status: 500, error: msg('Could not make the PDF for WhatsApp') } }
         mediaUrl = up.url
       }
       const body = req.note ? `${req.note}\n\n${planWhatsAppText({ snapshot, company, pageUrl, pdf: !!pdf })}` : planWhatsAppText({ snapshot, company, pageUrl, pdf: !!pdf })
@@ -177,7 +178,7 @@ export async function sendPlan(db: SupabaseClient, o: {
   } catch (err) {
     console.error('sendPlan:', err)
     await undo()
-    return { ok: false, status: 500, error: 'The plan could not be sent' }
+    return { ok: false, status: 500, error: msg('The plan could not be sent') }
   }
 
   // Sent: the plan's earlier link closes (one live link per plan), and the

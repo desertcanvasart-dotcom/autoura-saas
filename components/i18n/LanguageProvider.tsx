@@ -15,6 +15,7 @@ import {
   type UiLanguage,
   type Vars,
 } from '@/lib/i18n/core'
+import { formatDate, formatScreenMoney } from '@/lib/i18n/format'
 
 // Which language the staff screens are in, and their t(). The choice is kept
 // with the person's login (user_metadata.ui_language) and remembered in the
@@ -27,6 +28,9 @@ export interface I18n {
   locale: string
   t: (english: string, vars?: Vars, context?: string) => string
   tn: (count: number, forms: { one: string; other: string }, vars?: Vars) => string
+  /** A date or time as this language writes it. */
+  date: (value: string | number | Date | null | undefined, options?: Intl.DateTimeFormatOptions) => string
+  money: (amount: unknown, currency: unknown) => string
   setLanguage: (language: UiLanguage) => Promise<void>
 }
 
@@ -35,6 +39,8 @@ const english = (dict: Dictionary, language: UiLanguage): Omit<I18n, 'setLanguag
   locale: UI_LANGUAGES[language].locale,
   t: (text, vars, context) => translate(dict, text, vars, context),
   tn: (count, forms, vars) => translatePlural(dict, language, count, forms, vars),
+  date: (value, options) => formatDate(value, language, options),
+  money: (amount, currency) => formatScreenMoney(amount, currency, language),
 })
 
 // Outside the provider (tests, a traveller's page) everything is English.
