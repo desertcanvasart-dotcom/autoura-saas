@@ -2,6 +2,7 @@
 // same inbound, optionally with an operator instruction. Reuses our existing
 // generateDraftReplies engine (RAG + tone), recording parent_draft_id.
 import { NextRequest, NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 import { generateDraftReplies } from '@/lib/copilot-suggest'
 import { aiBudgetDenied } from '@/lib/ai-guard'
@@ -12,6 +13,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (auth.error || !auth.supabase || !auth.tenant_id || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const { supabase, tenant_id, user } = auth
     const { id } = await params
     const overBudget = await aiBudgetDenied(user.id, tenant_id)

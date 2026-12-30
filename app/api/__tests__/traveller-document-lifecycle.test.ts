@@ -45,6 +45,8 @@ function query(table: string) {
     order: () => b,
     not: () => b,
     lte: () => b,
+    or: () => b,
+    lt: () => b,
     limit: () => b,
     in: () => b,
     maybeSingle: async () => { const r = run(); return { data: (r.data as Row[] | null)?.[0] ?? null, error: r.error } },

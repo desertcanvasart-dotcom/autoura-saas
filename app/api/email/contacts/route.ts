@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 import { orIlikeContains } from '@/lib/postgrest-search'
 import { rankSuggestions, type AddressCandidate } from '@/lib/email/address-suggestions'
@@ -11,6 +12,8 @@ export async function GET(request: NextRequest) {
   if (auth.error !== null) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   }
+  const closed = messagesDenied(auth.role)
+  if (closed) return closed
   const q = (request.nextUrl.searchParams.get('q') || '').trim().slice(0, 100)
   if (q.length < 1) return NextResponse.json({ suggestions: [] })
   const exclude = (request.nextUrl.searchParams.get('exclude') || '').split(',').filter(Boolean)

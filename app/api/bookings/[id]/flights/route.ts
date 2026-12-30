@@ -10,13 +10,12 @@ import { readFlights, saveFlight } from '@/lib/flights/flights'
 export const dynamic = 'force-dynamic'
 type Ctx = { params: Promise<{ id: string }> }
 
-async function open(ctx: Ctx, write: boolean) {
+async function open(ctx: Ctx) {
   const auth = await requireAuth()
   if (auth.error !== null) return { res: NextResponse.json({ success: false, error: auth.error }, { status: auth.status }) }
-  if (write) {
-    const denied = roleDenied(auth.role, 'staff')
-    if (denied) return { res: denied }
-  }
+  // Reading too: a flight carries the traveller's note.
+  const denied = roleDenied(auth.role, 'staff')
+  if (denied) return { res: denied }
   const { id } = await ctx.params
   const admin = createAdminClient()
   const { data } = await admin.from('bookings').select('id').eq('id', id).eq('tenant_id', auth.tenant_id).maybeSingle()
@@ -25,7 +24,7 @@ async function open(ctx: Ctx, write: boolean) {
 }
 
 export async function GET(_request: NextRequest, ctx: Ctx) {
-  const o = await open(ctx, false)
+  const o = await open(ctx)
   if ('res' in o) return o.res
   const flights = await readFlights(o.admin, o.tenantId, o.bookingId)
   if (!flights) return NextResponse.json({ success: false, error: 'Could not read the flights' }, { status: 500 })
@@ -33,7 +32,7 @@ export async function GET(_request: NextRequest, ctx: Ctx) {
 }
 
 export async function PUT(request: NextRequest, ctx: Ctx) {
-  const o = await open(ctx, true)
+  const o = await open(ctx)
   if ('res' in o) return o.res
   const flight = cleanFlight(await request.json().catch(() => null))
   if (!flight.ok) return NextResponse.json({ success: false, error: flight.error }, { status: 400 })

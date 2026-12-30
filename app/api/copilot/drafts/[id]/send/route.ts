@@ -1,4 +1,5 @@
 import { sendGuard } from '@/lib/send-guard'
+import { messagesDenied } from '@/lib/api-role-gate'
 // POST /api/copilot/drafts/[id]/send — operator-approved dispatch.
 //   WhatsApp: sends immediately via Twilio, marks the draft sent + thread resolved.
 //   Email:    approves the draft and hands off to the Inbox composer (gmail-
@@ -16,6 +17,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (auth.error || !auth.supabase || !auth.tenant_id || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const { supabase, tenant_id, user } = auth
     const { id } = await params
 

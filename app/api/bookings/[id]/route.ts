@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
-import { isViewer, withoutPassport } from '@/lib/viewer-reads'
+import { isViewer, withoutNotes, withoutPassport } from '@/lib/viewer-reads'
 import { validateAssignee, notifyTripAssignment } from '@/lib/trip-assignee'
 import { checkStatusChange, normalizeStatusChoice, OPERATOR_STATUS_CHOICES } from '@/lib/bookings/booking-status'
 import { removeBookingDocumentFiles } from '@/lib/portal/traveller-documents'
@@ -91,9 +91,9 @@ export async function GET(
     return NextResponse.json({
       success: true,
       data: {
-        ...booking,
-        passengers: isViewer(authResult.role) ? (passengers || []).map(withoutPassport) : passengers || [],
-        payments: payments || []
+        ...(isViewer(authResult.role) ? withoutNotes(booking) : booking),
+        passengers: isViewer(authResult.role) ? (passengers || []).map(p => withoutNotes(withoutPassport(p))) : passengers || [],
+        payments: isViewer(authResult.role) ? (payments || []).map(withoutNotes) : payments || []
       }
     })
   } catch (error: any) {

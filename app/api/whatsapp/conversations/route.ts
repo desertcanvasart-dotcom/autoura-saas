@@ -1,4 +1,5 @@
 import { orIlikeContains } from '@/lib/postgrest-search'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { markTeamNotificationsRead } from '@/lib/notifications'
@@ -129,6 +130,8 @@ export async function POST(request: NextRequest) {
         error: authResult.error
       }, { status: authResult.status })
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase, tenant_id } = authResult
 
     const body = await request.json()

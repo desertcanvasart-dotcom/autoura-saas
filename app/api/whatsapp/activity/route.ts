@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 
 // Agents are team_members (there is no sales_agents table — embedding it
@@ -51,6 +52,8 @@ export async function GET(request: NextRequest) {
     if (auth.error !== null) {
       return NextResponse.json({ error: auth.error }, { status: auth.status })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const supabase = auth.supabase!
 
     const { searchParams } = new URL(request.url)
@@ -112,6 +115,8 @@ export async function POST(request: NextRequest) {
     if (auth.error !== null) {
       return NextResponse.json({ error: auth.error }, { status: auth.status })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const supabase = auth.supabase!
 
     const body = await request.json()

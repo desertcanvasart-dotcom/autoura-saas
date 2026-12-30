@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
+import { isViewer, withoutNotes } from '@/lib/viewer-reads'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 
 export async function GET(request: NextRequest) {
@@ -79,7 +80,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: bookings
+      data: isViewer(authResult.role) ? (bookings ?? []).map(withoutNotes) : bookings
     })
   } catch (error: any) {
     console.error('❌ Error in bookings GET:', error)

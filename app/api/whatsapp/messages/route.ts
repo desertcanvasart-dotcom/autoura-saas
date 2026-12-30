@@ -1,4 +1,5 @@
 import { sendGuard } from '@/lib/send-guard'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { assignOnReply, senderNames, COPILOT_SENDER } from '@/lib/inbox/who-replied'
@@ -85,6 +86,8 @@ export async function POST(request: NextRequest) {
         error: authResult.error
       }, { status: authResult.status })
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase, tenant_id } = authResult
 
     const body = await request.json()

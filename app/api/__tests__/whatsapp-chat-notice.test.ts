@@ -7,7 +7,7 @@ import { it, expect, vi, beforeEach } from 'vitest'
 const h = vi.hoisted(() => ({ state: {} as Record<string, unknown>, asked: [] as unknown[], broken: false }))
 vi.mock('@/lib/supabase-server', () => ({
   requireAuth: async () => ({
-    error: null, status: 200, tenant_id: 't1', user: { id: 'u1' },
+    error: null, status: 200, tenant_id: 't1', user: { id: 'u1' }, role: 'member',
     supabase: {
       rpc: async (_: string, args: unknown) => { h.asked.push(args); return { data: [h.state], error: null } },
       from: () => { const q: Record<string, unknown> = {}; q.select = q.eq = () => q; q.maybeSingle = async () => ({ data: { id: 'k', client_id: null, phone_number: '15550100' } }); return q },

@@ -8,6 +8,7 @@
 // Rules and styles: lib/email/polish-email.ts.
 
 import { billTo } from '@/lib/ai/usage'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { aiBudgetDenied, aiInputTooLong } from '@/lib/ai-guard'
@@ -26,6 +27,8 @@ export async function POST(request: NextRequest) {
     if (auth.error || !auth.supabase || !auth.tenant_id || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const { supabase, tenant_id, user } = auth
     const overBudget = await aiBudgetDenied(user.id, tenant_id)
     if (overBudget) return overBudget

@@ -5,6 +5,7 @@
 // ============================================
 
 import { NextRequest, NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 import { generateDraftReplies } from '@/lib/copilot-suggest'
 import { aiBudgetDenied } from '@/lib/ai-guard'
@@ -15,6 +16,8 @@ export async function POST(request: NextRequest) {
     if (auth.error || !auth.supabase || !auth.tenant_id || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const { supabase, tenant_id, user } = auth
     const overBudget = await aiBudgetDenied(user.id, tenant_id)
     if (overBudget) return overBudget
@@ -63,6 +66,8 @@ export async function GET(request: NextRequest) {
   if (auth.error || !auth.supabase || !auth.tenant_id) {
     return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status })
   }
+  const closed = messagesDenied(auth.role)
+  if (closed) return closed
   const { supabase, tenant_id } = auth
 
   const waConvId = request.nextUrl.searchParams.get('whatsapp_conversation_id')

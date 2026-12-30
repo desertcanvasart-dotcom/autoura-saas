@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 import { resolveTeamMemberIdForUser } from '@/lib/notifications'
 import { cleanClientText } from '@/lib/itinerary-share'
@@ -19,6 +20,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     if (authResult.error !== null) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase } = authResult
     const { id: itineraryId } = await params
 
@@ -70,6 +73,8 @@ export async function PATCH(_request: NextRequest, { params }: { params: Promise
     if (authResult.error !== null) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase } = authResult
     const { id: itineraryId } = await params
 
@@ -96,6 +101,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (authResult.error !== null) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase, tenant_id, user } = authResult
     const { id: itineraryId } = await params
 

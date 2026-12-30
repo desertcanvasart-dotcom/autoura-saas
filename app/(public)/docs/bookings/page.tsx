@@ -131,7 +131,7 @@ export default function BookingsPage() {
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Documents</h3>
         <p className="text-gray-600">
-          <strong>Traveller uploads</strong>: the passport scans and documents travellers sent through the portal. Open each with <strong>View</strong>; the links are short-lived, and the files are deleted automatically after the trip.
+          <strong>Traveller uploads</strong>: the passport scans and documents travellers sent through the portal. Open each with <strong>View</strong>; the links are short-lived, and the files are deleted automatically after the trip. Passport numbers and expiry dates are deleted 30 days after the trip ends; the names stay.
         </p>
       </section>
 

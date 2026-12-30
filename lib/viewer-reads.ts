@@ -9,7 +9,10 @@
 // That key skips every row rule. A route that uses pageReader() must itself:
 //   1. filter by the company:   .eq('tenant_id', auth.tenant_id)
 //   2. send a viewer only the columns listed here, never '*'.
-// lib/__tests__/viewer-reads.test.ts checks both.
+// lib/__tests__/viewers-api.test.ts checks both.
+//
+// Emails, chats and notes (migration 571) are not read this way: a viewer is
+// refused (messagesDenied), and the dashboard and badges send only counts.
 
 import { createAdminClient, type RequireAuthResult } from '@/lib/supabase-server'
 
@@ -55,6 +58,14 @@ export const VIEWER_COMPANY_FIELDS = [
   'primary_color', 'secondary_color', 'default_currency', 'default_quote_currency', 'currencies_in_use',
   'operating_country', 'timezone', 'locale', 'date_format', 'sales_board_enabled', 'created_at', 'updated_at',
 ] as const
+
+/** A booking without the team's notes on it, on its trip or its customer. */
+export function withoutNotes<T extends object>(row: T): T {
+  const rest = { ...row } as Record<string, unknown>
+  for (const f of ['internal_notes', 'notes']) delete rest[f]
+  for (const f of ['itineraries', 'clients']) if (rest[f] && typeof rest[f] === 'object' && !Array.isArray(rest[f])) rest[f] = withoutNotes(rest[f] as object)
+  return rest as T
+}
 
 /** A traveller without their passport. */
 export function withoutPassport<T extends object>(person: T): Omit<T, 'passport_number' | 'passport_expiry' | 'passport_issuing_country'> {
