@@ -79,7 +79,7 @@ export default function CommunicationPage() {
         </ol>
         <p className="text-gray-600 mt-3">The list refreshes by itself every 15 seconds; the refresh button updates it at once.</p>
         <p className="text-gray-600 mt-3">Some people use a WhatsApp username and don&apos;t share their phone number. Their chat shows their name and <strong>No phone number shared</strong>, and you reply as usual. If a later message brings the number, it is added to the same chat and client.</p>
-        <DocScreenshot src="/docs/communication/whatsapp-inbox.webp" alt="Inbox, WhatsApp tab: the conversations on the left, and an open chat with Translate, a Copilot draft and Polish" />
+        <DocScreenshot src="/docs/communication/whatsapp-inbox.webp" alt="Inbox, WhatsApp tab: the conversations on the left, and an open chat with its request, a reply ready to use, and one message box with its tools" />
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">In a Conversation</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
