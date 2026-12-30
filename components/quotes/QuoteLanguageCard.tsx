@@ -1,7 +1,7 @@
 'use client'
 
 // ============================================
-// The customer's language on a quote — choose it, translate, read, approve
+// The customer's language on a quote or a trip plan — choose it, translate, read, approve
 // ============================================
 // docs/plans/CUSTOMER-LANGUAGE.md, stage A. The quote goes out in the language
 // only when the sender has approved every sentence (D2, D4).
@@ -31,13 +31,20 @@ const STATUS_TEXT: Record<Status, string> = {
 
 /** `refreshKey`: changes when the quote's text changed elsewhere on the page
  *  (its story), so the sentences are read again. */
-export default function QuoteLanguageCard({ quoteId, refreshKey, onChanged }: { quoteId: string; refreshKey?: number; onChanged?: () => void }) {
+export default function QuoteLanguageCard({ url, noun = 'quote', refreshKey, onPick, onState }: {
+  url: string
+  noun?: 'quote' | 'plan'
+  refreshKey?: number
+  /** The page keeps the choice (a plan's, made each time it is sent); without it the choice is saved on the quote. */
+  onPick?: (language: string) => void
+  /** Told whenever the state is read; null when it could not be. */
+  onState?: (state: { language: string; ready: boolean } | null) => void
+}) {
   const [state, setState] = useState<LanguageState | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [edits, setEdits] = useState<Record<string, string>>({})
-  const url = `/api/quotes/b2c/${quoteId}/language`
 
   const call = useCallback(async (method: string, body?: unknown, what = method) => {
     setBusy(what); setError(null)
@@ -46,15 +53,16 @@ export default function QuoteLanguageCard({ quoteId, refreshKey, onChanged }: { 
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) throw new Error(json?.error || 'Something went wrong')
       setState(json as LanguageState)
-      if (method !== 'GET') onChanged?.()
+      onState?.(json as LanguageState)
       return json as LanguageState
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong')
+      if (method === 'GET') onState?.(null)
       return null
     } finally {
       setBusy(null)
     }
-  }, [url, onChanged])
+  }, [url, onState])
 
   useEffect(() => { void call('GET', undefined, 'load') }, [call, refreshKey])
 
@@ -68,6 +76,7 @@ export default function QuoteLanguageCard({ quoteId, refreshKey, onChanged }: { 
 
   const name = (code: string) => state.languages.find(l => l.code === code)?.name ?? code
   const english = state.language === 'en'
+  const pick = (code: string) => (onPick ? onPick(code) : void call('PUT', { language: code }, 'set'))
   const counts = state.items.reduce<Record<Status, number>>((c, i) => ({ ...c, [i.status]: c[i.status] + 1 }), { missing: 0, draft: 0, failed_check: 0, approved: 0 })
   const toApprove = state.items.filter(i => i.status !== 'approved' && (edits[i.source] ?? i.text ?? '').trim())
   const textOf = (i: Item) => edits[i.source] ?? i.text ?? ''
@@ -77,7 +86,7 @@ export default function QuoteLanguageCard({ quoteId, refreshKey, onChanged }: { 
     if (done) {
       const refused = new Set((done.refused ?? []).map(r => r.source))
       setEdits(e => Object.fromEntries(Object.entries(e).filter(([k]) => refused.has(k))))
-      if (done.outdated) setError(`The quote's text changed since you opened this: ${done.outdated} ${done.outdated === 1 ? 'sentence is' : 'sentences are'} no longer on it. The list now shows its current text.`)
+      if (done.outdated) setError(`The ${noun}'s text changed since you opened this: ${done.outdated} ${done.outdated === 1 ? 'sentence is' : 'sentences are'} no longer on it. The list now shows its current text.`)
       if (done.refused?.length) setError(`${done.refused.length} not approved: ${done.refused[0].problem}. Keep every number, price and date as in the English.`)
     }
   }
@@ -89,9 +98,9 @@ export default function QuoteLanguageCard({ quoteId, refreshKey, onChanged }: { 
         <select
           value={state.language}
           disabled={!!busy}
-          onChange={e => void call('PUT', { language: e.target.value }, 'set')}
+          onChange={e => pick(e.target.value)}
           className="flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
-          aria-label="The language the customer reads this quote in"
+          aria-label={`The language the customer reads this ${noun} in`}
         >
           {state.languages.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
         </select>
@@ -100,7 +109,7 @@ export default function QuoteLanguageCard({ quoteId, refreshKey, onChanged }: { 
       {english && state.suggested !== 'en' && (
         <p className="mt-2 text-xs text-gray-600">
           The client&apos;s language is {name(state.suggested)}.{' '}
-          <button type="button" className="text-primary-600 hover:underline" disabled={!!busy} onClick={() => void call('PUT', { language: state.suggested }, 'set')}>Use it</button>
+          <button type="button" className="text-primary-600 hover:underline" disabled={!!busy} onClick={() => pick(state.suggested)}>Use it</button>
         </p>
       )}
 
@@ -108,7 +117,7 @@ export default function QuoteLanguageCard({ quoteId, refreshKey, onChanged }: { 
         <>
           <p className={`mt-2 text-xs ${state.ready ? 'text-green-700' : 'text-amber-700'}`}>
             {state.ready
-              ? `Ready: the PDF goes out in ${name(state.language)}.`
+              ? `Ready: the ${noun === 'plan' ? 'plan' : 'PDF'} goes out in ${name(state.language)}.`
               : `Not ready: ${state.items.length - counts.approved} of ${state.items.length} sentences to approve. Until then it cannot be sent.`}
           </p>
           <div className="mt-2 flex flex-col gap-2">

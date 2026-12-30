@@ -10,7 +10,8 @@
 // plan has none, and this file is the allowlist of what crosses.
 
 import { escapeHtml } from '@/lib/html-escape'
-import { cleanDays, dayDates, optionName, planCities, planOptions, shortDate, suggestedName, type PlanDay, type PlanOption } from './core'
+import { planDate, planOptionName, planWords, type PlanLanguage } from '@/lib/customer-language/trip-plan-words'
+import { cleanDays, dayDates, planCities, planOptions, suggestedName, type PlanDay, type PlanOption } from './core'
 import type { SendParts } from '@/lib/quotes/send-parts'
 
 /** How long a plan link opens (a plan has no validity date). */
@@ -34,6 +35,8 @@ export interface PlanSnapshot {
   days: PlanDay[]
   /** Every option, when there are 2 or 3 (529); absent for one. */
   options?: PlanOption[]
+  /** The language it was sent in; absent for English. */
+  language?: PlanLanguage
 }
 
 /** The options of a snapshot: one (its days) or the 2–3 it was sent with. */
@@ -41,13 +44,23 @@ export function snapshotOptions(s: PlanSnapshot): PlanOption[] {
   return s.options && s.options.length > 1 ? s.options : [{ label: '', days: s.days }]
 }
 
-export function partyText(adults: number | null, childAges: unknown): string | null {
+export function partyText(adults: number | null, childAges: unknown, language: PlanLanguage = 'en'): string | null {
+  const w = planWords(language)
   const kids = Array.isArray(childAges) ? childAges.length : 0
   const a = adults ?? 0
   const bits: string[] = []
-  if (a > 0) bits.push(`${a} adult${a === 1 ? '' : 's'}`)
-  if (kids > 0) bits.push(`${kids} child${kids === 1 ? '' : 'ren'}`)
-  return bits.length ? bits.join(' and ') : null
+  if (a > 0) bits.push(w.adults(a))
+  if (kids > 0) bits.push(w.children(kids))
+  return bits.length ? bits.join(w.and) : null
+}
+
+/** The name of a plan staff did not name: "Cairo, Aswan and Luxor, 5 days". */
+function nameFor(days: PlanDay[], language: PlanLanguage): string {
+  if (language === 'en') return suggestedName(days)
+  const w = planWords(language)
+  const cities = planCities(days)
+  const where = cities.length <= 1 ? (cities[0] ?? w.trip) : `${cities.slice(0, -1).join(', ')}${w.and}${cities[cities.length - 1]}`
+  return days.length ? `${where}, ${w.days(days.length)}` : where
 }
 
 export const firstNameOf = (full: string | null | undefined): string | null => {
@@ -65,17 +78,18 @@ export function makeSnapshot(plan: {
   option_label?: string | null
   options?: unknown
   client_name: string | null
-}, hotelLevelLabel: string | null): PlanSnapshot {
+}, hotelLevelLabel: string | null, language: PlanLanguage = 'en'): PlanSnapshot {
   const all = planOptions(plan).map(o => ({ label: o.label, days: o.days.map(d => ({ ...d, block_code: null })) }))
   const days = all[0].days
   return {
-    name: plan.name.trim() || suggestedName(days),
+    name: plan.name.trim() || nameFor(days, language),
     startDate: plan.start_date,
-    hotelLevel: hotelLevelLabel,
-    party: partyText(plan.adults, plan.child_ages),
+    hotelLevel: hotelLevelLabel === planWords('en').noHotels ? planWords(language).noHotels : hotelLevelLabel,
+    party: partyText(plan.adults, plan.child_ages, language),
     firstName: firstNameOf(plan.client_name),
     days,
     ...(all.length > 1 ? { options: all } : {}),
+    ...(language === 'en' ? {} : { language }),
   }
 }
 
@@ -91,14 +105,16 @@ export function readSnapshot(raw: unknown): PlanSnapshot | null {
       return { label: typeof x.label === 'string' ? x.label.slice(0, 80) : '', days: cleanDays(x.days) }
     })
     : null
+  const language: PlanLanguage = r.language === 'es' ? 'es' : 'en'
   return {
-    name: str(r.name) ?? suggestedName(days),
+    name: str(r.name) ?? nameFor(days, language),
     startDate: str(r.startDate),
     hotelLevel: str(r.hotelLevel),
     party: str(r.party),
     firstName: str(r.firstName),
     days,
     ...(options ? { options } : {}),
+    ...(language === 'en' ? {} : { language }),
   }
 }
 
@@ -115,13 +131,14 @@ export function planPageUrl(base: string, token: string): string {
 
 /** Facts for the top of the page and the messages. */
 export function snapshotFacts(s: PlanSnapshot): Array<{ label: string; value: string }> {
+  const w = planWords(s.language)
   const out: Array<{ label: string; value: string }> = []
   const all = snapshotOptions(s)
   const lengths = [...new Set(all.map(o => o.days.length).filter(Boolean))].sort((a, b) => a - b)
-  if (all.length > 1) out.push({ label: 'Options', value: String(all.length) })
+  if (all.length > 1) out.push({ label: w.fOptions, value: String(all.length) })
   if (lengths.length) {
     const last = lengths[lengths.length - 1]
-    out.push({ label: 'Length', value: `${lengths.join(' or ')} day${last === 1 ? '' : 's'}` })
+    out.push({ label: w.fLength, value: lengths.length > 1 ? w.days(lengths.join(w.or)) : w.days(last) })
   }
   const n = lengths[lengths.length - 1] ?? 0
   if (s.startDate) {
@@ -129,59 +146,59 @@ export function snapshotFacts(s: PlanSnapshot): Array<{ label: string; value: st
     const dates = dayDates(s.startDate, Math.max(1, n))
     const last = dates[dates.length - 1]
     out.push(lengths.length > 1
-      ? { label: 'Arrival', value: shortDate(s.startDate) }
-      : { label: 'Dates', value: n > 1 && last ? `${shortDate(s.startDate)} to ${shortDate(last)}` : shortDate(s.startDate) })
+      ? { label: w.fArrival, value: planDate(s.startDate, w) }
+      : { label: w.fDates, value: n > 1 && last ? w.dates(planDate(s.startDate, w), planDate(last, w)) : planDate(s.startDate, w) })
   }
   const cities = planCities(all.flatMap(o => o.days))
-  if (cities.length) out.push({ label: 'Places', value: cities.join(', ') })
-  if (s.party) out.push({ label: 'Travellers', value: s.party })
-  if (s.hotelLevel) out.push({ label: 'Hotels', value: s.hotelLevel })
+  if (cities.length) out.push({ label: w.fPlaces, value: cities.join(', ') })
+  if (s.party) out.push({ label: w.fTravellers, value: s.party })
+  if (s.hotelLevel) out.push({ label: w.fHotels, value: s.hotelLevel })
   return out
 }
 
-const NEXT_STEP = "There is no price yet: we'll send it as soon as the plan suits you."
-
 /** The WhatsApp message: a greeting, the link, and the next step. */
 export function planWhatsAppText(o: { snapshot: PlanSnapshot; company: string; pageUrl: string | null; pdf: boolean }): string {
-  const hi = o.snapshot.firstName ? `Hello ${o.snapshot.firstName},` : 'Hello,'
+  const w = planWords(o.snapshot.language)
   const all = snapshotOptions(o.snapshot)
-  const lines = [hi, '', all.length > 1
-    ? `Here are ${all.length} options for your trip: *${o.snapshot.name}*.`
-    : `Here is the plan for your trip: *${o.snapshot.name}*.`]
-  const facts = snapshotFacts(o.snapshot).filter(f => f.label !== 'Travellers' && f.label !== 'Options')
+  const lines = [w.hello(o.snapshot.firstName), '', all.length > 1
+    ? w.hereOptions(all.length, `*${o.snapshot.name}*`)
+    : w.herePlan(`*${o.snapshot.name}*`)]
+  const facts = snapshotFacts(o.snapshot).filter(f => f.label !== w.fTravellers && f.label !== w.fOptions)
   if (facts.length) lines.push(facts.map(f => `${f.label}: ${f.value}`).join('\n'))
-  if (all.length > 1) lines.push('', all.map((x, i) => `${optionName(x, i)} (${x.days.length} days)`).join('\n'))
+  if (all.length > 1) lines.push('', all.map((x, i) => `${planOptionName(x, i, w)} (${w.days(x.days.length)})`).join('\n'))
   if (o.pageUrl) lines.push('', all.length > 1
-    ? `See them day by day, and tell us which one you prefer or what to change:\n${o.pageUrl}`
-    : `See it day by day, and tell us if it works for you or what to change:\n${o.pageUrl}`)
-  if (o.pdf) lines.push('', o.pageUrl ? 'The PDF is attached too.' : 'The plan is in the PDF.')
-  lines.push('', NEXT_STEP)
+    ? `${w.seeOptions}\n${o.pageUrl}`
+    : `${w.seePlan}\n${o.pageUrl}`)
+  if (o.pdf) lines.push('', o.pageUrl ? w.waPdfToo : w.waPdfOnly)
+  lines.push('', w.nextStep)
   if (o.company) lines.push('', o.company)
   return lines.join('\n')
 }
 
 export function planEmailSubject(s: PlanSnapshot, company: string): string {
-  return `Your trip plan: ${s.name}${company ? ` — ${company}` : ''}`
+  return planWords(s.language).subject(s.name, company)
 }
 
 /** The email body (HTML, every value escaped). */
 export function planEmailHtml(o: { snapshot: PlanSnapshot; company: string; pageUrl: string | null; pdf: boolean; note?: string | null }): string {
   const e = escapeHtml
-  const hi = o.snapshot.firstName ? `Dear ${e(o.snapshot.firstName)},` : 'Hello,'
+  const w = planWords(o.snapshot.language)
+  const all = snapshotOptions(o.snapshot)
+  const name = `<strong>${e(o.snapshot.name)}</strong>`
   const facts = snapshotFacts(o.snapshot)
   const parts = [
-    `<p>${hi}</p>`,
-    snapshotOptions(o.snapshot).length > 1
-      ? `<p>Here are ${snapshotOptions(o.snapshot).length} options for your trip: <strong>${e(o.snapshot.name)}</strong>.</p><p>${snapshotOptions(o.snapshot).map((x, i) => e(`${optionName(x, i)} (${x.days.length} days)`)).join('<br/>')}</p>`
-      : `<p>Here is the plan for your trip: <strong>${e(o.snapshot.name)}</strong>.</p>`,
+    `<p>${e(w.dear(o.snapshot.firstName))}</p>`,
+    all.length > 1
+      ? `<p>${w.hereOptions(all.length, name)}</p><p>${all.map((x, i) => e(`${planOptionName(x, i, w)} (${w.days(x.days.length)})`)).join('<br/>')}</p>`
+      : `<p>${w.herePlan(name)}</p>`,
     o.note ? `<p>${e(o.note).replace(/\n/g, '<br/>')}</p>` : '',
     facts.length ? `<table cellpadding="4" style="border-collapse:collapse;font-size:14px">${facts.map(f => `<tr><td style="color:#6b7280">${e(f.label)}</td><td>${e(f.value)}</td></tr>`).join('')}</table>` : '',
     o.pageUrl
-      ? `<p><a href="${e(o.pageUrl)}" style="display:inline-block;padding:10px 18px;background:#111827;color:#ffffff;border-radius:8px;text-decoration:none">See your plan day by day</a></p><p style="font-size:13px;color:#6b7280">On the page you can tell us which plan works for you, or what you'd like to change.</p>`
+      ? `<p><a href="${e(o.pageUrl)}" style="display:inline-block;padding:10px 18px;background:#111827;color:#ffffff;border-radius:8px;text-decoration:none">${w.emailButton}</a></p><p style="font-size:13px;color:#6b7280">${w.emailPage}</p>`
       : '',
-    o.pdf ? `<p>${o.pageUrl ? 'The plan is also attached as a PDF.' : 'The plan is attached as a PDF.'}</p>` : '',
-    `<p>${e(NEXT_STEP)}</p>`,
-    o.company ? `<p>Kind regards,<br/>${e(o.company)}</p>` : '',
+    o.pdf ? `<p>${o.pageUrl ? w.emailPdfToo : w.emailPdfOnly}</p>` : '',
+    `<p>${e(w.nextStep)}</p>`,
+    o.company ? `<p>${w.regards}<br/>${e(o.company)}</p>` : '',
   ]
   return parts.filter(Boolean).join('\n')
 }
@@ -193,6 +210,10 @@ export interface SendRequest {
   parts: SendParts
   to: string | null
   note: string | null
+  /** Absent = English. */
+  language?: PlanLanguage
+  /** The plan is already written in that language: nothing to translate. */
+  asWritten?: boolean
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -208,7 +229,7 @@ export function readSendRequest(body: unknown): { req: SendRequest | null; error
   if (channel === 'email' && !EMAIL.test(to)) return { req: null, error: 'That email address is not complete.' }
   if (channel === 'whatsapp' && to.replace(/\D/g, '').length < 7) return { req: null, error: 'That WhatsApp number is not complete.' }
   const note = typeof b.note === 'string' && b.note.trim() ? b.note.trim().slice(0, 2000) : null
-  return { req: { channel, parts, to: channel === 'link' ? null : to, note }, error: null }
+  return { req: { channel, parts, to: channel === 'link' ? null : to, note, ...(b.language === 'es' ? { language: 'es' as const, asWritten: b.asWritten === true } : {}) }, error: null }
 }
 
 /** Where the plan stands after the customer's answer, or after a sending. */

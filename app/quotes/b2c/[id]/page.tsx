@@ -527,7 +527,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
           {/* What the customer gets */}
           <div className="min-w-0 space-y-4">
             <QuotePageLinkCard quoteId={quote.id} refreshKey={linkRefresh} onLink={setPageUrl} />
-            <QuoteLanguageCard quoteId={quote.id} refreshKey={storyVersion} />
+            <QuoteLanguageCard url={`/api/quotes/b2c/${quote.id}/language`} refreshKey={storyVersion} />
             {trip?.id && <TripWritingCard quoteId={quote.id} onChanged={() => setStoryVersion(n => n + 1)} />}
             <QuoteSaleCard quoteId={quote.id} refreshKey={quote.status} onChanged={() => { setLinkRefresh(n => n + 1); void fetchQuote() }} />
           </div>

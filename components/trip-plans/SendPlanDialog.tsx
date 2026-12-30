@@ -5,12 +5,14 @@
 // ============================================
 // docs/plans/TRIP-PLAN-FIRST.md, stage B (decision 3): the sender picks, as
 // for quotes. "Copy link" only makes the page link. The message is written
-// by the app; an optional note goes above it.
+// by the app; an optional note goes above it. In Spanish, the plan's text is
+// translated and approved here first, unless it is already written in Spanish.
 
 import { useState } from 'react'
 import { previewBeforeSend } from '@/lib/email/show-preview'
 import { Copy, FileText, Globe, Loader2, Mail, MessageCircle, X } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
+import QuoteLanguageCard from '@/components/quotes/QuoteLanguageCard'
 
 type Channel = 'whatsapp' | 'email' | 'link'
 type Parts = 'page' | 'pdf' | 'both'
@@ -30,6 +32,15 @@ export default function SendPlanDialog({ planId, contact, onClose, onSent }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // The customer's language: theirs until the sender picks another.
+  const [picked, setPicked] = useState<string | null>(null)
+  const [lang, setLang] = useState<{ language: string; ready: boolean } | null | undefined>(undefined)
+  const [asWritten, setAsWritten] = useState(false)
+  const language = picked ?? lang?.language ?? 'en'
+  const spanish = language !== 'en'
+  const waiting = lang === undefined || (spanish && !asWritten && !lang?.ready)
+  const body = { channel, parts, to, note, language, asWritten }
+
   const pick = (c: Channel) => {
     setChannel(c)
     setParts(DEFAULT_PARTS[c])
@@ -44,7 +55,7 @@ export default function SendPlanDialog({ planId, contact, onClose, onSent }: {
       const res = await fetch(`/api/trip-plans/${planId}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ channel, parts, to, note }),
+        body: JSON.stringify(body),
       })
       const j = await res.json().catch(() => null)
       if (!res.ok || !j?.success) throw new Error(j?.error || 'The plan was not sent')
@@ -70,7 +81,7 @@ export default function SendPlanDialog({ planId, contact, onClose, onSent }: {
     setError(null)
     let go = false
     try {
-      go = await previewBeforeSend(`/api/trip-plans/${planId}/send`, { channel, parts, to, note })
+      go = await previewBeforeSend(`/api/trip-plans/${planId}/send`, body)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -88,12 +99,12 @@ export default function SendPlanDialog({ planId, contact, onClose, onSent }: {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/30 flex items-start justify-center p-4 pt-16" onClick={e => { if (e.target === e.currentTarget && !busy) onClose() }}>
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-lg" role="dialog" aria-modal="true" aria-label="Send the plan">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col" role="dialog" aria-modal="true" aria-label="Send the plan">
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
           <h2 className="font-semibold text-gray-900">Send the plan</h2>
           <button onClick={onClose} disabled={busy} aria-label="Close" className="text-gray-400 hover:text-gray-700"><X className="w-5 h-5" /></button>
         </div>
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 overflow-y-auto">
           <div className="flex gap-1 p-1 bg-gray-100 rounded-lg">
             {tab('whatsapp', 'WhatsApp', MessageCircle)}
             {tab('email', 'Email', Mail)}
@@ -131,18 +142,26 @@ export default function SendPlanDialog({ planId, contact, onClose, onSent }: {
           {channel === 'link' && (
             <p className="text-sm text-gray-600">Makes the plan&apos;s web page and copies its link, for you to paste anywhere. Nothing is sent.</p>
           )}
+          <QuoteLanguageCard noun="plan" url={`/api/trip-plans/${planId}/language${picked ? `?language=${picked}` : ''}`}
+            onPick={code => { setPicked(code); setLang(undefined) }} onState={setLang} />
+          {spanish && (
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={asWritten} onChange={e => setAsWritten(e.target.checked)} />
+              The plan is already written in Spanish
+            </label>
+          )}
           <p className="text-xs text-gray-500">
             The customer sees the plan as it is now, with no price. A new sending closes the link sent before.{' '}
-            <a href={`/api/trip-plans/${planId}/pdf`} target="_blank" rel="noreferrer" className="text-primary-700 underline">See the PDF</a>
+            <a href={`/api/trip-plans/${planId}/pdf${spanish ? `?language=${language}${asWritten ? '&asWritten=1' : ''}` : ''}`} target="_blank" rel="noreferrer" className="text-primary-700 underline">See the PDF</a>
           </p>
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
         <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-200 bg-gray-50 rounded-b-xl">
           <button onClick={onClose} disabled={busy} className="px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white hover:bg-gray-50">Cancel</button>
           {channel === 'email' && (
-            <button onClick={preview} disabled={busy || !to.trim()} className="px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50">Preview</button>
+            <button onClick={preview} disabled={busy || waiting || !to.trim()} className="px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50">Preview</button>
           )}
-          <button onClick={send} disabled={busy || (channel !== 'link' && !to.trim())}
+          <button onClick={send} disabled={busy || waiting || (channel !== 'link' && !to.trim())}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50">
             {busy && <Loader2 className="w-4 h-4 animate-spin" />}{channel === 'link' ? 'Make and copy the link' : 'Send'}
           </button>
