@@ -7,6 +7,8 @@ import { sendGuard } from '@/lib/send-guard'
 // ============================================
 
 import { formatMoney } from '@/lib/currency-totals'
+import { messageWording } from '@/lib/itineraries/language'
+import { sayer } from '@/lib/itineraries/wording'
 import { NextRequest, NextResponse } from 'next/server'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { allowsIncomplete, gapRefusal } from '@/lib/pricing/quote-completeness'
@@ -173,32 +175,35 @@ export async function POST(request: NextRequest) {
     const businessEmail = senderTenant?.contact_email || ''
     const businessWebsite = senderTenant?.company_website || ''
 
+    // In the customer's language once the itinerary is approved in it.
+    const { phrase, say, party, money, locale } = sayer(await messageWording(createAdminClient() as never, authResult.tenant_id!, itineraryId))
+
     // Format dates
-    const startDate = new Date(itinerary.start_date).toLocaleDateString('en-GB', {
+    const startDate = new Date(itinerary.start_date).toLocaleDateString(locale, {
       day: 'numeric', month: 'long', year: 'numeric'
     })
-    const endDate = new Date(itinerary.end_date).toLocaleDateString('en-GB', {
+    const endDate = new Date(itinerary.end_date).toLocaleDateString(locale, {
       day: 'numeric', month: 'long', year: 'numeric'
     })
 
     // Build message
     const message = (businessName ? `🌟 *${businessName}* 🌟\n\n` : '') +
-      `Dear ${clientName || itinerary.client_name},\n\n` +
-      `Thank you for your interest in travelling with us!\n\n` +
-      `📋 *Your Tour Quote*\n` +
+      `${phrase('Dear {name},', { name: clientName || itinerary.client_name || '' })}\n\n` +
+      `${phrase('Thank you for your interest in travelling with us!')}\n\n` +
+      `📋 *${phrase('Your Tour Quote')}*\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
-      `🎯 *Tour:* ${itinerary.trip_name || 'Your tour'}\n` +
-      `📅 *Dates:* ${startDate} - ${endDate}\n` +
-      `👥 *Travelers:* ${tripPartyText({ ...itinerary, num_adults: itinerary.num_adults || 1 }) ?? `${itinerary.num_adults || 1} adult${(itinerary.num_adults || 1) > 1 ? 's' : ''}`}\n` +
-      `💰 *Total Cost:* ${formatMoney(total, itinerary.currency || 'EUR')}\n\n` +
+      `🎯 *${phrase('Tour:')}* ${itinerary.trip_name ? say(itinerary.trip_name) : phrase('Your tour')}\n` +
+      `📅 *${phrase('Dates:')}* ${startDate} - ${endDate}\n` +
+      `👥 *${phrase('Travelers:')}* ${party(tripPartyText({ ...itinerary, num_adults: itinerary.num_adults || 1 }) ?? `${itinerary.num_adults || 1} adult${(itinerary.num_adults || 1) > 1 ? 's' : ''}`)}\n` +
+      `💰 *${phrase('Total Cost:')}* ${money(total, itinerary.currency || 'EUR')}\n\n` +
       // No fixed "What's Included" list: it promised a guide, entrance fees,
       // meals and pickups whatever the trip held.
-      `💳 *Ready to Book?*\n` +
-      `Reply to this message or contact us:\n` +
+      `💳 *${phrase('Ready to Book?')}*\n` +
+      `${phrase('Reply to this message or contact us:')}\n` +
       (businessEmail ? `📧 ${businessEmail}\n` : '') +
       (businessWebsite ? `🌐 ${businessWebsite}\n` : '') + '\n' +
-      `We look forward to creating unforgettable memories with you! ✨\n\n` +
-      `Best regards,\n${businessName ? businessName + ' Team' : 'Your travel team'}`
+      `${phrase('We look forward to creating unforgettable memories with you!')} ✨\n\n` +
+      `${phrase('Best regards,')}\n${businessName ? phrase('{company} Team', { company: businessName }) : phrase('Your travel team')}`
 
 
 

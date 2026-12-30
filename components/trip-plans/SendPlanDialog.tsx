@@ -8,11 +8,14 @@
 // by the app; an optional note goes above it. In Spanish, the plan's text is
 // translated and approved here first, unless it is already written in Spanish.
 
-import { useState } from 'react'
+import { useState, lazy, Suspense } from 'react'
 import { previewBeforeSend } from '@/lib/email/show-preview'
 import { Copy, FileText, Globe, Loader2, Mail, MessageCircle, X } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
-import QuoteLanguageCard from '@/components/quotes/QuoteLanguageCard'
+
+// Loaded when shown: three screens share one copy. React's own lazy, not
+// next/dynamic, whose helper would be added to each screen.
+const QuoteLanguageCard = lazy(() => import('@/components/quotes/QuoteLanguageCard'))
 
 type Channel = 'whatsapp' | 'email' | 'link'
 type Parts = 'page' | 'pdf' | 'both'
@@ -142,8 +145,8 @@ export default function SendPlanDialog({ planId, contact, onClose, onSent }: {
           {channel === 'link' && (
             <p className="text-sm text-gray-600">Makes the plan&apos;s web page and copies its link, for you to paste anywhere. Nothing is sent.</p>
           )}
-          <QuoteLanguageCard noun="plan" url={`/api/trip-plans/${planId}/language${picked ? `?language=${picked}` : ''}`}
-            onPick={code => { setPicked(code); setLang(undefined) }} onState={setLang} />
+          <Suspense fallback={null}><QuoteLanguageCard noun="plan" url={`/api/trip-plans/${planId}/language${picked ? `?language=${picked}` : ''}`}
+            onPick={code => { setPicked(code); setLang(undefined) }} onState={setLang} /></Suspense>
           {spanish && (
             <label className="flex items-center gap-2 text-sm text-gray-700">
               <input type="checkbox" checked={asWritten} onChange={e => setAsWritten(e.target.checked)} />

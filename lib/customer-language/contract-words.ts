@@ -9,7 +9,8 @@
 
 import { formatDateOnly } from '@/lib/date-utils'
 import { tripPartyText, type TripParty } from '@/lib/quotes/quote-travellers'
-import { LANGUAGE_INFO, type CustomerLanguage } from './languages'
+import type { CustomerLanguage } from './languages'
+import { LOCALES } from './locales'
 import { fill, packFor, plural } from './packs'
 
 export type ContractLanguage = 'en' | 'es'
@@ -125,7 +126,7 @@ export function contractWords(language: ContractLanguage): ContractWords {
   if (!own) return EN
   return {
     ...(own as unknown as ContractWords),
-    locale: LANGUAGE_INFO[language].locale,
+    locale: LOCALES[language],
     persons: n => fill(plural(own.persons, n), { n }),
     days: n => fill(plural(own.days, n), { n }),
     perPerson: (each, n) => fill(plural(own.perPerson, n), { each, n }),

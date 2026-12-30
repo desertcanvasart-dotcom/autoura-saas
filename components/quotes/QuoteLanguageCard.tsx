@@ -7,7 +7,7 @@
 // only when the sender has approved every sentence (D2, D4).
 
 import { useCallback, useEffect, useState } from 'react'
-import { Languages, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 
 type Status = 'missing' | 'draft' | 'failed_check' | 'approved'
 interface Item { source: string; text: string | null; status: Status; problem: string | null }
@@ -33,7 +33,7 @@ const STATUS_TEXT: Record<Status, string> = {
  *  (its story), so the sentences are read again. */
 export default function QuoteLanguageCard({ url, noun = 'quote', refreshKey, onPick, onState }: {
   url: string
-  noun?: 'quote' | 'plan'
+  noun?: 'quote' | 'plan' | 'itinerary'
   refreshKey?: number
   /** The page keeps the choice (a plan's, made each time it is sent); without it the choice is saved on the quote. */
   onPick?: (language: string) => void
@@ -93,7 +93,7 @@ export default function QuoteLanguageCard({ url, noun = 'quote', refreshKey, onP
 
   return (
     <div className="bg-white rounded-lg border border-gray-200 p-4">
-      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Languages className="h-4 w-4 text-gray-500" />Customer language</h3>
+      <h3 className="text-sm font-semibold text-gray-900">Customer language</h3>
       <div className="mt-2 flex items-center gap-2">
         <select
           value={state.language}
@@ -117,8 +117,8 @@ export default function QuoteLanguageCard({ url, noun = 'quote', refreshKey, onP
         <>
           <p className={`mt-2 text-xs ${state.ready ? 'text-green-700' : 'text-amber-700'}`}>
             {state.ready
-              ? `Ready: the ${noun === 'plan' ? 'plan' : 'PDF'} goes out in ${name(state.language)}.`
-              : `Not ready: ${state.items.length - counts.approved} of ${state.items.length} sentences to approve. Until then it cannot be sent.`}
+              ? `Ready: the ${noun === 'quote' ? 'PDF' : noun} goes out in ${name(state.language)}.`
+              : `Not ready: ${state.items.length - counts.approved} of ${state.items.length} sentences to approve. Until then ${noun === 'itinerary' ? 'the customer reads it in English' : 'it cannot be sent'}.`}
           </p>
           <div className="mt-2 flex flex-col gap-2">
             {(counts.missing > 0 || counts.failed_check > 0) && (

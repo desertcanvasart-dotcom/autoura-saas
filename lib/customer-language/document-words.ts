@@ -9,7 +9,8 @@
 // The traveller is addressed as "usted" in Spanish (owner, 2026-12-30).
 
 import { formatDateOnly } from '@/lib/date-utils'
-import { LANGUAGE_INFO, type CustomerLanguage } from './languages'
+import type { CustomerLanguage } from './languages'
+import { LOCALES } from './locales'
 import { moneyIn } from './money'
 import { fill, packFor, plural, type LanguagePack } from './packs'
 
@@ -100,7 +101,7 @@ export const DOCUMENT_WORDS_EN = EN
 export function documentText(language: CustomerLanguage = 'en') {
   const own = packFor(language)?.document as unknown as DocumentWords | undefined
   const used: CustomerLanguage = own ? language : 'en'
-  const locale = LANGUAGE_INFO[used].locale
+  const locale = LOCALES[used]
   return {
     language: used,
     w: own ?? EN,

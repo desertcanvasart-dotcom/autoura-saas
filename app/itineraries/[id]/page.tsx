@@ -10,7 +10,7 @@ import { withReturnTo } from '@/lib/nav/return-to'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useAuth } from '@/app/contexts/AuthContext'
 import ComposeEmailModal from '@/components/unified/ComposeEmailModal'
-import { useCallback, useEffect, useState, useMemo } from 'react'
+import { useCallback, useEffect, useState, useMemo, lazy, Suspense } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Share2, ArrowLeft, FileText, Download, Send, Edit2, ChevronDown, ChevronUp, Receipt, Calculator, Settings, Check, X, Handshake, MoreHorizontal, BookOpen, AlertTriangle, Info, ClipboardList, Copy, XCircle, RotateCcw, Hotel, Car, UserRound, Ticket, UtensilsCrossed, Drama, Briefcase, Banknote, Droplets, Smartphone, Mail, Moon, type LucideIcon } from 'lucide-react'
@@ -51,6 +51,10 @@ import { defaultTab, nextAction, tripSteps, type AttentionAction, type PrimaryKi
 import HeaderMenu from '@/components/HeaderMenu'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { useRoadTimes } from '@/components/maps/useRoadTimes'
+
+// Loaded when shown: three screens share one copy. React's own lazy, not
+// next/dynamic, whose helper would be added to each screen.
+const QuoteLanguageCard = lazy(() => import('@/components/quotes/QuoteLanguageCard'))
 
 interface Itinerary {
   id: string
@@ -186,6 +190,8 @@ export default function ViewItineraryPage() {
     if (!d?.success || !('pdfMask' in (d.data ?? {}))) throw new Error('Could not check the hotel names for the PDF. Try again.')
     return d.data.pdfMask
   }, [params.id])
+  const languageUrl = `/api/itineraries/${params.id}/language`
+  const [showLanguage, setShowLanguage] = useState(false)
   const [expenseRefreshTrigger, setExpenseRefreshTrigger] = useState(0)
   // The trip's real money so far (invoices, payments, expenses, commissions,
   // each in the trip's currency) — the Profit & Loss report's own figures
@@ -664,6 +670,23 @@ export default function ViewItineraryPage() {
     }
   }
 
+  // The PDF the client gets: the company's identity and logo, and the client's
+  // language once every sentence is approved. `waiting`: sentences still to
+  // approve, so it is in English. When the language cannot be read, no PDF.
+  const makePdf = async (showPricingBreakdown: boolean) => {
+    const company = identityFromTenant(tenant)
+    const [{ generateItineraryPDF }, language, nameMask, font, logoDataUrl] = await Promise.all([
+      import('@/lib/pdf-generator'),
+      fetch(`${languageUrl}?breakdown=${showPricingBreakdown ? 1 : 0}`).then(r => r.json()),
+      pdfNameMask(),
+      browserPdfFontFor(itinerary, days, company),
+      fetchLogoDataUrl(tenant?.logo_url),
+    ])
+    if (!language?.success) throw new Error('Could not read the client\'s language. Try again.')
+    const pdf = generateItineraryPDF(itinerary!, days, { showPricingBreakdown, font, roadTimes: roadRows, nameMask, customerPage: (tenant as { customer_page?: unknown } | null)?.customer_page, wording: language.wording }, { ...company, logoDataUrl })
+    return { pdf, waiting: (language.items as Array<{ status: string }>).filter(i => i.status !== 'approved').length }
+  }
+
   const handleDownloadPDF = async () => {
     if (!itinerary) return
     if (days.length === 0) {
@@ -677,8 +700,7 @@ export default function ViewItineraryPage() {
     try {
       // Open a preview first; the modal exposes Download / Print / Email and a
       // breakdown toggle. The current breakdown choice is preserved.
-      const { generateItineraryPDF } = await import('@/lib/pdf-generator')
-      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameMask: await pdfNameMask(), customerPage: (tenant as { customer_page?: unknown } | null)?.customer_page }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
+      const { pdf } = await makePdf(pdfShowBreakdown)
       setPdfPreviewBlob(pdf.output('blob'))
       setShowPdfPreview(true)
     } catch (error) {
@@ -694,8 +716,7 @@ export default function ViewItineraryPage() {
     setPdfShowBreakdown(show)
     if (!itinerary || days.length === 0) return
     try {
-      const { generateItineraryPDF } = await import('@/lib/pdf-generator')
-      const pdf = await generateItineraryPDF(itinerary, days, { showPricingBreakdown: show, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameMask: await pdfNameMask(), customerPage: (tenant as { customer_page?: unknown } | null)?.customer_page }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) })
+      const { pdf } = await makePdf(show)
       setPdfPreviewBlob(pdf.output('blob'))
     } catch (error) {
       console.error('Error regenerating PDF preview:', error)
@@ -755,18 +776,11 @@ export default function ViewItineraryPage() {
     
     try {
       // Seen first; services with no price are asked about when it is sent.
-      const who = { itineraryId: itinerary.id, clientName: itinerary.client_name, clientEmail: itinerary.client_email }
+      const who = { itineraryId: itinerary.id, clientName: itinerary.client_name, clientEmail: itinerary.client_email, breakdown: pdfShowBreakdown }
       if (!(await previewBeforeSend('/api/send-email', { ...who, allow_incomplete: true }))) return
-      // Same identity + logo as the Download and preview paths. This call
-      // omitted them, so the ONE PDF a client actually receives was the only
-      // unbranded one: blank header name, no logo, empty footer.
-      const { generateItineraryPDF } = await import('@/lib/pdf-generator')
-      // The breakdown choice the operator made for Download and Preview —
-      // this always sent the breakdown, whatever they had chosen.
-      const pdf = generateItineraryPDF(itinerary, days, { showPricingBreakdown: pdfShowBreakdown, font: await browserPdfFontFor(itinerary, days, identityFromTenant(tenant)), roadTimes: roadRows, nameMask: await pdfNameMask(), customerPage: (tenant as { customer_page?: unknown } | null)?.customer_page }, {
-        ...identityFromTenant(tenant),
-        logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url),
-      })
+      // Made as Download and the preview make it, breakdown choice and all.
+      const { pdf, waiting } = await makePdf(pdfShowBreakdown)
+      if (waiting && !(await confirmDialog({ title: 'Send it in English?', message: `The client's language is Spanish, but ${waiting} ${waiting === 1 ? 'sentence is' : 'sentences are'} not approved yet, so the PDF is in English.`, confirmText: 'Send in English' }))) return
       const pdfBlob = pdf.output('blob')
       const pdfBase64 = await blobToBase64(pdfBlob)
 
@@ -855,6 +869,9 @@ export default function ViewItineraryPage() {
     }
     return styles[status as keyof typeof styles] || styles.draft
   }
+
+  // The page, the PDF and the messages in the client's language, approved here.
+  const languageCard = <Suspense fallback={null}><QuoteLanguageCard noun="itinerary" url={`${languageUrl}?breakdown=${pdfShowBreakdown ? 1 : 0}`} /></Suspense>
 
   /** A day's services added up, for its subtotal. */
   const dayTotal = (day: DayWithServices) => day.services.reduce((n, sv) => n + (Number(sv.total_cost) || 0), 0)
@@ -1267,7 +1284,7 @@ export default function ViewItineraryPage() {
       {/* Send Modal */}
       {showSendModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-lg max-w-md w-full p-5">
+          <div className="bg-white rounded-lg shadow-lg max-w-md w-full p-5 max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-semibold text-gray-900 mb-3">Send Quote to Client</h3>
             <p className="text-sm text-gray-600 mb-4">
               Choose how you'd like to send the itinerary to <strong>{itinerary.client_name}</strong>
@@ -1275,6 +1292,7 @@ export default function ViewItineraryPage() {
             <div className="mb-4">
               <HotelNamesToggle itineraryId={itinerary.id} />
             </div>
+            <div className="mb-4">{languageCard}</div>
 
             <div className="space-y-2">
               <button
@@ -1380,7 +1398,11 @@ export default function ViewItineraryPage() {
                   </button>
                 </div>
               )}
+              {!showLanguage && (
+                <button type="button" onClick={() => setShowLanguage(true)} className="mt-2 text-xs text-primary-600 hover:underline">Customer language</button>
+              )}
             </div>
+            {showLanguage && languageCard}
 
             <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 space-y-1.5">
               <div className="flex items-center justify-between">

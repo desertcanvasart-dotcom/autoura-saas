@@ -3,7 +3,9 @@ import { confirmedKeys } from '@/lib/pricing/expired-prices'
 import { expiredGate } from '@/lib/pricing/expired-check'
 import { NextResponse } from 'next/server'
 import { previewResponse } from '@/lib/email/email-preview'
-import { generateEmailTemplate } from '@/lib/communication-utils'
+import { generateEmailTemplate } from '@/lib/email/itinerary-email'
+import { messageWording } from '@/lib/itineraries/language'
+import { sayer } from '@/lib/itineraries/wording'
 import { formatCurrency } from '@/lib/currency'
 import { currencyDecimals } from '@/lib/currency-totals'
 import { contractDepositPercent, contractSettingsFromTenant } from '@/lib/contract-terms'
@@ -47,7 +49,7 @@ async function handle(request: Request, preview: boolean) {
       .eq('id', auth.tenant_id!)
       .maybeSingle()
 
-    const { itineraryId, clientName, clientEmail, pdfBase64, allow_incomplete, confirm_expired } = await request.json()
+    const { itineraryId, clientName, clientEmail, pdfBase64, allow_incomplete, confirm_expired, breakdown } = await request.json()
 
     if (!clientEmail) {
       return NextResponse.json(
@@ -164,13 +166,16 @@ async function handle(request: Request, preview: boolean) {
     }
 
     // No client quote (a partner's trip, say): the PDF alone.
+    // In the customer's language when the PDF is (every sentence approved).
+    const wording = await messageWording(createAdminClient() as never, auth.tenant_id!, itinerary.id, breakdown === true)
+    const { phrase, say, money } = sayer(wording)
     // Generate email HTML
     const emailHtml = generateEmailTemplate(
       recipientName,
       itineraryCode,
-      tripName,
+      say(tripName),
       // ¥450,000, not "JPY 450000.00".
-      formatCurrency(totalCost, currency, { decimals: currencyDecimals(currency) }),
+      wording ? money(totalCost, currency) : formatCurrency(totalCost, currency, { decimals: currencyDecimals(currency) }),
       {
         company: tenant?.company_name || '',
         email: tenant?.contact_email || '',
@@ -178,10 +183,11 @@ async function handle(request: Request, preview: boolean) {
         website: tenant?.company_website || '',
       },
       // The deposit the operator asks for (Settings → Organization).
-      contractDepositPercent(contractSettingsFromTenant(tenant))
+      contractDepositPercent(contractSettingsFromTenant(tenant)),
+      wording,
     )
 
-    const subject = `Your Tour Itinerary - ${tripName} (${itineraryCode})`
+    const subject = phrase('Your Tour Itinerary - {trip} ({code})', { trip: say(tripName), code: itineraryCode })
     if (preview) {
       return previewResponse({ to: clientEmail, bcc: tenant?.contact_email || undefined, subject, html: emailHtml, attachments: [pdfName] })
     }
