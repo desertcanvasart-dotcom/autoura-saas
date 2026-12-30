@@ -9,6 +9,7 @@
 // No price anywhere: the snapshot carries no supplier, cost or total — the
 // plan has none, and this file is the allowlist of what crosses.
 
+import { msg } from '@/lib/i18n/core'
 import { escapeHtml } from '@/lib/html-escape'
 import { planDate, planOptionName, planWords, type PlanLanguage } from '@/lib/customer-language/trip-plan-words'
 import { cleanDays, dayDates, planCities, planOptions, suggestedName, type PlanDay, type PlanOption } from './core'
@@ -222,12 +223,12 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export function readSendRequest(body: unknown): { req: SendRequest | null; error: string | null } {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
   const channel = b.channel
-  if (channel !== 'whatsapp' && channel !== 'email' && channel !== 'link') return { req: null, error: 'Send by WhatsApp, by email, or copy the link.' }
+  if (channel !== 'whatsapp' && channel !== 'email' && channel !== 'link') return { req: null, error: msg('Send by WhatsApp, by email, or copy the link.') }
   const parts = channel === 'link' ? 'page' : b.parts
-  if (parts !== 'page' && parts !== 'pdf' && parts !== 'both') return { req: null, error: 'Choose the page, the PDF or both.' }
+  if (parts !== 'page' && parts !== 'pdf' && parts !== 'both') return { req: null, error: msg('Choose the page, the PDF or both.') }
   const to = typeof b.to === 'string' ? b.to.trim() : ''
-  if (channel === 'email' && !EMAIL.test(to)) return { req: null, error: 'That email address is not complete.' }
-  if (channel === 'whatsapp' && to.replace(/\D/g, '').length < 7) return { req: null, error: 'That WhatsApp number is not complete.' }
+  if (channel === 'email' && !EMAIL.test(to)) return { req: null, error: msg('That email address is not complete.') }
+  if (channel === 'whatsapp' && to.replace(/\D/g, '').length < 7) return { req: null, error: msg('That WhatsApp number is not complete.') }
   const note = typeof b.note === 'string' && b.note.trim() ? b.note.trim().slice(0, 2000) : null
   return { req: { channel, parts, to: channel === 'link' ? null : to, note, ...(b.language === 'es' ? { language: 'es' as const, asWritten: b.asWritten === true } : {}) }, error: null }
 }

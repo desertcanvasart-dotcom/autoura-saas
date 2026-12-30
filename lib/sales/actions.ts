@@ -4,6 +4,7 @@
 // Everything else on the board follows the records. Pure: the route validates
 // with this and the tests share it.
 
+import { msg } from '@/lib/i18n/core'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { isUuid } from '@/lib/agents/queries'
 import { NOT_ENQUIRY, type NotEnquiry } from './stage'
@@ -20,27 +21,27 @@ export function parseCaseAction(body: unknown): CaseAction | { error: string } {
   // AssigneeSelect sends only { assigned_to }.
   if (b.action === undefined && 'assigned_to' in b) {
     if (b.assigned_to === null || b.assigned_to === '') return { action: 'assign', assignedTo: null }
-    return isUuid(b.assigned_to) ? { action: 'assign', assignedTo: b.assigned_to } : { error: 'Choose a person from your team.' }
+    return isUuid(b.assigned_to) ? { action: 'assign', assignedTo: b.assigned_to } : { error: msg('Choose a person from your team.') }
   }
   switch (b.action) {
     case 'quoted': {
       const amount = Math.round(Number(b.amount) * 100) / 100
-      if (!Number.isFinite(amount) || amount <= 0 || amount >= 1e9) return { error: 'Enter the price you gave the customer.' }
-      if (!(SUPPORTED_CURRENCIES as readonly unknown[]).includes(b.currency)) return { error: 'Choose a currency.' }
+      if (!Number.isFinite(amount) || amount <= 0 || amount >= 1e9) return { error: msg('Enter the price you gave the customer.') }
+      if (!(SUPPORTED_CURRENCIES as readonly unknown[]).includes(b.currency)) return { error: msg('Choose a currency.') }
       return { action: 'quoted', amount, currency: b.currency as string }
     }
     case 'lost': {
       const reason = typeof b.reason === 'string' ? b.reason.trim() : ''
-      if (!/^[a-z0-9_]{1,50}$/.test(reason)) return { error: 'Choose a reason.' }
+      if (!/^[a-z0-9_]{1,50}$/.test(reason)) return { error: msg('Choose a reason.') }
       const note = typeof b.note === 'string' ? b.note.trim() : ''
-      if (note.length > 500) return { error: 'Keep the note under 500 characters.' }
+      if (note.length > 500) return { error: msg('Keep the note under 500 characters.') }
       return { action: 'lost', reason, note: note || null }
     }
     case 'not_enquiry':
       return typeof b.kind === 'string' && Object.hasOwn(NOT_ENQUIRY, b.kind)
-        ? { action: 'not_enquiry', kind: b.kind as NotEnquiry } : { error: 'Say what it was.' }
+        ? { action: 'not_enquiry', kind: b.kind as NotEnquiry } : { error: msg('Say what it was.') }
     case 'reopen': return { action: 'reopen' }
-    default: return { error: 'Unknown action.' }
+    default: return { error: msg('Unknown action.') }
   }
 }
 

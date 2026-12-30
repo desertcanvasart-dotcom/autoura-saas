@@ -15,6 +15,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 import { takeConversation } from '@/lib/grid-handoff'
 import { showToast } from '@/app/contexts/ToastContext'
 import { daysFromParsed, type ParsedDay } from '@/lib/trip-plans/core'
@@ -34,8 +36,9 @@ function fromUrlBase64(s: string): string {
 
 export default function NewTripPlanFromConversation() {
   const router = useRouter()
+  const { t, tn } = useI18n()
   const started = useRef(false)
-  const [step, setStep] = useState('Reading the conversation…')
+  const [step, setStep] = useState(msg('Reading the conversation…'))
 
   useEffect(() => {
     if (started.current) return
@@ -69,13 +72,13 @@ export default function NewTripPlanFromConversation() {
             if (Number.isInteger(pax) && pax > 0) adults = pax
             if (Number(j.lessonsUsed) > 0) learned = Number(j.lessonsUsed)
           } else {
-            showToast('warning', `${j?.error || 'The AI could not read the days'}. The plan opens empty, with the request beside it.`)
+            showToast('warning', [j?.error && t(j.error), t('The AI could not read the days. The plan opens empty, with the request beside it.')].filter(Boolean).join(' '))
           }
         } catch {
-          showToast('warning', 'The AI could not read the days. The plan opens empty, with the request beside it.')
+          showToast('warning', t('The AI could not read the days. The plan opens empty, with the request beside it.'))
         }
       }
-      setStep('Saving the plan…')
+      setStep(msg('Saving the plan…'))
       const res = await fetch('/api/trip-plans', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -92,21 +95,23 @@ export default function NewTripPlanFromConversation() {
       })
       const j = await res.json().catch(() => null)
       if (!res.ok || !j?.success) {
-        showToast('error', j?.error || 'Could not start the plan')
+        showToast('error', t(j?.error || 'Could not start the plan'))
         router.replace('/trip-plans')
         return
       }
-      if (learned) showToast('info', `The draft took account of ${learned} change${learned === 1 ? '' : 's'} earlier customers asked for. Check the days.`)
+      if (learned) showToast('info', tn(learned, { one: 'The draft took account of {count} change earlier customers asked for. Check the days.', other: 'The draft took account of {count} changes earlier customers asked for. Check the days.' }))
       router.replace(`/trip-plans/${j.data.id}`)
     }
     run()
+    // Runs once; what it says is said in the language of that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router])
 
   return (
     <div className="py-24 flex flex-col items-center gap-3 text-sm text-gray-600">
       <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
-      {step}
-      <span className="text-xs text-gray-400">No prices are looked up for a plan.</span>
+      {t(step)}
+      <span className="text-xs text-gray-400">{t('No prices are looked up for a plan.')}</span>
     </div>
   )
 }

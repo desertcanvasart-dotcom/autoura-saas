@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
 import { isUuid } from '@/lib/agents/queries'
@@ -19,7 +20,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
   if (ctx instanceof NextResponse) return ctx
   const { auth, card } = ctx
   const { id } = await params
-  if (!isUuid(id)) return fail('Not found', 404)
+  if (!isUuid(id)) return fail(msg('Not found'), 404)
   const db = auth.supabase
 
   const { data: rows, error } = await db.rpc('sales_board_cards', {
@@ -27,10 +28,10 @@ export async function GET(_request: NextRequest, { params }: Params) {
   })
   if (error) {
     console.error('Sales case failed:', error.message)
-    return fail('Could not load this request', 500)
+    return fail(msg('Could not load this request'), 500)
   }
   const facts = rows?.[0] as unknown as CaseFacts | undefined
-  if (!facts) return fail('Not found', 404)
+  if (!facts) return fail(msg('Not found'), 404)
 
   const [{ data: talks }, { data: history }] = await Promise.all([
     db.from('unified_conversations').select('id, conversation_requests(conversation_id, case_id, from_at)').eq('tenant_id', auth.tenant_id).eq('client_id', facts.client_id),
@@ -62,7 +63,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
       itinerary: facts.itinerary,
       plan: facts.plan ?? null,
       messages: messages.map(m => ({ ...m, content: m.content?.slice(0, 600) ?? null })),
-      history: (history ?? []).map(h => ({ id: h.id, event: h.event, detail: h.detail, at: h.created_at, by: h.actor ? nameOf.get(h.actor) ?? 'A colleague' : null })),
+      history: (history ?? []).map(h => ({ id: h.id, event: h.event, detail: h.detail, at: h.created_at, by: h.actor ? nameOf.get(h.actor) ?? msg('A colleague') : null })),
     },
   })
 }
@@ -74,14 +75,14 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (ctx instanceof NextResponse) return ctx
   const { auth, card } = ctx
   const { id } = await params
-  if (!isUuid(id)) return fail('Not found', 404)
+  if (!isUuid(id)) return fail(msg('Not found'), 404)
   const action = parseCaseAction(await request.json().catch(() => null))
   if ('error' in action) return fail(action.error)
 
   if (action.action === 'assign' && action.assignedTo && !(await isActiveMember(auth.supabase, auth.tenant_id, action.assignedTo))) {
-    return fail('Choose an active person from your team.')
+    return fail(msg('Choose an active person from your team.'))
   }
-  if (action.action === 'lost' && !(await isLostReason(auth.supabase, auth.tenant_id, action.reason))) return fail('Choose a reason from your list.')
+  if (action.action === 'lost' && !(await isLostReason(auth.supabase, auth.tenant_id, action.reason))) return fail(msg('Choose a reason from your list.'))
 
   let update = adminDb().from('sales_cases').update(caseUpdate(action, auth.user.id, card.now)).eq('id', id).eq('tenant_id', auth.tenant_id)
   // Someone else may have closed it, or it was booked, since the page loaded.
@@ -90,12 +91,12 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const { data, error } = await update.select('id')
   if (error) {
     console.error('Sales case update failed:', error.message)
-    return fail('Could not save the change', 500)
+    return fail(msg('Could not save the change'), 500)
   }
   if (!data?.length) {
     return action.action === 'assign'
-      ? fail('Not found', 404)
-      : fail('This request has changed since you opened it. If it has a booking, change the booking instead.', 409)
+      ? fail(msg('Not found'), 404)
+      : fail(msg('This request has changed since you opened it. If it has a booking, change the booking instead.'), 409)
   }
   return NextResponse.json({ success: true })
 }
