@@ -10,6 +10,7 @@
 // HTTP status, so the routes stay a thin wrapper. An unexpected failure
 // (the quote can't be read) throws, as it did inside the routes.
 
+import { msg } from '@/lib/i18n/core'
 import { balanceRule, restAfterDeposit } from '@/lib/quotes/deposit-pay'
 import { expiredGate, sentRecord } from '@/lib/pricing/expired-check'
 import { pricedSizes } from '@/lib/quotes/price-table'
@@ -188,8 +189,8 @@ async function loadQuote(db: SupabaseClient, tenantId: string, type: QuoteType, 
       .single()
     if (error) throw error
     const quote = data as QuoteRow
-    if (!quote) return answer(404, { success: false, error: 'Quote not found' })
-    if (!quote.clients && !toName) return answer(400, { success: false, error: 'Quote has no associated client' })
+    if (!quote) return answer(404, { success: false, error: msg('Quote not found') })
+    if (!quote.clients && !toName) return answer(400, { success: false, error: msg('Quote has no associated client') })
     return { quote, recipientName: toName || quote.clients.full_name, email: quote.clients?.email, phone: quote.clients?.phone }
   }
   const { data, error } = await db
@@ -204,8 +205,8 @@ async function loadQuote(db: SupabaseClient, tenantId: string, type: QuoteType, 
     .single()
   if (error) throw error
   const quote = data as QuoteRow
-  if (!quote) return answer(404, { success: false, error: 'Quote not found' })
-  if (!quote.b2b_partners) return answer(400, { success: false, error: 'Quote has no associated partner' })
+  if (!quote) return answer(404, { success: false, error: msg('Quote not found') })
+  if (!quote.b2b_partners) return answer(400, { success: false, error: msg('Quote has no associated partner') })
   return {
     quote,
     recipientName: quote.b2b_partners.contact_name || quote.b2b_partners.company_name,
@@ -236,7 +237,7 @@ async function priceGates(db: SupabaseClient, tenantId: string, quote: QuoteRow,
   if (!priceCheck.ok) {
     return answer(422, {
       success: false,
-      error: 'This quote cannot be sent — its price is not deliverable. Resolve the issues and re-price before sending.',
+      error: msg('This quote cannot be sent — its price is not deliverable. Resolve the issues and re-price before sending.'),
       violations: priceCheck.violations,
     })
   }
@@ -268,13 +269,13 @@ async function markSent(
 function partsFor(input: SendQuoteInput): { parts: SendParts } | SendQuoteResult {
   const parts = input.parts ?? 'pdf'
   if (input.purpose === 'confirm' && input.type !== 'b2c') {
-    return answer(400, { success: false, error: '"Accept to confirm" is for client quotes only.' })
+    return answer(400, { success: false, error: msg('"Accept to confirm" is for client quotes only.') })
   }
   if (includesPage(parts) && input.type !== 'b2c') {
-    return answer(400, { success: false, error: 'The quote web page is for client quotes only. Send the PDF.' })
+    return answer(400, { success: false, error: msg('The quote web page is for client quotes only. Send the PDF.') })
   }
   if (includesPage(parts) && !(input.appBase || process.env.NEXT_PUBLIC_APP_URL)) {
-    return answer(500, { success: false, error: 'The app address is not configured, so the quote page link cannot be made.' })
+    return answer(500, { success: false, error: msg('The app address is not configured, so the quote page link cannot be made.') })
   }
   return { parts }
 }
@@ -296,7 +297,7 @@ async function pageLink(db: SupabaseClient, input: SendQuoteInput, quote: QuoteR
   })
   if (!made.ok) {
     console.error('Quote page link error:', made.error)
-    return answer(500, { success: false, error: 'The quote page link could not be made. Try again, or send the PDF.' })
+    return answer(500, { success: false, error: msg('The quote page link could not be made. Try again, or send the PDF.') })
   }
   // The company's trip address when it has one (lib/customer-page/hosts.ts).
   const base = await customerLinkBaseFor(db, input.tenantId, (input.appBase || process.env.NEXT_PUBLIC_APP_URL)!)
@@ -340,12 +341,12 @@ async function checkOtherPrices(db: SupabaseClient, input: SendQuoteInput, parts
   const ids = [...new Set(input.withVersions ?? [])]
   if (ids.length === 0) return { others: [] }
   if (input.type !== 'b2c' || !includesPage(parts)) {
-    return answer(400, { success: false, error: 'Each price has its own web page: choose Web page or Both.' })
+    return answer(400, { success: false, error: msg('Each price has its own web page: choose Web page or Both.') })
   }
   const group = await loadQuoteGroup(db, input.tenantId, input.id)
   const chosen = group?.variants.filter(v => ids.includes(v.id)) ?? []
   if (!group || group.main.id !== input.id || !isOpenQuote(group.main.status) || chosen.length !== ids.length || !chosen.every(v => isOpenQuote(v.status))) {
-    return answer(409, { success: false, error: 'One of these versions is closed or no longer there. Reload the page and choose again.' })
+    return answer(409, { success: false, error: msg('One of these versions is closed or no longer there. Reload the page and choose again.') })
   }
   const stale = chosen.filter(v => v.outOfDate)
   if (stale.length) {
@@ -482,7 +483,7 @@ export async function sendQuoteEmail(db: SupabaseClient, sent: SendQuoteInput): 
   const { quote, recipientName } = loaded
 
   const toEmail = input.to || loaded.email
-  if (!toEmail) return answer(400, { success: false, error: 'No recipient email address found' })
+  if (!toEmail) return answer(400, { success: false, error: msg('No recipient email address found') })
 
   const gate = await priceGates(db, tenantId, quote, type, input)
   if (gate) return gate
@@ -663,7 +664,7 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, sent: SendQuoteInput
   const { quote, recipientName } = loaded
 
   const toPhone = input.to || loaded.phone
-  if (!toPhone) return answer(400, { success: false, error: 'No recipient phone number found' })
+  if (!toPhone) return answer(400, { success: false, error: msg('No recipient phone number found') })
 
   const gate = await priceGates(db, tenantId, quote, type, input)
   if (gate) return gate
@@ -682,7 +683,7 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, sent: SendQuoteInput
     const fresh = await freshQuotePdf(db, { type, quote, tenantId })
     if (!fresh.ok) {
       console.error('Error uploading PDF:', fresh.error)
-      return answer(500, { success: false, error: 'Failed to generate PDF for WhatsApp' })
+      return answer(500, { success: false, error: msg('Failed to generate PDF for WhatsApp') })
     }
     mediaUrl = fresh.url
   }
@@ -754,7 +755,7 @@ export async function sendQuoteWhatsApp(db: SupabaseClient, sent: SendQuoteInput
       first_name: firstNameOf(recipientName), company: businessName, trip_name: tripName, quote_number: quote.quote_number, link: pageUrl,
     } } }),
   })
-  if (!result.success) return answer(result.code ? 409 : 500, { success: false, error: result.error || 'Failed to send WhatsApp message' })
+  if (!result.success) return answer(result.code ? 409 : 500, { success: false, error: result.error || msg('Failed to send WhatsApp message') })
   if (result.sentTemplate) {
     // Only this quote's page went: no PDF, and none of the other versions.
     await markSent(db, tenantId, type, id, quote.status, 'whatsapp', 'page', quote.send_parts, false)

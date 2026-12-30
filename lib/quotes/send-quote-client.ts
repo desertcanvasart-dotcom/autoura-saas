@@ -7,7 +7,8 @@
 // to add `allow_incomplete=true` to a request they cannot see. Prices used
 // outside their dates are asked about the same way (post-asking.ts).
 
-import { EXPIRED_ASK, postAsking } from './post-asking'
+import { msg } from '@/lib/i18n/core'
+import { asWritten, EXPIRED_ASK, postAsking, type Say } from './post-asking'
 
 /** What the send routes answer. */
 export interface SendResult {
@@ -32,11 +33,13 @@ export async function postQuoteSend(
   /** Sent with every attempt, e.g. { parts: 'both' }. */
   extra: Record<string, unknown> = {},
   /** What "anyway" does here. */
-  ask = 'Send it anyway?',
+  ask = msg('Send it anyway?'),
+  /** The questions in the screen's language. */
+  say: Say = asWritten,
 ): Promise<{ cancelled: true } | { cancelled: false; response: Response; data: SendResult }> {
   const response = await postAsking(
     answers => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...extra, ...answers }) }),
-    { gaps: error => confirmIncomplete(`${error} ${ask}`), expired: error => confirmIncomplete(`${error} ${EXPIRED_ASK}`) },
+    { gaps: (error, data) => confirmIncomplete(`${say(error, data)} ${say(ask)}`), expired: (error, data) => confirmIncomplete(`${say(error, data)} ${say(EXPIRED_ASK)}`) },
   )
   if (!response) return { cancelled: true }
   const data: SendResult = await response.json().catch(() => ({}))

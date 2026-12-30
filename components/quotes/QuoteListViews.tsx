@@ -8,7 +8,9 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { StatusButtons, ViewButtons, useListPrefs } from '@/components/list/ListControls'
 import { TierBadge } from '@/components/vocabulary'
-import { formatDateOnly } from '@/lib/date-utils'
+import { useQuoteWords } from '@/components/quotes/useQuoteWords'
+import { msg } from '@/lib/i18n/core'
+import { QUOTE_STATUS_LABEL } from '@/lib/quotes/quote-status'
 import type { ClientView } from '@/lib/clients/list-paging'
 import { QUOTE_LIST_KEY } from '@/lib/quotes/list-view'
 
@@ -47,40 +49,36 @@ export interface QuoteWords {
   each?: string
 }
 
-const STATUS: Record<string, { label: string; cls: string }> = {
-  draft: { label: 'Draft', cls: 'bg-gray-100 text-gray-700' },
-  sent: { label: 'Sent', cls: 'bg-blue-50 text-blue-700' },
-  viewed: { label: 'Viewed', cls: 'bg-primary-100 text-primary-800' },
-  accepted: { label: 'Accepted', cls: 'bg-green-100 text-green-800' },
-  rejected: { label: 'Rejected', cls: 'bg-red-50 text-red-700' },
-  expired: { label: 'Expired', cls: 'bg-amber-100 text-amber-800' },
+const STATUS: Record<string, string> = {
+  draft: 'bg-gray-100 text-gray-700',
+  sent: 'bg-blue-50 text-blue-700',
+  viewed: 'bg-primary-100 text-primary-800',
+  accepted: 'bg-green-100 text-green-800',
+  rejected: 'bg-red-50 text-red-700',
+  expired: 'bg-amber-100 text-amber-800',
 }
-const statusOf = (s: string) => STATUS[s] ?? { label: s.charAt(0).toUpperCase() + s.slice(1), cls: STATUS.draft.cls }
+const statusLabel = (s: string) => QUOTE_STATUS_LABEL[s] ?? s.charAt(0).toUpperCase() + s.slice(1)
 
 const StatusPill = ({ status }: { status: string }) => {
-  const s = statusOf(status)
-  return <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${s.cls}`}>{s.label}</span>
+  const { t } = useQuoteWords()
+  return <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[status] ?? STATUS.draft}`}>{t(statusLabel(status))}</span>
 }
 const Tags = ({ row }: { row: QuoteRow }) => (
   <>
-    {row.tags.map(t => <span key={t} className="shrink-0 whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700">{t}</span>)}
+    {row.tags.map(tag => <span key={tag} className="max-w-[60%] shrink-0 truncate rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700" title={tag}>{tag}</span>)}
   </>
 )
 const Missing = ({ children }: { children: ReactNode }) => <span className="font-normal text-gray-500">{children}</span>
-const day = (d: string | null) => (d ? formatDateOnly(d) : null)
-const NO_TRIP = 'No itinerary'
-const NO_DATE = 'No date'
-const NO_PRICE = 'No price'
-const byAgent = (row: QuoteRow) => (row.agent ? `Drafted by ${row.agent} (AI agent)` : null)
 
 export const useQuoteListPrefs = () => useListPrefs(QUOTE_LIST_KEY)
 
 /** All, Draft, Sent…: each with its count; a click shows only those. */
-export const StatusTabs = (p: { counts: Record<string, number>; value: string; onChange: (s: string) => void }) => (
-  <StatusButtons {...p} what="quotes" labelOf={k => statusOf(k).label} />
-)
+export const StatusTabs = (p: { counts: Record<string, number>; value: string; onChange: (s: string) => void }) => {
+  const { t } = useQuoteWords()
+  return <StatusButtons {...p} what={msg('quotes')} labelOf={k => t(statusLabel(k))} />
+}
 
-export const QuoteViewSwitch = (p: { view: ClientView; onChange: (v: ClientView) => void }) => <ViewButtons {...p} what="quotes" />
+export const QuoteViewSwitch = (p: { view: ClientView; onChange: (v: ClientView) => void }) => <ViewButtons {...p} what={msg('quotes')} />
 
 export function QuoteList({ rows, view, words, selected, onSelect, selectAll }: {
   rows: QuoteRow[]
@@ -92,9 +90,15 @@ export function QuoteList({ rows, view, words, selected, onSelect, selectAll }: 
   selectAll: ReactNode
 }) {
   const router = useRouter()
+  const { t, day: dayOf } = useQuoteWords()
+  const day = (d: string | null) => (d ? dayOf(d) : null)
+  const NO_TRIP = t('No itinerary')
+  const NO_DATE = t('No date')
+  const NO_PRICE = t('No price')
+  const byAgent = (row: QuoteRow) => (row.agent ? t('Drafted by {name} (AI agent)', { name: row.agent }) : null)
   const tick = (row: QuoteRow) => (
     <input type="checkbox" checked={selected.has(row.id)} onChange={() => onSelect(row.id)} onClick={e => e.stopPropagation()}
-      className="block h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-2 focus:ring-primary-500" aria-label={`Select quote ${row.number}`} />
+      className="block h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-2 focus:ring-primary-500" aria-label={t('Select quote {number}', { number: row.number })} />
   )
   const th = 'whitespace-nowrap px-3 py-2.5 text-xs font-medium text-gray-600'
 
@@ -105,16 +109,16 @@ export function QuoteList({ rows, view, words, selected, onSelect, selectAll }: 
           <thead className="border-b border-gray-200 bg-gray-50 text-left">
             <tr>
               <th className="w-10 py-2.5 pl-4 pr-1">{selectAll}</th>
-              <th className={th}>Quote</th>
+              <th className={th}>{t('Quote')}</th>
               <th className={th}>{words.who}</th>
-              <th className={th}>Trip</th>
-              <th className={th}>Starts</th>
+              <th className={th}>{t('Trip')}</th>
+              <th className={th}>{t('Starts')}</th>
               <th className={th}>{words.party}</th>
               <th className={`${th} text-right`}>{words.price}</th>
               {words.each && <th className={`${th} hidden text-right 2xl:table-cell`}>{words.each}</th>}
-              <th className={th}>Status</th>
-              <th className={th}>Tier</th>
-              <th className={`${th} hidden pr-4 min-[1700px]:table-cell`}>Created</th>
+              <th className={th}>{t('Status')}</th>
+              <th className={th}>{t('Tier')}</th>
+              <th className={`${th} hidden pr-4 min-[1700px]:table-cell`}>{t('Created')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -147,7 +151,7 @@ export function QuoteList({ rows, view, words, selected, onSelect, selectAll }: 
     )
   }
 
-  const pickPage = <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-600">{selectAll} Select this page</label>
+  const pickPage = <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-600">{selectAll} {t('Select this page')}</label>
 
   if (view === 'cards') {
     return (
@@ -167,7 +171,7 @@ export function QuoteList({ rows, view, words, selected, onSelect, selectAll }: 
                 <span className="mt-2 flex flex-wrap items-center gap-1.5"><TierBadge tier={row.tier} /><Tags row={row} /></span>
                 {row.agent && <span className="mt-1 text-xs text-gray-500">{byAgent(row)}</span>}
                 <span className="mt-auto flex items-end justify-between gap-2 pt-3">
-                  <span className="text-xs text-gray-500">{row.startDate ? `Starts ${day(row.startDate)}` : NO_DATE}</span>
+                  <span className="text-xs text-gray-500">{row.startDate ? t('Starts {date}', { date: dayOf(row.startDate) }) : NO_DATE}</span>
                   <span className="text-right">
                     <span className="block text-base font-semibold tabular-nums text-gray-900">{row.price ?? <Missing>{NO_PRICE}</Missing>}</span>
                     {row.priceNote && <span className="block text-xs text-gray-500">{row.priceNote}</span>}

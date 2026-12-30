@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server';
 import { createAuthenticatedClient } from '@/lib/supabase-server';
 import { gateRole } from '@/lib/api-role-gate'
@@ -20,14 +21,14 @@ export async function PUT(request: NextRequest) {
 
     if (!quote_ids || !Array.isArray(quote_ids) || quote_ids.length === 0) {
       return NextResponse.json(
-        { success: false, error: 'quote_ids array is required' },
+        { success: false, error: msg('quote_ids array is required') },
         { status: 400 }
       );
     }
 
     if (!status) {
       return NextResponse.json(
-        { success: false, error: 'status is required' },
+        { success: false, error: msg('status is required') },
         { status: 400 }
       );
     }

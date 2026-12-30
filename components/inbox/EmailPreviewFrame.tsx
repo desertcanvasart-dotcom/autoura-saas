@@ -1,5 +1,6 @@
 'use client'
 
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { X, Send, Loader2, Paperclip, ArrowLeft } from 'lucide-react'
 
 /**
@@ -9,7 +10,7 @@ import { X, Send, Loader2, Paperclip, ArrowLeft } from 'lucide-react'
  * load the cleaner only the first needs.
  */
 export default function EmailPreviewFrame({
-  to, cc, bcc, subject, doc, sandbox, attachments = [], onBack, backLabel, onSend, sending = false, sendLabel = 'Send', children,
+  to, cc, bcc, subject, doc, sandbox, attachments = [], onBack, backLabel, onSend, sending = false, sendLabel, children,
 }: {
   to: string
   cc?: string
@@ -28,6 +29,7 @@ export default function EmailPreviewFrame({
   /** Above the email (which one of several is shown). */
   children?: React.ReactNode
 }) {
+  const { t } = useI18n()
   const row = (label: string, value?: string) =>
     value?.trim() ? (
       <div className="flex gap-2 text-sm">
@@ -37,29 +39,29 @@ export default function EmailPreviewFrame({
     ) : null
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Preview of the email">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={t('Preview of the email')}>
       <div className="fixed inset-0 bg-black/40" onClick={onBack} />
       <div className="relative bg-white sm:rounded-2xl shadow-2xl w-full sm:max-w-3xl h-full sm:h-[88vh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
           <div>
-            <h3 className="text-sm font-semibold text-gray-900">Preview</h3>
-            <p className="text-xs text-gray-500">This is the email as it will arrive. Nothing has been sent.</p>
+            <h3 className="text-sm font-semibold text-gray-900">{t('Preview')}</h3>
+            <p className="text-xs text-gray-500">{t('This is the email as it will arrive. Nothing has been sent.')}</p>
           </div>
-          <button type="button" onClick={onBack} className="p-1.5 hover:bg-gray-100 rounded-lg" title="Back">
+          <button type="button" onClick={onBack} className="p-1.5 hover:bg-gray-100 rounded-lg" title={t('Back')}>
             <X className="w-4 h-4 text-gray-500" />
           </button>
         </div>
 
         <div className="px-5 py-3 border-b border-gray-100 space-y-1">
           {children}
-          {row('To', to) ?? <p className="text-sm text-amber-700">No recipient yet</p>}
-          {row('Cc', cc)}
-          {row('Bcc', bcc)}
-          {row('Subject', subject) ?? <p className="text-sm text-amber-700">No subject yet</p>}
+          {row(t('To'), to) ?? <p className="text-sm text-amber-700">{t('No recipient yet')}</p>}
+          {row(t('Cc'), cc)}
+          {row(t('Bcc'), bcc)}
+          {row(t('Subject'), subject) ?? <p className="text-sm text-amber-700">{t('No subject yet')}</p>}
         </div>
 
         <iframe
-          title="The email"
+          title={t('The email')}
           data-testid="email-preview-frame"
           sandbox={sandbox}
           srcDoc={doc}
@@ -88,7 +90,7 @@ export default function EmailPreviewFrame({
               className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
             >
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              {sendLabel}
+              {sendLabel ?? t('Send')}
             </button>
           )}
         </div>

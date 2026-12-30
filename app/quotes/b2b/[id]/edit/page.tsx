@@ -4,6 +4,7 @@ import { use, useState, useEffect } from 'react'
 import { createClient } from '@/app/supabase'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useQuoteWords } from '@/components/quotes/useQuoteWords'
 import { VocabSelect } from '@/components/vocabulary'
 import {
   ArrowLeft, Save, Loader2, AlertCircle
@@ -47,6 +48,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
   const params = use(paramsPromise)
   const supabase = createClient()
   const router = useRouter()
+  const { t, amount } = useQuoteWords()
 
   const [quote, setQuote] = useState<B2BQuote | null>(null)
   const [loading, setLoading] = useState(true)
@@ -186,7 +188,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to update quote')
+        throw new Error(t(data.error || 'Failed to update quote'))
       }
 
       router.push(`/quotes/b2b/${quote.id}`)
@@ -202,7 +204,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="w-8 h-8 text-primary-600 animate-spin mx-auto mb-3" />
-          <p className="text-sm text-gray-500">Loading quote...</p>
+          <p className="text-sm text-gray-500">{t('Loading quote...')}</p>
         </div>
       </div>
     )
@@ -213,13 +215,13 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <div className="bg-red-50 border border-red-200 rounded-xl p-6 max-w-md">
           <AlertCircle className="w-8 h-8 text-red-500 mx-auto mb-3" />
-          <h3 className="text-lg font-bold text-red-800 text-center mb-2">Error Loading Quote</h3>
+          <h3 className="text-lg font-bold text-red-800 text-center mb-2">{t('Error Loading Quote')}</h3>
           <p className="text-sm text-red-600 text-center mb-4">{error}</p>
           <Link
             href="/quotes?tab=b2b"
             className="block w-full px-4 py-2 bg-red-600 text-white rounded-lg font-medium text-center hover:bg-red-700"
           >
-            Back to Quotes
+            {t('Back to Quotes')}
           </Link>
         </div>
       </div>
@@ -250,9 +252,9 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
                 className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-2"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span className="text-sm font-medium">Back to Quote</span>
+                <span className="text-sm font-medium">{t('Back to Quote')}</span>
               </Link>
-              <h1 className="text-2xl font-semibold text-gray-900">Edit Quote {quote.quote_number}</h1>
+              <h1 className="text-2xl font-semibold text-gray-900">{t('Edit quote {number}', { number: quote.quote_number })}</h1>
               <p className="text-sm text-gray-500 mt-1">
                 {quote.b2b_partners?.company_name} • {quote.itineraries?.trip_name}
               </p>
@@ -267,7 +269,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
           <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6 flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="text-sm font-medium text-red-800">Error updating quote</p>
+              <p className="text-sm font-medium text-red-800">{t('Error updating quote')}</p>
               <p className="text-xs text-red-600 mt-1">{error}</p>
             </div>
           </div>
@@ -276,12 +278,12 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
         <form onSubmit={(e) => handleSubmit(e)} className="space-y-6">
           {/* Basic Configuration */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Configuration</h2>
+            <h2 className="text-lg font-bold text-gray-900 mb-4">{t('Configuration')}</h2>
 
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Service Tier
+                  {t('Service Tier')}
                 </label>
                 {/* The agency's own tiers (Settings → Vocabulary), not four fixed names. */}
                 <VocabSelect kind="tier" value={tier} onChange={setTier} placeholder={null}
@@ -290,12 +292,12 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Currency
+                  {t('Currency')}
                 </label>
                 {/* Read-only: changing it relabelled the amounts without converting them
                     (EUR 2,500 became "USD 2,500"). A quote in another currency is priced again. */}
                 <div className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700">{currency}</div>
-                <p className="mt-1 text-xs text-gray-500">The amounts are in this currency. To quote in another, price the trip again.</p>
+                <p className="mt-1 text-xs text-gray-500">{t('The amounts are in this currency. To quote in another, price the trip again.')}</p>
               </div>
 
               <div>
@@ -307,7 +309,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
                     className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
                   />
                   <span className="text-sm font-medium text-gray-700">
-                    Include Tour Leader (+1)
+                    {t('Include Tour Leader (+1)')}
                   </span>
                 </label>
               </div>
@@ -316,13 +318,13 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
           {/* PPD Costs */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Per Person Double (PPD) Costs</h2>
-            <p className="text-sm text-gray-500 mb-4">Per person per night costs</p>
+            <h2 className="text-lg font-bold text-gray-900 mb-4">{t('Per Person Double (PPD) Costs')}</h2>
+            <p className="text-sm text-gray-500 mb-4">{t('Per person per night costs')}</p>
 
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Accommodation (per night)
+                  {t('Accommodation (per night)')}
                 </label>
                 <input
                   type="number"
@@ -337,7 +339,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Cruise (per night)
+                  {t('Cruise (per night)')}
                 </label>
                 <input
                   type="number"
@@ -352,7 +354,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Single Supplement
+                  {t('Single Supplement')}
                 </label>
                 <input
                   type="number"
@@ -369,13 +371,13 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
           {/* Fixed Costs */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Fixed Costs (Per Trip)</h2>
-            <p className="text-sm text-gray-500 mb-4">One-time costs regardless of pax count</p>
+            <h2 className="text-lg font-bold text-gray-900 mb-4">{t('Fixed Costs (Per Trip)')}</h2>
+            <p className="text-sm text-gray-500 mb-4">{t('One-time costs regardless of pax count')}</p>
 
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Transportation
+                  {t('Transportation')}
                 </label>
                 <input
                   type="number"
@@ -390,7 +392,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Guide
+                  {t('Guide')}
                 </label>
                 <input
                   type="number"
@@ -405,7 +407,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Other
+                  {t('Other')}
                 </label>
                 <input
                   type="number"
@@ -422,13 +424,13 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
           {/* Per-Person Costs */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Per-Person Costs</h2>
-            <p className="text-sm text-gray-500 mb-4">Costs that scale with passenger count</p>
+            <h2 className="text-lg font-bold text-gray-900 mb-4">{t('Per-Person Costs')}</h2>
+            <p className="text-sm text-gray-500 mb-4">{t('Costs that scale with passenger count')}</p>
 
             <div className="grid grid-cols-4 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Entrance Fees
+                  {t('Entrance Fees')}
                 </label>
                 <input
                   type="number"
@@ -443,7 +445,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Meals
+                  {t('Meals')}
                 </label>
                 <input
                   type="number"
@@ -458,7 +460,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Tips
+                  {t('Tips')}
                 </label>
                 <input
                   type="number"
@@ -473,7 +475,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Domestic Flights
+                  {t('Domestic Flights')}
                 </label>
                 <input
                   type="number"
@@ -491,11 +493,11 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
           {/* Tour Leader Cost */}
           {tourLeaderIncluded && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-6">
-              <h2 className="text-lg font-bold text-gray-900 mb-4">Tour Leader Cost</h2>
+              <h2 className="text-lg font-bold text-gray-900 mb-4">{t('Tour Leader Cost')}</h2>
 
               <div className="max-w-xs">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Total Tour Leader Cost
+                  {t('Total Tour Leader Cost')}
                 </label>
                 <input
                   type="number"
@@ -506,45 +508,45 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
                   className="w-full px-3 py-2 border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent bg-white"
                   required
                 />
-                <p className="text-xs text-amber-600 mt-1">Distributed across paying passengers</p>
+                <p className="text-xs text-amber-600 mt-1">{t('Distributed across paying passengers')}</p>
               </div>
             </div>
           )}
 
           {/* Sample Calculation */}
           <div className="bg-primary-50 border border-primary-200 rounded-xl p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Sample Calculation ({samplePax} pax)</h2>
+            <h2 className="text-lg font-bold text-gray-900 mb-4">{t('Sample calculation ({n} travellers)', { n: samplePax })}</h2>
 
             <div className="grid grid-cols-2 gap-6">
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">PPD Costs:</span>
-                  <span className="font-medium">{currency} {samplePPD.toFixed(2)}</span>
+                  <span className="text-gray-600">{t('PPD Costs:')}</span>
+                  <span className="font-medium">{amount(samplePPD, currency)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Fixed Costs:</span>
-                  <span className="font-medium">{currency} {sampleFixed.toFixed(2)}</span>
+                  <span className="text-gray-600">{t('Fixed Costs:')}</span>
+                  <span className="font-medium">{amount(sampleFixed, currency)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Per-Person Costs:</span>
-                  <span className="font-medium">{currency} {samplePP.toFixed(2)}</span>
+                  <span className="text-gray-600">{t('Per-Person Costs:')}</span>
+                  <span className="font-medium">{amount(samplePP, currency)}</span>
                 </div>
                 {tourLeaderIncluded && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-600">Tour Leader:</span>
-                    <span className="font-medium">{currency} {sampleTL.toFixed(2)}</span>
+                    <span className="text-gray-600">{t('Tour Leader:')}</span>
+                    <span className="font-medium">{amount(sampleTL, currency)}</span>
                   </div>
                 )}
               </div>
 
               <div className="space-y-2">
                 <div className="flex justify-between text-base font-bold">
-                  <span className="text-gray-900">Total:</span>
-                  <span className="text-primary-700">{currency} {sampleTotal.toFixed(2)}</span>
+                  <span className="text-gray-900">{t('Total:')}</span>
+                  <span className="text-primary-700">{amount(sampleTotal, currency)}</span>
                 </div>
                 <div className="flex justify-between text-base font-bold">
-                  <span className="text-gray-900">Per Person:</span>
-                  <span className="text-primary-700">{currency} {samplePerPerson.toFixed(2)}</span>
+                  <span className="text-gray-900">{t('Per Person:')}</span>
+                  <span className="text-primary-700">{amount(samplePerPerson, currency)}</span>
                 </div>
               </div>
             </div>
@@ -554,19 +556,18 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
                 kept getting the old prices. Engine-priced quotes keep these
                 fields at 0, so rebuilding the table from them would zero it. */}
             <p className="mt-4 pt-4 border-t border-primary-200 text-xs text-primary-700">
-              Saving these values does not change the multi-pax pricing table the partner receives.
-              To change partner prices, create a new quote from the itinerary or the B2B calculator.
+              {t('Saving these values does not change the multi-pax pricing table the partner receives. To change partner prices, create a new quote from the itinerary or the B2B calculator.')}
             </p>
           </div>
 
           {/* Status & Validity */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Status & Validity</h2>
+            <h2 className="text-lg font-bold text-gray-900 mb-4">{t('Status & Validity')}</h2>
 
             <div className="grid grid-cols-4 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Status
+                  {t('Status')}
                 </label>
                 <select
                   value={status}
@@ -574,17 +575,17 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                   required
                 >
-                  <option value="draft">Draft</option>
-                  <option value="sent">Sent</option>
-                  <option value="accepted">Accepted</option>
-                  <option value="rejected">Rejected</option>
-                  <option value="expired">Expired</option>
+                  <option value="draft">{t('Draft')}</option>
+                  <option value="sent">{t('Sent')}</option>
+                  <option value="accepted">{t('Accepted')}</option>
+                  <option value="rejected">{t('Rejected')}</option>
+                  <option value="expired">{t('Expired')}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Valid From
+                  {t('Valid From')}
                 </label>
                 <input
                   type="date"
@@ -596,7 +597,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Valid Until
+                  {t('Valid Until')}
                 </label>
                 <input
                   type="date"
@@ -608,13 +609,13 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Season
+                  {t('Season')}
                 </label>
                 <input
                   type="text"
                   value={season}
                   onChange={(e) => setSeason(e.target.value)}
-                  placeholder="e.g., High Season"
+                  placeholder={t('e.g., High Season')}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 />
               </div>
@@ -623,32 +624,32 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
 
           {/* Notes */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Notes</h2>
+            <h2 className="text-lg font-bold text-gray-900 mb-4">{t('Notes')}</h2>
 
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Internal Notes
+                  {t('Internal Notes')}
                 </label>
                 <textarea
                   value={internalNotes}
                   onChange={(e) => setInternalNotes(e.target.value)}
                   rows={3}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                  placeholder="Notes for internal use only..."
+                  placeholder={t('Notes for internal use only...')}
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Terms & Conditions
+                  {t('Terms & Conditions')}
                 </label>
                 <textarea
                   value={termsAndConditions}
                   onChange={(e) => setTermsAndConditions(e.target.value)}
                   rows={5}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                  placeholder="Terms and conditions for this rate sheet..."
+                  placeholder={t('Terms and conditions for this rate sheet...')}
                 />
               </div>
             </div>
@@ -660,7 +661,7 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
               href={`/quotes/b2b/${quote.id}`}
               className="px-6 py-2 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50"
             >
-              Cancel
+              {t('Cancel')}
             </Link>
             <button
               type="submit"
@@ -670,12 +671,12 @@ export default function EditB2BQuotePage({ params: paramsPromise }: { params: Pr
               {saving ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Saving...
+                  {t('Saving...')}
                 </>
               ) : (
                 <>
                   <Save className="w-4 h-4" />
-                  Save Changes
+                  {t('Save Changes')}
                 </>
               )}
             </button>

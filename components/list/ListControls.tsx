@@ -3,6 +3,8 @@
 // the Table / Cards / Compact switch, and both choices kept on this browser.
 
 import { useEffect, useState } from 'react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 import { LayoutGrid, List, Table2 } from 'lucide-react'
 import { DEFAULT_PREFS, readPrefs, type ClientView, type ListPrefs } from '@/lib/clients/list-paging'
 
@@ -29,13 +31,14 @@ export function StatusButtons({ counts, value, onChange, what, labelOf }: {
   what: string
   labelOf: (status: string) => string
 }) {
+  const { t } = useI18n()
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Show ${what} by status`}>
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Show {what} by status', { what: t(what) })}>
       {Object.entries(counts).map(([key, n]) => (
         <button key={key} type="button" onClick={() => onChange(key)} aria-pressed={value === key}
           className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors ${
             value === key ? 'border-primary-600 bg-primary-50 font-medium text-primary-800' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}>
-          {key === 'all' ? 'All' : labelOf(key)}
+          {key === 'all' ? t('All') : labelOf(key)}
           <span className={`tabular-nums ${value === key ? '' : 'text-gray-500'}`}>{n}</span>
         </button>
       ))}
@@ -44,12 +47,13 @@ export function StatusButtons({ counts, value, onChange, what, labelOf }: {
 }
 
 export function ViewButtons({ view, onChange, what }: { view: ClientView; onChange: (v: ClientView) => void; what: string }) {
+  const { t } = useI18n()
   return (
-    <div className="inline-flex h-10 shrink-0 items-center rounded-lg border border-gray-300 bg-white p-0.5" role="group" aria-label={`How ${what} are shown`}>
-      {([['table', 'Table', Table2], ['cards', 'Cards', LayoutGrid], ['compact', 'Compact', List]] as const).map(([v, label, Icon]) => (
-        <button key={v} type="button" onClick={() => onChange(v)} aria-pressed={view === v} title={label} aria-label={label}
+    <div className="inline-flex h-10 shrink-0 items-center rounded-lg border border-gray-300 bg-white p-0.5" role="group" aria-label={t('How {what} are shown', { what: t(what) })}>
+      {([['table', msg('Table'), Table2], ['cards', msg('Cards'), LayoutGrid], ['compact', msg('Compact'), List]] as const).map(([v, label, Icon]) => (
+        <button key={v} type="button" onClick={() => onChange(v)} aria-pressed={view === v} title={t(label)} aria-label={t(label)}
           className={`inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-sm ${view === v ? 'bg-primary-50 font-medium text-primary-700' : 'text-gray-600 hover:bg-gray-50'}`}>
-          <Icon className="h-4 w-4" aria-hidden /><span className="hidden lg:inline">{label}</span>
+          <Icon className="h-4 w-4" aria-hidden /><span className="hidden lg:inline">{t(label)}</span>
         </button>
       ))}
     </div>

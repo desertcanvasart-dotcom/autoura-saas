@@ -48,10 +48,33 @@ const TRANSLATED = [
   'components/AssigneeSelect.tsx',
   'components/LoadError.tsx',
   'components/quotes/QuoteLanguageCard.tsx',
+  'app/quotes/page.tsx',
+  'app/quotes/_views/B2CQuotesView.tsx',
+  'app/quotes/_views/B2BQuotesView.tsx',
+  'app/quotes/b2c/[id]/page.tsx',
+  'app/quotes/b2b/[id]/page.tsx',
+  'app/quotes/b2c/[id]/edit/page.tsx',
+  'app/quotes/b2b/[id]/edit/page.tsx',
+  'components/quotes/ConvertToBookingButton.tsx',
+  'components/quotes/HotelNamesToggle.tsx',
+  'components/quotes/PricingTable.tsx',
+  'components/quotes/QuoteListViews.tsx',
+  'components/quotes/QuotePageLinkCard.tsx',
+  'components/quotes/QuotePageParts.tsx',
+  'components/quotes/QuoteSaleCard.tsx',
+  'components/quotes/QuoteVariantsCard.tsx',
+  'components/quotes/SendQuoteDialog.tsx',
+  'components/quotes/StatusManager.tsx',
+  'components/quotes/TripWritingCard.tsx',
+  'components/list/ListControls.tsx',
+  'components/nav/UrlTabs.tsx',
+  'components/pricing/DayBand.tsx',
+  'components/inbox/AppEmailPreview.tsx',
+  'components/inbox/EmailPreviewFrame.tsx',
 ]
 
 /** The same in every language: names, keys, examples. */
-const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.'])
+const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'https://'])
 
 /** Words that reach t() through a variable, so reading the code cannot find them. */
 const FROM_SERVICES = [

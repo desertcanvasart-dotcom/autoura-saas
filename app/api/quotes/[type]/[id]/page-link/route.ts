@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { confirmedKeys } from '@/lib/pricing/expired-prices'
 import { expiredGate } from '@/lib/pricing/expired-check'
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest, { params }: Params) {
   if (type !== 'b2c') return NextResponse.json({ success: true, link: null, noPriceLink: null })
   // Any member may read it (viewers included): row security limits it to the company.
   const { supabase, tenant_id } = await requireAuth()
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
   const latest = (noPrice: boolean) => supabase
     .from('quote_links')
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     .limit(1)
     .maybeSingle()
   const [priced, bare] = await Promise.all([latest(false), latest(true)])
-  if (priced.error || bare.error) return NextResponse.json({ success: false, error: 'Could not read the quote page link' }, { status: 500 })
+  if (priced.error || bare.error) return NextResponse.json({ success: false, error: msg('Could not read the quote page link') }, { status: 500 })
   const base = await customerLinkBaseFor(createAdminClient() as never, tenant_id, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
   return NextResponse.json({
     success: true,
@@ -71,12 +72,12 @@ export async function GET(request: NextRequest, { params }: Params) {
 export async function POST(request: NextRequest, { params }: Params) {
   const { type, id } = await params
   if (type !== 'b2c') {
-    return NextResponse.json({ success: false, error: 'The quote web page is for client quotes only.' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('The quote web page is for client quotes only.') }, { status: 400 })
   }
   const gate = await gateRole('staff')
   if (gate) return gate
   const { user, tenant_id } = await requireAuth()
-  if (!user || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+  if (!user || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
   const body = await request.json().catch(() => null) as { noPrice?: unknown; allow_incomplete?: unknown; confirm_expired?: unknown } | null
   const noPrice = body?.noPrice === true
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     .eq('id', id)
     .eq('tenant_id', tenant_id)
     .maybeSingle()
-  if (!quote) return NextResponse.json({ success: false, error: 'Quote not found' }, { status: 404 })
+  if (!quote) return NextResponse.json({ success: false, error: msg('Quote not found') }, { status: 404 })
 
   // The priced page is a way out like a send: the same check (lib/quotes/quote-prices).
   if (!noPrice) {
@@ -111,7 +112,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     // Booked: the link the customer holds is the trip's page; never swap it.
     booked: noPrice ? false : !!(await quoteBooking(admin as never, tenant_id, id)),
   })
-  if (!made.ok) return NextResponse.json({ success: false, error: 'The link could not be made' }, { status: 500 })
+  if (!made.ok) return NextResponse.json({ success: false, error: msg('The link could not be made') }, { status: 500 })
   const base = await customerLinkBaseFor(admin as never, tenant_id, appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url))
   return NextResponse.json({ success: true, link: shape(made.link, base) })
 }
