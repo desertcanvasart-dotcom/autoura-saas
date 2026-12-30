@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { documentText } from '@/lib/customer-language/document-words'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { invoiceMoney } from '@/lib/invoices/invoice-money'
@@ -78,6 +79,9 @@ describe('round 10', () => {
   it('a receipt with no payment method prints no "undefined"', () => {
     const r = src('app/api/whatsapp/send-receipt/route.ts')
     expect(r).not.toContain('receipt.paymentMethod?.replace')
-    expect(r).toContain('.replace(/_/g, \' \')')
+    // The method's words come from the document's language; every underscore
+    // still becomes a space.
+    expect(r).toContain('text.method(')
+    expect(documentText('en').method('bank_transfer_in_cash')).toBe('Bank Transfer In Cash')
   })
 })

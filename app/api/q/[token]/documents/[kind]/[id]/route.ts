@@ -12,6 +12,7 @@ import { checkPublicHttpUrl } from '@/lib/ssrf-guard'
 import { serverPdfFontFor } from '@/lib/pdf/jspdf-font-server'
 import { generateInvoicePDF } from '@/lib/invoice-pdf-generator'
 import { generateReceiptPDF } from '@/lib/receipt-pdf-generator'
+import { documentLanguage } from '@/lib/customer-language/document-language'
 
 /**
  * GET /api/q/<token>/documents/<kind>/<id>: an invoice or receipt PDF from the
@@ -63,15 +64,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const logoDataUrl = logoUrl && (await checkPublicHttpUrl(logoUrl)).ok ? await fetchLogoDataUrl(logoUrl) : undefined
     const company = { ...identity, logoDataUrl }
 
+    const language = await documentLanguage(admin, link.tenant_id, {
+      itineraryId: (quote as { itinerary_id?: string | null } | null)?.itinerary_id,
+    })
     let bytes: ArrayBuffer
     let name: string
     if (doc.kind === 'invoice') {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the invoice row, as the WhatsApp route hands it in
-      bytes = generateInvoicePDF(doc.invoice as any, company, await serverPdfFontFor(doc.invoice, identity)).output('arraybuffer')
+      bytes = generateInvoicePDF(doc.invoice as any, company, await serverPdfFontFor(doc.invoice, identity), language).output('arraybuffer')
       name = `invoice-${String(doc.invoice.invoice_number ?? id).replace(/[^A-Za-z0-9-]/g, '')}.pdf`
     } else {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the generator reads number, client, total and currency only
-      bytes = generateReceiptPDF(doc.receipt, doc.invoiceLike as any, company, await serverPdfFontFor(doc.receipt, identity)).output('arraybuffer')
+      bytes = generateReceiptPDF(doc.receipt, doc.invoiceLike as any, company, await serverPdfFontFor(doc.receipt, identity), language).output('arraybuffer')
       name = `receipt-${doc.receipt.receiptNumber.replace(/[^A-Za-z0-9-]/g, '')}.pdf`
     }
     return new NextResponse(bytes, {

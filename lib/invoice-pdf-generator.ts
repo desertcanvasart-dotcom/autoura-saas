@@ -1,10 +1,10 @@
-import { formatMoney } from '@/lib/currency-totals'
+import { documentText, storedSentence } from '@/lib/customer-language/document-words'
+import type { CustomerLanguage } from '@/lib/customer-language/languages'
 import { tripCostBreakdown } from '@/lib/invoices/trip-cost-breakdown'
 import { applyDocumentFont, type JsPdfFont } from '@/lib/pdf/jspdf-font'
 import jsPDF from 'jspdf'
 import { brandColorRgb, type CompanyIdentity } from './company-identity'
 import { drawLetterhead, drawContinuationHeader, drawFooters, footerReserve } from './pdf-letterhead'
-import { formatDateOnly } from '@/lib/date-utils'
 
 interface LineItem {
   description: string
@@ -69,34 +69,26 @@ function letterheadIdentity(company: CompanyInfo): CompanyIdentity {
 // identity (lib/company-identity.ts).
 const DEFAULT_COMPANY: CompanyInfo = { name: '' }
 
-const formatCurrency = (amount: number, currency: string): string => {
-  return formatMoney(amount, currency)
-}
-
-const formatDate = (dateString: string): string => {
-  return formatDateOnly(dateString, 'en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric'
-  })
-}
-
-const getInvoiceTypeConfig = (type: string | undefined): { label: string; color: [number, number, number] } => {
-  switch (type) {
-    case 'deposit':
-      return { label: 'DEPOSIT INVOICE', color: [217, 119, 6] } // Amber
-    case 'final':
-      return { label: 'FINAL INVOICE', color: [5, 150, 105] } // Emerald
-    default:
-      return { label: 'INVOICE', color: [55, 65, 81] } // Dark gray
-  }
+const INVOICE_COLORS: Record<string, [number, number, number]> = {
+  deposit: [217, 119, 6], // Amber
+  final: [5, 150, 105], // Emerald
+  standard: [55, 65, 81], // Dark gray
 }
 
 export function generateInvoicePDF(
   invoice: Invoice, 
   company: CompanyInfo = DEFAULT_COMPANY,
-  font?: JsPdfFont | null
+  font?: JsPdfFont | null,
+  /** The customer's (lib/customer-language/document-language). */
+  language: CustomerLanguage = 'en'
 ): jsPDF {
+  const text = documentText(language)
+  const { w, fill } = text
+  const formatCurrency = (amount: number, currency: string) => text.money(amount, currency)
+  const formatDate = (date: string) => text.date(date, { day: '2-digit', month: 'short', year: 'numeric' })
+  const said = (sentence: string) => storedSentence(sentence, text.language)
+  const paymentTerms = invoice.payment_terms ? said(invoice.payment_terms) : invoice.payment_terms
+
   const doc = new jsPDF()
   // Noto Sans JP when the document has text Helvetica cannot draw (lib/pdf/jspdf-font).
   applyDocumentFont(doc, font)
@@ -117,20 +109,23 @@ export function generateInvoicePDF(
 
   // Get invoice type configuration
   const invoiceType = invoice.invoice_type || 'standard'
-  const typeConfig = getInvoiceTypeConfig(invoiceType)
+  const typeConfig = {
+    label: invoiceType === 'deposit' ? w.depositInvoice : invoiceType === 'final' ? w.finalInvoice : w.invoice,
+    color: INVOICE_COLORS[invoiceType] ?? INVOICE_COLORS.standard,
+  }
 
   // ============================================
   // HEADER: the agency's letterhead (lib/pdf-letterhead) — logo, name and
   // tagline; the agency's details are in the footer on every page.
   // ============================================
 
-  const identity = letterheadIdentity(company)
+  const identity = { ...letterheadIdentity(company), footerLabels: { license: w.licenseNo, tax: w.taxNo } }
   const pageHeight = doc.internal.pageSize.getHeight()
   const brand = { r: primaryColor[0], g: primaryColor[1], b: primaryColor[2] }
   y = drawLetterhead(doc, identity, brand, {
     title: typeConfig.label,
     number: invoice.invoice_number,
-    dateLine: `Issued ${formatDate(invoice.issue_date)}`,
+    dateLine: fill(w.issued, { date: formatDate(invoice.issue_date) }),
   }, margin)
 
   // Invoice type badge (for deposit/final)
@@ -139,8 +134,8 @@ export function generateInvoicePDF(
     doc.setTextColor(...typeConfig.color)
     doc.setFont('helvetica', 'bold')
     const badgeText = invoiceType === 'deposit'
-      ? `${invoice.deposit_percent}% Booking Deposit`
-      : `Balance After ${invoice.deposit_percent}% Deposit`
+      ? fill(w.depositBadge, { p: invoice.deposit_percent })
+      : fill(w.balanceBadge, { p: invoice.deposit_percent })
     doc.text(badgeText, pageWidth - margin, y - 2, { align: 'right' })
     y += 6
   }
@@ -179,7 +174,7 @@ export function generateInvoicePDF(
     doc.setFontSize(9)
     doc.setTextColor(...darkGray)
     doc.setFont('helvetica', 'bold')
-    doc.text('Trip Cost Breakdown', margin + 5, y + 5)
+    doc.text(w.costBreakdown, margin + 5, y + 5)
 
     y += 12
 
@@ -191,9 +186,9 @@ export function generateInvoicePDF(
     doc.setFontSize(8)
     doc.setTextColor(...mediumGray)
     doc.setFont('helvetica', 'normal')
-    doc.text('Full Trip Cost', col1X, y)
-    doc.text(`Deposit (${invoice.deposit_percent}%)`, col2X, y)
-    doc.text('Balance', col3X, y)
+    doc.text(w.fullTripCost, col1X, y)
+    doc.text(fill(w.depositShare, { p: invoice.deposit_percent }), col2X, y)
+    doc.text(w.balance, col3X, y)
 
     y += 5
 
@@ -220,24 +215,27 @@ export function generateInvoicePDF(
   doc.setFontSize(10)
   doc.setTextColor(...mediumGray)
   doc.setFont('helvetica', 'bold')
-  doc.text('Invoice Number:', leftColX, y)
+  // The values sit after the longest label: 35 mm in English, more where the
+  // words are longer.
+  const valueX = leftColX + Math.max(35, ...[w.invoiceNumber, w.issueDate, w.dueDate, w.status].map(l => doc.getTextWidth(l) + 4))
+  doc.text(w.invoiceNumber, leftColX, y)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(...darkGray)
-  doc.text(invoice.invoice_number, leftColX + 35, y)
+  doc.text(invoice.invoice_number, valueX, y)
 
   // Bill To (right)
   doc.setTextColor(...mediumGray)
   doc.setFont('helvetica', 'bold')
-  doc.text('Bill To:', rightColX, y)
+  doc.text(w.billTo, rightColX, y)
 
   y += 6
 
   doc.setTextColor(...mediumGray)
   doc.setFont('helvetica', 'bold')
-  doc.text('Issue Date:', leftColX, y)
+  doc.text(w.issueDate, leftColX, y)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(...darkGray)
-  doc.text(formatDate(invoice.issue_date), leftColX + 35, y)
+  doc.text(formatDate(invoice.issue_date), valueX, y)
 
   // Client name
   doc.setFont('helvetica', 'bold')
@@ -248,13 +246,13 @@ export function generateInvoicePDF(
 
   doc.setTextColor(...mediumGray)
   doc.setFont('helvetica', 'bold')
-  doc.text('Due Date:', leftColX, y)
+  doc.text(w.dueDate, leftColX, y)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(...darkGray)
   // No due date: the payment terms below say when. "On Arrival" contradicted
   // a final invoice's own "payable before the first day of service".
-  const dueDateText = invoice.due_date ? formatDate(invoice.due_date) : (invoiceType === 'final' ? 'See payment terms' : '-')
-  doc.text(dueDateText, leftColX + 35, y)
+  const dueDateText = invoice.due_date ? formatDate(invoice.due_date) : (invoiceType === 'final' ? w.seeTerms : '-')
+  doc.text(dueDateText, valueX, y)
 
   // Client email
   if (invoice.client_email) {
@@ -268,7 +266,7 @@ export function generateInvoicePDF(
   // Status badge
   doc.setTextColor(...mediumGray)
   doc.setFont('helvetica', 'bold')
-  doc.text('Status:', leftColX, y)
+  doc.text(w.status, leftColX, y)
   
   const statusColors: Record<string, [number, number, number]> = {
     draft: [107, 114, 128],
@@ -283,12 +281,13 @@ export function generateInvoicePDF(
   const statusColor = statusColors[invoice.status] || statusColors.draft
   doc.setTextColor(...statusColor)
   doc.setFont('helvetica', 'bold')
-  doc.text(invoice.status.toUpperCase(), leftColX + 35, y)
+  const statusText = w.statuses[invoice.status] ?? invoice.status.toUpperCase()
+  doc.text(statusText, valueX, y)
 
   // Invoice type badge (next to status)
   if (invoiceType !== 'standard') {
     doc.setTextColor(...typeConfig.color)
-    doc.text(`• ${invoiceType.toUpperCase()}`, leftColX + 60, y)
+    doc.text(`• ${w.types[invoiceType]}`, valueX + Math.max(25, doc.getTextWidth(statusText) + 4), y)
   }
 
   y += 12
@@ -298,8 +297,11 @@ export function generateInvoicePDF(
   // ============================================
 
   const colDescription = margin + 3
-  const colQty = margin + contentWidth * 0.55
   const colUnitPrice = margin + contentWidth * 0.70
+  // Clear of the "Unit Price" heading, which is longer in some languages.
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(9)
+  const colQty = Math.min(margin + contentWidth * 0.55, colUnitPrice - doc.getTextWidth(w.unitPrice) - 8)
   const colAmount = margin + contentWidth * 0.88
 
   // Drawn again at the top of a continuation page.
@@ -309,10 +311,10 @@ export function generateInvoicePDF(
     doc.setTextColor(255, 255, 255)
     doc.setFontSize(9)
     doc.setFont('helvetica', 'bold')
-    doc.text('Description', colDescription, y + 7)
-    doc.text('Qty', colQty, y + 7, { align: 'center' })
-    doc.text('Unit Price', colUnitPrice, y + 7, { align: 'right' })
-    doc.text('Amount', colAmount, y + 7, { align: 'right' })
+    doc.text(w.description, colDescription, y + 7)
+    doc.text(w.qty, colQty, y + 7, { align: 'center' })
+    doc.text(w.unitPrice, colUnitPrice, y + 7, { align: 'right' })
+    doc.text(w.amount, colAmount, y + 7, { align: 'right' })
     y += 10
   }
 
@@ -337,7 +339,7 @@ export function generateInvoicePDF(
     }
 
     // Truncate long descriptions
-    let description = item.description
+    let description = said(item.description)
     if (description.length > 50) {
       description = description.substring(0, 47) + '...'
     }
@@ -372,7 +374,7 @@ export function generateInvoicePDF(
   doc.setFontSize(10)
   doc.setTextColor(...mediumGray)
   doc.setFont('helvetica', 'normal')
-  doc.text('Subtotal:', totalsX, y)
+  doc.text(w.subtotal, totalsX, y)
   doc.setTextColor(...darkGray)
   doc.text(formatCurrency(invoice.subtotal, invoice.currency), totalsValueX, y, { align: 'right' })
   y += 6
@@ -380,7 +382,7 @@ export function generateInvoicePDF(
   // Tax (if applicable)
   if (Number(invoice.tax_amount) > 0) {
     doc.setTextColor(...mediumGray)
-    doc.text(`Tax (${invoice.tax_rate}%):`, totalsX, y)
+    doc.text(fill(w.tax, { p: invoice.tax_rate }), totalsX, y)
     doc.setTextColor(...darkGray)
     doc.text(formatCurrency(invoice.tax_amount, invoice.currency), totalsValueX, y, { align: 'right' })
     y += 6
@@ -389,7 +391,7 @@ export function generateInvoicePDF(
   // Discount (if applicable)
   if (Number(invoice.discount_amount) > 0) {
     doc.setTextColor(...mediumGray)
-    doc.text('Discount:', totalsX, y)
+    doc.text(w.discount, totalsX, y)
     doc.setTextColor(34, 197, 94) // Green
     doc.text(`-${formatCurrency(invoice.discount_amount, invoice.currency)}`, totalsValueX, y, { align: 'right' })
     y += 6
@@ -406,11 +408,11 @@ export function generateInvoicePDF(
   doc.setTextColor(...darkGray)
   doc.setFont('helvetica', 'bold')
   
-  let totalLabel = 'Total:'
+  let totalLabel = w.total
   if (invoiceType === 'deposit') {
-    totalLabel = 'Deposit Amount:'
+    totalLabel = w.depositAmount
   } else if (invoiceType === 'final') {
-    totalLabel = 'Balance Due:'
+    totalLabel = w.balanceDue
   }
   
   doc.text(totalLabel, totalsX, y)
@@ -423,7 +425,7 @@ export function generateInvoicePDF(
     doc.setFontSize(10)
     doc.setTextColor(...mediumGray)
     doc.setFont('helvetica', 'normal')
-    doc.text('Amount Paid:', totalsX, y)
+    doc.text(w.amountPaid, totalsX, y)
     doc.setTextColor(34, 197, 94)
     doc.text(formatCurrency(invoice.amount_paid, invoice.currency), totalsValueX, y, { align: 'right' })
     y += 6
@@ -434,7 +436,7 @@ export function generateInvoicePDF(
     doc.setFontSize(11)
     doc.setTextColor(...darkGray)
     doc.setFont('helvetica', 'bold')
-    doc.text('Balance Due:', totalsX, y)
+    doc.text(w.balanceDue, totalsX, y)
     doc.setTextColor(239, 68, 68) // Red
     doc.text(formatCurrency(invoice.balance_due, invoice.currency), totalsValueX, y, { align: 'right' })
     y += 6
@@ -442,7 +444,7 @@ export function generateInvoicePDF(
     doc.setFontSize(11)
     doc.setTextColor(34, 197, 94) // Green
     doc.setFont('helvetica', 'bold')
-    doc.text('PAID IN FULL', totalsValueX, y, { align: 'right' })
+    doc.text(w.paidInFull, totalsValueX, y, { align: 'right' })
     y += 6
   }
 
@@ -452,23 +454,23 @@ export function generateInvoicePDF(
   // PAYMENT TERMS & NOTES
   // ============================================
 
-  if (invoice.payment_terms || invoice.payment_instructions || invoice.notes) {
+  if (paymentTerms || invoice.payment_instructions || invoice.notes) {
     // Divider
     doc.setDrawColor(...lightGray)
     doc.setLineWidth(0.5)
     doc.line(margin, y, pageWidth - margin, y)
     y += 10
 
-    if (invoice.payment_terms) {
-      ensureSpace(doc.splitTextToSize(invoice.payment_terms, contentWidth).length * 4 + 13)
+    if (paymentTerms) {
+      ensureSpace(doc.splitTextToSize(paymentTerms, contentWidth).length * 4 + 13)
       doc.setFontSize(9)
       doc.setTextColor(...primaryColor)
       doc.setFont('helvetica', 'bold')
-      doc.text('Payment Terms', margin, y)
+      doc.text(w.paymentTerms, margin, y)
       y += 5
       doc.setTextColor(...mediumGray)
       doc.setFont('helvetica', 'normal')
-      const termsLines = doc.splitTextToSize(invoice.payment_terms, contentWidth)
+      const termsLines = doc.splitTextToSize(paymentTerms, contentWidth)
       doc.text(termsLines, margin, y)
       y += termsLines.length * 4 + 8
     }
@@ -478,7 +480,7 @@ export function generateInvoicePDF(
       doc.setFontSize(9)
       doc.setTextColor(...primaryColor)
       doc.setFont('helvetica', 'bold')
-      doc.text('Payment Instructions', margin, y)
+      doc.text(w.paymentInstructions, margin, y)
       y += 5
       doc.setTextColor(...mediumGray)
       doc.setFont('helvetica', 'normal')
@@ -492,7 +494,7 @@ export function generateInvoicePDF(
       doc.setFontSize(9)
       doc.setTextColor(...primaryColor)
       doc.setFont('helvetica', 'bold')
-      doc.text('Notes', margin, y)
+      doc.text(w.notes, margin, y)
       y += 5
       doc.setTextColor(...mediumGray)
       doc.setFont('helvetica', 'normal')
@@ -518,11 +520,11 @@ export function generateInvoicePDF(
     doc.setFontSize(9)
     doc.setTextColor(...amberColor)
     doc.setFont('helvetica', 'bold')
-    doc.text('Important Notice', margin + 5, y + 7)
+    doc.text(w.importantNotice, margin + 5, y + 7)
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)
     doc.setTextColor(146, 64, 14)
-    doc.text('This deposit is required to confirm your booking. The remaining balance is due as set out in the payment terms.', margin + 5, y + 14)
+    doc.text(doc.splitTextToSize(w.depositNotice, contentWidth - 10), margin + 5, y + 13)
     
     y += 25
   }
@@ -539,12 +541,12 @@ export function generateInvoicePDF(
     doc.setFontSize(9)
     doc.setTextColor(...emeraldColor)
     doc.setFont('helvetica', 'bold')
-    doc.text('Balance Payment', margin + 5, y + 7)
+    doc.text(w.balancePayment, margin + 5, y + 7)
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)
     doc.setTextColor(6, 95, 70)
     // It said "Payable in cash upon arrival in Cairo" on every agency's invoice.
-    doc.text('This invoice is the remaining balance after your deposit, payable as set out in the payment terms.', margin + 5, y + 14)
+    doc.text(doc.splitTextToSize(w.finalNotice, contentWidth - 10), margin + 5, y + 13)
     
     y += 25
   }
@@ -558,15 +560,15 @@ export function generateInvoicePDF(
   doc.setFontSize(9)
   doc.setTextColor(...mediumGray)
   doc.setFont('helvetica', 'normal')
-  doc.text(company.name ? `Thank you for choosing ${company.name}!` : 'Thank you for your business!', pageWidth / 2, y, { align: 'center' })
+  doc.text(company.name ? fill(w.thanks, { company: company.name }) : w.thanksNoName, pageWidth / 2, y, { align: 'center' })
 
-  drawFooters(doc, identity, brand, invoice.invoice_number, margin)
+  drawFooters(doc, identity, brand, invoice.invoice_number, margin, w.page)
 
   return doc
 }
 
-export function downloadInvoicePDF(invoice: Invoice, company?: CompanyInfo, font?: JsPdfFont | null): void {
-  const pdf = generateInvoicePDF(invoice, company, font)
+export function downloadInvoicePDF(invoice: Invoice, company?: CompanyInfo, font?: JsPdfFont | null, language: CustomerLanguage = 'en'): void {
+  const pdf = generateInvoicePDF(invoice, company, font, language)
   
   // Include invoice type in filename
   const typePrefix = invoice.invoice_type && invoice.invoice_type !== 'standard' 
