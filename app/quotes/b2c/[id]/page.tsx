@@ -4,7 +4,7 @@ import type { SendPurpose } from '@/lib/quotes/send-quote'
 import { answersQuery, EXPIRED_ASK, postAsking } from '@/lib/quotes/post-asking'
 import { quotePartyText, quotePriceRows, rowPrice } from '@/lib/quotes/quote-travellers'
 import { previewBeforeSend } from '@/lib/email/show-preview'
-import { use, useState, useEffect, useCallback, type ReactNode } from 'react'
+import { use, useState, useEffect, useCallback } from 'react'
 import { formatMoney } from '@/lib/currency-totals'
 import { formatDateOnly } from '@/lib/date-utils'
 import { quoteMoney } from '@/lib/quotes/list-view'
@@ -12,6 +12,7 @@ import { createClient } from '@/app/supabase'
 import Link from 'next/link'
 import { TierBadge } from '@/components/vocabulary'
 import StatusManager from '@/components/quotes/StatusManager'
+import { BUTTON, Card, Fact, OUTLINE, PriceLine, PRIMARY } from '@/components/quotes/QuotePageParts'
 import { AlertCircle, ArrowLeft, Download, Loader2, Mail, MessageCircle, Pencil } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
@@ -90,34 +91,6 @@ interface B2CQuote {
     request_checklist?: unknown
   } | null
 }
-
-const OUTLINE = 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-const PRIMARY = 'bg-primary-600 text-white hover:bg-primary-700'
-const BUTTON = 'h-10 px-4 whitespace-nowrap shrink-0 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:border disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400'
-
-const Card = ({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) => (
-  <section className="rounded-lg border border-gray-200 bg-white p-4">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <h2 className="text-base font-semibold text-gray-900">{title}</h2>
-      {actions}
-    </div>
-    {children}
-  </section>
-)
-
-const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="min-w-0">
-    <dt className="text-xs text-gray-500">{label}</dt>
-    <dd className="mt-0.5 break-words text-sm text-gray-900">{children}</dd>
-  </div>
-)
-
-const PriceLine = ({ label, amount, strong, className = '' }: { label: ReactNode; amount: ReactNode; strong?: boolean; className?: string }) => (
-  <div className={`flex items-baseline justify-between gap-4 py-2 text-sm ${strong ? 'font-semibold text-gray-900' : 'text-gray-700'} ${className}`}>
-    <span>{label}</span>
-    <span className="shrink-0 tabular-nums">{amount}</span>
-  </div>
-)
 
 // params is a Promise in a client page (Next 15+): reading params.id
 // directly gave undefined, and the page asked for quote "undefined".

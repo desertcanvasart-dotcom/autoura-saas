@@ -65,11 +65,10 @@ export default function B2BQuotesPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">A Quote</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Header</strong> &mdash; Quote number, status (click it to change: Draft, Sent, Accepted, Rejected, Expired), tour leader and guide badges, service tier and season</li>
-          <li><strong>Partner Information</strong> and, for a quote made from a trip, the <strong>Linked Itinerary</strong></li>
-          <li><strong>Multi-Pax Pricing Table</strong> &mdash; The partner&apos;s price per person and total at each group size, and the single supplement</li>
-          <li><strong>Services in this quote</strong>, by day, and the <strong>Cost Breakdown</strong></li>
-          <li><strong>Validity</strong>, <strong>Internal Notes</strong> and <strong>Terms &amp; Conditions</strong></li>
+          <li><strong>Header</strong> &mdash; Quote number, status (click it to change: Draft, Sent, Accepted, Rejected, Expired), the price per person, and when it was created and is valid until</li>
+          <li><strong>Price by group size</strong> &mdash; The partner&apos;s price per person and total at each group size</li>
+          <li><strong>Services in this quote</strong>, by day, the <strong>Cost breakdown</strong> with the single supplement, and your <strong>Terms and conditions</strong></li>
+          <li>On the right: the <strong>partner</strong>, the <strong>trip</strong> with its tier, season, tour leader and guide, the client, and your <strong>Internal notes</strong></li>
         </ul>
         <p className="text-gray-600 mt-3">
           A quote with unpriced services shows a warning; its PDF, sending and booking ask you to confirm first.
