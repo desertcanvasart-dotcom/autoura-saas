@@ -128,7 +128,8 @@ export function changeLevel(days: GridDay[], slotId: NightSlot, level: Level, op
         say(`the board is ${to.board_basis}, not ${now.board_basis}. Check the meals.`, dayNumber)
       }
       if (slotId === 'cruise' && !!now?.sightseeing_included !== !!to.sightseeing_included) {
-        say(`the new ship’s price ${to.sightseeing_included ? 'includes' : 'does not include'} the visits. Check the entrance fees.`, dayNumber)
+        // One that does include them takes them off the day, said below.
+        if (!to.sightseeing_included) say('the new ship’s price does not include the visits. Add the tickets, the guide and the car.', dayNumber)
       }
     } else if (found.kind === 'ambiguous') {
       toChoose.push(dayNumber)

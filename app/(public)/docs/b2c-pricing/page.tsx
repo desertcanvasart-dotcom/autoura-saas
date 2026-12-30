@@ -43,7 +43,7 @@ export default function B2CPricingPage() {
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Hotels</strong> &mdash; At the trip&apos;s tier, priced from the rate period that covers the start date</li>
-          <li><strong>Nile Cruises</strong> &mdash; At the trip&apos;s tier, per person per night, by cabin</li>
+          <li><strong>Nile Cruises</strong> &mdash; At the trip&apos;s tier, per person per night, by cabin. A ship marked <strong>Sightseeing included</strong> (Rates &rarr; Cruises) covers the tickets, the guide and the sightseeing transport on its days, so they are taken off when you pick it. Airport transfers stay, and you can still add an extra</li>
           <li><strong>Transportation</strong> &mdash; By route, vehicle and pickup area; on a cruise, the Luxor and Aswan days take a day tour, and Edfu, Kom Ombo and Esna need none (the ship docks at the temple)</li>
           <li><strong>Tour Guides</strong> &mdash; By language and type of guide</li>
           <li><strong>Attractions</strong> &mdash; one entrance price per attraction, whatever the passport</li>
