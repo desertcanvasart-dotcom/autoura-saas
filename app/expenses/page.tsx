@@ -37,6 +37,7 @@ import { EXPENSE_CATEGORIES, expenseCategory } from '@/lib/expense-categories'
 import { getCurrencySymbol, SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { csvCell } from '@/lib/finance-export'
+import { TRIP_PICKER_URL } from '@/lib/itineraries/picker'
 
 interface Expense {
   id: string
@@ -200,7 +201,7 @@ export default function ExpensesPage() {
 
   const fetchItineraries = async () => {
     try {
-      const response = await fetch('/api/itineraries')
+      const response = await fetch(TRIP_PICKER_URL)
       if (response.ok) {
         const data = await response.json()
         const itinerariesData = data.success ? data.data : (Array.isArray(data) ? data : [])
@@ -213,8 +214,13 @@ export default function ExpensesPage() {
 
   useEffect(() => {
     fetchExpenses()
-    fetchItineraries()
   }, [fetchExpenses])
+
+  // The trip list does not depend on the filters: it was fetched again on
+  // every filter change.
+  useEffect(() => {
+    fetchItineraries()
+  }, [])
 
   // The expense page's Edit button links to /expenses?edit=<id>; nothing
   // read it, so the button opened the list and nothing else.

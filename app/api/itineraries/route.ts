@@ -7,6 +7,7 @@ import { roleDenied } from '@/lib/api-role-gate'
 import { isViewer, only, pageReader, VIEWER_TRIP_FIELDS } from '@/lib/viewer-reads'
 import type { TablesInsert } from '@/types/database.types'
 import { effectiveItineraryTotal, type PricedService } from '@/lib/itinerary-client-total'
+import { TRIP_PICKER_SELECT } from '@/lib/itineraries/picker'
 
 // Generate unique itinerary code
 function generateItineraryCode(): string {
@@ -37,6 +38,25 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     }
     const supabase = pageReader(auth)
+
+    // ?view=picker — a screen that only lets someone choose a trip: the few
+    // columns it shows, and no service lines (lib/itineraries/picker.ts).
+    // Same trips, same order, same viewer rule as the full list below.
+    if (request.nextUrl.searchParams.get('view') === 'picker') {
+      const { data: picker, error: pickerError } = await fetchAllPages((from, to) => supabase
+        .from('itineraries')
+        .select(TRIP_PICKER_SELECT)
+        .eq('tenant_id', auth.tenant_id)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to))
+      if (pickerError) throw pickerError
+      const pickerRows = picker || []
+      return NextResponse.json({
+        success: true,
+        data: isViewer(auth.role) ? pickerRows.map(r => only(r, VIEWER_TRIP_FIELDS)) : pickerRows,
+      })
+    }
 
     // Every itinerary: the list, calendar and every trip picker use this, and
     // a plain select stopped at 1000 — older trips silently vanished.
