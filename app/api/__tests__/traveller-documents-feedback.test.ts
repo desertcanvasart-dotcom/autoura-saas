@@ -87,7 +87,7 @@ describe('the pages', () => {
   })
 
   it('the office list shows load errors and renews its links while open', () => {
-    expect(booking).toContain("Could not load the travellers&apos; documents.")
+    expect(booking).toContain("Could not load the travellers' documents.")
     expect(booking).toContain('setInterval(fetchTravellerDocs, 9 * 60 * 1000)')
   })
 })
