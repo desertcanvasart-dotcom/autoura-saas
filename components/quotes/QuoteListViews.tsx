@@ -3,14 +3,14 @@
 // Cards and Compact views. Each list turns its quotes into QuoteRow, so the
 // two look and work the same.
 
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { LayoutGrid, List, Table2 } from 'lucide-react'
+import { StatusButtons, ViewButtons, useListPrefs } from '@/components/list/ListControls'
 import { TierBadge } from '@/components/vocabulary'
 import { formatDateOnly } from '@/lib/date-utils'
-import type { ClientView, ListPrefs } from '@/lib/clients/list-paging'
-import { readQuoteListPrefs, saveQuoteListPrefs } from '@/lib/quotes/list-view'
+import type { ClientView } from '@/lib/clients/list-paging'
+import { QUOTE_LIST_KEY } from '@/lib/quotes/list-view'
 
 export interface QuoteRow {
   id: string
@@ -73,46 +73,14 @@ const NO_DATE = 'No date'
 const NO_PRICE = 'No price'
 const byAgent = (row: QuoteRow) => (row.agent ? `Drafted by ${row.agent} (AI agent)` : null)
 
-/** The view and page size, remembered on this browser. */
-export function useQuoteListPrefs(): [ListPrefs, (change: Partial<ListPrefs>) => void] {
-  const [prefs, setPrefs] = useState<ListPrefs>({ view: 'table', pageSize: 25 })
-  useEffect(() => { setPrefs(readQuoteListPrefs()) }, [])
-  const change = (c: Partial<ListPrefs>) => {
-    const next = { ...prefs, ...c }
-    setPrefs(next)
-    saveQuoteListPrefs(next)
-  }
-  return [prefs, change]
-}
+export const useQuoteListPrefs = () => useListPrefs(QUOTE_LIST_KEY)
 
 /** All, Draft, Sent…: each with its count; a click shows only those. */
-export function StatusTabs({ counts, value, onChange }: { counts: Record<string, number>; value: string; onChange: (s: string) => void }) {
-  return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show quotes by status">
-      {Object.entries(counts).map(([key, n]) => (
-        <button key={key} type="button" onClick={() => onChange(key)} aria-pressed={value === key}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors ${
-            value === key ? 'border-primary-600 bg-primary-50 font-medium text-primary-800' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}>
-          {key === 'all' ? 'All' : statusOf(key).label}
-          <span className={`tabular-nums ${value === key ? '' : 'text-gray-500'}`}>{n}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
+export const StatusTabs = (p: { counts: Record<string, number>; value: string; onChange: (s: string) => void }) => (
+  <StatusButtons {...p} what="quotes" labelOf={k => statusOf(k).label} />
+)
 
-export function QuoteViewSwitch({ view, onChange }: { view: ClientView; onChange: (v: ClientView) => void }) {
-  return (
-    <div className="inline-flex h-10 shrink-0 items-center rounded-lg border border-gray-300 bg-white p-0.5" role="group" aria-label="How quotes are shown">
-      {([['table', 'Table', Table2], ['cards', 'Cards', LayoutGrid], ['compact', 'Compact', List]] as const).map(([v, label, Icon]) => (
-        <button key={v} type="button" onClick={() => onChange(v)} aria-pressed={view === v} title={label} aria-label={label}
-          className={`inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-sm ${view === v ? 'bg-primary-50 font-medium text-primary-700' : 'text-gray-600 hover:bg-gray-50'}`}>
-          <Icon className="h-4 w-4" aria-hidden /><span className="hidden lg:inline">{label}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
+export const QuoteViewSwitch = (p: { view: ClientView; onChange: (v: ClientView) => void }) => <ViewButtons {...p} what="quotes" />
 
 export function QuoteList({ rows, view, words, selected, onSelect, selectAll }: {
   rows: QuoteRow[]
