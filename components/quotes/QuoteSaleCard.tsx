@@ -56,8 +56,8 @@ export default function QuoteSaleCard({ quoteId, refreshKey, onChanged }: { quot
   const offer = canChange && !sale && !!tour && tours.some(t => t.id === tour.id)
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4">
-      <h3 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2"><Tag className="w-4 h-4 text-primary-600" /> Sale</h3>
+    <div className="bg-white rounded-lg border border-gray-200 p-4">
+      <h3 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2"><Tag className="w-4 h-4 text-gray-500" /> Sale</h3>
       {sale && (
         <p className={`text-sm mb-3 ${sale.ended && canChange ? 'text-red-700' : 'text-gray-700'}`}>
           {sale.ended

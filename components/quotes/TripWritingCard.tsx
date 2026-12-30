@@ -100,10 +100,10 @@ export default function TripWritingCard({ quoteId, onChanged }: { quoteId: strin
   const showingDays = w.showing.days.length
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4">
+    <div className="bg-white rounded-lg border border-gray-200 p-4">
       <div className="flex items-center gap-2 mb-2">
-        <PenLine className="w-4 h-4 text-primary-600" />
-        <h3 className="text-sm font-bold text-gray-900">Trip page story</h3>
+        <PenLine className="w-4 h-4 text-gray-500" />
+        <h3 className="text-sm font-semibold text-gray-900">Trip page story</h3>
       </div>
       <p className="text-xs text-gray-600 mb-3">
         {approved

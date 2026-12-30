@@ -86,7 +86,7 @@ export default function ConvertToBookingButton({ quoteId, quoteType, quoteNumber
       onClick={convert}
       disabled={converting || status !== 'accepted'}
       title={status !== 'accepted' ? 'Only accepted quotes can be converted — set the status to Accepted first' : 'Create a booking from this quote'}
-      className="h-10 px-4 whitespace-nowrap shrink-0 bg-primary-500 text-white rounded-lg text-sm font-medium hover:bg-[#566b3c] inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+      className="h-10 px-4 whitespace-nowrap shrink-0 bg-primary-500 text-white rounded-lg text-sm font-medium hover:bg-[#566b3c] inline-flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:border disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400"
     >
       {converting ? (
         <><Loader2 className="w-4 h-4 animate-spin" />Converting...</>

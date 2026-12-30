@@ -144,7 +144,7 @@ export default function QuotePageLinkCard({ quoteId, refreshKey, onLink }: {
   const noPriceLive = noPriceLink && !noPriceLink.revoked && new Date(noPriceLink.expires_at).getTime() > Date.now()
   const live = link && !link.revoked && new Date(link.expires_at).getTime() > Date.now()
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+    <div className="bg-white rounded-lg border border-gray-200 p-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Globe className="h-4 w-4 text-gray-500" />Quote web page</h3>
         {live && (
