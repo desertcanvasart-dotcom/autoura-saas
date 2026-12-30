@@ -15,7 +15,7 @@ const amount = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null
 }
 
-/** "EUR 1,021.50" ("1.021,50 €" in Spanish): always two decimals, so prices line up. A price not there is null, never 0 or infinity. */
+/** "EUR 1,021.50" (as Spain writes it in Spanish): always two decimals, so prices line up. A price not there is null, never 0 or infinity. */
 export function quoteMoney(value: unknown, currency: string, language: UiLanguage = 'en'): string | null {
   const n = amount(value)
   if (n !== null && language !== 'en') return formatAmount(n, currency, language)
