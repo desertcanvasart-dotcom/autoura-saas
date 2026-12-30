@@ -63,7 +63,7 @@ export default function FollowUpNotice({
 
   if (state.stoppedAt) {
     return (
-      <div className="mx-4 mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-900" role="status">
+      <div className="mx-4 my-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-900" role="status">
         <BellOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <p className="min-w-0">
           <strong className="font-semibold">They asked to stop WhatsApp messages</strong> on {when(state.stoppedAt)}. Nothing can be sent
@@ -76,7 +76,7 @@ export default function FollowUpNotice({
   if (open) {
     const left = windowClosingSoon(state.window, now)
     return left && (
-      <p className="mx-4 mt-3 flex items-start gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700" role="status">
+      <p className="mx-4 my-3 flex items-start gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700" role="status">
         <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <span>You can write freely for {left} more. After that WhatsApp allows only an approved template, until they write again.</span>
       </p>
@@ -112,7 +112,7 @@ export default function FollowUpNotice({
   }
 
   return (
-    <div className="mx-4 mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" role="status">
+    <div className="mx-4 my-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" role="status">
       <div className="flex items-start gap-2">
         <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <div className="min-w-0 flex-1">

@@ -23,24 +23,36 @@ const named = (r: ChatRequest) => [r.title, r.stage, `asked ${day(r.openedAt)}`]
 const link = 'text-primary-700 hover:underline'
 const button = 'inline-flex items-center gap-1 rounded-lg border border-gray-300 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap'
 
-export default function ChatRequestBar({ lookup, refreshKey, className = '' }: {
+export default function ChatRequestBar({ lookup, refreshKey, className = '', oneLine = false, chatOwner, onReadsRequests }: {
   /** Which chat: one of conversation (inbox) | whatsapp | email. */
   lookup: Partial<Record<'conversation' | 'whatsapp' | 'email', string | null>>
   /** Changes when a message arrives, to look again. */
   refreshKey?: string | number
   className?: string
+  /** The WhatsApp tab: the trip details open from the same line. */
+  oneLine?: boolean
+  /** Who the page already shows holding the chat: not said twice. */
+  chatOwner?: string | null
+  /** Whether this company's chats are read into a request card. */
+  onReadsRequests?: (on: boolean) => void
 }) {
   const [answer, setAnswer] = useState<Answer | null>(null)
   const [supplier, setSupplier] = useState<string | null>(null)
   const [moving, setMoving] = useState(false)
+  const [reads, setReads] = useState(false)
   const query = new URLSearchParams(Object.entries(lookup).filter((e): e is [string, string] => Boolean(e[1]))).toString()
 
   const load = useCallback(async (alive: () => boolean = () => true) => {
     if (!query) { setAnswer(null); return }
     const res = await fetch(`/api/conversations/request?${query}`).catch(() => null)
     const body = res?.ok ? await res.json().catch(() => null) : null
-    if (alive() && body?.success) { setAnswer(body.data); setSupplier(body.supplier?.name ?? null) }
-  }, [query])
+    if (!alive() || !body?.success) return
+    setAnswer(body.data)
+    setSupplier(body.supplier?.name ?? null)
+    setReads(Boolean(body.readsRequests))
+    // A supplier's chat is not quoted, whoever reads it.
+    onReadsRequests?.(Boolean(body.readsRequests || body.supplier))
+  }, [query, onReadsRequests])
   useEffect(() => {
     let alive = true
     void load(() => alive)
@@ -83,25 +95,26 @@ export default function ChatRequestBar({ lookup, refreshKey, className = '' }: {
           <span className="px-2 py-0.5 rounded-full bg-gray-100 text-xs font-medium text-gray-700 whitespace-nowrap">{r.stage}</span>
           {r.dates && <span className="text-gray-600 whitespace-nowrap">{r.dates}</span>}
           {r.quote && <Link href={`/quotes/b2c/${r.quote.id}`} className={link}>{r.quote.number || 'Quote'}</Link>}
-          {!r.quote && !r.bookingId && (
+          {!r.quote && !r.bookingId && (reads || !oneLine) && (
             <Link href={`/pricing-grid?request=${r.id}`} className={button} title="Opens the Quote Builder with the confirmed trip details filled in">
               <Calculator className="w-3.5 h-3.5" aria-hidden /> Quote this request
             </Link>
           )}
           {r.toBook.length > 0 && <SaidYes quotes={r.toBook} onBooked={() => { void load() }} />}
           {r.bookingId && <Link href={`/bookings/${r.bookingId}`} className={link}>Booking</Link>}
-          <span className="text-gray-500">{r.assignedTo ? `Handled by ${r.assignedTo}` : 'Nobody assigned'}</span>
+          {(!oneLine || (r.assignedTo && r.assignedTo !== chatOwner)) && <span className="text-gray-500">{r.assignedTo ? `Handled by ${r.assignedTo}` : 'Nobody assigned'}</span>}
+          {oneLine && <RequestCard key={r.id} oneLine request={r.id} conversation={answer.conversationId} refreshKey={refreshKey} />}
         </>
       ) : <span className="text-gray-600">Not filed under a request yet</span>}
       {others.length > 0 && (
         <select aria-label="Move this chat to another request" value="" disabled={moving} onChange={e => { void move(e.target.value) }}
-          className="ml-auto text-xs border border-gray-300 rounded-lg px-2 py-1 bg-white text-gray-700 max-w-[14rem] disabled:opacity-50">
-          <option value="">{moving ? 'Moving…' : 'Move to another request'}</option>
+          className={`ml-auto text-xs border border-gray-300 rounded-lg px-2 py-1 bg-white text-gray-700 ${oneLine ? 'w-24' : 'max-w-[14rem]'} disabled:opacity-50`}>
+          <option value="">{moving ? 'Moving…' : oneLine ? 'Move…' : 'Move to another request'}</option>
           {others.map(o => <option key={o.id} value={o.id}>{named(o)}</option>)}
         </select>
       )}
     </div>
-    {r && <RequestCard key={r.id} request={r.id} conversation={answer.conversationId} refreshKey={refreshKey} />}
+    {r && !oneLine && <RequestCard key={r.id} request={r.id} conversation={answer.conversationId} refreshKey={refreshKey} />}
     </div>
   )
 }

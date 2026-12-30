@@ -137,11 +137,13 @@ describe('the plan as text', () => {
 
 describe('wiring', () => {
   const read = (p: string) => readFileSync(p, 'utf8')
-  it('Parse asks Plan first or Price now, on WhatsApp and email', () => {
-    for (const f of ['app/inbox/_views/WhatsAppView.tsx', 'app/inbox/_views/EmailView.tsx']) {
-      expect(read(f)).toContain('<ParseChoice')
-      expect(read(f)).toContain("'/trip-plans/new'")
-    }
+  it('Plan first or price now: Parse on an email, the ⋮ menu on a WhatsApp chat', () => {
+    expect(read('app/inbox/_views/EmailView.tsx')).toContain('<ParseChoice')
+    expect(read('app/inbox/_views/WhatsAppView.tsx')).toContain('<ChatMenu')
+    for (const f of ['app/inbox/_views/WhatsAppView.tsx', 'app/inbox/_views/EmailView.tsx']) expect(read(f)).toContain("'/trip-plans/new'")
+    const menu = read('components/whatsapp/ChatMenu.tsx')
+    expect(menu).toContain("onQuote('price')")
+    expect(menu).toContain("onQuote('plan')")
   })
   it('the grid opens ?plan= and links the saved trip back to the plan', () => {
     const grid = read('app/pricing-grid/page.tsx')

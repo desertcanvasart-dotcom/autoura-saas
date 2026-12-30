@@ -38,9 +38,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Conversation not found' }, { status: 404 })
     }
 
-    // whatsapp_conversations has no assignment columns in the live schema,
-    // so there is no previous assignee to read.
-    const oldAssigneeId = null
+    const oldAssigneeId = conversation.assigned_team_member_id
 
     // Handle different actions
     let newAssigneeId: string | null = null
@@ -192,17 +190,15 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Conversation ID is required' }, { status: 400 })
     }
 
-    const { error } = await supabase
+    const { data: conversation, error } = await supabase
       .from('whatsapp_conversations')
-      .select('*')
+      .select('assigned_team_member_id, assigned_at')
       .eq('id', conversationId)
       .single()
 
     if (error) throw error
 
-    // whatsapp_conversations has no assignment columns in the live schema,
-    // so there is no persisted assignee to report.
-    const assigneeId: string | null = null
+    const assigneeId = conversation.assigned_team_member_id
 
     let assignee = null
     if (assigneeId) {
@@ -233,7 +229,7 @@ export async function GET(request: NextRequest) {
       success: true,
       assignment: {
         current_agent: assignee,
-        assigned_at: null,
+        assigned_at: conversation.assigned_at,
         conversation_id: conversationId
       },
       history

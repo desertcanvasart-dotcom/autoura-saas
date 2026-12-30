@@ -1,6 +1,7 @@
 import { gateStructural } from '@/lib/usage-enforcement'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-server'
+import { switchOnOwnRecord } from '@/lib/team/login-link'
 import { sendPasswordSetupEmail, unusablePassword } from '@/lib/invitation-setup-email'
 
 /**
@@ -174,6 +175,10 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       )
     }
+
+    // Invited back: leaving switched their team record off, and a record that
+    // is off gets no chats. Not on a second use of a link: they are in already.
+    if (!memberError && userId) await switchOnOwnRecord(db, invitation.tenant_id, userId)
 
     // ---- 3b. The invitee's own mailbox finishes it ------------------------
     if (action !== 'linked_existing') {
