@@ -2,19 +2,9 @@
 // Quotes lists: how they are shown (owner, 2026-12-30)
 // ============================================
 // Table (the default), Cards or Compact, for the B2C and B2B quotes alike.
-// The view and page size are kept on this browser, as on the Clients page.
-
-import { readPrefs, type ListPrefs } from '@/lib/clients/list-paging'
+// The view and page size (components/list/ListControls) are kept on this browser, as on the Clients page.
 
 export const QUOTE_LIST_KEY = 'autoura.quotes.list'
-
-export const readQuoteListPrefs = (): ListPrefs => {
-  try { return readPrefs(localStorage.getItem(QUOTE_LIST_KEY)) } catch { return readPrefs(null) }
-}
-
-export const saveQuoteListPrefs = (prefs: ListPrefs): void => {
-  try { localStorage.setItem(QUOTE_LIST_KEY, JSON.stringify(prefs)) } catch { /* private mode */ }
-}
 
 const amount = (v: unknown): number | null => {
   if (v === null || v === undefined || v === '') return null
