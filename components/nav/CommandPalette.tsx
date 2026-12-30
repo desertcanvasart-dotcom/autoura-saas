@@ -17,6 +17,8 @@ import {
   canSee,
   rateCategoryHref,
 } from '@/lib/nav/config'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 import type { PermissionRole } from '@/lib/roles'
 
 // ⌘K jump-to: every page the person may open — the sidebar's, each rate
@@ -38,7 +40,7 @@ export function jumpEntriesFor(role: PermissionRole, opts: { platformStaff?: boo
     for (const item of section.items) {
       if (!canSee(item.roles, role)) continue
       if (item.feature === 'sales_board' && !opts.salesBoard) continue
-      out.push({ label: item.label, href: item.href, icon: item.icon, hint: section.title ?? 'Main', keywords: item.keywords ?? [] })
+      out.push({ label: item.label, href: item.href, icon: item.icon, hint: section.title ?? msg('Main'), keywords: item.keywords ?? [] })
     }
   }
   if (canSee(RATES_ROLES, role)) {
@@ -60,7 +62,7 @@ export function jumpEntriesFor(role: PermissionRole, opts: { platformStaff?: boo
   }
   if (opts.platformStaff) {
     const p = PLATFORM_ADMIN_LINK
-    out.push({ label: p.label, href: p.href, icon: p.icon, hint: 'Platform staff', keywords: p.keywords ?? [] })
+    out.push({ label: p.label, href: p.href, icon: p.icon, hint: msg('Platform staff'), keywords: p.keywords ?? [] })
   }
   // One entry per address (a page can be both a sidebar link and a tab).
   return out.filter((e, i) => out.findIndex(o => o.href === e.href) === i)
@@ -86,10 +88,27 @@ export function rankJump(entries: JumpEntry[], query: string): JumpEntry[] {
     .map(x => x.e)
 }
 
+/**
+ * The entries in the reader's language. The English name stays searchable, and
+ * a hint such as "Settings › Rates" is translated part by part.
+ */
+export function translateJump(entries: JumpEntry[], t: (english: string) => string): JumpEntry[] {
+  return entries.map(e => {
+    const label = t(e.label)
+    return {
+      ...e,
+      label,
+      hint: e.hint.split(' › ').map(part => t(part)).join(' › '),
+      keywords: label === e.label ? e.keywords : [...e.keywords, e.label.toLowerCase()],
+    }
+  })
+}
+
 interface ClientHit { id: string; full_name?: string | null; email?: string | null; client_code?: string | null }
 
 export default function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter()
+  const { t } = useI18n()
   const { role, canAccess } = useRole()
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
@@ -100,7 +119,8 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
   const { isSuperAdmin } = useAuth()
   const salesBoard = Boolean(useTenant().tenant?.sales_board_enabled)
   const pages = useMemo(() => jumpEntriesFor(role, { platformStaff: isSuperAdmin, salesBoard }), [role, isSuperAdmin, salesBoard])
-  const pageHits = useMemo(() => rankJump(pages, query).slice(0, query ? 12 : 40), [pages, query])
+  const shown = useMemo(() => translateJump(pages, t), [pages, t])
+  const pageHits = useMemo(() => rankJump(shown, query).slice(0, query ? 12 : 40), [shown, query])
 
   // Records: clients by name, email, phone or code (the one list API that
   // searches). Bookings and quotes have no search endpoint yet.
@@ -109,25 +129,25 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
     const q = query.trim()
     if (!open || !canClients || q.length < 2) { setClients([]); return }
     const ctrl = new AbortController()
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       fetch(`/api/clients?search=${encodeURIComponent(q)}&limit=5`, { signal: ctrl.signal })
         .then(r => r.json())
         .then(j => setClients(Array.isArray(j?.clients) ? j.clients : []))
         .catch(() => {})
     }, 200)
-    return () => { clearTimeout(t); ctrl.abort() }
+    return () => { clearTimeout(timer); ctrl.abort() }
   }, [query, open, canClients])
 
   const results = useMemo(() => [
     ...pageHits.map(p => ({ key: p.href, label: p.label, hint: p.hint, href: p.href, icon: p.icon })),
     ...clients.map(c => ({
       key: `client-${c.id}`,
-      label: c.full_name || c.email || 'Client',
-      hint: ['Client', c.client_code, c.email].filter(Boolean).join(' · '),
+      label: c.full_name || c.email || t('Client'),
+      hint: [t('Client'), c.client_code, c.email].filter(Boolean).join(' · '),
       href: `/clients/${c.id}`,
       icon: User as LucideIcon,
     })),
-  ], [pageHits, clients])
+  ], [pageHits, clients, t])
 
   useEffect(() => { setCursor(0) }, [query])
   useEffect(() => {
@@ -159,7 +179,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Jump to"
+        aria-label={t('Jump to')}
         className="w-full max-w-xl bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden"
         onMouseDown={e => e.stopPropagation()}
       >
@@ -171,7 +191,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Jump to a page, rate sheet, setting or client…"
+            placeholder={t('Jump to a page, rate sheet, setting or client…')}
             className="flex-1 h-12 text-[15px] outline-none bg-transparent border-0 focus:ring-0 px-0"
             role="combobox"
             aria-expanded="true"
@@ -182,7 +202,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
         </div>
         <ul id="jump-results" ref={listRef} role="listbox" className="max-h-[50vh] overflow-y-auto py-1">
           {results.length === 0 && (
-            <li className="px-4 py-6 text-sm text-gray-500 text-center">Nothing matches “{query}”.</li>
+            <li className="px-4 py-6 text-sm text-gray-500 text-center">{t('Nothing matches “{query}”.', { query })}</li>
           )}
           {results.map((r, i) => {
             const Icon = r.icon

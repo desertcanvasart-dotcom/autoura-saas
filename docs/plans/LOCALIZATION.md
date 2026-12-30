@@ -1,0 +1,134 @@
+# Autoura in Spanish, then French and Japanese
+
+Status: **2026-12-30. Stage 1 built (waiting for review and merge). The owner's choices are in section 6.**
+
+Goal: a travel company in Spain can use Autoura, and its travellers can read what it sends, in Spanish. French and Japanese follow on the same structure.
+
+## 1. What already exists
+
+| Area | Today |
+|---|---|
+| Quote PDF, quote web page, booked trip page, quote email and WhatsApp text | **Already in Spanish and 9 other languages**, chosen per client. The sender reads and approves the translated trip text first. See `CUSTOMER-LANGUAGE.md`. The fixed wording has **not been checked by a speaker**. |
+| Company websites (`sites/`) | Fixed wording exists in English, French and Spanish (`sites/i18n/`). |
+| AI reply drafts (Copilot) | Follow the client's language. |
+| Staff screens | **English only.** |
+| Autoura's own public site and help pages (`app/(public)`) | **English only.** |
+| Settings already saved | A company language (`tenants.locale`, asked at sign-up: English, French, Spanish) that nothing reads yet. A per-person language route with a different list that no screen uses. |
+| Translation tool | None installed. |
+
+The sign-up screen already tells companies: "your workspace and documents will switch automatically when those languages launch."
+
+### What travellers still get in English only
+
+About **600** phrases.
+
+| What | Note |
+|---|---|
+| Invoice, receipt and contract: PDF, on-screen copy, WhatsApp message | The biggest gap (about 300 phrases). Includes the contract terms, which need a legal reader. |
+| Payment reminders | Email, scheduled and manual |
+| Booking confirmation, status, pickup and "your car tomorrow" messages | |
+| Trip-plan email, its web page and PDF | Sent before there is a price |
+| Review request | Only English, Spanish and Japanese exist |
+| My trips and its sign-in, unsubscribe page | |
+| Older share and traveller-form links that have no trip page | Newer ones already follow the language |
+| Itinerary PDF downloaded by staff | Often forwarded to the client |
+
+Smaller points: the client's language is saved as a word ("Spanish") in a list that offers Arabic and lacks Portuguese, Dutch and Korean; the website chat records only English or Spanish; the AI agents' drafts have no rule forcing the client's language.
+
+## 2. Size of the job
+
+Counted by script on the code of 2026-12-30. Treat the figures as within about 20%: some are not really screen text, and some text built in unusual ways is missed. "Phrases" means different phrases; a repeated "Save" counts once.
+
+### Staff screens
+
+| Sidebar area | Phrases |
+|---|---|
+| Sidebar, top bar, shared pop-ups; sign-in and sign-up | 360 |
+| Home and Reports | 220 |
+| Communicate (inbox, WhatsApp, leads, Copilot) | 740 |
+| Sell (Quote Builder, quotes, bookings, itineraries, trip plans, sales board) | 1,060 |
+| Contacts (clients, partners, suppliers, team) | 880 |
+| Operate (tasks, departures, documents) | 490 |
+| Finance | 390 |
+| Products (tours, extras) | 310 |
+| Rates | 760 |
+| Settings and Publish | 1,150 |
+| Smaller leftovers, and traveller pages inside the app | 210 |
+| Platform admin (only the owner sees it: **leave in English**) | 200 |
+
+About **6,600** phrases to translate. On top of that:
+
+- **Messages from the server** (errors and confirmations): about 1,400.
+- **Shared wording in `lib/`** (status names, notices): up to 1,300. Part of this is instructions to the AI, which stay English.
+
+So the app is roughly **8,000 to 9,000 phrases**.
+
+### Public site
+
+- Marketing pages (home, pricing, demo, contact): about **400**.
+- Help pages: about **5,200**, long paragraphs, with screenshots of English screens.
+
+### Things that are more than translation
+
+- **Dates and numbers.** About 300 places format a date or number, many fixed to British or American style. Spain writes `30/12/2026` and `1.250,50 €`.
+- **Typing numbers.** A Spanish user types `12,50`. There are about 160 number boxes and 90 places that read a typed value. Each needs checking, so a price is never read wrongly.
+- **Spreadsheets.** Spanish Excel writes decimals with a comma. The rate imports read only `12.50` today.
+- **Plurals.** About 190 places build "1 day / 2 days" by adding an "s". They need proper plural rules.
+- **Longer text.** Spanish runs about 20–30% longer. About 580 table headings and 400 spots that cut or forbid line breaks need a visual check.
+- **Page weight.** The browser code has a fixed size limit (2592 KB). The translation files will be loaded as data, only the active language, so they do not count against it. The translation tool itself adds a little; if it does not fit, the owner is asked first.
+- **New English keeps arriving.** Other work adds screens every day. An automatic check must fail when a translated area gets English text with no translation.
+
+## 3. How it would work
+
+- **No outside translation tool** (changed while building stage 1; the first draft said `next-intl`). The English stays in the screens and is the key: `t('Sign out')`. Each other language is one plain list per area in `public/locales/<code>/`, loaded only when used. English users see no change, the page code does not grow with each language, and a missing phrase shows in English. Code: `lib/i18n/`, `components/i18n/`.
+- `lib/__tests__/i18n.test.ts` fails when a translated screen has a phrase with no translation, or English typed straight into it. Each stage adds its screens to the list there.
+- A person's choice is saved with their login, so no database change was needed. Until Spanish is released, the choice shows to platform staff and at `/settings/profile?languages=preview`.
+- Web addresses of the app stay the same. Public pages get their own Spanish addresses (`/es/...`) so Google can find them.
+- **Who sees which language**
+  - A **company** has a default language for its staff.
+  - Each **person** can change their own in Profile.
+  - Each **client** has their own language for everything they receive (already works for quotes).
+  - AI instructions, and supplier documents, stay in English for now.
+- What the company typed itself (tour names, notes, rate names) is never translated on staff screens.
+- Spanish stays switched off for companies until the daily screens are complete, so nobody sees a half-translated app. A test company gets it from the first stage.
+
+## 4. Stages
+
+Each line is one or a few small pull requests. Nothing is merged, deployed or changed in the database without the owner's yes.
+
+| Stage | What | Pull requests |
+|---|---|---|
+| 1 | **Built.** Foundation, language choice for each person, date and money formats, the missing-translation check, sidebar, top bar, settings menu, search box and sign-in in Spanish. The notification bell waits for other work on it to land; the company-default setting comes with stage 7 | 1 |
+| 2 | What travellers receive: close the gaps in section 1; make customer and website Spanish use one tone | 2–3 |
+| 3 | Daily selling: Quote Builder, quotes, bookings, itineraries, trip plans, sales board (with their server messages) | 4–5 |
+| 4 | Communicate, Home, Reports | 3 |
+| 5 | Contacts, Operate, Finance | 4 |
+| 6 | Rates, Products, Settings, Publish; comma decimals in imports | 4–5 |
+| 7 | Public marketing pages in Spanish; switch Spanish on for companies | 2 |
+| 8 | Help pages in Spanish, most-used first | several |
+| 9 | Japanese, then French: new language files, speaker check, layout check | per language |
+
+The Quote Builder is being worked on often. Its stage should be timed so two pieces of work do not collide.
+
+## 5. Outside translation, but it affects selling in Spain
+
+- **Invoicing law (Veri*factu).** Spain requires invoicing software to keep tamper-proof invoice records, add a QR code, and have a signed statement from the software maker. The start date is unsettled: 2027 in most sources, October 2028 in the newest, which were not yet confirmed. Translating the invoice does **not** make Autoura compliant. A Spanish accountant or lawyer should confirm what applies before Autoura invoices are promoted to Spanish companies.
+- **Privacy and terms** in Spanish should be checked by someone legal, not only translated.
+
+## 6. Choices
+
+Answered by the owner, 2026-12-30:
+
+| # | Question | Decision |
+|---|---|---|
+| C1 | Which Spanish? | **Spain first.** No slang. A small Latin American version can be added later (only the words that differ). |
+| C2 | "Tú" or "usted"? | **"Tú" on staff screens, "usted" to travellers and on company websites.** The website wording is changed to "usted" in stage 2. |
+| C3 | What first? | **The order in section 4:** language setting, then travellers, then daily selling. |
+| C5 | Who checks the Spanish? | **The owner**, with help. For each area: one sheet with English and Spanish side by side. Contract terms and privacy text should still be read by someone legal (section 5). |
+
+Proposed, stands unless the owner says otherwise:
+
+| # | Question | Proposal |
+|---|---|---|
+| C4 | Who chooses the language? | Company default, each person can change it, each client has their own. |
+| C6 | Public site and help pages | Marketing pages with stage 7, help pages after that. |

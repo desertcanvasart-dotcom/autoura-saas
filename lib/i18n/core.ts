@@ -1,0 +1,81 @@
+// ============================================
+// The app's screens in other languages
+// ============================================
+// The English text stays in the screens and IS the key: t('Sign out'). Every
+// other language is one list per area in public/locales/<code>/<area>.json,
+// fetched only when that language is used, so it adds nothing to the page code.
+// A phrase missing from a list shows in English. lib/__tests__/i18n.test.ts
+// fails when a translated screen has a phrase with no translation.
+//
+// This is the STAFF app. What travellers receive is lib/customer-language/,
+// company websites are sites/i18n/.
+//
+// Adding a language: one entry here, one folder of lists. docs/plans/LOCALIZATION.md.
+
+export const UI_LANGUAGES = {
+  en: { name: 'English', locale: 'en-GB' },
+  es: { name: 'Español', locale: 'es-ES' },
+} as const
+
+export type UiLanguage = keyof typeof UI_LANGUAGES
+
+/**
+ * Languages finished enough to be a company's default. Spanish joins when the
+ * daily screens are done; until then only a person who chose it sees it.
+ */
+export const RELEASED_LANGUAGES: readonly UiLanguage[] = ['en']
+
+/** The lists a language is made of. */
+export const DICTIONARY_AREAS = ['frame', 'auth'] as const
+
+export type PluralEntry = { one: string; other: string; many?: string }
+export type Dictionary = Record<string, string | PluralEntry>
+export type Vars = Record<string, string | number>
+
+export function isUiLanguage(value: unknown): value is UiLanguage {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(UI_LANGUAGES, value)
+}
+
+/** The person's own choice, else the company's released default, else English. */
+export function resolveUiLanguage(personal: unknown, company: unknown): UiLanguage {
+  if (isUiLanguage(personal)) return personal
+  if (isUiLanguage(company) && RELEASED_LANGUAGES.includes(company)) return company
+  return 'en'
+}
+
+function fill(text: string, vars?: Vars): string {
+  if (!vars) return text
+  return text.replace(/\{(\w+)\}/g, (whole, name) => (name in vars ? String(vars[name]) : whole))
+}
+
+/**
+ * `context` separates one English word that needs two translations: the list
+ * then holds "context::English".
+ */
+export function translate(dict: Dictionary, english: string, vars?: Vars, context?: string): string {
+  const entry = (context ? dict[`${context}::${english}`] : undefined) ?? dict[english]
+  return fill(typeof entry === 'string' ? entry : english, vars)
+}
+
+/** "1 day" / "3 days". The list is keyed by the English `other` form. */
+export function translatePlural(
+  dict: Dictionary,
+  language: UiLanguage,
+  count: number,
+  forms: { one: string; other: string },
+  vars?: Vars,
+): string {
+  const entry = dict[forms.other]
+  const own = typeof entry === 'object' ? entry : null
+  // Without a translation the English forms apply, by English rules.
+  const rule = new Intl.PluralRules(own ? UI_LANGUAGES[language].locale : 'en-GB').select(count)
+  const source: PluralEntry = own ?? forms
+  const text = rule === 'one' ? source.one : (rule === 'many' && source.many) || source.other
+  return fill(text, { count, ...vars })
+}
+
+/**
+ * Marks a phrase that is kept now and shown later through t(), such as an error
+ * held in state, so the missing-translation test can see it.
+ */
+export const msg = (english: string) => english
