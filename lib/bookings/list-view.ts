@@ -4,14 +4,19 @@
 // Shown as a Table (the default), Cards or Compact, like the Quotes lists.
 
 import { formatDateOnly, parseDateOnly } from '@/lib/date-utils'
+import { UI_LANGUAGES, type UiLanguage } from '@/lib/i18n/core'
 
 export const BOOKING_LIST_KEY = 'autoura.bookings.list'
 
 /** "14–19 Feb 2027", "28 Feb – 3 Mar 2027", "28 Dec 2026 – 3 Jan 2027"; null without a first day. */
-export function tripDates(start: string | null | undefined, end: string | null | undefined): string | null {
+export function tripDates(start: string | null | undefined, end: string | null | undefined, language: UiLanguage = 'en'): string | null {
   const a = parseDateOnly(start)
   if (!a) return null
   const b = parseDateOnly(end)
+  if (language !== 'en') {
+    const write = new Intl.DateTimeFormat(UI_LANGUAGES[language].locale, { day: 'numeric', month: 'short', year: 'numeric' })
+    return b && b.getTime() > a.getTime() ? write.formatRange(a, b) : write.format(a)
+  }
   if (!b || b.getTime() === a.getTime()) return formatDateOnly(start)
   const sameYear = a.getFullYear() === b.getFullYear()
   if (sameYear && a.getMonth() === b.getMonth()) return `${a.getDate()}–${formatDateOnly(end)}`

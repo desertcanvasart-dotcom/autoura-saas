@@ -9,6 +9,7 @@
 // The FX freeze (P4) is untouched by design: this adjusts the CLIENT side
 // of a booking; fx_frozen governs supplier-side itinerary costs.
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { transportLinesOf, vehicleChanges, type VehicleChange } from '@/lib/bookings/added-travellers-transport'
@@ -29,16 +30,16 @@ export async function POST(
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
     const { supabase, tenant_id, role, user } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     if (!WRITE_ROLES.includes(role || '')) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 })
+      return NextResponse.json({ success: false, error: msg('Insufficient permissions') }, { status: 403 })
     }
     const { id, cid } = await params
 
     const body = await request.json().catch(() => ({}))
     const action = body?.action
     if (action !== 'approve' && action !== 'reject') {
-      return NextResponse.json({ success: false, error: 'action must be approve or reject' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('action must be approve or reject') }, { status: 400 })
     }
 
     // RLS-scoped reads prove both records are the caller's.
@@ -59,9 +60,9 @@ export async function POST(
         .eq('booking_id', id)
         .maybeSingle(),
     ])
-    if (!booking || !cr) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    if (!booking || !cr) return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
     if (cr.status !== 'pending') {
-      return NextResponse.json({ success: false, error: 'Already resolved' }, { status: 409 })
+      return NextResponse.json({ success: false, error: msg('Already resolved') }, { status: 409 })
     }
 
     const admin = createAdminClient()
@@ -121,7 +122,7 @@ export async function POST(
         if (changes.length > 0 && body.vehicles !== 'change') {
           return NextResponse.json({
             success: false, reason: 'vehicles', people: oldPax + cr.requested_count, currency: trip?.currency ?? null, changes,
-            error: 'Some vehicles do not seat the larger group. Say whether to change them.',
+            error: msg('Some vehicles do not seat the larger group. Say whether to change them.'),
           }, { status: 409 })
         }
         for (const c of changes) {
@@ -182,6 +183,6 @@ export async function POST(
     })
   } catch (err) {
     console.error('change-request resolve error:', err)
-    return NextResponse.json({ success: false, error: 'Failed' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed') }, { status: 500 })
   }
 }

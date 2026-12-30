@@ -19,6 +19,7 @@
 // record_booking_payment() use — greatest(0, total_amount - total_paid) — so
 // the trigger reconciles to the identical figure and nothing flips later.
 
+import { msg } from '@/lib/i18n/core'
 import { extrasTotal, applyExtras, type BookingExtraLine } from '@/lib/booking-extras'
 import type { DbClient } from '@/lib/booking-extras-db'
 
@@ -55,10 +56,10 @@ export async function recomputeBookingExtras(
     return {
       ok: false,
       status: 503,
-      error: 'Extras need migration 321_booking_extras, which has not been applied to this database yet.',
+      error: msg('Extras need migration 321_booking_extras, which has not been applied to this database yet.'),
     }
   }
-  if (!booking) return { ok: false, error: 'Booking not found', status: 404 }
+  if (!booking) return { ok: false, error: msg('Booking not found'), status: 404 }
 
   if (!('base_total_cost' in booking) || !('extras_total' in booking)) {
     // Fail closed. Writing total_amount without somewhere to keep the base
@@ -66,7 +67,7 @@ export async function recomputeBookingExtras(
     return {
       ok: false,
       status: 503,
-      error: 'Extras need migration 321_booking_extras, which has not been applied to this database yet.',
+      error: msg('Extras need migration 321_booking_extras, which has not been applied to this database yet.'),
     }
   }
 
@@ -116,7 +117,7 @@ export async function recomputeBookingExtras(
     .eq('tenant_id', tenantId)
 
   if (error) {
-    return { ok: false, status: 500, error: 'Could not update the booking total' }
+    return { ok: false, status: 500, error: msg('Could not update the booking total') }
   }
 
   return {

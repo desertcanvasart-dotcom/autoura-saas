@@ -18,6 +18,7 @@
 //
 // Balance preserves whatever has been paid: new_balance = old_balance + delta.
 
+import { msg } from '@/lib/i18n/core'
 import { pricedWithChildren, quoteChildren, type FamilyQuote, type TripParty } from '@/lib/quotes/quote-travellers'
 import { roundToCurrency } from '@/lib/currency-totals'
 
@@ -63,12 +64,12 @@ export function computeAddTravellerReprice(input: {
 
   if (!Number.isFinite(oldTotal) || oldTotal <= 0 || oldPax <= 0) {
     // No priced base to extend — leave the money alone, flag for the operator.
-    return { method: 'manual', reason: 'no per-person price to extend from' }
+    return { method: 'manual', reason: msg('no per-person price to extend from') }
   }
-  if (addedPax <= 0) return { method: 'manual', reason: 'no travellers added' }
+  if (addedPax <= 0) return { method: 'manual', reason: msg('no travellers added') }
 
   if (input.adultPrice === null) {
-    return { method: 'manual', reason: 'this booking has child prices' }
+    return { method: 'manual', reason: msg('this booking has child prices') }
   }
 
   // The extras-free price is what gets divided. Falling back to the total is

@@ -3,6 +3,7 @@
 // URLs. Staff only (viewers do not open passport scans), RLS-scoped; the
 // private bucket never serves anyone a permanent URL.
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { TRAVELLER_DOCS_BUCKET } from '@/lib/portal/traveller-documents'
@@ -21,7 +22,7 @@ export async function GET(
     const denied = roleDenied(authResult.role, 'staff')
     if (denied) return denied
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     const { id } = await params
 
     // RLS-scoped: rows come back only for the caller's own tenant. The
@@ -38,7 +39,7 @@ export async function GET(
         return NextResponse.json({ success: true, documents: [] })
       }
       console.error('traveller-documents query failed:', error.message)
-      return NextResponse.json({ success: false, error: 'Failed to load documents' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to load documents') }, { status: 500 })
     }
 
     const admin = createAdminClient()
@@ -56,6 +57,6 @@ export async function GET(
     return NextResponse.json({ success: true, documents })
   } catch (err) {
     console.error('traveller-documents error:', err)
-    return NextResponse.json({ success: false, error: 'Failed to load documents' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to load documents') }, { status: 500 })
   }
 }

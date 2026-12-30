@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { previewBeforeSend } from '@/lib/email/show-preview'
 import { Mail } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // The same request (or a reminder) by email: sent at once through the
 // company's sender, after the person has seen it — the line becomes Requested when it has
@@ -24,6 +25,7 @@ export default function RequestByEmail({
   /** 'cancelled': email the "no longer needed" note instead of a request. */
   notice?: 'cancelled'
 }) {
+  const { t } = useI18n()
   const [busy, setBusy] = useState(false)
 
   const send = async () => {
@@ -38,11 +40,11 @@ export default function RequestByEmail({
         body: JSON.stringify(ask),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) { notify('error', data.error || 'Could not send the email'); return }
-      notify('success', data.told ? `Told by email (${data.emailed})` : data.reminded ? `Reminder emailed to ${data.emailed}` : `Requested — emailed to ${data.emailed}`)
+      if (!res.ok || !data.success) { notify('error', t(data.error || 'Could not send the email')); return }
+      notify('success', data.told ? t('Told by email ({to})', { to: data.emailed }) : data.reminded ? t('Reminder emailed to {to}', { to: data.emailed }) : t('Requested — emailed to {to}', { to: data.emailed }))
       onSent()
     } catch (e) {
-      notify('error', (e as Error).message)
+      notify('error', t((e as Error).message))
     } finally {
       setBusy(false)
     }
@@ -50,7 +52,7 @@ export default function RequestByEmail({
 
   return (
     <button type="button" disabled={busy} onClick={send} className="inline-flex items-center gap-1 text-xs text-gray-700 hover:underline disabled:opacity-50">
-      <Mail className="w-3.5 h-3.5" /> {busy ? 'Sending…' : notice ? 'Email it' : requested ? 'Remind by email' : 'Email it'}
+      <Mail className="w-3.5 h-3.5" /> {busy ? t('Sending…') : notice ? t('Email it') : requested ? t('Remind by email') : t('Email it')}
     </button>
   )
 }

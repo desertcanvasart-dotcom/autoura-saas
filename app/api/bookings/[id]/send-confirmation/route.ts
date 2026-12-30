@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
@@ -41,7 +42,7 @@ async function handle(
     }
     const { tenant_id, role } = authResult
     if (!['owner', 'admin', 'manager'].includes(role || '')) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 })
+      return NextResponse.json({ success: false, error: msg('Insufficient permissions') }, { status: 403 })
     }
 
     const body = await request.json().catch(() => ({}))
@@ -62,10 +63,10 @@ async function handle(
       .eq('tenant_id', tenant_id)
       .maybeSingle()
     if (bookingError || !booking) {
-      return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Booking not found') }, { status: 404 })
     }
     if (booking.quote_type === 'b2b') {
-      return NextResponse.json({ success: false, error: 'A partner booking is confirmed to the partner, not from here' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('A partner booking is confirmed to the partner, not from here') }, { status: 400 })
     }
 
     const b = booking as unknown as ConfirmationBooking
@@ -77,7 +78,7 @@ async function handle(
 
     if (sendVia === 'email') {
       if (!to.email) {
-        return NextResponse.json({ success: false, error: 'No email address for this client — add one to the client or the itinerary' }, { status: 400 })
+        return NextResponse.json({ success: false, error: msg('No email address for this client — add one to the client or the itinerary') }, { status: 400 })
       }
       const { subject, html } = confirmationEmail(b, company, language)
       if (preview) return previewResponse({ to: to.email, subject, html })
@@ -89,14 +90,14 @@ async function handle(
         ...(tenant?.contact_email ? { replyTo: tenant.contact_email } : {}),
       })
       if (!result.sent) {
-        return NextResponse.json({ success: false, error: 'Email is not configured (RESEND_API_KEY) — nothing was sent' }, { status: 503 })
+        return NextResponse.json({ success: false, error: msg('Email is not configured (RESEND_API_KEY) — nothing was sent') }, { status: 503 })
       }
-      return NextResponse.json({ success: true, message: `Confirmation emailed to ${to.email}` })
+      return NextResponse.json({ success: true, message: `Confirmation emailed to ${to.email}`, to: to.email })
     }
 
-    if (preview) return NextResponse.json({ success: false, error: 'Only the email has a preview' }, { status: 400 })
+    if (preview) return NextResponse.json({ success: false, error: msg('Only the email has a preview') }, { status: 400 })
     if (!to.whatsapp) {
-      return NextResponse.json({ success: false, error: 'No WhatsApp or phone number for this client' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('No WhatsApp or phone number for this client') }, { status: 400 })
     }
     const result = await sendWhatsAppMessage({
       chat: 'save', to: to.whatsapp, body: confirmationText(b, company, language), tenantId: tenant_id,
@@ -105,13 +106,13 @@ async function handle(
       } },
     })
     if (!result.success) {
-      return NextResponse.json({ success: false, error: result.error || 'WhatsApp send failed' }, { status: result.code ? 409 : 502 })
+      return NextResponse.json({ success: false, error: result.error || msg('WhatsApp send failed') }, { status: result.code ? 409 : 502 })
     }
-    return NextResponse.json({ success: true, message: `Confirmation sent by WhatsApp to ${to.whatsapp}${result.sentTemplate ? `. ${result.warning}` : ''}` })
+    return NextResponse.json({ success: true, message: `Confirmation sent by WhatsApp to ${to.whatsapp}${result.sentTemplate ? `. ${result.warning}` : ''}`, to: to.whatsapp, warning: result.sentTemplate ? result.warning : null })
   } catch (error) {
     console.error('Error sending confirmation:', error)
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Internal server error' },
+      { success: false, error: error instanceof Error ? error.message : msg('Internal server error') },
       { status: 500 }
     )
   }

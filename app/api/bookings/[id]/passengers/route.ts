@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -32,7 +33,7 @@ export async function GET(
     if (error) {
       console.error('Error fetching passengers:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to fetch passengers' },
+        { success: false, error: msg('Failed to fetch passengers') },
         { status: 500 }
       )
     }
@@ -44,7 +45,7 @@ export async function GET(
   } catch (error: any) {
     console.error('Error in passengers GET:', error)
     return NextResponse.json(
-      { success: false, error: error?.message || 'Internal server error' },
+      { success: false, error: error?.message || msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -81,7 +82,7 @@ export async function POST(
 
     if (bookingError || !booking) {
       return NextResponse.json(
-        { success: false, error: 'Booking not found' },
+        { success: false, error: msg('Booking not found') },
         { status: 404 }
       )
     }
@@ -112,7 +113,7 @@ export async function POST(
 
     if (!first_name || !last_name) {
       return NextResponse.json(
-        { success: false, error: 'First name and last name are required' },
+        { success: false, error: msg('First name and last name are required') },
         { status: 400 }
       )
     }
@@ -152,7 +153,7 @@ export async function POST(
     if (error) {
       console.error('Error creating passenger:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to create passenger' },
+        { success: false, error: msg('Failed to create passenger') },
         { status: 500 }
       )
     }
@@ -165,7 +166,7 @@ export async function POST(
   } catch (error: any) {
     console.error('Error in passenger POST:', error)
     return NextResponse.json(
-      { success: false, error: error?.message || 'Internal server error' },
+      { success: false, error: error?.message || msg('Internal server error') },
       { status: 500 }
     )
   }

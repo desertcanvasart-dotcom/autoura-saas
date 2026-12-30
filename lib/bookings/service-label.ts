@@ -7,6 +7,8 @@
 // no supplier yet has none: it never borrows the service name as a supplier
 // (the 2026-10-30 click-through found "Hello day_tour," in a request).
 
+import { msg } from '@/lib/i18n/core'
+
 /** "day_tour sedan Cairo" → "Day tour sedan Cairo"; plain names unchanged. */
 export function humanService(name: string | null | undefined): string | null {
   const s = (name ?? '').trim()
@@ -17,14 +19,22 @@ export function humanService(name: string | null | undefined): string | null {
 }
 
 const TYPE_WORD: Record<string, string> = {
-  transport: 'Transfer', guide: 'Guide', restaurant: 'Meal', hotel: 'Hotel', cruise: 'Cruise',
-  activity_provider: 'Activity', airport_staff: 'Airport assistance', hotel_staff: 'Hotel assistance',
+  transport: msg('Transfer'), guide: msg('Guide'), restaurant: msg('Meal'), hotel: msg('Hotel'), cruise: msg('Cruise'),
+  activity_provider: msg('Activity'), airport_staff: msg('Airport assistance'), hotel_staff: msg('Hotel assistance'),
 }
 
 /** What the line is: its description, else the kind of service. */
 export function lineService(l: { service_description?: string | null; supplier_type?: string | null }): string {
-  return humanService(l.service_description) ?? TYPE_WORD[(l.supplier_type ?? '').trim()] ?? humanService(l.supplier_type) ?? 'Service'
+  return humanService(l.service_description) ?? TYPE_WORD[(l.supplier_type ?? '').trim()] ?? humanService(l.supplier_type) ?? msg('Service')
 }
+
+const KIND: Record<string, string> = {
+  transport: msg('Transport'), guide: msg('Guide'), restaurant: msg('Restaurant'), hotel: msg('Hotel'), cruise: msg('Cruise'),
+  activity: msg('Activity'), flight: msg('Flight'),
+}
+
+/** The kind of supplier a line needs, for the list's Type column. */
+export const supplierKindLabel = (type: string | null | undefined): string => KIND[type ?? ''] ?? humanService(type) ?? ''
 
 /** Who covers it, or null when nobody is chosen yet. */
 export function lineSupplier(l: { supplier_name?: string | null }): string | null {

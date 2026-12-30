@@ -9,6 +9,7 @@
 // (a refused answer writes nothing), then the fields, then the status through
 // the one writer, as the supplier; then the office's bell.
 
+import { msg } from '@/lib/i18n/core'
 import { lineService, lineSupplier } from '@/lib/bookings/service-label'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { assignWhat, parseSupplierAction, targetStatus } from '@/lib/supplier-reply-link'
@@ -87,7 +88,7 @@ export async function applySupplierAnswer(
   // answer is a normal answer, not "already answered" (2026-10-30 click-through).
   if (normalizeStatus(line.status) === 'pending') {
     const sent = await transitionServiceBooking(db, tenantId, {
-      id: line.id, bookingId, to: 'requested', ...who, note: 'Opened the request (the office had not marked it sent)',
+      id: line.id, bookingId, to: 'requested', ...who, note: msg('Opened the request (the office had not marked it sent)'),
     })
     if (!sent.ok && sent.status !== 409) return { ok: false, status: sent.status, error: 'Could not save — please try again' }
     line = { ...line, status: 'requested' }

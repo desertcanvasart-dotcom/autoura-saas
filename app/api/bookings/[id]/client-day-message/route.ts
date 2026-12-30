@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { previewResponse } from '@/lib/email/email-preview'
@@ -38,7 +39,7 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { supabase, tenant_id } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { id } = await params
   const { lines, error } = await loadLines(supabase, tenant_id, id)
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
@@ -55,15 +56,15 @@ async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
   const denied = roleDenied(auth.role, 'manage')
   if (denied) return denied
   const { supabase, tenant_id, user } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { id } = await params
   const body = await request.json().catch(() => ({}))
-  if (!isDate(body.date)) return NextResponse.json({ success: false, error: 'Choose a day' }, { status: 400 })
+  if (!isDate(body.date)) return NextResponse.json({ success: false, error: msg('Choose a day') }, { status: 400 })
 
   const { lines: all, error } = await loadLines(supabase, tenant_id, id)
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   const lines = linesForDay(all, body.date)
-  if (lines.length === 0) return NextResponse.json({ success: false, error: 'No services on that day' }, { status: 404 })
+  if (lines.length === 0) return NextResponse.json({ success: false, error: msg('No services on that day') }, { status: 404 })
 
   // Note it on each of the day's lines (WhatsApp: the office says it sent it; email: it went).
   const noteSent = async (channel: 'whatsapp' | 'email', note: string) => {
@@ -79,13 +80,13 @@ async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
   }
 
   if (body.sent === true && !preview) {
-    const failed = await noteSent('whatsapp', "Client sent the day's details")
+    const failed = await noteSent('whatsapp', msg("Client sent the day's details"))
     if (failed) return NextResponse.json({ success: false, error: failed }, { status: 500 })
     return NextResponse.json({ success: true, told: true })
   }
 
   const { data: booking } = await supabase.from('bookings').select('itinerary_id, client_id').eq('id', id).eq('tenant_id', tenant_id).maybeSingle()
-  if (!booking) return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
+  if (!booking) return NextResponse.json({ success: false, error: msg('Booking not found') }, { status: 404 })
   const [{ data: tenant }, { data: itinerary }, { data: client }] = await Promise.all([
     supabase.from('tenants').select('company_name, operating_country, contact_email, email_domain, email_from_local, email_domain_status').eq('id', tenant_id).maybeSingle(),
     booking.itinerary_id
@@ -108,7 +109,7 @@ async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
   if (body.channel === 'email' || preview) {
     // The same message by email, sent now (the office pressed it).
     const to = ((client?.email || itinerary?.client_email) as string | null)?.trim()
-    if (!to) return NextResponse.json({ success: false, error: 'No email for this client — add one on the client, or use WhatsApp' }, { status: 409 })
+    if (!to) return NextResponse.json({ success: false, error: msg('No email for this client — add one on the client, or use WhatsApp') }, { status: 409 })
     const day = dayName(body.date, language)
     const mail = { to, subject: language === 'es' ? ES_DAY.subject(day) : `Your details for ${day}`, html: messageEmailHtml(message) }
     if (preview) return previewResponse(mail)
@@ -117,7 +118,7 @@ async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
       from: resolveSender(tenant ?? {}, process.env.RESEND_FROM_EMAIL || '').from,
       ...(tenant?.contact_email ? { replyTo: tenant.contact_email as string } : {}),
     })
-    if (!sent.success) return NextResponse.json({ success: false, error: sent.suppressed ? 'That address bounced before — check it on the client' : `Email not sent: ${sent.error ?? 'unknown error'}` }, { status: 502 })
+    if (!sent.success) return NextResponse.json({ success: false, error: sent.suppressed ? msg('That address bounced before — check it on the client') : `Email not sent: ${sent.error ?? 'unknown error'}` }, { status: 502 })
     const failed = await noteSent('email', `Client emailed the day's details (${to})`)
     if (failed) return NextResponse.json({ success: false, error: failed }, { status: 500 })
     return NextResponse.json({ success: true, told: true, emailed: to })

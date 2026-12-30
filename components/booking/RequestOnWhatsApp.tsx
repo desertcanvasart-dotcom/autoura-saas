@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { MessageCircle } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // Ask the supplier for this line from the office's OWN WhatsApp (D2): the
 // message is pre-typed with the supplier's one-tap reply link; WhatsApp opens,
@@ -25,6 +26,7 @@ export default function RequestOnWhatsApp({
   onSent: () => void
   notify: (type: 'success' | 'error' | 'info', message: string) => void
 }) {
+  const { t } = useI18n()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState<string | null>(null)
@@ -35,10 +37,10 @@ export default function RequestOnWhatsApp({
     try {
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(notice ? { notice } : {}) })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) { notify('error', data.error || 'Could not prepare the message'); return }
+      if (!res.ok || !data.success) { notify('error', t(data.error || 'Could not prepare the message')); return }
       window.open(data.data.whatsapp_url, '_blank', 'noopener')
-      if (data.data.phone_warning) notify('info', data.data.phone_warning)
-      else if (!data.data.phone) notify('info', 'No WhatsApp number on this supplier — pick the chat in WhatsApp')
+      if (data.data.phone_warning) notify('info', t(data.data.phone_warning))
+      else if (!data.data.phone) notify('info', t('No WhatsApp number on this supplier — pick the chat in WhatsApp'))
       setLink(data.data.url ?? null)
       setAsking(true)
     } finally {
@@ -51,8 +53,8 @@ export default function RequestOnWhatsApp({
     try {
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sent: true, ...(notice ? { notice } : {}) }) })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) { notify('error', data.error || 'Could not save'); return }
-      notify('success', data.told ? 'Noted — supplier told' : data.reminded ? 'Reminder noted' : 'Requested — waiting for their answer')
+      if (!res.ok || !data.success) { notify('error', t(data.error || 'Could not save')); return }
+      notify('success', data.told ? t('Noted — supplier told') : data.reminded ? t('Reminder noted') : t('Requested — waiting for their answer'))
       setAsking(false)
       onSent()
     } finally {
@@ -63,18 +65,18 @@ export default function RequestOnWhatsApp({
   if (asking) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs">
-        <span className="text-gray-600">Did you send it?</span>
-        <button type="button" disabled={busy} onClick={confirm} className="px-2 py-0.5 rounded bg-primary-600 text-white font-medium disabled:opacity-50">Yes</button>
-        <button type="button" disabled={busy} onClick={() => setAsking(false)} className="px-2 py-0.5 rounded border border-gray-300 text-gray-700">No</button>
+        <span className="text-gray-600">{t('Did you send it?')}</span>
+        <button type="button" disabled={busy} onClick={confirm} className="px-2 py-0.5 rounded bg-primary-600 text-white font-medium disabled:opacity-50">{t('Yes')}</button>
+        <button type="button" disabled={busy} onClick={() => setAsking(false)} className="px-2 py-0.5 rounded border border-gray-300 text-gray-700">{t('No')}</button>
         {link && (
-          <button type="button" onClick={() => { void navigator.clipboard?.writeText(link); notify('info', 'Reply link copied') }} className="text-blue-700 hover:underline">Copy link</button>
+          <button type="button" onClick={() => { void navigator.clipboard?.writeText(link); notify('info', t('Reply link copied')) }} className="text-blue-700 hover:underline">{t('Copy link')}</button>
         )}
       </span>
     )
   }
   return (
     <button type="button" disabled={busy} onClick={open} className="inline-flex items-center gap-1 text-xs text-green-700 hover:underline disabled:opacity-50">
-      <MessageCircle className="w-3.5 h-3.5" /> {notice ? 'Tell them it’s not needed' : requested ? 'Remind on WhatsApp' : 'Ask on WhatsApp'}
+      <MessageCircle className="w-3.5 h-3.5" /> {notice ? t('Tell them it’s not needed') : requested ? t('Remind on WhatsApp') : t('Ask on WhatsApp')}
     </button>
   )
 }

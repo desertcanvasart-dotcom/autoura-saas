@@ -51,6 +51,6 @@ describe('telling a supplier "not needed" by email', () => {
 
 describe('older lines', () => {
   it('a covered line with no supplier says "Supplier not recorded", not "No supplier yet"', () => {
-    expect(read('components/booking/BookingSuppliersPanel.tsx')).toContain("'Supplier not recorded' : 'No supplier yet'")
+    expect(read('components/booking/BookingSuppliersPanel.tsx')).toContain("t('Supplier not recorded') : t('No supplier yet')")
   })
 })

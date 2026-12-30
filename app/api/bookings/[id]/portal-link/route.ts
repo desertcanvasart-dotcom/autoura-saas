@@ -4,6 +4,7 @@
 // from inside the portal. Staff-authenticated; the same lifecycle helpers as
 // the in-portal coordinator, so the one-live-link rule cannot drift.
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { mintOrReusePassengerLink } from '@/lib/booking-portal'
@@ -24,7 +25,7 @@ export async function POST(
     if (denied) return denied
     const { supabase, tenant_id, user } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
     const { id } = await params
 
@@ -35,7 +36,7 @@ export async function POST(
       .eq('id', id)
       .maybeSingle()
     if (!booking) {
-      return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Booking not found') }, { status: 404 })
     }
 
     const admin = createAdminClient()
@@ -48,7 +49,7 @@ export async function POST(
       createdBy: user?.id ?? null,
     })
     if ('error' in minted) {
-      return NextResponse.json({ success: false, error: 'Could not create the link (database migration pending?)' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Could not create the link (database migration pending?)') }, { status: 500 })
     }
     // An absolute link even where NEXT_PUBLIC_APP_URL is unset: a bare
     // "/portal/…" pasted into WhatsApp opened nothing.
@@ -84,7 +85,7 @@ export async function POST(
     return NextResponse.json({ success: true, kind: 'portal', url: `${base}/portal/${minted.token}`, created: minted.created })
   } catch (error) {
     console.error('portal-link error:', error)
-    return NextResponse.json({ success: false, error: 'Failed' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed') }, { status: 500 })
   }
 }
 
@@ -101,7 +102,7 @@ async function bookingLinks(id: string) {
   const { supabase, tenant_id, role } = authResult
   // RLS-scoped read proves the booking is the caller's.
   const { data: booking } = await supabase.from('bookings').select('id').eq('id', id).maybeSingle()
-  if (!booking) return { response: NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 }) }
+  if (!booking) return { response: NextResponse.json({ success: false, error: msg('Booking not found') }, { status: 404 }) }
   return { tenant_id, role }
 }
 
@@ -127,7 +128,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (denied) return denied
   const body = await request.json().catch(() => ({}))
   if (typeof body?.locked !== 'boolean') {
-    return NextResponse.json({ success: false, error: 'locked must be true or false' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('locked must be true or false') }, { status: 400 })
   }
   const { error } = await createAdminClient()
     .from('booking_portal_links')
@@ -135,6 +136,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     .eq('tenant_id', ctx.tenant_id)
     .eq('booking_id', id)
     .is('revoked_at', null)
-  if (error) return NextResponse.json({ success: false, error: 'Could not change the lock' }, { status: 500 })
+  if (error) return NextResponse.json({ success: false, error: msg('Could not change the lock') }, { status: 500 })
   return NextResponse.json({ success: true, locked: body.locked })
 }

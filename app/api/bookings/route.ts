@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { isViewer, withoutNotes } from '@/lib/viewer-reads'
@@ -71,7 +72,7 @@ export async function GET(request: NextRequest) {
     if (error) {
       console.error('❌ Error fetching bookings:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to fetch bookings' },
+        { success: false, error: msg('Failed to fetch bookings') },
         { status: 500 }
       )
     }
@@ -85,7 +86,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('❌ Error in bookings GET:', error)
     return NextResponse.json(
-      { success: false, error: error?.message || 'Internal server error' },
+      { success: false, error: error?.message || msg('Internal server error') },
       { status: 500 }
     )
   }

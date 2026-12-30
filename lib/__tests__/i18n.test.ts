@@ -6,6 +6,8 @@ import {
   DICTIONARY_AREAS, UI_LANGUAGES, resolveUiLanguage, translate, translatePlural,
   type Dictionary, type UiLanguage,
 } from '@/lib/i18n/core'
+import { TRIP_WORDS_EN } from '@/lib/customer-language/trip-words'
+import { FLIGHT_WORDS } from '@/lib/flights/flight'
 import { formatAmount, formatDate } from '@/lib/i18n/format'
 import {
   MAIN_NAV, SETTINGS_NAV, RATE_GROUPS, JUMP_ONLY_PAGES, PLATFORM_ADMIN_LINK, SETTINGS_LINK, settingsItems,
@@ -71,10 +73,29 @@ const TRANSLATED = [
   'components/pricing/DayBand.tsx',
   'components/inbox/AppEmailPreview.tsx',
   'components/inbox/EmailPreviewFrame.tsx',
+  'app/bookings/page.tsx',
+  'app/bookings/[id]/page.tsx',
+  'components/BookingExtrasPanel.tsx',
+  'components/booking/BookingStatusControl.tsx',
+  'components/booking/BookingSuppliersPanel.tsx',
+  'components/booking/ChatBookingBar.tsx',
+  'components/booking/ClientDayMessage.tsx',
+  'components/booking/CoverLinePicker.tsx',
+  'components/booking/LineHistory.tsx',
+  'components/booking/LineWhenWhere.tsx',
+  'components/booking/RequestByEmail.tsx',
+  'components/booking/RequestOnWhatsApp.tsx',
+  'components/booking/ReviewRequestDialog.tsx',
+  'components/booking/RoomingPanel.tsx',
+  'components/booking/TripCashPanel.tsx',
+  'components/booking/TripCheckCard.tsx',
+  'components/bookings/BookingListViews.tsx',
+  'components/flights/FlightsForm.tsx',
+  'components/nav/TripNav.tsx',
 ]
 
 /** The same in every language: names, keys, examples. */
-const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'https://'])
+const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'https://'])
 
 /** Words that reach t() through a variable, so reading the code cannot find them. */
 const FROM_SERVICES = [
@@ -87,6 +108,8 @@ const FROM_SERVICES = [
   'Budget', 'Standard', 'Deluxe', 'Luxury',
   // The customer languages (lib/customer-language/languages.ts).
   'English', 'Spanish', 'French', 'German', 'Italian', 'Japanese', 'Portuguese', 'Dutch', 'Russian', 'Chinese', 'Korean', 'Not translated.',
+  // The traveller's flight form, as the office reads it (components/flights/FlightsForm).
+  ...FLIGHT_WORDS.map(k => TRIP_WORDS_EN[k]),
 ]
 
 function sources(dir: string): string[] {
@@ -195,7 +218,7 @@ describe.each(translated)('the %s lists', language => {
 
 describe('translated screens', () => {
   const ATTRIBUTES = new Set(['placeholder', 'title', 'label', 'alt', 'aria-label'])
-  const SETTERS = /^(showToast|set(Error|Message|Notice|LinkProblem|SwitchError))$/
+  const SETTERS = /^(showToast|notify|set(Error|Message|Notice|LinkProblem|SwitchError))$/
 
   it.each(TRANSLATED)('%s has no English typed straight into it', file => {
     const found: string[] = []
@@ -211,7 +234,7 @@ describe('translated screens', () => {
       } else if (ts.isJsxExpression(node) && node.expression && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) {
         literals(node.expression).forEach(check)
       } else if (ts.isCallExpression(node) && SETTERS.test(node.expression.getText())) {
-        const argument = node.arguments[node.expression.getText() === 'showToast' ? 1 : 0]
+        const argument = node.arguments[node.expression.getText() === 'showToast' || node.expression.getText() === 'notify' ? 1 : 0]
         if (argument) literals(argument).forEach(check)
       }
     })

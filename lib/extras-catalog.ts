@@ -26,6 +26,7 @@
 // null is better than a plausible number: what cannot be priced comes back
 // unpriced and says why.
 
+import { ENGLISH, msg } from '@/lib/i18n/core'
 import { usableRate } from '@/lib/pricing/usable-rate'
 import { roundToCurrency } from '@/lib/currency-totals'
 
@@ -83,7 +84,11 @@ export interface PricedCatalogItem {
   supplier_currency: string | null
   unit_price: number | null
   price_note: string
+  /** The note in pieces, for the screen to say in the staff member's language. */
+  note_parts: PriceNotePart[]
 }
+export interface PriceNotePart { text: string; vars?: Record<string, string | number> }
+export const priceNote = (parts: PriceNotePart[]) => ({ price_note: parts.map(p => ENGLISH.t(p.text, p.vars)).join(', '), note_parts: parts })
 
 /**
  * What to charge for one catalogue row, and what it costs us.
@@ -113,12 +118,12 @@ export function priceCatalogItem(input: PriceCatalogItemInput): PricedCatalogIte
   if (override != null) {
     const price = toBooking(override)
     return price == null
-      ? { supplier_cost, supplier_currency, unit_price: null, price_note: noRateNote(rateCurrency, bookingCurrency) }
+      ? { supplier_cost, supplier_currency, unit_price: null, ...priceNote([noRate(rateCurrency, bookingCurrency)]) }
       : {
           supplier_cost,
           supplier_currency,
           unit_price: roundToCurrency(price, bookingCurrency),
-          price_note: `the price set on this option${conversionSuffix(rateCurrency, bookingCurrency)}`,
+          ...priceNote([{ text: msg('the price set on this option') }, ...conversion(rateCurrency, bookingCurrency)]),
         }
   }
 
@@ -127,21 +132,21 @@ export function priceCatalogItem(input: PriceCatalogItemInput): PricedCatalogIte
       supplier_cost: null,
       supplier_currency: null,
       unit_price: null,
-      price_note: 'no rate on file — set the price before offering it',
+      ...priceNote([{ text: msg('no rate on file — set the price before offering it') }]),
     }
   }
 
   const withMargin = cost * (1 + marginPercent / 100)
   const price = toBooking(withMargin)
   if (price == null) {
-    return { supplier_cost, supplier_currency, unit_price: null, price_note: noRateNote(rateCurrency, bookingCurrency) }
+    return { supplier_cost, supplier_currency, unit_price: null, ...priceNote([noRate(rateCurrency, bookingCurrency)]) }
   }
 
   return {
     supplier_cost,
     supplier_currency,
     unit_price: roundToCurrency(price, bookingCurrency),
-    price_note: `cost + ${marginPercent}% margin${conversionSuffix(rateCurrency, bookingCurrency)}`,
+    ...priceNote([{ text: msg('cost + {margin}% margin'), vars: { margin: marginPercent } }, ...conversion(rateCurrency, bookingCurrency)]),
   }
 }
 
@@ -159,18 +164,18 @@ export function entranceFeeBasis(row: { non_eur_rate?: unknown; eur_rate?: unkno
   basis: string | null
 } {
   const nonEur = usableRate(row.non_eur_rate)
-  if (nonEur != null) return { cost: nonEur, basis: 'non-EUR passport rate' }
+  if (nonEur != null) return { cost: nonEur, basis: msg('non-EUR passport rate') }
   const eur = usableRate(row.eur_rate)
-  if (eur != null) return { cost: eur, basis: 'EUR passport rate' }
+  if (eur != null) return { cost: eur, basis: msg('EUR passport rate') }
   return { cost: null, basis: null }
 }
 
-function noRateNote(from: string, to: string): string {
-  return `no exchange rate for ${normalise(from)} → ${normalise(to)} — set the price yourself`
+function noRate(from: string, to: string): PriceNotePart {
+  return { text: msg('no exchange rate for {from} → {to} — set the price yourself'), vars: { from: normalise(from), to: normalise(to) } }
 }
 
-function conversionSuffix(from: string, to: string): string {
-  return normalise(from) === normalise(to) ? '' : `, converted from ${normalise(from)}`
+function conversion(from: string, to: string): PriceNotePart[] {
+  return normalise(from) === normalise(to) ? [] : [{ text: msg('converted from {currency}'), vars: { currency: normalise(from) } }]
 }
 
 function normalise(currency: unknown): string {

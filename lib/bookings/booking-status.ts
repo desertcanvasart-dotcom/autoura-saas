@@ -15,6 +15,7 @@
 // confirmed (supplierBacking). The operator may go ahead anyway with an
 // explicit acknowledgement, which is recorded (bookings.status_override).
 
+import { msg } from '@/lib/i18n/core'
 import { supplierBacking, type SupplierBacking } from '@/lib/bookings/booking-suppliers'
 
 export const OPERATOR_STATUS_CHOICES = ['active', 'in_progress', 'completed', 'cancelled'] as const
@@ -50,7 +51,7 @@ export function checkStatusChange(
   if (!needsBacking || backing.backed) return { ok: true, backing, overridden: false }
   if (overrideAcknowledged) return { ok: true, backing, overridden: true }
   const message = backing.total === 0
-    ? 'This booking has no suppliers listed. Sync them from the itinerary first, or go ahead anyway.'
+    ? msg('This booking has no suppliers listed. Sync them from the itinerary first, or go ahead anyway.')
     : `${backing.confirmed} of ${backing.total} suppliers are confirmed. Confirm the rest, or go ahead anyway.`
   return { ok: false, code: 'supplier_status_unbacked', backing, message }
 }
