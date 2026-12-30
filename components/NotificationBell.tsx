@@ -17,6 +17,9 @@ interface Notification {
   created_at: string
 }
 
+/** Background asks closer together than this are dropped. */
+const BACKGROUND_GAP_MS = 5000
+
 export default function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false)
   const [notifications, setNotifications] = useState<Notification[]>([])
@@ -25,21 +28,44 @@ export default function NotificationBell() {
   const dropdownRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
 
-  // Fetch notifications
-  const fetchNotifications = async () => {
+  // Fetch notifications. Background asks (the timer, the sidebar's signal)
+  // wait while one is already under way or one finished a moment ago:
+  // on every page load the mount fetch, the sidebar's signal and the first
+  // timer overlapped, and the bell asked two or three times in three seconds
+  // (measured on the live site, 2026-12-30). Opening the panel always asks.
+  const inFlight = useRef(false)
+  const lastFetchedAt = useRef(0)
+  const trailing = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const fetchNotifications = async (force = false) => {
+    const wait = lastFetchedAt.current + BACKGROUND_GAP_MS - Date.now()
+    if (!force && (inFlight.current || wait > 0)) {
+      // Not dropped, only held: the sidebar's signal means new notifications
+      // may just have been filed, so one ask follows when the gap is over.
+      if (!trailing.current) {
+        trailing.current = setTimeout(() => { trailing.current = null; fetchNotifications() }, Math.max(wait, 1000))
+      }
+      return
+    }
+    if (inFlight.current) return
+    inFlight.current = true
     setLoading(true)
     try {
       const response = await fetch('/api/notifications?limit=10&unreadOnly=false')
       if (response.ok) {
         const data = await response.json()
         if (data.success) {
-          setNotifications(data.data || [])
-          setUnreadCount((data.data || []).filter((n: Notification) => !n.is_read).length)
+          const list: Notification[] = data.data || []
+          setNotifications(list)
+          // The server's count covers every unread notification, not only
+          // the ten listed here (the badge stopped at 10).
+          setUnreadCount(typeof data.unreadCount === 'number' ? data.unreadCount : list.filter(n => !n.is_read).length)
         }
       }
     } catch (error) {
       console.error('Error fetching notifications:', error)
     } finally {
+      lastFetchedAt.current = Date.now()
+      inFlight.current = false
       setLoading(false)
     }
   }
@@ -47,20 +73,25 @@ export default function NotificationBell() {
   // Fetch on mount and when opened
   useEffect(() => {
     fetchNotifications()
-    
+
     // Poll every 30 seconds for new notifications, and straight after the
     // sidebar's Gmail check (which is what files new-email notifications).
-    const interval = setInterval(fetchNotifications, 30000)
-    window.addEventListener(NOTIFICATIONS_REFRESH_EVENT, fetchNotifications)
+    // A hidden tab does not ask; it catches up when it is shown again.
+    const background = () => { if (document.visibilityState === 'visible') fetchNotifications() }
+    const interval = setInterval(background, 30000)
+    window.addEventListener(NOTIFICATIONS_REFRESH_EVENT, background)
+    document.addEventListener('visibilitychange', background)
     return () => {
       clearInterval(interval)
-      window.removeEventListener(NOTIFICATIONS_REFRESH_EVENT, fetchNotifications)
+      if (trailing.current) clearTimeout(trailing.current)
+      window.removeEventListener(NOTIFICATIONS_REFRESH_EVENT, background)
+      document.removeEventListener('visibilitychange', background)
     }
   }, [])
 
   useEffect(() => {
     if (isOpen) {
-      fetchNotifications()
+      fetchNotifications(true)
     }
   }, [isOpen])
 

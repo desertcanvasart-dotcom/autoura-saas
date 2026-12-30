@@ -47,3 +47,35 @@ export async function currentMembership<T = Record<string, unknown>>(
     .eq('status', 'active')
     .maybeSingle()
 }
+
+interface MembershipListQuery<T> {
+  select: (cols: string) => MembershipListQuery<T>
+  eq: (col: string, value: string) => MembershipListQuery<T>
+  then: PromiseLike<{ data: T[] | null; error: { message?: string } | null }>['then']
+}
+
+/**
+ * The same answer as currentMembership, in ONE wait instead of two: the
+ * database's choice of company and the user's active memberships are asked
+ * for side by side, and the row for the chosen company is picked here.
+ * get_user_tenant_id() still decides — this never chooses a company itself.
+ * `columns` must include tenant_id (or be '*').
+ *
+ * For the browser's start-up, where each wait is a full trip from the user's
+ * device (measured 0.2–0.4 s each on the live site, 2026-12-30).
+ */
+export async function currentMembershipSideBySide<T extends { tenant_id: string }>(
+  db: MembershipDb,
+  userId: string,
+  columns: string,
+): Promise<{ data: T | null; error: { message?: string } | null }> {
+  const list = (db.from('tenant_members') as MembershipListQuery<T>)
+    .select(columns)
+    .eq('user_id', userId)
+    .eq('status', 'active')
+  const [current, rows] = await Promise.all([currentTenantId(db), list])
+  if (current.error) return { data: null, error: current.error }
+  if (!current.tenantId) return { data: null, error: null }
+  if (rows.error) return { data: null, error: rows.error }
+  return { data: (rows.data ?? []).find(r => r.tenant_id === current.tenantId) ?? null, error: null }
+}

@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { currentMembership, type MembershipDb } from '@/lib/current-membership'
+import { currentMembershipSideBySide, type MembershipDb } from '@/lib/current-membership'
 import { createClient } from '@/app/supabase'
 import type { Json } from '@/types/database.types'
 import { useAuth } from './AuthContext'
@@ -128,25 +128,33 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
   // the user changes.
   const retryCount = useRef(0)
 
-  // Fetch tenant data when user is authenticated
-  // Wait for auth to finish loading before making decisions
+  // Fetch tenant data as soon as the signed-in user is known. This used to
+  // wait for the auth provider to finish loading the PROFILE first, which the
+  // company does not depend on: one whole trip to the server spent waiting.
+  // `loading` stays true until the company is here, so nothing flashes.
+  const startedForUserId = useRef<string | null>(null)
   useEffect(() => {
+    if (user) {
+      // authLoading turning false for the same person must not fetch again.
+      if (startedForUserId.current === user.id) return
+      startedForUserId.current = user.id
+      retryCount.current = 0
+      fetchTenantData()
+      return
+    }
+
     // If auth is still loading, keep tenant loading true to prevent flash
     if (authLoading) {
       setLoading(true)
       return
     }
 
-    if (user) {
-      retryCount.current = 0
-      fetchTenantData()
-    } else {
-      // Auth is done loading and there's no user - clear data
-      setTenant(null)
-      setTenantMember(null)
-      setFeatures(null)
-      setLoading(false)
-    }
+    // Auth is done loading and there's no user - clear data
+    startedForUserId.current = null
+    setTenant(null)
+    setTenantMember(null)
+    setFeatures(null)
+    setLoading(false)
     // user?.id, not user: the auth provider keeps the object identity stable
     // for the same person, but depending on the id makes this effect immune
     // to upstream identity churn regardless — a re-fetch here flips `loading`
@@ -175,7 +183,8 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
       // none at all was reported as a fetch failure and retried forever.
       // The current company is the database's answer (the chosen one, else
       // the oldest) — the same one RLS filters by. lib/current-membership.ts
-      const { data: memberData, error: memberError } = await currentMembership<TenantMemberRow>(
+      // Asked side by side with the list of the user's memberships: one wait.
+      const { data: memberData, error: memberError } = await currentMembershipSideBySide<TenantMemberRow>(
         supabase as unknown as MembershipDb,
         user.id,
         '*',
@@ -203,36 +212,35 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         status: memberData.status as TenantMember['status'],
       })
 
-      // 2. Get tenant details
-      // The row holds the company's margins, so a viewer's login cannot read
-      // it (migration 569): the server sends them the rest.
-      const { data: tenantData, error: tenantError } = memberData.role === 'viewer'
-        ? await companyForViewer()
-        : await supabase
-          .from('tenants')
+      // 2 + 3. The company and its features, side by side (they were asked
+      // for one after the other; neither needs the other's answer).
+      // The company row holds the company's margins, so a viewer's login
+      // cannot read it (migration 569): the server sends them the rest.
+      const [{ data: tenantData, error: tenantError }, { data: featuresData, error: featuresError }] = await Promise.all([
+        memberData.role === 'viewer'
+          ? companyForViewer()
+          : supabase
+            .from('tenants')
+            .select('*')
+            .eq('id', memberData.tenant_id)
+            .single(),
+        supabase
+          .from('tenant_features')
           .select('*')
-          .eq('id', memberData.tenant_id)
-          .single()
+          .eq('tenant_id', memberData.tenant_id)
+          .single(),
+      ])
 
       if (tenantError) {
         console.error('Error fetching tenant:', tenantError)
         throw tenantError
       }
-
-      setTenant(tenantData)
-
-      // 3. Get tenant features
-      const { data: featuresData, error: featuresError } = await supabase
-        .from('tenant_features')
-        .select('*')
-        .eq('tenant_id', memberData.tenant_id)
-        .single()
-
       if (featuresError) {
         console.error('Error fetching tenant features:', featuresError)
         throw featuresError
       }
 
+      setTenant(tenantData)
       setFeatures(featuresData)
 
     } catch (error) {
