@@ -75,7 +75,7 @@ So the app is roughly **8,000 to 9,000 phrases**.
 - **Spreadsheets.** Spanish Excel writes decimals with a comma. The rate imports read only `12.50` today.
 - **Plurals.** About 190 places build "1 day / 2 days" by adding an "s". They need proper plural rules.
 - **Longer text.** Spanish runs about 20–30% longer. About 580 table headings and 400 spots that cut or forbid line breaks need a visual check.
-- **Page weight.** The browser code has a fixed size limit (2592 KB). The translation files will be loaded as data, only the active language, so they do not count against it. The translation tool itself adds a little; if it does not fit, the owner is asked first.
+- **Page weight.** The browser code has a fixed size limit (2720 KB since 2026-12-31). The translation files will be loaded as data, only the active language, so they do not count against it. The translation tool itself adds a little; if it does not fit, the owner is asked first.
 - **New English keeps arriving.** Other work adds screens every day. An automatic check must fail when a translated area gets English text with no translation.
 
 ## 3. How it would work
