@@ -1,9 +1,10 @@
 'use client'
 
+import { useReportWords } from '@/components/reports/useReportWords'
+import { msg } from '@/lib/i18n/core'
 import { useState, useEffect, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { getCurrencySymbol } from '@/lib/currency'
 import { 
   ArrowLeft,
   TrendingUp,
@@ -107,7 +108,7 @@ interface Expense {
 }
 
 /** A YYYY-MM-DD day as written (new Date('2026-03-04') showed the day before west of UTC). */
-function fmtDay(day: string | null | undefined): string {
+function englishDay(day: string | null | undefined): string {
   if (!day) return '—'
   const [y, m, d] = day.slice(0, 10).split('-').map(Number)
   if (!y || !m || !d) return '—'
@@ -115,40 +116,41 @@ function fmtDay(day: string | null | undefined): string {
 }
 
 const CATEGORY_CONFIG: Record<string, { label: string; icon: LucideIcon; color: string }> = {
-  guide: { label: 'Tour Guide', icon: UserRound, color: 'bg-blue-100 text-blue-700' },
-  driver: { label: 'Driver', icon: Car, color: 'bg-primary-100 text-primary-700' },
-  hotel: { label: 'Hotel', icon: Hotel, color: 'bg-primary-100 text-primary-700' },
-  transportation: { label: 'Transportation', icon: Bus, color: 'bg-primary-100 text-primary-700' },
-  entrance: { label: 'Entrance Fees', icon: Ticket, color: 'bg-primary-100 text-primary-700' },
-  meal: { label: 'Meals', icon: UtensilsCrossed, color: 'bg-amber-100 text-amber-700' },
-  airport_staff: { label: 'Airport Staff', icon: Plane, color: 'bg-primary-100 text-primary-700' },
-  hotel_staff: { label: 'Hotel Staff', icon: ConciergeBell, color: 'bg-primary-100 text-primary-700' },
-  ground_handler: { label: 'Ground Handler', icon: Luggage, color: 'bg-primary-100 text-primary-700' },
-  tipping: { label: 'Tipping', icon: Banknote, color: 'bg-green-100 text-green-700' },
-  permits: { label: 'Permits', icon: ClipboardList, color: 'bg-amber-100 text-amber-700' },
-  toll: { label: 'Toll Fees', icon: Milestone, color: 'bg-stone-100 text-stone-700' },
-  parking: { label: 'Parking', icon: SquareParking, color: 'bg-slate-100 text-slate-700' },
-  fuel: { label: 'Fuel', icon: Fuel, color: 'bg-red-100 text-red-700' },
-  other: { label: 'Other', icon: Package, color: 'bg-gray-100 text-gray-700' }
+  guide: { label: msg('Tour Guide'), icon: UserRound, color: 'bg-blue-100 text-blue-700' },
+  driver: { label: msg('Driver'), icon: Car, color: 'bg-primary-100 text-primary-700' },
+  hotel: { label: msg('Hotel'), icon: Hotel, color: 'bg-primary-100 text-primary-700' },
+  transportation: { label: msg('Transportation'), icon: Bus, color: 'bg-primary-100 text-primary-700' },
+  entrance: { label: msg('Entrance Fees'), icon: Ticket, color: 'bg-primary-100 text-primary-700' },
+  meal: { label: msg('Meals'), icon: UtensilsCrossed, color: 'bg-amber-100 text-amber-700' },
+  airport_staff: { label: msg('Airport Staff'), icon: Plane, color: 'bg-primary-100 text-primary-700' },
+  hotel_staff: { label: msg('Hotel Staff'), icon: ConciergeBell, color: 'bg-primary-100 text-primary-700' },
+  ground_handler: { label: msg('Ground Handler'), icon: Luggage, color: 'bg-primary-100 text-primary-700' },
+  tipping: { label: msg('Tipping'), icon: Banknote, color: 'bg-green-100 text-green-700' },
+  permits: { label: msg('Permits'), icon: ClipboardList, color: 'bg-amber-100 text-amber-700' },
+  toll: { label: msg('Toll Fees'), icon: Milestone, color: 'bg-stone-100 text-stone-700' },
+  parking: { label: msg('Parking'), icon: SquareParking, color: 'bg-slate-100 text-slate-700' },
+  fuel: { label: msg('Fuel'), icon: Fuel, color: 'bg-red-100 text-red-700' },
+  other: { label: msg('Other'), icon: Package, color: 'bg-gray-100 text-gray-700' }
 }
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  draft: { label: 'Draft', color: 'text-gray-600', bg: 'bg-gray-100' },
-  sent: { label: 'Sent', color: 'text-blue-600', bg: 'bg-blue-100' },
-  confirmed: { label: 'Confirmed', color: 'text-green-600', bg: 'bg-green-100' },
-  completed: { label: 'Completed', color: 'text-primary-600', bg: 'bg-primary-100' },
-  cancelled: { label: 'Cancelled', color: 'text-red-600', bg: 'bg-red-100' },
-  pending: { label: 'Pending', color: 'text-amber-600', bg: 'bg-amber-100' },
-  approved: { label: 'Approved', color: 'text-blue-600', bg: 'bg-blue-100' },
-  paid: { label: 'Paid', color: 'text-green-600', bg: 'bg-green-100' },
-  partial: { label: 'Part paid', color: 'text-amber-600', bg: 'bg-amber-100' },
+  draft: { label: msg('Draft'), color: 'text-gray-600', bg: 'bg-gray-100' },
+  sent: { label: msg('Sent'), color: 'text-blue-600', bg: 'bg-blue-100' },
+  confirmed: { label: msg('Confirmed'), color: 'text-green-600', bg: 'bg-green-100' },
+  completed: { label: msg('Completed'), color: 'text-primary-600', bg: 'bg-primary-100' },
+  cancelled: { label: msg('Cancelled'), color: 'text-red-600', bg: 'bg-red-100' },
+  pending: { label: msg('Pending'), color: 'text-amber-600', bg: 'bg-amber-100' },
+  approved: { label: msg('Approved'), color: 'text-blue-600', bg: 'bg-blue-100' },
+  paid: { label: msg('Paid'), color: 'text-green-600', bg: 'bg-green-100' },
+  partial: { label: msg('Part paid'), color: 'text-amber-600', bg: 'bg-amber-100' },
   // The words invoices are stored with; one missing here shows as Draft.
-  partially_paid: { label: 'Part paid', color: 'text-amber-600', bg: 'bg-amber-100' },
-  viewed: { label: 'Viewed', color: 'text-primary-600', bg: 'bg-primary-100' },
-  overdue: { label: 'Overdue', color: 'text-red-600', bg: 'bg-red-100' }
+  partially_paid: { label: msg('Part paid'), color: 'text-amber-600', bg: 'bg-amber-100' },
+  viewed: { label: msg('Viewed'), color: 'text-primary-600', bg: 'bg-primary-100' },
+  overdue: { label: msg('Overdue'), color: 'text-red-600', bg: 'bg-red-100' }
 }
 
 export default function TripPnLDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { t, tn, date, amount, pct, hole, language } = useReportWords()
   const resolvedParams = use(params)
   const router = useRouter()
   const [pnlData, setPnlData] = useState<TripPnL | null>(null)
@@ -170,7 +172,7 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
         if (pnlResult.data.length > 0) setPnlData(pnlResult.data[0])
       } else {
         // A refused or failed report is not "Trip not found".
-        setLoadError(pnlResult.error || 'Could not load this trip\'s P&L')
+        setLoadError(pnlResult.error || msg("Could not load this trip's P&L"))
       }
 
       // Fetch invoices for this itinerary
@@ -218,25 +220,30 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
   if (!pnlData) {
     return (
       <div className="p-6 text-center">
-        <p className="text-gray-500">{loadError || 'Trip not found'}</p>
+        <p className="text-gray-500">{t(loadError || 'Trip not found')}</p>
         <Link href="/profit-loss" className="text-primary-500 hover:underline mt-2 inline-block">
-          Back to Profit & Loss
+          {t('Back to Profit & Loss')}
         </Link>
       </div>
     )
   }
 
+  const sum = (n: number) => amount(n, pnlData.currency)
+  const fmtDay = (day: string | null | undefined) =>
+    language === 'en' ? englishDay(day) : (day && date(day.slice(0, 10))) || '—'
+
   const revenue = pnlData.revenue_for_margin
   // Extras' supplier cost is a cost: shown in Expenses so the equation on
   // screen adds up to the profit beneath it.
   const costs = pnlData.total_expenses + (pnlData.extras_supplier_cost || 0)
+  const expensesCount = tn(expenses.length, { one: '{count} expenses', other: '{count} expenses' })
   const sortedBreakdown = Object.entries(pnlData.expense_breakdown)
     .sort(([, a], [, b]) => b - a)
 
   return (
     <div className="p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">
           <Link
             href="/profit-loss"
@@ -248,7 +255,7 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-semibold text-gray-900">{pnlData.itinerary_code}</h1>
               <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${STATUS_CONFIG[pnlData.status]?.bg || 'bg-gray-100'} ${STATUS_CONFIG[pnlData.status]?.color || 'text-gray-600'}`}>
-                {STATUS_CONFIG[pnlData.status]?.label || pnlData.status}
+                {t(STATUS_CONFIG[pnlData.status]?.label || pnlData.status, undefined, 'trip')}
               </span>
             </div>
             <p className="text-sm text-gray-500">{pnlData.client_name} • {pnlData.trip_name}</p>
@@ -261,41 +268,41 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
             className="flex items-center gap-2 px-3 py-2 text-sm font-medium border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
             <Calendar className="h-4 w-4" />
-            View Itinerary
+            {t('View Itinerary')}
           </Link>
           <Link
             href={`/expenses?itineraryId=${pnlData.itinerary_id}`}
             className="flex items-center gap-2 px-3 py-2 text-sm font-medium bg-primary-500 text-white rounded-lg hover:bg-primary-700 transition-colors"
           >
             <Plus className="h-4 w-4" />
-            Add Expense
+            {t('Add Expense')}
           </Link>
         </div>
       </div>
 
       {/* Main P&L Card */}
       <div className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
-        <div className="grid grid-cols-2 md:grid-cols-7 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] gap-4 md:gap-2 xl:gap-4">
           {/* Revenue */}
-          <div className="text-center p-4 bg-blue-50 rounded-lg">
+          <div className="text-center p-4 md:p-3 xl:p-4 bg-blue-50 rounded-lg">
             <div className="flex items-center justify-center gap-2 mb-2">
               <DollarSign className="h-5 w-5 text-blue-600" />
-              <span className="text-sm font-medium text-blue-600">Revenue</span>
+              <span className="text-sm font-medium text-blue-600">{t('Revenue')}</span>
             </div>
-            <p className="text-2xl font-bold text-blue-700">
-              {getCurrencySymbol(pnlData.currency)}{revenue.toLocaleString()}
+            <p className="text-2xl md:text-lg xl:text-2xl font-bold text-blue-700">
+              {sum(revenue)}
             </p>
             {pnlData.revenue_basis === 'quoted' && (
               <p className="text-xs text-blue-500 mt-1">
-                {pnlData.total_revenue > 0 ? 'Quoted amount (only deposits invoiced)' : 'Quoted amount'}
+                {pnlData.total_revenue > 0 ? t('Quoted amount (only deposits invoiced)') : t('Quoted amount')}
               </p>
             )}
             {pnlData.revenue_basis === 'none' && (
-              <p className="text-xs text-blue-500 mt-1">Cancelled — nothing invoiced</p>
+              <p className="text-xs text-blue-500 mt-1">{t('Cancelled — nothing invoiced')}</p>
             )}
             {pnlData.total_paid > 0 && pnlData.total_paid < revenue && (
               <p className="text-xs text-blue-500 mt-1">
-                {getCurrencySymbol(pnlData.currency)}{pnlData.total_paid.toLocaleString()} paid
+                {t('{amount} paid', { amount: sum(pnlData.total_paid) })}
               </p>
             )}
           </div>
@@ -306,22 +313,22 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
           </div>
 
           {/* Expenses */}
-          <div className="text-center p-4 bg-red-50 rounded-lg">
+          <div className="text-center p-4 md:p-3 xl:p-4 bg-red-50 rounded-lg">
             <div className="flex items-center justify-center gap-2 mb-2">
               <Receipt className="h-5 w-5 text-red-600" />
-              <span className="text-sm font-medium text-red-600">Expenses</span>
+              <span className="text-sm font-medium text-red-600">{t('Expenses')}</span>
             </div>
-            <p className="text-2xl font-bold text-red-700">
-              {getCurrencySymbol(pnlData.currency)}{costs.toLocaleString()}
+            <p className="text-2xl md:text-lg xl:text-2xl font-bold text-red-700">
+              {sum(costs)}
             </p>
             {pnlData.extras_supplier_cost > 0 && (
               <p className="text-xs text-red-500 mt-1">
-                incl. {getCurrencySymbol(pnlData.currency)}{pnlData.extras_supplier_cost.toLocaleString()} for extras not yet confirmed by their supplier
+                {t('incl. {amount} for extras not yet confirmed by their supplier', { amount: sum(pnlData.extras_supplier_cost) })}
               </p>
             )}
             {pnlData.expenses_pending > 0 && (
               <p className="text-xs text-red-500 mt-1">
-                {getCurrencySymbol(pnlData.currency)}{pnlData.expenses_pending.toLocaleString()} pending
+                {t('{amount} pending', { amount: sum(pnlData.expenses_pending) })}
               </p>
             )}
           </div>
@@ -333,33 +340,26 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
           </div>
 
           {/* Commission */}
-          <div className="text-center p-4 bg-amber-50 rounded-lg">
+          <div className="text-center p-4 md:p-3 xl:p-4 bg-amber-50 rounded-lg">
             <div className="flex items-center justify-center gap-2 mb-2">
               <Handshake className="h-5 w-5 text-amber-600" />
-              <span className="text-sm font-medium text-amber-600">Commission</span>
+              <span className="text-sm font-medium text-amber-600">{t('Commission')}</span>
             </div>
-            <p className="text-2xl font-bold text-amber-700">
-              {getCurrencySymbol(pnlData.currency)}
-              {Math.abs(pnlData.net_commission).toLocaleString()}
+            <p className="text-2xl md:text-lg xl:text-2xl font-bold text-amber-700">
+              {sum(Math.abs(pnlData.net_commission))}
             </p>
             {pnlData.commission_count > 0 ? (
               <p className="text-xs text-amber-600 mt-1">
-                {pnlData.commissions_receivable > 0 && (
-                  <>in {getCurrencySymbol(pnlData.currency)}{pnlData.commissions_receivable.toLocaleString()}</>
-                )}
+                {pnlData.commissions_receivable > 0 && t('in {amount}', { amount: sum(pnlData.commissions_receivable) })}
                 {pnlData.commissions_receivable > 0 && pnlData.commissions_payable > 0 && ' · '}
-                {pnlData.commissions_payable > 0 && (
-                  <>out {getCurrencySymbol(pnlData.currency)}{pnlData.commissions_payable.toLocaleString()}</>
-                )}
+                {pnlData.commissions_payable > 0 && t('out {amount}', { amount: sum(pnlData.commissions_payable) })}
               </p>
             ) : (
-              <p className="text-xs text-amber-500 mt-1">None recorded</p>
+              <p className="text-xs text-amber-500 mt-1">{t('None recorded')}</p>
             )}
             {pnlData.disputed_receivable > 0 && (
               <p className="text-xs text-amber-700 mt-1 font-medium">
-                {getCurrencySymbol(pnlData.currency)}
-                {pnlData.disputed_receivable.toLocaleString()} disputed receivable, not
-                included in net margin
+                {t('{amount} disputed receivable, not included in net margin', { amount: sum(pnlData.disputed_receivable) })}
               </p>
             )}
           </div>
@@ -370,7 +370,7 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
           </div>
 
           {/* Profit */}
-          <div className={`text-center p-4 rounded-lg ${pnlData.gross_profit >= 0 ? 'bg-green-50' : 'bg-red-50'}`}>
+          <div className={`text-center p-4 md:p-3 xl:p-4 rounded-lg ${pnlData.gross_profit >= 0 ? 'bg-green-50' : 'bg-red-50'}`}>
             <div className="flex items-center justify-center gap-2 mb-2">
               {pnlData.gross_profit >= 0 ? (
                 <TrendingUp className="h-5 w-5 text-green-600" />
@@ -378,14 +378,14 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
                 <TrendingDown className="h-5 w-5 text-red-600" />
               )}
               <span className={`text-sm font-medium ${getProfitColor(pnlData.gross_profit)}`}>
-                {pnlData.gross_profit >= 0 ? 'Profit' : 'Loss'}
+                {pnlData.gross_profit >= 0 ? t('Profit') : t('Loss')}
               </span>
             </div>
-            <p className={`text-2xl font-bold ${getProfitColor(pnlData.gross_profit)}`}>
-              {pnlData.gross_profit >= 0 ? '+' : ''}{getCurrencySymbol(pnlData.currency)}{pnlData.gross_profit.toLocaleString()}
+            <p className={`text-2xl md:text-lg xl:text-2xl font-bold ${getProfitColor(pnlData.gross_profit)}`}>
+              {pnlData.gross_profit >= 0 ? '+' : ''}{sum(pnlData.gross_profit)}
             </p>
             <p className={`inline-block mt-2 px-2 py-0.5 rounded-full text-xs font-medium ${getMarginColor(pnlData.profit_margin)}`}>
-              {pnlData.profit_margin >= 0 ? '+' : ''}{pnlData.profit_margin.toFixed(1)}% margin
+              {t('{percent} margin', { percent: `${pnlData.profit_margin >= 0 ? '+' : ''}${pct(pnlData.profit_margin, 1)}` })}
             </p>
           </div>
         </div>
@@ -400,20 +400,17 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
               {!pnlData.complete ? (
                 <>
                   <p className="font-medium mb-1">
-                    This margin is incomplete — {pnlData.holes.length} amount
-                    {pnlData.holes.length > 1 ? 's are' : ' is'} missing from it.
+                    {tn(pnlData.holes.length, { one: 'This margin is incomplete — {count} amount is missing from it.', other: 'This margin is incomplete — {count} amounts are missing from it.' })}
                   </p>
                   <ul className="list-disc list-inside space-y-0.5 text-xs text-amber-800">
-                    {pnlData.holes.map((hole, i) => (
-                      <li key={`${hole.reference}-${i}`}>{hole.message}</li>
+                    {pnlData.holes.map((h, i) => (
+                      <li key={`${h.reference}-${i}`}>{hole(h)}</li>
                     ))}
                   </ul>
                 </>
               ) : (
                 <p>
-                  {pnlData.fx.live} amount{pnlData.fx.live > 1 ? 's were' : ' was'} converted at
-                  today&apos;s exchange rate because no rate was on file for the transaction date.
-                  The real margin may differ.
+                  {tn(pnlData.fx.live, { one: "{count} amount was converted at today's exchange rate because no rate was on file for the transaction date. The real margin may differ.", other: "{count} amounts were converted at today's exchange rate because no rate was on file for the transaction date. The real margin may differ." })}
                 </p>
               )}
             </div>
@@ -426,35 +423,35 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
         {/* Expense Breakdown */}
         <div className="bg-white border border-gray-200 rounded-lg p-5">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-gray-900">Expense Breakdown</h3>
-            <span className="text-xs text-gray-500">{expenses.length} expenses</span>
+            <h3 className="text-sm font-semibold text-gray-900">{t('Expense Breakdown')}</h3>
+            <span className="text-xs text-gray-500">{expensesCount}</span>
           </div>
 
           {sortedBreakdown.length === 0 ? (
             <div className="text-center py-8">
               <Receipt className="h-8 w-8 text-gray-300 mx-auto mb-2" />
-              <p className="text-sm text-gray-500">No expenses recorded</p>
+              <p className="text-sm text-gray-500">{t('No expenses recorded')}</p>
               <Link
                 href={`/expenses?itineraryId=${pnlData.itinerary_id}`}
                 className="text-sm text-primary-500 hover:underline mt-2 inline-block"
               >
-                Add expenses
+                {t('Add expenses')}
               </Link>
             </div>
           ) : (
             <div className="space-y-3">
-              {sortedBreakdown.map(([category, amount]) => {
+              {sortedBreakdown.map(([category, spent]) => {
                 const config = CATEGORY_CONFIG[category] || CATEGORY_CONFIG.other
-                const percentage = pnlData.total_expenses > 0 ? (amount / pnlData.total_expenses) * 100 : 0
+                const percentage = pnlData.total_expenses > 0 ? (spent / pnlData.total_expenses) * 100 : 0
                 return (
                   <div key={category}>
                     <div className="flex items-center justify-between text-sm mb-1">
                       <div className="flex items-center gap-2">
                         <config.icon className="w-4 h-4 text-gray-500" />
-                        <span className="text-gray-700">{config.label}</span>
+                        <span className="text-gray-700">{t(config.label)}</span>
                       </div>
                       <span className="font-medium text-gray-900">
-                        {getCurrencySymbol(pnlData.currency)}{amount.toLocaleString()}
+                        {sum(spent)}
                       </span>
                     </div>
                     <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
@@ -463,7 +460,7 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
                         style={{ width: `${percentage}%` }}
                       />
                     </div>
-                    <p className="text-xs text-gray-400 mt-0.5">{percentage.toFixed(1)}%</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{pct(percentage, 1)}</p>
                   </div>
                 )
               })}
@@ -474,18 +471,18 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
         {/* Recent Expenses */}
         <div className="bg-white border border-gray-200 rounded-lg p-5">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-gray-900">Expenses</h3>
+            <h3 className="text-sm font-semibold text-gray-900">{t('Expenses')}</h3>
             <Link
               href={`/expenses?itineraryId=${pnlData.itinerary_id}`}
               className="text-xs text-primary-500 hover:underline"
             >
-              View all
+              {t('View all')}
             </Link>
           </div>
 
           {expenses.length === 0 ? (
             <div className="text-center py-8">
-              <p className="text-sm text-gray-500">No expenses</p>
+              <p className="text-sm text-gray-500">{t('No expenses')}</p>
             </div>
           ) : (
             <div className="space-y-2 max-h-[300px] overflow-y-auto">
@@ -503,16 +500,16 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
                       <div>
                         <p className="text-sm font-medium text-gray-900">{expense.expense_number}</p>
                         <p className="text-xs text-gray-500">
-                          {expense.description || config.label}
+                          {expense.description || t(config.label)}
                           {expense.supplier_name && ` • ${expense.supplier_name}`}
                         </p>
                       </div>
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-semibold text-gray-900">
-                        {getCurrencySymbol(expense.currency || pnlData.currency)}{Number(expense.amount).toLocaleString()}
+                        {amount(Number(expense.amount), expense.currency || pnlData.currency)}
                       </p>
-                      <span className={`text-xs ${statusConfig.color}`}>{statusConfig.label}</span>
+                      <span className={`text-xs ${statusConfig.color}`}>{t(statusConfig.label, undefined, 'expense')}</span>
                     </div>
                   </Link>
                 )
@@ -524,19 +521,19 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
         {/* Invoices */}
         <div className="bg-white border border-gray-200 rounded-lg p-5">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-gray-900">Invoices</h3>
-            <span className="text-xs text-gray-500">{invoices.length} invoice{invoices.length !== 1 ? 's' : ''}</span>
+            <h3 className="text-sm font-semibold text-gray-900">{t('Invoices')}</h3>
+            <span className="text-xs text-gray-500">{tn(invoices.length, { one: '{count} invoice', other: '{count} invoices' })}</span>
           </div>
 
           {invoices.length === 0 ? (
             <div className="text-center py-8">
               <FileText className="h-8 w-8 text-gray-300 mx-auto mb-2" />
-              <p className="text-sm text-gray-500">No invoices created</p>
+              <p className="text-sm text-gray-500">{t('No invoices created')}</p>
               <Link
                 href={`/itineraries/${pnlData.itinerary_id}`}
                 className="text-sm text-primary-500 hover:underline mt-2 inline-block"
               >
-                Create invoice
+                {t('Create invoice')}
               </Link>
             </div>
           ) : (
@@ -560,9 +557,9 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-semibold text-gray-900">
-                        {getCurrencySymbol(invoice.currency || pnlData.currency)}{Number(invoice.total_amount).toLocaleString()}
+                        {amount(Number(invoice.total_amount), invoice.currency || pnlData.currency)}
                       </p>
-                      <span className={`text-xs ${statusConfig.color}`}>{statusConfig.label}</span>
+                      <span className={`text-xs ${statusConfig.color}`}>{t(statusConfig.label, undefined, 'invoice')}</span>
                     </div>
                   </Link>
                 )
@@ -573,14 +570,14 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
 
         {/* Trip Info */}
         <div className="bg-white border border-gray-200 rounded-lg p-5">
-          <h3 className="text-sm font-semibold text-gray-900 mb-4">Trip Details</h3>
+          <h3 className="text-sm font-semibold text-gray-900 mb-4">{t('Trip Details')}</h3>
           <div className="space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2 bg-gray-100 rounded-lg">
                 <User className="h-4 w-4 text-gray-500" />
               </div>
               <div>
-                <p className="text-xs text-gray-500">Client</p>
+                <p className="text-xs text-gray-500">{t('Client')}</p>
                 <p className="text-sm font-medium text-gray-900">{pnlData.client_name}</p>
               </div>
             </div>
@@ -589,7 +586,7 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
                 <MapPin className="h-4 w-4 text-gray-500" />
               </div>
               <div>
-                <p className="text-xs text-gray-500">Trip</p>
+                <p className="text-xs text-gray-500">{t('Trip')}</p>
                 <p className="text-sm font-medium text-gray-900">{pnlData.trip_name}</p>
               </div>
             </div>
@@ -598,7 +595,7 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
                 <Calendar className="h-4 w-4 text-gray-500" />
               </div>
               <div>
-                <p className="text-xs text-gray-500">Dates</p>
+                <p className="text-xs text-gray-500">{t('Dates')}</p>
                 <p className="text-sm font-medium text-gray-900">
                   {fmtDay(pnlData.start_date)} - {fmtDay(pnlData.end_date)}
                 </p>
@@ -609,9 +606,9 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
                 <DollarSign className="h-4 w-4 text-gray-500" />
               </div>
               <div>
-                <p className="text-xs text-gray-500">Quoted Amount</p>
+                <p className="text-xs text-gray-500">{t('Quoted Amount')}</p>
                 <p className="text-sm font-medium text-gray-900">
-                  {getCurrencySymbol(pnlData.currency)}{pnlData.quoted_amount.toLocaleString()}
+                  {sum(pnlData.quoted_amount)}
                 </p>
               </div>
             </div>

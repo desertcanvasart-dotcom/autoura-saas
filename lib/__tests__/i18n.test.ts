@@ -20,6 +20,20 @@ const ROOT = join(__dirname, '../..')
  * on English typed straight into it fails this test.
  */
 const TRANSLATED = [
+  'app/profit-loss/page.tsx',
+  'app/profit-loss/[id]/page.tsx',
+  'app/reports/page.tsx',
+  'app/reports/_views/AnalyticsView.tsx',
+  'app/reports/_views/BookedChart.tsx',
+  'app/reports/_views/CopilotView.tsx',
+  'app/reports/_views/FinanceView.tsx',
+  'app/reports/_views/FollowUps.tsx',
+  'app/reports/_views/NeedsAttention.tsx',
+  'app/reports/_views/PastClients.tsx',
+  'app/reports/_views/ReplyTimes.tsx',
+  'app/reports/_views/SalesFunnel.tsx',
+  'app/reports/_views/parts.tsx',
+  'components/reports/useReportWords.ts',
   'app/documents/page.tsx',
   'app/documents/supplier/page.tsx',
   'app/documents/supplier/[id]/page.tsx',

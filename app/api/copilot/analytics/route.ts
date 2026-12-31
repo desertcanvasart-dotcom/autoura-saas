@@ -5,6 +5,7 @@
 // Admin-only.
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
@@ -30,13 +31,13 @@ export async function GET(request: NextRequest) {
   const { supabase, tenant_id, role } = auth
 
   if (!['owner', 'admin', 'manager'].includes(role || '')) {
-    return NextResponse.json({ success: false, error: 'Admins and managers only' }, { status: 403 })
+    return NextResponse.json({ success: false, error: msg('Admins and managers only') }, { status: 403 })
   }
 
   // An unknown period was read as all-time.
   const asked = request.nextUrl.searchParams.get('period') || '30d'
   if (!['7d', '30d', '90d', 'all'].includes(asked)) {
-    return NextResponse.json({ success: false, error: 'period must be 7d, 30d, 90d or all' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('period must be 7d, 30d, 90d or all') }, { status: 400 })
   }
   const period = asked as Period
   const startIso = periodStartISO(period)
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
     if (startIso) q = q.gte('created_at', startIso)
     return q.range(from, to)
   })
-  if (draftsErr) return NextResponse.json({ success: false, error: (draftsErr as { message?: string }).message || 'Could not load drafts' }, { status: 500 })
+  if (draftsErr) return NextResponse.json({ success: false, error: (draftsErr as { message?: string }).message || msg('Could not load drafts') }, { status: 500 })
 
   const rows = drafts || []
   const total = rows.length

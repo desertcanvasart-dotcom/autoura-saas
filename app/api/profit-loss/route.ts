@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest) {
 
     if (itinError) {
       console.error('Error fetching itineraries:', itinError)
-      return NextResponse.json({ success: false, error: 'Failed to fetch itineraries' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to fetch itineraries') }, { status: 500 })
     }
 
     if (itineraries.length === 0) {
@@ -111,6 +112,6 @@ export async function GET(request: NextRequest) {
     if (error instanceof PnlLoadError) {
       return NextResponse.json({ success: false, error: `${error.message} — the report would be wrong, so it is not shown.` }, { status: 500 })
     }
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

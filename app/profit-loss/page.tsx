@@ -1,8 +1,9 @@
 'use client'
 
+import { useReportWords } from '@/components/reports/useReportWords'
+import { msg } from '@/lib/i18n/core'
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
-import { getCurrencySymbol } from '@/lib/currency'
 import { 
   TrendingUp,
   TrendingDown,
@@ -103,43 +104,25 @@ interface PnlMeta {
 }
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  draft: { label: 'Draft', color: 'text-gray-600', bg: 'bg-gray-100' },
-  sent: { label: 'Sent', color: 'text-blue-600', bg: 'bg-blue-100' },
-  confirmed: { label: 'Confirmed', color: 'text-green-600', bg: 'bg-green-100' },
-  completed: { label: 'Completed', color: 'text-primary-600', bg: 'bg-primary-100' },
-  cancelled: { label: 'Cancelled', color: 'text-red-600', bg: 'bg-red-100' }
-}
-
-const CATEGORY_LABELS: Record<string, string> = {
-  guide: 'Tour Guide',
-  driver: 'Driver',
-  hotel: 'Hotel',
-  transportation: 'Transportation',
-  entrance: 'Entrance Fees',
-  meal: 'Meals',
-  airport_staff: 'Airport Staff',
-  hotel_staff: 'Hotel Staff',
-  ground_handler: 'Ground Handler',
-  tipping: 'Tipping',
-  permits: 'Permits',
-  toll: 'Toll Fees',
-  parking: 'Parking',
-  fuel: 'Fuel',
-  other: 'Other'
+  draft: { label: msg('Draft'), color: 'text-gray-600', bg: 'bg-gray-100' },
+  sent: { label: msg('Sent'), color: 'text-blue-600', bg: 'bg-blue-100' },
+  confirmed: { label: msg('Confirmed'), color: 'text-green-600', bg: 'bg-green-100' },
+  completed: { label: msg('Completed'), color: 'text-primary-600', bg: 'bg-primary-100' },
+  cancelled: { label: msg('Cancelled'), color: 'text-red-600', bg: 'bg-red-100' }
 }
 
 const ITEMS_PER_PAGE = 15
 
 /** A YYYY-MM-DD day as written — new Date('2026-03-04') is UTC midnight,
  *  which showed the day before west of Greenwich. */
-function fmtDay(day: string | null | undefined, opts: Intl.DateTimeFormatOptions): string {
-  if (!day) return ''
+function englishDay(day: string): string {
   const [y, m, d] = day.slice(0, 10).split('-').map(Number)
   if (!y || !m || !d) return ''
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' })
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
 export default function ProfitLossPage() {
+  const { t, tn, date, amount, pct, hole, language } = useReportWords()
   const [data, setData] = useState<TripPnL[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
   const [meta, setMeta] = useState<PnlMeta | null>(null)
@@ -172,11 +155,11 @@ export default function ProfitLossPage() {
       } else {
         // Shown, and the previous figures cleared — they belonged to another filter.
         setData([]); setSummary(null); setMeta(null)
-        setLoadError(result.error || 'Could not load the report')
+        setLoadError(result.error || msg('Could not load the report'))
       }
     } catch (error) {
       console.error('Error fetching P&L data:', error)
-      setLoadError('Could not load the report')
+      setLoadError(msg('Could not load the report'))
     } finally {
       setLoading(false)
     }
@@ -255,7 +238,9 @@ export default function ProfitLossPage() {
 
   // Summary figures are stated in one reporting currency; per-trip figures
   // stay in the trip's own currency.
-  const reportingSymbol = getCurrencySymbol(summary?.reporting_currency || 'EUR')
+  const total = (n: number) => amount(n, summary?.reporting_currency)
+  const fmtDay = (day: string | null | undefined) =>
+    !day ? '' : language === 'en' ? englishDay(day) : date(day.slice(0, 10), { day: 'numeric', month: 'short' })
   const netCommissionTotal = summary
     ? summary.total_commissions_receivable - summary.total_commissions_payable
     : 0
@@ -284,26 +269,26 @@ export default function ProfitLossPage() {
             <BarChart3 className="w-5 h-5 text-gray-500" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Profit & Loss</h1>
-            <p className="text-sm text-gray-500">Trip profitability analysis</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Profit & Loss', undefined, 'report')}</h1>
+            <p className="text-sm text-gray-500">{t('Trip profitability analysis')}</p>
           </div>
         </div>
       </div>
 
       {loadError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700">{loadError}</div>
+        <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700">{t(loadError)}</div>
       )}
 
       {/* Summary Cards */}
       {summary && (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-4">
             <div className="bg-white border border-gray-200 rounded-lg p-4">
               <div className="flex items-center gap-2 mb-2">
                 <Target className="w-5 h-5 text-gray-500" />
                 <span className="w-1.5 h-1.5 rounded-full bg-gray-500"></span>
               </div>
-              <p className="text-xs text-gray-500 mb-1">Total Trips</p>
+              <p className="text-xs text-gray-500 mb-1">{t('Total Trips')}</p>
               <p className="text-2xl font-semibold text-gray-900">{summary.total_trips}</p>
             </div>
 
@@ -312,9 +297,9 @@ export default function ProfitLossPage() {
                 <Wallet className="w-5 h-5 text-blue-600" />
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
               </div>
-              <p className="text-xs text-gray-500 mb-1">Total Revenue</p>
+              <p className="text-xs text-gray-500 mb-1">{t('Total Revenue')}</p>
               <p className="text-2xl font-semibold text-blue-600">
-                {reportingSymbol}{summary.total_revenue.toLocaleString()}
+                {total(summary.total_revenue)}
               </p>
             </div>
 
@@ -323,9 +308,9 @@ export default function ProfitLossPage() {
                 <Receipt className="w-5 h-5 text-red-600" />
                 <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
               </div>
-              <p className="text-xs text-gray-500 mb-1">Total Expenses</p>
+              <p className="text-xs text-gray-500 mb-1">{t('Total Expenses')}</p>
               <p className="text-2xl font-semibold text-red-600">
-                {reportingSymbol}{summary.total_expenses.toLocaleString()}
+                {total(summary.total_expenses)}
               </p>
             </div>
 
@@ -334,22 +319,19 @@ export default function ProfitLossPage() {
                 <Handshake className="w-5 h-5 text-amber-600" />
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
               </div>
-              <p className="text-xs text-gray-500 mb-1">Net Commission</p>
+              <p className="text-xs text-gray-500 mb-1">{t('Net Commission')}</p>
               <p className={`text-2xl font-semibold ${getProfitColor(netCommissionTotal)}`}>
-                {netCommissionTotal >= 0 ? '+' : '−'}{reportingSymbol}
-                {Math.abs(netCommissionTotal).toLocaleString()}
+                {netCommissionTotal >= 0 ? '+' : '−'}{total(Math.abs(netCommissionTotal))}
               </p>
               <p className="text-xs text-gray-400 mt-0.5">
-                in {reportingSymbol}{summary.total_commissions_receivable.toLocaleString()} · out{' '}
-                {reportingSymbol}{summary.total_commissions_payable.toLocaleString()}
+                {t('in {amount}', { amount: total(summary.total_commissions_receivable) })} · {t('out {amount}', { amount: total(summary.total_commissions_payable) })}
               </p>
               {summary.total_disputed_receivable > 0 && (
                 <p
                   className="text-xs text-amber-600 mt-0.5"
-                  title="Disputed receivable commission may never be collected, so it is deliberately left out of margin."
+                  title={t('Disputed receivable commission may never be collected, so it is deliberately left out of margin.')}
                 >
-                  {reportingSymbol}{summary.total_disputed_receivable.toLocaleString()} disputed,
-                  not in margin
+                  {t('{amount} disputed, not in margin', { amount: total(summary.total_disputed_receivable) })}
                 </p>
               )}
             </div>
@@ -359,9 +341,9 @@ export default function ProfitLossPage() {
                 <TrendingUp className="w-5 h-5 text-green-600" />
                 <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
               </div>
-              <p className="text-xs text-gray-500 mb-1">Gross Profit</p>
+              <p className="text-xs text-gray-500 mb-1">{t('Gross Profit')}</p>
               <p className={`text-2xl font-semibold ${getProfitColor(summary.total_profit)}`}>
-                {reportingSymbol}{summary.total_profit.toLocaleString()}
+                {total(summary.total_profit)}
               </p>
             </div>
 
@@ -370,8 +352,8 @@ export default function ProfitLossPage() {
                 <PieChart className="w-5 h-5 text-primary-600" />
                 <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span>
               </div>
-              <p className="text-xs text-gray-500 mb-1">Avg Margin</p>
-              <p className="text-2xl font-semibold text-primary-600">{summary.average_margin.toFixed(1)}%</p>
+              <p className="text-xs text-gray-500 mb-1">{t('Avg Margin')}</p>
+              <p className="text-2xl font-semibold text-primary-600">{pct(summary.average_margin, 1)}</p>
             </div>
 
             <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -379,7 +361,7 @@ export default function ProfitLossPage() {
                 <CheckCircle2 className="w-5 h-5 text-primary-600" />
                 <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span>
               </div>
-              <p className="text-xs text-gray-500 mb-1">Profitable</p>
+              <p className="text-xs text-gray-500 mb-1">{t('Profitable')}</p>
               <p className="text-2xl font-semibold text-primary-600">{summary.profitable_trips}</p>
             </div>
 
@@ -388,7 +370,7 @@ export default function ProfitLossPage() {
                 <AlertTriangle className="w-5 h-5 text-amber-600" />
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
               </div>
-              <p className="text-xs text-gray-500 mb-1">Loss-Making</p>
+              <p className="text-xs text-gray-500 mb-1">{t('Loss-Making')}</p>
               <p className="text-2xl font-semibold text-amber-600">{summary.loss_trips}</p>
             </div>
           </div>
@@ -400,33 +382,29 @@ export default function ProfitLossPage() {
                 <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" />
                 <div className="text-sm text-amber-900 space-y-1">
                   <p className="font-medium">
-                    These totals are shown in {summary.reporting_currency} and are not fully exact.
+                    {t('These totals are shown in {currency} and are not fully exact.', { currency: summary.reporting_currency })}
                   </p>
                   <ul className="list-disc list-inside space-y-0.5 text-amber-800 text-xs">
                     {summary.fx.live > 0 && (
                       <li>
-                        {summary.fx.live} amount{summary.fx.live > 1 ? 's were' : ' was'} converted at
-                        today&apos;s rate because no exchange rate was on file for the transaction date.
+                        {tn(summary.fx.live, { one: "{count} amount was converted at today's rate because no exchange rate was on file for the transaction date.", other: "{count} amounts were converted at today's rate because no exchange rate was on file for the transaction date." })}
                         {meta && !meta.fx_history_available &&
-                          ' Rate history starts building from the next exchange-rate refresh.'}
+                          ` ${t('Rate history starts building from the next exchange-rate refresh.')}`}
                       </li>
                     )}
                     {summary.fx.unconverted > 0 && (
                       <li>
-                        {summary.fx.unconverted} amount{summary.fx.unconverted > 1 ? 's are' : ' is'} missing
-                        from these totals entirely — no exchange rate is available for them, so the
-                        margin shown is <strong>better than reality</strong>.
+                        {tn(summary.fx.unconverted, { one: '{count} amount is missing from these totals entirely — no exchange rate is available for them, so the margin shown is', other: '{count} amounts are missing from these totals entirely — no exchange rate is available for them, so the margin shown is' })}{' '}
+                        <strong>{t('better than reality')}</strong>.
                       </li>
                     )}
                     {summary.untranslated_trips > 0 && (
                       <li>
-                        {summary.untranslated_trips} trip{summary.untranslated_trips > 1 ? 's' : ''} could not
-                        be expressed in {summary.reporting_currency} and {summary.untranslated_trips > 1 ? 'are' : 'is'} excluded
-                        from the totals above.
+                        {tn(summary.untranslated_trips, { one: '{count} trip could not be expressed in {currency} and is excluded from the totals above.', other: '{count} trips could not be expressed in {currency} and are excluded from the totals above.' }, { currency: summary.reporting_currency })}
                       </li>
                     )}
                     {meta && !meta.commissions_available && (
-                      <li>Commissions could not be read, so they are not reflected in these margins.</li>
+                      <li>{t('Commissions could not be read, so they are not reflected in these margins.')}</li>
                     )}
                   </ul>
                 </div>
@@ -441,7 +419,7 @@ export default function ProfitLossPage() {
         <div className="relative flex-1 max-w-sm">
           <input
             type="text"
-            placeholder="Search trips..."
+            placeholder={t('Search trips...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-4 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
@@ -454,15 +432,15 @@ export default function ProfitLossPage() {
             onChange={(e) => setSortField(e.target.value as any)}
             className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
           >
-            <option value="start_date">Sort by Date</option>
-            <option value="gross_profit">Sort by Profit</option>
-            <option value="profit_margin">Sort by Margin</option>
+            <option value="start_date">{t('Sort by Date')}</option>
+            <option value="gross_profit">{t('Sort by Profit')}</option>
+            <option value="profit_margin">{t('Sort by Margin')}</option>
           </select>
 
           <button
             onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
             className="p-2 border border-gray-200 rounded-lg hover:bg-gray-50"
-            title={sortOrder === 'asc' ? 'Ascending' : 'Descending'}
+            title={sortOrder === 'asc' ? t('Ascending') : t('Descending')}
           >
             {sortOrder === 'asc' ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}
           </button>
@@ -476,13 +454,13 @@ export default function ProfitLossPage() {
             }`}
           >
             <Filter className="h-4 w-4" />
-            Filters
+            {t('Filters')}
             {hasActiveFilters && <span className="w-2 h-2 rounded-full bg-primary-500"></span>}
           </button>
 
           {hasActiveFilters && (
             <button onClick={clearFilters} className="text-sm text-gray-500 hover:text-gray-700">
-              Clear
+              {t('Clear', undefined, 'filters')}
             </button>
           )}
         </div>
@@ -493,22 +471,22 @@ export default function ProfitLossPage() {
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">Trip Status</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Trip Status')}</label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
               >
-                <option value="">All Statuses</option>
-                <option value="draft">Draft</option>
-                <option value="sent">Sent</option>
-                <option value="confirmed">Confirmed</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
+                <option value="">{t('All Statuses')}</option>
+                <option value="draft">{t('Draft')}</option>
+                <option value="sent">{t('Sent')}</option>
+                <option value="confirmed">{t('Confirmed', undefined, 'trip')}</option>
+                <option value="completed">{t('Completed', undefined, 'trip')}</option>
+                <option value="cancelled">{t('Cancelled', undefined, 'trip')}</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">From Date</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('From Date')}</label>
               <input
                 type="date"
                 value={startDate}
@@ -517,7 +495,7 @@ export default function ProfitLossPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">To Date</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('To Date')}</label>
               <input
                 type="date"
                 value={endDate}
@@ -535,22 +513,22 @@ export default function ProfitLossPage() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Trip</th>
-                <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Date</th>
-                <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Revenue</th>
-                <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Expenses</th>
-                <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Commission</th>
-                <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Profit</th>
-                <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Margin</th>
-                <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Status</th>
-                <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Actions</th>
+                <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Trip')}</th>
+                <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Date')}</th>
+                <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Revenue')}</th>
+                <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Expenses')}</th>
+                <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Commission')}</th>
+                <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Profit')}</th>
+                <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Margin')}</th>
+                <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Status')}</th>
+                <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {paginatedData.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-8 text-center text-sm text-gray-500">
-                    No trips found
+                    {t('No trips found')}
                   </td>
                 </tr>
               ) : (
@@ -572,35 +550,35 @@ export default function ProfitLossPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="text-sm text-gray-600">
-                          {fmtDay(trip.start_date, { month: 'short', day: 'numeric' })}
+                          {fmtDay(trip.start_date)}
                         </div>
                         <div className="text-xs text-gray-400">
-                          {trip.end_date && `to ${fmtDay(trip.end_date, { month: 'short', day: 'numeric' })}`}
+                          {trip.end_date && t('to {date}', { date: fmtDay(trip.end_date) })}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="text-sm font-medium text-gray-900">
-                          {getCurrencySymbol(trip.currency)}{revenue.toLocaleString()}
+                          {amount(revenue, trip.currency)}
                         </div>
                         {trip.invoice_count > 0 && (
                           <div className="text-xs text-gray-500">
-                            {trip.invoice_count} invoice{trip.invoice_count > 1 ? 's' : ''}
+                            {tn(trip.invoice_count, { one: '{count} invoice', other: '{count} invoices' })}
                           </div>
                         )}
                         {trip.revenue_basis === 'quoted' && (
-                          <div className="text-xs text-gray-400 italic">quoted</div>
+                          <div className="text-xs text-gray-400 italic">{t('quoted')}</div>
                         )}
                         {trip.revenue_basis === 'none' && (
-                          <div className="text-xs text-gray-400 italic">cancelled · nothing invoiced</div>
+                          <div className="text-xs text-gray-400 italic">{t('cancelled · nothing invoiced')}</div>
                         )}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="text-sm font-medium text-gray-900">
-                          {getCurrencySymbol(trip.currency)}{(trip.total_expenses + (trip.extras_supplier_cost || 0)).toLocaleString()}
+                          {amount(trip.total_expenses + (trip.extras_supplier_cost || 0), trip.currency)}
                         </div>
                         {trip.expense_count > 0 && (
                           <div className="text-xs text-gray-500">
-                            {trip.expense_count} expense{trip.expense_count > 1 ? 's' : ''}
+                            {tn(trip.expense_count, { one: '{count} expense', other: '{count} expenses' })}
                           </div>
                         )}
                       </td>
@@ -615,45 +593,44 @@ export default function ProfitLossPage() {
                               }`}
                             >
                               {trip.net_commission >= 0 ? '+' : '−'}
-                              {getCurrencySymbol(trip.currency)}
-                              {Math.abs(trip.net_commission).toLocaleString()}
+                              {amount(Math.abs(trip.net_commission), trip.currency)}
                             </div>
                             <div className="text-xs text-gray-500">
-                              {trip.commission_count} record{trip.commission_count > 1 ? 's' : ''}
+                              {tn(trip.commission_count, { one: '{count} record', other: '{count} records' })}
                             </div>
                           </>
                         )}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className={`text-sm font-semibold ${getProfitColor(trip.gross_profit)}`}>
-                          {trip.gross_profit >= 0 ? '+' : ''}{getCurrencySymbol(trip.currency)}{trip.gross_profit.toLocaleString()}
+                          {trip.gross_profit >= 0 ? '+' : ''}{amount(trip.gross_profit, trip.currency)}
                         </div>
                         {!trip.complete && (
                           <div
                             className="inline-flex items-center gap-1 text-xs text-amber-700 mt-0.5"
-                            title={trip.holes.map(h => h.message).join('\n')}
+                            title={trip.holes.map(hole).join('\n')}
                           >
                             <AlertTriangle className="h-3 w-3" />
-                            {trip.holes.length} cost{trip.holes.length > 1 ? 's' : ''} not converted
+                            {tn(trip.holes.length, { one: '{count} cost not converted', other: '{count} costs not converted' })}
                           </div>
                         )}
                         {trip.complete && trip.fx.live > 0 && (
                           <div
                             className="text-xs text-gray-400 mt-0.5"
-                            title="No exchange rate was on file for the transaction date, so today's rate was used."
+                            title={t("No exchange rate was on file for the transaction date, so today's rate was used.")}
                           >
-                            today&apos;s FX rate
+                            {t("today's FX rate")}
                           </div>
                         )}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getMarginColor(trip.profit_margin)}`}>
-                          {trip.profit_margin >= 0 ? '+' : ''}{trip.profit_margin.toFixed(1)}%
+                          {trip.profit_margin >= 0 ? '+' : ''}{pct(trip.profit_margin, 1)}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.color}`}>
-                          {statusConfig.label}
+                          {t(statusConfig.label, undefined, 'trip')}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -661,14 +638,14 @@ export default function ProfitLossPage() {
                           <Link
                             href={`/profit-loss/${trip.itinerary_id}`}
                             className="p-1.5 text-gray-400 hover:text-primary-500 hover:bg-gray-100 rounded transition-colors"
-                            title="View Details"
+                            title={t('View Details')}
                           >
                             <Eye className="h-4 w-4" />
                           </Link>
                           <Link
                             href={`/itineraries/${trip.itinerary_id}`}
                             className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                            title="View Itinerary"
+                            title={t('View Itinerary')}
                           >
                             <Calendar className="h-4 w-4" />
                           </Link>
@@ -687,7 +664,7 @@ export default function ProfitLossPage() {
       {totalPages > 1 && (
         <div className="flex items-center justify-between">
           <p className="text-sm text-gray-500">
-            Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, filteredData.length)} of {filteredData.length} trips
+            {t('Showing {from} to {to} of {total} trips', { from: ((currentPage - 1) * ITEMS_PER_PAGE) + 1, to: Math.min(currentPage * ITEMS_PER_PAGE, filteredData.length), total: filteredData.length })}
           </p>
           <div className="flex items-center gap-1">
             <button
@@ -735,7 +712,7 @@ export default function ProfitLossPage() {
 
       {/* Footer */}
       <div className="text-center pt-4">
-        <p className="text-xs text-gray-400">© {new Date().getFullYear()} Autoura Operations System</p>
+        <p className="text-xs text-gray-400">{t('© {year} Autoura Operations System', { year: new Date().getFullYear() })}</p>
       </div>
     </div>
   )

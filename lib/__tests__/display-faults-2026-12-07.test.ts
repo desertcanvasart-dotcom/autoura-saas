@@ -24,6 +24,6 @@ describe('trip profit page', () => {
     for (const s of ['draft', 'sent', 'viewed', 'partially_paid', 'paid', 'overdue', 'cancelled']) {
       expect(config).toMatch(new RegExp(`^  ${s}: \\{ label:`, 'm'))
     }
-    expect(config).toContain("partially_paid: { label: 'Part paid'")
+    expect(config).toContain("partially_paid: { label: msg('Part paid')")
   })
 })

@@ -1,16 +1,14 @@
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import type { ReactNode } from 'react'
 import type { Report } from './useReport'
 
 // The pieces every section of the Analytics page is made of.
 
-export const percent = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '—')
-export const shortDay = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-export const longDay = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-
 /** A white card that says when its report is loading or could not be read. */
 export function Section<T>({ id, title, note, action, report, children }: {
   id: string; title: string; note?: ReactNode; action?: ReactNode; report: Report<T>; children: (data: T) => ReactNode
 }) {
+  const { t } = useI18n()
   if (report.state === 'off') return null
   return (
     <section className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5 min-w-0" aria-labelledby={id}>
@@ -20,7 +18,7 @@ export function Section<T>({ id, title, note, action, report, children }: {
       </div>
       {note && <p className="text-xs text-gray-500 mt-1">{note}</p>}
       <div className="mt-3">
-        {report.state === 'failed' ? <p className="text-sm text-red-700">This could not be loaded. <button type="button" onClick={report.retry} className="font-medium underline">Retry</button></p> : report.data ? children(report.data) : <p className="text-sm text-gray-500" role="status">Loading…</p>}
+        {report.state === 'failed' ? <p className="text-sm text-red-700">{t('This could not be loaded.')} <button type="button" onClick={report.retry} className="font-medium underline">{t('Retry')}</button></p> : report.data ? children(report.data) : <p className="text-sm text-gray-500" role="status">{t('Loading…')}</p>}
       </div>
     </section>
   )
