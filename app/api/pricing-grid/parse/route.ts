@@ -17,6 +17,8 @@ import { airportAsked, READING_PROMPT, readingForPrompt, toReading } from '@/lib
 import { packageRules } from '@/lib/ai/package-prompt-rules'
 import { gridHotelRate } from '@/lib/rates/grid-hotel-rate'
 import { hotelsMentioned, namedHotelFor } from '@/lib/pricing/hotel-mentions'
+import { msg } from '@/lib/i18n/core'
+import { serverWords } from '@/lib/i18n/server'
 import { hotelGapNotes } from '@/lib/pricing/hotel-gaps'
 import { cruisePicksAgainstTier } from '@/lib/pricing/night-text'
 import { gridCruiseRate } from '@/lib/rates/grid-cruise-rate'
@@ -361,17 +363,19 @@ export async function POST(request: NextRequest) {
     if (hidden) return hidden
     const { tenant_id } = authResult
     if (!tenant_id) {
-      return NextResponse.json({ success: false, error: 'No tenant' }, { status: 403 })
+      return NextResponse.json({ success: false, error: msg('No tenant') }, { status: 403 })
     }
     const overBudget = await aiBudgetDenied(authResult.user!.id, tenant_id)
     if (overBudget) return overBudget
 
     const body = await request.json()
+    const words = await serverWords(body.lang)
+    const { t } = words
     const { text, tier = 'standard', pax = 2, mode = 'full', package_type } = body
     const startDate = typeof body.start_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.start_date) ? body.start_date : null
 
     if (!text || typeof text !== 'string' || text.trim().length < 10) {
-      return NextResponse.json({ success: false, error: 'Text input is required (min 10 chars)' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Text input is required (min 10 chars)') }, { status: 400 })
     }
     const tooLong = aiInputTooLong(text)
     if (tooLong) return tooLong
@@ -398,7 +402,7 @@ export async function POST(request: NextRequest) {
     if (rateCatalog.trim().length < 50) {
       return NextResponse.json({
         success: false,
-        error: 'No rates found in database. Please add rates first in the Rates section.',
+        error: msg('No rates found in database. Please add rates first in the Rates section.'),
       }, { status: 400 })
     }
 
@@ -550,7 +554,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
       if (!aiResult) {
         return NextResponse.json({
           success: false,
-          error: 'Could not parse or generate itinerary from the provided text',
+          error: msg('Could not parse or generate itinerary from the provided text'),
         }, { status: 422 })
       }
     }
@@ -558,7 +562,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
     if (!aiResult || !aiResult.days || aiResult.days.length === 0) {
       return NextResponse.json({
         success: false,
-        error: 'AI could not extract any days from the input',
+        error: msg('AI could not extract any days from the input'),
       }, { status: 422 })
     }
 
@@ -617,7 +621,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
     const notes: string[] = []
     const count = (day: { slots: ScrubbableSlot[] }) => (slotId: string) => day.slots.find(sl => sl.slotId === slotId)?.selectedItems?.length ?? 0
     const said = (what: string, day: { dayNumber: number }) =>
-      notes.push(`Day ${day.dayNumber}: ${what} was left out, because ${pkg.name} does not include it. If the customer asked for it, choose another package or add it by hand.`)
+      notes.push(t('Day {day}: {what} was left out, because {package} does not include it. If the customer asked for it, choose another package or add it by hand.', { day: day.dayNumber, what: t(what), package: t(pkg.name) }))
     for (const day of days) {
       const before = count(day)
       const had = { hotel: before('accommodation'), cruise: before('cruise'), route: before('route') }
@@ -637,11 +641,11 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
       // cruise packages require one; the others sell no night at all.
       if (!sellsCruise(pkg)) clearSlot(day, 'cruise')
       if (pkg.includes.meals === 'none') clearSlot(day, 'meals')
-      if (had.hotel > 0 && before('accommodation') === 0) said('the hotel', day)
-      if (had.cruise > 0 && before('cruise') === 0) said('the cruise', day)
+      if (had.hotel > 0 && before('accommodation') === 0) said(msg('the hotel'), day)
+      if (had.cruise > 0 && before('cruise') === 0) said(msg('the cruise'), day)
       const airportGone = noAirport ? airportBefore : 0
-      if (airportGone > 0) notes.push(`Day ${day.dayNumber}: an airport transfer was left out, because the airport is not ticked for this trip. Tick it above if the customer needs it.`)
-      if (had.route - airportGone > before('route')) said('a transfer to spend the night in another city', day)
+      if (airportGone > 0) notes.push(t('Day {day}: an airport transfer was left out, because the airport is not ticked for this trip. Tick it above if the customer needs it.', { day: day.dayNumber }))
+      if (had.route - airportGone > before('route')) said(msg('a transfer to spend the night in another city'), day)
     }
 
     // 4b'. NO LAYOVER TOUR ON AN ARRIVAL — "Airport → Full Day → Airport" is
@@ -668,7 +672,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
           const plain = plainTransferFor(row, tRows)
           const info = plain ? rateMap.get(plain.id) : undefined
           if (!plain || !info) {
-            notes.push(`Day ${day.dayNumber}: "${row.route_name}" is a layover tour (airport → tour → airport), and no plain airport transfer is saved in ${row.city || row.origin_city || 'that city'} — pick the transfer by hand.`)
+            notes.push(t('Day {day}: "{name}" is a layover tour (airport → tour → airport), and no plain airport transfer is saved in {city} — pick the transfer by hand.', { day: day.dayNumber, name: String(row.route_name), city: row.city || row.origin_city || t('that city') }))
             return it
           }
           return { rateId: plain.id, name: info.label, rateEur: info.rate, rateNonEur: info.rateNonEur }
@@ -688,7 +692,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
         const extra = new Set(airportBeforeRoad(picked))
         if (extra.size === 0) continue
         slot.selectedItems = slot.selectedItems.filter(it => !extra.has(String((it as { rateId?: string }).rateId)))
-        notes.push(`Day ${day.dayNumber}: the airport transfer was left off — the car on to the next city meets the party at the airport.`)
+        notes.push(t('Day {day}: the airport transfer was left off — the car on to the next city meets the party at the airport.', { day: day.dayNumber }))
       }
     }
 
@@ -698,7 +702,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
     // hotel saved under another tier than the one chosen is said, so the
     // operator fixes the tier in Rates → Hotels instead of wondering.
     if (pkg.includes.cruise && !days.some((d: { slots: ScrubbableSlot[] }) => (d.slots.find(s => s.slotId === 'cruise')?.selectedItems?.length ?? 0) > 0)) {
-      notes.push(`${pkg.name}: no cruise was matched to your cruise rates — pick the ship on the cruise nights, or choose another package.`)
+      notes.push(t('{package}: no cruise was matched to your cruise rates — pick the ship on the cruise nights, or choose another package.', { package: t(pkg.name) }))
     }
     if (pkg.includes.accommodation) {
       const hotels = (rates.accommodation as Array<Record<string, unknown>>).map(r => ({
@@ -729,7 +733,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
         }
       }
       for (const [name, savedTier] of usedOtherTier) {
-        notes.push(`${name} is saved as "${savedTier}" in Rates → Hotels, not "${tier}" — it is used because the text names it. Correct its tier there if it is wrong.`)
+        notes.push(t('{name} is saved as "{saved}" in Rates → Hotels, not "{tier}" — it is used because the text names it. Correct its tier there if it is wrong.', { name, saved: savedTier, tier }))
       }
     }
 
@@ -756,17 +760,17 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
         tier,
       )
       for (const ship of check.usedNamed) {
-        notes.push(`${ship.name} is saved as "${ship.tier}" in Rates → Cruises, not "${tier}" — it is used because the text names it. Correct its tier there if it is wrong.`)
+        notes.push(t('{name} is saved as "{saved}" in Rates → Cruises, not "{tier}" — it is used because the text names it. Correct its tier there if it is wrong.', { name: ship.name, saved: String(ship.tier), tier }))
       }
       for (const ship of check.missedNamed) {
-        notes.push(`The text names ${ship.name} ("${ship.tiers.join('" / "')}" in Rates → Cruises), but it was not picked — check the ship on the cruise nights.`)
+        notes.push(t('The text names {name} ("{tiers}" in Rates → Cruises), but it was not picked — check the ship on the cruise nights.', { name: ship.name, tiers: ship.tiers.join('" / "') }))
       }
       for (const ship of check.unnamedOffTier) {
-        notes.push(`${ship.name} was picked for the cruise but is saved as "${ship.tier}", not "${tier}" — check the ship on the cruise nights.`)
+        notes.push(t('{name} was picked for the cruise but is saved as "{saved}", not "{tier}" — check the ship on the cruise nights.', { name: ship.name, saved: String(ship.tier), tier }))
       }
     }
 
-    if (!reading) notes.push('The request could not be listed item by item this time. Compare the quote with the original text before you send it.')
+    if (!reading) notes.push(t('The request could not be listed item by item this time. Compare the quote with the original text before you send it.'))
 
     // 4e. NIGHTS WITHOUT A BED — a hotel the customer names that is not in
     // Rates › Hotels, a customer with their own hotels on a package that
@@ -785,7 +789,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
         ownHotels: meta.ownHotels === true || meta.ownHotels === 'true',
         sellsHotels: pkg.includes.accommodation,
         sellsCruise: sellsCruise(pkg),
-        packageName: pkg.name,
+        packageName: t(pkg.name),
         catalog: (rates.accommodation as Array<{ property_name?: string | null; hotel_name?: string | null }>).map(r => hotelNameOf(r)),
         days: (days as Array<{ dayNumber: number; slots: ScrubbableSlot[]; city?: string; title?: string }>).map(d => ({
           dayNumber: d.dayNumber,
@@ -794,7 +798,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
           city: d.city,
           title: d.title,
         })),
-      }))
+      }, words))
     }
 
     // 5. Auto-fill water on days that don't have it
@@ -841,7 +845,7 @@ Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} coveri
     if (isAiServiceError(error)) return aiServiceFailure(error)
     console.error('Pricing grid parse error:', error)
     return NextResponse.json(
-      { success: false, error: error.message || 'Parse failed' },
+      { success: false, error: error.message || msg('Parse failed') },
       { status: 500 }
     )
   }
@@ -1037,14 +1041,14 @@ Common patterns (list ALL that apply):
   if (!aiResult) {
     return NextResponse.json({
       success: false,
-      error: 'Could not parse itinerary structure from the provided text',
+      error: msg('Could not parse itinerary structure from the provided text'),
     }, { status: 422 })
   }
 
   if (!aiResult || !aiResult.days || aiResult.days.length === 0) {
     return NextResponse.json({
       success: false,
-      error: 'AI could not extract any days from the input',
+      error: msg('AI could not extract any days from the input'),
     }, { status: 422 })
   }
 

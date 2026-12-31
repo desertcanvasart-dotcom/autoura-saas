@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { priceVariation } from '@/lib/b2b/price-variation'
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
   const tour_leader = searchParams.get('tour_leader') === 'true'  // NEW
 
   if (!variation_id) {
-    return NextResponse.json({ error: 'variation_id is required' }, { status: 400 })
+    return NextResponse.json({ error: msg('variation_id is required') }, { status: 400 })
   }
 
   const mockRequest = new NextRequest(request.url, {

@@ -17,6 +17,7 @@
 //
 // Pure: the page, the completeness gate and the tests share it.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import type { AllRates, GridDay, SelectedItem } from '../types'
 import { DAY_TYPE_DEFAULTS, DEFAULT_DAY_TYPE } from '../types'
 import { isAboard } from './cruise-day-car'
@@ -107,6 +108,7 @@ export function fillStayServices(
   days: GridDay[],
   rates: Pick<AllRates, 'accommodation' | 'hotel_services'> | null,
   opts: { tier: string; sellsHotels: boolean },
+  { t }: Words = ENGLISH,
 ): { days: GridDay[]; added: string[] } {
   if (!rates || !opts.sellsHotels) return { days, added: [] }
   const changes = stayChanges(days, rates)
@@ -123,16 +125,19 @@ export function fillStayServices(
     if (!slot || slot.customAmount > 0) return day
     const items: SelectedItem[] = [...slot.selectedItems]
     const has = (kind: RegExp) => items.some(it => kind.test(it.name) || FULL.test(it.name))
-    const want: Array<[RegExp, string | null, string]> = []
-    if (c.checkOut) want.push([CHECK_OUT, c.checkOutCity, 'check-out'])
-    if (c.checkIn) want.push([CHECK_IN, c.checkInCity, 'check-in'])
-    for (const [kind, city, label] of want) {
+    const want: Array<[RegExp, string | null, 'in' | 'out']> = []
+    if (c.checkOut) want.push([CHECK_OUT, c.checkOutCity, 'out'])
+    if (c.checkIn) want.push([CHECK_IN, c.checkInCity, 'in'])
+    for (const [kind, city, end] of want) {
       if (has(kind)) continue
       const opt = pick(kind, city)
       if (!opt) continue
       items.push({ rateId: opt.id, name: opt.name, rateEur: opt.rateEur, rateNonEur: opt.rateNonEur,
         ...(opt.pricing_basis ? { pricingBasis: opt.pricing_basis, unitCapacity: opt.unit_capacity ?? null } : {}) })
-      added.push(`Day ${day.dayNumber}: ${label} assistance${city ? ` in ${city}` : ''}`)
+      const at = { day: day.dayNumber, city: city ?? '' }
+      added.push(end === 'out'
+        ? (city ? t('Day {day}: check-out assistance in {city}', at) : t('Day {day}: check-out assistance', at))
+        : (city ? t('Day {day}: check-in assistance in {city}', at) : t('Day {day}: check-in assistance', at)))
     }
     if (items.length === slot.selectedItems.length) return day
     return { ...day, slots: day.slots.map(s => (s === slot ? { ...s, selectedItems: items } : s)) }

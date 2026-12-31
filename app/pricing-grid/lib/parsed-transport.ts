@@ -13,6 +13,7 @@
 // whose type is not an airport transfer ("Cairo Airport · Full Day") is
 // almost always a rate saved under the wrong type — said, not silently priced.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import type { GridDay, RateOption } from '../types'
 import { optionItems } from './option-item'
 import { vehicleForPax } from './option-filters'
@@ -55,7 +56,7 @@ export function linkParsedTransport(days: GridDay[], routeOptions: RateOption[],
 const AIRPORT = /\bairport\b|\b(cai|hbe|lxr|asw|hrg|ssh|rmf|spx)\b/i
 
 /** Transport picked on these days whose route is an airport but whose type is not an airport transfer. */
-export function transportTypeWarnings(days: GridDay[], routeOptions: RateOption[]): string[] {
+export function transportTypeWarnings(days: GridDay[], routeOptions: RateOption[], { t }: Words = ENGLISH): string[] {
   const byId = routeCards(routeOptions)
   const out: string[] = []
   for (const day of days) {
@@ -67,7 +68,7 @@ export function transportTypeWarnings(days: GridDay[], routeOptions: RateOption[
       if (isLayoverRoute({ route_name: o.name, origin_city: o.origin_city, destination_city: o.destination_city })) continue
       const where = [o.origin_city, o.destination_city].filter(Boolean).join(' ')
       if (AIRPORT.test(where)) {
-        out.push(`Day ${day.dayNumber}: "${o.name}" is an airport route saved as "${String(o.service_type).replace(/_/g, ' ')}", not an airport transfer — check its type in Rates → Transport.`)
+        out.push(t('Day {day}: "{name}" is an airport route saved as "{type}", not an airport transfer — check its type in Rates → Transport.', { day: day.dayNumber, name: o.name, type: String(o.service_type).replace(/_/g, ' ') }))
       }
     }
   }

@@ -1,12 +1,13 @@
 'use client'
 
-import { formatMoney } from '@/lib/currency-totals'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { Fragment, useState, useEffect, useMemo } from 'react'
 import { todayLocal } from '@/lib/today'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Calculator, Download, Users, Calendar, Globe, Loader2, FileSpreadsheet, TrendingUp, AlertCircle, UserPlus, Save, X, CheckCircle2, Building2, User, Mail, Phone, FileText, XCircle, AlertTriangle } from 'lucide-react'
+import { useTripWords } from '@/components/itineraries/useTripWords'
+import { msg } from '@/lib/i18n/core'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { sortByItineraryFlow } from '@/lib/pricing/breakdown-order'
@@ -24,6 +25,11 @@ import { readCompanyDefaults, startingMargin } from '@/app/pricing-grid/lib/star
 // Updated: Added Single Supplement display
 // Updated: Added Save Quote functionality
 // ============================================
+
+/** How a line is counted, in words; English shows the engine's own. */
+const MODES: Record<string, string> = {
+  per_pax: msg('per_pax'), pp: msg('pp'), fixed: msg('fixed'), per_night: msg('per_night'), per_room: msg('per_room'), per_group: msg('per_group'), per_day: msg('per_day'),
+}
 
 interface PricingResult {
   variation_id: string
@@ -130,6 +136,7 @@ interface SavedQuote {
 }
 
 export default function TourPriceCalculator() {
+  const { t, money: inWords, total, longDay, language: uiLanguage } = useTripWords()
   const params = useParams()
   const variationId = params?.id as string
   const router = useRouter()
@@ -216,7 +223,8 @@ export default function TourPriceCalculator() {
   const rateCurrency = (tenant as { rates_currency?: string | null } | null)?.rates_currency || 'EUR'
   // Prices are in the run's currency (the tenant's rates currency); they
   // were all labelled in euros whatever the operator priced in.
-  const money = (n: unknown) => formatMoney(n, result?.currency || rateCurrency)
+  const rateFigure = (n: number) => uiLanguage === 'en' ? `${rateCurrency} ${n}` : inWords(n, rateCurrency)
+  const money = (n: unknown) => inWords(n, result?.currency || rateCurrency)
 
   // Save Quote state
   const [showSaveModal, setShowSaveModal] = useState(false)
@@ -288,10 +296,10 @@ export default function TourPriceCalculator() {
         {items.map(x => {
           const unpriced = x.supplier_cost == null && x.selling_price == null
           const label = x.selling_price != null
-            ? `${rateCurrency} ${x.selling_price} set`
+            ? t('{price} set', { price: rateFigure(x.selling_price) })
             : x.supplier_cost != null
-            ? `${rateCurrency} ${x.supplier_cost} cost + margin`
-            : 'not priced'
+            ? t('{price} cost + margin', { price: rateFigure(x.supplier_cost) })
+            : t('not priced')
           return (
             <label key={x.id} className="flex items-start gap-2 cursor-pointer">
               <input
@@ -303,7 +311,7 @@ export default function TourPriceCalculator() {
               <span className="text-sm leading-tight">
                 {x.name}
                 <span className={`block text-xs ${unpriced ? 'text-red-600' : 'text-gray-500'}`}>
-                  {label} · {x.unit === 'per_person' ? 'per person' : 'per booking'}
+                  {label} · {x.unit === 'per_person' ? t('per person') : t('per booking')}
                 </span>
               </span>
             </label>
@@ -350,9 +358,9 @@ export default function TourPriceCalculator() {
         setResult(data.data)
         setPricedInputs(pricingInputs(optionalIds))
       }
-      else setError(data.error || 'Failed to calculate price')
+      else setError(t(data.error || 'Failed to calculate price'))
     } catch (err) {
-      setError('Failed to calculate price')
+      setError(t('Failed to calculate price'))
     } finally {
       setLoading(false)
     }
@@ -418,12 +426,12 @@ export default function TourPriceCalculator() {
         }))
         const sheet = rows.filter((x): x is RateSheetRow => x !== null)
         if (sheet.length === sizes.length) setRateSheet(sheet)
-        else setError('Some group sizes could not be priced — the rate sheet was not made')
+        else setError(t('Some group sizes could not be priced — the rate sheet was not made'))
       } else {
-        setError(data.error || 'Failed to generate rate sheet')
+        setError(t(data.error || 'Failed to generate rate sheet'))
       }
     } catch (err) {
-      setError('Failed to generate rate sheet')
+      setError(t('Failed to generate rate sheet'))
     } finally {
       setGeneratingSheet(false)
     }
@@ -466,10 +474,10 @@ export default function TourPriceCalculator() {
       if (data.reason === 'sent' && sent === 'ask') {
         setSaving(false)
         const answer = await dialog.choose({
-          title: `${data.number} was already sent`,
-          message: 'Make a new quote and leave the one the partner has as it is, or change theirs?',
-          confirmText: 'Make a new quote',
-          otherText: `Change ${data.number}`,
+          title: t('{number} was already sent', { number: data.number }),
+          message: t('Make a new quote and leave the one the partner has as it is, or change theirs?'),
+          confirmText: t('Make a new quote'),
+          otherText: t('Change {number}', { number: data.number }),
         })
         if (answer) await handleSaveQuote(allowIncomplete, answer === 'other' ? 'change' : 'new')
         return
@@ -481,9 +489,9 @@ export default function TourPriceCalculator() {
         setSaving(false)
         const holes = (data.holes || []) as { message: string }[]
         const ok = await dialog.confirm({
-          title: 'Incomplete price',
-          message: `${data.error}\n\n${holes.map(h => `• ${h.message}`).join('\n')}\n\nSave the quote anyway? Add the missing rates before sending it to a partner.`,
-          confirmText: 'Save anyway',
+          title: t('Incomplete price'),
+          message: `${t(data.error)}\n\n${holes.map(h => `• ${t(h.message)}`).join('\n')}\n\n${t('Save the quote anyway? Add the missing rates before sending it to a partner.')}`,
+          confirmText: t('Save anyway'),
           variant: 'warning',
         })
         if (ok) await handleSaveQuote(true, sent)
@@ -512,10 +520,10 @@ export default function TourPriceCalculator() {
           notes: ''
         })
       } else {
-        setError(data.error || 'Failed to save quote')
+        setError(t(data.error || 'Failed to save quote'))
       }
     } catch (err) {
-      setError('Failed to save quote')
+      setError(t('Failed to save quote'))
     } finally {
       setSaving(false)
     }
@@ -566,14 +574,14 @@ export default function TourPriceCalculator() {
           <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <XCircle className="w-8 h-8 text-red-600" />
           </div>
-          <h1 className="text-2xl font-semibold text-gray-900 mb-2">Access Denied</h1>
-          <p className="text-gray-600 mb-4">You need manager permissions to access the B2B calculator.</p>
+          <h1 className="text-2xl font-semibold text-gray-900 mb-2">{t('Access Denied')}</h1>
+          <p className="text-gray-600 mb-4">{t('You need manager permissions to access the B2B calculator.')}</p>
           <button
             type="button"
             onClick={() => router.push('/dashboard')}
             className="px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-[#4a5c35]"
           >
-            Return to Dashboard
+            {t('Return to Dashboard')}
           </button>
         </div>
       </div>
@@ -594,9 +602,9 @@ export default function TourPriceCalculator() {
           </Link>
           <div>
             <h1 className="text-2xl font-semibold text-gray-900 flex items-center gap-2">
-              <Calculator className="w-5 h-5 text-primary-500" /> B2B Price Calculator
+              <Calculator className="w-5 h-5 text-primary-500" /> {t('B2B Price Calculator')}
             </h1>
-            <p className="text-sm text-gray-500">Calculate dynamic pricing based on actual rates</p>
+            <p className="text-sm text-gray-500">{t('Calculate dynamic pricing based on actual rates')}</p>
           </div>
         </div>
         <Link 
@@ -604,7 +612,7 @@ export default function TourPriceCalculator() {
           className="flex items-center gap-2 px-4 py-2 text-sm border rounded-lg hover:bg-gray-50"
         >
           <FileText className="w-4 h-4" />
-          View Saved Quotes
+          {t('View Saved Quotes')}
         </Link>
       </div>
 
@@ -614,10 +622,10 @@ export default function TourPriceCalculator() {
           <div className="flex items-center gap-3">
             <CheckCircle2 className="w-5 h-5 text-green-600" />
             <div>
-              <p className="text-sm font-medium text-green-800">Quote saved successfully!</p>
-              <p className="text-sm text-green-600">Reference: <span className="font-mono font-bold">{savedQuote.quote_number}</span></p>
+              <p className="text-sm font-medium text-green-800">{t('Quote saved successfully!')}</p>
+              <p className="text-sm text-green-600">{t('Reference:')} <span className="font-mono font-bold">{savedQuote.quote_number}</span></p>
               {savedQuote.repricedTo !== null && (
-                <p className="text-sm text-amber-700">Rates changed since this price was calculated — the quote was saved at {money(savedQuote.repricedTo)}.</p>
+                <p className="text-sm text-amber-700">{t('Rates changed since this price was calculated — the quote was saved at {price}.', { price: money(savedQuote.repricedTo) })}</p>
               )}
             </div>
           </div>
@@ -625,7 +633,7 @@ export default function TourPriceCalculator() {
             href={`/quotes/b2b/${savedQuote.id}`}
             className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
           >
-            View Quote
+            {t('View Quote')}
           </Link>
         </div>
       )}
@@ -634,12 +642,12 @@ export default function TourPriceCalculator() {
         {/* Calculator Panel */}
         <div className="lg:col-span-1">
           <div className="bg-white rounded-lg shadow-sm border p-6">
-            <h2 className="text-lg font-semibold mb-4">Calculate Price</h2>
+            <h2 className="text-lg font-semibold mb-4">{t('Calculate Price')}</h2>
             <div className="space-y-4">
               {/* Number of Passengers */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  <Users className="w-4 h-4 inline mr-1" />Number of Passengers
+                  <Users className="w-4 h-4 inline mr-1" />{t('Number of Passengers')}
                 </label>
                 <input
                   type="number"
@@ -654,7 +662,7 @@ export default function TourPriceCalculator() {
               {/* Tour Leader Toggle (+0/+1) */}
               <div className="bg-gray-50 rounded-lg p-3">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  <UserPlus className="w-4 h-4 inline mr-1" />Tour Leader
+                  <UserPlus className="w-4 h-4 inline mr-1" />{t('Tour Leader')}
                 </label>
                 <div className="flex gap-2">
                   <button
@@ -666,7 +674,7 @@ export default function TourPriceCalculator() {
                         : 'bg-white border text-gray-600 hover:bg-gray-50'
                     }`}
                   >
-                    +0 (No TL)
+                    {t('+0 (No TL)')}
                   </button>
                   <button
                     type="button"
@@ -677,20 +685,20 @@ export default function TourPriceCalculator() {
                         : 'bg-white border text-gray-600 hover:bg-gray-50'
                     }`}
                   >
-                    +1 (With TL)
+                    {t('+1 (With TL)')}
                   </button>
                 </div>
                 <p className="text-xs text-gray-500 mt-2">
                   {tourLeaderIncluded 
-                    ? 'Tour leader costs (meals, entrance, single room) distributed across paying guests'
-                    : 'Standard calculation without tour leader'}
+                    ? t('Tour leader costs (meals, entrance, single room) distributed across paying guests')
+                    : t('Standard calculation without tour leader')}
                 </p>
               </div>
 
               {/* Throughout Guide (+1) — B-item 1 */}
               <div className="bg-gray-50 rounded-lg p-3">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  <UserPlus className="w-4 h-4 inline mr-1" />Guide
+                  <UserPlus className="w-4 h-4 inline mr-1" />{t('Guide')}
                 </label>
                 <div className="flex gap-2 mb-2">
                   <button
@@ -702,7 +710,7 @@ export default function TourPriceCalculator() {
                         : 'bg-white border text-gray-600 hover:bg-gray-50'
                     }`}
                   >
-                    {guideModeLabel('spot') || 'Spot'}
+                    {t(guideModeLabel('spot') || 'Spot')}
                   </button>
                   <button
                     type="button"
@@ -713,18 +721,18 @@ export default function TourPriceCalculator() {
                         : 'bg-white border text-gray-600 hover:bg-gray-50'
                     }`}
                   >
-                    {guideModeLabel('throughout') || 'Throughout'} (+1)
+                    {t(guideModeLabel('throughout') || 'Throughout')} (+1)
                   </button>
                 </div>
                 <select
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  aria-label="Guide language"
+                  aria-label={t('Guide language')}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white mb-2"
                 >
-                  {guideLanguages.length === 0 && <option value="">Guide language…</option>}
+                  {guideLanguages.length === 0 && <option value="">{t('Guide language…')}</option>}
                   {guideLanguages.map(l => (
-                    <option key={l.key} value={l.key} disabled={!l.hasRate}>{l.label}{l.hasRate ? '' : ' — no rate'}</option>
+                    <option key={l.key} value={l.key} disabled={!l.hasRate}>{l.label}{l.hasRate ? '' : ` — ${t('no rate')}`}</option>
                   ))}
                 </select>
                 {/* The agency's own grades (Settings → Your vocabulary); the
@@ -735,20 +743,20 @@ export default function TourPriceCalculator() {
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white"
                 >
                   {guideGradeItems.map((g, i) => (
-                    <option key={g.key} value={g.key}>{g.label}{i === 0 ? ' (default)' : ''}</option>
+                    <option key={g.key} value={g.key}>{t(g.label)}{i === 0 ? ` (${t('default')})` : ''}</option>
                   ))}
                 </select>
                 <p className="text-xs text-gray-500 mt-2">
                   {guideMode === 'throughout'
-                    ? 'One guide travels the whole trip: fee every day, bed each night at the property\u2019s guide rate, meals at group rates for small parties. The vehicle is chosen for the travellers only.'
-                    : 'Per-city guide on sightseeing days only (the historical model).'}
+                    ? t('One guide travels the whole trip: fee every day, bed each night at the property’s guide rate, meals at group rates for small parties. The vehicle is chosen for the travellers only.')
+                    : t('Per-city guide on sightseeing days only (the historical model).')}
                 </p>
               </div>
 
               {/* Travel Date */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  <Calendar className="w-4 h-4 inline mr-1" />Travel Date
+                  <Calendar className="w-4 h-4 inline mr-1" />{t('Travel Date')}
                 </label>
                 <input
                   type="date"
@@ -761,15 +769,15 @@ export default function TourPriceCalculator() {
               {/* Passport Type */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  <Globe className="w-4 h-4 inline mr-1" />Passport Type
+                  <Globe className="w-4 h-4 inline mr-1" />{t('Passport Type')}
                 </label>
                 <select
                   value={isEurPassport ? 'eur' : 'non-eur'}
                   onChange={(e) => setIsEurPassport(e.target.value === 'eur')}
                   className="w-full px-3 py-2 border rounded-lg bg-white"
                 >
-                  <option value="eur">European Passport</option>
-                  <option value="non-eur">Non-European Passport</option>
+                  <option value="eur">{t('European Passport')}</option>
+                  <option value="non-eur">{t('Non-European Passport')}</option>
                 </select>
               </div>
 
@@ -778,7 +786,7 @@ export default function TourPriceCalculator() {
               {partners.length > 0 && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    <Building2 className="w-4 h-4 inline mr-1" />Partner
+                    <Building2 className="w-4 h-4 inline mr-1" />{t('Partner')}
                   </label>
                   <select
                     value={quoteForm.partner_id}
@@ -789,10 +797,10 @@ export default function TourPriceCalculator() {
                     }}
                     className="w-full px-3 py-2 border rounded-lg bg-white"
                   >
-                    <option value="">No partner / Direct client</option>
+                    <option value="">{t('No partner / Direct client')}</option>
                     {partners.map(partner => (
                       <option key={partner.id} value={partner.id}>
-                        {partner.company_name}{partner.default_margin_percent != null ? ` · ${partner.default_margin_percent}%` : ''}
+                        {partner.company_name}{partner.default_margin_percent != null ? ` · ${t('{percent}%', { percent: partner.default_margin_percent })}` : ''}
                       </option>
                     ))}
                   </select>
@@ -802,7 +810,7 @@ export default function TourPriceCalculator() {
               {/* Markup on cost */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  <TrendingUp className="w-4 h-4 inline mr-1" />Markup (%)
+                  <TrendingUp className="w-4 h-4 inline mr-1" />{t('Markup (%)')}
                 </label>
                 <MarkupControl
                   general={markup.general}
@@ -818,7 +826,7 @@ export default function TourPriceCalculator() {
                   cost + this quote's margin, or the operator's set price as-is.
                   The programme's own OPTIONS appear under the results, chosen
                   one by one. */}
-              {renderPicker('Extras', availableExtras, selectedExtraIds, toggleExtra)}
+              {renderPicker(t('Extras'), availableExtras, selectedExtraIds, toggleExtra)}
 
               {/* Calculate Button */}
               <button
@@ -827,9 +835,9 @@ export default function TourPriceCalculator() {
                 className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-primary-500 text-white rounded-lg hover:bg-[#4a5c35] font-medium disabled:opacity-50"
               >
                 {loading ? (
-                  <><Loader2 className="w-4 h-4 animate-spin" />Calculating...</>
+                  <><Loader2 className="w-4 h-4 animate-spin" />{t('Calculating...')}</>
                 ) : (
-                  <><Calculator className="w-4 h-4" />Calculate Price</>
+                  <><Calculator className="w-4 h-4" />{t('Calculate Price')}</>
                 )}
               </button>
 
@@ -840,9 +848,9 @@ export default function TourPriceCalculator() {
                 className="w-full flex items-center justify-center gap-2 px-4 py-2 border text-gray-700 rounded-lg hover:bg-gray-50 font-medium disabled:opacity-50"
               >
                 {generatingSheet ? (
-                  <><Loader2 className="w-4 h-4 animate-spin" />Generating...</>
+                  <><Loader2 className="w-4 h-4 animate-spin" />{t('Generating...')}</>
                 ) : (
-                  <><FileSpreadsheet className="w-4 h-4" />Generate Rate Sheet (1-10 pax)</>
+                  <><FileSpreadsheet className="w-4 h-4" />{t('Generate Rate Sheet (1-10 pax)')}</>
                 )}
               </button>
             </div>
@@ -865,15 +873,15 @@ export default function TourPriceCalculator() {
               {result.complete === false && result.holes && result.holes.length > 0 && (
                 <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                   <p className="text-sm font-semibold text-red-700 mb-1 flex items-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" /> Incomplete pricing — {result.holes.length} item(s) have no rate
+                    <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" /> {t('Incomplete pricing — {count} item(s) have no rate', { count: result.holes.length })}
                   </p>
                   <ul className="text-xs text-red-600 space-y-0.5">
                     {result.holes.map((h, i) => (
-                      <li key={i}>• {h.message}</li>
+                      <li key={i}>• {t(h.message)}</li>
                     ))}
                   </ul>
                   <p className="text-xs text-red-500 mt-1.5">
-                    Add the missing rates before sending this rate sheet to a partner.
+                    {t('Add the missing rates before sending this rate sheet to a partner.')}
                   </p>
                 </div>
               )}
@@ -883,15 +891,15 @@ export default function TourPriceCalculator() {
               {result.warnings && result.warnings.length > 0 && (
                 <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
                   <p className="text-sm font-semibold text-amber-800 mb-1 flex items-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" /> Check this — {result.warnings.length} note(s)
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" /> {t('Check this — {count} note(s)', { count: result.warnings.length })}
                   </p>
                   <ul className="text-xs text-amber-700 space-y-0.5">
                     {result.warnings.map((w, i) => (
-                      <li key={i}>• {w}</li>
+                      <li key={i}>• {t(w)}</li>
                     ))}
                   </ul>
                   <p className="text-xs text-amber-600 mt-1.5">
-                    The price is correct, but confirm the itinerary can be booked as dated.
+                    {t('The price is correct, but confirm the itinerary can be booked as dated.')}
                   </p>
                 </div>
               )}
@@ -904,7 +912,7 @@ export default function TourPriceCalculator() {
                   <div className="flex items-center gap-2">
                     {result.tour_leader_included && (
                       <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
-                        +1 Tour Leader
+                        {t('+1 Tour Leader')}
                       </span>
                     )}
                     {/* Your own season, from Settings → Seasonal Premiums. The badge
@@ -912,7 +920,7 @@ export default function TourPriceCalculator() {
                         that priced nothing. */}
                     {result.season_name && (
                       <span className="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-                        {result.season_name} +{result.season_percent}%
+                        {result.season_name} +{t('{percent}%', { percent: result.season_percent ?? 0 })}
                       </span>
                     )}
                   </div>
@@ -921,31 +929,31 @@ export default function TourPriceCalculator() {
                 {/* The engine's num_pax is the paying guests; the leader travels on top. */}
                 {result.tour_leader_included && result.num_pax > 0 && (
                   <div className="mb-4 p-3 bg-blue-50 rounded-lg text-sm text-blue-800">
-                    <strong>Group:</strong> {result.num_pax + 1} total ({result.num_pax} paying guests + 1 tour leader)
+                    <strong>{t('Group:')}</strong> {t('{total} total ({paying} paying guests + 1 tour leader)', { total: result.num_pax + 1, paying: result.num_pax })}
                     {typeof result.tour_leader_cost === 'number' && result.tour_leader_cost > 0 && (
-                      <span className="ml-2">• <strong>TL Cost:</strong> {money(result.tour_leader_cost)}</span>
+                      <span className="ml-2">• <strong>{t('TL Cost:')}</strong> {money(result.tour_leader_cost)}</span>
                     )}
                   </div>
                 )}
 
                 <div className="grid grid-cols-4 gap-4">
                   <div className="bg-gray-50 rounded-lg p-4">
-                    <p className="text-xs text-gray-500 mb-1">Total Cost</p>
+                    <p className="text-xs text-gray-500 mb-1">{t('Total Cost')}</p>
                     <p className="text-xl font-bold">{money(result.total_cost)}</p>
                   </div>
                   <div className="bg-gray-50 rounded-lg p-4">
-                    <p className="text-xs text-gray-500 mb-1">Markup ({result.margin_percent}%)</p>
+                    <p className="text-xs text-gray-500 mb-1">{t('Markup ({percent}%)', { percent: result.margin_percent })}</p>
                     <p className="text-xl font-bold text-green-600">{money(result.margin_amount)}</p>
                     {(result.season_premium ?? 0) > 0 && (
-                      <p className="text-xs text-amber-700 mt-1">+ {money(result.season_premium ?? 0)} {result.season_name} premium</p>
+                      <p className="text-xs text-amber-700 mt-1">{t('+ {price} {season} premium', { price: money(result.season_premium ?? 0), season: result.season_name ?? '' })}</p>
                     )}
                   </div>
                   <div className="bg-primary-500/10 rounded-lg p-4">
-                    <p className="text-xs text-gray-500 mb-1">Selling Price</p>
+                    <p className="text-xs text-gray-500 mb-1">{t('Selling Price')}</p>
                     <p className="text-xl font-bold text-primary-500">{money(result.selling_price)}</p>
                   </div>
                   <div className="bg-primary-500/10 rounded-lg p-4">
-                    <p className="text-xs text-gray-500 mb-1">Per Person</p>
+                    <p className="text-xs text-gray-500 mb-1">{t('Per Person')}</p>
                     <p className="text-xl font-bold text-primary-500">{money(result.price_per_person)}</p>
                   </div>
                 </div>
@@ -956,14 +964,14 @@ export default function TourPriceCalculator() {
                   <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-amber-800">
-                        Single Supplement (for solo travelers)
+                        {t('Single Supplement (for solo travelers)')}
                       </span>
                       <span className="text-lg font-bold text-amber-700">
                         {money(result.single_supplement)}
                       </span>
                     </div>
                     <p className="text-xs text-amber-600 mt-1">
-                      Additional charge per person for single room occupancy
+                      {t('Additional charge per person for single room occupancy')}
                     </p>
                   </div>
                 )}
@@ -975,23 +983,23 @@ export default function TourPriceCalculator() {
                     className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-medium"
                   >
                     <Save className="w-4 h-4" />
-                    {linkedQuote ? 'Update Quote' : 'Save as Quote'}
+                    {linkedQuote ? t('Update Quote') : t('Save as Quote')}
                   </button>
                 </div>
               </div>
 
               {/* Cost Breakdown Table */}
               <div className="bg-white rounded-lg shadow-sm border p-6">
-                <h3 className="text-base font-semibold mb-4">Cost Breakdown</h3>
+                <h3 className="text-base font-semibold mb-4">{t('Cost Breakdown')}</h3>
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50">
                     <tr>
-                      <th className="px-4 py-2 text-left font-medium text-gray-600">Service</th>
-                      <th className="px-4 py-2 text-center font-medium text-gray-600">Source</th>
-                      <th className="px-4 py-2 text-center font-medium text-gray-600">Mode</th>
-                      <th className="px-4 py-2 text-right font-medium text-gray-600">Qty</th>
-                      <th className="px-4 py-2 text-right font-medium text-gray-600">Unit</th>
-                      <th className="px-4 py-2 text-right font-medium text-gray-600">Total</th>
+                      <th className="px-4 py-2 text-left font-medium text-gray-600">{t('Service')}</th>
+                      <th className="px-4 py-2 text-center font-medium text-gray-600">{t('Source')}</th>
+                      <th className="px-4 py-2 text-center font-medium text-gray-600">{t('Mode')}</th>
+                      <th className="px-4 py-2 text-right font-medium text-gray-600">{t('Qty')}</th>
+                      <th className="px-4 py-2 text-right font-medium text-gray-600">{t('Unit')}</th>
+                      <th className="px-4 py-2 text-right font-medium text-gray-600">{t('Total')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -1011,9 +1019,9 @@ export default function TourPriceCalculator() {
                               with the reason, instead of only in the banner
                               above — the operator reads the day, not a list. */}
                           {service.unpriced && service.issue && (
-                            <p className="text-xs text-red-600">{service.issue}</p>
+                            <p className="text-xs text-red-600">{t(service.issue)}</p>
                           )}
-                          {service.expired && <p className="text-xs text-amber-800">Price {service.expired.note}</p>}
+                          {service.expired && <p className="text-xs text-amber-800">{t('Price {note}', { note: service.expired.note })}</p>}
                           {service.extra && service.pricing_note && (
                             <p className={`text-xs ${service.extra.cost_known === false ? 'text-red-600' : 'text-gray-500'}`}>
                               {service.pricing_note}
@@ -1033,13 +1041,13 @@ export default function TourPriceCalculator() {
                               : 'bg-green-100 text-green-700'
                           }`}>
                             {service.unpriced
-                              ? 'no rate'
+                              ? t('no rate')
                               : service.extra
-                              ? `${service.rate_source === 'variation_option' ? 'Option' : 'Extra'}${service.extra.pinned ? ' · set price' : ''}`
+                              ? `${service.rate_source === 'variation_option' ? t('Option') : t('Extra')}${service.extra.pinned ? ` · ${t('set price')}` : ''}`
                               : (service.rate_type || service.rate_source)}
                           </span>
                         </td>
-                        <td className="px-4 py-2 text-center text-gray-500">{service.quantity_mode}</td>
+                        <td className="px-4 py-2 text-center text-gray-500">{t(MODES[service.quantity_mode] ?? service.quantity_mode)}</td>
                         <td className="px-4 py-2 text-right">{service.quantity}</td>
                         <td className="px-4 py-2 text-right">{money(service.unit_cost)}</td>
                         <td className="px-4 py-2 text-right font-medium">{money(service.line_total)}</td>
@@ -1050,27 +1058,27 @@ export default function TourPriceCalculator() {
                   </tbody>
                   <tfoot className="bg-gray-50 font-medium">
                     <tr>
-                      <td colSpan={5} className="px-4 py-2 text-right">Subtotal:</td>
+                      <td colSpan={5} className="px-4 py-2 text-right">{t('Subtotal:')}</td>
                       <td className="px-4 py-2 text-right">{money(result.subtotal_cost)}</td>
                     </tr>
                     {result.tour_leader_included && typeof result.tour_leader_cost === 'number' && result.tour_leader_cost > 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 py-2 text-right text-blue-600">Tour Leader Cost:</td>
+                        <td colSpan={5} className="px-4 py-2 text-right text-blue-600">{t('Tour Leader Cost:')}</td>
                         <td className="px-4 py-2 text-right text-blue-600">{money(result.tour_leader_cost)}</td>
                       </tr>
                     )}
                     <tr>
-                      <td colSpan={5} className="px-4 py-2 text-right text-green-600">Markup ({result.margin_percent}%):</td>
+                      <td colSpan={5} className="px-4 py-2 text-right text-green-600">{t('Markup ({percent}%)', { percent: result.margin_percent })}:</td>
                       <td className="px-4 py-2 text-right text-green-600">{money(result.margin_amount)}</td>
                     </tr>
                     {(result.season_premium ?? 0) > 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 py-2 text-right text-amber-700">{result.season_name} premium (+{result.season_percent}%):</td>
+                        <td colSpan={5} className="px-4 py-2 text-right text-amber-700">{t('{season} premium (+{percent}%):', { season: result.season_name ?? '', percent: result.season_percent ?? 0 })}</td>
                         <td className="px-4 py-2 text-right text-amber-700">{money(result.season_premium ?? 0)}</td>
                       </tr>
                     )}
                     <tr className="text-lg">
-                      <td colSpan={5} className="px-4 py-2 text-right text-primary-500">Total:</td>
+                      <td colSpan={5} className="px-4 py-2 text-right text-primary-500">{t('Total:')}</td>
                       <td className="px-4 py-2 text-right text-primary-500">{money(result.selling_price)}</td>
                     </tr>
                   </tfoot>
@@ -1087,8 +1095,8 @@ export default function TourPriceCalculator() {
               quote as a real service. Mirrors travel-ops-pro. */}
           {result?.optional_services && result.optional_services.length > 0 && (
             <div className="bg-white rounded-lg shadow-sm border p-6">
-              <h3 className="text-base font-semibold mb-1">Options for this programme</h3>
-              <p className="text-xs text-gray-500 mb-3">Tick an option to add it to the quote. A price the operator set is charged as-is; otherwise cost plus this quote&apos;s margin.</p>
+              <h3 className="text-base font-semibold mb-1">{t('Options for this programme')}</h3>
+              <p className="text-xs text-gray-500 mb-3">{t('Tick an option to add it to the quote. A price the operator set is charged as-is; otherwise cost plus this quote\'s margin.')}</p>
               <div className="divide-y">
                 {result.optional_services.map(opt => (
                   <label key={opt.service_id} className="flex items-center justify-between gap-3 py-2 cursor-pointer">
@@ -1111,16 +1119,16 @@ export default function TourPriceCalculator() {
                       <span className="text-sm truncate">
                         {opt.service_name}
                         {opt.day_number != null && (
-                          <span className="text-gray-400"> · Day {opt.day_number}</span>
+                          <span className="text-gray-400"> · {t('Day {n}', { n: opt.day_number })}</span>
                         )}
                       </span>
                     </span>
                     <span className="text-sm text-gray-700 flex-shrink-0 text-right">
                       {/* What the CUSTOMER pays, not what the option costs us —
                           and when the operator set that price, say so. */}
-                      +{rateCurrency} {(opt.selling_price ?? opt.line_total).toFixed(2)}
+                      +{total(opt.selling_price ?? opt.line_total, rateCurrency)}
                       {opt.price_basis === 'operator_price' && (
-                        <span className="block text-xs text-gray-400">operator price · no margin added</span>
+                        <span className="block text-xs text-gray-400">{t('operator price · no margin added')}</span>
                       )}
                     </span>
                   </label>
@@ -1134,26 +1142,26 @@ export default function TourPriceCalculator() {
             <div className="bg-white rounded-lg shadow-sm border p-6">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-base font-semibold">Rate Sheet</h3>
+                  <h3 className="text-base font-semibold">{t('Rate Sheet')}</h3>
                   {tourLeaderIncluded && (
-                    <p className="text-xs text-blue-600">+1 Tour Leader included in calculations</p>
+                    <p className="text-xs text-blue-600">{t('+1 Tour Leader included in calculations')}</p>
                   )}
                 </div>
                 <button
                   onClick={exportToCSV}
                   className="flex items-center gap-2 px-3 py-1.5 text-sm border rounded-lg hover:bg-gray-50"
                 >
-                  <Download className="w-4 h-4" />Export CSV
+                  <Download className="w-4 h-4" />{t('Export CSV')}
                 </button>
               </div>
               <table className="w-full text-sm">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-4 py-2 text-center font-medium text-gray-600">Pax</th>
-                    <th className="px-4 py-2 text-right font-medium text-gray-600">Cost</th>
-                    <th className="px-4 py-2 text-right font-medium text-gray-600">Markup</th>
-                    <th className="px-4 py-2 text-right font-medium text-gray-600">Selling</th>
-                    <th className="px-4 py-2 text-right font-medium text-gray-600">Per Person</th>
+                    <th className="px-4 py-2 text-center font-medium text-gray-600">{t('Pax')}</th>
+                    <th className="px-4 py-2 text-right font-medium text-gray-600">{t('Cost')}</th>
+                    <th className="px-4 py-2 text-right font-medium text-gray-600">{t('Markup')}</th>
+                    <th className="px-4 py-2 text-right font-medium text-gray-600">{t('Selling')}</th>
+                    <th className="px-4 py-2 text-right font-medium text-gray-600">{t('Per Person')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -1164,7 +1172,7 @@ export default function TourPriceCalculator() {
                         {tourLeaderIncluded && <span className="text-xs text-blue-500 ml-1">(+1)</span>}
                       </td>
                       {row.on_request ? (
-                        <td colSpan={4} className="px-4 py-2 text-right text-gray-500">On request: no vehicle seats this many on every route</td>
+                        <td colSpan={4} className="px-4 py-2 text-right text-gray-500">{t('On request: no vehicle seats this many on every route')}</td>
                       ) : (<>
                       <td className="px-4 py-2 text-right">{money(row.total_cost)}</td>
                       <td className="px-4 py-2 text-right text-green-600">{money(row.margin_amount)}</td>
@@ -1187,7 +1195,7 @@ export default function TourPriceCalculator() {
             <div className="flex items-center justify-between px-6 py-4 border-b">
               <h2 className="text-lg font-semibold flex items-center gap-2">
                 <Save className="w-5 h-5 text-primary-500" />
-                Save Quote
+                {t('Save Quote')}
               </h2>
               <button onClick={() => setShowSaveModal(false)} className="p-2 hover:bg-gray-100 rounded-lg">
                 <X className="w-5 h-5" />
@@ -1198,14 +1206,14 @@ export default function TourPriceCalculator() {
               {/* Partner Selection */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  <Building2 className="w-4 h-4 inline mr-1" />Partner (Optional)
+                  <Building2 className="w-4 h-4 inline mr-1" />{t('Partner (Optional)')}
                 </label>
                 <select
                   value={quoteForm.partner_id}
                   onChange={(e) => setQuoteForm({ ...quoteForm, partner_id: e.target.value })}
                   className="w-full px-3 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-primary-500 outline-none"
                 >
-                  <option value="">No partner / Direct client</option>
+                  <option value="">{t('No partner / Direct client')}</option>
                   {partners.map(partner => (
                     <option key={partner.id} value={partner.id}>
                       {partner.company_name} ({partner.partner_code})
@@ -1218,46 +1226,45 @@ export default function TourPriceCalculator() {
                   if (Number(picked.default_margin_percent) === Number(result.margin_percent)) return null
                   return (
                     <p className="text-xs text-amber-700 mt-1">
-                      {picked.company_name}&apos;s default margin is {picked.default_margin_percent}%; this quote was priced at {result.margin_percent}%.
-                      To price it at theirs, pick the partner beside the margin and calculate again.
+                      {t('{name}\'s default margin is {theirs}%; this quote was priced at {percent}%. To price it at theirs, pick the partner beside the margin and calculate again.', { name: picked.company_name, theirs: picked.default_margin_percent, percent: result.margin_percent })}
                     </p>
                   )
                 })()}
               </div>
 
               <div className="border-t pt-4">
-                <p className="text-sm font-medium text-gray-700 mb-3">Client Details (Optional)</p>
+                <p className="text-sm font-medium text-gray-700 mb-3">{t('Client Details (Optional)')}</p>
                 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="col-span-2">
                     <label className="block text-xs text-gray-600 mb-1">
-                      <User className="w-3 h-3 inline mr-1" />Client Name
+                      <User className="w-3 h-3 inline mr-1" />{t('Client Name')}
                     </label>
                     <input
                       type="text"
                       value={quoteForm.client_name}
                       onChange={(e) => setQuoteForm({ ...quoteForm, client_name: e.target.value })}
-                      placeholder="John Smith"
+                      placeholder={t('John Smith')}
                       className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none"
                     />
                   </div>
                   
                   <div>
                     <label className="block text-xs text-gray-600 mb-1">
-                      <Mail className="w-3 h-3 inline mr-1" />Email
+                      <Mail className="w-3 h-3 inline mr-1" />{t('Email')}
                     </label>
                     <input
                       type="email"
                       value={quoteForm.client_email}
                       onChange={(e) => setQuoteForm({ ...quoteForm, client_email: e.target.value })}
-                      placeholder="john@example.com"
+                      placeholder={t('john@example.com')}
                       className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none"
                     />
                   </div>
                   
                   <div>
                     <label className="block text-xs text-gray-600 mb-1">
-                      <Phone className="w-3 h-3 inline mr-1" />Phone
+                      <Phone className="w-3 h-3 inline mr-1" />{t('Phone')}
                     </label>
                     <input
                       type="tel"
@@ -1270,13 +1277,13 @@ export default function TourPriceCalculator() {
                   
                   <div className="col-span-2">
                     <label className="block text-xs text-gray-600 mb-1">
-                      <Globe className="w-3 h-3 inline mr-1" />Nationality
+                      <Globe className="w-3 h-3 inline mr-1" />{t('Nationality')}
                     </label>
                     <input
                       type="text"
                       value={quoteForm.client_nationality}
                       onChange={(e) => setQuoteForm({ ...quoteForm, client_nationality: e.target.value })}
-                      placeholder="American, British, etc."
+                      placeholder={t('American, British, etc.')}
                       className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none"
                     />
                   </div>
@@ -1284,11 +1291,11 @@ export default function TourPriceCalculator() {
               </div>
 
               <div>
-                <label className="block text-xs text-gray-600 mb-1">Notes</label>
+                <label className="block text-xs text-gray-600 mb-1">{t('Notes')}</label>
                 <textarea
                   value={quoteForm.notes}
                   onChange={(e) => setQuoteForm({ ...quoteForm, notes: e.target.value })}
-                  placeholder="Any special requests or notes..."
+                  placeholder={t('Any special requests or notes...')}
                   rows={2}
                   className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-primary-500 outline-none resize-none"
                 />
@@ -1297,19 +1304,19 @@ export default function TourPriceCalculator() {
               {/* Quote Summary */}
               <div className="bg-gray-50 rounded-lg p-3 text-sm">
                 <div className="flex justify-between mb-1">
-                  <span className="text-gray-600">Tour:</span>
+                  <span className="text-gray-600">{t('Tour:')}</span>
                   <span className="font-medium">{result?.template_name}</span>
                 </div>
                 <div className="flex justify-between mb-1">
-                  <span className="text-gray-600">Pax:</span>
-                  <span className="font-medium">{result?.num_pax} {result?.tour_leader_included ? '(+1 TL)' : ''}</span>
+                  <span className="text-gray-600">{t('Pax:')}</span>
+                  <span className="font-medium">{result?.num_pax} {result?.tour_leader_included ? `(${t('+1 TL')})` : ''}</span>
                 </div>
                 <div className="flex justify-between mb-1">
-                  <span className="text-gray-600">Travel Date:</span>
-                  <span className="font-medium">{result?.travel_date}</span>
+                  <span className="text-gray-600">{t('Travel Date:')}</span>
+                  <span className="font-medium">{uiLanguage === 'en' || !result?.travel_date ? result?.travel_date : longDay(result.travel_date)}</span>
                 </div>
                 <div className="flex justify-between pt-2 border-t mt-2">
-                  <span className="text-gray-600">Selling Price:</span>
+                  <span className="text-gray-600">{t('Selling Price:')}</span>
                   <span className="font-bold text-primary-500">{money(result?.selling_price)}</span>
                 </div>
               </div>
@@ -1320,7 +1327,7 @@ export default function TourPriceCalculator() {
                 onClick={() => setShowSaveModal(false)}
                 className="flex-1 px-4 py-2 text-sm border rounded-lg hover:bg-white font-medium"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 onClick={() => handleSaveQuote()}
@@ -1328,9 +1335,9 @@ export default function TourPriceCalculator() {
                 className="flex-1 px-4 py-2 text-sm bg-primary-500 text-white rounded-lg hover:bg-[#4a5c35] font-medium disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {saving ? (
-                  <><Loader2 className="w-4 h-4 animate-spin" />Saving...</>
+                  <><Loader2 className="w-4 h-4 animate-spin" />{t('Saving...')}</>
                 ) : (
-                  <><Save className="w-4 h-4" />Save Quote</>
+                  <><Save className="w-4 h-4" />{t('Save Quote')}</>
                 )}
               </button>
             </div>

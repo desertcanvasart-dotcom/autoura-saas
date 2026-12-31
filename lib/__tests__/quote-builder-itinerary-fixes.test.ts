@@ -92,7 +92,8 @@ describe('B2C quotes', () => {
     expect(src('app/quotes/_views/B2CQuotesView.tsx')).not.toContain('{quote.selling_price.toLocaleString()}')
   })
   it('the day bar knows every currency’s symbol', () => {
-    expect(src('app/pricing-grid/components/DayRow.tsx')).toContain('const sym = getCurrencySymbol(config.currency)')
+    expect(src('app/pricing-grid/components/DayRow.tsx')).toContain('shortPrice(cv(slot.customAmount), config.currency)')
+    expect(src('app/pricing-grid/useGridWords.ts')).toContain('`${getCurrencySymbol(currency)}${n.toFixed(0)}`')
   })
 })
 

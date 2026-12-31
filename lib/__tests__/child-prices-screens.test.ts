@@ -154,7 +154,9 @@ describe('what staff are told', () => {
   it('pasted text that names children, or replaced the ones entered', () => {
     expect(pastedChildrenNote('2 adults and 2 kids to Luxor', false)).not.toBeNull()
     expect(pastedChildrenNote('Travellers: 3', true)).not.toBeNull()
+    for (const text of ['2 adultos y 1 niño', 'con dos hijas', 'y un bebé']) expect(pastedChildrenNote(text, false)).not.toBeNull()
     expect(pastedChildrenNote('Two people to Luxor', false)).toBeNull()
+    expect(pastedChildrenNote('Dos personas a Lúxor', false)).toBeNull()
   })
   it('each child by name', () => {
     expect([childName([7], 0), childName([null], 0), childName([7, 0], 1)]).toEqual(['Child (7)', 'Child', 'Child 2 (under 1)'])

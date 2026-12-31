@@ -8,6 +8,7 @@
 //
 // Pure: the page, another version of a quote and the tests share it.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
 import type { GridDay, RateOption, SelectedItem } from '../types'
 import { isSightseeingCar, shipCoversMessage } from '@/lib/pricing/ship-sightseeing'
 import { routeCards } from '@/lib/pricing/route-vehicles'
@@ -37,9 +38,9 @@ export function chargedBesideShip(day: GridDay, rates: ShipRates | null, opts: C
   const cards = routeCards(rates?.route ?? [])
   const typed = (slotId: string) => (day.slots.find(s => s.slotId === slotId)?.customAmount ?? 0) > 0
   const found: Array<[string, string]> = []
-  if (itemsOf(day, 'entrance_fees').length || typed('entrance_fees')) found.push(['entrance_fees', 'the tickets'])
-  if (!opts.guideThroughout && (itemsOf(day, 'guide').length || typed('guide'))) found.push(['guide', 'the guide'])
-  if (itemsOf(day, 'route').some(i => forVisits(i, cards))) found.push(['route', 'the sightseeing car'])
+  if (itemsOf(day, 'entrance_fees').length || typed('entrance_fees')) found.push(['entrance_fees', msg('the tickets')])
+  if (!opts.guideThroughout && (itemsOf(day, 'guide').length || typed('guide'))) found.push(['guide', msg('the guide')])
+  if (itemsOf(day, 'route').some(i => forVisits(i, cards))) found.push(['route', msg('the sightseeing car')])
   return { slotIds: found.map(f => f[0]), words: found.map(f => f[1]) }
 }
 
@@ -52,16 +53,16 @@ function forVisits(item: SelectedItem, cards: ReturnType<typeof routeCards<RateO
  * The days with what their ship covers taken off, and a line saying what went.
  * `only`: just these days (by id); the others keep everything they have.
  */
-export function coverShipDays(days: GridDay[], rates: ShipRates | null, opts: CoverOptions = {}, only?: ReadonlySet<string>): { days: GridDay[]; notes: string[] } {
+export function coverShipDays(days: GridDay[], rates: ShipRates | null, opts: CoverOptions = {}, only?: ReadonlySet<string>, words: Words = ENGLISH): { days: GridDay[]; notes: string[] } {
   if (!rates) return { days, notes: [] }
   const cards = routeCards(rates.route ?? [])
   const said = new Map<string, number[]>()
   const out = days.map(day => {
     if (only && !only.has(day.id)) return day
     const ship = coveringShip(day, rates)
-    const { slotIds, words } = chargedBesideShip(day, rates, opts)
+    const { slotIds, words: takenOut } = chargedBesideShip(day, rates, opts)
     if (!ship || slotIds.length === 0) return day
-    const text = shipCoversMessage(ship, words)
+    const text = shipCoversMessage(ship, takenOut, words)
     said.set(text, [...(said.get(text) ?? []), day.dayNumber])
     return {
       ...day,
@@ -70,11 +71,11 @@ export function coverShipDays(days: GridDay[], rates: ShipRates | null, opts: Co
         : { slotId: s.slotId, selectedItems: [], customAmount: 0 }),
     }
   })
-  return { days: said.size ? out : days, notes: [...said].map(([text, on]) => `${dayList(on)}: ${text}`) }
+  return { days: said.size ? out : days, notes: [...said].map(([text, on]) => `${dayList(on, words)}: ${text}`) }
 }
 
 /** The same, for the days whose ship this change brought. */
-export function coverNewShips(before: readonly GridDay[], after: GridDay[], rates: ShipRates | null, opts: CoverOptions = {}): { days: GridDay[]; notes: string[] } {
+export function coverNewShips(before: readonly GridDay[], after: GridDay[], rates: ShipRates | null, opts: CoverOptions = {}, words: Words = ENGLISH): { days: GridDay[]; notes: string[] } {
   const was = new Map(before.map(d => [d.id, d]))
-  return coverShipDays(after, rates, opts, new Set(after.filter(d => shipId(d) && shipId(d) !== shipId(was.get(d.id))).map(d => d.id)))
+  return coverShipDays(after, rates, opts, new Set(after.filter(d => shipId(d) && shipId(d) !== shipId(was.get(d.id))).map(d => d.id)), words)
 }

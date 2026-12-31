@@ -27,7 +27,7 @@ describe('B2B quotes are not duplicated', () => {
     expect(src('app/pricing-grid/page.tsx')).toContain("?quote=${quoteId}")
     const page = src('app/b2b/calculator/[id]/page.tsx')
     expect(page).toContain("...(linkedQuoteId && sent !== 'new' ? { quote_id: linkedQuoteId } : {}),")
-    expect(page).toContain("{linkedQuote ? 'Update Quote' : 'Save as Quote'}")
+    expect(page).toContain("{linkedQuote ? t('Update Quote') : t('Save as Quote')}")
     const route = src('app/api/b2b/quotes/route.ts')
     expect(route).toContain(".in('status', ['draft', 'sent'])")
     expect(route).toContain("action: target ? 'updated' : 'created'")
@@ -42,12 +42,12 @@ describe('B2B quote saving and conversion', () => {
 
   it('the save dialog shows what was priced, not the form', () => {
     const page = src('app/b2b/calculator/[id]/page.tsx')
-    expect(page).toContain("{result?.num_pax} {result?.tour_leader_included ? '(+1 TL)' : ''}")
-    expect(page).toContain('{result?.travel_date}')
+    expect(page).toContain("{result?.num_pax} {result?.tour_leader_included ? `(${t('+1 TL')})` : ''}")
+    expect(page).toContain('result?.travel_date : longDay(result.travel_date)')
   })
 
   it('the tour-leader group line shows (num_pax is the paying guests)', () => {
-    expect(src('app/b2b/calculator/[id]/page.tsx')).toContain('{result.num_pax + 1} total ({result.num_pax} paying guests + 1 tour leader)')
+    expect(src('app/b2b/calculator/[id]/page.tsx')).toContain("t('{total} total ({paying} paying guests + 1 tour leader)', { total: result.num_pax + 1, paying: result.num_pax })")
   })
 
   it('converting asks before booking a quote with unpriced services, and links the booking once made', () => {

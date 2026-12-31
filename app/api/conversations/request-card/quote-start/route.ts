@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { isUuid } from '@/lib/agents/queries'
 import { salesContext, fail } from '@/lib/sales/server'
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
   if (ctx instanceof NextResponse) return ctx
   const { supabase: db, tenant_id } = ctx.auth
   const id = request.nextUrl.searchParams.get('request')
-  if (!isUuid(id)) return fail('Choose the request.')
+  if (!isUuid(id)) return fail(msg('Choose the request.'))
   try {
     const [found, card] = await Promise.all([
       db.from('sales_cases').select('client_id, publish_enquiry_id').eq('id', id).eq('tenant_id', tenant_id).maybeSingle(),
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
     ])
     const failed = found.error ?? card.error
     if (failed) throw new Error(failed.message)
-    if (!found.data) return fail('Request not found', 404)
+    if (!found.data) return fail(msg('Request not found'), 404)
     const enquiry = found.data.publish_enquiry_id ? await loadEnquiryStart(db as never, tenant_id!, found.data.publish_enquiry_id) : null
     return NextResponse.json({ success: true, data: requestQuoteStart({
       clientId: found.data.client_id, enquiry,
@@ -36,6 +37,6 @@ export async function GET(request: NextRequest) {
     }) })
   } catch (e) {
     console.error('Starting a quote from a chat failed:', e instanceof Error ? e.message : e)
-    return fail('Could not read the request', 500)
+    return fail(msg('Could not read the request'), 500)
   }
 }

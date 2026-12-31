@@ -11,6 +11,7 @@
 // A full-day car with the airport in it ("AIRPORT-FULL DAY") is the day's car
 // too, so it is not removed here: airport-legs.ts puts a day tour in its place.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import { sellsCruise, type PackageTypeConfig } from '@/lib/package-types'
 import { airportRoute } from '@/lib/rates/airport-route'
 import type { GridDay } from '../types'
@@ -67,12 +68,12 @@ export function applyPackageToDays(days: GridDay[], pkg: PackageTypeConfig): Pac
 }
 
 /** "3 hotel nights and 2 airport transfers" — or '' when nothing went. */
-export function describeRemoved(r: PackageApplyResult['removed']): string {
+export function describeRemoved(r: PackageApplyResult['removed'], { t, tn }: Words = ENGLISH): string {
   const parts = [
-    r.hotels ? `${r.hotels} hotel night${r.hotels === 1 ? '' : 's'}` : '',
-    r.cruises ? `${r.cruises} cruise night${r.cruises === 1 ? '' : 's'}` : '',
-    r.airport ? `${r.airport} airport service${r.airport === 1 ? '' : 's'}` : '',
-    r.overnightMoves ? `${r.overnightMoves} overnight transfer${r.overnightMoves === 1 ? '' : 's'} to another city` : '',
+    r.hotels ? tn(r.hotels, { one: '{count} hotel night', other: '{count} hotel nights' }) : '',
+    r.cruises ? tn(r.cruises, { one: '{count} cruise night', other: '{count} cruise nights' }) : '',
+    r.airport ? tn(r.airport, { one: '{count} airport service', other: '{count} airport services' }) : '',
+    r.overnightMoves ? tn(r.overnightMoves, { one: '{count} overnight transfer to another city', other: '{count} overnight transfers to another city' }) : '',
   ].filter(Boolean)
-  return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+  return parts.length <= 1 ? parts.join('') : t('{list} and {last}', { list: parts.slice(0, -1).join(', '), last: parts[parts.length - 1] })
 }

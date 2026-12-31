@@ -14,6 +14,7 @@
 // so the day keeps its car. Whatever no rate answers is said. A day with a
 // flight is left to its own transfers. Pure: the page and the tests share it.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import type { AllRates, GridDay, RateOption, SelectedItem } from '../types'
 import type { AirportChoice } from '@/lib/package-types'
 import { airportRoute, type AirportRoute, type AirportRouteKind } from '@/lib/rates/airport-route'
@@ -82,7 +83,7 @@ function cardFor(rates: Routes, kind: AirportRouteKind | 'day_tour', city: strin
 export interface LegsFitted { day: GridDay; note: string | null }
 
 /** The day's transport with `wanted` airport ends; unchanged when it has them already in the right card. */
-export function fitAirportLegs(day: GridDay, wanted: number, rates: Routes, pax: number, opts: { text?: string; airportCity?: string | null } = {}): LegsFitted {
+export function fitAirportLegs(day: GridDay, wanted: number, rates: Routes, pax: number, opts: { text?: string; airportCity?: string | null } = {}, { t }: Words = ENGLISH): LegsFitted {
   const byId = optionsById(rates)
   const items = transportOf(day)
   const kindOf = (it: SelectedItem) => routeOfItem(it, byId)?.kind ?? null
@@ -110,7 +111,9 @@ export function fitAirportLegs(day: GridDay, wanted: number, rates: Routes, pax:
     const opt = cardFor(rates, need, tourCity, pax, text)
     if (opt) {
       return done([...optionItems('route', opt), ...items.filter(rest)],
-        `Day ${day.dayNumber}: the car is priced with "${routeName(opt)}", the whole day with the airport ${wanted > 1 ? 'at both ends' : 'at one end'}, in place of a day tour and ${wanted > 1 ? 'transfers' : 'a transfer'}.`)
+        wanted > 1
+          ? t('Day {day}: the car is priced with "{name}", the whole day with the airport at both ends, in place of a day tour and transfers.', { day: day.dayNumber, name: routeName(opt) })
+          : t('Day {day}: the car is priced with "{name}", the whole day with the airport at one end, in place of a day tour and a transfer.', { day: day.dayNumber, name: routeName(opt) }))
     }
   }
   if (have === wanted) return { day, note: null }
@@ -121,10 +124,10 @@ export function fitAirportLegs(day: GridDay, wanted: number, rates: Routes, pax:
   let note: string | null = null
   if (card && legs > wanted) {
     const plain = cardFor(rates, 'day_tour', tourCity, pax, text)
-    if (!plain) return { day, note: `Day ${day.dayNumber}: "${bareName(card.name).trim()}" includes the airport, and no day tour is saved in ${tourCity || 'that city'} to take its place. Pick the car by hand.` }
+    if (!plain) return { day, note: t('Day {day}: "{name}" includes the airport, and no day tour is saved in {city} to take its place. Pick the car by hand.', { day: day.dayNumber, name: bareName(card.name).trim(), city: tourCity || t('that city') }) }
     next = tour ? next.filter(it => it !== card) : next.map(it => (it === card ? optionItems('route', plain)[0] : it))
     legs -= routeOfItem(card, byId)!.legs
-    note = `Day ${day.dayNumber}: the car is priced as a day tour, without the airport.`
+    note = t('Day {day}: the car is priced as a day tour, without the airport.', { day: day.dayNumber })
   }
   for (let i = next.length - 1; i >= 0 && legs > wanted; i--) {
     const r = routeOfItem(next[i], byId)
@@ -136,10 +139,10 @@ export function fitAirportLegs(day: GridDay, wanted: number, rates: Routes, pax:
     const transfer = airportTransfer(rates, pax, airportCity)
     const r = transfer && airportRoute({ service_type: transfer.service_type, route_name: transfer.route_name ?? bareName(transfer.name) })
     if (!transfer || r?.kind !== 'transfer') {
-      return done(next, `Day ${day.dayNumber}: no airport transfer is saved in ${airportCity || 'that city'}, so it is not priced. Pick it by hand.`)
+      return done(next, t('Day {day}: no airport transfer is saved in {city}, so it is not priced. Pick it by hand.', { day: day.dayNumber, city: airportCity || t('that city') }))
     }
     while (legs < wanted) { next.push(...optionItems('route', transfer)); legs += r.legs }
-    note ??= `Day ${day.dayNumber}: "${routeName(transfer)}" was added for the airport.`
+    note ??= t('Day {day}: "{name}" was added for the airport.', { day: day.dayNumber, name: routeName(transfer) })
   }
   return done(next, note)
 }
@@ -155,6 +158,7 @@ export function fitTripAirport(
   rates: Routes,
   pax: number,
   opts: { text?: string; pickupCity?: string | null; dropoffCity?: string | null; only?: AirportChoice } = {},
+  words: Words = ENGLISH,
 ): { days: GridDay[]; notes: string[] } {
   const only = opts.only ?? { pickup: true, dropoff: true }
   const notes: string[] = []
@@ -173,7 +177,7 @@ export function fitTripAirport(
     const fitted = fitAirportLegs(marked, legsWanted(day, days, airport), rates, pax, {
       text: opts.text,
       airportCity: (touchesDropoff && airport.dropoff ? opts.dropoffCity : null) ?? (touchesPickup && airport.pickup ? opts.pickupCity : null),
-    })
+    }, words)
     if (fitted.note) notes.push(fitted.note)
     return fitted.day
   })
@@ -181,7 +185,7 @@ export function fitTripAirport(
 }
 
 /** A day whose car and airport transfer are priced apart, though the agency has one card for both. */
-export function joinDayAndAirport(days: GridDay[], rates: Routes, pax: number, text = ''): { days: GridDay[]; notes: string[] } {
+export function joinDayAndAirport(days: GridDay[], rates: Routes, pax: number, text = '', words: Words = ENGLISH): { days: GridDay[]; notes: string[] } {
   const byId = optionsById(rates)
   const notes: string[] = []
   const next = days.map(day => {
@@ -191,7 +195,7 @@ export function joinDayAndAirport(days: GridDay[], rates: Routes, pax: number, t
     if (hasFlight(day) || !tour || legs < 1 || legs > 2) return day
     const cities = new Set(items.map(it => byId.get(it.rateId)).filter(o => !!o).map(o => cityOf(o!)))
     if (cities.size !== 1) return day
-    const fitted = fitAirportLegs(day, legs, rates, pax, { text })
+    const fitted = fitAirportLegs(day, legs, rates, pax, { text }, words)
     if (fitted.note) notes.push(fitted.note)
     return fitted.day
   })
@@ -199,17 +203,18 @@ export function joinDayAndAirport(days: GridDay[], rates: Routes, pax: number, t
 }
 
 /** The ticked ends with nothing priced for them: "the airport drop-off on day 3". */
-export function airportGaps(days: GridDay[], airport: AirportChoice, rates: Routes | null): string[] {
+export function airportGaps(days: GridDay[], airport: AirportChoice, rates: Routes | null, { t }: Words = ENGLISH): string[] {
   if (days.length === 0) return []
   const first = days[0], last = days[days.length - 1]
   const gaps: string[] = []
   if (first.id === last.id) {
     const missing = legsWanted(first, days, airport) - airportLegs(first, rates)
     if (missing <= 0) return []
-    const ends = [airport.pickup && 'pick-up', airport.dropoff && 'drop-off'].filter(Boolean)
-    return [missing < ends.length ? `one of the airport ${ends.join(' and ')}` : `the airport ${ends.join(' and ')}`]
+    if (!airport.pickup) return [t('the airport drop-off')]
+    if (!airport.dropoff) return [t('the airport pick-up')]
+    return [missing < 2 ? t('one of the airport pick-up and drop-off') : t('the airport pick-up and drop-off')]
   }
-  if (airport.pickup && airportLegs(first, rates) < 1) gaps.push(`the airport pick-up on day ${first.dayNumber}`)
-  if (airport.dropoff && airportLegs(last, rates) < 1) gaps.push(`the airport drop-off on day ${last.dayNumber}`)
+  if (airport.pickup && airportLegs(first, rates) < 1) gaps.push(t('the airport pick-up on day {day}', { day: first.dayNumber }))
+  if (airport.dropoff && airportLegs(last, rates) < 1) gaps.push(t('the airport drop-off on day {day}', { day: last.dayNumber }))
   return gaps
 }

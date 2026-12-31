@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { getCatalogScope } from '@/lib/catalog-scope'
@@ -46,20 +47,20 @@ export async function POST(request: NextRequest) {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const body = await request.json()
     const { itinerary_id, partner_id = null, tour_leader_included = false, is_eur_passport = true, language = 'English', guide_mode = null, guide_grade = null } = body
-    if (!itinerary_id) return NextResponse.json({ success: false, error: 'itinerary_id is required' }, { status: 400 })
+    if (!itinerary_id) return NextResponse.json({ success: false, error: msg('itinerary_id is required') }, { status: 400 })
     const grid = body.grid
     if (grid !== undefined && (typeof grid !== 'object' || !grid || !Array.isArray(grid.days) || typeof grid.config !== 'object' || !grid.config)) {
-      return NextResponse.json({ success: false, error: 'grid must carry the days and config' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('grid must carry the days and config') }, { status: 400 })
     }
 
     // 1. Fetch itinerary
     const { data: itinerary, error: itinError } = await supabase
       .from('itineraries').select('*').eq('id', itinerary_id).single()
-    if (itinError || !itinerary) return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+    if (itinError || !itinerary) return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
 
     // 2. Fetch days with services
     const { data: days } = await supabase
@@ -252,7 +253,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (quoteError || !quote) {
-      return NextResponse.json({ success: false, error: quoteError?.message || 'Failed to save quote' }, { status: 500 })
+      return NextResponse.json({ success: false, error: quoteError?.message || msg('Failed to save quote') }, { status: 500 })
     }
 
     return NextResponse.json({

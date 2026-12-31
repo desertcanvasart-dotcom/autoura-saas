@@ -33,6 +33,8 @@ import { gridDayComponents } from '@/lib/pricing/grid-day-components'
 import { gridOvernightCities } from '@/lib/itineraries/grid-overnight'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { resolveGridClient } from '@/lib/grid-client-link'
+import { msg } from '@/lib/i18n/core'
+import { serverWords } from '@/lib/i18n/server'
 import { shipsWithNoSinglePrice } from '@/lib/pricing/single-price'
 import { resaveStop } from '@/lib/pricing/resave-guard'
 import { findOpenGridQuote, quotePriceFields } from '@/lib/pricing/grid-quote-sync'
@@ -102,27 +104,30 @@ export async function POST(request: NextRequest) {
     }
     const { supabase, tenant_id, user } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
 
     const body = await request.json()
     const { config } = body
+    // The staff member's words, for the notes below.
+    const words = await serverWords(body.lang)
+    const { t, tn } = words
     // The browser's totals and throughout-guide rows are no longer read: both
     // are worked out below from the rates.
     if (!config || typeof config !== 'object' || !Array.isArray(body.days)) {
-      return NextResponse.json({ success: false, error: 'Missing config or days' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Missing config or days') }, { status: 400 })
     }
 
     // Another version of a quote (lib/pricing/variant-save): checked before
     // anything is written.
-    const found = await variantForSave(supabase as never, tenant_id, config)
+    const found = await variantForSave(supabase as never, tenant_id, config, words)
     if ('refuse' in found) return NextResponse.json({ success: false, error: found.refuse }, { status: 409 })
     const { variant } = found
 
     // A booked trip keeps its costs, and a quote the customer has changes only
     // when staff say so (lib/pricing/resave-guard).
     if (config.itineraryId) {
-      const stop = await resaveStop(supabase as never, tenant_id, { itineraryId: String(config.itineraryId), type: config.clientType === 'b2b' ? 'b2b' : 'b2c' }, body.updateSent === true)
+      const stop = await resaveStop(supabase as never, tenant_id, { itineraryId: String(config.itineraryId), type: config.clientType === 'b2b' ? 'b2b' : 'b2c' }, body.updateSent === true, words)
       if (stop) return NextResponse.json({ success: false, ...stop }, { status: 409 })
     }
     // Saved apart from a quote already sent: said on the new one, and the
@@ -172,9 +177,9 @@ export async function POST(request: NextRequest) {
     // name says (a guide, a hotel level), staff agreed to it and the customer
     // reads it.
     const choices = variant ? currentChoices(variant.choices, days, variantRates(gridRates), withGuide) : null
-    const exceptions = choices ? notAsNamed(choices) : []
+    const exceptions = choices ? notAsNamed(choices, words) : []
     if (variant?.making) {
-      const missing = levelMissing(choices!, days)
+      const missing = levelMissing(choices!, days, words)
       if (missing) return NextResponse.json({ success: false, error: missing }, { status: 409 })
       // A tab opened before hotel levels sends keptGuideDays.
       const kept = (config.keptDays ?? { guide: config.keptGuideDays }) as Record<string, unknown>
@@ -182,7 +187,7 @@ export async function POST(request: NextRequest) {
       if (notAgreed.length > 0) {
         return NextResponse.json({
           success: false,
-          error: `${notAgreed.map(e => e.text).join(' ')} Choose another, or save again and agree to keep it.`,
+          error: `${notAgreed.map(e => e.text).join(' ')} ${t('Choose another, or save again and agree to keep it.')}`,
         }, { status: 409 })
       }
     }
@@ -246,26 +251,26 @@ export async function POST(request: NextRequest) {
     // message the office sent fills the client's email with the office's
     // (ITN-S-2026-8987 carried the admin's). Dropped — not saved on the trip,
     // not used to find or create the client — and said so.
-    const warnings: string[] = repriceWarnings(priced.repriced, priced.kept, passport, priced.unpriced)
-    const unseated = unseatedWarning(days, pax)
+    const warnings: string[] = repriceWarnings(priced.repriced, priced.kept, passport, priced.unpriced, words)
+    const unseated = unseatedWarning(days, pax, words)
     if (unseated) warnings.push(unseated)
-    warnings.push(...shipsWithNoSinglePrice(days, pax))
+    warnings.push(...shipsWithNoSinglePrice(days, pax, words))
     if (variant && !variant.making && exceptions.length > 0) {
-      warnings.push(`${exceptions.map(e => e.text).join(' ')} The quote tells the customer so.`)
+      warnings.push(`${exceptions.map(e => e.text).join(' ')} ${t('The quote tells the customer so.')}`)
     }
     if (party) {
       const unknown = party.ages.filter(age => age === null).length
       if (unknown > 0) {
-        warnings.push(`${unknown === 1 ? 'One child has' : `${unknown} children have`} no age, so ${unknown === 1 ? 'they pay' : 'each pays'} the adult price.`)
+        warnings.push(tn(unknown, { one: 'One child has no age, so they pay the adult price.', other: '{count} children have no age, so each pays the adult price.' }))
       }
       const hasStay = days.some(d => d.slots.some(s => (s.slotId === 'accommodation' || s.slotId === 'cruise') && (s.selectedItems.length > 0 || s.customAmount > 0)))
       if (hasStay && roomNeedsCheck(party.ages, pax, party.rules)) {
-        warnings.push('There is more than one child per room. Many hotels and ships allow only one at the child price, so please check the rooms.')
+        warnings.push(t('There is more than one child per room. Many hotels and ships allow only one at the child price, so please check the rooms.'))
       }
     }
     let clientEmailDropped = false
     if (config.clientEmail && isOwnAddress(await loadOwnAddresses(supabase, tenant_id, user), config.clientEmail)) {
-      warnings.push(`${config.clientEmail} is your own office's address, so it was not saved as the client's email.`)
+      warnings.push(t('{email} is your own office\'s address, so it was not saved as the client\'s email.', { email: String(config.clientEmail) }))
       config.clientEmail = ''
       clientEmailDropped = true
     }
@@ -362,7 +367,7 @@ export async function POST(request: NextRequest) {
       // Deleted while it was open in the grid. This said "Cannot coerce the
       // result to a single JSON object", and the pricing could not be saved.
       if (!data) {
-        return NextResponse.json({ success: false, tripGone: true, error: 'This itinerary was deleted. Reload the page to save your pricing as a new one.' }, { status: 404 })
+        return NextResponse.json({ success: false, tripGone: true, error: msg('This itinerary was deleted. Reload the page to save your pricing as a new one.') }, { status: 404 })
       }
       itinerary = data
       // The old days are replaced inside save_pricing_grid_days (below), in
@@ -569,8 +574,8 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           error: config.itineraryId
-            ? 'Could not save the itinerary days — nothing was changed'
-            : 'Could not save the itinerary days — nothing was saved',
+            ? msg('Could not save the itinerary days — nothing was changed')
+            : msg('Could not save the itinerary days — nothing was saved'),
         },
         { status: 500 }
       )
@@ -624,12 +629,12 @@ export async function POST(request: NextRequest) {
       ).catch(err => {
         // The trip is saved by now: the quote gets its regular price, and staff are told.
         console.error('[pricing-grid/save] sales:', err instanceof Error ? err.message : err)
-        return { ...saleFields(input, []), refused: 'Your sales could not be read, so the quote has its regular price. Save again to try once more.' }
+        return { ...saleFields(input, []), refused: t('Your sales could not be read, so the quote has its regular price. Save again to try once more.') }
       })
       quotePrice = { ...regularPrice, ...onSale.fields, child_prices: onSale.fields.child_prices as unknown as Json }
       quoteSale = onSale.fields.sale
       if (onSale.refused) warnings.push(onSale.refused)
-      if (openQuote?.sale && !onSale.fields.sale) warnings.push('The quote is back at its regular price: no sale applies to it now.')
+      if (openQuote?.sale && !onSale.fields.sale) warnings.push(t('The quote is back at its regular price: no sale applies to it now.'))
     }
     if (openQuote) {
       const { data: updated, error: updateError } = await supabase
@@ -705,7 +710,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (variant?.making && !quoteId) {
-      warnings.push(`The trip was saved, but its quote was not saved and is not linked to ${variant.main.number}. Open ${variant.main.number} and make the version again.`)
+      warnings.push(t('The trip was saved, but its quote was not saved and is not linked to {number}. Open {number} and make the version again.', { number: variant.main.number }))
     }
 
     return NextResponse.json({
@@ -736,7 +741,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Pricing grid save error:', error)
     return NextResponse.json(
-      { success: false, error: error.message || 'Save failed' },
+      { success: false, error: error.message || msg('Save failed') },
       { status: 500 }
     )
   }

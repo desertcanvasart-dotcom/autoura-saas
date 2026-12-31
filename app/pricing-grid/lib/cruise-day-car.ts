@@ -11,6 +11,7 @@
 //
 // Pure: the page, the block filler and the tests share it.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import type { AllRates, GridDay, RateOption, SelectedItem } from '../types'
 import { pickCruiseDayRoute, type RoutePick } from '@/lib/pricing/cruise-day-route'
 import { cruisePort, docksideCruiseStop } from '@/lib/pricing/cruise-stops'
@@ -67,7 +68,7 @@ const leavesShip = (day: GridDay, previous: GridDay | undefined) =>
  * transfer. A day the operator already gave transport keeps it. Returns the days
  * and a note per day filled, for the operator to check.
  */
-export function fillCruiseDayCars(days: GridDay[], rates: AllRates, pax: number): { days: GridDay[]; notes: string[] } {
+export function fillCruiseDayCars(days: GridDay[], rates: AllRates, pax: number, { t }: Words = ENGLISH): { days: GridDay[]; notes: string[] } {
   const notes: string[] = []
   const out = days.map((day, i) => {
     const leaving = leavesShip(day, days[i - 1])
@@ -84,8 +85,9 @@ export function fillCruiseDayCars(days: GridDay[], rates: AllRates, pax: number)
     if (sights.length === 0 && !hasGuide) return day
     const car = cruiseDayCar(day.city, sights, rates, pax)
     if (!car) return day
-    notes.push(`Day ${day.dayNumber}: ${leaving ? 'car on leaving the ship' : 'car aboard'} in ${day.city}: ${car.pick.name}` +
-      (car.pick.uncovered.length ? ` (it does not name ${car.pick.uncovered.join(', ')})` : ''))
+    const at = { day: day.dayNumber, city: day.city, car: car.pick.name }
+    notes.push((leaving ? t('Day {day}: car on leaving the ship in {city}: {car}', at) : t('Day {day}: car aboard in {city}: {car}', at)) +
+      (car.pick.uncovered.length ? ` (${t('it does not name {list}', { list: car.pick.uncovered.join(', ') })})` : ''))
     return { ...day, slots: day.slots.map(s => (s.slotId === 'route' ? { ...s, selectedItems: [...carItems(car.option), ...own] } : s)) }
   })
   return { days: out, notes }

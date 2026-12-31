@@ -5,7 +5,9 @@ import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { PACKAGE_TYPE_CONFIGS, type AirportChoice, type PackageType } from '@/lib/package-types'
 import { Plus, FileText, Upload, Loader2, X, File, Image, FileSpreadsheet, Map } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { ACCEPTED_EXTENSIONS, fileProblem, fileToBase64, formatFileSize, readFileText, type UploadedFile } from '@/lib/ai/file-text'
+import { msg } from '@/lib/i18n/core'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 
 function getFileIcon(type: string) {
@@ -50,6 +52,7 @@ interface InputPanelProps {
 }
 
 export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks, onAddDayFromBlock, onLoadItinerary, onClearAll, isParsing, isBusy = false, hasDays, packageType, onPackageTypeChange, airport, onAirportChange, formatTemplate, namesList }: InputPanelProps) {
+  const { t } = useI18n()
   const [text, setText] = useState('')
   const [showPaste, setShowPaste] = useState(false)
   const [itineraryId, setItineraryId] = useState('')
@@ -67,13 +70,13 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
     if (!file) return
 
     const problem = fileProblem(file)
-    if (problem) { setUploadError(problem); return }
+    if (problem) { setUploadError(t(problem)); return }
 
     try {
       const base64 = await fileToBase64(file)
       setUploadedFile({ name: file.name, type: file.type, size: file.size, data: base64 })
     } catch {
-      setUploadError('Failed to read file. Please try again.')
+      setUploadError(t('Failed to read file. Please try again.'))
     }
   }
 
@@ -107,7 +110,7 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
       setOpened(false)
     } catch (err: any) {
       console.error('File upload error:', err)
-      setUploadError(err.message || 'Failed to process file.')
+      setUploadError(t(err.message || 'Failed to process file.'))
     } finally {
       setIsExtracting(false)
     }
@@ -120,29 +123,29 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
   const folded = !!hasDays && !opened && !showPaste && !uploadedFile && !isExtracting && !uploadError
   const newQuote = async () => {
     const ok = await confirm({
-      title: 'Start New Quote',
-      message: 'This will clear all days and reset the Quote Builder. Any unsaved changes will be lost.',
-      confirmText: 'New Quote',
-      cancelText: 'Cancel',
+      title: t('Start New Quote'),
+      message: t('This will clear all days and reset the Quote Builder. Any unsaved changes will be lost.'),
+      confirmText: t('New Quote'),
+      cancelText: t('Cancel'),
       variant: 'warning',
     })
     if (ok) { setOpened(false); onClearAll?.() }
   }
   const plain = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-40'
   if (folded) {
-    const ends = [airport.pickup && 'pick-up', airport.dropoff && 'drop-off'].filter(Boolean).join(' and ')
+    const ends = airport.pickup && airport.dropoff ? t('airport pick-up and drop-off') : airport.pickup ? t('airport pick-up') : airport.dropoff ? t('airport drop-off') : ''
     return (
       <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-gray-200 bg-white px-5 py-2">
         <p className="mr-auto text-sm text-gray-600">
-          <span className="font-medium text-gray-900">{PACKAGE_TYPE_CONFIGS.find(p => p.slug === packageType)?.name}</span>
-          {ends && <>, airport {ends}</>}
+          <span className="font-medium text-gray-900">{t(PACKAGE_TYPE_CONFIGS.find(p => p.slug === packageType)?.name ?? packageType)}</span>
+          {ends && <>, {ends}</>}
         </p>
-        <button type="button" onClick={() => setOpened(true)} disabled={isWorking} className={plain} title="Change the package, paste text, upload a file or open another trip">Change or import</button>
-        <button type="button" onClick={onAddDay} disabled={isWorking} className={plain}><Plus className="h-4 w-4" aria-hidden />Add a day</button>
+        <button type="button" onClick={() => setOpened(true)} disabled={isWorking} className={plain} title={t('Change the package, paste text, upload a file or open another trip')}>{t('Change or import')}</button>
+        <button type="button" onClick={onAddDay} disabled={isWorking} className={plain}><Plus className="h-4 w-4" aria-hidden />{t('Add a day')}</button>
         {blocks && onAddDayFromBlock && (
-          <BlockPicker blocks={blocks} onPick={onAddDayFromBlock} label="Day from block" title="Add a day from one of your day blocks" disabled={isWorking} />
+          <BlockPicker blocks={blocks} onPick={onAddDayFromBlock} label={t('Day from block')} title={t('Add a day from one of your day blocks')} disabled={isWorking} />
         )}
-        {onClearAll && <button type="button" onClick={newQuote} disabled={isWorking} className={plain}>New quote</button>}
+        {onClearAll && <button type="button" onClick={newQuote} disabled={isWorking} className={plain}>{t('New quote')}</button>}
       </div>
     )
   }
@@ -154,10 +157,10 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
     <div className="bg-white border border-gray-200 rounded-xl mb-3">
       {hasDays && (
         <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-2">
-          <span className="text-sm text-gray-600">Text or a file read here replaces the days below.</span>
+          <span className="text-sm text-gray-600">{t('Text or a file read here replaces the days below.')}</span>
           <span className="flex items-center gap-1">
-            {onClearAll && <button type="button" onClick={newQuote} disabled={isWorking} className={plain}>New quote</button>}
-            <button type="button" onClick={() => { setOpened(false); setShowPaste(false); setUploadedFile(null); setUploadError(null) }} disabled={isWorking} className={plain}>Close</button>
+            {onClearAll && <button type="button" onClick={newQuote} disabled={isWorking} className={plain}>{t('New quote')}</button>}
+            <button type="button" onClick={() => { setOpened(false); setShowPaste(false); setUploadedFile(null); setUploadError(null) }} disabled={isWorking} className={plain}>{t('Close')}</button>
           </span>
         </div>
       )}
@@ -167,8 +170,8 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
           airport is ticked beside it, for any package. */}
       <div className="px-4 pt-3 pb-2.5 border-b border-gray-100">
         <div className="flex items-center gap-2 mb-1.5">
-          <div className="text-sm font-medium text-gray-700">Package type</div>
-          <div className="text-xs text-gray-500">— decides what each day must include</div>
+          <div className="text-sm font-medium text-gray-700">{t('Package type')}</div>
+          <div className="text-xs text-gray-500">{t('— decides what each day must include')}</div>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {PACKAGE_TYPE_CONFIGS.map(pkg => (
@@ -176,19 +179,19 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
               key={pkg.slug}
               type="button"
               onClick={() => onPackageTypeChange(pkg.slug)}
-              title={pkg.description}
+              title={t(pkg.description)}
               className={`px-3 py-1.5 text-sm font-medium rounded-lg border transition-all ${
                 packageType === pkg.slug
                   ? 'bg-primary-600 border-primary-600 text-white'
                   : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'
               }`}
             >
-              {pkg.name}
+              {t(pkg.name)}
             </button>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs text-gray-700">
-          {([['pickup', 'Airport pick-up'], ['dropoff', 'Airport drop-off']] as const).map(([end, label]) => (
+          {([['pickup', msg('Airport pick-up')], ['dropoff', msg('Airport drop-off')]] as const).map(([end, label]) => (
             <label key={end} className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
                 type="checkbox"
@@ -197,10 +200,10 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
                 onChange={e => onAirportChange(end, e.target.checked)}
                 className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
               />
-              {label}
+              {t(label)}
             </label>
           ))}
-          <span className="text-gray-400">The trip starts or ends at the airport. Works with any package.</span>
+          <span className="text-gray-400">{t('The trip starts or ends at the airport. Works with any package.')}</span>
         </div>
       </div>
 
@@ -209,7 +212,7 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
 
         {/* Mode 1: Paste Text */}
         <div className="flex-1 px-4 py-2.5">
-          <div className="text-sm font-medium text-gray-700 mb-1.5">From text</div>
+          <div className="text-sm font-medium text-gray-700 mb-1.5">{t('From text')}</div>
           <button
             type="button"
             onClick={() => { setShowPaste(!showPaste); setUploadedFile(null); setUploadError(null) }}
@@ -221,13 +224,13 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
             } disabled:opacity-50`}
           >
             <FileText className="w-4 h-4" />
-            Paste text
+            {t('Paste text')}
           </button>
         </div>
 
         {/* Mode 2: Upload File */}
         <div className="flex-1 px-4 py-2.5">
-          <div className="text-sm font-medium text-gray-700 mb-1.5">From a file</div>
+          <div className="text-sm font-medium text-gray-700 mb-1.5">{t('From a file')}</div>
           <div
             className={`relative flex items-center justify-center gap-2 px-3 py-1.5 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
               isDragging
@@ -266,7 +269,7 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
             ) : (
               <>
                 <Upload className="w-4 h-4" />
-                {isDragging ? 'Drop here' : 'PDF, Image, DOCX'}
+                {isDragging ? t('Drop here') : t('PDF, Image, DOCX')}
               </>
             )}
           </div>
@@ -274,19 +277,19 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
 
         {/* Mode 3: Load / Build */}
         <div className="flex-1 px-4 py-2.5">
-          <div className="text-sm font-medium text-gray-700 mb-1.5">From a trip, or by hand</div>
+          <div className="text-sm font-medium text-gray-700 mb-1.5">{t('From a trip, or by hand')}</div>
           <div className="flex items-center gap-1">
             <input
               type="text"
               value={itineraryId}
               onChange={(e) => setItineraryId(e.target.value)}
-              placeholder="Itinerary ID..."
+              placeholder={t('Itinerary ID...')}
               className="flex-1 min-w-0 px-2.5 py-1.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:bg-white focus:ring-2 focus:ring-primary-200 transition-all"
             />
             <button
               type="button"
-              aria-label="Open this trip"
-              title="Open this trip"
+              aria-label={t('Open this trip')}
+              title={t('Open this trip')}
               onClick={() => { if (itineraryId) { setOpened(false); void onLoadItinerary(itineraryId) } }}
               disabled={!itineraryId || isWorking}
               className="flex items-center gap-1 px-2.5 py-1.5 text-sm font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-40 transition-colors whitespace-nowrap"
@@ -297,14 +300,14 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
               type="button"
               onClick={onAddDay}
               disabled={isWorking}
-              aria-label="Add a day"
-              title="Add a day"
+              aria-label={t('Add a day')}
+              title={t('Add a day')}
               className="flex items-center gap-1 px-2.5 py-1.5 text-sm font-medium border-2 border-dashed border-gray-300 text-gray-600 rounded-lg hover:border-gray-400 hover:text-gray-700 transition-colors disabled:opacity-40"
             >
               <Plus className="w-4 h-4" />
             </button>
             {blocks && onAddDayFromBlock && (
-              <BlockPicker blocks={blocks} onPick={onAddDayFromBlock} label="Day from block" title="Add a day from one of your day blocks" disabled={isWorking} />
+              <BlockPicker blocks={blocks} onPick={onAddDayFromBlock} label={t('Day from block')} title={t('Add a day from one of your day blocks')} disabled={isWorking} />
             )}
           </div>
         </div>
@@ -324,17 +327,17 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
               onClick={() => { setUploadedFile(null); setUploadError(null) }}
               className="px-3 py-1.5 text-sm text-gray-500 hover:text-gray-700 transition-colors"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             {onPlanFirst && (
               <button
                 type="button"
                 onClick={() => handleFileUpload('plan')}
                 disabled={isExtracting}
-                title="The days without a price. Agree them with the customer, then price."
+                title={t('The days without a price. Agree them with the customer, then price.')}
                 className="flex items-center gap-2 px-4 py-1.5 text-sm font-semibold border border-primary-300 text-primary-700 bg-white rounded-lg hover:bg-primary-50 disabled:opacity-50 transition-colors"
               >
-                <Map className="w-4 h-4" /> Plan first
+                <Map className="w-4 h-4" /> {t('Plan first')}
               </button>
             )}
             <button
@@ -344,7 +347,7 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
               className="flex items-center gap-2 px-4 py-1.5 text-sm font-semibold bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
             >
               {isExtracting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-              {isExtracting ? 'Extracting from file...' : 'Extract & Generate Quote'}
+              {isExtracting ? t('Extracting from file...') : t('Extract & Generate Quote')}
             </button>
           </div>
         </div>
@@ -368,14 +371,14 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
             onChange={(e) => setText(e.target.value)}
             rows={6}
             className="w-full px-3 py-2 text-sm border border-blue-200 rounded-lg resize-y focus:ring-2 focus:ring-blue-300 bg-white"
-            placeholder={'Paste WhatsApp conversation, email text, or itinerary description here...\n\nThe AI will parse it into days with services. Text in your itinerary format (Template) is read by name, without the AI.'}
+            placeholder={`${t('Paste WhatsApp conversation, email text, or itinerary description here...')}\n\n${t('The AI will parse it into days with services. Text in your itinerary format (Template) is read by name, without the AI.')}`}
             autoFocus
           />
           {formatTemplate && (
             <p className="mt-1 text-xs text-gray-600">
-              Writing it yourself? Use your format — each line names your own rates, so it is read exactly, without the AI.{' '}
+              {t('Writing it yourself? Use your format — each line names your own rates, so it is read exactly, without the AI.')}{' '}
               <button type="button" onClick={() => setText(formatTemplate())} className="font-medium text-blue-700 hover:underline">
-                Insert template
+                {t('Insert template')}
               </button>
               {namesList && (
                 <>
@@ -393,7 +396,7 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
                     }}
                     className="font-medium text-blue-700 hover:underline"
                   >
-                    Download the names list
+                    {t('Download the names list')}
                   </button>
                 </>
               )}
@@ -414,17 +417,17 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
               className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
             >
               {isParsing ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-              {isParsing ? 'Parsing...' : 'Parse & Generate Quote'}
+              {isParsing ? t('Parsing...') : t('Parse & Generate Quote')}
             </button>
             {onPlanFirst && (
               <button
                 type="button"
                 onClick={() => { if (text.trim()) { onPlanFirst(text); setText(''); setShowPaste(false) } }}
                 disabled={isWorking || !text.trim()}
-                title="The days without a price. Agree them with the customer, then price."
+                title={t('The days without a price. Agree them with the customer, then price.')}
                 className="flex items-center gap-2 px-4 py-2 text-sm font-semibold border border-primary-300 text-primary-700 bg-white rounded-lg hover:bg-primary-50 disabled:opacity-50 transition-colors"
               >
-                <Map className="w-4 h-4" /> Plan first
+                <Map className="w-4 h-4" /> {t('Plan first')}
               </button>
             )}
             <button
@@ -432,7 +435,7 @@ export default function InputPanel({ onParseDays, onPlanFirst, onAddDay, blocks,
               onClick={() => { setShowPaste(false); setText('') }}
               className="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 transition-colors"
             >
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </div>

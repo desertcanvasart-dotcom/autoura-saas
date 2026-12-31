@@ -2,6 +2,7 @@
 // All available rate options, structured by grid slot for the dropdowns
 // (lib/pricing/grid-rates — the same lists a grid save prices from).
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
     const authResult = await requireAuth()
     if (authResult.error || !authResult.supabase) {
       return NextResponse.json(
-        { success: false, error: authResult.error || 'Auth failed' },
+        { success: false, error: authResult.error || msg('Auth failed') },
         { status: authResult.status || 401 }
       )
     }

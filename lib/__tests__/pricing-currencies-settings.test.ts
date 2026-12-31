@@ -54,7 +54,7 @@ describe('the conversion buffer', () => {
 
   it('only display: the run currency is what the grid prices and saves in', () => {
     const page = src('app/pricing-grid/page.tsx')
-    expect(page).toContain('displayRate(runCurrency, config.currency, fxRates, buffer)')
+    expect(page).toContain('displayRate(runCurrency, config.currency, fxRates, buffer, noteWords)')
     // convertAmount is only ever used to SHOW (header, rows, summary, the message text).
     expect(src('app/pricing-grid/lib/calculator.ts')).toMatch(/export function convertAmount\(eurAmount: number, exchangeRate: number \| null\)/)
   })
