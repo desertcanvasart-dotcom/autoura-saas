@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react'
 import { DEFAULT_MAX_GROUPS } from '@/lib/capacity/capacity-write'
 import { useRouter } from 'next/navigation'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 import { toLocalDateString } from '@/lib/today'
 import {
   Calendar,
@@ -80,59 +82,59 @@ interface TourDeparture {
 
 const STATUS_CONFIG = {
   available: {
-    label: 'Available',
+    label: msg('Available'),
     color: 'bg-green-100 text-green-800 border-green-200',
     dotColor: 'bg-green-500',
-    description: 'Open for new bookings'
+    description: msg('Open for new bookings')
   },
   limited: {
-    label: 'Limited',
+    label: msg('Limited'),
     color: 'bg-amber-100 text-amber-800 border-amber-200',
     dotColor: 'bg-amber-500',
-    description: 'Some availability remaining'
+    description: msg('Some availability remaining')
   },
   busy: {
-    label: 'Busy',
+    label: msg('Busy'),
     color: 'bg-amber-100 text-amber-800 border-amber-200',
     dotColor: 'bg-amber-500',
-    description: 'Nearly at capacity'
+    description: msg('Nearly at capacity')
   },
   blackout: {
-    label: 'Blackout',
+    label: msg('Blackout'),
     color: 'bg-red-100 text-red-800 border-red-200',
     dotColor: 'bg-red-500',
-    description: 'No bookings accepted'
+    description: msg('No bookings accepted')
   }
 }
 
 const DEPARTURE_STATUS_CONFIG = {
   draft: {
-    label: 'Draft',
+    label: msg('Draft'),
     color: 'bg-gray-100 text-gray-800 border-gray-200',
     dotColor: 'bg-gray-400'
   },
   open: {
-    label: 'Open',
+    label: msg('Open'),
     color: 'bg-green-100 text-green-800 border-green-200',
     dotColor: 'bg-green-500'
   },
   limited: {
-    label: 'Limited',
+    label: msg('Limited'),
     color: 'bg-amber-100 text-amber-800 border-amber-200',
     dotColor: 'bg-amber-500'
   },
   full: {
-    label: 'Full',
+    label: msg('Full'),
     color: 'bg-red-100 text-red-800 border-red-200',
     dotColor: 'bg-red-500'
   },
   guaranteed: {
-    label: 'Guaranteed',
+    label: msg('Guaranteed'),
     color: 'bg-blue-100 text-blue-800 border-blue-200',
     dotColor: 'bg-blue-500'
   },
   cancelled: {
-    label: 'Cancelled',
+    label: msg('Cancelled'),
     color: 'bg-gray-100 text-gray-600 border-gray-200',
     dotColor: 'bg-gray-400'
   }
@@ -143,6 +145,15 @@ const DEPARTURE_STATUS_CONFIG = {
 // ============================================
 
 export default function CapacityPage() {
+  const { t, tn, language, date, money } = useI18n()
+  const dayAs = (value: Date, parts: Intl.DateTimeFormatOptions) => (language === 'en' ? value.toLocaleDateString('en-US', parts) : date(value, parts))
+  const daysLong = (count: number) => (language === 'en' ? `${count} days` : tn(count, { one: '{count} day', other: '{count} days' }))
+  const spotsLeft = (count: number) => (language === 'en' ? `${count} spots left` : tn(count, { one: '{count} spot left', other: '{count} spots left' }))
+  const perPerson = (amount: number, currency: string) =>
+    language === 'en' ? `${currency} ${amount.toLocaleString()} per person` : t('{price} per person', { price: money(amount, currency) })
+  // English screens keep their Sunday; elsewhere the week starts on Monday.
+  const weekStart = language === 'en' ? 0 : 1
+  const isoDay = (iso: string) => (language === 'en' ? iso : date(iso))
   const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -214,11 +225,11 @@ export default function CapacityPage() {
         body: JSON.stringify({ default_max_groups: defaultDraft.trim() === '' ? null : Number(defaultDraft) }),
       })
       const j = await res.json().catch(() => ({}))
-      if (!res.ok || !j.success) throw new Error(j.error || 'Could not save the default')
+      if (!res.ok || !j.success) throw new Error(t(j.error || msg('Could not save the default')))
       setDefaultMaxGroups(j.data.default_max_groups)
-      setDefaultMessage({ ok: true, text: 'Default saved' })
+      setDefaultMessage({ ok: true, text: t('Default saved') })
     } catch (e) {
-      setDefaultMessage({ ok: false, text: e instanceof Error ? e.message : 'Could not save the default' })
+      setDefaultMessage({ ok: false, text: e instanceof Error ? e.message : t('Could not save the default') })
     } finally {
       setDefaultSaving(false)
     }
@@ -327,7 +338,7 @@ export default function CapacityPage() {
       )
 
       if (!response.ok) {
-        throw new Error('Failed to load capacity data')
+        throw new Error(msg('Failed to load capacity data'))
       }
 
       const result = await response.json()
@@ -340,7 +351,7 @@ export default function CapacityPage() {
         setCapacityData(dataMap)
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to load capacity data'
+      const message = err instanceof Error ? err.message : msg('Failed to load capacity data')
       setError(message)
     } finally {
       setLoading(false)
@@ -367,7 +378,7 @@ export default function CapacityPage() {
       })
 
       if (!response.ok) {
-        throw new Error('Failed to save changes')
+        throw new Error(msg('Failed to save changes'))
       }
 
       const result = await response.json()
@@ -384,7 +395,7 @@ export default function CapacityPage() {
         setTimeout(() => setSuccess(false), 3000)
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to save changes'
+      const message = err instanceof Error ? err.message : msg('Failed to save changes')
       setError(message)
     } finally {
       setSaving(false)
@@ -430,7 +441,7 @@ export default function CapacityPage() {
     const days: Date[] = []
 
     // Add padding days from previous month
-    const startDayOfWeek = firstDay.getDay()
+    const startDayOfWeek = (firstDay.getDay() - weekStart + 7) % 7
     for (let i = startDayOfWeek - 1; i >= 0; i--) {
       const d = new Date(year, month, -i)
       days.push(d)
@@ -442,7 +453,7 @@ export default function CapacityPage() {
     }
 
     // Add padding days from next month
-    const endDayOfWeek = lastDay.getDay()
+    const endDayOfWeek = (lastDay.getDay() - weekStart + 7) % 7
     for (let i = 1; i < 7 - endDayOfWeek; i++) {
       days.push(new Date(year, month + 1, i))
     }
@@ -512,7 +523,8 @@ export default function CapacityPage() {
   // ============================================
 
   const days = getDaysInMonth(currentMonth)
-  const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  // 1 October 2023 was a Sunday.
+  const weekDays = [1, 2, 3, 4, 5, 6, 7].map(n => dayAs(new Date(2023, 9, n + weekStart), { weekday: 'short' }))
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
@@ -524,8 +536,8 @@ export default function CapacityPage() {
               <Calendar className="w-5 h-5 text-primary-500" />
             </div>
             <div>
-              <h1 className="text-2xl font-semibold text-gray-900">Capacity Calendar</h1>
-              <p className="text-sm text-gray-500">Manage availability and view tour departures</p>
+              <h1 className="text-2xl font-semibold text-gray-900">{t('Capacity Calendar')}</h1>
+              <p className="text-sm text-gray-500">{t('Manage availability and view tour departures')}</p>
             </div>
           </div>
 
@@ -540,7 +552,7 @@ export default function CapacityPage() {
               ) : (
                 <Save className="w-4 h-4" />
               )}
-              Save {pendingChanges.size} Change{pendingChanges.size > 1 ? 's' : ''}
+              {tn(pendingChanges.size, { one: 'Save {count} Change', other: 'Save {count} Changes' })}
             </button>
           )}
         </div>
@@ -559,7 +571,7 @@ export default function CapacityPage() {
             >
               <span className="flex items-center gap-1.5">
                 <Users className="w-4 h-4" />
-                General Capacity
+                {t('General Capacity')}
               </span>
             </button>
             <button
@@ -572,7 +584,7 @@ export default function CapacityPage() {
             >
               <span className="flex items-center gap-1.5">
                 <MapIcon className="w-4 h-4" />
-                Tour Departures
+                {t('Tour Departures')}
               </span>
             </button>
           </div>
@@ -584,12 +596,12 @@ export default function CapacityPage() {
               <select
                 value={selectedTourId}
                 onChange={(e) => setSelectedTourId(e.target.value)}
-                aria-label="Select tour or itinerary to view"
+                aria-label={t('Select tour or itinerary to view')}
                 className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 min-w-[250px]"
               >
-                <option value="">All departures</option>
+                <option value="">{t('All departures')}</option>
                 {itineraries.length > 0 && (
-                  <optgroup label="Itineraries">
+                  <optgroup label={t('Itineraries')}>
                     {itineraries.map(itinerary => (
                       <option key={itinerary.id} value={`itinerary:${itinerary.id}`}>
                         {itinerary.trip_name} ({itinerary.itinerary_code}) - {itinerary.client_name}
@@ -598,7 +610,7 @@ export default function CapacityPage() {
                   </optgroup>
                 )}
                 {tourTemplates.length > 0 && (
-                  <optgroup label="Tour Templates">
+                  <optgroup label={t('Tour Templates')}>
                     {tourTemplates.map(template => (
                       <option key={template.id} value={`template:${template.id}`}>
                         {template.template_name} {template.template_code ? `(${template.template_code})` : ''}
@@ -619,7 +631,7 @@ export default function CapacityPage() {
       {success && (
         <div className="fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 bg-green-50 border border-green-200 text-green-700 rounded-lg shadow-lg">
           <CheckCircle className="w-5 h-5" />
-          <span className="text-sm font-medium">Changes saved successfully!</span>
+          <span className="text-sm font-medium">{t('Changes saved successfully!')}</span>
         </div>
       )}
 
@@ -627,7 +639,7 @@ export default function CapacityPage() {
       {error && (
         <div className="fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 bg-red-50 border border-red-200 text-red-700 rounded-lg shadow-lg">
           <AlertCircle className="w-5 h-5" />
-          <span className="text-sm font-medium">{error}</span>
+          <span className="text-sm font-medium">{t(error)}</span>
           <button onClick={() => setError(null)} className="ml-2 p-1 hover:bg-red-100 rounded">
             <X className="w-4 h-4" />
           </button>
@@ -647,7 +659,7 @@ export default function CapacityPage() {
             </button>
 
             <h2 className="text-lg font-semibold text-gray-900">
-              {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+              {dayAs(currentMonth, { month: 'long', year: 'numeric' })}
             </h2>
 
             <button
@@ -753,7 +765,7 @@ export default function CapacityPage() {
                           {hasDepartures && !departureStarting && (
                             <div className="mt-1">
                               <span className="text-xs text-gray-400 italic">
-                                in trip
+                                {t('in trip')}
                               </span>
                             </div>
                           )}
@@ -763,11 +775,11 @@ export default function CapacityPage() {
                             <div className="mt-1">
                               {isItinStart ? (
                                 <span className="text-xs px-1.5 py-0.5 rounded bg-primary-100 text-primary-800 block truncate">
-                                  <Rocket className="inline w-3 h-3 -mt-0.5 mr-1" />Start
+                                  <Rocket className="inline w-3 h-3 -mt-0.5 mr-1" />{t('Start')}
                                 </span>
                               ) : (
                                 <span className="text-xs text-primary-600">
-                                  Day {itinDayNum}
+                                  {t('Day {n}', { n: itinDayNum ?? '' })}
                                 </span>
                               )}
                             </div>
@@ -811,7 +823,7 @@ export default function CapacityPage() {
                         {entry && !past && (
                           <div className="mt-1">
                             <span className={`text-xs px-1.5 py-0.5 rounded ${config.color}`}>
-                              {config.label}
+                              {t(config.label)}
                             </span>
                           </div>
                         )}
@@ -827,7 +839,7 @@ export default function CapacityPage() {
                               title={starting.map(d => `${d.tour_name}: ${d.booked_pax}/${d.max_pax}`).join('\n')}
                             >
                               <Users className="w-2.5 h-2.5" />
-                              {starting.length === 1 ? '1 departure' : `${starting.length} departures`} · {booked}/{seats}
+                              {tn(starting.length, { one: '{count} departure', other: '{count} departures' })} · {booked}/{seats}
                             </div>
                           )
                         })()}
@@ -853,7 +865,7 @@ export default function CapacityPage() {
                 Object.entries(STATUS_CONFIG).map(([key, config]) => (
                   <div key={key} className="flex items-center gap-1.5">
                     <div className={`w-2 h-2 rounded-full ${config.dotColor}`} />
-                    <span>{config.label}</span>
+                    <span>{t(config.label)}</span>
                   </div>
                 ))
               ) : (
@@ -861,7 +873,7 @@ export default function CapacityPage() {
                 Object.entries(DEPARTURE_STATUS_CONFIG).map(([key, config]) => (
                   <div key={key} className="flex items-center gap-1.5">
                     <div className={`w-2 h-2 rounded-full ${config.dotColor}`} />
-                    <span>{config.label}</span>
+                    <span>{t(config.label, undefined, 'departure')}</span>
                   </div>
                 ))
               )}
@@ -876,7 +888,7 @@ export default function CapacityPage() {
             <div className="bg-white border border-primary-200 rounded-xl shadow-sm p-4">
               <div className="flex items-center gap-2 mb-3">
                 <div className="w-2 h-2 rounded-full bg-primary-500" />
-                <h3 className="text-sm font-semibold text-gray-900">Selected Itinerary</h3>
+                <h3 className="text-sm font-semibold text-gray-900">{t('Selected Itinerary')}</h3>
               </div>
 
               <div className="space-y-3">
@@ -892,28 +904,24 @@ export default function CapacityPage() {
                     selectedItinerary.status === 'sent' ? 'bg-blue-100 text-blue-800' :
                     'bg-amber-100 text-amber-800'
                   }`}>
-                    {selectedItinerary.status.charAt(0).toUpperCase() + selectedItinerary.status.slice(1)}
+                    {t(selectedItinerary.status.charAt(0).toUpperCase() + selectedItinerary.status.slice(1), undefined, 'trip')}
                   </span>
                 </div>
 
                 <div className="text-xs text-gray-600 space-y-1">
-                  <p><strong>Client:</strong> {selectedItinerary.client_name}</p>
-                  <p><strong>Dates:</strong> {selectedItinerary.start_date} → {selectedItinerary.end_date}</p>
-                  <p><strong>Duration:</strong> {selectedItinerary.total_days} days</p>
+                  <p><strong>{t('Client:')}</strong> {selectedItinerary.client_name}</p>
+                  <p><strong>{t('Dates:')}</strong> {isoDay(selectedItinerary.start_date)} → {isoDay(selectedItinerary.end_date)}</p>
+                  <p><strong>{t('Duration:')}</strong> {daysLong(selectedItinerary.total_days)}</p>
                 </div>
 
                 {/* Show day info if date selected within itinerary */}
                 {selectedDate && isDateInItinerary(selectedDate) && (
                   <div className="pt-2 border-t border-primary-100">
                     <p className="text-xs text-primary-700">
-                      <strong>Selected:</strong> Day {getItineraryDayNumber(selectedDate)} of {selectedItinerary.total_days}
+                      <strong>{t('Selected:')}</strong> {t('Day {n} of {total}', { n: getItineraryDayNumber(selectedDate) ?? '', total: selectedItinerary.total_days })}
                     </p>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      {new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', {
-                        weekday: 'long',
-                        month: 'long',
-                        day: 'numeric'
-                      })}
+                      {dayAs(new Date(selectedDate + 'T12:00:00'), { weekday: 'long', month: 'long', day: 'numeric' })}
                     </p>
                   </div>
                 )}
@@ -923,7 +931,7 @@ export default function CapacityPage() {
                   onClick={() => router.push(`/itineraries/${selectedItinerary.id}`)}
                   className="mt-2 w-full text-xs text-primary-500 hover:underline text-center"
                 >
-                  View Full Itinerary →
+                  {t('View Full Itinerary →')}
                 </button>
               </div>
             </div>
@@ -933,17 +941,14 @@ export default function CapacityPage() {
           {viewMode === 'tours' && selectedDate && !selectedItinerary && (
             <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4">
               <h3 className="text-sm font-semibold text-gray-900 mb-3">
-                Departures on {new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric'
-                })}
+                {t('Departures on {day}', { day: dayAs(new Date(selectedDate + 'T12:00:00'), { month: 'short', day: 'numeric' }) })}
               </h3>
 
               {(() => {
                 const deps = getDeparturesForDate(selectedDate)
                 if (deps.length === 0) {
                   return (
-                    <p className="text-sm text-gray-500">No departures on this date</p>
+                    <p className="text-sm text-gray-500">{t('No departures on this date')}</p>
                   )
                 }
 
@@ -965,15 +970,15 @@ export default function CapacityPage() {
                               )}
                             </div>
                             <span className={`text-xs px-2 py-0.5 rounded ${depConfig.color}`}>
-                              {depConfig.label}
+                              {t(depConfig.label, undefined, 'departure')}
                             </span>
                           </div>
 
                           <div className="text-xs text-gray-600 space-y-1">
                             <p>
-                              {isStart ? <><Rocket className="inline w-3.5 h-3.5 -mt-0.5 mr-1" />Starts today</> : `Day ${Math.floor((new Date(selectedDate).getTime() - new Date(dep.start_date).getTime()) / (1000 * 60 * 60 * 24)) + 1} of ${dep.duration_days}`}
+                              {isStart ? <><Rocket className="inline w-3.5 h-3.5 -mt-0.5 mr-1" />{t('Starts today')}</> : t('Day {n} of {total}', { n: Math.floor((new Date(selectedDate).getTime() - new Date(dep.start_date).getTime()) / (1000 * 60 * 60 * 24)) + 1, total: dep.duration_days })}
                             </p>
-                            <p>{dep.start_date} → {dep.end_date}</p>
+                            <p>{isoDay(dep.start_date)} → {isoDay(dep.end_date)}</p>
                           </div>
 
                           {/* Capacity bar */}
@@ -981,10 +986,10 @@ export default function CapacityPage() {
                             <div className="flex items-center justify-between text-xs mb-1">
                               <span className="text-gray-600">
                                 <Users className="w-3 h-3 inline mr-1" />
-                                {dep.booked_pax}/{dep.max_pax} booked
+                                {t('{booked}/{seats} booked', { booked: dep.booked_pax, seats: dep.max_pax })}
                               </span>
                               <span className={availableSpots > 0 ? 'text-green-600' : 'text-red-600'}>
-                                {availableSpots} spots left
+                                {spotsLeft(availableSpots)}
                               </span>
                             </div>
                             <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
@@ -1000,7 +1005,7 @@ export default function CapacityPage() {
 
                           {dep.price_per_person && (
                             <p className="text-xs text-gray-600 mt-2">
-                              {dep.currency} {dep.price_per_person.toLocaleString()} per person
+                              {perPerson(dep.price_per_person, dep.currency)}
                             </p>
                           )}
 
@@ -1009,7 +1014,7 @@ export default function CapacityPage() {
                             onClick={() => router.push(`/departures?id=${dep.id}`)}
                             className="mt-2 w-full text-xs text-primary-500 hover:underline text-center"
                           >
-                            View Details →
+                            {t('View Details →')}
                           </button>
                         </div>
                       )
@@ -1023,16 +1028,12 @@ export default function CapacityPage() {
           {/* Quick Actions - Show in capacity mode */}
           {viewMode === 'capacity' && (
             <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4">
-              <h3 className="text-sm font-semibold text-gray-900 mb-3">Quick Status</h3>
+              <h3 className="text-sm font-semibold text-gray-900 mb-3">{t('Quick Status')}</h3>
 
               {selectedDate ? (
                 <div className="space-y-3">
                   <p className="text-sm text-gray-600">
-                    {new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', {
-                      weekday: 'long',
-                      month: 'long',
-                      day: 'numeric'
-                    })}
+                    {dayAs(new Date(selectedDate + 'T12:00:00'), { weekday: 'long', month: 'long', day: 'numeric' })}
                   </p>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -1052,7 +1053,7 @@ export default function CapacityPage() {
                         >
                           <div className="flex items-center gap-1.5">
                             <div className={`w-2 h-2 rounded-full ${config.dotColor}`} />
-                            {config.label}
+                            {t(config.label)}
                           </div>
                         </button>
                       )
@@ -1060,7 +1061,7 @@ export default function CapacityPage() {
                   </div>
                 </div>
               ) : (
-                <p className="text-sm text-gray-500">Select a date to set status</p>
+                <p className="text-sm text-gray-500">{t('Select a date to set status')}</p>
               )}
 
               {selectedDate && (() => {
@@ -1068,7 +1069,7 @@ export default function CapacityPage() {
                 if (starting.length === 0) return null
                 return (
                   <div className="mt-4 pt-3 border-t border-gray-100">
-                    <h4 className="text-xs font-semibold text-gray-700 mb-2">Departures starting this day</h4>
+                    <h4 className="text-xs font-semibold text-gray-700 mb-2">{t('Departures starting this day')}</h4>
                     <ul className="space-y-1.5">
                       {starting.map(d => (
                         <li key={d.id}>
@@ -1079,7 +1080,7 @@ export default function CapacityPage() {
                           >
                             <span className="truncate">{d.tour_name}</span>
                             <span className={`shrink-0 px-1.5 py-0.5 rounded ${DEPARTURE_STATUS_CONFIG[d.status].color}`}>
-                              {d.status === 'cancelled' ? DEPARTURE_STATUS_CONFIG[d.status].label : `${d.booked_pax}/${d.max_pax}`}
+                              {d.status === 'cancelled' ? t(DEPARTURE_STATUS_CONFIG[d.status].label, undefined, 'departure') : `${d.booked_pax}/${d.max_pax}`}
                             </span>
                           </button>
                         </li>
@@ -1094,14 +1095,14 @@ export default function CapacityPage() {
           {/* Edit Entry - Only show in capacity mode */}
           {viewMode === 'capacity' && editingEntry && selectedDate && (
             <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4">
-              <h3 className="text-sm font-semibold text-gray-900 mb-3">Edit Capacity</h3>
+              <h3 className="text-sm font-semibold text-gray-900 mb-3">{t('Edit Capacity')}</h3>
 
               <div className="space-y-4">
                 {/* Group Capacity */}
                 <div>
                   <label htmlFor="maxGroups" className="flex items-center gap-1.5 text-xs font-medium text-gray-700 mb-1">
                     <Users className="w-3.5 h-3.5" />
-                    Max Groups
+                    {t('Max Groups')}
                   </label>
                   <input
                     id="maxGroups"
@@ -1122,7 +1123,7 @@ export default function CapacityPage() {
                 <div>
                   <label htmlFor="bookedGroups" className="flex items-center gap-1.5 text-xs font-medium text-gray-700 mb-1">
                     <Clock className="w-3.5 h-3.5" />
-                    Booked outside Autoura
+                    {t('Booked outside Autoura')}
                   </label>
                   <input
                     id="bookedGroups"
@@ -1144,7 +1145,7 @@ export default function CapacityPage() {
                   <div>
                     <label className="flex items-center gap-1.5 text-xs font-medium text-gray-700 mb-1">
                       <Info className="w-3.5 h-3.5" />
-                      Reason (optional)
+                      {t('Reason (optional)')}
                     </label>
                     <input
                       type="text"
@@ -1153,7 +1154,7 @@ export default function CapacityPage() {
                         setEditingEntry({ ...editingEntry, reason: e.target.value })
                         updateCapacity(selectedDate, { reason: e.target.value })
                       }}
-                      placeholder="e.g., National holiday"
+                      placeholder={t('e.g., National holiday')}
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                     />
                   </div>
@@ -1161,7 +1162,7 @@ export default function CapacityPage() {
 
                 {/* Notes */}
                 <div>
-                  <label className="text-xs font-medium text-gray-700 mb-1 block">Notes</label>
+                  <label className="text-xs font-medium text-gray-700 mb-1 block">{t('Notes')}</label>
                   <textarea
                     value={editingEntry.notes || ''}
                     onChange={(e) => {
@@ -1169,7 +1170,7 @@ export default function CapacityPage() {
                       updateCapacity(selectedDate, { notes: e.target.value })
                     }}
                     rows={2}
-                    placeholder="Internal notes..."
+                    placeholder={t('Internal notes...')}
                     className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
@@ -1181,38 +1182,37 @@ export default function CapacityPage() {
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
             <h3 className="text-sm font-semibold text-blue-900 mb-2 flex items-center gap-1.5">
               <Info className="w-4 h-4" />
-              {viewMode === 'capacity' ? 'How It Works' : 'Tour Departures'}
+              {viewMode === 'capacity' ? t('How It Works') : t('Tour Departures')}
             </h3>
             {viewMode === 'capacity' ? (
               <>
                 <ul className="text-xs text-blue-800 space-y-1.5">
-                  <li>• <strong>Available:</strong> WhatsApp AI confirms dates work</li>
-                  <li>• <strong>Limited:</strong> AI suggests booking soon</li>
-                  <li>• <strong>Busy:</strong> AI may suggest alternatives</li>
-                  <li>• <strong>Blackout:</strong> AI tells customer those dates are unavailable</li>
+                  <li>• <strong>{t('Available:')}</strong> {t('WhatsApp AI confirms dates work')}</li>
+                  <li>• <strong>{t('Limited:')}</strong> {t('AI suggests booking soon')}</li>
+                  <li>• <strong>{t('Busy:')}</strong> {t('AI may suggest alternatives')}</li>
+                  <li>• <strong>{t('Blackout:')}</strong> {t('AI tells customer those dates are unavailable')}</li>
                 </ul>
                 <p className="text-xs text-blue-700 mt-3">
-                  The AI is honest with customers - it will say &quot;dates work on our end&quot; and note that hotel
-                  availability needs confirmation.
+                  {t('The AI is honest with customers - it will say "dates work on our end" and note that hotel availability needs confirmation.')}
                 </p>
               </>
             ) : (
               <>
                 <ul className="text-xs text-blue-800 space-y-1.5">
-                  <li>• <strong>Open:</strong> Accepting bookings normally</li>
-                  <li>• <strong>Limited:</strong> Few spots remaining (80%+ full)</li>
-                  <li>• <strong>Full:</strong> No more spots available</li>
-                  <li>• <strong>Guaranteed:</strong> Trip will definitely run</li>
+                  <li>• <strong>{t('Open:')}</strong> {t('Accepting bookings normally')}</li>
+                  <li>• <strong>{t('Limited:', undefined, 'departure')}</strong> {t('Few spots remaining (80%+ full)')}</li>
+                  <li>• <strong>{t('Full:')}</strong> {t('No more spots available')}</li>
+                  <li>• <strong>{t('Guaranteed:')}</strong> {t('Trip will definitely run')}</li>
                 </ul>
                 <p className="text-xs text-blue-700 mt-3">
-                  Select a tour above to filter departures. The WhatsApp AI uses this data to check group tour availability.
+                  {t('Select a tour above to filter departures. The WhatsApp AI uses this data to check group tour availability.')}
                 </p>
                 <button
                   type="button"
                   onClick={() => router.push('/departures')}
                   className="mt-3 text-xs font-medium text-blue-700 hover:underline"
                 >
-                  Manage departures →
+                  {t('Manage departures →')}
                 </button>
               </>
             )}
@@ -1221,10 +1221,10 @@ export default function CapacityPage() {
           {/* Default Settings - Only show in capacity mode */}
           {viewMode === 'capacity' && (
             <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4">
-              <h3 className="text-sm font-semibold text-gray-900 mb-3">Default Settings</h3>
+              <h3 className="text-sm font-semibold text-gray-900 mb-3">{t('Default Settings')}</h3>
               <div>
                 <label htmlFor="defaultMaxGroups" className="text-xs font-medium text-gray-700 mb-1 block">
-                  Default Max Groups per Day
+                  {t('Default Max Groups per Day')}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -1234,7 +1234,7 @@ export default function CapacityPage() {
                     onChange={(e) => setDefaultDraft(e.target.value)}
                     min="0"
                     max="1000"
-                    placeholder="No limit"
+                    placeholder={t('No limit')}
                     className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                   <button
@@ -1243,15 +1243,14 @@ export default function CapacityPage() {
                     disabled={defaultSaving}
                     className="px-3 py-2 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-primary-700 disabled:opacity-50"
                   >
-                    {defaultSaving ? 'Saving…' : 'Save'}
+                    {defaultSaving ? t('Saving…') : t('Save')}
                   </button>
                 </div>
                 {defaultMessage && (
                   <p className={`text-xs mt-1 ${defaultMessage.ok ? 'text-green-700' : 'text-red-600'}`}>{defaultMessage.text}</p>
                 )}
                 <p className="text-xs text-gray-500 mt-1">
-                  The limit for any day without its own entry. Blank = no limit. Bookings count against it automatically;
-                  a full or closed day refuses a new booking unless a manager or admin books it anyway.
+                  {t('The limit for any day without its own entry. Blank = no limit. Bookings count against it automatically; a full or closed day refuses a new booking unless a manager or admin books it anyway.')}
                 </p>
               </div>
             </div>

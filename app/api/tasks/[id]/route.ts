@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { notifyTaskCompleted } from '@/lib/tasks/task-notify'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
@@ -19,7 +20,7 @@ export async function GET(
     const { data: { user }, error: authError } = await supabase.auth.getUser()
     if (authError || !user) {
       return NextResponse.json({
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -34,13 +35,13 @@ export async function GET(
 
     if (error) {
       console.error('Error fetching task:', error)
-      return NextResponse.json({ error: 'Task not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Task not found') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in task GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -66,7 +67,7 @@ export async function PUT(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -149,7 +150,7 @@ export async function PUT(
 
     if (error) {
       console.error('Error updating task:', error)
-      return NextResponse.json({ error: 'Failed to update task' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to update task') }, { status: 500 })
     }
 
     // The creator hears it is done (the Tasks page itself tells a new
@@ -164,7 +165,7 @@ export async function PUT(
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in task PUT:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -185,7 +186,7 @@ export async function DELETE(
     const { data: { user }, error: authError } = await supabase.auth.getUser()
     if (authError || !user) {
       return NextResponse.json({
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -196,12 +197,12 @@ export async function DELETE(
 
     if (error) {
       console.error('Error deleting task:', error)
-      return NextResponse.json({ error: 'Failed to delete task' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to delete task') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error in task DELETE:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -15,14 +16,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { tenant_id, role } = auth as typeof auth & { role?: string }
-  if (!tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const denied = roleDenied(role, 'staff')
   if (denied) return denied
   const { id } = await params
   const body = await request.json().catch(() => ({}))
   const status = ALLOWED.find(s => s === body.status)
   const ratesSaved = body.rates_saved === true && body.status === undefined
-  if (!status && !ratesSaved) return NextResponse.json({ success: false, error: 'Status must be answered, declined or cancelled' }, { status: 400 })
+  if (!status && !ratesSaved) return NextResponse.json({ success: false, error: msg('Status must be answered, declined or cancelled') }, { status: 400 })
 
   const db = adminDb()
   const now = new Date().toISOString()
@@ -31,7 +32,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   let replies: unknown[] | null = null
   if (said) {
     const { data: had } = await db.from('rate_requests').select('replies, supplier_name').eq('id', id).eq('tenant_id', tenant_id).maybeSingle()
-    if (!had) return NextResponse.json({ success: false, error: 'Rate request not found' }, { status: 404 })
+    if (!had) return NextResponse.json({ success: false, error: msg('Rate request not found') }, { status: 404 })
     replies = [...(Array.isArray(had.replies) ? had.replies : []), {
       message_id: `by-hand:${randomUUID()}`, thread_id: null, from: had.supplier_name, subject: null,
       snippet: said, received_at: now, matched_by: 'by_hand',
@@ -45,6 +46,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .eq('id', id).eq('tenant_id', tenant_id)
     .select('id, status').maybeSingle()
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
-  if (!data) return NextResponse.json({ success: false, error: 'Rate request not found' }, { status: 404 })
+  if (!data) return NextResponse.json({ success: false, error: msg('Rate request not found') }, { status: 404 })
   return NextResponse.json({ success: true, data })
 }

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { previewResponse } from '@/lib/email/email-preview'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
@@ -12,7 +13,7 @@ async function handle({ params }: { params: Promise<{ id: string }> }, preview: 
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { tenant_id, user, role } = auth as typeof auth & { role?: string }
-  if (!tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const denied = roleDenied(role, 'staff')
   if (denied) return denied
   const { id } = await params

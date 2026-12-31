@@ -6,6 +6,8 @@
 // dialog's preview and the server's send build the same email, and so the
 // reply matching and deadlines can be tested without a database.
 
+import { msg } from '@/lib/i18n/core'
+
 export type RateRequestKind = 'hotel' | 'cruise' | 'transport' | 'guide'
 /** Where the supplier asked is recorded: a hotel or ship rate, or (transport and guides) the supplier itself. */
 export type RateTable = 'accommodation_rates' | 'nile_cruises' | 'suppliers'
@@ -114,11 +116,11 @@ export function shownStatus(r: { status: string; reply_due_at: string | null }, 
 }
 
 export const STATUS_LABEL: Record<RateRequestStatus, string> = {
-  sent: 'Sent',
-  answered: 'Answered',
-  no_reply: 'No reply',
-  declined: 'Declined',
-  cancelled: 'Cancelled',
+  sent: msg('Sent'),
+  answered: msg('Answered'),
+  no_reply: msg('No reply'),
+  declined: msg('Declined'),
+  cancelled: msg('Cancelled'),
 }
 
 // ---------- the email ----------
@@ -302,16 +304,16 @@ export function waNumber(phone: string | null | undefined): string | null {
 /** What stops a request being sent, or null. */
 export function detailsProblem(d: RateRequestDetails): string | null {
   if (d.services) {
-    if (!d.services.length) return 'There is nothing to ask about.'
-    if (d.services.some(x => !x.date)) return 'A line has no date.'
-    if (!d.guests || d.guests < 1) return 'Say how many guests.'
+    if (!d.services.length) return msg('There is nothing to ask about.')
+    if (d.services.some(x => !x.date)) return msg('A line has no date.')
+    if (!d.guests || d.guests < 1) return msg('Say how many guests.')
     return null
   }
-  if (!d.check_in) return 'The arrival date is missing.'
-  if (!d.check_out) return 'The departure date is missing.'
-  if (d.check_out <= d.check_in) return 'The departure date must be after the arrival date.'
-  if (!d.guests || d.guests < 1) return 'Say how many guests.'
-  if (!d.room_details.trim()) return 'Say which rooms or cabins.'
+  if (!d.check_in) return msg('The arrival date is missing.')
+  if (!d.check_out) return msg('The departure date is missing.')
+  if (d.check_out <= d.check_in) return msg('The departure date must be after the arrival date.')
+  if (!d.guests || d.guests < 1) return msg('Say how many guests.')
+  if (!d.room_details.trim()) return msg('Say which rooms or cabins.')
   return null
 }
 

@@ -39,6 +39,9 @@ import {
   EyeOff,
   CheckCircle2
 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
+import { taskRefusal } from '@/components/tasks/task-refusal'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { TaskChecklist, ChecklistSummary } from '@/components/tasks/TaskChecklist'
 import RateRequestsPanel from '@/components/tasks/RateRequestsPanel'
@@ -118,24 +121,24 @@ interface Summary {
 }
 
 const PRIORITIES = [
-  { value: 'low', label: 'Low', color: 'bg-gray-100 text-gray-600', dot: 'bg-gray-400' },
-  { value: 'medium', label: 'Medium', color: 'bg-blue-100 text-blue-600', dot: 'bg-blue-400' },
-  { value: 'high', label: 'High', color: 'bg-amber-100 text-amber-600', dot: 'bg-amber-400' },
-  { value: 'urgent', label: 'Urgent', color: 'bg-red-100 text-red-600', dot: 'bg-red-500' }
+  { value: 'low', label: msg('Low'), color: 'bg-gray-100 text-gray-600', dot: 'bg-gray-400' },
+  { value: 'medium', label: msg('Medium'), color: 'bg-blue-100 text-blue-600', dot: 'bg-blue-400' },
+  { value: 'high', label: msg('High'), color: 'bg-amber-100 text-amber-600', dot: 'bg-amber-400' },
+  { value: 'urgent', label: msg('Urgent'), color: 'bg-red-100 text-red-600', dot: 'bg-red-500' }
 ]
 
 const STATUSES = [
-  { value: 'todo', label: 'To Do', icon: Circle, color: 'text-gray-500' },
-  { value: 'in_progress', label: 'In Progress', icon: Play, color: 'text-blue-500' },
-  { value: 'done', label: 'Done', icon: CheckCircle, color: 'text-green-500' }
+  { value: 'todo', label: msg('To Do'), icon: Circle, color: 'text-gray-500' },
+  { value: 'in_progress', label: msg('In Progress'), icon: Play, color: 'text-blue-500' },
+  { value: 'done', label: msg('Done'), icon: CheckCircle, color: 'text-green-500' }
 ]
 
 const LINKED_TYPES = [
-  { value: 'itinerary', label: 'Itinerary', icon: MapPin, path: '/itineraries' },
-  { value: 'booking', label: 'Booking', icon: CalendarCheck, path: '/bookings' },
-  { value: 'client', label: 'Client', icon: UsersIcon, path: '/clients' },
-  { value: 'invoice', label: 'Invoice', icon: FileText, path: '/invoices' },
-  { value: 'expense', label: 'Expense', icon: Receipt, path: '/expenses' }
+  { value: 'itinerary', label: msg('Itinerary'), icon: MapPin, path: '/itineraries' },
+  { value: 'booking', label: msg('Booking'), icon: CalendarCheck, path: '/bookings' },
+  { value: 'client', label: msg('Client'), icon: UsersIcon, path: '/clients' },
+  { value: 'invoice', label: msg('Invoice'), icon: FileText, path: '/invoices' },
+  { value: 'expense', label: msg('Expense'), icon: Receipt, path: '/expenses' }
 ]
 
 type ViewMode = 'kanban' | 'table' | 'list'
@@ -146,6 +149,13 @@ const PRIORITY_ORDER = { urgent: 0, high: 1, medium: 2, low: 3 }
 const STATUS_ORDER = { todo: 0, in_progress: 1, done: 2 }
 
 export default function TasksPage() {
+  const i18n = useI18n()
+  const { t, tn, language, date } = i18n
+  const day = (iso: string, withYear = false) => {
+    const parts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) }
+    return language === 'en' ? new Date(iso).toLocaleDateString('en-US', parts) : date(iso, parts)
+  }
+  const plainDay = (iso: string) => (language === 'en' ? new Date(iso).toLocaleDateString() : date(iso))
   const dialog = useConfirmDialog()
   const [tasks, setTasks] = useState<Task[]>([])
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([])
@@ -361,7 +371,7 @@ export default function TasksPage() {
       } else {
         // e.g. 409: a booking left the itinerary and must be cancelled first.
         const result = await response.json().catch(() => null)
-        await dialog.alert('Could not change the status', result?.error || 'Please try again.', 'warning')
+        await dialog.alert(t('Could not change the status'), result?.error ? taskRefusal(i18n, result.error) : t('Please try again.'), 'warning')
       }
     } catch (error) {
       console.error('Error updating task status:', error)
@@ -393,7 +403,7 @@ export default function TasksPage() {
     const doneTasks = tasks.filter(t => t.status === 'done' && !t.archived)
     if (doneTasks.length === 0) return
     
-    if (!(await dialog.confirm({ message: `Archive ${doneTasks.length} completed task${doneTasks.length > 1 ? 's' : ''}?` }))) return
+    if (!(await dialog.confirm({ message: tn(doneTasks.length, { one: 'Archive {count} completed task?', other: 'Archive {count} completed tasks?' }) }))) return
 
     setArchiving('bulk')
     try {
@@ -431,7 +441,7 @@ export default function TasksPage() {
   }
 
   const handleDelete = async (task: Task) => {
-    if (!(await dialog.confirm({ message: `Delete task "${task.title}"?`, variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Delete task "{title}"?', { title: task.title }), variant: 'danger', confirmText: t('Delete') }))) return
 
     try {
       const response = await fetch(`/api/tasks/${task.id}`, {
@@ -565,7 +575,7 @@ export default function TasksPage() {
       const itinerary = itineraries.find(i => i.id === id)
       return itinerary ? `${itinerary.itinerary_code} - ${itinerary.client_name}` : id
     }
-    if (type === 'booking') return 'its booking'
+    if (type === 'booking') return t('its booking')
     return id
   }
 
@@ -596,20 +606,20 @@ export default function TasksPage() {
   return (
     <div className="p-6 space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
             <CheckCircle2 className="w-5 h-5 text-gray-600" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Tasks</h1>
-            <p className="text-sm text-gray-500">Manage operational tasks and assignments</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Tasks')}</h1>
+            <p className="text-sm text-gray-500">{t('Manage operational tasks and assignments')}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
           {hasMe && (
-            <div className="flex items-center bg-gray-100 rounded-lg p-1 text-sm" role="group" aria-label="Whose tasks">
+            <div className="flex items-center bg-gray-100 rounded-lg p-1 text-sm" role="group" aria-label={t('Whose tasks')}>
               {(['mine', 'all'] as const).map(k => (
                 <button
                   key={k}
@@ -618,7 +628,7 @@ export default function TasksPage() {
                   aria-pressed={scope === k}
                   className={`px-2.5 py-1 rounded ${scope === k ? 'bg-white shadow-sm font-medium text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
                 >
-                  {k === 'mine' ? 'My tasks' : 'All tasks'}
+                  {k === 'mine' ? t('My tasks') : t('All tasks')}
                 </button>
               ))}
             </div>
@@ -628,21 +638,21 @@ export default function TasksPage() {
             <button
               onClick={() => setViewMode('kanban')}
               className={`p-1.5 rounded ${viewMode === 'kanban' ? 'bg-white shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-              title="Kanban View"
+              title={t('Kanban View')}
             >
               <LayoutGrid className="h-4 w-4" />
             </button>
             <button
               onClick={() => setViewMode('table')}
               className={`p-1.5 rounded ${viewMode === 'table' ? 'bg-white shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-              title="Table View"
+              title={t('Table View')}
             >
               <TableIcon className="h-4 w-4" />
             </button>
             <button
               onClick={() => setViewMode('list')}
               className={`p-1.5 rounded ${viewMode === 'list' ? 'bg-white shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-              title="List View"
+              title={t('List View')}
             >
               <List className="h-4 w-4" />
             </button>
@@ -653,7 +663,7 @@ export default function TasksPage() {
             className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-primary-500 text-white rounded-lg hover:bg-primary-700 transition-colors"
           >
             <Plus className="h-4 w-4" />
-            Add Task
+            {t('Add Task')}
           </button>
         </div>
       </div>
@@ -662,55 +672,55 @@ export default function TasksPage() {
       {summary && (
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
           <div className="bg-white border border-gray-200 rounded-lg p-3">
-            <p className="text-xs text-gray-500 mb-1">Total</p>
+            <p className="text-xs text-gray-500 mb-1">{t('Total')}</p>
             <p className="text-xl font-semibold text-gray-900">{summary.total}</p>
           </div>
           <div className="bg-white border border-gray-200 rounded-lg p-3">
             <div className="flex items-center gap-1.5 mb-1">
               <Circle className="h-3 w-3 text-gray-400" />
-              <p className="text-xs text-gray-500">To Do</p>
+              <p className="text-xs text-gray-500">{t('To Do')}</p>
             </div>
             <p className="text-xl font-semibold text-gray-600">{summary.todo}</p>
           </div>
           <div className="bg-white border border-gray-200 rounded-lg p-3">
             <div className="flex items-center gap-1.5 mb-1">
               <Play className="h-3 w-3 text-blue-500" />
-              <p className="text-xs text-gray-500">In Progress</p>
+              <p className="text-xs text-gray-500">{t('In Progress')}</p>
             </div>
             <p className="text-xl font-semibold text-blue-600">{summary.in_progress}</p>
           </div>
           <div className="bg-white border border-gray-200 rounded-lg p-3">
             <div className="flex items-center gap-1.5 mb-1">
               <CheckCircle className="h-3 w-3 text-green-500" />
-              <p className="text-xs text-gray-500">Done</p>
+              <p className="text-xs text-gray-500">{t('Done')}</p>
             </div>
             <p className="text-xl font-semibold text-green-600">{summary.done}</p>
           </div>
           <div className="bg-white border border-gray-200 rounded-lg p-3">
             <div className="flex items-center gap-1.5 mb-1">
               <AlertCircle className="h-3 w-3 text-red-500" />
-              <p className="text-xs text-gray-500">Overdue</p>
+              <p className="text-xs text-gray-500">{t('Overdue')}</p>
             </div>
             <p className="text-xl font-semibold text-red-600">{summary.overdue}</p>
           </div>
           <div className="bg-white border border-gray-200 rounded-lg p-3">
             <div className="flex items-center gap-1.5 mb-1">
               <Clock className="h-3 w-3 text-amber-500" />
-              <p className="text-xs text-gray-500">Due Today</p>
+              <p className="text-xs text-gray-500">{t('Due Today')}</p>
             </div>
             <p className="text-xl font-semibold text-amber-600">{summary.due_today}</p>
           </div>
           <div className="bg-white border border-gray-200 rounded-lg p-3">
             <div className="flex items-center gap-1.5 mb-1">
               <AlertTriangle className="h-3 w-3 text-amber-500" />
-              <p className="text-xs text-gray-500">High Priority</p>
+              <p className="text-xs text-gray-500">{t('High Priority')}</p>
             </div>
             <p className="text-xl font-semibold text-amber-600">{summary.high_priority}</p>
           </div>
           <div className="bg-white border border-gray-200 rounded-lg p-3">
             <div className="flex items-center gap-1.5 mb-1">
               <Archive className="h-3 w-3 text-gray-400" />
-              <p className="text-xs text-gray-500">Archived</p>
+              <p className="text-xs text-gray-500">{t('Archived', undefined, 'tasks')}</p>
             </div>
             <p className="text-xl font-semibold text-gray-400">{summary.archived || 0}</p>
           </div>
@@ -718,11 +728,11 @@ export default function TasksPage() {
       )}
 
       {/* Filters Row */}
-      <div className="flex flex-col md:flex-row md:items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-col md:flex-row md:flex-wrap md:items-center gap-3">
+        <div className="relative flex-1 md:min-w-[12rem] max-w-sm">
           <input
             type="text"
-            placeholder="Search tasks..."
+            placeholder={t('Search tasks...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-4 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
@@ -739,7 +749,7 @@ export default function TasksPage() {
                 : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
           >
-            Overdue
+            {t('Overdue')}
           </button>
           <button
             onClick={() => setDueDateFilter(dueDateFilter === 'today' ? '' : 'today')}
@@ -749,7 +759,7 @@ export default function TasksPage() {
                 : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
           >
-            Due Today
+            {t('Due Today')}
           </button>
           <button
             onClick={() => setDueDateFilter(dueDateFilter === 'week' ? '' : 'week')}
@@ -759,7 +769,7 @@ export default function TasksPage() {
                 : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
           >
-            This Week
+            {t('This Week')}
           </button>
 
           <div className="w-px h-5 bg-gray-200 mx-1" />
@@ -774,7 +784,7 @@ export default function TasksPage() {
             }`}
           >
             {showArchived ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-            {showArchived ? 'Showing Archived' : 'Show Archived'}
+            {showArchived ? t('Showing Archived') : t('Show Archived')}
           </button>
 
           {/* Bulk Archive Done */}
@@ -789,7 +799,7 @@ export default function TasksPage() {
               ) : (
                 <Archive className="h-3 w-3" />
               )}
-              Archive Done ({archivableDoneCount})
+              {t('Archive Done ({count})', { count: archivableDoneCount })}
             </button>
           )}
         </div>
@@ -803,13 +813,13 @@ export default function TasksPage() {
           }`}
         >
           <Filter className="h-4 w-4" />
-          Filters
+          {t('Filters')}
           {hasActiveFilters && <span className="w-2 h-2 rounded-full bg-primary-500"></span>}
         </button>
 
         {hasActiveFilters && (
           <button onClick={clearFilters} className="text-sm text-gray-500 hover:text-gray-700">
-            Clear
+            {t('Clear')}
           </button>
         )}
       </div>
@@ -819,56 +829,56 @@ export default function TasksPage() {
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">Status</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Status')}</label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
               >
-                <option value="">All Statuses</option>
+                <option value="">{t('All Statuses')}</option>
                 {STATUSES.map(s => (
-                  <option key={s.value} value={s.value}>{s.label}</option>
+                  <option key={s.value} value={s.value}>{t(s.label)}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">Priority</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Priority')}</label>
               <select
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
               >
-                <option value="">All Priorities</option>
+                <option value="">{t('All Priorities')}</option>
                 {PRIORITIES.map(p => (
-                  <option key={p.value} value={p.value}>{p.label}</option>
+                  <option key={p.value} value={p.value}>{t(p.label)}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">Assigned To</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Assigned To')}</label>
               <select
                 value={assigneeFilter}
                 onChange={(e) => setAssigneeFilter(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
               >
-                <option value="">All Members</option>
+                <option value="">{t('All Members')}</option>
                 {teamMembers.map(m => (
                   <option key={m.id} value={m.id}>{m.name}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">Due Date</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Due Date')}</label>
               <select
                 value={dueDateFilter}
                 onChange={(e) => setDueDateFilter(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
               >
-                <option value="">All Dates</option>
-                <option value="overdue">Overdue</option>
-                <option value="today">Due Today</option>
-                <option value="week">This Week</option>
-                <option value="upcoming">Upcoming</option>
+                <option value="">{t('All Dates')}</option>
+                <option value="overdue">{t('Overdue')}</option>
+                <option value="today">{t('Due Today')}</option>
+                <option value="week">{t('This Week')}</option>
+                <option value="upcoming">{t('Upcoming')}</option>
               </select>
             </div>
           </div>
@@ -887,7 +897,7 @@ export default function TasksPage() {
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <StatusIcon className={`h-4 w-4 ${status.color}`} />
-                    <h3 className="text-sm font-semibold text-gray-900">{status.label}</h3>
+                    <h3 className="text-sm font-semibold text-gray-900">{t(status.label)}</h3>
                     <span className="px-2 py-0.5 text-xs font-medium bg-gray-200 text-gray-600 rounded-full">
                       {statusTasks.length}
                     </span>
@@ -897,7 +907,7 @@ export default function TasksPage() {
                 <div className="space-y-2 max-h-[calc(100vh-420px)] overflow-y-auto">
                   {statusTasks.length === 0 ? (
                     <div className="p-4 bg-white border border-dashed border-gray-200 rounded-lg text-center">
-                      <p className="text-xs text-gray-400">No tasks</p>
+                      <p className="text-xs text-gray-400">{t('No tasks')}</p>
                     </div>
                   ) : (
                     statusTasks.map(task => {
@@ -920,7 +930,7 @@ export default function TasksPage() {
                                 onClick={() => handleArchive(task)}
                                 disabled={archiving === task.id}
                                 className="p-1 text-gray-400 hover:text-gray-600 rounded"
-                                title="Archive"
+                                title={t('Archive')}
                               >
                                 {archiving === task.id ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -951,7 +961,7 @@ export default function TasksPage() {
 
                           <div className="flex items-center gap-2 flex-wrap mb-2">
                             <span className={`px-2 py-0.5 text-xs font-medium rounded ${priorityConfig.color}`}>
-                              {priorityConfig.label}
+                              {t(priorityConfig.label)}
                             </span>
                             
                             {task.due_date && (
@@ -963,7 +973,7 @@ export default function TasksPage() {
                                     : 'bg-gray-100 text-gray-600'
                               }`}>
                                 <Calendar className="h-3 w-3" />
-                                {new Date(task.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                {day(task.due_date)}
                               </span>
                             )}
                           </div>
@@ -979,7 +989,7 @@ export default function TasksPage() {
                                 className="flex items-center gap-1 text-xs text-primary-500 hover:underline"
                               >
                                 <LinkIcon className="h-3 w-3" />
-                                {linkedConfig.label}
+                                {t(linkedConfig.label)}
                               </Link>
                             )}
                           </div>
@@ -996,7 +1006,7 @@ export default function TasksPage() {
                                   className="flex-1 flex items-center justify-center gap-1 px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded transition-colors"
                                 >
                                   <Play className="h-3 w-3" />
-                                  Start
+                                  {t('Start', undefined, 'task')}
                                 </button>
                               )}
                               <button
@@ -1004,7 +1014,7 @@ export default function TasksPage() {
                                 className="flex-1 flex items-center justify-center gap-1 px-2 py-1 text-xs font-medium text-green-600 hover:bg-green-50 rounded transition-colors"
                               >
                                 <CheckCircle className="h-3 w-3" />
-                                Complete
+                                {t('Complete')}
                               </button>
                             </div>
                           )}
@@ -1016,7 +1026,7 @@ export default function TasksPage() {
                                 className="flex-1 flex items-center justify-center gap-1 px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded transition-colors"
                               >
                                 <Circle className="h-3 w-3" />
-                                Reopen
+                                {t('Reopen')}
                               </button>
                             </div>
                           )}
@@ -1043,7 +1053,7 @@ export default function TasksPage() {
                     onClick={() => handleSort('title')}
                   >
                     <div className="flex items-center gap-1">
-                      Title
+                      {t('Title')}
                       <SortIcon field="title" />
                     </div>
                   </th>
@@ -1052,7 +1062,7 @@ export default function TasksPage() {
                     onClick={() => handleSort('status')}
                   >
                     <div className="flex items-center gap-1">
-                      Status
+                      {t('Status')}
                       <SortIcon field="status" />
                     </div>
                   </th>
@@ -1061,7 +1071,7 @@ export default function TasksPage() {
                     onClick={() => handleSort('priority')}
                   >
                     <div className="flex items-center gap-1">
-                      Priority
+                      {t('Priority')}
                       <SortIcon field="priority" />
                     </div>
                   </th>
@@ -1070,7 +1080,7 @@ export default function TasksPage() {
                     onClick={() => handleSort('due_date')}
                   >
                     <div className="flex items-center gap-1">
-                      Due Date
+                      {t('Due Date')}
                       <SortIcon field="due_date" />
                     </div>
                   </th>
@@ -1079,15 +1089,15 @@ export default function TasksPage() {
                     onClick={() => handleSort('assigned_to')}
                   >
                     <div className="flex items-center gap-1">
-                      Assigned To
+                      {t('Assigned To')}
                       <SortIcon field="assigned_to" />
                     </div>
                   </th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Linked To
+                    {t('Linked To')}
                   </th>
                   <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Actions
+                    {t('Actions')}
                   </th>
                 </tr>
               </thead>
@@ -1095,7 +1105,7 @@ export default function TasksPage() {
                 {paginatedTasks.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-4 py-8 text-center text-sm text-gray-500">
-                      No tasks found
+                      {t('No tasks found')}
                     </td>
                   </tr>
                 ) : (
@@ -1125,21 +1135,21 @@ export default function TasksPage() {
                         <td className="px-4 py-3">
                           <div className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusConfig.color}`}>
                             <StatusIcon className="h-3 w-3" />
-                            {statusConfig.label}
+                            {t(statusConfig.label)}
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           <span className={`px-2 py-0.5 text-xs font-medium rounded ${priorityConfig.color}`}>
-                            {priorityConfig.label}
+                            {t(priorityConfig.label)}
                           </span>
                         </td>
                         <td className="px-4 py-3">
                           {task.due_date ? (
                             <span className={`text-xs ${taskIsOverdue ? 'text-red-600 font-medium' : 'text-gray-600'}`}>
-                              {new Date(task.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                              {day(task.due_date, true)}
                             </span>
                           ) : (
-                            <span className="text-xs text-gray-400">No date</span>
+                            <span className="text-xs text-gray-400">{t('No date')}</span>
                           )}
                         </td>
                         <td className="px-4 py-3">
@@ -1155,7 +1165,7 @@ export default function TasksPage() {
                               className="flex items-center gap-1 text-xs text-primary-500 hover:underline"
                             >
                               <LinkIcon className="h-3 w-3" />
-                              {linkedConfig.label}
+                              {t(linkedConfig.label)}
                             </Link>
                           ) : (
                             <span className="text-xs text-gray-400">—</span>
@@ -1167,7 +1177,7 @@ export default function TasksPage() {
                               <button
                                 onClick={() => handleStatusChange(task, 'done')}
                                 className="p-1.5 text-gray-400 hover:text-green-600 rounded hover:bg-green-50"
-                                title="Mark Complete"
+                                title={t('Mark Complete')}
                               >
                                 <CheckCircle className="h-4 w-4" />
                               </button>
@@ -1176,7 +1186,7 @@ export default function TasksPage() {
                               onClick={() => handleArchive(task)}
                               disabled={archiving === task.id}
                               className="p-1.5 text-gray-400 hover:text-gray-600 rounded hover:bg-gray-100"
-                              title={task.archived ? 'Unarchive' : 'Archive'}
+                              title={task.archived ? t('Unarchive') : t('Archive')}
                             >
                               {archiving === task.id ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1189,14 +1199,14 @@ export default function TasksPage() {
                             <button
                               onClick={() => handleEdit(task)}
                               className="p-1.5 text-gray-400 hover:text-gray-600 rounded hover:bg-gray-100"
-                              title="Edit"
+                              title={t('Edit')}
                             >
                               <Edit2 className="h-4 w-4" />
                             </button>
                             <button
                               onClick={() => handleDelete(task)}
                               className="p-1.5 text-gray-400 hover:text-red-600 rounded hover:bg-red-50"
-                              title="Delete"
+                              title={t('Delete')}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -1211,9 +1221,9 @@ export default function TasksPage() {
           </div>
 
           {/* Pagination */}
-          <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 bg-gray-50">
+          <div className="flex flex-wrap gap-2 items-center justify-between px-4 py-3 border-t border-gray-200 bg-gray-50">
             <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-600">Show</span>
+              <span className="text-sm text-gray-600">{t('Show', undefined, 'pager')}</span>
               <select
                 value={itemsPerPage}
                 onChange={(e) => setItemsPerPage(Number(e.target.value))}
@@ -1224,12 +1234,12 @@ export default function TasksPage() {
                 <option value={50}>50</option>
                 <option value={100}>100</option>
               </select>
-              <span className="text-sm text-gray-600">per page</span>
+              <span className="text-sm text-gray-600">{t('per page')}</span>
             </div>
 
             <div className="flex items-center gap-4">
               <span className="text-sm text-gray-600">
-                {sortedTasks.length > 0 ? `${startIndex + 1}-${Math.min(endIndex, sortedTasks.length)} of ${sortedTasks.length}` : '0 results'}
+                {sortedTasks.length > 0 ? t('{from}-{to} of {total}', { from: startIndex + 1, to: Math.min(endIndex, sortedTasks.length), total: sortedTasks.length }) : t('0 results')}
               </span>
 
               <div className="flex items-center gap-1">
@@ -1275,7 +1285,7 @@ export default function TasksPage() {
         <div className="space-y-2">
           {paginatedTasks.length === 0 ? (
             <div className="bg-white border border-gray-200 rounded-lg p-8 text-center">
-              <p className="text-sm text-gray-500">No tasks found</p>
+              <p className="text-sm text-gray-500">{t('No tasks found')}</p>
             </div>
           ) : (
             <>
@@ -1293,7 +1303,7 @@ export default function TasksPage() {
                       task.archived ? 'opacity-50 border-gray-200' : taskIsOverdue ? 'border-red-200 bg-red-50/30' : 'border-gray-200'
                     }`}
                   >
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2">
                       {/* Status Icon */}
                       <button
                         onClick={() => !task.archived && handleStatusChange(task, task.status === 'done' ? 'todo' : 'done')}
@@ -1319,15 +1329,15 @@ export default function TasksPage() {
                       </div>
 
                       {/* Meta Info */}
-                      <div className="flex items-center gap-3 flex-shrink-0">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-shrink-0">
                         <span className={`px-2 py-0.5 text-xs font-medium rounded ${priorityConfig.color}`}>
-                          {priorityConfig.label}
+                          {t(priorityConfig.label)}
                         </span>
 
                         {task.due_date && (
                           <span className={`flex items-center gap-1 text-xs ${taskIsOverdue ? 'text-red-600 font-medium' : 'text-gray-500'}`}>
                             <Calendar className="h-3 w-3" />
-                            {new Date(task.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                            {day(task.due_date)}
                           </span>
                         )}
 
@@ -1342,7 +1352,7 @@ export default function TasksPage() {
                             className="flex items-center gap-1 text-xs text-primary-500 hover:underline"
                           >
                             <LinkIcon className="h-3 w-3" />
-                            {linkedConfig.label}
+                            {t(linkedConfig.label)}
                           </Link>
                         )}
                       </div>
@@ -1353,7 +1363,7 @@ export default function TasksPage() {
                           onClick={() => handleArchive(task)}
                           disabled={archiving === task.id}
                           className="p-1.5 text-gray-400 hover:text-gray-600 rounded hover:bg-gray-100"
-                          title={task.archived ? 'Unarchive' : 'Archive'}
+                          title={task.archived ? t('Unarchive') : t('Archive')}
                         >
                           {archiving === task.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1382,9 +1392,9 @@ export default function TasksPage() {
               })}
 
               {/* Pagination for List View */}
-              <div className="flex items-center justify-between px-4 py-3 bg-white border border-gray-200 rounded-lg">
+              <div className="flex flex-wrap gap-2 items-center justify-between px-4 py-3 bg-white border border-gray-200 rounded-lg">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm text-gray-600">Show</span>
+                  <span className="text-sm text-gray-600">{t('Show', undefined, 'pager')}</span>
                   <select
                     value={itemsPerPage}
                     onChange={(e) => setItemsPerPage(Number(e.target.value))}
@@ -1395,12 +1405,12 @@ export default function TasksPage() {
                     <option value={50}>50</option>
                     <option value={100}>100</option>
                   </select>
-                  <span className="text-sm text-gray-600">per page</span>
+                  <span className="text-sm text-gray-600">{t('per page')}</span>
                 </div>
 
                 <div className="flex items-center gap-4">
                   <span className="text-sm text-gray-600">
-                    {sortedTasks.length > 0 ? `${startIndex + 1}-${Math.min(endIndex, sortedTasks.length)} of ${sortedTasks.length}` : '0 results'}
+                    {sortedTasks.length > 0 ? t('{from}-{to} of {total}', { from: startIndex + 1, to: Math.min(endIndex, sortedTasks.length), total: sortedTasks.length }) : t('0 results')}
                   </span>
 
                   <div className="flex items-center gap-1">
@@ -1448,7 +1458,7 @@ export default function TasksPage() {
         <div className="bg-gray-100 rounded-lg p-4">
           <div className="flex items-center gap-2 mb-3">
             <Archive className="h-4 w-4 text-gray-400" />
-            <h3 className="text-sm font-semibold text-gray-700">Archived</h3>
+            <h3 className="text-sm font-semibold text-gray-700">{t('Archived', undefined, 'tasks')}</h3>
             <span className="px-2 py-0.5 text-xs font-medium bg-gray-200 text-gray-600 rounded-full">
               {archivedTasks.length}
             </span>
@@ -1469,7 +1479,7 @@ export default function TasksPage() {
                         onClick={() => handleArchive(task)}
                         disabled={archiving === task.id}
                         className="p-1 text-gray-400 hover:text-primary-500 rounded"
-                        title="Unarchive"
+                        title={t('Unarchive')}
                       >
                         {archiving === task.id ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -1487,10 +1497,10 @@ export default function TasksPage() {
                   </div>
                   <div className="flex items-center gap-2 text-xs text-gray-500">
                     <span className={`px-1.5 py-0.5 rounded ${priorityConfig.color}`}>
-                      {priorityConfig.label}
+                      {t(priorityConfig.label)}
                     </span>
                     {task.archived_at && (
-                      <span>Archived {new Date(task.archived_at).toLocaleDateString()}</span>
+                      <span>{t('Archived {day}', { day: plainDay(task.archived_at) })}</span>
                     )}
                   </div>
                 </div>
@@ -1506,7 +1516,7 @@ export default function TasksPage() {
           <div className={`bg-white rounded-lg shadow-xl ${Array.isArray(editingTask?.checklist) ? 'max-w-4xl' : 'max-w-lg'} w-full max-h-[90vh] overflow-y-auto`}>
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
               <h2 className="text-lg font-semibold text-gray-900">
-                {editingTask ? 'Edit Task' : 'Add Task'}
+                {editingTask ? t('Edit Task') : t('Add Task')}
               </h2>
               <button
                 onClick={() => setShowModal(false)}
@@ -1519,21 +1529,21 @@ export default function TasksPage() {
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Title <span className="text-red-500">*</span>
+                  {t('Title')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  placeholder="Task title"
+                  placeholder={t('Task title')}
                   required
                 />
               </div>
 
               {editingTask && Array.isArray(editingTask.checklist) ? (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Checklist</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Checklist')}</label>
                   <TaskChecklist
                     task={{ ...editingTask, checklist: editingTask.checklist }}
                     onUpdated={updated => {
@@ -1550,20 +1560,20 @@ export default function TasksPage() {
                 </div>
               ) : (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Description')}</label>
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   rows={2}
-                  placeholder="Task description..."
+                  placeholder={t('Task description...')}
                 />
               </div>
               )}
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Due Date')}</label>
                   <input
                     type="date"
                     value={formData.due_date}
@@ -1573,14 +1583,14 @@ export default function TasksPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Priority')}</label>
                   <select
                     value={formData.priority}
                     onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                   >
                     {PRIORITIES.map(p => (
-                      <option key={p.value} value={p.value}>{p.label}</option>
+                      <option key={p.value} value={p.value}>{t(p.label)}</option>
                     ))}
                   </select>
                 </div>
@@ -1588,15 +1598,15 @@ export default function TasksPage() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Assign To
-                  <span className="text-xs text-gray-400 font-normal ml-2">(will receive email notification)</span>
+                  {t('Assign To')}
+                  <span className="text-xs text-gray-400 font-normal ml-2">{t('(will receive email notification)')}</span>
                 </label>
                 <select
                   value={formData.assigned_to}
                   onChange={(e) => setFormData({ ...formData, assigned_to: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                 >
-                  <option value="">Unassigned</option>
+                  <option value="">{t('Unassigned')}</option>
                   {assignable.map(m => (
                     <option key={m.id} value={m.id}>
                       {m.name} {m.email ? `(${m.email})` : ''}
@@ -1607,7 +1617,7 @@ export default function TasksPage() {
 
               {/* Link To Section */}
               <div className="space-y-3">
-                <label className="block text-sm font-medium text-gray-700">Link To</label>
+                <label className="block text-sm font-medium text-gray-700">{t('Link To')}</label>
                 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -1616,9 +1626,9 @@ export default function TasksPage() {
                       onChange={(e) => setFormData({ ...formData, linked_type: e.target.value, linked_id: '' })}
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                     >
-                      <option value="">None</option>
-                      {LINKED_TYPES.map(t => (
-                        <option key={t.value} value={t.value}>{t.label}</option>
+                      <option value="">{t('None', undefined, 'link')}</option>
+                      {LINKED_TYPES.map(type => (
+                        <option key={type.value} value={type.value}>{t(type.label)}</option>
                       ))}
                     </select>
                   </div>
@@ -1630,7 +1640,7 @@ export default function TasksPage() {
                         onChange={(e) => setFormData({ ...formData, linked_id: e.target.value })}
                         className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                       >
-                        <option value="">Select client...</option>
+                        <option value="">{t('Select client...')}</option>
                         {clients.map(c => (
                           <option key={c.id} value={c.id}>
                             {c.name} {c.company ? `(${c.company})` : ''}
@@ -1647,11 +1657,11 @@ export default function TasksPage() {
                         onChange={(e) => setFormData({ ...formData, linked_id: e.target.value })}
                         className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                       >
-                        <option value="">Select itinerary...</option>
+                        <option value="">{t('Select itinerary...')}</option>
                         {itineraries.map(i => (
                           <option key={i.id} value={i.id}>
                             {i.itinerary_code} - {i.client_name}
-                            {i.start_date ? ` (${new Date(i.start_date).toLocaleDateString()})` : ''}
+                            {i.start_date ? ` (${plainDay(i.start_date)})` : ''}
                           </option>
                         ))}
                       </select>
@@ -1665,7 +1675,7 @@ export default function TasksPage() {
                         value={formData.linked_id}
                         onChange={(e) => setFormData({ ...formData, linked_id: e.target.value })}
                         className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                        placeholder={`Enter ${formData.linked_type} ID`}
+                        placeholder={t('Enter {thing} ID', { thing: language === 'en' ? formData.linked_type : t(getLinkedTypeConfig(formData.linked_type)?.label ?? formData.linked_type).toLowerCase() })}
                       />
                     </div>
                   )}
@@ -1679,7 +1689,7 @@ export default function TasksPage() {
                       {formData.linked_type === 'invoice' && <FileText className="h-4 w-4 text-gray-400" />}
                       {formData.linked_type === 'expense' && <Receipt className="h-4 w-4 text-gray-400" />}
                       <span className="text-gray-600">
-                        Linked to: <strong>{getLinkedItemName(formData.linked_type, formData.linked_id)}</strong>
+                        {t('Linked to:')} <strong>{getLinkedItemName(formData.linked_type, formData.linked_id)}</strong>
                       </span>
                     </div>
                   </div>
@@ -1687,13 +1697,13 @@ export default function TasksPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Notes')}</label>
                 <textarea
                   value={formData.notes}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   rows={2}
-                  placeholder="Additional notes..."
+                  placeholder={t('Additional notes...')}
                 />
               </div>
 
@@ -1703,7 +1713,7 @@ export default function TasksPage() {
                   onClick={() => setShowModal(false)}
                   className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
@@ -1711,7 +1721,7 @@ export default function TasksPage() {
                   className="flex-1 px-4 py-2 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {saving ? 'Saving...' : editingTask ? 'Update' : 'Add Task'}
+                  {saving ? t('Saving...') : editingTask ? t('Update') : t('Add Task')}
                 </button>
               </div>
             </form>
@@ -1721,7 +1731,7 @@ export default function TasksPage() {
 
       {/* Footer */}
       <div className="text-center pt-4">
-        <p className="text-xs text-gray-400">© {new Date().getFullYear()} Autoura Operations System</p>
+        <p className="text-xs text-gray-400">{t('© {year} Autoura Operations System', { year: new Date().getFullYear() })}</p>
       </div>
     </div>
   )
