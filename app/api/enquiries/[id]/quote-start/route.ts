@@ -6,6 +6,7 @@
 // (lib/publish/quote-from-enquiry.ts). Read-only, under row-level security:
 // the request, its note and the tour are read as the signed-in member.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { loadEnquiryStart } from '@/lib/publish/load-enquiry-start'
@@ -21,16 +22,16 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const { id } = await params
-    if (!UUID.test(id)) return NextResponse.json({ success: false, error: 'Request not found' }, { status: 404 })
+    if (!UUID.test(id)) return NextResponse.json({ success: false, error: msg('Request not found') }, { status: 404 })
 
     const start = await loadEnquiryStart(supabase as never, tenant_id, id)
-    if (!start) return NextResponse.json({ success: false, error: 'Request not found' }, { status: 404 })
+    if (!start) return NextResponse.json({ success: false, error: msg('Request not found') }, { status: 404 })
     return NextResponse.json({ success: true, data: start })
   } catch (err) {
     console.error('[quote-start]', err)
-    return NextResponse.json({ success: false, error: 'Could not read the request' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not read the request') }, { status: 500 })
   }
 }

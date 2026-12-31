@@ -110,7 +110,7 @@ describe('Giza hotels and restaurants on a Cairo day; hotels of every tier', () 
   it('each meal has a "Guide\u2019s meal" line, and only the \u00d7 takes a pick off', () => {
     const src = readFileSync('app/pricing-grid/components/SlotRow.tsx', 'utf8')
     expect(src).toContain('guideMeal: !on')
-    expect(src).toContain('Guide&rsquo;s meal:')
+    expect(src).toContain("t('Guide’s meal:')")
     // The tag itself no longer removes on click: only its × button does.
     expect(src).not.toMatch(/<span[^>]*onClick=\{\(\) => onChange\(\{ \.\.\.value, selectedItems: value\.selectedItems\.filter/)
     expect(src).toMatch(/<button type="button" onClick=\{remove\} aria-label=/)

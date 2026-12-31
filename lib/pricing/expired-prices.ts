@@ -10,6 +10,8 @@
 // ships have dated periods of their own (lib/rates/night-rates) and are not
 // here. Pure.
 
+import { ENGLISH, type TripWords } from '@/lib/i18n/core'
+
 export const DATED_TABLES = ['guide_rates', 'meal_rates', 'entrance_fees', 'activity_rates'] as const
 export type DatedTable = (typeof DATED_TABLES)[number]
 export const isDatedTable = (t: unknown): t is DatedTable => (DATED_TABLES as readonly unknown[]).includes(t)
@@ -36,11 +38,13 @@ export const validityOf = (row: { rate_valid_from?: unknown; rate_valid_to?: unk
   ({ from: iso(row.rate_valid_from), to: iso(row.rate_valid_to) })
 
 /** What to say beside a price on a day; null when it holds, or nothing says otherwise. */
-export function validityNote(v: Validity | null | undefined, date: string | null | undefined): string | null {
+export function validityNote(v: Validity | null | undefined, date: string | null | undefined, words: TripWords = ENGLISH): string | null {
+  const { t } = words
+  const day = words.day ?? dayText
   const on = iso(date)
   if (!v || !on) return null
-  if (v.to && v.to < on) return `expired on ${dayText(v.to)}`
-  if (v.from && v.from > on) return `starts on ${dayText(v.from)}`
+  if (v.to && v.to < on) return t('expired on {date}', { date: day(v.to) })
+  if (v.from && v.from > on) return t('starts on {date}', { date: day(v.from) })
   return null
 }
 

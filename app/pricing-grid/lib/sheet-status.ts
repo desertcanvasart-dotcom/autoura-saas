@@ -9,6 +9,7 @@
 //
 // Pure and small: the sheet itself (./cost-sheet) loads only on click.
 
+import { ENGLISH, type TripWords } from '@/lib/i18n/core'
 import type { GridConfig, GridDay, GridTotals } from '../types'
 
 export interface SavedSheet {
@@ -43,12 +44,13 @@ export function savedSheet(url: string, days: readonly GridDay[], config: GridCo
 }
 
 /** What to say when the trip has changed since the sheet was saved; null = it is current. */
-export function sheetOutOfDate(sheet: SavedSheet | null, days: readonly GridDay[], config: GridConfig, totals: GridTotals): string | null {
+export function sheetOutOfDate(sheet: SavedSheet | null, days: readonly GridDay[], config: GridConfig, totals: GridTotals, words: TripWords = ENGLISH): string | null {
+  const { t } = words
   if (!sheet || sheet.fingerprint === sheetFingerprint(days, config, totals)) return null
   const now = shownNet(config, totals)
-  const money = (n: number) => `${config.currency} ${n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  const money = (n: number) => words.money ? words.money(n, config.currency) : `${config.currency} ${n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   const costs = sheet.currency === config.currency && sheet.netCost !== now
-    ? ` Its net cost is ${money(sheet.netCost)}; the quote's is now ${money(now)}.`
+    ? t('Its net cost is {before}; the quote\'s is now {now}.', { before: money(sheet.netCost), now: money(now) })
     : ''
-  return `The Google Sheet is out of date: the quote changed after it was saved.${costs} Save to Google Drive again for a new one.`
+  return [t('The Google Sheet is out of date: the quote changed after it was saved.'), costs, t('Save to Google Drive again for a new one.')].filter(Boolean).join(' ')
 }

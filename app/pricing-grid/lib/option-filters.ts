@@ -11,6 +11,7 @@
 //
 // Pure: SlotRow and the tests share it.
 
+import { msg } from '@/lib/i18n/core'
 import type { GridDay, RateOption } from '../types'
 import { isNoVehicle, noVehicleOption, seatsOf, vehicleCount, vehicleThatSeats } from '@/lib/pricing/route-vehicles'
 
@@ -87,11 +88,18 @@ export function facetsOf(options: RateOption[]): Facet[] {
 }
 
 export const FACET_LABEL: Record<FacetField, string> = {
-  service_type: 'type', category: 'category', language: 'language', board_basis: 'board',
+  service_type: msg('type'), category: msg('category'), language: msg('language'), board_basis: msg('board'),
 }
 
 /** "intercity_day_trip" → "Intercity Day Trip". */
 export const humanize = (v: string) => v.replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase())
+
+/** The transport kinds every company starts with, as `humanize` writes them;
+ *  one it added itself shows as it wrote it. */
+export const TRANSPORT_KINDS = [
+  msg('Airport Transfer'), msg('City Transfer'), msg('Day Tour'), msg('Half Day'), msg('Intercity Day Trip'), msg('Intercity Dropoff'),
+  msg('Intercity Overnight'), msg('Long Day Tour'), msg('Multi Day'), msg('Outside Dinner'), msg('Sound Light'),
+]
 
 export interface OptionFilter {
   /** '' = the day's own list; '*' = every city; else one city. */

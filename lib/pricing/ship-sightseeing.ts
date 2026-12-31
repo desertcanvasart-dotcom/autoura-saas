@@ -13,6 +13,8 @@
 //
 // The rule in one place for the tour engine and the Quote Builder. Pure.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
+
 /** Cars that take the party to see something, not from one place to another. */
 const SIGHTSEEING_CARS = new Set(['day_tour', 'half_day', 'long_day_tour', 'multi_day', 'intercity_day_trip', 'sound_light'])
 
@@ -20,11 +22,15 @@ const SIGHTSEEING_CARS = new Set(['day_tour', 'half_day', 'long_day_tour', 'mult
 export const isSightseeingCar = (serviceType: string | null | undefined, coversSights?: readonly string[] | null): boolean =>
   SIGHTSEEING_CARS.has(String(serviceType ?? '').trim().toLowerCase()) || (coversSights?.length ?? 0) > 0
 
-const joined = (parts: readonly string[]) =>
-  parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? ''
+const joined = (parts: readonly string[], { t }: Words) =>
+  parts.length > 1 ? t('{list} and {last}', { list: parts.slice(0, -1).join(', '), last: parts[parts.length - 1] }) : parts[0] ?? ''
 
 /** "MS Example’s price includes the sightseeing, so the tickets and the guide are not charged again." */
-export function shipCoversMessage(shipName: string, takenOut: readonly string[]): string {
+export function shipCoversMessage(shipName: string, takenOut: readonly string[], words: Words = ENGLISH): string {
+  const { t } = words
   const plural = takenOut.length > 1 || takenOut[0] === 'the tickets'
-  return `${shipName || 'The ship'}’s price includes the sightseeing, so ${joined(takenOut)} ${plural ? 'are' : 'is'} not charged again.`
+  const vars = { ship: shipName || t('The ship'), list: joined(takenOut.map(w => t(w)), words) }
+  return plural
+    ? t('{ship}’s price includes the sightseeing, so {list} are not charged again.', vars)
+    : t('{ship}’s price includes the sightseeing, so {list} is not charged again.', vars)
 }

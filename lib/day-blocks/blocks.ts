@@ -14,6 +14,8 @@
 //
 // Pure: the import route and the tests share it.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
+
 export const DAY_TYPES = ['arrival', 'tour', 'transfer', 'cruise', 'free', 'departure'] as const
 export type BlockDayType = (typeof DAY_TYPES)[number]
 
@@ -308,12 +310,12 @@ export function sheetRowFromBlock(b: DayBlock): Record<(typeof SHEET_COLUMNS)[nu
 }
 
 /** How a block's night reads on screen. */
-export function nightLabel(b: Pick<DayBlock, 'night' | 'to_city' | 'night_place' | 'city'>): string {
+export function nightLabel(b: Pick<DayBlock, 'night' | 'to_city' | 'night_place' | 'city'>, { t }: Words = ENGLISH): string {
   switch (b.night) {
-    case 'same': return 'Stays where you are'
-    case 'move': return `Night in ${b.to_city ?? '?'}`
-    case 'included': return `Night included${b.night_place ? `: ${b.night_place}` : ''}`
-    case 'on_board': return 'On board'
-    case 'none': return 'No night'
+    case 'same': return t('Stays where you are')
+    case 'move': return t('Night in {city}', { city: b.to_city ?? '?' })
+    case 'included': return `${t('Night included')}${b.night_place ? `: ${b.night_place}` : ''}`
+    case 'on_board': return t('On board')
+    case 'none': return t('No night')
   }
 }

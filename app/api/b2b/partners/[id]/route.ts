@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
 import { gateRole } from '@/lib/api-role-gate'
@@ -23,7 +24,7 @@ export async function GET(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -46,7 +47,7 @@ export async function GET(
     }
 
     if (!data) {
-      return NextResponse.json({ error: 'Partner not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Partner not found') }, { status: 404 })
     }
 
     const { data: pricingRows } = await supabase
@@ -132,7 +133,7 @@ export async function DELETE(
 
     if (quotes && quotes.length > 0) {
       return NextResponse.json(
-        { error: 'Cannot delete partner with existing quotes. Deactivate instead.' },
+        { error: msg('Cannot delete partner with existing quotes. Deactivate instead.') },
         { status: 400 }
       )
     }
@@ -160,7 +161,7 @@ export async function DELETE(
     if (pricingErr) {
       console.error('[b2b/partners DELETE] partner pricing:', pricingErr.message)
       return NextResponse.json(
-        { success: false, error: 'Failed to delete partner pricing. Nothing was removed.' },
+        { success: false, error: msg('Failed to delete partner pricing. Nothing was removed.') },
         { status: 500 }
       )
     }

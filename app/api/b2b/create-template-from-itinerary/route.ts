@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { dayTripFromItineraryDay } from '@/lib/pricing/day-trip'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
@@ -12,21 +13,21 @@ export async function POST(request: NextRequest) {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const body = await request.json()
     const { itinerary_id, tier = 'standard' } = body
-    if (!itinerary_id) return NextResponse.json({ success: false, error: 'itinerary_id is required' }, { status: 400 })
+    if (!itinerary_id) return NextResponse.json({ success: false, error: msg('itinerary_id is required') }, { status: 400 })
 
     // 1. Fetch itinerary
     const { data: itinerary, error: itinError } = await supabase
       .from('itineraries').select('*').eq('id', itinerary_id).single()
-    if (itinError || !itinerary) return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+    if (itinError || !itinerary) return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
 
     // 2. Fetch days
     const { data: days, error: daysError } = await supabase
       .from('itinerary_days').select('*').eq('itinerary_id', itinerary_id).order('day_number')
-    if (daysError || !days?.length) return NextResponse.json({ success: false, error: 'No days found' }, { status: 404 })
+    if (daysError || !days?.length) return NextResponse.json({ success: false, error: msg('No days found') }, { status: 404 })
 
     // 3. Fetch services
     const dayIds = days.map(d => d.id)
@@ -143,7 +144,7 @@ export async function POST(request: NextRequest) {
           .select().single()
 
     if (templateError || !template) {
-      return NextResponse.json({ success: false, error: templateError?.message || 'Failed to create template' }, { status: 500 })
+      return NextResponse.json({ success: false, error: templateError?.message || msg('Failed to create template') }, { status: 500 })
     }
 
     // 6. Create variation
@@ -174,7 +175,7 @@ export async function POST(request: NextRequest) {
       .select().single()
 
     if (varError || !variation) {
-      return NextResponse.json({ success: false, error: varError?.message || 'Failed to create variation' }, { status: 500 })
+      return NextResponse.json({ success: false, error: varError?.message || msg('Failed to create variation') }, { status: 500 })
     }
 
     return NextResponse.json({

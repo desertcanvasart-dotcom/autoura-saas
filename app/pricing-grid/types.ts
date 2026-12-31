@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import type { NightPrices } from '@/lib/rates/night-rates'
 import type { PricingBasis } from '@/lib/pricing/pricing-basis'
 import type { PackageType } from '@/lib/package-types'
@@ -121,12 +122,12 @@ export const DAY_TYPES: DayType[] = ['arrival', 'tour', 'transfer', 'cruise', 'f
 // is a rate; a day that ends in a hotel is "hotel tonight"), so the two
 // lists are not read as one (operator, 2026-10-07).
 export const DAY_TYPE_LABELS: Record<DayType, string> = {
-  arrival:   'Arrival day (airport in + hotel check-in)',
-  tour:      'Sightseeing day (hotel tonight)',
-  transfer:  'Travel day (move to another city)',
-  cruise:    'Cruise day (on board)',
-  free:      'Free day (hotel tonight, no sightseeing)',
-  departure: 'Departure day (hotel check-out + airport out)',
+  arrival:   msg('Arrival day (airport in + hotel check-in)'),
+  tour:      msg('Sightseeing day (hotel tonight)'),
+  transfer:  msg('Travel day (move to another city)'),
+  cruise:    msg('Cruise day (on board)'),
+  free:      msg('Free day (hotel tonight, no sightseeing)'),
+  departure: msg('Departure day (hotel check-out + airport out)'),
 }
 
 export const DEFAULT_DAY_TYPE: DayType = 'tour'
@@ -175,23 +176,23 @@ export interface SlotDefinition {
 // All 16 fixed slots
 export const SLOT_DEFINITIONS: SlotDefinition[] = [
   // GROUP SERVICES (charged once, divided by pax)
-  { slotId: 'route',            label: 'Transport',        bucket: 'group',      selectionMode: 'multi',  icon: '🚗', rateTable: 'transportation_rates' },
+  { slotId: 'route',            label: msg('Transport'),        bucket: 'group',      selectionMode: 'multi',  icon: '🚗', rateTable: 'transportation_rates' },
   // One guide, or two on a day in two cities (lib/two-guides).
-  { slotId: 'guide',            label: 'Guide',            bucket: 'group',      selectionMode: 'single', icon: '👨‍🏫', rateTable: 'guide_rates' },
-  { slotId: 'airport_services', label: 'Airport Services', bucket: 'group',      selectionMode: 'multi',  icon: '✈️', rateTable: 'airport_staff_rates' },
-  { slotId: 'hotel_services',   label: 'Hotel Services',   bucket: 'group',      selectionMode: 'multi',  icon: '🏨', rateTable: 'hotel_staff_rates' },
-  { slotId: 'tipping',          label: 'Tipping',          bucket: 'group',      selectionMode: 'multi',  icon: '💰', rateTable: 'tipping_rates' },
-  { slotId: 'boat_rides',       label: 'Boat Rides',       bucket: 'group',      selectionMode: 'multi',  icon: '⛵', rateTable: 'activity_rates' },
-  { slotId: 'other_group',      label: 'Other (Group)',    bucket: 'group',      selectionMode: 'custom', icon: '📋', rateTable: null },
+  { slotId: 'guide',            label: msg('Guide'),            bucket: 'group',      selectionMode: 'single', icon: '👨‍🏫', rateTable: 'guide_rates' },
+  { slotId: 'airport_services', label: msg('Airport Services'), bucket: 'group',      selectionMode: 'multi',  icon: '✈️', rateTable: 'airport_staff_rates' },
+  { slotId: 'hotel_services',   label: msg('Hotel Services'),   bucket: 'group',      selectionMode: 'multi',  icon: '🏨', rateTable: 'hotel_staff_rates' },
+  { slotId: 'tipping',          label: msg('Tipping'),          bucket: 'group',      selectionMode: 'multi',  icon: '💰', rateTable: 'tipping_rates' },
+  { slotId: 'boat_rides',       label: msg('Boat Rides'),       bucket: 'group',      selectionMode: 'multi',  icon: '⛵', rateTable: 'activity_rates' },
+  { slotId: 'other_group',      label: msg('Other (Group)'),    bucket: 'group',      selectionMode: 'custom', icon: '📋', rateTable: null },
   // PER-PERSON SERVICES (multiplied by pax)
-  { slotId: 'accommodation',    label: 'Accommodation',    bucket: 'per_person', selectionMode: 'single', icon: '🛏️', rateTable: 'accommodation_rates' },
-  { slotId: 'entrance_fees',    label: 'Entrance Fees',    bucket: 'per_person', selectionMode: 'multi',  icon: '🎫', rateTable: 'entrance_fees' },
-  { slotId: 'flights',          label: 'Flights',          bucket: 'per_person', selectionMode: 'multi',  icon: '🛩️', rateTable: null },
-  { slotId: 'experiences',      label: 'Activities',       bucket: 'per_person', selectionMode: 'multi',  icon: '🎈', rateTable: 'activity_rates' },
-  { slotId: 'meals',            label: 'Meals',            bucket: 'per_person', selectionMode: 'multi',  icon: '🍽️', rateTable: 'meal_rates' },
-  { slotId: 'water',            label: 'Water',            bucket: 'per_person', selectionMode: 'single', icon: '💧', rateTable: null },
-  { slotId: 'cruise',           label: 'Cruise',           bucket: 'per_person', selectionMode: 'single', icon: '🚢', rateTable: 'cruise_rates' },
-  { slotId: 'other_pp',         label: 'Other (PP)',       bucket: 'per_person', selectionMode: 'custom', icon: '📋', rateTable: null },
+  { slotId: 'accommodation',    label: msg('Accommodation'),    bucket: 'per_person', selectionMode: 'single', icon: '🛏️', rateTable: 'accommodation_rates' },
+  { slotId: 'entrance_fees',    label: msg('Entrance Fees'),    bucket: 'per_person', selectionMode: 'multi',  icon: '🎫', rateTable: 'entrance_fees' },
+  { slotId: 'flights',          label: msg('Flights'),          bucket: 'per_person', selectionMode: 'multi',  icon: '🛩️', rateTable: null },
+  { slotId: 'experiences',      label: msg('Activities'),       bucket: 'per_person', selectionMode: 'multi',  icon: '🎈', rateTable: 'activity_rates' },
+  { slotId: 'meals',            label: msg('Meals'),            bucket: 'per_person', selectionMode: 'multi',  icon: '🍽️', rateTable: 'meal_rates' },
+  { slotId: 'water',            label: msg('Water'),            bucket: 'per_person', selectionMode: 'single', icon: '💧', rateTable: null },
+  { slotId: 'cruise',           label: msg('Cruise'),           bucket: 'per_person', selectionMode: 'single', icon: '🚢', rateTable: 'cruise_rates' },
+  { slotId: 'other_pp',         label: msg('Other (PP)'),       bucket: 'per_person', selectionMode: 'custom', icon: '📋', rateTable: null },
 ]
 
 export const GROUP_SLOTS = SLOT_DEFINITIONS.filter(s => s.bucket === 'group')

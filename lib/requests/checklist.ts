@@ -12,6 +12,7 @@
 // The status is worked out here, by rules, never by the AI, and again on
 // every change. Staff can mark an item as dealt with. Pure.
 
+import { msg } from '@/lib/i18n/core'
 import type { GridDay, SlotValue } from '@/app/pricing-grid/types'
 import { soldItems } from '@/app/pricing-grid/lib/guide-rule'
 import { MEAL_CRUISE } from '@/lib/pricing/meal-cruise'
@@ -123,24 +124,24 @@ export function checkRequest(items: readonly RequestItem[], trip: TripLike): Che
         return has(ds, 'route') ? as('priced') : as('open')
       case 'pickup':
       case 'dropoff':
-        return has(ds, 'route') ? as('included', 'by the car of the day') : as('open', 'no car is priced')
+        return has(ds, 'route') ? as('included', msg('by the car of the day')) : as('open', msg('no car is priced'))
       case 'stop':
         if (sells(ds, names, 'entrance_fees', 'experiences', 'boat_rides')) return as('priced')
-        if (!ds.some(d => holds(`${d.title} ${d.description}`, names))) return as('open', 'not in the programme')
-        if (trip.shipCovers && ds.some(d => trip.shipCovers!(d) && holds(`${d.title} ${d.description}`, names))) return as('included', 'in the ship’s price')
+        if (!ds.some(d => holds(`${d.title} ${d.description}`, names))) return as('open', msg('not in the programme'))
+        if (trip.shipCovers && ds.some(d => trip.shipCovers!(d) && holds(`${d.title} ${d.description}`, names))) return as('included', msg('in the ship’s price'))
         // Some customers buy their own tickets, so this is for a person to say.
         return trip.tickets?.some(t => holds(t, names))
-          ? as('check', 'in the programme, but its ticket is not in the price')
-          : as('included', 'in the programme, no ticket priced')
+          ? as('check', msg('in the programme, but its ticket is not in the price'))
+          : as('included', msg('in the programme, no ticket priced'))
       case 'activity':
         return sells(ds, names, 'experiences', 'boat_rides', 'entrance_fees') ? as('priced') : as('open')
       case 'guide':
         if (has(ds, 'guide')) return as('priced')
-        return trip.shipCovers && ds.some(trip.shipCovers) ? as('included', 'in the ship’s price') : as('open')
+        return trip.shipCovers && ds.some(trip.shipCovers) ? as('included', msg('in the ship’s price')) : as('open')
       case 'no_guide':
-        return has(days, 'guide') ? as('open', 'a guide is in the price') : as('noted')
+        return has(days, 'guide') ? as('open', msg('a guide is in the price')) : as('noted')
       case 'hotel':
-        if (ds.some(d => d.ownHotel)) return as('noted', 'this version is without hotels')
+        if (ds.some(d => d.ownHotel)) return as('noted', msg('this version is without hotels'))
         return has(ds, 'accommodation') ? as('priced') : as('open')
       case 'cruise':
         return has(ds, 'cruise') ? as('priced') : as('open')
@@ -149,9 +150,9 @@ export function checkRequest(items: readonly RequestItem[], trip: TripLike): Che
       case 'train':
         return sells(ds, [...names, 'train'], 'flights', 'experiences') ? as('priced') : as('check')
       case 'meal': {
-        if (has(ds, 'cruise')) return as('included', 'on board')
+        if (has(ds, 'cruise')) return as('included', msg('on board'))
         const kind = ['breakfast', 'lunch', 'dinner'].filter(m => holds(`${item.label} ${names.join(' ')}`, [m]))
-        if (kind.length === 1 && kind[0] === 'breakfast' && has(ds, 'accommodation')) return as('included', 'with the hotel')
+        if (kind.length === 1 && kind[0] === 'breakfast' && has(ds, 'accommodation')) return as('included', msg('with the hotel'))
         return (kind.length ? kind.every(m => sells(ds, [m], 'meals') || (m === 'breakfast' && has(ds, 'accommodation'))) : has(ds, 'meals')) ? as('priced') : as('open')
       }
       case 'vehicle':

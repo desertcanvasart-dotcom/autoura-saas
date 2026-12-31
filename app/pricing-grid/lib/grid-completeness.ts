@@ -22,6 +22,7 @@
 // SelectedItem shape. See docs/PRICING-CONSOLIDATION-PLAN.md (Phase B) and the
 // migration 20260627_itinerary_days_day_type_components.sql.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import { airportChoice, packageConfig, sellsCruise, type PackageType } from '@/lib/package-types'
 import type {
   GridDay,
@@ -368,7 +369,7 @@ export function nightsWithoutStay(days: GridDay[], config: Partial<GridConfig> |
 }
 
 /** "Day 4", "Days 2–8", "Days 2–4 and 7". */
-export function dayList(numbers: readonly number[]): string {
+export function dayList(numbers: readonly number[], { t }: Words = ENGLISH): string {
   const runs: string[] = []
   for (let i = 0; i < numbers.length; i++) {
     let j = i
@@ -376,6 +377,6 @@ export function dayList(numbers: readonly number[]): string {
     runs.push(j > i ? `${numbers[i]}–${numbers[j]}` : `${numbers[i]}`)
     i = j
   }
-  const joined = runs.length > 1 ? `${runs.slice(0, -1).join(', ')} and ${runs[runs.length - 1]}` : runs[0] ?? ''
-  return `${numbers.length === 1 ? 'Day' : 'Days'} ${joined}`
+  const joined = runs.length > 1 ? t('{list} and {last}', { list: runs.slice(0, -1).join(', '), last: runs[runs.length - 1] }) : runs[0] ?? ''
+  return numbers.length === 1 ? t('Day {list}', { list: joined }) : t('Days {list}', { list: joined })
 }

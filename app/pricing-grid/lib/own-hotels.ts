@@ -6,6 +6,7 @@
 // lunches and dinners stay. By SLOT, never by service type: the save types a
 // ship 'accommodation' too.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import { writeOwnHotel, type NightProperty } from '@/lib/pricing/night-text'
 import { readOwnHotels, type OwnHotelNight } from '@/lib/quotes/own-hotels'
 import type { GridDay, SlotValue } from '../types'
@@ -24,7 +25,8 @@ export interface WithoutHotels {
   notes: string[]
 }
 
-export function removeHotels(days: GridDay[], catalog: readonly NightProperty[]): WithoutHotels {
+export function removeHotels(days: GridDay[], catalog: readonly NightProperty[], words: Words = ENGLISH): WithoutHotels {
+  const { t, tn } = words
   const gone = new Set<string>()
   const camps: number[] = []
   let nights = 0
@@ -54,10 +56,13 @@ export function removeHotels(days: GridDay[], catalog: readonly NightProperty[])
     days: written.days,
     nights,
     notes: [
-      `Taken out: ${nights} hotel night${nights === 1 ? '' : 's'}${services ? `, and the hotel services on ${services} day${services === 1 ? '' : 's'}` : ''}. Everything else is as in the main quote.`,
-      'The cars are the same. If you know where the customer is staying, check that the transfers still fit.',
-      ...(camps.length ? [`${dayList(camps)}: the camp stays in the price.`] : []),
-      ...(written.changed.length ? [`${dayList(written.changed)}: the text named the hotel and now says "your hotel". Read it again, as it may still describe that hotel.`] : []),
+      t('Taken out: {list}. Everything else is as in the main quote.', {
+        list: tn(nights, { one: '{count} hotel night', other: '{count} hotel nights' })
+          + (services ? tn(services, { one: ', and the hotel services on {count} day', other: ', and the hotel services on {count} days' }) : ''),
+      }),
+      t('The cars are the same. If you know where the customer is staying, check that the transfers still fit.'),
+      ...(camps.length ? [`${dayList(camps, words)}: ${t('the camp stays in the price.')}`] : []),
+      ...(written.changed.length ? [`${dayList(written.changed, words)}: ${t('the text named the hotel and now says "your hotel". Read it again, as it may still describe that hotel.')}`] : []),
     ],
   }
 }

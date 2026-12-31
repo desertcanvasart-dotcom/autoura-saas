@@ -9,6 +9,8 @@
 //
 // Pure: the Quote Builder, the save route and the tests share it.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
+import { inside } from '@/lib/quotes/variant-choices'
 import { nearby } from '@/lib/maps/travel'
 import { AMBIGUITY_NAMES_SHOWN, pickCandidate, type CandidatePick } from '@/lib/pricing/candidate-selection'
 import { renameProperties, type NightProperty } from '@/lib/pricing/night-text'
@@ -101,9 +103,10 @@ export interface LevelChange {
   notes: string[]
 }
 
-export function changeLevel(days: GridDay[], slotId: NightSlot, level: Level, options: RateOption[], properties: readonly NightProperty[], startDate?: string | null): LevelChange {
+export function changeLevel(days: GridDay[], slotId: NightSlot, level: Level, options: RateOption[], properties: readonly NightProperty[], startDate?: string | null, words: Words = ENGLISH): LevelChange {
+  const { t } = words
   const byId = new Map(options.map(o => [o.id, o]))
-  const what = slotId === 'cruise' ? 'ship' : 'hotel'
+  const ship = slotId === 'cruise'
   // The new level's, at the price of that night; one with none is not offered.
   const poolOn = (dayNumber: number) => options.filter(o => o.tier === level.key).map(o => optionForNight(o, nightDate(startDate, dayNumber))).filter(isPriced)
   const moved = new Map<number, RateOption>()
@@ -123,20 +126,25 @@ export function changeLevel(days: GridDay[], slotId: NightSlot, level: Level, op
       const to = found.row
       moved.set(dayNumber, to)
       if (item) renamed.set(item.rateId, to.id)
-      say(`${item ? shortName(item) : `the typed ${what} price`} is now ${shortName(to)}.`, dayNumber)
+      say(item ? t('{name} is now {other}.', { name: shortName(item), other: shortName(to) })
+        : ship ? t('the typed ship price is now {name}.', { name: shortName(to) }) : t('the typed hotel price is now {name}.', { name: shortName(to) }), dayNumber)
       if (now?.board_basis && to.board_basis && now.board_basis !== to.board_basis) {
-        say(`the board is ${to.board_basis}, not ${now.board_basis}. Check the meals.`, dayNumber)
+        say(t('the board is {board}, not {other}. Check the meals.', { board: to.board_basis, other: now.board_basis }), dayNumber)
       }
       if (slotId === 'cruise' && !!now?.sightseeing_included !== !!to.sightseeing_included) {
         // One that does include them takes them off the day, said below.
-        if (!to.sightseeing_included) say('the new ship’s price does not include the visits. Add the tickets, the guide and the car.', dayNumber)
+        if (!to.sightseeing_included) say(t('the new ship’s price does not include the visits. Add the tickets, the guide and the car.'), dayNumber)
       }
     } else if (found.kind === 'ambiguous') {
       toChoose.push(dayNumber)
       const names = found.names.join(', ') + (found.count > AMBIGUITY_NAMES_SHOWN ? ', …' : '')
-      say(`there are several ${level.label} ${what}s (${names}) and no single one is marked preferred, so the ${what} is the same as in the main quote. Choose one.`, dayNumber)
+      say(ship
+        ? t('there are several {level} ships ({names}) and no single one is marked preferred, so the ship is the same as in the main quote. Choose one.', { level: inside(t, level.label), names })
+        : t('there are several {level} hotels ({names}) and no single one is marked preferred, so the hotel is the same as in the main quote. Choose one.', { level: inside(t, level.label), names }), dayNumber)
     } else {
-      say(`no ${level.label} ${what} found${slotId === 'cruise' ? ' for the same sailing' : ` in ${now?.city || day.city || 'this city'}`} with a price for these dates, so the ${what} is the same as in the main quote. Choose another, or keep it when you save: the customer is told.`, dayNumber)
+      say(ship
+        ? t('no {level} ship found for the same sailing with a price for these dates, so the ship is the same as in the main quote. Choose another, or keep it when you save: the customer is told.', { level: inside(t, level.label) })
+        : t('no {level} hotel found in {city} with a price for these dates, so the hotel is the same as in the main quote. Choose another, or keep it when you save: the customer is told.', { level: inside(t, level.label), city: now?.city || day.city || t('this city') }), dayNumber)
     }
   }
 
@@ -151,7 +159,7 @@ export function changeLevel(days: GridDay[], slotId: NightSlot, level: Level, op
         // A view or a floor was the other hotel's (lib/rates/hotel-supplements).
         const extras = s.slotId === 'hotel_services' && before ? s.selectedItems.filter(i => i.rateId.startsWith(`${before}__rsupp_`)) : []
         if (extras.length === 0) return s
-        say(`${extras.map(i => i.name).join(', ')} taken out with the hotel.`, day.dayNumber)
+        say(t('{names} taken out with the hotel.', { names: extras.map(i => i.name).join(', ') }), day.dayNumber)
         return { ...s, selectedItems: s.selectedItems.filter(i => !extras.includes(i)) }
       }),
     }
@@ -162,9 +170,9 @@ export function changeLevel(days: GridDay[], slotId: NightSlot, level: Level, op
     changed: [...moved.keys()],
     toChoose,
     notes: [
-      ...[...said].map(([text, on]) => `${dayList(on)}: ${text}`),
-      ...(written.changed.length ? [`${dayList(written.changed)}: the text has the new ${what}’s name. Read it again, as it may still describe the other ${what}.`] : []),
-      ...(slotId === 'accommodation' && moved.size ? ['The cars are the same. Check that the transfers still fit the new hotels.'] : []),
+      ...[...said].map(([text, on]) => `${dayList(on, words)}: ${text}`),
+      ...(written.changed.length ? [`${dayList(written.changed, words)}: ${ship ? t('the text has the new ship’s name. Read it again, as it may still describe the other ship.') : t('the text has the new hotel’s name. Read it again, as it may still describe the other hotel.')}`] : []),
+      ...(slotId === 'accommodation' && moved.size ? [t('The cars are the same. Check that the transfers still fit the new hotels.')] : []),
     ],
   }
 }

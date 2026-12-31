@@ -21,6 +21,7 @@
 // finished grid copied out can be edited and pasted back in. A line naming
 // no rate is not guessed at: it is said, for the operator to pick.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import { SLOT_DEFINITIONS, type AllRates, type GridDay, type RateOption, type SelectedItem } from '../types'
 import { optionItems } from './option-item'
 import { airportWords } from './readback'
@@ -192,7 +193,7 @@ export interface StructuredResult {
 const splitNames = (value: string) =>
   value.split(';').map(s => s.trim()).filter(s => s && !/^(none|nothing selected|-|—)$/i.test(s))
 
-export function parseStructuredItinerary(text: string, rates: AllRates, pax: number, newId: () => string): StructuredResult {
+export function parseStructuredItinerary(text: string, rates: AllRates, pax: number, newId: () => string, { t }: Words = ENGLISH): StructuredResult {
   const header = readStructuredHeader(text)
   const party = header.pax ?? pax
   const days: GridDay[] = []
@@ -245,7 +246,9 @@ export function parseStructuredItinerary(text: string, rates: AllRates, pax: num
         : slotId === 'guide' ? pickGuide(name, options, current.city)
         : matchOption(name, options, current.city)
       if (!opt) {
-        unmatched.push(`Day ${current.dayNumber}: ${def.label} "${name}" matches none of your rates${slotId === 'accommodation' ? ' on this tier' : ''} — pick it in the grid, or write it as it is named in Rates.`)
+        unmatched.push(slotId === 'accommodation'
+          ? t('Day {day}: {what} "{name}" matches none of your rates on this tier — pick it in the grid, or write it as it is named in Rates.', { day: current.dayNumber, what: t(def.label), name })
+          : t('Day {day}: {what} "{name}" matches none of your rates — pick it in the grid, or write it as it is named in Rates.', { day: current.dayNumber, what: t(def.label), name }))
         continue
       }
       const picked = optionItems(slotId, opt)
@@ -254,7 +257,7 @@ export function parseStructuredItinerary(text: string, rates: AllRates, pax: num
         const have = items.guide ?? []
         if (have.some(g => g.rateId === opt.id)) continue
         if (have.length >= MAX_GUIDES) {
-          unmatched.push(`Day ${current.dayNumber}: Guide "${name}" was left out — a day takes ${MAX_GUIDES} guides.`)
+          unmatched.push(t('Day {day}: Guide "{name}" was left out — a day takes {max} guides.', { day: current.dayNumber, name, max: MAX_GUIDES }))
           continue
         }
         items.guide = [...have, ...picked]

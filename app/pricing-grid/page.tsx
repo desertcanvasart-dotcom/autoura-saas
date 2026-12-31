@@ -9,7 +9,6 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import type { GridConfig, GridDay, AllRates, SlotValue, GridTotals, RateOption } from './types'
 import { SLOT_DEFINITIONS } from './types'
 import { calculateGrandTotals, calculateDay, convertAmount, buildTransportTierIndex } from './lib/calculator'
-import { getCurrencySymbol } from '@/lib/currency'
 import { buildGuideRateIndex, computeThroughoutGuideExtras } from './lib/throughout-guide'
 import { DAY_GUIDE_MEAL } from './lib/guide-meals'
 import { mapServicesToSlots } from './lib/slot-mapping'
@@ -27,9 +26,8 @@ import type { Level } from './lib/night-level'
 import { optionsOfEveryTier } from './lib/rate-options'
 import { fetchTrip } from './lib/fetch-trip'
 import { Loader2 } from 'lucide-react'
-import { variantKey, variantName, variantTripName, withStart } from '@/lib/quotes/variant-choices'
+import { variantKey, variantName, variantTripName, withStart, type VariantChoices } from '@/lib/quotes/variant-choices'
 import type { QuoteGroup } from '@/lib/quotes/quote-variants'
-import { formatMoney } from '@/lib/currency-totals'
 import { airportChoice, packageConfig, packageSold, packageTypeOf, DEFAULT_PACKAGE, type AirportChoice, type PackageType } from '@/lib/package-types'
 import { airportGaps, airportLegs, fitAirportLegs, fitTripAirport, joinDayAndAirport, legsWanted } from './lib/airport-legs'
 import { checkRequest, cleanRequestItems, openItems, type RequestItem } from '@/lib/requests/checklist'
@@ -48,7 +46,11 @@ import { alignGuideLanguage, guideLanguages, majorityGuideLanguage } from './lib
 import InputPanel from './components/InputPanel'
 import DayRow from './components/DayRow'
 import GridSummary from './components/GridSummary'
-import { childNotes, gridPartyText, keepChildAmounts, pastedChildrenNote } from './lib/children'
+import { VocabLabel } from '@/components/vocabulary'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { useGridWords } from './useGridWords'
+import { msg } from '@/lib/i18n/core'
+import { childNotes, keepChildAmounts, pastedChildrenNote } from './lib/children'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useAuth } from '@/app/contexts/AuthContext'
@@ -141,6 +143,9 @@ const DEFAULT_CONFIG: GridConfig = {
 // HELPERS
 // ============================================
 
+/** What the Content Library has no entry for. */
+const LIBRARY_KIND: Record<string, string> = { site: msg('site'), hotel: msg('hotel'), cruise: msg('cruise'), experience: msg('experience') }
+
 function createEmptyDay(dayNumber: number): GridDay {
   return {
     id: crypto.randomUUID(),
@@ -162,7 +167,8 @@ function createEmptyDay(dayNumber: number): GridDay {
 // ============================================
 
 export default function PricingGridPage() {
-  const loadingView = <div className="max-w-7xl mx-auto p-6 text-center text-gray-500">Loading...</div>
+  const { t } = useI18n()
+  const loadingView = <div className="max-w-7xl mx-auto p-6 text-center text-gray-500">{t('Loading...')}</div>
   return (
     <Suspense fallback={loadingView}>
       <PricingGridForCompany loadingView={loadingView} />
@@ -194,6 +200,7 @@ function PricingGridForCompany({ loadingView }: { loadingView: React.ReactElemen
 
 function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   const router = useRouter()
+  const { t, tn, language, longDay, money, gridPrice, shortPrice, partyOf, noteWords } = useGridWords()
   const [config, setConfig] = useState<GridConfig>(() => {
     const draft = loadFromStorage(keys.config, DEFAULT_CONFIG)
     return { ...draft, packageType: packageTypeOf(draft.packageType) }
@@ -227,12 +234,16 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   const openingRef = useRef(false)
   const setIsSaving = (on: boolean) => { savingRef.current = on; setIsSavingState(on) }
   const setOpening = (on: boolean) => { openingRef.current = on; setIsOpeningState(on) }
-  const [saveMessage, setSaveMessage] = useState<string | null>(null)
+  const [saveNote, setSaveNote] = useState<{ text: string; warns: boolean } | null>(null)
+  const setSaveMessage = (text: string | null, warns = false) => setSaveNote(text === null ? null : { text, warns })
   const [savedQuoteId, setSavedQuoteId] = useState<string | null>(null)
   // The selling total as last saved (or loaded), so the Update button can
   // show what a re-save changes. Only meaningful while config.itineraryId is set.
   const [savedSellingTotal, setSavedSellingTotal] = useState<number | null>(null)
   const [savedQuoteNumber, setSavedQuoteNumber] = useState<string | null>(null)
+
+  /** Another version's name, as staff read it here. */
+  const nameOf = (c: VariantChoices) => (language === 'en' ? variantName(c) : variantName(c, t, longDay))
 
   const isInitialLoad = useRef(true)
 
@@ -395,14 +406,14 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   }, [])
   useEffect(() => {
     const buffer = Number((tenant as { conversion_buffer_percent?: number | null } | null)?.conversion_buffer_percent ?? 0)
-    const shown = displayRate(runCurrency, config.currency, fxRates, buffer)
+    const shown = displayRate(runCurrency, config.currency, fxRates, buffer, noteWords)
     if (shown.ok) {
       if (config.exchangeRate !== shown.rate) setConfig(prev => ({ ...prev, exchangeRate: shown.rate }))
     } else if (shown.reason !== 'loading') {
       showToast('error', shown.reason)
       setConfig(prev => ({ ...prev, currency: runCurrency, exchangeRate: null }))
     }
-  }, [config.currency, config.exchangeRate, runCurrency, fxRates, tenant])
+  }, [config.currency, config.exchangeRate, runCurrency, fxRates, tenant, noteWords])
 
   // --- URL Params: Auto-load conversation from inbox redirect ---
   const searchParams = useSearchParams()
@@ -426,7 +437,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           passportByHand: passportBasis(c.nationality) ? false : prev.passportByHand,
         }))
       })
-      .catch(() => showToast('error', 'Could not load the client'))
+      .catch(() => showToast('error', t('Could not load the client')))
   }
 
   // "Quote this tour" (?enquiry=<id>, from a website request on the client's
@@ -465,7 +476,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     try {
       const res = await fetch(`/api/trip-plans/${planId}/quote-start${option !== null ? `?option=${encodeURIComponent(option)}` : ''}`)
       const json = await res.json().catch(() => ({}))
-      if (!res.ok || !json?.success) throw new Error(json?.error || 'Could not read the plan')
+      if (!res.ok || !json?.success) throw new Error(json?.error || msg('Could not read the plan'))
       const start = json.data as QuoteStart & { planId: string; hotelLevel: string | null; option?: number }
       startFresh(prev => ({
         currency: prev.currency,
@@ -486,7 +497,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       setPendingTour(start)
     } catch (err) {
       enquiryDone()
-      showToast('error', (err as Error).message || 'Could not read the plan')
+      showToast('error', t((err as Error).message || 'Could not read the plan'))
     }
   }
   // "Quote this request" (?request=<sales case>, from a chat): the same, with
@@ -501,7 +512,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     try {
       const res = await fetch(from)
       const json = await res.json().catch(() => ({}))
-      if (!res.ok || !json?.success) throw new Error(json?.error || 'Could not read the request')
+      if (!res.ok || !json?.success) throw new Error(json?.error || msg('Could not read the request'))
       const start = json.data as QuoteStart & Partial<RequestQuoteStart>
       startFresh(prev => ({
         currency: prev.currency,
@@ -518,7 +529,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       }))
       if (start.clientId) loadClient(start.clientId)
       if (start.unconfirmed?.length) {
-        showToast('warning', `Not confirmed in the chat yet, so not filled in: ${start.unconfirmed.join(', ')}.`)
+        showToast('warning', t('Not confirmed in the chat yet, so not filled in: {list}.', { list: start.unconfirmed.map(u => t(u)).join(', ') }))
       }
       if (start.days.length > 0) {
         setPendingTour(start)
@@ -526,16 +537,16 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         enquiryDone()
         if (start.dayCount) setDays(Array.from({ length: start.dayCount }, (_, i) => ({ ...createEmptyDay(i + 1), city: start.onlyCity ?? '' })))
         const known = !!start.requestText || !!start.enquiryId
-        showToast('info', `${known ? 'The details of the request are filled in.' : 'The client is filled in. No trip details are confirmed yet.'}${start.startDate ? '' : ' No first day yet: set the start date.'} Add the days from your blocks.`)
+        showToast('info', `${known ? t('The details of the request are filled in.') : t('The client is filled in. No trip details are confirmed yet.')}${start.startDate ? '' : ` ${t('No first day yet: set the start date.')}`} ${t('Add the days from your blocks.')}`)
       } else {
         enquiryDone()
         showToast('warning', start.tourTitle
-          ? `"${start.tourTitle}" is not one of your tours. The client, date and travellers are filled in; add the days from your blocks.`
-          : 'The request names no tour. The client, date and travellers are filled in; add the days from your blocks.')
+          ? t('"{name}" is not one of your tours. The client, date and travellers are filled in; add the days from your blocks.', { name: start.tourTitle })
+          : t('The request names no tour. The client, date and travellers are filled in; add the days from your blocks.'))
       }
     } catch (err) {
       enquiryDone()
-      showToast('error', (err as Error).message || 'Could not read the request')
+      showToast('error', t((err as Error).message || 'Could not read the request'))
     }
   }
 
@@ -666,11 +677,11 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     const built = start.days.map(d => ({ ...createEmptyDay(d.dayNumber), title: d.title, city: d.city, description: d.description, isExpanded: true }))
     setDays(built)
     enquiryDone()
-    const draft = start.tour?.draft ? ' (a draft tour)' : ''
-    const what = pricingPlanId.current ? `The plan "${start.tourTitle ?? 'trip'}"` : `${start.tour?.name ?? 'The tour'}${draft}`
-    showToast('info', `${what}: ${built.length} day(s) — matching them to your day blocks…`)
+    const draft = start.tour?.draft ? ` (${t('a draft tour')})` : ''
+    const what = pricingPlanId.current ? t('The plan "{name}"', { name: start.tourTitle ?? t('trip') }) : `${start.tour?.name ?? t('The tour')}${draft}`
+    showToast('info', t('{what}: {count} day(s) — matching them to your day blocks…', { what, count: built.length }))
     if (blocks.length > 0) matchParsedDaysToBlocks('', built, start.pax ?? config.pax, tripGuideLanguage())
-    else showToast('warning', 'You have no day blocks yet: pick each day\'s services yourself.')
+    else showToast('warning', t('You have no day blocks yet: pick each day\'s services yourself.'))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rates, blocksTried, pendingTour])
 
@@ -696,31 +707,31 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   }, [])
 
   const blockSummary = (code: string, filled: string[], toPick: string[]) =>
-    `${code}: ${filled.length ? filled.join(', ') : 'nothing priced'}${toPick.length ? ` — ${toPick.length} to pick yourself` : ''}`
+    `${code}: ${filled.length ? filled.join(', ') : t('nothing priced')}${toPick.length ? ` — ${t('{count} to pick yourself', { count: toPick.length })}` : ''}`
 
   const addDayFromBlock = (block: GridBlock) => {
     if (!rates) return
     const fresh = createEmptyDay(days.length + 1)
-    const { day: fromBlock, filled, toPick } = applyBlockToGridDay(fresh, block, ratesForNight(rates, config.startDate, fresh.dayNumber), config.pax, { guideLanguage: tripGuideLanguage() })
-    const { days: [day], notes: covered } = coverShipDays([fromBlock], rates, shipCover)
+    const { day: fromBlock, filled, toPick } = applyBlockToGridDay(fresh, block, ratesForNight(rates, config.startDate, fresh.dayNumber), config.pax, { guideLanguage: tripGuideLanguage(), words: noteWords })
+    const { days: [day], notes: covered } = coverShipDays([fromBlock], rates, shipCover, undefined, noteWords)
     if (covered.length) showToast('info', covered.join(' '))
     setDays(prev => followTips(prev, [...prev, { ...day, dayNumber: prev.length + 1, isExpanded: true }], rates, tripGuideLanguage()))
     setBlockNotes(prev => ({ ...prev, [day.id]: { kind: 'applied', code: block.code, by: 'manual', toPick } }))
-    showToast(toPick.length ? 'warning' : 'success', `Day ${days.length + 1} from ${blockSummary(block.code, filled, toPick)}`)
+    showToast(toPick.length ? 'warning' : 'success', t('Day {n} from {block}', { n: days.length + 1, block: blockSummary(block.code, filled, toPick) }))
   }
 
   const applyBlockToDay = (dayId: string, block: GridBlock) => {
     const target = days.find(d => d.id === dayId)
     if (!rates || !target) return
-    const { day: built, filled, toPick } = applyBlockToGridDay(target, block, ratesForNight(rates, config.startDate, target.dayNumber), config.pax, { guideLanguage: tripGuideLanguage() })
+    const { day: built, filled, toPick } = applyBlockToGridDay(target, block, ratesForNight(rates, config.startDate, target.dayNumber), config.pax, { guideLanguage: tripGuideLanguage(), words: noteWords })
     // A block knows nothing of this trip's airport: what the day had stays.
     const wanted = Math.min(legsWanted(target, days, airport), airportLegs(target, rates))
     const fitted = airportLegs(built, rates) < wanted ? fitAirportLegs(built, wanted, rates, config.pax, { text: config.requestText ?? '' }).day : built
-    const { days: [day], notes: covered } = coverShipDays([fitted], rates, shipCover)
+    const { days: [day], notes: covered } = coverShipDays([fitted], rates, shipCover, undefined, noteWords)
     if (covered.length) showToast('info', covered.join(' '))
     setDays(prev => followTips(prev, prev.map(d => (d.id === dayId ? day : d)), rates, tripGuideLanguage()))
     setBlockNotes(prev => ({ ...prev, [dayId]: { kind: 'applied', code: block.code, by: 'manual', toPick } }))
-    showToast(toPick.length ? 'warning' : 'success', `Day ${target.dayNumber} ← ${blockSummary(block.code, filled, toPick)}`)
+    showToast(toPick.length ? 'warning' : 'success', `${t('Day {n}', { n: target.dayNumber })} ← ${blockSummary(block.code, filled, toPick)}`)
   }
 
   // A day kept as a new block: it joins the catalog, and the day is now from it.
@@ -729,7 +740,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     setDays(prev => prev.map(d => (d.id === dayId ? { ...d, blockCode: block.code } : d)))
     setBlockNotes(prev => { const next = { ...prev }; delete next[dayId]; return next })
     setSavingBlockDayId(null)
-    showToast('success', `Saved to your catalog as day block ${block.code}`)
+    showToast('success', t('Saved to your catalog as day block {code}', { code: block.code }))
   }
 
   // The trip's guide language: the header's choice, else the one most days' guides speak.
@@ -751,9 +762,9 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       // A tip for one guide language comes and goes with it.
       setDays(config.variantOf ? aligned : followTips(days, aligned, rates, next.guideLanguage, config.guideLanguage))
       if (unmatched.length) {
-        showToast('warning', `No ${next.guideLanguage} guide in the city of day ${unmatched.join(', ')} — those days keep their guide.`)
+        showToast('warning', t('No {language} guide in the city of day {days} — those days keep their guide.', { language: next.guideLanguage, days: unmatched.join(', ') }))
       } else if (changed.length) {
-        showToast('success', `${next.guideLanguage} guide on day ${changed.join(', ')}`)
+        showToast('success', t('{language} guide on day {days}', { language: next.guideLanguage, days: changed.join(', ') }))
       }
     }
     setConfig(next)
@@ -791,7 +802,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         ? d.slots.map(s => (s.slotId === slotId ? copy() : s))
         : [...d.slots, copy()],
     })))
-    showToast('success', `Applied to all ${days.length} days`)
+    showToast('success', t('Applied to all {count} days', { count: days.length }))
   }
 
   const updateDay = (dayId: string, partial: Partial<GridDay>) => {
@@ -811,7 +822,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   const [parseNotes, setParseNotes] = useState<string[]>([])
   // After a parse: the grid read back as lines, to check the reading at a glance.
   const [showReadback, setShowReadback] = useState(false)
-  const readback = useMemo(() => (showReadback ? readbackDays(days, config.withGuide) : []), [showReadback, days, config.withGuide])
+  const readback = useMemo(() => (showReadback ? readbackDays(days, config.withGuide, noteWords) : []), [showReadback, days, config.withGuide, noteWords])
   const [offerWrite, setOfferWrite] = useState(false)
   // What the customer asked for, against the days as they stand now.
   const checkedRequest = useMemo(
@@ -825,7 +836,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   // A stay across two price periods, and a night with none (stay-periods.ts).
   const stays = useMemo(() => stayNotes(days, rates ?? {}, config.startDate, config.passport), [days, rates, config.startDate, config.passport])
   // Prices used outside their dates: used, and confirmed before sending.
-  const outOfDate = useMemo(() => expiredNotes(days, rates ?? {}, config.startDate, config.withGuide), [days, rates, config.startDate, config.withGuide])
+  const outOfDate = useMemo(() => expiredNotes(days, rates ?? {}, config.startDate, config.withGuide, noteWords), [days, rates, config.startDate, config.withGuide, noteWords])
   const nightMismatches = useMemo(() => nightTextMismatches(days, nightProperties), [days, nightProperties])
   // A cruise day whose text sails the other way than the priced ship (or calls
   // a one-way sailing a round trip): said here and before saving
@@ -833,10 +844,10 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   const directionMismatches = useMemo(() => {
     const ships = new Map<string, ShipSailing>()
     for (const o of [...(rates?.cruise ?? []), ...(rates?.cruise_other_tiers ?? [])]) {
-      ships.set(o.id, { name: String(o.name ?? '').replace(/\s*\(.*\)\s*$/, '') || 'The ship', from: (o as { origin_city?: string }).origin_city ?? null, to: (o as { destination_city?: string }).destination_city ?? null })
+      ships.set(o.id, { name: String(o.name ?? '').replace(/\s*\(.*\)\s*$/, '') || t('The ship'), from: (o as { origin_city?: string }).origin_city ?? null, to: (o as { destination_city?: string }).destination_city ?? null })
     }
     return cruiseDirectionMismatches(days, ships)
-  }, [days, rates])
+  }, [days, rates, t])
 
   // Each day's time on the road (lib/maps/day-drives): a chip on the day, and
   // a warning on a long one — the AI generator's trips land here. The night is
@@ -873,12 +884,12 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) {
-        showToast('error', data.error || 'Could not write the descriptions')
+        showToast('error', t(data.error || 'Could not write the descriptions'))
         return
       }
       const written = (data.data?.written ?? []) as Array<{ dayNumber: number; title: string; description: string; sources: WrittenSource[] }>
       if (written.length === 0) {
-        showToast('info', data.data?.note || 'Nothing to write')
+        showToast('info', t(data.data?.note || 'Nothing to write'))
         return
       }
       const byDay = new Map(written.map(w => [w.dayNumber, w]))
@@ -892,18 +903,18 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         ...prev.filter(m => !writtenDays.has(m.dayNumber)),
         ...((data.data?.missing ?? []) as LibraryGap[]),
       ])
-      showToast('success', `Wrote ${written.length} day${written.length === 1 ? '' : 's'} from your Content Library`)
+      showToast('success', tn(written.length, { one: 'Wrote {count} day from your Content Library', other: 'Wrote {count} days from your Content Library' }))
     } catch {
-      showToast('error', 'Could not write the descriptions')
+      showToast('error', t('Could not write the descriptions'))
     } finally {
       setWriting(null)
     }
   }
   const rewriteDay = async (day: GridDay) => {
     if (day.description.trim() && !(await dialog.confirm({
-      title: `Rewrite day ${day.dayNumber}?`,
-      message: 'Its title and description are replaced with new text from your Content Library.',
-      confirmText: 'Rewrite',
+      title: t('Rewrite day {n}?', { n: day.dayNumber }),
+      message: t('Its title and description are replaced with new text from your Content Library.'),
+      confirmText: t('Rewrite'),
     }))) return
     await writeDescriptions('rewrite', [day.dayNumber])
   }
@@ -912,7 +923,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     // A ship whose price includes the sightseeing: that day's tickets, guide
     // and car come off, and staff are told (ship-covers.ts).
     if (slotId === 'cruise') {
-      const { notes } = coverNewShips(days, days.map(d => (d.id === dayId ? { ...d, slots: d.slots.map(s => (s.slotId === slotId ? value : s)) } : d)), rates, shipCover)
+      const { notes } = coverNewShips(days, days.map(d => (d.id === dayId ? { ...d, slots: d.slots.map(s => (s.slotId === slotId ? value : s)) } : d)), rates, shipCover, noteWords)
       if (notes.length) showToast('info', notes.join(' '))
     }
     setDays(prev => {
@@ -992,7 +1003,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         }),
       })
       const json = await res.json().catch(() => ({}))
-      if (!res.ok || !json?.success) throw new Error(json?.error || 'matching failed')
+      if (!res.ok || !json?.success) throw new Error(json?.error || msg('matching failed'))
       const matches: DayMatch[] = json.data.matches
       const byCode = new Map(blocks.map(b => [b.code, b]))
       const byNumber = new Map(parsed.map(d => [d.dayNumber, d]))
@@ -1005,7 +1016,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         const block = m.code ? byCode.get(m.code) : undefined
         if (block && m.confidence === 'high') {
           const result = applyBlockToGridDay(day, block, ratesForNight(rates, config.startDate, day.dayNumber), pax, { guideLanguage })
-          const covered = coverShipDays([result.day], rates, shipCover)
+          const covered = coverShipDays([result.day], rates, shipCover, undefined, noteWords)
           coveredNotes.push(...covered.notes)
           applied.set(day.id, covered.days[0])
           notes[day.id] = { kind: 'applied', code: block.code, by: m.by === 'shorthand' ? 'shorthand' : 'ai', toPick: result.toPick, reason: m.reason }
@@ -1027,12 +1038,12 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       const count = (k: BlockNote['kind']) => Object.values(notes).filter(n => n.kind === k).length
       const unmatched = count('unmatched'), suggested = count('suggested')
       showToast(unmatched || suggested ? 'warning' : 'success',
-        `Day blocks: ${count('applied')} of ${parsed.length} day(s) built from your blocks` +
-        (suggested ? `, ${suggested} to confirm` : '') +
-        (unmatched ? `, ${unmatched} with no block (check the AI's reading)` : ''))
+        t('Day blocks: {count} of {total} day(s) built from your blocks', { count: count('applied'), total: parsed.length }) +
+        (suggested ? `, ${t('{count} to confirm', { count: suggested })}` : '') +
+        (unmatched ? `, ${t('{count} with no block (check the AI\'s reading)', { count: unmatched })}` : ''))
     } catch (err) {
       console.error('Matching days to blocks:', err)
-      showToast('info', "Couldn't match the days to your day blocks — the days show the AI's reading.")
+      showToast('info', t("Couldn't match the days to your day blocks — the days show the AI's reading."))
     }
   }
 
@@ -1050,17 +1061,17 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       const gone = { pickup: airport.pickup && !next.pickup, dropoff: airport.dropoff && !next.dropoff }
       if (rates && (gone.pickup || gone.dropoff)) {
         const legs = (ds: GridDay[]) => ds.reduce((n, d) => n + airportLegs(d, rates), 0)
-        const fitted = fitTripAirport(result.days, next, rates, config.pax, { only: gone, text: config.requestText ?? '' }).days
+        const fitted = fitTripAirport(result.days, next, rates, config.pax, { only: gone, text: config.requestText ?? '' }, noteWords).days
         result.removed.airport += Math.max(0, legs(result.days) - legs(fitted))
         result.days = fitted
       }
-      const what = describeRemoved(result.removed)
+      const what = describeRemoved(result.removed, noteWords)
       if (what) {
         const ok = await dialog.confirm({
-          title: `Switch to ${pkg.name}?`,
-          message: `${pkg.name} does not include them, so ${what} will be removed from this trip.`,
-          confirmText: 'Switch and remove',
-          cancelText: 'Keep the current package',
+          title: t('Switch to {name}?', { name: t(pkg.name) }),
+          message: t('{name} does not include them, so {what} will be removed from this trip.', { name: t(pkg.name), what }),
+          confirmText: t('Switch and remove'),
+          cancelText: t('Keep the current package'),
           variant: 'warning',
         })
         if (!ok) return
@@ -1078,9 +1089,9 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     if (!rates || days.length === 0) return
     const fitted = fitTripAirport(days, next, rates, config.pax, {
       only: { pickup: end === 'pickup', dropoff: end === 'dropoff' }, text: config.requestText ?? '',
-    })
+    }, noteWords)
     setDays(followTips(days, fitted.days, rates, config.guideLanguage))
-    const short = airportGaps(fitted.days, { pickup: end === 'pickup' && on, dropoff: end === 'dropoff' && on }, rates).length > 0
+    const short = airportGaps(fitted.days, { pickup: end === 'pickup' && on, dropoff: end === 'dropoff' && on }, rates, noteWords).length > 0
     for (const n of fitted.notes) showToast(short ? 'warning' : 'success', n)
   }
 
@@ -1096,16 +1107,16 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       const startDate = header.startDate ?? config.startDate
       if (startDate) params.set('date', startDate)
       const data = await fetch(`/api/pricing-grid/rates?${params}`).then(r => r.json()).catch(() => null)
-      if (!data?.success) { showToast('error', `Could not load your ${tier} rates`); return }
+      if (!data?.success) { showToast('error', t('Could not load your {tier} rates', { tier })); return }
       list = data.data
       prevTierRef.current = tier
     }
-    const { days: read, unmatched } = parseStructuredItinerary(text, list, header.pax ?? config.pax, () => crypto.randomUUID())
-    const covered = coverShipDays(read, list, shipCover)
+    const { days: read, unmatched } = parseStructuredItinerary(text, list, header.pax ?? config.pax, () => crypto.randomUUID(), noteWords)
+    const covered = coverShipDays(read, list, shipCover, undefined, noteWords)
     setDays(priceNights(covered.days, list, header.startDate ?? config.startDate))
     setShowReadback(read.length > 0)
-    const childrenNote = pastedChildrenNote(text, !!header.pax && !!config.childAges?.length)
-    setParseNotes([...(childrenNote ? [childrenNote] : []), ...unmatched, ...covered.notes, ...transportTypeWarnings(covered.days, list.route)])
+    const childrenNote = pastedChildrenNote(text, !!header.pax && !!config.childAges?.length, noteWords)
+    setParseNotes([...(childrenNote ? [childrenNote] : []), ...unmatched, ...covered.notes, ...transportTypeWarnings(covered.days, list.route, noteWords)])
     setWrittenFrom({})
     setLibraryMissing([])
     setOfferWrite(read.length > 0)
@@ -1117,7 +1128,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       ...(header.pax && { pax: header.pax, childAges: [] }),
       ...(header.startDate && { startDate: header.startDate }),
     }))
-    setSaveMessage(`Read from your itinerary format — ${read.length} day${read.length === 1 ? '' : 's'}, matched by name, no AI used`)
+    setSaveMessage(tn(read.length, { one: 'Read from your itinerary format — {count} day, matched by name, no AI used', other: 'Read from your itinerary format — {count} days, matched by name, no AI used' }))
   }
 
   const formatTemplate = () => {
@@ -1144,7 +1155,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       const res = await fetch('/api/pricing-grid/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, tier: config.tier, pax: config.pax, package_type: config.packageType, airport_pickup: config.airportPickup ?? null, airport_dropoff: config.airportDropoff ?? null, start_date: config.startDate || null })
+        body: JSON.stringify({ text, tier: config.tier, pax: config.pax, package_type: config.packageType, airport_pickup: config.airportPickup ?? null, airport_dropoff: config.airportDropoff ?? null, start_date: config.startDate || null, lang: language })
       })
       const data = await res.json()
       if (data.success && data.days) {
@@ -1169,11 +1180,11 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         let carNotes: string[] = []
         if (rates) {
           // First what a ship's price already covers: such a day takes no car.
-          const covered = coverShipDays(hydrated, rates, shipCover)
+          const covered = coverShipDays(hydrated, rates, shipCover, undefined, noteWords)
           hydrated = covered.days
           // The car that covers the day's sights, not the one whose name read best.
           hydrated = carsBySights(hydrated, rates, parsedPax)
-          const cars = fillCruiseDayCars(hydrated, rates, parsedPax)
+          const cars = fillCruiseDayCars(hydrated, rates, parsedPax, noteWords)
           hydrated = cars.days
           carNotes = [...covered.notes, ...cars.notes]
         }
@@ -1191,8 +1202,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           const ends = fitTripAirport(ds, tripAirport, rates, parsedPax, {
             only: { pickup: asked.pickup === true, dropoff: asked.dropoff === true },
             text, pickupCity: request?.startCity, dropoffCity: request?.endCity,
-          })
-          const joined = joinDayAndAirport(ends.days, rates, parsedPax, text)
+          }, noteWords)
+          const joined = joinDayAndAirport(ends.days, rates, parsedPax, text, noteWords)
           return { days: joined.days, notes: [...ends.notes, ...joined.notes] }
         }
         const settled = settle(hydrated)
@@ -1200,22 +1211,22 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         const sellsHotels = packageConfig(config.packageType).includes.accommodation
         // Check-out and check-in assistance wherever the stay changes, read
         // from the nights (stay-changes.ts), not left to the AI's reading.
-        const stays = fillStayServices(hydrated, rates, { tier: config.tier, sellsHotels })
+        const stays = fillStayServices(hydrated, rates, { tier: config.tier, sellsHotels }, noteWords)
         // Tips by the agency's own rule, not the AI's guess (day-tips.ts).
         hydrated = setTips(stays.days, rates, guideLanguage)
         const fitNote = oneDay && sellsHotels && !hydrated[0].slots.some(s => (s.slotId === 'accommodation' || s.slotId === 'cruise') && s.selectedItems.length > 0)
-          ? [`This is one day with no hotel, but the package is ${packageConfig(config.packageType).name}. Day Trips fits it better: choose it above.`] : []
+          ? [t('This is one day with no hotel, but the package is {name}. Day Trips fits it better: choose it above.', { name: t(packageConfig(config.packageType).name) })] : []
         setDays(hydrated)
         setShowReadback(hydrated.length > 0)
-        const childrenNote = pastedChildrenNote(text, data.metadata?.pax != null && !!config.childAges?.length)
+        const childrenNote = pastedChildrenNote(text, data.metadata?.pax != null && !!config.childAges?.length, noteWords)
         setParseNotes([
           ...(childrenNote ? [childrenNote] : []),
           ...(Array.isArray(data.notes) ? data.notes.map(String) : []),
           ...carNotes,
           ...settled.notes,
-          ...(stays.added.length ? [`Hotel services added where the stay changes: ${stays.added.join('; ')}.`] : []),
+          ...(stays.added.length ? [t('Hotel services added where the stay changes: {list}.', { list: stays.added.join('; ') })] : []),
           ...fitNote,
-          ...(rates ? transportTypeWarnings(hydrated, rates.route) : []),
+          ...(rates ? transportTypeWarnings(hydrated, rates.route, noteWords) : []),
         ])
         // The parse wrote its own brief descriptions: offer the library's.
         setWrittenFrom({})
@@ -1229,7 +1240,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         }
         // Show indicator if itinerary was AI-generated (not parsed from detailed text)
         if (data.generationMode === 'generated') {
-          setSaveMessage('AI-suggested itinerary based on inquiry — review and adjust as needed')
+          setSaveMessage(t('AI-suggested itinerary based on inquiry — review and adjust as needed'))
         }
         // Apply AI-extracted metadata to config (URL params take precedence)
         const meta = data.metadata
@@ -1261,11 +1272,11 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           ...(meta?.clientPhone && !prev.clientPhone && { clientPhone: String(meta.clientPhone).trim() }),
         }))
       } else {
-        showToast('error', data.error || 'Failed to parse text')
+        showToast('error', t(data.error || 'Failed to parse text'))
       }
     } catch (err) {
       console.error('Parse error:', err)
-      showToast('error', 'Failed to parse text')
+      showToast('error', t('Failed to parse text'))
     } finally {
       setIsParsing(false)
     }
@@ -1282,7 +1293,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     pricingPlanOption.current = null
     // A save still running would put its trip's number on the one opened here.
     if (savingRef.current) {
-      showToast('warning', 'Wait for the save to finish, then open the trip.')
+      showToast('warning', t('Wait for the save to finish, then open the trip.'))
       return false
     }
     setOpening(true)
@@ -1332,7 +1343,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         const params = new URLSearchParams({ tier: from.ask.level || itn.tier || 'standard' })
         if (start) params.set('date', start)
         const list = await fetch(`/api/pricing-grid/rates?${params}`).then(r => r.json())
-        if (!list?.success) throw new Error(list?.error || 'Could not load the rates')
+        if (!list?.success) throw new Error(list?.error || msg('Could not load the rates'))
         rateList = list.data as AllRates
         if (Array.isArray(list.nightProperties)) properties = list.nightProperties
       }
@@ -1345,7 +1356,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         const d = String(sv.description ?? '')
         return d.includes('[pricing-grid:throughout_guide]') && !d.includes(DAY_GUIDE_MEAL)
       })
-      const made = from ? makeVariant(ready, from.ask, { ...variantRates(rateList), guideThroughout: throughout, startDate: start, properties, levels: from.levels }, itn.start_date ?? null) : null
+      const made = from ? makeVariant(ready, from.ask, { ...variantRates(rateList), guideThroughout: throughout, startDate: start, properties, levels: from.levels }, itn.start_date ?? null, noteWords) : null
       if (main && made && !made.ok) {
         showToast('warning', `${main.number}: ${made.error}`)
         router.push(`/quotes/b2c/${main.id}`)
@@ -1433,11 +1444,11 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       }
       setDays(variant?.days ?? ready)
       if (variant) setParseNotes(variant.notes)
-      setSaveMessage(variant && main ? `${main.number}, ${variantName(variant.choices)}: check it, then save` : `Loaded ${itn.itinerary_code}`)
+      setSaveMessage(variant && main ? t('{name}: check it, then save', { name: `${main.number}, ${nameOf(variant.choices)}` }) : t('Loaded {code}', { code: itn.itinerary_code }))
       return true
     } catch (err) {
       console.error('Load error:', err)
-      showToast('error', 'The trip could not be opened, so nothing here was changed. Try again.')
+      showToast('error', t('The trip could not be opened, so nothing here was changed. Try again.'))
       return false
     } finally {
       setOpening(false)
@@ -1475,12 +1486,12 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       try {
         const res = await fetch(`/api/quotes/b2c/${quoteId}/variants`)
         const json = await res.json().catch(() => ({}))
-        if (!res.ok || !json?.success) throw new Error(json?.error || 'Could not read the quote')
+        if (!res.ok || !json?.success) throw new Error(json?.error || msg('Could not read the quote'))
         const group = json.group as QuoteGroup
-        if (!group.canMake || !group.main.itineraryId) throw new Error(`${group.main.number} is closed, so another version cannot be made from it.`)
+        if (!group.canMake || !group.main.itineraryId) throw new Error(t('{number} is closed, so another version cannot be made from it.', { number: group.main.number }))
         await handleLoadItinerary(group.main.itineraryId, { group, ask, levels: (json.levels ?? []) as Level[] })
       } catch (err) {
-        showToast('error', (err as Error).message || 'Could not read the quote')
+        showToast('error', t((err as Error).message || 'Could not read the quote'))
       } finally {
         window.history.replaceState(window.history.state, '', '/pricing-grid')
       }
@@ -1538,11 +1549,11 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         setSavedQuoteId(null)
         setSavedQuoteNumber(null)
         setConfig(prev => ({ ...prev, itineraryId: null, itineraryCode: null, serverUpdatedAt: null, variantOf: null }))
-        showToast('warning', 'This itinerary was deleted. Your pricing is still here: saving makes a new itinerary.')
+        showToast('warning', t('This itinerary was deleted. Your pricing is still here: saving makes a new itinerary.'))
       }
       if (decision === 'reload' && local.itineraryId) {
         hasLoadedItineraryParam.current = true
-        void handleLoadItinerary(local.itineraryId).then(opened => { if (opened) showToast('info', 'Opened the latest saved version of this trip.') })
+        void handleLoadItinerary(local.itineraryId).then(opened => { if (opened) showToast('info', t('Opened the latest saved version of this trip.')) })
       }
       claim()
     }
@@ -1572,7 +1583,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   // --- Save to Database ---
   const handleSave = async () => {
     if (days.length === 0) {
-      showToast('error', 'No days to save. Parse or add days first.')
+      showToast('error', t('No days to save. Parse or add days first.'))
       return
     }
 
@@ -1580,45 +1591,51 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
     // it out. Asked, not refused — the operator may mean it (grid-completeness).
     const bareNights = nightsWithoutStay(days, config)
     if (bareNights.length > 0 && !(await dialog.confirm({
-      title: 'Nights with no hotel or cruise',
-      message: `${dayList(bareNights)} ${bareNights.length === 1 ? 'is a night' : 'are nights'} of this package with no hotel or cruise priced, so the price leaves ${bareNights.length === 1 ? 'it' : 'them'} out. Pick the hotel or ship on ${bareNights.length === 1 ? 'that day' : 'those days'}, or save anyway?`,
-      confirmText: 'Save anyway',
+      title: t('Nights with no hotel or cruise'),
+      message: tn(bareNights.length, {
+        one: '{days} is a night of this package with no hotel or cruise priced, so the price leaves it out. Pick the hotel or ship on that day, or save anyway?',
+        other: '{days} are nights of this package with no hotel or cruise priced, so the price leaves them out. Pick the hotel or ship on those days, or save anyway?',
+      }, { days: dayList(bareNights, noteWords) }),
+      confirmText: t('Save anyway'),
     }))) return
 
     // Asked for by the customer, or ticked above, and not in the price.
     const missing = [
-      ...openItems(checkedRequest).map(i => `${i.label}${i.why ? ` (${i.why})` : ''}`),
-      ...(openItems(checkedRequest).some(i => i.kind === 'airport_pickup' || i.kind === 'airport_dropoff') ? [] : airportGaps(days, airport, rates)),
+      ...openItems(checkedRequest).map(i => `${i.label}${i.why ? ` (${t(i.why)})` : ''}`),
+      ...(openItems(checkedRequest).some(i => i.kind === 'airport_pickup' || i.kind === 'airport_dropoff') ? [] : airportGaps(days, airport, rates, noteWords)),
     ]
     if (missing.length > 0 && !(await dialog.confirm({
-      title: 'Not in the price yet',
-      message: `${missing.length === 1 ? 'This is' : 'These are'} asked for, but not in the quote: ${missing.join('; ')}. Add ${missing.length === 1 ? 'it' : 'them'}, or save anyway?`,
-      confirmText: 'Save anyway',
+      title: t('Not in the price yet'),
+      message: tn(missing.length, {
+        one: 'This is asked for, but not in the quote: {list}. Add it, or save anyway?',
+        other: 'These are asked for, but not in the quote: {list}. Add them, or save anyway?',
+      }, { list: missing.join('; ') }),
+      confirmText: t('Save anyway'),
     }))) return
 
     if (nightMismatches.length > 0 && !(await dialog.confirm({
-      title: 'The text names another hotel or ship',
-      message: `${nightMismatches.map(mismatchLine).join(' ')} The client reads both in the PDF. Save anyway?`,
-      confirmText: 'Save anyway',
+      title: t('The text names another hotel or ship'),
+      message: `${nightMismatches.map(m => mismatchLine(m, noteWords)).join(' ')} ${t('The client reads both in the PDF. Save anyway?')}`,
+      confirmText: t('Save anyway'),
     }))) return
 
     if (directionMismatches.length > 0 && !(await dialog.confirm({
-      title: 'The text sails the other way',
-      message: `${directionMismatches.map(directionLine).join(' ')} The client reads the text in the PDF. Save anyway?`,
-      confirmText: 'Save anyway',
+      title: t('The text sails the other way'),
+      message: `${directionMismatches.map(m => directionLine(m, noteWords)).join(' ')} ${t('The client reads the text in the PDF. Save anyway?')}`,
+      confirmText: t('Save anyway'),
     }))) return
 
     // A version that is not what its name says on some days (a guide who does
     // not speak the language, a hotel of another level): kept only if staff say
     // so. The save refuses it otherwise.
     const choicesNow = config.variantOf ? currentChoices(config.variantOf.choices, days, variantRates(rates), config.withGuide) : null
-    const noLevel = choicesNow && levelMissing(choicesNow, days)
+    const noLevel = choicesNow && levelMissing(choicesNow, days, noteWords)
     if (noLevel) { showToast('warning', noLevel); return }
-    const exceptions = choicesNow ? notAsNamed(choicesNow) : []
+    const exceptions = choicesNow ? notAsNamed(choicesNow, noteWords) : []
     if (exceptions.length > 0 && !(await dialog.confirm({
-      title: `Not everything is ${variantName(choicesNow!)}`,
-      message: `${exceptions.map(e => e.text).join(' ')} Choose another, or keep ${exceptions.length === 1 && exceptions[0].days.length === 1 ? 'this one' : 'these'}? The quote will tell the customer.`,
-      confirmText: 'Keep and save',
+      title: t('Not everything is {name}', { name: nameOf(choicesNow!) }),
+      message: `${exceptions.map(e => e.text).join(' ')} ${exceptions.length === 1 && exceptions[0].days.length === 1 ? t('Choose another, or keep this one? The quote will tell the customer.') : t('Choose another, or keep these? The quote will tell the customer.')}`,
+      confirmText: t('Keep and save'),
     }))) return
     const keptDays = Object.fromEntries(exceptions.map(e => [e.what, e.days]))
 
@@ -1634,7 +1651,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         headers: { 'Content-Type': 'application/json' },
         // The picks only: the save prices them from the rates as they are now
         // and works out the totals and the throughout guide itself.
-        body: JSON.stringify({ config: { ...as, keptDays }, days, requestChecklist: checkedRequest, ...extra })
+        body: JSON.stringify({ config: { ...as, keptDays }, days, requestChecklist: checkedRequest, lang: language, ...extra })
       }).then(r => r.json())
 
       let data = await send(config)
@@ -1644,20 +1661,21 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       const apart = { ...config, itineraryId: null, itineraryCode: null, serverUpdatedAt: null, variantOf: null }
       if (!data.success && data.reason === 'booked') {
         if (!(await dialog.confirm({
-          title: `${data.number} is booked`,
-          message: `The booking keeps the costs it was made with, so this trip cannot be saved over. Save your changes as a new trip with its own quote?`,
-          confirmText: 'Save as a new trip',
+          title: t('{number} is booked', { number: data.number }),
+          message: t('The booking keeps the costs it was made with, so this trip cannot be saved over. Save your changes as a new trip with its own quote?'),
+          confirmText: t('Save as a new trip'),
         }))) return
         setSavedQuoteId(null)
         setSavedQuoteNumber(null)
         data = await send(apart)
       } else if (!data.success && data.reason === 'sent') {
-        const who = config.clientType === 'b2b' ? 'partner' : 'customer'
         const answer = await dialog.choose({
-          title: `${data.number} was already sent`,
-          message: `Make a new quote and leave the one the ${who} has as it is, or change theirs?${who === 'customer' ? ' If you change it, the customer sees the new price on the same link.' : ''}`,
-          confirmText: 'Make a new quote',
-          otherText: `Change ${data.number}`,
+          title: t('{number} was already sent', { number: data.number }),
+          message: config.clientType === 'b2b'
+            ? t('Make a new quote and leave the one the partner has as it is, or change theirs?')
+            : `${t('Make a new quote and leave the one the customer has as it is, or change theirs?')} ${t('If you change it, the customer sees the new price on the same link.')}`,
+          confirmText: t('Make a new quote'),
+          otherText: t('Change {number}', { number: data.number }),
         })
         if (!answer) return
         updateSent = answer === 'other'
@@ -1671,9 +1689,9 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       // Deleted while it was open here: the work is kept, as a new trip.
       if (!data.success && data.tripGone) {
         if (!(await dialog.confirm({
-          title: 'This itinerary was deleted',
-          message: `${config.itineraryCode ?? 'The itinerary'} no longer exists, so it cannot be updated. Your pricing is still here. Save it as a new itinerary?`,
-          confirmText: 'Save as new',
+          title: t('This itinerary was deleted'),
+          message: t('{code} no longer exists, so it cannot be updated. Your pricing is still here. Save it as a new itinerary?', { code: config.itineraryCode ?? t('The itinerary') }),
+          confirmText: t('Save as new'),
         }))) return
         setSavedQuoteId(null)
         setSavedQuoteNumber(null)
@@ -1684,7 +1702,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
         // What the save changed: an office address offered as the client's
         // was dropped; a rate changed since it was picked was saved at
         // today's figure; a line with no current rate kept its price.
-        if (Array.isArray(data.warnings)) for (const w of data.warnings as string[]) showToast('error', w)
+        if (Array.isArray(data.warnings)) for (const w of data.warnings as string[]) showToast('error', t(w))
         // Priced from a trip plan: the plan now shows "Priced" and links here.
         const fromPlan = pricingPlanId.current
         const fromOption = pricingPlanOption.current
@@ -1692,7 +1710,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           pricingPlanId.current = null
           pricingPlanOption.current = null
           fetch(`/api/trip-plans/${fromPlan}/priced`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itinerary_id: data.itineraryId, option: fromOption }) })
-            .then(r => (r.ok ? null : showToast('warning', 'Saved, but the trip plan could not be marked as priced.')))
+            .then(r => (r.ok ? null : showToast('warning', t('Saved, but the trip plan could not be marked as priced.'))))
             .catch(() => {})
         }
         setConfig(prev => ({
@@ -1744,8 +1762,9 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
               setSavedQuoteId(null)
               setSavedQuoteNumber(null)
               setSaveMessage(
-                `Saved as ${data.itineraryCode} — B2B quote not created: ${quoteData.error || 'pricing failed'}` +
-                (holes.length ? `\n• ${holes.map(h => h.message).join('\n• ')}` : '')
+                t('Saved as {code} — B2B quote not created: {reason}', { code: data.itineraryCode, reason: t(quoteData.error || 'pricing failed') }) +
+                (holes.length ? `\n• ${holes.map(h => t(h.message)).join('\n• ')}` : ''),
+                true,
               )
               return
             }
@@ -1768,44 +1787,46 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
             const templateData = await templateRes.json()
 
             if (templateData.success && templateData.data?.variation_id) {
-              const verb = quoteData.data?.action === 'updated' ? 'B2B Quote updated' : 'B2B Quote'
-              setSaveMessage(`Saved as ${data.itineraryCode} + ${verb} ${quoteNum || ''} — Redirecting to B2B Calculator...`)
+              const saved = { code: data.itineraryCode, quote: quoteNum || '' }
+              setSaveMessage(quoteData.data?.action === 'updated'
+                ? t('Saved as {code} + B2B Quote updated {quote} — Redirecting to B2B Calculator...', saved)
+                : t('Saved as {code} + B2B Quote {quote} — Redirecting to B2B Calculator...', saved))
               // Redirect to B2B calculator which has full Plus 0/Plus 1 pricing table
               setTimeout(() => {
                 // On the quote just saved: the calculator's Save reprices it.
                 router.push(`/b2b/calculator/${templateData.data.variation_id}${quoteId ? `?quote=${quoteId}` : ''}`)
               }, 1000)
             } else {
-              setSaveMessage(`Saved as ${data.itineraryCode} + B2B Quote ${quoteNum || ''} (template creation: ${templateData.error || 'failed'})`)
+              setSaveMessage(t('Saved as {code} + B2B Quote {quote} (template creation: {reason})', { code: data.itineraryCode, quote: quoteNum || '', reason: t(templateData.error || 'failed') }))
             }
           } catch (quoteErr) {
             console.error('B2B quote/template creation error:', quoteErr)
-            setSaveMessage(`Saved as ${data.itineraryCode} (B2B processing failed)`)
+            setSaveMessage(t('Saved as {code} (B2B processing failed)', { code: data.itineraryCode }))
           }
         } else {
           // B2C: the save repriced the itinerary's open quote, or created one.
           setSavedQuoteId(data.quoteId ?? null)
           setSavedQuoteNumber(data.quoteNumber ?? null)
-          const money = (n: number) => `${getCurrencySymbol(config.currency)}${convertAmount(n, config.exchangeRate).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-          const sale = data.sale ? ` · “${data.sale.name}” takes ${money(data.sale.discount)} off` : ''
+          const shown = (n: number) => gridPrice(convertAmount(n, config.exchangeRate), config.currency)
+          const sale = data.sale ? ` · ${t('“{name}” takes {amount} off', { name: data.sale.name, amount: shown(data.sale.discount) })}` : ''
           if (data.quoteAction === 'updated') {
             const before = typeof data.previousSellingTotal === 'number' ? data.previousSellingTotal : null
             setSaveMessage(
-              `Saved ${data.itineraryCode} · quote ${data.quoteNumber} repriced` +
-              (before !== null && Math.abs(before - data.sellingTotal) >= 0.01 ? `: ${money(before)} → ${money(data.sellingTotal)}` : ' (price unchanged)') + sale
+              t('Saved {code} · quote {quote} repriced', { code: data.itineraryCode, quote: data.quoteNumber }) +
+              (before !== null && Math.abs(before - data.sellingTotal) >= 0.01 ? `: ${shown(before)} → ${shown(data.sellingTotal)}` : ` (${t('price unchanged')})`) + sale
             )
           } else if (data.quoteAction === 'created') {
-            setSaveMessage(`Saved as ${data.itineraryCode} + quote ${data.quoteNumber}${sale}`)
+            setSaveMessage(`${t('Saved as {code} + quote {quote}', { code: data.itineraryCode, quote: data.quoteNumber })}${sale}`)
           } else {
-            setSaveMessage(`Saved as ${data.itineraryCode}`)
+            setSaveMessage(t('Saved as {code}', { code: data.itineraryCode }))
           }
         }
       } else {
-        showToast('error', `Save failed: ${data.error}`)
+        showToast('error', t('Save failed: {reason}', { reason: t(String(data.error)) }))
       }
     } catch (err: any) {
       console.error('Save error:', err)
-      showToast('error', `Failed to save itinerary: ${err?.message || 'Network error'}`)
+      showToast('error', t('Failed to save itinerary: {reason}', { reason: t(err?.message || 'Network error') }))
     } finally {
       setIsSaving(false)
     }
@@ -1871,7 +1892,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (err) {
       console.error('Cost sheet download failed', err)
-      showToast('error', 'The cost sheet could not be made. Please try again.')
+      showToast('error', t('The cost sheet could not be made. Please try again.'))
     }
   }
   // The same file, kept in the company's Google Drive as a Google Sheet
@@ -1889,15 +1910,15 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       const res = await fetch('/api/google-drive/cost-sheet', { method: 'POST', body: form })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) {
-        showToast('error', json?.error || 'The sheet was not saved to Google Drive. Please try again.')
+        showToast('error', t(json?.error || 'The sheet was not saved to Google Drive. Please try again.'))
         return
       }
       // What was on screen when the sheet was made, not what it became meanwhile.
       setDriveSheet(savedSheet(json.data.url, days, config, totals))
-      showToast('success', 'Saved to Google Drive.')
+      showToast('success', t('Saved to Google Drive.'))
     } catch (err) {
       console.error('Saving the cost sheet to Google Drive failed', err)
-      showToast('error', 'The sheet was not saved to Google Drive. Please try again.')
+      showToast('error', t('The sheet was not saved to Google Drive. Please try again.'))
     }
   }
 
@@ -1905,7 +1926,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
   if (loading && !rates) {
     return (
       <div className="max-w-7xl mx-auto p-6">
-        <div className="text-center py-20 text-gray-500">Loading rates...</div>
+        <div className="text-center py-20 text-gray-500">{t('Loading rates...')}</div>
       </div>
     )
   }
@@ -1943,7 +1964,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
       {/* Days Grid */}
       {isOpening ? (
         <div role="status" className="flex items-center justify-center gap-2 py-24 border border-gray-200 rounded-xl bg-white text-sm text-gray-600">
-          <Loader2 className="w-4 h-4 animate-spin" /> Opening the trip…
+          <Loader2 className="w-4 h-4 animate-spin" /> {t('Opening the trip…')}
         </div>
       ) : days.length === 0 ? (
         isParsing ? (
@@ -1954,8 +1975,8 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
             </div>
-            <p className="text-base font-semibold text-gray-700 mb-1">Building your itinerary...</p>
-            <p className="text-sm text-gray-500 mb-4">Matching services to rates and filling in details</p>
+            <p className="text-base font-semibold text-gray-700 mb-1">{t('Building your itinerary...')}</p>
+            <p className="text-sm text-gray-500 mb-4">{t('Matching services to rates and filling in details')}</p>
             <div className="flex items-center justify-center gap-1.5">
               <span className="w-2 h-2 bg-green-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
               <span className="w-2 h-2 bg-green-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
@@ -1971,14 +1992,14 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
               type="button"
               onClick={addDay}
               className="inline-flex items-center justify-center w-14 h-14 mb-3 rounded-full border-2 border-dashed border-gray-300 text-gray-400 hover:border-green-400 hover:text-green-600 hover:bg-green-50 transition-colors"
-              aria-label="Add a day"
+              aria-label={t('Add a day')}
             >
               <svg className="w-7 h-7" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
               </svg>
             </button>
-            <p className="text-base mb-1 font-medium text-gray-500">No days yet</p>
-            <p className="text-sm text-gray-400">Add a day, paste text, or load an itinerary</p>
+            <p className="text-base mb-1 font-medium text-gray-500">{t('No days yet')}</p>
+            <p className="text-sm text-gray-400">{t('Add a day, paste text, or load an itinerary')}</p>
           </div>
         )
       ) : (
@@ -1986,21 +2007,21 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           {/* Toolbar */}
           <div className="mb-2 mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <p className="text-sm text-gray-600">
-              <span className="font-semibold text-gray-900">{days.length} day{days.length === 1 ? '' : 's'}</span>
-              {' · '}{gridPartyText(config)}{' · '}<span className="capitalize">{config.tier}</span>
+              <span className="font-semibold text-gray-900">{tn(days.length, { one: '{count} day', other: '{count} days' })}</span>
+              {' · '}{partyOf(config)}{' · '}<span className="capitalize">{language === 'en' ? config.tier : <VocabLabel kind="tier" value={config.tier} />}</span>
               {config.itineraryCode && <>{' · '}{config.itineraryCode}</>}
             </p>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => writeDescriptions('fill')}
                 disabled={writing !== null}
-                title="Write the days that have no description, from your Content Library and Writing Rules"
+                title={t('Write the days that have no description, from your Content Library and Writing Rules')}
                 className="rounded-md px-2.5 py-1 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
               >
-                {writing === 'all' ? 'Writing…' : 'Write descriptions'}
+                {writing === 'all' ? t('Writing…') : t('Write descriptions')}
               </button>
               <button type="button" onClick={days.every(d => d.isExpanded) ? collapseAll : expandAll} className="rounded-md px-2.5 py-1 text-sm font-medium text-gray-700 hover:bg-gray-100">
-                {days.every(d => d.isExpanded) ? 'Close all days' : 'Open all days'}
+                {days.every(d => d.isExpanded) ? t('Close all days') : t('Open all days')}
               </button>
             </div>
           </div>
@@ -2008,27 +2029,27 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           {offerWrite && (
             <div className="mb-2 flex items-center justify-between gap-3 px-3 py-2 text-xs bg-[#556B2F]/5 border border-[#556B2F]/20 rounded-lg">
               <span className="text-gray-700">
-                The days have the parser&apos;s brief descriptions. Write them from your Content Library, in your house style?
+                {t('The days have the parser\'s brief descriptions. Write them from your Content Library, in your house style?')}
               </span>
               <span className="flex items-center gap-2 shrink-0">
                 <button type="button" onClick={() => writeDescriptions('rewrite', days.map(d => d.dayNumber))}
                   className="px-2.5 py-1 font-medium text-white bg-[#556B2F] rounded-md hover:bg-[#465a26]">
-                  Write descriptions
+                  {t('Write descriptions')}
                 </button>
-                <button type="button" onClick={() => setOfferWrite(false)} className="text-gray-500 hover:underline">Not now</button>
+                <button type="button" onClick={() => setOfferWrite(false)} className="text-gray-500 hover:underline">{t('Not now')}</button>
               </span>
             </div>
           )}
           {config.variantOf && (
             <div role="status" className="mb-2 px-3 py-2 text-xs bg-[#556B2F]/5 border border-[#556B2F]/20 rounded-lg text-gray-800">
-              <span className="font-medium">Another version of <Link href={`/quotes/b2c/${config.variantOf.quoteId}`} className="underline">{config.variantOf.number}</Link>: {variantNow ? `${variantName(variantNow)}.` : 'the same start date, and nothing else different. Choose another date before you save.'}</span>{' '}
-              The main quote is {formatMoney(config.variantOf.total, config.variantOf.currency)}. Nothing is saved or sent yet.
+              <span className="font-medium">{t('Another version of')} <Link href={`/quotes/b2c/${config.variantOf.quoteId}`} className="underline">{config.variantOf.number}</Link>: {variantNow ? `${nameOf(variantNow)}.` : t('the same start date, and nothing else different. Choose another date before you save.')}</span>{' '}
+              {t('The main quote is {price}. Nothing is saved or sent yet.', { price: money(config.variantOf.total, config.variantOf.currency) })}
             </div>
           )}
           {!config.variantOf && days.some(d => d.ownHotel) && (
             <div role="status" className="mb-2 px-3 py-2 text-xs bg-[#556B2F]/5 border border-[#556B2F]/20 rounded-lg text-gray-800">
-              <span className="font-medium">Without hotels: the customer books their own.</span>{' '}
-              To put a night back in the price, pick its hotel on that day.
+              <span className="font-medium">{t('Without hotels: the customer books their own.')}</span>{' '}
+              {t('To put a night back in the price, pick its hotel on that day.')}
             </div>
           )}
           {(checkedRequest.length > 0 || config.requestText) && (
@@ -2043,7 +2064,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           )}
           {parseNotes.length > 0 && (
             <div role="status" className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
-              <p className="font-medium mb-1">Check before pricing</p>
+              <p className="font-medium mb-1">{t('Check before pricing')}</p>
               <ul className="space-y-0.5 list-disc pl-4">
                 {parseNotes.map((n, i) => <li key={i}>{n}</li>)}
               </ul>
@@ -2052,21 +2073,21 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           {nightMismatches.length > 0 && (
             <div role="status" className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
               <div className="flex items-center justify-between gap-3 mb-1">
-                <p className="font-medium">The text names a hotel or ship that is not the one priced</p>
+                <p className="font-medium">{t('The text names a hotel or ship that is not the one priced')}</p>
                 {nightMismatches.length > 1 && (
                   <button type="button" onClick={() => fixNightNames()}
                     className="shrink-0 px-2.5 py-1 font-medium text-white bg-[#556B2F] rounded-md hover:bg-[#465a26]">
-                    Use the priced names
+                    {t('Use the priced names')}
                   </button>
                 )}
               </div>
               <ul className="space-y-1">
                 {nightMismatches.map(m => (
                   <li key={`${m.dayNumber}-${m.kind}-${m.named}`} className="flex items-center justify-between gap-3">
-                    <span>{mismatchLine(m)}</span>
+                    <span>{mismatchLine(m, noteWords)}</span>
                     <button type="button" onClick={() => fixNightNames([m.dayNumber])}
                       className="shrink-0 text-[#556B2F] font-medium hover:underline">
-                      Write {m.priced} in the text
+                      {t('Write {name} in the text', { name: m.priced })}
                     </button>
                   </li>
                 ))}
@@ -2075,39 +2096,39 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           )}
           {stays.gaps.length > 0 && (
             <div role="status" className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
-              <p className="font-medium mb-1">No price for these nights</p>
+              <p className="font-medium mb-1">{t('No price for these nights')}</p>
               <ul className="space-y-1">
                 {stays.gaps.map(g => (
-                  <li key={g.name}>{dayList(g.days)}: {g.name} has no price period for {g.dates.join(', ')}. Add one in Rates, or choose another. The quote cannot be sent without it.</li>
+                  <li key={g.name}>{dayList(g.days, noteWords)}: {t('{name} has no price period for {dates}. Add one in Rates, or choose another. The quote cannot be sent without it.', { name: g.name, dates: g.dates.map(d => (language === 'en' ? d : longDay(d))).join(', ') })}</li>
                 ))}
               </ul>
             </div>
           )}
           {outOfDate.length > 0 && (
             <div role="status" className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
-              <p className="font-medium mb-1">Prices used outside their dates</p>
+              <p className="font-medium mb-1">{t('Prices used outside their dates')}</p>
               <ul className="space-y-1">
-                {outOfDate.map((e, i) => <li key={`${e.dayNumber}-${e.name}-${i}`}>Day {e.dayNumber}: {e.name}, {e.note}</li>)}
+                {outOfDate.map((e, i) => <li key={`${e.dayNumber}-${e.name}-${i}`}>{t('Day {n}', { n: e.dayNumber })}: {e.name}, {e.note}</li>)}
               </ul>
-              <p className="mt-1">They are still used. You will be asked to confirm them once before the quote goes out.</p>
+              <p className="mt-1">{t('They are still used. You will be asked to confirm them once before the quote goes out.')}</p>
             </div>
           )}
           {stays.crossing.length > 0 && (
             <div role="status" className="mb-2 px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-800">
-              <p className="font-medium mb-1">Stays with two prices: each night is priced at its own date</p>
+              <p className="font-medium mb-1">{t('Stays with two prices: each night is priced at its own date')}</p>
               <ul className="space-y-1">
                 {stays.crossing.map(c => (
-                  <li key={`${c.name}-${c.parts[0].days[0]}`}>{c.name}. {c.parts.map(p => partText(p, n => formatMoney(convertAmount(n, config.exchangeRate), config.currency))).join('; ')}, per person</li>
+                  <li key={`${c.name}-${c.parts[0].days[0]}`}>{c.name}. {c.parts.map(p => partText(p, n => money(convertAmount(n, config.exchangeRate), config.currency), noteWords)).join('; ')}, {t('per person')}</li>
                 ))}
               </ul>
             </div>
           )}
           {directionMismatches.length > 0 && (
             <div role="status" className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
-              <p className="font-medium mb-1">The text sails the other way than the priced cruise</p>
+              <p className="font-medium mb-1">{t('The text sails the other way than the priced cruise')}</p>
               <ul className="space-y-1">
                 {directionMismatches.map(m => (
-                  <li key={`${m.dayNumber}-${m.kind}-${m.said}`}>{directionLine(m)}</li>
+                  <li key={`${m.dayNumber}-${m.kind}-${m.said}`}>{directionLine(m, noteWords)}</li>
                 ))}
               </ul>
             </div>
@@ -2115,7 +2136,7 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
           {showReadback && readback.length > 0 && (
             <details open className="mb-2 px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-800">
               <summary className="cursor-pointer font-medium select-none">
-                What I understood — check each day before pricing
+                {t('What I understood — check each day before pricing')}
               </summary>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {readback.map(d => (
@@ -2133,26 +2154,29 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
                   className="font-medium text-[#556B2F] hover:underline"
                   onClick={() => {
                     void navigator.clipboard?.writeText(readbackText(days, { packageName: packageConfig(config.packageType).name, airport, tier: config.tier, pax: config.pax, startDate: config.startDate, withGuide: config.withGuide }))
-                      .then(() => showToast('success', 'Copied'), () => showToast('error', 'Could not copy'))
+                      .then(() => showToast('success', t('Copied')), () => showToast('error', t('Could not copy')))
                   }}
                 >
-                  Copy as text
+                  {t('Copy as text')}
                 </button>
-                <button type="button" onClick={() => setShowReadback(false)} className="text-gray-500 hover:underline">Hide</button>
+                <button type="button" onClick={() => setShowReadback(false)} className="text-gray-500 hover:underline">{t('Hide')}</button>
               </div>
             </details>
           )}
           {libraryMissing.length > 0 && (
             <details className="mb-2 px-3 py-2 text-xs bg-amber-50 border border-amber-200 rounded-lg">
               <summary className="cursor-pointer text-amber-900 font-medium">
-                {libraryMissing.length} item{libraryMissing.length === 1 ? '' : 's'} not in your Content Library — the text for {libraryMissing.length === 1 ? 'it' : 'them'} is general
+                {tn(libraryMissing.length, {
+                  one: '{count} item not in your Content Library — the text for it is general',
+                  other: '{count} items not in your Content Library — the text for them is general',
+                })}
               </summary>
               <ul className="mt-1.5 space-y-0.5 text-amber-800">
                 {libraryMissing.map((m, i) => (
-                  <li key={`${m.dayNumber}-${m.kind}-${i}`}>Day {m.dayNumber}: {m.name} <span className="text-amber-600">({m.kind})</span></li>
+                  <li key={`${m.dayNumber}-${m.kind}-${i}`}>{t('Day {n}', { n: m.dayNumber })}: {m.name} <span className="text-amber-600">({t(LIBRARY_KIND[m.kind] ?? m.kind)})</span></li>
                 ))}
               </ul>
-              <Link href="/settings/content-library" className="inline-block mt-1.5 text-amber-900 underline">Add them in the Content Library</Link>
+              <Link href="/settings/content-library" className="inline-block mt-1.5 text-amber-900 underline">{t('Add them in the Content Library')}</Link>
             </details>
           )}
 
@@ -2171,12 +2195,12 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
                         ? 'bg-primary-100 text-primary-800 border-primary-300'
                         : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300'
                     }`}
-                    title={day.title || `Day ${day.dayNumber}`}
+                    title={!day.title || (language !== 'en' && day.title === `Day ${day.dayNumber}`) ? t('Day {n}', { n: day.dayNumber }) : day.title}
                   >
-                    <span className="font-semibold">Day {day.dayNumber}</span>
+                    <span className="font-semibold">{t('Day {n}', { n: day.dayNumber })}</span>
                     {day.city && <span className="opacity-80">{day.city}</span>}
                     <span className="tabular-nums opacity-80">
-                      {getCurrencySymbol(config.currency)}{convertAmount(perPerson, config.exchangeRate).toFixed(0)}
+                      {shortPrice(convertAmount(perPerson, config.exchangeRate), config.currency)}
                     </span>
                   </button>
                 )
@@ -2233,17 +2257,18 @@ function PricingGridContent({ draftKeys: keys }: { draftKeys: DraftKeys }) {
             totals={totals}
             config={config}
             unpricedGuideBedDays={config.guideMode === 'throughout' ? throughoutGuide.unpricedBedDays : []}
-            childNotes={childNotes(config, days)}
+            childNotes={childNotes(config, days, noteWords)}
             onSave={handleSave}
             onDownloadCosts={canSeeCosts && days.length > 0 ? downloadCosts : undefined}
             onSaveToDrive={canSeeCosts && driveConnected && days.length > 0 ? saveCostsToDrive : undefined}
             driveSheetUrl={driveSheet?.url}
-            driveSheetNote={sheetOutOfDate(driveSheet, days, config, totals)}
+            driveSheetNote={sheetOutOfDate(driveSheet, days, config, totals, noteWords)}
             isSaving={isSaving}
             savedItineraryId={config.itineraryId}
             savedQuoteId={savedQuoteId}
             savedQuoteNumber={savedQuoteNumber}
-            saveMessage={saveMessage}
+            saveMessage={saveNote?.text ?? null}
+            saveWarns={saveNote?.warns}
             savedSellingTotal={config.itineraryId ? savedSellingTotal : null}
           />
         </>

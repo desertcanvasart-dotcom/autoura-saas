@@ -5,6 +5,7 @@
 // one; it is checked here before anything is written. A later save finds the
 // link on the quote, and keeps its differences and prices in step.
 
+import { ENGLISH, type TripWords } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadQuoteGroup, type QuoteGroup, type Variant } from '@/lib/quotes/quote-variants'
 import { isOpenQuote, MAX_VARIANTS, readVariantChoices, variantKey, variantName, withStart, type VariantChoices } from '@/lib/quotes/variant-choices'
@@ -40,34 +41,34 @@ export function placesToFree(group: QuoteGroup, replaced: Variant | null): strin
   return closed ? [...unlink, closed.id] : null
 }
 
-export async function variantForSave(db: SupabaseClient, tenantId: string, config: Config): Promise<VariantSaveResult> {
+export async function variantForSave(db: SupabaseClient, tenantId: string, config: Config, { t, day }: TripWords = ENGLISH): Promise<VariantSaveResult> {
   // A tab opened before versions had choices sends withoutHotelsOf.
   const old = config.withoutHotelsOf as Record<string, unknown> | null | undefined
   const asked = (config.variantOf ?? (old ? { ...old, choices: { hotels: 'without' } } : null)) as Record<string, unknown> | null
 
   if (asked) {
-    if (config.clientType !== 'b2c') return { refuse: 'Other versions are for customer quotes only.' }
-    if (!readVariantChoices(asked.choices)) return { refuse: 'This version does not say what is different from the main quote.' }
+    if (config.clientType !== 'b2c') return { refuse: t('Other versions are for customer quotes only.') }
+    if (!readVariantChoices(asked.choices)) return { refuse: t('This version does not say what is different from the main quote.') }
     const mainId = String(asked.quoteId ?? '')
     const group = await loadQuoteGroup(db, tenantId, mainId)
     if (!group || group.main.id !== mainId || !group.canMake) {
-      return { refuse: 'The main quote is closed or no longer there, so another version cannot be made from it.' }
+      return { refuse: t('The main quote is closed or no longer there, so another version cannot be made from it.') }
     }
     const { number } = group.main
     // The start date as it is saved now, against the main quote's.
     const choices = withStart(readVariantChoices(asked.choices), config.startDate, group.main.start)
-    if (!choices) return { refuse: `This version starts on the same day as ${number}, and nothing else is different. Choose another date, or what else is different.` }
+    if (!choices) return { refuse: t('This version starts on the same day as {number}, and nothing else is different. Choose another date, or what else is different.', { number }) }
     const same = group.variants.find(v => variantKey(v.choices) === variantKey(choices)) ?? null
     // Made meanwhile by somebody else, or this tab would write over another trip.
     if ((same?.itineraryId ?? null) !== (config.itineraryId ?? null)) {
       return {
         refuse: same
-          ? `${number} already has this version (${variantName(choices)}): ${same.number}. Open ${number} and make it again from there.`
-          : `The version you were making again was deleted. Open ${number} and make it again from there.`,
+          ? t('{number} already has this version ({name}): {other}. Open {number} and make it again from there.', { number, name: variantName(choices, t, day), other: same.number })
+          : t('The version you were making again was deleted. Open {number} and make it again from there.', { number }),
       }
     }
     const unlink = placesToFree(group, same)
-    if (!unlink) return { refuse: `${number} already has ${MAX_VARIANTS} other versions. Delete one of them first.` }
+    if (!unlink) return { refuse: t('{number} already has {max} other versions. Delete one of them first.', { number, max: MAX_VARIANTS }) }
     const fingerprint = String(asked.fingerprint ?? '')
     return { variant: { main: group.main, choices, fingerprint, making: true, unlink, inStep: fingerprint === group.fingerprint } }
   }
@@ -78,7 +79,7 @@ export async function variantForSave(db: SupabaseClient, tenantId: string, confi
   const mine = group?.variants.find(v => v.id === open!.id)
   if (!group || !mine) return { variant: null }
   const choices = withStart(mine.choices, config.startDate, group.main.start)
-  if (!choices) return { refuse: `${mine.number} would start on the same day as ${group.main.number}, with nothing else different. Choose another date.` }
+  if (!choices) return { refuse: t('{number} would start on the same day as {main}, with nothing else different. Choose another date.', { number: mine.number, main: group.main.number }) }
   return { variant: { main: group.main, choices, fingerprint: '', making: false, unlink: [], inStep: !mine.outOfDate } }
 }
 

@@ -1,13 +1,13 @@
 'use client'
 
-import { unknownNationalityNote } from '@/lib/passport-basis'
 import { useState, useEffect } from 'react'
 import type { GridConfig, GridTotals, ClientType, PassportType } from '../types'
 import { VocabSelect } from '@/components/vocabulary'
 import { shownMarkup } from '../lib/calculator'
-import { childName, MAX_TRAVELLERS, removeChild, setTravellers } from '../lib/children'
+import { MAX_TRAVELLERS, removeChild, setTravellers } from '../lib/children'
 import { CHILD_AGE_MAX, cleanChildAges } from '@/lib/pricing/child-price'
 import { X } from 'lucide-react'
+import { useGridWords } from '@/app/pricing-grid/useGridWords'
 import { useRole } from '@/hooks/useRole'
 
 interface GridHeaderProps {
@@ -34,6 +34,7 @@ import { startingMargin, startingMarkupByType, type CompanyDefaults } from '../l
 import { MarkupControl } from '@/components/pricing/MarkupByType'
 
 export default function GridHeader({ config, onChange, totals, guideLanguages = [], companyDefaults = null }: GridHeaderProps) {
+  const { t, tn, childOf } = useGridWords()
   // Only the currencies the company has in use (Settings › Currencies &
   // rates), plus whatever this quote already shows.
   const { tenant } = useTenant()
@@ -103,7 +104,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
         <div className="flex flex-wrap items-center gap-3">
           {/* Travellers: the children are part of config.pax (lib/children) */}
           <div className="flex items-center gap-1.5">
-            <label htmlFor="grid-adults" className="text-sm text-gray-500">Adults</label>
+            <label htmlFor="grid-adults" className="text-sm text-gray-500">{t('Adults')}</label>
             <input
               id="grid-adults"
               type="number"
@@ -117,7 +118,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <label htmlFor="grid-children" className="text-sm text-gray-500">Children</label>
+            <label htmlFor="grid-children" className="text-sm text-gray-500">{t('Children')}</label>
             <select
               id="grid-children"
               value={ages.length}
@@ -129,16 +130,16 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
             {ages.map((age, i) => (
               <span key={i} className={`inline-flex items-center h-8 rounded-lg border bg-white ${age === null ? 'border-amber-400' : 'border-gray-300'}`}>
                 <select
-                  aria-label={`Age of child ${i + 1}`}
-                  title="Age on the first day of the trip"
+                  aria-label={t('Age of child {n}', { n: i + 1 })}
+                  title={t('Age on the first day of the trip')}
                   value={age ?? ''}
                   onChange={(e) => update({ childAges: ages.map((a, j) => (j === i ? (e.target.value === '' ? null : Number(e.target.value)) : a)) })}
                   className={`h-full !py-0 pl-1.5 text-sm bg-transparent border-0 rounded-lg focus:ring-2 focus:ring-blue-200 ${age === null ? 'text-amber-700' : 'text-gray-900'}`}
                 >
-                  <option value="">Age?</option>
-                  {Array.from({ length: CHILD_AGE_MAX + 1 }, (_, n) => <option key={n} value={n}>{n === 0 ? 'Under 1' : `Age ${n}`}</option>)}
+                  <option value="">{t('Age?')}</option>
+                  {Array.from({ length: CHILD_AGE_MAX + 1 }, (_, n) => <option key={n} value={n}>{n === 0 ? t('Under 1') : tn(n, { one: 'Age {count}', other: 'Age {count}' })}</option>)}
                 </select>
-                <button type="button" aria-label={`Remove ${childName(ages, i)}`} title="Remove this child"
+                <button type="button" aria-label={t('Remove {name}', { name: childOf(ages, i) })} title={t('Remove this child')}
                   onClick={() => onChange({ ...config, ...removeChild(config, i) }, i)}
                   className="h-full px-1.5 text-gray-400 hover:text-red-600">
                   <X className="w-3.5 h-3.5" />
@@ -149,7 +150,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
 
           {/* Start Date */}
           <div className="flex items-center gap-1.5">
-            <label className="text-sm text-gray-500">Start</label>
+            <label className="text-sm text-gray-500">{t('Start')}</label>
             <input
               type="date"
               value={config.startDate}
@@ -168,10 +169,12 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
                 : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
             }`}
           >
-            {config.passport === 'eu' ? 'EU' : 'Non-EU'}
+            {config.passport === 'eu' ? t('EU') : t('Non-EU')}
           </button>
           {config.passportAssumed && (
-            <span className="text-xs text-amber-800" title={unknownNationalityNote(config.passport)}>Nationality not known: higher price used</span>
+            <span className="text-xs text-amber-800" title={config.passport === 'eu'
+              ? t('Nationality not known: priced at the higher, EU rates. Ask before sending.')
+              : t('Nationality not known: priced at the higher, non-EU rates. Ask before sending.')}>{t('Nationality not known: higher price used')}</span>
           )}
 
           {/* Tier */}
@@ -186,7 +189,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
             type="button"
             onClick={toggleClientType}
             disabled={!canB2b && config.clientType === 'b2c'}
-            title={!canB2b && config.clientType === 'b2c' ? 'B2B quotes are made by managers and admins' : undefined}
+            title={!canB2b && config.clientType === 'b2c' ? t('B2B quotes are made by managers and admins') : undefined}
             className={`px-2.5 py-1 text-sm font-medium rounded-lg border transition-all whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-70 ${
               config.clientType === 'b2b'
                 ? 'bg-primary-50 border-primary-200 text-primary-700 hover:bg-primary-100'
@@ -203,7 +206,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
               onChange={(e) => selectPartner(e.target.value)}
               className="px-2 py-1 text-sm border border-primary-200 rounded-lg font-medium bg-primary-50 text-primary-700 focus:bg-white focus:ring-2 focus:ring-primary-200 transition-all max-w-[180px]"
             >
-              <option value="">Select Partner...</option>
+              <option value="">{t('Select Partner...')}</option>
               {partners.map(p => (
                 <option key={p.id} value={p.id}>{p.company_name}</option>
               ))}
@@ -220,7 +223,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
                 : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
             }`}
           >
-            {config.withGuide ? 'Guide' : 'No Guide'}
+            {config.withGuide ? t('Guide') : t('No Guide')}
           </button>
 
           {/* Spot / Throughout (B-item 3): one guide travels the whole trip
@@ -230,14 +233,14 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
           <button
             type="button"
             onClick={() => update({ guideMode: config.guideMode === 'throughout' ? 'spot' : 'throughout' })}
-            title="Throughout: one guide travels day 1 to the end — bed, meals (small parties), flight seats"
+            title={t('Throughout: one guide travels day 1 to the end — bed, meals (small parties), flight seats')}
             className={`px-2.5 py-1 text-sm font-medium rounded-lg border transition-all whitespace-nowrap ${
               config.guideMode === 'throughout'
                 ? 'bg-primary-50 border-primary-200 text-primary-700 hover:bg-primary-100'
                 : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
             }`}
           >
-            {config.guideMode === 'throughout' ? 'Throughout +1' : 'Spot'}
+            {config.guideMode === 'throughout' ? t('Throughout +1') : t('Spot')}
           </button>
 
           {/* One guide language for the whole trip (lib/guide-language.ts):
@@ -249,14 +252,14 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
               value={guideLanguages.length > 0 ? (config.guideLanguage ?? '') : ''}
               onChange={(e) => update({ guideLanguage: e.target.value })}
               disabled={guideLanguages.length === 0}
-              aria-label="Guide language"
+              aria-label={t('Guide language')}
               title={guideLanguages.length > 0
-                ? "The guide language for the whole trip: every day's guide is picked in it"
-                : 'No guide rate has a language yet: set one on your guide rates (Rates → Guides)'}
+                ? t("The guide language for the whole trip: every day's guide is picked in it")
+                : t('No guide rate has a language yet: set one on your guide rates (Rates → Guides)')}
               className="px-2 py-1 text-sm border border-gray-200 rounded-lg bg-white focus:ring-1 focus:ring-blue-200 disabled:text-gray-400 disabled:bg-gray-50"
             >
-              <option value="">{guideLanguages.length > 0 ? 'Guide language…' : 'No guide languages'}</option>
-              {guideLanguages.map(l => <option key={l} value={l}>{l}</option>)}
+              <option value="">{guideLanguages.length > 0 ? t('Guide language…') : t('No guide languages')}</option>
+              {guideLanguages.map(l => <option key={l} value={l}>{t(l)}</option>)}
             </select>
           )}
 
@@ -273,7 +276,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
 
           {/* Markup % — separate visible input with label */}
           <div className="flex items-center gap-1.5">
-            <label className="text-sm text-gray-500 whitespace-nowrap">Markup %</label>
+            <label className="text-sm text-gray-500 whitespace-nowrap">{t('Markup %')}</label>
             <MarkupControl
               general={config.marginPercent}
               byType={config.markupByType}

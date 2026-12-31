@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { isSentQuote } from '@/lib/pricing/resave-guard'
 import { NextRequest, NextResponse } from 'next/server'
 import { quoteTripName } from '@/lib/quotes/trip-name'
@@ -106,7 +107,7 @@ export async function POST(request: NextRequest) {
     } = body
 
     if (!variation_id) {
-      return NextResponse.json({ success: false, error: 'variation_id is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('variation_id is required') }, { status: 400 })
     }
 
     // The price is the server's own: the calculator's inputs (`pricing`, the
@@ -116,18 +117,18 @@ export async function POST(request: NextRequest) {
     // calculation are the ones saved.
     const pricing = body.pricing
     if (!pricing || typeof pricing !== 'object' || Array.isArray(pricing)) {
-      return NextResponse.json({ success: false, error: 'Calculate the price before saving the quote' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Calculate the price before saving the quote') }, { status: 400 })
     }
     const priced = await priceVariation(authResult.tenant_id, { ...pricing, variation_id })
     const result = priced.body.data
     if (priced.status !== 200 || !result) {
       return NextResponse.json(
-        { success: false, error: priced.body.error || 'The price could not be calculated' },
+        { success: false, error: priced.body.error || msg('The price could not be calculated') },
         { status: priced.status === 200 ? 500 : priced.status }
       )
     }
     if (!(result.total_cost > 0) || !(result.selling_price > 0)) {
-      return NextResponse.json({ success: false, error: 'Pricing data is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Pricing data is required') }, { status: 400 })
     }
     // A price with holes (a service with no rate, counted at 0) is not a rate
     // sheet to send a partner. Saved only when the operator says to keep it
@@ -164,7 +165,7 @@ export async function POST(request: NextRequest) {
       body.include_rate_sheet ? rateSheetFromPaxTable(result.pax_pricing_table, result.tour_leader_included) : undefined
     )
     if (!pricingTable) {
-      return NextResponse.json({ success: false, error: 'A group size, selling price and per-person price are required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('A group size, selling price and per-person price are required') }, { status: 400 })
     }
 
     // The tour this rate sheet is for: a calculator quote has no itinerary,
@@ -311,7 +312,7 @@ export async function PUT(request: NextRequest) {
     const id = body?.id
 
     if (!id) {
-      return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('id is required') }, { status: 400 })
     }
 
     // Only the editable fields — the body was spread into the update, so a
@@ -361,7 +362,7 @@ export async function DELETE(request: NextRequest) {
   const id = searchParams.get('id')
 
   if (!id) {
-    return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('id is required') }, { status: 400 })
   }
 
   try {

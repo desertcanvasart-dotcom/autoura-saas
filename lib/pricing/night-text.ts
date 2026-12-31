@@ -21,6 +21,7 @@
 // "Steigenberger Hotel El Tahrir" is found by "el tahrir", whole words, with
 // chain and generic words free to sit in between or on either side.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import { EGYPT_CITIES } from '@/lib/constants/egypt-cities'
 import { isFillerWord, isTownWord } from '@/lib/pricing/hotel-mentions'
 
@@ -369,8 +370,12 @@ export function renameProperties<T extends DayLike>(days: readonly T[], catalog:
 }
 
 /** "Day 1 names Steigenberger Hotel El Tahrir, but the night is priced at Le Passage." */
-export const mismatchLine = (m: NightTextMismatch): string =>
-  `Day ${m.dayNumber} names ${m.named}, but ${m.kind === 'ship' ? 'the cruise' : 'the night'} is priced at ${m.priced}.`
+export const mismatchLine = (m: NightTextMismatch, { t }: Words = ENGLISH): string => {
+  const vars = { day: m.dayNumber, name: m.named, priced: m.priced }
+  return m.kind === 'ship'
+    ? t('Day {day} names {name}, but the cruise is priced at {priced}.', vars)
+    : t('Day {day} names {name}, but the night is priced at {priced}.', vars)
+}
 
 // ── A ship the text names, saved under another tier ─────────────────────────
 

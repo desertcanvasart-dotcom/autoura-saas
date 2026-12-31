@@ -8,6 +8,7 @@
 // (lib/day-blocks/match.ts). Read-only: the Grid decides what to do with the
 // answer. An agency with no blocks gets no matches, and no AI call.
 
+import { msg } from '@/lib/i18n/core'
 import { billTo } from '@/lib/ai/usage'
 import { roleDenied } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     // It calls the AI: staff only (viewers could trigger it).
     const denied = roleDenied(auth.role, 'staff')
     if (denied) return denied
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
         raw: clip(d?.raw, 2000),
       }))
       .filter(d => Number.isInteger(d.dayNumber) && d.dayNumber > 0)
-    if (days.length === 0) return NextResponse.json({ success: false, error: 'No days to match' }, { status: 400 })
+    if (days.length === 0) return NextResponse.json({ success: false, error: msg('No days to match') }, { status: 400 })
 
     const { data, error } = await supabase.from('day_blocks').select(BLOCK_COLS).eq('tenant_id', tenant_id).eq('is_active', true).order('code')
     if (error) throw error
@@ -85,6 +86,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data: { matches } })
   } catch (error) {
     console.error('POST day-blocks/match error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to match the days to your blocks' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to match the days to your blocks') }, { status: 500 })
   }
 }

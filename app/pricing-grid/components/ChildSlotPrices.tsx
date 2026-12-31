@@ -2,11 +2,11 @@
 
 import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
+import { useGridWords } from '@/app/pricing-grid/useGridWords'
 import type { GridConfig, SlotValue } from '../types'
 import { childLines } from '../lib/calculator'
-import { childName, withChildAmount } from '../lib/children'
+import { withChildAmount } from '../lib/children'
 import type { ChildParty } from '@/lib/pricing/child-price'
-import { formatMoney } from '@/lib/currency-totals'
 import { useTenant } from '@/app/contexts/TenantContext'
 
 /**
@@ -20,9 +20,10 @@ export default function ChildSlotPrices({ slot, label, config, party, onChange }
   party: ChildParty
   onChange: (value: SlotValue) => void
 }) {
+  const { t, childOf, money } = useGridWords()
   const [open, setOpen] = useState(false)
   const { tenant } = useTenant()
-  const money = (n: number) => formatMoney(n, (tenant as { rates_currency?: string | null } | null)?.rates_currency || 'EUR')
+  const cost = (n: number) => money(n, (tenant as { rates_currency?: string | null } | null)?.rates_currency || 'EUR')
   const lines = childLines(slot, config, party)
   if (lines.length === 0) return null
 
@@ -35,29 +36,29 @@ export default function ChildSlotPrices({ slot, label, config, party, onChange }
 
   return (
     <div className="px-5 sm:pl-[9.25rem] pb-2 text-xs text-gray-600">
-      <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open} aria-label={`Child prices: ${label}`}
+      <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open} aria-label={t('Child prices: {name}', { name: label })}
         className="inline-flex flex-wrap items-center gap-x-2 text-left hover:text-blue-700">
         {party.ages.map((_, i) => (
-          <span key={i}>{childName(party.ages, i)}: <strong className="font-semibold tabular-nums">{totals[i] === 0 ? 'Free' : money(totals[i])}</strong></span>
+          <span key={i}>{childOf(party.ages, i)}: <strong className="font-semibold tabular-nums">{totals[i] === 0 ? t('Free') : cost(totals[i])}</strong></span>
         ))}
-        {typed && <span className="text-amber-700">typed</span>}
+        {typed && <span className="text-amber-700">{t('typed')}</span>}
         {open ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
       </button>
       {open && (
         <div className="mt-1.5 space-y-2 max-w-md">
           {lines.map(l => (
             <div key={l.itemIndex ?? 'amount'}>
-              <p className="text-gray-500">{l.name ?? label}, adult {money(l.adult)}</p>
+              <p className="text-gray-500">{t('{name}, adult {price}', { name: l.name ?? label, price: cost(l.adult) })}</p>
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1.5">
                 {l.children.map((c, i) => (
                   <label key={i} className="inline-flex items-center gap-1.5">
-                    {childName(party.ages, i)}
+                    {childOf(party.ages, i)}
                     <input
                       type="number"
                       inputMode="decimal"
                       min={0}
                       step="any"
-                      aria-label={`${l.name ?? label}, ${childName(party.ages, i)}`}
+                      aria-label={`${l.name ?? label}, ${childOf(party.ages, i)}`}
                       value={c.typed ? c.cost : ''}
                       placeholder={l.byRules[i].cost.toFixed(2)}
                       onChange={e => setAmount(l.itemIndex, i, e.target.value === '' ? null : Math.max(0, parseFloat(e.target.value) || 0))}
@@ -68,7 +69,7 @@ export default function ChildSlotPrices({ slot, label, config, party, onChange }
               </div>
             </div>
           ))}
-          <p className="text-gray-400">Cost per child, before markup. Empty = your child prices in Settings.</p>
+          <p className="text-gray-400">{t('Cost per child, before markup. Empty = your child prices in Settings.')}</p>
         </div>
       )}
     </div>

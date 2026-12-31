@@ -8,13 +8,13 @@ import { calculateDay, convertAmount } from '../lib/calculator'
 import SlotRow from './SlotRow'
 import MoreMenu from './MoreMenu'
 import ChildSlotPrices from './ChildSlotPrices'
-import { gridPartyText } from '../lib/children'
+import { useGridWords } from '../useGridWords'
+import { msg } from '@/lib/i18n/core'
 import { childParty } from '@/lib/pricing/child-price'
 import CitySelect from '@/components/CitySelect'
 import { nearby } from '@/lib/maps/travel'
 import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
-import { getCurrencySymbol } from '@/lib/currency'
 import { optionCities } from '../lib/option-filters'
 import { routeCards } from '@/lib/pricing/route-vehicles'
 import { optionsOfEveryTier } from '../lib/rate-options'
@@ -85,15 +85,14 @@ const APPLY_TO_ALL_SLOTS = new Set(['water'])
 const NILE_STOPS = new Set(['luxor', 'esna', 'edfu', 'kom ombo', 'aswan'])
 
 export default function DayRow({ day, allDays, config, rates: tripRates, onToggleExpand, onUpdateSlot, onUpdateDay, onRemoveDay, onApplyToAllDays, blocks, onApplyBlock, blockNote, onDismissBlockNote, onSaveAsBlock, onRewriteDescription, rewriting, writtenFrom, drive }: DayRowProps) {
+  const { t, language, signed, shortPrice, partyOf, noteWords } = useGridWords()
   // Hotels and ships at the price of this night (lib/rates/night-rates).
   const rates = ratesForNight(tripRates, config.startDate, day.dayNumber)
   const calc: DayCalc = calculateDay(day, config)
   // Children with prices of their own: "per person" is then the adult's.
   const party = childParty(config)
-  const each = party ? 'per adult' : 'per person'
+  const each = party ? t('per adult') : t('per person')
   const cv = (n: number) => convertAmount(n, config.exchangeRate)
-  // The app's own symbols for all 12 currencies (it knew three).
-  const sym = getCurrencySymbol(config.currency)
 
   // Day-type + component override panel — collapsed by default to keep the
   // day editor tight; operators who care about the rich completeness gate
@@ -147,7 +146,7 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
     .flatMap(def => {
       const slot = day.slots.find(s => s.slotId === def.slotId)
       if (!slot) return []
-      if (slot.customAmount > 0) return [`${def.label} ${sym}${cv(slot.customAmount).toFixed(0)}`]
+      if (slot.customAmount > 0) return [`${t(def.label)} ${shortPrice(cv(slot.customAmount), config.currency)}`]
       return slot.selectedItems.map(i => i.name)
     })
 
@@ -382,12 +381,12 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
         ? () => onApplyToAllDays(def.slotId, getSlotValue(def.slotId))
         : undefined}
     />
-    {party && <ChildSlotPrices slot={getSlotValue(def.slotId)} label={def.label} config={config} party={party} onChange={(val) => onUpdateSlot(def.slotId, val)} />}
+    {party && <ChildSlotPrices slot={getSlotValue(def.slotId)} label={t(def.label)} config={config} party={party} onChange={(val) => onUpdateSlot(def.slotId, val)} />}
     {shipThatCovers && (besideShip.includes(def.slotId) || (def.slotId === 'entrance_fees' && besideShip.length === 0)) && (
       <p className="px-5 pb-2 text-xs text-amber-700 sm:pl-[9.25rem]">
         {besideShip.length === 0
-          ? <>{shipThatCovers} includes the sightseeing: tickets, guide and transport are in its price. Add one only if the ship doesn&apos;t cover it.</>
-          : <>Charged on top of {shipThatCovers}, whose price includes the sightseeing. Keep it only if the ship doesn&apos;t cover it.</>}
+          ? t('{ship} includes the sightseeing: tickets, guide and transport are in its price. Add one only if the ship doesn\'t cover it.', { ship: shipThatCovers })
+          : t('Charged on top of {ship}, whose price includes the sightseeing. Keep it only if the ship doesn\'t cover it.', { ship: shipThatCovers })}
       </p>
     )}
     </div>
@@ -395,7 +394,7 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
 
   // Said differently from what this kind of day usually holds.
   const adjusted = (['overnight', 'hasSightseeing', 'airportArrival', 'airportDeparture', 'hotelCheckIn', 'hotelCheckOut', 'intercity'] as const).some(k => day[k] !== undefined && day[k] !== null)
-  const fmt = (n: number) => `${sym}${cv(n).toFixed(2)}`
+  const fmt = (n: number) => signed(cv(n), config.currency)
   // A day built from a block in the catalog says which one — it is already a
   // catalog day, so no "use a block" offer (operator, 2026-10-10). A code the
   // catalog no longer holds (block renamed or deleted since) reads as a new
@@ -404,9 +403,9 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
   const text = (day.description ?? '').trim()
   const rewriteButton = onRewriteDescription && (
     <button type="button" onClick={() => { setTextOpen(true); onRewriteDescription() }} disabled={rewriting}
-      title="Write this day from your Content Library and Writing Rules"
+      title={t('Write this day from your Content Library and Writing Rules')}
       className="shrink-0 text-xs font-medium text-primary-700 hover:underline disabled:opacity-50">
-      {rewriting ? 'Writing…' : text ? 'Rewrite from library' : 'Write from library'}
+      {rewriting ? t('Writing…') : text ? t('Rewrite from library') : t('Write from library')}
     </button>
   )
   // The two halves of a day's cost, each a small sheet: a coloured title bar
@@ -426,7 +425,7 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
         </div>
         <div className={`relative py-1 sm:before:absolute sm:before:inset-y-0 sm:before:left-0 sm:before:w-[8.75rem] sm:before:content-[''] ${look.column}`}>
           {slots.filter(shown).map(def => renderSlot(def))}
-          {!slots.some(shown) && <p className="relative px-5 py-2 text-sm text-gray-500 sm:pl-[9.25rem]">Nothing yet</p>}
+          {!slots.some(shown) && <p className="relative px-5 py-2 text-sm text-gray-500 sm:pl-[9.25rem]">{t('Nothing yet')}</p>}
         </div>
       </section>
     )
@@ -441,20 +440,21 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
         <div className="min-w-0 flex-1">
           <input
             type="text"
-            value={day.title}
+            // A day nobody named is kept as "Day 3": shown in the reader's words.
+            value={language !== 'en' && day.title === `Day ${day.dayNumber}` ? '' : day.title}
             onChange={(e) => onUpdateDay({ title: e.target.value })}
             onClick={(e) => e.stopPropagation()}
-            aria-label={`Title of day ${day.dayNumber}`}
+            aria-label={t('Title of day {n}', { n: day.dayNumber })}
             className={`-ml-1.5 w-full max-w-xl truncate rounded-md border !border-transparent bg-transparent px-1.5 py-0.5 font-semibold text-gray-900 hover:!border-gray-200 focus:!border-gray-300 focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary-200 ${day.isExpanded ? 'text-base' : 'text-sm'}`}
-            placeholder={`Day ${day.dayNumber}`}
+            placeholder={t('Day {n}', { n: day.dayNumber })}
           />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-500">
             <CitySelect
               value={day.city}
               onChange={(city) => onUpdateDay({ city })}
               onClick={(e) => e.stopPropagation()}
-              placeholder="City"
-              aria-label="City"
+              placeholder={t('City')}
+              aria-label={t('City')}
               className="-ml-1 w-28 rounded border-none bg-transparent px-1 text-xs text-gray-600 focus:outline-none focus:ring-1 focus:ring-primary-200"
             />
             {day.isExpanded && (
@@ -462,33 +462,33 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
                 value={activeDayType}
                 onChange={(e) => onUpdateDay({ dayType: e.target.value as DayType })}
                 onClick={(e) => e.stopPropagation()}
-                aria-label="Kind of day"
-                title="What happens on this day: saved with the itinerary"
+                aria-label={t('Kind of day')}
+                title={t('What happens on this day: saved with the itinerary')}
                 className="max-w-full rounded border-none bg-transparent px-1 text-xs text-gray-600 focus:outline-none focus:ring-1 focus:ring-primary-200"
               >
-                {DAY_TYPES.map(t => (
-                  <option key={t} value={t}>{DAY_TYPE_LABELS[t]}</option>
+                {DAY_TYPES.map(kind => (
+                  <option key={kind} value={kind}>{t(DAY_TYPE_LABELS[kind])}</option>
                 ))}
               </select>
             )}
             {day.isExpanded && adjusted && !showDayTypeOverrides && (
-              <button type="button" onClick={(e) => { e.stopPropagation(); setShowDayTypeOverrides(true) }} className="font-medium text-primary-700 hover:underline">Adjusted</button>
+              <button type="button" onClick={(e) => { e.stopPropagation(); setShowDayTypeOverrides(true) }} className="font-medium text-primary-700 hover:underline">{t('Adjusted')}</button>
             )}
             {drive && !(drive.long && day.isExpanded) && (
               <span
                 className={`flex items-center gap-1 ${drive.long ? 'font-medium text-amber-700' : ''}`}
-                title={drive.long ? longDriveMessage(drive) : `${drive.kind === 'day-trip' ? `${drive.from} ↔ ${drive.to}, there and back` : drive.legs.map(l => l.from).concat(drive.to).join(' → ')}${drive.estimate ? ' (rough estimate)' : ''}`}
+                title={drive.long ? longDriveMessage(drive, noteWords) : `${drive.kind === 'day-trip' ? t('{from} ↔ {to}, there and back', { from: drive.from, to: drive.to }) : drive.legs.map(l => l.from).concat(drive.to).join(' → ')}${drive.estimate ? ` (${t('rough estimate')})` : ''}`}
               >
                 {drive.long && <AlertTriangle className="h-3 w-3" aria-hidden />}
-                {formatDriveTime(drive.minutes)} by road
+                {t('{time} by road', { time: formatDriveTime(drive.minutes) })}
               </span>
             )}
           </div>
           {drive?.long && day.isExpanded && (
-            <p className="mt-1 flex items-start gap-1 text-xs text-amber-700"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />{longDriveMessage(drive)}</p>
+            <p className="mt-1 flex items-start gap-1 text-xs text-amber-700"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />{longDriveMessage(drive, noteWords)}</p>
           )}
           {!day.isExpanded && (
-            <p className="mt-0.5 truncate text-xs text-gray-500" title={chosen.join(' · ')}>{chosen.length === 0 ? 'No services yet' : chosen.join(' · ')}</p>
+            <p className="mt-0.5 truncate text-xs text-gray-500" title={chosen.join(' · ')}>{chosen.length === 0 ? t('No services yet') : chosen.join(' · ')}</p>
           )}
         </div>
 
@@ -502,24 +502,24 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
             <BlockPicker
               blocks={blocks}
               onPick={onApplyBlock}
-              label="Use a block"
+              label={t('Use a block')}
               current={fromBlock?.code}
-              title={fromBlock ? `Built from your day block ${fromBlock.code} — ${fromBlock.name}. Click to switch to another block.` : 'Use a day block for this day'}
+              title={fromBlock ? t('Built from your day block {code} — {name}. Click to switch to another block.', { code: fromBlock.code, name: fromBlock.name }) : t('Use a day block for this day')}
               compact
             />
           )}
           <MoreMenu
-            label={`More for day ${day.dayNumber}`}
+            label={t('More for day {n}', { n: day.dayNumber })}
             className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100"
             items={[
-              ...(onSaveAsBlock && blocks && onApplyBlock && !fromBlock ? [{ label: 'Save as a day block', hint: 'Keep this day in your catalog', icon: <BookmarkPlus className="h-4 w-4" />, onClick: onSaveAsBlock }] : []),
-              ...(day.isExpanded ? [{ label: showDayTypeOverrides ? 'Hide what happens this day' : 'What happens this day', hint: 'Check-in, airport, sightseeing, road or flight', icon: <SlidersHorizontal className="h-4 w-4" />, onClick: () => setShowDayTypeOverrides(v => !v) }] : []),
-              { label: 'Remove day', icon: <Trash2 className="h-4 w-4" />, onClick: onRemoveDay, red: true },
+              ...(onSaveAsBlock && blocks && onApplyBlock && !fromBlock ? [{ label: t('Save as a day block'), hint: t('Keep this day in your catalog'), icon: <BookmarkPlus className="h-4 w-4" />, onClick: onSaveAsBlock }] : []),
+              ...(day.isExpanded ? [{ label: showDayTypeOverrides ? t('Hide what happens this day') : t('What happens this day'), hint: t('Check-in, airport, sightseeing, road or flight'), icon: <SlidersHorizontal className="h-4 w-4" />, onClick: () => setShowDayTypeOverrides(v => !v) }] : []),
+              { label: t('Remove day'), icon: <Trash2 className="h-4 w-4" />, onClick: onRemoveDay, red: true },
             ]}
           >
             <MoreVertical className="h-4 w-4" aria-hidden />
           </MoreMenu>
-          <button type="button" onClick={(e) => { e.stopPropagation(); onToggleExpand() }} aria-expanded={day.isExpanded} aria-label={`${day.isExpanded ? 'Close' : 'Open'} day ${day.dayNumber}`}
+          <button type="button" onClick={(e) => { e.stopPropagation(); onToggleExpand() }} aria-expanded={day.isExpanded} aria-label={day.isExpanded ? t('Close day {n}', { n: day.dayNumber }) : t('Open day {n}', { n: day.dayNumber })}
             className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100">
             {day.isExpanded ? <ChevronUp className="h-4 w-4" aria-hidden /> : <ChevronDown className="h-4 w-4" aria-hidden />}
           </button>
@@ -532,32 +532,32 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
         const tone = blockNote.kind === 'applied' && blockNote.toPick.length === 0
           ? 'bg-green-50 border-green-100 text-green-900'
           : 'bg-amber-50 border-amber-100 text-amber-900'
-        const by = blockNote.by === 'shorthand' ? ' (your shorthand)' : blockNote.by === 'ai' ? ' (matched by AI)' : ''
+        const by = blockNote.by === 'shorthand' ? ` (${t('your shorthand')})` : blockNote.by === 'ai' ? ` (${t('matched by AI')})` : ''
         return (
           <div className={`px-5 py-2 border-t text-xs flex items-start justify-between gap-2 ${tone}`} onClick={(e) => e.stopPropagation()}>
             <span>
               {blockNote.kind === 'applied' && (
                 <>
-                  From day block {blockNote.code}{by}.
-                  {blockNote.toPick.length > 0 && <> No rate found &mdash; pick these yourself: {blockNote.toPick.join('; ')}.</>}
+                  {t('From day block {code}', { code: blockNote.code ?? '' })}{by}.
+                  {blockNote.toPick.length > 0 && ` ${t('No rate found — pick these yourself: {list}.', { list: blockNote.toPick.join('; ') })}`}
                 </>
               )}
               {blockNote.kind === 'suggested' && (
                 <>
-                  Looks like day block {blockNote.code}{blockNote.reason ? ` — ${blockNote.reason}` : ''}. Not applied: confirm it.
+                  {t('Looks like day block {code}. Not applied: confirm it.', { code: `${blockNote.code}${blockNote.reason ? ` — ${blockNote.reason}` : ''}` })}
                   {suggested && onApplyBlock && (
                     <button type="button" onClick={() => onApplyBlock(suggested)} className="ml-2 font-medium underline">
-                      Use {suggested.code}
+                      {t('Use {name}', { name: suggested.code })}
                     </button>
                   )}
                 </>
               )}
               {blockNote.kind === 'unmatched' && (
-                <>No day block fits this day{blockNote.reason ? ` (${blockNote.reason})` : ''}: its services are the AI&rsquo;s reading of your text &mdash; check them.</>
+                <>{t('No day block fits this day')}{blockNote.reason ? ` (${blockNote.reason})` : ''}: {t('its services are the AI’s reading of your text — check them.')}</>
               )}
             </span>
             {onDismissBlockNote && (
-              <button type="button" onClick={onDismissBlockNote} className="shrink-0 hover:underline">Dismiss</button>
+              <button type="button" onClick={onDismissBlockNote} className="shrink-0 hover:underline">{t('Dismiss')}</button>
             )}
           </div>
         )
@@ -574,30 +574,30 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
                   onChange={(e) => onUpdateDay({ description: e.target.value })}
                   rows={5}
                   autoFocus
-                  aria-label={`Description of day ${day.dayNumber}`}
+                  aria-label={t('Description of day {n}', { n: day.dayNumber })}
                   className="w-full resize-y rounded-md border border-gray-200 bg-white px-2.5 py-2 text-sm leading-6 text-gray-700 focus:outline-none focus:ring-1 focus:ring-primary-200"
-                  placeholder="What the customer reads about this day"
+                  placeholder={t('What the customer reads about this day')}
                 />
                 <div className="mt-1 flex items-center justify-between gap-3">
                   <span className="truncate text-xs text-gray-500">
                     {writtenFrom && (writtenFrom.length > 0
-                      ? <>From your library: {writtenFrom.map(s => `${s.name}${s.otherTier ? ` (${s.tier} text)` : ''}`).join(' · ')}</>
-                      : 'Nothing for this day in your library — written from the day’s services')}
+                      ? t('From your library: {list}', { list: writtenFrom.map(s => `${s.name}${s.otherTier ? ` (${t('{tier} text', { tier: s.tier ?? '' })})` : ''}`).join(' · ') })
+                      : t('Nothing for this day in your library — written from the day’s services'))}
                   </span>
                   <span className="flex shrink-0 items-center gap-3">
                     {rewriteButton}
-                    <button type="button" onClick={() => setTextOpen(false)} className="text-xs font-medium text-gray-600 hover:underline">Close</button>
+                    <button type="button" onClick={() => setTextOpen(false)} className="text-xs font-medium text-gray-600 hover:underline">{t('Close')}</button>
                   </span>
                 </div>
               </>
             ) : text ? (
               <button type="button" onClick={() => setTextOpen(true)} className="group/text flex w-full items-baseline gap-2 text-left">
                 <span className="min-w-0 flex-1 truncate text-sm text-gray-600">{text}</span>
-                <span className="shrink-0 text-xs font-medium text-primary-700 group-hover/text:underline">Read and edit</span>
+                <span className="shrink-0 text-xs font-medium text-primary-700 group-hover/text:underline">{t('Read and edit')}</span>
               </button>
             ) : (
               <div className="flex items-center gap-4">
-                <button type="button" onClick={() => setTextOpen(true)} className="text-xs font-medium text-primary-700 hover:underline">Add a description</button>
+                <button type="button" onClick={() => setTextOpen(true)} className="text-xs font-medium text-primary-700 hover:underline">{t('Add a description')}</button>
                 {rewriteButton}
               </div>
             )}
@@ -607,12 +607,12 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
             <div className="border-t border-gray-100 bg-gray-50 px-5 py-3 sm:pl-[3.75rem]">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-sm">
                 {([
-                  ['overnight', 'Overnight'],
-                  ['hasSightseeing', 'Sightseeing'],
-                  ['airportArrival', 'Airport arrival'],
-                  ['airportDeparture', 'Airport departure'],
-                  ['hotelCheckIn', 'Hotel check-in'],
-                  ['hotelCheckOut', 'Hotel check-out'],
+                  ['overnight', msg('Overnight')],
+                  ['hasSightseeing', msg('Sightseeing')],
+                  ['airportArrival', msg('Airport arrival')],
+                  ['airportDeparture', msg('Airport departure')],
+                  ['hotelCheckIn', msg('Hotel check-in')],
+                  ['hotelCheckOut', msg('Hotel check-out')],
                 ] as const).map(([key, label]) => {
                   const isOverridden = day[key] !== undefined && day[key] !== null
                   const eff = effective(key)
@@ -624,13 +624,13 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
                         onChange={(e) => onUpdateDay({ [key]: e.target.checked } as Partial<GridDay>)}
                         className="h-3 w-3 rounded border-gray-300 text-primary-600 focus:ring-primary-400"
                       />
-                      <span className={isOverridden ? 'font-semibold text-primary-700' : ''}>{label}</span>
+                      <span className={isOverridden ? 'font-semibold text-primary-700' : ''}>{t(label)}</span>
                       {isOverridden && (
                         <button
                           type="button"
                           onClick={(e) => { e.preventDefault(); onUpdateDay({ [key]: undefined } as Partial<GridDay>) }}
                           className="text-xs text-primary-400 hover:text-primary-700"
-                          title="Clear override (use the preset's default)"
+                          title={t("Clear override (use the preset's default)")}
                         >
                           ⨯
                         </button>
@@ -639,24 +639,24 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
                   )
                 })}
                 <label className="flex items-center gap-1.5 col-span-2 sm:col-span-3 text-gray-700">
-                  <span>Intercity:</span>
+                  <span>{t('Intercity:')}</span>
                   <select
                     value={effectiveIntercity}
                     onChange={(e) => onUpdateDay({ intercity: e.target.value as Intercity })}
                     className="text-xs border border-gray-200 rounded px-2 py-0.5"
                   >
-                    <option value="none">none</option>
-                    <option value="road">road</option>
-                    <option value="flight">flight</option>
+                    <option value="none">{t('none', undefined, 'intercity')}</option>
+                    <option value="road">{t('road', undefined, 'intercity')}</option>
+                    <option value="flight">{t('flight')}</option>
                   </select>
                   {day.intercity !== undefined && day.intercity !== null && (
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); onUpdateDay({ intercity: undefined } as Partial<GridDay>) }}
                       className="text-xs text-primary-400 hover:text-primary-700"
-                      title="Clear override"
+                      title={t('Clear override')}
                     >
-                      reset
+                      {t('reset')}
                     </button>
                   )}
                 </label>
@@ -665,30 +665,30 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
           )}
 
           <div className="space-y-3">
-            {section('group', 'Shared by the group', config.pax > 1 ? `split between ${config.pax} people` : '', `${fmt(calc.groupTotal)} in total`, GROUP_SLOTS)}
-            {section('per-person', party ? 'For each adult' : 'For each person', party ? 'children’s prices are under each service' : config.pax > 1 ? 'every traveller pays this' : '', `${fmt(calc.perPersonTotal)} each`, PP_SLOTS)}
+            {section('group', t('Shared by the group'), config.pax > 1 ? t('split between {count} people', { count: config.pax }) : '', t('{price} in total', { price: fmt(calc.groupTotal) }), GROUP_SLOTS)}
+            {section('per-person', party ? t('For each adult') : t('For each person'), party ? t('children’s prices are under each service') : config.pax > 1 ? t('every traveller pays this') : '', t('{price} each', { price: fmt(calc.perPersonTotal) }), PP_SLOTS)}
           </div>
 
           {/* Add what the day does not have yet, and how its price is made */}
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-gray-100 px-5 py-3">
             <MoreMenu
-              label={`Add a service to day ${day.dayNumber}`}
+              label={t('Add a service to day {n}', { n: day.dayNumber })}
               up
               align="left"
               className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:border-gray-300 hover:bg-gray-50"
               items={[
                 ...addable.map(def => ({
-                  label: def.label,
+                  label: t(def.label),
                   onClick: () => { setRevealed(prev => new Set(prev).add(def.slotId)); setJustAdded(def.slotId) },
                 })),
-                { label: showEmpty ? 'Hide empty services' : 'Show all services', apart: addable.length > 0, onClick: () => { setShowEmpty(v => !v); setRevealed(new Set()); setJustAdded(null) } },
+                { label: showEmpty ? t('Hide empty services') : t('Show all services'), apart: addable.length > 0, onClick: () => { setShowEmpty(v => !v); setRevealed(new Set()); setJustAdded(null) } },
               ]}
             >
-              <Plus className="h-4 w-4" aria-hidden /> Add a service
+              <Plus className="h-4 w-4" aria-hidden /> {t('Add a service')}
             </MoreMenu>
             <p className="text-xs tabular-nums text-gray-500">
-              Group share {fmt(calc.groupPerPerson)} + own {fmt(calc.perPersonTotal)} = <span className="text-sm font-semibold text-gray-900">{fmt(calc.dailyPerPerson)}</span> {each}
-              <span className="mx-1.5" aria-hidden>·</span>{gridPartyText(config)}: {fmt(calc.dailyTotal)}
+              {t('Group share {group} + own {own}', { group: fmt(calc.groupPerPerson), own: fmt(calc.perPersonTotal) })} = <span className="text-sm font-semibold text-gray-900">{fmt(calc.dailyPerPerson)}</span> {each}
+              <span className="mx-1.5" aria-hidden>·</span>{partyOf(config)}: {fmt(calc.dailyTotal)}
             </p>
           </div>
         </div>

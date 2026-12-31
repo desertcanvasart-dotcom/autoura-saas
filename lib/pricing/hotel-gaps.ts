@@ -8,6 +8,7 @@
 //
 // Pure: the parse supplies what the AI read and what the grid picked.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import { titleSaysAboard } from '@/lib/pricing/meal-cruise'
 
 export interface NamedStay {
@@ -80,27 +81,36 @@ export function inCatalog(name: string, catalog: readonly string[]): boolean {
   })
 }
 
-const dayList = (n: number[]) => (n.length === 1 ? `night ${n[0]}` : `nights ${n.join(', ')}`)
 
 /** What to tell the operator about the trip's nights. */
-export function hotelGapNotes(input: HotelGapInput): string[] {
-  if (!input.sellsHotels) return offShipNights(input)
+export function hotelGapNotes(input: HotelGapInput, words: Words = ENGLISH): string[] {
+  const { t } = words
+  if (!input.sellsHotels) return offShipNights(input, words)
   const notes: string[] = []
   if (input.ownHotels) {
-    notes.push(`The customer seems to book their own hotels, but ${input.packageName} sells hotels. If they do, choose Tours only, and the nights are left to them.`)
+    notes.push(t('The customer seems to book their own hotels, but {package} sells hotels. If they do, choose Tours only, and the nights are left to them.', { package: input.packageName }))
   }
   const missing = input.named.filter(h => h.name.trim() && !inCatalog(h.name, input.catalog))
   const said = new Set<number>()
   for (const h of missing) {
     const nights = [...new Set(h.nights)].filter(n => Number.isInteger(n) && n > 0).sort((a, b) => a - b)
     nights.forEach(n => said.add(n))
-    notes.push(`The customer names ${h.name.trim()}${nights.length ? ` for ${dayList(nights)}` : ''}, which is not in Rates › Hotels, so no hotel is priced there. Add it in Rates › Hotels, or pick another hotel${input.ownHotels ? '' : ' — or, if the customer books their own hotels, choose Tours only'}.`)
+    const vars = { hotel: h.name.trim(), nights: nights.join(', ') }
+    notes.push([
+      nights.length === 0 ? t('The customer names {hotel}, which is not in Rates › Hotels, so no hotel is priced there.', vars)
+        : nights.length === 1 ? t('The customer names {hotel} for night {nights}, which is not in Rates › Hotels, so no hotel is priced there.', vars)
+          : t('The customer names {hotel} for nights {nights}, which is not in Rates › Hotels, so no hotel is priced there.', vars),
+      input.ownHotels ? t('Add it in Rates › Hotels, or pick another hotel.')
+        : t('Add it in Rates › Hotels, or pick another hotel — or, if the customer books their own hotels, choose Tours only.'),
+    ].join(' '))
   }
   // Every night but the last day's needs a bed.
   const ordered = [...input.days].sort((a, b) => a.dayNumber - b.dayNumber)
   const aboard = aboardDays(ordered)
   const empty = ordered.slice(0, -1).filter(d => !d.hasBed && !aboard.has(d.dayNumber) && !said.has(d.dayNumber)).map(d => d.dayNumber)
-  if (empty.length > 0) notes.push(`No hotel is picked for ${dayList(empty)}. Pick one on ${empty.length === 1 ? 'that day' : 'those days'}, or choose a package without hotels.`)
+  if (empty.length > 0) notes.push(empty.length === 1
+    ? t('No hotel is picked for night {nights}. Pick one on that day, or choose a package without hotels.', { nights: empty[0] })
+    : t('No hotel is picked for nights {nights}. Pick one on those days, or choose a package without hotels.', { nights: empty.join(', ') }))
   return notes
 }
 
@@ -110,12 +120,14 @@ export function hotelGapNotes(input: HotelGapInput): string[] {
  * no bed and no word (ITN-S-2026-1757, 2026-12-09). Said, with the package
  * that prices it.
  */
-function offShipNights(input: HotelGapInput): string[] {
+function offShipNights(input: HotelGapInput, { t }: Words): string[] {
   if (!input.sellsCruise) return []
   const ordered = [...input.days].sort((a, b) => a.dayNumber - b.dayNumber)
   const aboard = aboardDays(ordered)
   const ashore = ordered.slice(0, -1).filter(d => !d.hasBed && !aboard.has(d.dayNumber))
   if (ashore.length === 0) return []
   const where = ashore.map(d => `${d.dayNumber}${d.city ? ` (${d.city})` : ''}`).join(', ')
-  return [`${input.packageName} prices no hotels, but ${ashore.length === 1 ? 'night' : 'nights'} ${where} ${ashore.length === 1 ? 'is' : 'are'} not on the ship. Choose Cruise + Land to price the hotel there.`]
+  return [ashore.length === 1
+    ? t('{package} prices no hotels, but night {nights} is not on the ship. Choose Cruise + Land to price the hotel there.', { package: input.packageName, nights: where })
+    : t('{package} prices no hotels, but nights {nights} are not on the ship. Choose Cruise + Land to price the hotel there.', { package: input.packageName, nights: where })]
 }

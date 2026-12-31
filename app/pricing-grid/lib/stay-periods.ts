@@ -5,6 +5,7 @@
 // gives one hotel or ship two prices in one stay, or none for a night, the
 // Quote Builder says so: the figures would look like a mistake otherwise.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import { nightDate, priceOn } from '@/lib/rates/night-rates'
 import type { AllRates, GridDay, PassportType, RateOption } from '../types'
 import { dayList } from './grid-completeness'
@@ -65,5 +66,5 @@ export function stayNotes(days: readonly GridDay[], rates: Partial<AllRates>, st
 }
 
 /** "Days 1 and 2: 90.00 (Winter)". */
-export const partText = (p: StayPeriod, money: (n: number) => string): string =>
-  `${dayList(p.days)}: ${money(p.price)}${p.period ? ` (${p.period})` : ''}`
+export const partText = (p: StayPeriod, money: (n: number) => string, words: Words = ENGLISH): string =>
+  `${dayList(p.days, words)}: ${money(p.price)}${p.period ? ` (${p.period})` : ''}`

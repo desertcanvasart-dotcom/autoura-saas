@@ -15,6 +15,7 @@
 // the agency's Writing Rules. Read-only: the grid puts the text on the days,
 // and the normal save stores it. Counted as an AI generation.
 
+import { msg } from '@/lib/i18n/core'
 import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -94,13 +95,13 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({})) as Record<string, unknown>
     const days = (Array.isArray(body.days) ? body.days : []).slice(0, MAX_DAYS) as GridDay[]
     if (!days.every(d => d && Number.isInteger(d.dayNumber) && Array.isArray(d.slots))) {
-      return NextResponse.json({ success: false, error: 'The days are not in the expected shape' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('The days are not in the expected shape') }, { status: 400 })
     }
     const tier = typeof body.tier === 'string' && body.tier ? body.tier : 'standard'
     const mode = body.mode === 'rewrite' ? 'rewrite' : 'fill'
     const only = Array.isArray(body.dayNumbers) ? new Set((body.dayNumbers as unknown[]).map(Number)) : null
     if (mode === 'rewrite' && !only?.size) {
-      return NextResponse.json({ success: false, error: 'Say which day to rewrite' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Say which day to rewrite') }, { status: 400 })
     }
 
     // Fill never touches a day that already has a description: the team's
@@ -109,7 +110,7 @@ export async function POST(request: NextRequest) {
       (!only || only.has(d.dayNumber)) &&
       (mode === 'rewrite' || !String(d.description ?? '').trim()))
     if (targets.length === 0) {
-      return NextResponse.json({ success: true, data: { written: [], missing: [], note: 'Every day already has a description.' } })
+      return NextResponse.json({ success: true, data: { written: [], missing: [], note: msg('Every day already has a description.') } })
     }
 
     const gate = await gateVolume(supabase, tenant_id, 'ai_generations', 'AI generations this month')
@@ -163,7 +164,7 @@ export async function POST(request: NextRequest) {
 
     const written = acceptWritten(reply, dayNumbers)
     if (written.length === 0) {
-      return NextResponse.json({ success: false, error: 'The descriptions could not be written — try again.' }, { status: 502 })
+      return NextResponse.json({ success: false, error: msg('The descriptions could not be written — try again.') }, { status: 502 })
     }
     incrementVolumeUsage(tenant_id, 'ai_generations', await loadUsageAnchor(supabase, tenant_id))
 
@@ -191,6 +192,6 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     console.error('POST pricing-grid/write-days error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to write the descriptions' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to write the descriptions') }, { status: 500 })
   }
 }
