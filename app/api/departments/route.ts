@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { validateDepartmentInput, isNameTaken, findClaimConflict, type ClaimCheckDept } from '@/lib/departments'
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
     }
     const { supabase } = authResult
     if (!supabase) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
 
     const includeInactive = request.nextUrl.searchParams.get('includeInactive') === 'true'
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, data: data || [] })
   } catch (error) {
     console.error('Error in departments GET:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -58,10 +59,10 @@ export async function POST(request: NextRequest) {
     }
     const { supabase, tenant_id, role } = authResult
     if (!supabase) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
     if (!WRITE_ROLES.includes(role || '')) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 })
+      return NextResponse.json({ success: false, error: msg('Insufficient permissions') }, { status: 403 })
     }
 
     const body = await request.json().catch(() => ({}))
@@ -104,12 +105,12 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('Error creating department:', error)
-      return NextResponse.json({ success: false, error: 'Failed to create department' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to create department') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, data }, { status: 201 })
   } catch (error) {
     console.error('Error in departments POST:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

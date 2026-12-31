@@ -179,6 +179,10 @@ const TRANSLATED = [
   'components/DaysOffEditor.tsx',
   'components/maps/PositionPicker.tsx',
   'components/CitySelect.tsx',
+  'app/settings/team/page.tsx',
+  'app/settings/staff-directory/page.tsx',
+  'app/settings/departments/page.tsx',
+  'components/team/StaffViews.tsx',
 ]
 
 /** The same in every language: names, keys, examples. */

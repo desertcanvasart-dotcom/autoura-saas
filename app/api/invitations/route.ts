@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { gateStructural } from '@/lib/usage-enforcement'
 import { NextRequest, NextResponse } from 'next/server'
 import { sendMail } from '@/lib/email-send'
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
 
     if ((ROLE_RANK[authResult.role || ''] || 0) < ROLE_RANK.manager) {
       return NextResponse.json(
-        { success: false, error: 'Insufficient permissions' },
+        { success: false, error: msg('Insufficient permissions') },
         { status: 403 }
       )
     }
@@ -96,7 +97,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Error fetching invitations:', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch invitations' },
+      { success: false, error: msg('Failed to fetch invitations') },
       { status: 500 }
     )
   }
@@ -116,7 +117,7 @@ export async function POST(request: NextRequest) {
     const inviterRank = ROLE_RANK[authResult.role || ''] || 0
     if (inviterRank < ROLE_RANK.manager) {
       return NextResponse.json(
-        { success: false, error: 'Insufficient permissions' },
+        { success: false, error: msg('Insufficient permissions') },
         { status: 403 }
       )
     }
@@ -142,7 +143,7 @@ export async function POST(request: NextRequest) {
     // Validate email
     if (!email || !email.includes('@')) {
       return NextResponse.json(
-        { success: false, error: 'Valid email is required' },
+        { success: false, error: msg('Valid email is required') },
         { status: 400 }
       )
     }
@@ -150,13 +151,13 @@ export async function POST(request: NextRequest) {
     // Validate role
     if (!(role in ROLE_RANK)) {
       return NextResponse.json(
-        { success: false, error: 'Invalid role' },
+        { success: false, error: msg('Invalid role') },
         { status: 400 }
       )
     }
     if (ROLE_RANK[role] >= inviterRank) {
       return NextResponse.json(
-        { success: false, error: 'You can only invite roles below your own' },
+        { success: false, error: msg('You can only invite roles below your own') },
         { status: 403 }
       )
     }
@@ -185,7 +186,7 @@ export async function POST(request: NextRequest) {
 
       if (existingMember) {
         return NextResponse.json(
-          { success: false, error: 'This person is already a member of this workspace' },
+          { success: false, error: msg('This person is already a member of this workspace') },
           { status: 400 }
         )
       }
@@ -209,7 +210,7 @@ export async function POST(request: NextRequest) {
     // a refused create (a role above yours, the rate limit) lost it silently.
     if (existingInvitation && body.resend === true) {
       if (existingInvitation.role !== role) {
-        return NextResponse.json({ success: false, error: 'Resend the invitation with its own role' }, { status: 400 })
+        return NextResponse.json({ success: false, error: msg('Resend the invitation with its own role') }, { status: 400 })
       }
       const freshToken = crypto.randomBytes(32).toString('hex')
       const freshExpiry = new Date()
@@ -227,7 +228,7 @@ export async function POST(request: NextRequest) {
 
     if (existingInvitation) {
       return NextResponse.json(
-        { success: false, error: 'Pending invitation already exists for this email' },
+        { success: false, error: msg('Pending invitation already exists for this email') },
         { status: 400 }
       )
     }
@@ -282,7 +283,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error creating invitation:', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to create invitation' },
+      { success: false, error: msg('Failed to create invitation') },
       { status: 500 }
     )
   }
@@ -306,7 +307,7 @@ export async function DELETE(request: NextRequest) {
 
     if ((ROLE_RANK[authResult.role || ''] || 0) < ROLE_RANK.manager) {
       return NextResponse.json(
-        { success: false, error: 'Insufficient permissions' },
+        { success: false, error: msg('Insufficient permissions') },
         { status: 403 }
       )
     }
@@ -316,7 +317,7 @@ export async function DELETE(request: NextRequest) {
 
     if (!id) {
       return NextResponse.json(
-        { success: false, error: 'Invitation ID is required' },
+        { success: false, error: msg('Invitation ID is required') },
         { status: 400 }
       )
     }
@@ -336,7 +337,7 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     console.error('Error deleting invitation:', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to delete invitation' },
+      { success: false, error: msg('Failed to delete invitation') },
       { status: 500 }
     )
   }

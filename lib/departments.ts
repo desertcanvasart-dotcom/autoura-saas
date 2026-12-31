@@ -7,6 +7,7 @@
  * service_type, a name longer than the column).
  */
 
+import { msg } from '@/lib/i18n/core'
 import { isValidServiceType, normalizeServiceType } from '@/lib/service-types'
 
 /** departments.name is VARCHAR(100). */
@@ -44,11 +45,11 @@ export function validateDepartmentInput(
 
   if (!partial || input.name !== undefined) {
     if (typeof input.name !== 'string') {
-      return { ok: false, error: 'Name is required' }
+      return { ok: false, error: msg('Name is required') }
     }
     const name = input.name.trim()
     if (!name) {
-      return { ok: false, error: 'Name is required' }
+      return { ok: false, error: msg('Name is required') }
     }
     if (name.length > DEPARTMENT_NAME_MAX) {
       return { ok: false, error: `Name must be ${DEPARTMENT_NAME_MAX} characters or fewer` }
@@ -60,7 +61,7 @@ export function validateDepartmentInput(
     if (input.description === null || input.description === undefined || input.description === '') {
       value.description = null
     } else if (typeof input.description !== 'string') {
-      return { ok: false, error: 'Description must be text' }
+      return { ok: false, error: msg('Description must be text') }
     } else {
       value.description = input.description.trim() || null
     }
@@ -71,7 +72,7 @@ export function validateDepartmentInput(
       ? []
       : input.service_types
     if (!Array.isArray(raw)) {
-      return { ok: false, error: 'Service types must be a list' }
+      return { ok: false, error: msg('Service types must be a list') }
     }
     const seen = new Set<string>()
     for (const entry of raw) {
@@ -94,7 +95,7 @@ export function validateDepartmentInput(
     if (input.is_active === undefined) {
       value.is_active = true
     } else if (typeof input.is_active !== 'boolean') {
-      return { ok: false, error: 'Active flag must be true or false' }
+      return { ok: false, error: msg('Active flag must be true or false') }
     } else {
       value.is_active = input.is_active
     }

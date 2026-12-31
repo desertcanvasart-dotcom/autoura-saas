@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error recording heartbeat:', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to record heartbeat' },
+      { success: false, error: msg('Failed to record heartbeat') },
       { status: 500 }
     )
   }

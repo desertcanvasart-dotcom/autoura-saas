@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { memberIsActive } from '@/lib/member-status'
@@ -109,7 +110,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Error fetching profiles:', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch profiles' },
+      { success: false, error: msg('Failed to fetch profiles') },
       { status: 500 }
     )
   }

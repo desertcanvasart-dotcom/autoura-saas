@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -19,7 +20,7 @@ export async function GET(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -31,13 +32,13 @@ export async function GET(
 
     if (error) {
       console.error('Error fetching team member:', error)
-      return NextResponse.json({ error: 'Team member not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Team member not found') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in team member GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -63,7 +64,7 @@ export async function PUT(
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -93,12 +94,12 @@ export async function PUT(
       console.error('Error updating team member:', error)
       return NextResponse.json({ success: false, error: teamMemberSaveError(error) }, { status: error.code === '23505' ? 409 : 500 })
     }
-    if (!data) return NextResponse.json({ success: false, error: 'Team member not found' }, { status: 404 })
+    if (!data) return NextResponse.json({ success: false, error: msg('Team member not found') }, { status: 404 })
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in team member PUT:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -127,12 +128,12 @@ export async function DELETE(
 
     if (error) {
       console.error('Error deleting team member:', error)
-      return NextResponse.json({ error: 'Failed to delete team member' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to delete team member') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error in team member DELETE:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

@@ -13,11 +13,13 @@ import {
   Info,
   Users,
 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
+import { serviceTypeName, teamRefusal } from '@/components/team/team-refusal'
 import {
   ROUTABLE_SERVICE_TYPES,
   BACK_OFFICE_SERVICE_TYPES,
   ALL_SERVICE_TYPES,
-  serviceTypeLabel,
   normalizeServiceType,
 } from '@/lib/service-types'
 
@@ -41,6 +43,8 @@ interface TeamMember {
 const EMPTY_FORM = { name: '', description: '', service_types: [] as string[], is_active: true }
 
 export default function DepartmentsSettingsPage() {
+  const i18n = useI18n()
+  const { t, tn, language } = i18n
   const [departments, setDepartments] = useState<Department[]>([])
   const [members, setMembers] = useState<TeamMember[]>([])
   const [loading, setLoading] = useState(true)
@@ -72,7 +76,7 @@ export default function DepartmentsSettingsPage() {
       if (deptData.success) setDepartments(deptData.data || [])
       if (memberData.success) setMembers(memberData.data || [])
     } catch {
-      setError('Could not load departments')
+      setError(msg('Could not load departments'))
     } finally {
       setLoading(false)
     }
@@ -133,16 +137,16 @@ export default function DepartmentsSettingsPage() {
   const addCustomServiceType = () => {
     const cleaned = normalizeServiceType(customTypeInput)
     if (!cleaned) {
-      setCustomTypeNotice('Type a name — letters, numbers, spaces or dashes.')
+      setCustomTypeNotice(t('Type a name — letters, numbers, spaces or dashes.'))
       return
     }
     if (form.service_types.includes(cleaned)) {
-      setCustomTypeNotice(`Already on this department: ${cleaned}`)
+      setCustomTypeNotice(t('Already on this department: {type}', { type: cleaned }))
       return
     }
     const owner = claimedBy(cleaned)
     if (owner) {
-      setCustomTypeNotice(`"${cleaned}" is already handled by ${owner} — tasks route to one department per service type.`)
+      setCustomTypeNotice(t('"{type}" is already handled by {department} — tasks route to one department per service type.', { type: cleaned, department: owner }))
       return
     }
     setCustomTypeNotice(null)
@@ -167,17 +171,17 @@ export default function DepartmentsSettingsPage() {
       const result = await response.json().catch(() => ({}))
 
       if (!response.ok || result.success === false) {
-        setError(result.error || 'Could not save the department')
+        setError(result.error ? teamRefusal(i18n, result.error) : t('Could not save the department'))
         return
       }
 
       setShowModal(false)
       setEditing(null)
       setForm(EMPTY_FORM)
-      setNotice(editing ? 'Department updated' : 'Department created')
+      setNotice(editing ? t('Department updated') : t('Department created'))
       await loadAll()
     } catch {
-      setError('Could not save the department')
+      setError(t('Could not save the department'))
     } finally {
       setSaving(false)
     }
@@ -196,28 +200,28 @@ export default function DepartmentsSettingsPage() {
       const result = await response.json().catch(() => ({}))
 
       if (!response.ok || result.success === false) {
-        setError(result.error || 'Could not delete the department')
+        setError(result.error ? teamRefusal(i18n, result.error) : t('Could not delete the department'))
         return
       }
 
       const movedMembers: number = result.moved?.team_members || 0
       const movedTasks: number = result.moved?.tasks || 0
       const target = departments.find(d => d.id === moveTo)
-      const where = target ? `moved to ${target.name}` : 'left with no department'
-      const parts = [
-        movedMembers > 0 ? `${movedMembers} team member${movedMembers === 1 ? '' : 's'}` : '',
-        movedTasks > 0 ? `${movedTasks} task${movedTasks === 1 ? '' : 's'}` : '',
-      ].filter(Boolean)
       const unrouted: string[] = result.unrouted || []
-      setNotice(
-        `Department deleted.` +
-        (parts.length ? ` ${parts.join(' and ')} ${where}.` : '') +
-        (unrouted.length ? ` No department now handles: ${unrouted.join(', ')}.` : '')
-      )
+      const parts = [
+        movedMembers > 0 ? tn(movedMembers, { one: '{count} team member', other: '{count} team members' }) : '',
+        movedTasks > 0 ? tn(movedTasks, { one: '{count} task', other: '{count} tasks' }) : '',
+      ].filter(Boolean)
+      const what = parts.length === 2 ? t('{a} and {b}', { a: parts[0], b: parts[1] }) : parts[0]
+      setNotice([
+        t('Department deleted.'),
+        !what ? '' : target ? t('{what} moved to {department}.', { what, department: target.name }) : t('{what} left with no department.', { what }),
+        unrouted.length ? t('No department now handles: {types}.', { types: unrouted.map(type => language === 'en' ? type : serviceTypeName(i18n, type)).join(', ') }) : '',
+      ].filter(Boolean).join(' '))
       setConfirmDelete(null)
       await loadAll()
     } catch {
-      setError('Could not delete the department')
+      setError(t('Could not delete the department'))
     } finally {
       setSaving(false)
     }
@@ -227,7 +231,7 @@ export default function DepartmentsSettingsPage() {
     return (
       <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-5xl flex items-center gap-2 text-gray-500">
         <Loader2 className="w-4 h-4 animate-spin" />
-        Loading departments…
+        {t('Loading departments…')}
       </div>
     )
   }
@@ -240,18 +244,16 @@ export default function DepartmentsSettingsPage() {
           className="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-700 transition-colors"
         >
           <Plus className="w-4 h-4" />
-          New department
+          {t('New department')}
         </button>
       </div>
 
       <div className="mb-4 flex gap-2 items-start p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-900">
         <Info className="w-4 h-4 mt-0.5 shrink-0" />
         <p>
-          Service types decide which department a generated task goes to. When an itinerary
-          generates tasks, each one is routed to the department that handles its service type —
-          so a service type no department covers produces an unassigned task.{' '}
+          {t("Service types decide which department a generated task goes to. When an itinerary generates tasks, each one is routed to the department that handles its service type — so a service type no department covers produces an unassigned task.")}{' '}
           <Link href="/settings/staff-directory" className="underline font-medium">
-            Assign staff to departments
+            {t('Assign staff to departments')}
           </Link>
           .
         </p>
@@ -260,7 +262,7 @@ export default function DepartmentsSettingsPage() {
       {notice && (
         <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800 flex justify-between">
           <span>{notice}</span>
-          <button onClick={() => setNotice(null)} aria-label="Dismiss">
+          <button onClick={() => setNotice(null)} aria-label={t('Dismiss')}>
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -269,13 +271,13 @@ export default function DepartmentsSettingsPage() {
       {error && !showModal && !confirmDelete && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 flex items-start gap-2">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-          <span>{error}</span>
+          <span>{t(error)}</span>
         </div>
       )}
 
       <div className="bg-white border border-gray-200 rounded-xl divide-y divide-gray-200">
         {departments.length === 0 && (
-          <p className="p-6 text-sm text-gray-500">No departments yet.</p>
+          <p className="p-6 text-sm text-gray-500">{t('No departments yet.')}</p>
         )}
 
         {departments.map(dept => (
@@ -286,12 +288,12 @@ export default function DepartmentsSettingsPage() {
                 {isBuiltIn(dept) && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-600 border border-gray-200">
                     <Lock className="w-3 h-3" />
-                    Built-in
+                    {t('Built-in')}
                   </span>
                 )}
                 {dept.is_active === false && (
                   <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 border border-amber-200">
-                    Inactive
+                    {t('Inactive')}
                   </span>
                 )}
                 {/* A real popover, not a title tooltip: the load already
@@ -304,14 +306,14 @@ export default function DepartmentsSettingsPage() {
                   className="relative group inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800 underline decoration-dotted underline-offset-2"
                 >
                   <Users className="w-3 h-3" />
-                  {memberCount(dept.id)} member{memberCount(dept.id) === 1 ? '' : 's'}
+                  {tn(memberCount(dept.id), { one: '{count} member', other: '{count} members' })}
                   {memberCount(dept.id) > 0 && (
                     <span className="absolute left-0 top-full mt-1 z-10 hidden group-hover:block group-focus-visible:block bg-white border border-gray-200 rounded-lg shadow-lg px-3 py-2 min-w-[10rem]">
                       {members
                         .filter(m => m.department_id === dept.id)
                         .map(m => (
                           <span key={m.id} className="block text-xs text-gray-700 whitespace-nowrap py-0.5">
-                            {m.name || 'Unnamed member'}
+                            {m.name || t('Unnamed member')}
                           </span>
                         ))}
                     </span>
@@ -325,14 +327,14 @@ export default function DepartmentsSettingsPage() {
 
               <div className="flex flex-wrap gap-1 mt-2">
                 {(dept.service_types || []).length === 0 && (
-                  <span className="text-xs text-gray-400">No service types — receives no generated tasks</span>
+                  <span className="text-xs text-gray-400">{t('No service types — receives no generated tasks')}</span>
                 )}
                 {(dept.service_types || []).map(type => (
                   <span
                     key={type}
                     className="px-2 py-0.5 rounded text-xs bg-primary-500/10 text-primary-700 border border-primary-500/20"
                   >
-                    {serviceTypeLabel(type)}
+                    {serviceTypeName(i18n, type)}
                   </span>
                 ))}
               </div>
@@ -344,20 +346,20 @@ export default function DepartmentsSettingsPage() {
                   isBuiltIn survives only as a guard for a stray NULL-tenant
                   row, which the API would refuse to write anyway. */}
               {isBuiltIn(dept) ? (
-                <span className="text-xs text-gray-400 px-2">Shared platform-wide</span>
+                <span className="text-xs text-gray-400 px-2">{t('Shared platform-wide')}</span>
               ) : (
                 <>
                   <button
                     onClick={() => openEdit(dept)}
                     className="p-2 text-gray-500 hover:text-gray-900 hover:bg-gray-100 rounded-lg"
-                    aria-label={`Edit ${dept.name}`}
+                    aria-label={t('Edit {name}', { name: dept.name })}
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => { setError(null); setMoveTo('none'); setConfirmDelete(dept) }}
                     className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg"
-                    aria-label={`Delete ${dept.name}`}
+                    aria-label={t('Delete {name}', { name: dept.name })}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -373,13 +375,13 @@ export default function DepartmentsSettingsPage() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">
-              {editing ? `Edit ${editing.name}` : 'New department'}
+              {editing ? t('Edit {name}', { name: editing.name }) : t('New department')}
             </h2>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label htmlFor="dept-name" className="block text-sm font-medium text-gray-700 mb-1">
-                  Name
+                  {t('Name')}
                 </label>
                 <input
                   id="dept-name"
@@ -393,7 +395,7 @@ export default function DepartmentsSettingsPage() {
 
               <div>
                 <label htmlFor="dept-description" className="block text-sm font-medium text-gray-700 mb-1">
-                  Description <span className="text-gray-400 font-normal">(optional)</span>
+                  {t('Description')} <span className="text-gray-400 font-normal">{t('(optional)')}</span>
                 </label>
                 <input
                   id="dept-description"
@@ -405,10 +407,10 @@ export default function DepartmentsSettingsPage() {
 
               <fieldset>
                 <legend className="block text-sm font-medium text-gray-700 mb-1">
-                  Service types handled
+                  {t('Service types handled')}
                 </legend>
                 <p className="text-xs text-gray-500 mb-2">
-                  Tasks generated for these services route to this department.
+                  {t('Tasks generated for these services route to this department.')}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {ROUTABLE_SERVICE_TYPES.map(type => {
@@ -417,7 +419,7 @@ export default function DepartmentsSettingsPage() {
                       <label
                         key={type.value}
                         className={`flex items-center gap-2 text-sm ${owner ? 'text-gray-400 cursor-not-allowed' : 'text-gray-700'}`}
-                        title={owner ? `Already handled by ${owner} — tasks route to one department per service type` : undefined}
+                        title={owner ? t('Already handled by {department} — tasks route to one department per service type', { department: owner }) : undefined}
                       >
                         <input
                           type="checkbox"
@@ -426,7 +428,7 @@ export default function DepartmentsSettingsPage() {
                           onChange={() => toggleServiceType(type.value)}
                           className="rounded border-gray-300 text-primary-500 focus:ring-primary-500 disabled:opacity-40"
                         />
-                        {type.label}
+                        {t(type.label)}
                         {owner && <span className="text-xs text-gray-400">· {owner}</span>}
                       </label>
                     )
@@ -436,18 +438,17 @@ export default function DepartmentsSettingsPage() {
                 {/* Custom types (B-item 5): the tenant's own vocabulary —
                     routing matches whatever the department owns. */}
                 <p className="text-xs text-gray-500 mt-3 mb-2">
-                  Custom service types. Tasks whose service type matches route here too —
-                  useful when your services carry your own categories.
+                  {t('Custom service types. Tasks whose service type matches route here too — useful when your services carry your own categories.')}
                 </p>
                 {form.service_types.filter(t => !CURATED_TYPE_VALUES.has(t)).length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mb-2">
-                    {form.service_types.filter(t => !CURATED_TYPE_VALUES.has(t)).map(t => (
-                      <span key={t} className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#e8ede3] text-[#4a5c35] rounded text-xs font-mono">
-                        {t}
+                    {form.service_types.filter(type => !CURATED_TYPE_VALUES.has(type)).map(type => (
+                      <span key={type} className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#e8ede3] text-[#4a5c35] rounded text-xs font-mono">
+                        {type}
                         <button
                           type="button"
-                          aria-label={`Remove ${t}`}
-                          onClick={() => toggleServiceType(t)}
+                          aria-label={t('Remove {name}', { name: type })}
+                          onClick={() => toggleServiceType(type)}
                           className="hover:text-red-700"
                         >
                           ×
@@ -462,7 +463,7 @@ export default function DepartmentsSettingsPage() {
                     value={customTypeInput}
                     onChange={e => { setCustomTypeInput(e.target.value); setCustomTypeNotice(null) }}
                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustomServiceType() } }}
-                    placeholder="Add custom service type"
+                    placeholder={t('Add custom service type')}
                     className="flex-1 px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
                   />
                   <button
@@ -470,12 +471,12 @@ export default function DepartmentsSettingsPage() {
                     onClick={addCustomServiceType}
                     className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
                   >
-                    Add
+                    {t('Add')}
                   </button>
                 </div>
                 {customTypeInput && normalizeServiceType(customTypeInput) !== customTypeInput.trim() && (
                   <p className="text-xs text-gray-500 mt-1">
-                    Will be saved as: <span className="font-mono">{normalizeServiceType(customTypeInput) || '—'}</span>
+                    {t('Will be saved as:')} <span className="font-mono">{normalizeServiceType(customTypeInput) || '—'}</span>
                   </p>
                 )}
                 {customTypeNotice && (
@@ -483,8 +484,7 @@ export default function DepartmentsSettingsPage() {
                 )}
 
                 <p className="text-xs text-gray-500 mt-3 mb-2">
-                  Back-office work. No itinerary service produces these, so they never generate tasks —
-                  they only describe what the department does.
+                  {t('Back-office work. No itinerary service produces these, so they never generate tasks — they only describe what the department does.')}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {BACK_OFFICE_SERVICE_TYPES.map(type => (
@@ -495,7 +495,7 @@ export default function DepartmentsSettingsPage() {
                         onChange={() => toggleServiceType(type.value)}
                         className="rounded border-gray-300 text-primary-500 focus:ring-primary-500"
                       />
-                      {type.label}
+                      {t(type.label)}
                     </label>
                   ))}
                 </div>
@@ -508,7 +508,7 @@ export default function DepartmentsSettingsPage() {
                   onChange={e => setForm({ ...form, is_active: e.target.checked })}
                   className="rounded border-gray-300 text-primary-500 focus:ring-primary-500"
                 />
-                Active — inactive departments stay on existing records but are hidden from pickers
+                {t('Active — inactive departments stay on existing records but are hidden from pickers')}
               </label>
 
               {error && (
@@ -523,7 +523,7 @@ export default function DepartmentsSettingsPage() {
                   onClick={() => { setShowModal(false); setError(null) }}
                   className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
@@ -531,7 +531,7 @@ export default function DepartmentsSettingsPage() {
                   className="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 text-sm"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {editing ? 'Save changes' : 'Create department'}
+                  {editing ? t('Save changes') : t('Create department')}
                 </button>
               </div>
             </form>
@@ -544,7 +544,7 @@ export default function DepartmentsSettingsPage() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-xl max-w-md w-full p-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-2">
-              Delete {confirmDelete.name}?
+              {t('Delete {name}?', { name: confirmDelete.name })}
             </h2>
             {(() => {
               // Where its people and tasks go. Any active department may take
@@ -553,26 +553,27 @@ export default function DepartmentsSettingsPage() {
               const targets = departments.filter(d => d.id !== confirmDelete.id && d.is_active !== false)
               const target = targets.find(d => d.id === moveTo)
               const types = confirmDelete.is_active === false ? [] : confirmDelete.service_types || []
+              const typeNames = types.map(type => (language === 'en' ? type : serviceTypeName(i18n, type))).join(', ')
               const count = memberCount(confirmDelete.id)
               return (
                 <div className="space-y-3 mb-4">
                   <p className="text-sm text-gray-600">
                     {count > 0
-                      ? `${count} team member${count === 1 ? ' is' : 's are'} filed here, and tasks may be too.`
-                      : 'Nobody is filed here, but tasks may be.'}{' '}
-                    Choose where they go.
+                      ? tn(count, { one: '{count} team member is filed here, and tasks may be too.', other: '{count} team members are filed here, and tasks may be too.' })
+                      : t('Nobody is filed here, but tasks may be.')}{' '}
+                    {t('Choose where they go.')}
                   </p>
                   <label className="block text-sm text-gray-700">
-                    Move its members and tasks to
+                    {t('Move its members and tasks to')}
                     <select
                       value={moveTo}
                       onChange={e => setMoveTo(e.target.value)}
                       className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
                     >
-                      <option value="none">No department</option>
+                      <option value="none">{t('No department')}</option>
                       {targets.map(d => (
                         <option key={d.id} value={d.id}>
-                          {d.name}{isBuiltIn(d) ? ' (built-in)' : ''}
+                          {d.name}{isBuiltIn(d) ? t(' (built-in)') : ''}
                         </option>
                       ))}
                     </select>
@@ -580,8 +581,8 @@ export default function DepartmentsSettingsPage() {
                   {types.length > 0 && (
                     <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
                       {target && !isBuiltIn(target)
-                        ? `Its service types (${types.join(', ')}) move to ${target.name} too.`
-                        : `Its service types (${types.join(', ')}) will no longer be handled by any of your departments.`}
+                        ? t('Its service types ({types}) move to {department} too.', { types: typeNames, department: target.name })
+                        : t('Its service types ({types}) will no longer be handled by any of your departments.', { types: typeNames })}
                     </p>
                   )}
                 </div>
@@ -599,7 +600,7 @@ export default function DepartmentsSettingsPage() {
                 onClick={() => { setConfirmDelete(null); setError(null) }}
                 className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 onClick={handleDelete}
@@ -607,7 +608,7 @@ export default function DepartmentsSettingsPage() {
                 className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 text-sm"
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                Delete
+                {t('Delete')}
               </button>
             </div>
           </div>
