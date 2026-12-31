@@ -15,12 +15,16 @@ import {
   Building, Globe, CreditCard, Tag, Bell, Heart
 } from 'lucide-react'
 import { useTenant } from '@/app/contexts/TenantContext'
-import { formatCurrency } from '@/lib/currency'
 import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
-import { clientStageBadge, clientStageLabel } from '@/lib/client-stage'
+import { clientStageBadge } from '@/lib/client-stage'
 import { tourTitleFromNote } from '@/lib/publish/quote-from-enquiry'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { useClientWords } from '@/components/clients/useClientWords'
+import { useClientRefusal } from '@/components/clients/useClientRefusal'
+import { useActivityWords } from '@/components/clients/useActivityWords'
+import { useReadyAnswers } from '@/components/clients/useReadyAnswers'
 
 interface Client {
   id: string
@@ -102,6 +106,11 @@ const supabase = createClient()
 export default function ClientProfilePage() {
   const params = useParams()
   const { tenant } = useTenant()
+  const { t, tn, stage, amount, clientType } = useClientWords()
+  const words = useActivityWords()
+  const { plainDay, onDay, moment } = words
+  const { interest: interestName, languageName } = useReadyAnswers()
+  const refusal = useClientRefusal()
 
   // The agency's billing currency. Falls back to EUR only while the tenant is
   // still loading (useTenant returns a null tenant during SSR) — NOT as a
@@ -117,12 +126,12 @@ export default function ClientProfilePage() {
   // refuses a client with trips, bookings, invoices, payments or email
   // history and says why, and is for managers and admins.
   const deleteClient = async () => {
-    const name = [client?.first_name, client?.last_name].filter(Boolean).join(' ') || 'this client'
+    const name = [client?.first_name, client?.last_name].filter(Boolean).join(' ') || t('this client')
     const ok = await dialog.confirm({
-      title: 'Delete Client',
-      message: `Delete ${name}? Their notes, follow-ups, preferences and communication log go with them. A client with trips, bookings, invoices, payments or email history cannot be deleted.`,
+      title: t('Delete Client'),
+      message: t('Delete {name}? Their notes, follow-ups, preferences and communication log go with them. A client with trips, bookings, invoices, payments or email history cannot be deleted.', { name }),
       variant: 'danger',
-      confirmText: 'Delete Client',
+      confirmText: t('Delete Client'),
     })
     if (!ok) return
     setDeleting(true)
@@ -130,14 +139,14 @@ export default function ClientProfilePage() {
       const res = await fetch(`/api/clients/${clientId}`, { method: 'DELETE' })
       const result = await res.json().catch(() => ({}))
       if (!res.ok || !result.success) {
-        showToast('error', result.error || 'Failed to delete client')
+        showToast('error', result.error ? await refusal(result.error) : t('Failed to delete client'))
         setDeleting(false)
         return
       }
-      showToast('success', `${name} deleted`)
+      showToast('success', t('{name} deleted', { name }))
       router.push('/clients')
     } catch {
-      showToast('error', 'Failed to delete client')
+      showToast('error', t('Failed to delete client'))
       setDeleting(false)
     }
   }
@@ -278,13 +287,13 @@ export default function ClientProfilePage() {
         .eq('client_id', clientId)
         .order('start_date', { ascending: false, nullsFirst: false })
       const trips = tripsData || []
-      const tripIds = trips.map(t => t.id)
+      const tripIds = trips.map(trip => trip.id)
       const { data: servicesData } = tripIds.length
         ? await supabase.from('itinerary_services').select('itinerary_id, total_cost, client_price, markup_percent').in('itinerary_id', tripIds)
         : { data: [] as Array<{ itinerary_id: string; total_cost: number | null; client_price: number | null; markup_percent: number | null }> }
-      setBookings(trips.map(t => ({
-        ...t,
-        display_total: effectiveItineraryTotal(t, (servicesData || []).filter(sv => sv.itinerary_id === t.id)),
+      setBookings(trips.map(trip => ({
+        ...trip,
+        display_total: effectiveItineraryTotal(trip, (servicesData || []).filter(sv => sv.itinerary_id === trip.id)),
       })))
 
     } catch (error) {
@@ -299,7 +308,7 @@ export default function ClientProfilePage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-          <p className="mt-3 text-sm text-gray-600">Loading client profile...</p>
+          <p className="mt-3 text-sm text-gray-600">{t('Loading client profile...')}</p>
         </div>
       </div>
     )
@@ -310,14 +319,14 @@ export default function ClientProfilePage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-3" />
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Client Not Found</h2>
-          <p className="text-sm text-gray-600 mb-4">The client you're looking for doesn't exist.</p>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">{t('Client Not Found')}</h2>
+          <p className="text-sm text-gray-600 mb-4">{t("The client you're looking for doesn't exist.")}</p>
           <Link
             href="/clients"
             className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to Clients
+            {t('Back to Clients')}
           </Link>
         </div>
       </div>
@@ -335,13 +344,13 @@ export default function ClientProfilePage() {
       {/* Header */}
       <div className="bg-white border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <Link
               href="/clients"
               className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
             >
               <ArrowLeft className="w-4 h-4" />
-              Back to Clients
+              {t('Back to Clients')}
             </Link>
             <div className="flex items-center gap-2">
               <Link
@@ -349,7 +358,7 @@ export default function ClientProfilePage() {
                 className="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-100 text-gray-700 text-sm rounded-lg hover:bg-gray-200"
               >
                 <Edit className="w-4 h-4" />
-                Edit Client
+                {t('Edit Client')}
               </Link>
               <button
                 onClick={deleteClient}
@@ -357,14 +366,14 @@ export default function ClientProfilePage() {
                 className="inline-flex items-center gap-2 px-3 py-1.5 bg-red-100 text-red-700 text-sm rounded-lg hover:bg-red-200 disabled:opacity-50"
               >
                 <Trash2 className="w-4 h-4" />
-                {deleting ? 'Deleting…' : 'Delete'}
+                {deleting ? t('Deleting…') : t('Delete')}
               </button>
             </div>
           </div>
 
           {/* Client Header */}
-          <div className="flex items-start justify-between">
-            <div className="flex items-start gap-4">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+            <div className="flex items-start gap-4 min-w-0">
               {/* Avatar - Smaller */}
               <div className="flex-shrink-0">
                 <div className="h-16 w-16 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
@@ -384,19 +393,19 @@ export default function ClientProfilePage() {
                     <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
                   )}
                 </div>
-                <div className="flex items-center gap-2 mb-2">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
                   <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${getStatusColor(client.status)}`}>
-                    {clientStageLabel(client.status)}
+                    {stage(client.status)}
                   </span>
                   <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-primary-100 text-primary-800">
-                    {client.client_type}
+                    {clientType(client.client_type)}
                   </span>
                   <span className="px-2 py-0.5 text-xs text-gray-600 bg-gray-100 rounded-full">
                     {client.client_code}
                   </span>
                   <DoNotContact client={client} onChange={v => setClient(c => (c ? { ...c, do_not_contact: v } : c))} />
                 </div>
-                <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs">
                   <div className="flex items-center gap-2 text-gray-600">
                     <Mail className="w-3 h-3" />
                     <a href={`mailto:${client.email}`} className="hover:text-blue-600">
@@ -428,15 +437,15 @@ export default function ClientProfilePage() {
             </div>
 
             {/* Stats - Compact */}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-3 text-center">
-                <div className="text-xl font-bold text-blue-600">
+                <div className="text-lg sm:text-xl font-bold tabular-nums text-blue-600">
                   {client.total_bookings_count}
                 </div>
-                <div className="text-xs text-gray-600 mt-0.5">Bookings</div>
+                <div className="text-xs text-gray-600 mt-0.5">{t('Bookings')}</div>
               </div>
               <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-3 text-center">
-                <div className="text-xl font-bold text-green-600">
+                <div className="text-lg sm:text-xl font-bold tabular-nums break-words text-green-600">
                   {/*
                     NULL means migration 284 could not compute this — a booking
                     in a currency with no conversion path. Rendering it as 0
@@ -444,13 +453,13 @@ export default function ClientProfilePage() {
                     unset-vs-zero conflation the whole schema work removed.
                   */}
                   {client.total_revenue_generated === null || client.total_revenue_generated === undefined
-                    ? <span className="text-gray-400" title="Some bookings are in a currency with no exchange rate">&mdash;</span>
-                    : formatCurrency(Number(client.total_revenue_generated), tenantCurrency)}
+                    ? <span className="text-gray-400" title={t('Some bookings are in a currency with no exchange rate')}>&mdash;</span>
+                    : amount(Number(client.total_revenue_generated), tenantCurrency)}
                 </div>
-                <div className="text-xs text-gray-600 mt-0.5">Revenue</div>
+                <div className="text-xs text-gray-600 mt-0.5">{t('Revenue')}</div>
               </div>
               <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-3 text-center">
-                <div className="text-xl font-bold text-primary-600">
+                <div className="text-lg sm:text-xl font-bold tabular-nums break-words text-primary-600">
                   {/*
                     DERIVED, not read. clients.average_booking_value is a column
                     nothing has ever written — 0 on every row — so it rendered
@@ -460,9 +469,9 @@ export default function ClientProfilePage() {
                   */}
                   {avgBookingValue === null
                     ? <span className="text-gray-400">&mdash;</span>
-                    : formatCurrency(avgBookingValue, tenantCurrency)}
+                    : amount(avgBookingValue, tenantCurrency)}
                 </div>
-                <div className="text-xs text-gray-600 mt-0.5">Avg Value</div>
+                <div className="text-xs text-gray-600 mt-0.5">{t('Avg Value')}</div>
               </div>
             </div>
           </div>
@@ -473,7 +482,7 @@ export default function ClientProfilePage() {
               <div className="flex items-center gap-2 text-red-800 text-sm">
                 <AlertCircle className="w-4 h-4" />
                 <span className="font-semibold">
-                  {overdueFollowups.length} overdue follow-up{overdueFollowups.length > 1 ? 's' : ''}
+                  {tn(overdueFollowups.length, { one: '{count} overdue follow-up', other: '{count} overdue follow-ups' })}
                 </span>
               </div>
             </div>
@@ -484,20 +493,20 @@ export default function ClientProfilePage() {
       {/* Tabs */}
       <div className="bg-white border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <nav className="flex gap-6">
+          <nav className="flex gap-6 overflow-x-auto">
             {[
-              { id: 'overview', label: 'Overview', icon: User },
-              { id: 'communications', label: 'Communications', icon: MessageSquare, count: communications.length },
-              { id: 'bookings', label: 'Trips', icon: Calendar, count: bookings.length },
-              { id: 'notes', label: 'Notes', icon: FileText, count: notes.length },
-              { id: 'followups', label: 'Follow-ups', icon: Clock, count: pendingFollowups.length }
+              { id: 'overview', label: t('Overview'), icon: User },
+              { id: 'communications', label: t('Communications'), icon: MessageSquare, count: communications.length },
+              { id: 'bookings', label: t('Trips'), icon: Calendar, count: bookings.length },
+              { id: 'notes', label: t('Notes'), icon: FileText, count: notes.length },
+              { id: 'followups', label: t('Follow-ups'), icon: Clock, count: pendingFollowups.length }
             ].map((tab) => {
               const Icon = tab.icon
               return (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-2 py-3 px-2 border-b-2 text-sm transition-colors ${
+                  className={`flex shrink-0 items-center gap-2 py-3 px-2 border-b-2 text-sm transition-colors ${
                     activeTab === tab.id
                       ? 'border-blue-600 text-blue-600'
                       : 'border-transparent text-gray-500 hover:text-gray-700'
@@ -525,28 +534,28 @@ export default function ClientProfilePage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
         {/* Overview Tab */}
         {activeTab === 'overview' && (
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* Main Info */}
-            <div className="col-span-2 space-y-4">
+            <div className="lg:col-span-2 space-y-4">
               {/* Personal Information */}
               <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-                <h3 className="text-base font-semibold mb-3">Personal Information</h3>
+                <h3 className="text-base font-semibold mb-3">{t('Personal Information')}</h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs text-gray-600">Preferred Language</label>
-                    <p className="text-sm font-medium">{client.preferred_language || 'Not specified'}</p>
+                    <label className="text-xs text-gray-600">{t('Preferred Language')}</label>
+                    <p className="text-sm font-medium">{client.preferred_language ? languageName(client.preferred_language) : t('Not specified')}</p>
                   </div>
                   <div>
-                    <label className="text-xs text-gray-600">Passport Type</label>
-                    <p className="text-sm font-medium">{client.passport_type || 'Not specified'}</p>
+                    <label className="text-xs text-gray-600">{t('Passport Type')}</label>
+                    <p className="text-sm font-medium">{client.passport_type ? words.passport(client.passport_type) : t('Not specified')}</p>
                   </div>
                   <div>
-                    <label className="text-xs text-gray-600">Preferred Contact</label>
-                    <p className="text-sm font-medium">{client.preferred_contact_method || 'Not specified'}</p>
+                    <label className="text-xs text-gray-600">{t('Preferred Contact')}</label>
+                    <p className="text-sm font-medium">{client.preferred_contact_method ? words.channel(client.preferred_contact_method) : t('Not specified')}</p>
                   </div>
                   <div>
-                    <label className="text-xs text-gray-600">Member Since</label>
-                    <p className="text-sm font-medium">{client.created_at ? new Date(client.created_at).toLocaleDateString() : 'Not specified'}</p>
+                    <label className="text-xs text-gray-600">{t('Member Since')}</label>
+                    <p className="text-sm font-medium">{client.created_at ? onDay(client.created_at) : t('Not specified')}</p>
                   </div>
                 </div>
               </div>
@@ -554,14 +563,14 @@ export default function ClientProfilePage() {
               {/* Interests & Preferences */}
               {client.special_interests && client.special_interests.length > 0 && (
                 <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-                  <h3 className="text-base font-semibold mb-3">Special Interests</h3>
+                  <h3 className="text-base font-semibold mb-3">{t('Special Interests')}</h3>
                   <div className="flex flex-wrap gap-2">
                     {client.special_interests.map((interest, index) => (
                       <span
                         key={index}
                         className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs"
                       >
-                        {interest}
+                        {interestName(interest)}
                       </span>
                     ))}
                   </div>
@@ -573,7 +582,7 @@ export default function ClientProfilePage() {
                 <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
                   <h3 className="text-base font-semibold mb-2 flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 text-amber-600" />
-                    Internal Notes
+                    {t('Internal Notes')}
                   </h3>
                   <p className="text-sm text-gray-700">{client.internal_notes}</p>
                 </div>
@@ -587,7 +596,7 @@ export default function ClientProfilePage() {
                 <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
                   <h3 className="text-base font-semibold mb-3 flex items-center gap-2">
                     <Globe className="w-4 h-4 text-blue-600" />
-                    Website requests
+                    {t('Website requests')}
                   </h3>
                   <div className="space-y-3">
                     {requests.map(r => {
@@ -596,19 +605,19 @@ export default function ClientProfilePage() {
                         r.external_ref,
                       )
                       const party = (r.adults ?? 0) + (r.children ?? 0) || r.travellers
-                      const when = r.dates?.from ?? r.dates?.month ?? null
+                      const when = words.asked(r.dates)
                       return (
                         <div key={r.id} className="border border-gray-100 rounded-lg p-3">
-                          <p className="text-sm font-medium text-gray-900">{tour || 'Trip request'}</p>
+                          <p className="text-sm font-medium text-gray-900">{tour || t('Trip request')}</p>
                           <p className="text-xs text-gray-500 mt-0.5">
-                            {[r.external_ref, when, party ? `${party} traveller${party === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')}
+                            {[r.external_ref, when, party ? tn(party, { one: '{count} traveller', other: '{count} travellers' }) : null].filter(Boolean).join(' · ')}
                           </p>
                           <Link
                             href={`/pricing-grid?enquiry=${r.id}`}
                             className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-lg hover:bg-blue-700"
                           >
                             <Plus className="w-3.5 h-3.5" />
-                            {tour ? 'Quote this tour' : 'Quote this request'}
+                            {tour ? t('Quote this tour') : t('Quote this request')}
                           </Link>
                         </div>
                       )
@@ -619,57 +628,57 @@ export default function ClientProfilePage() {
 
               {/* Quick Actions */}
               <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-                <h3 className="text-base font-semibold mb-3">Quick Actions</h3>
+                <h3 className="text-base font-semibold mb-3">{t('Quick Actions')}</h3>
                 <div className="space-y-2">
                 <Link
                href={`/pricing-grid?clientId=${clientId}`}
                className="w-full flex items-center gap-2 px-3 py-2 bg-blue-50 text-blue-700 text-sm rounded-lg hover:bg-blue-100"
                  >
                 <Plus className="w-4 h-4" />
-                New Trip
+                {t('New Trip')}
                 </Link>
                 <button 
                    onClick={() => setIsCommunicationModalOpen(true)}
                    className="w-full flex items-center gap-2 px-3 py-2 bg-green-50 text-green-700 text-sm rounded-lg hover:bg-green-100"
                    >
                    <MessageSquare className="w-4 h-4" />
-                   Log Communication
+                   {t('Log Communication')}
                     </button>
                   <button 
                    onClick={() => setIsFollowupModalOpen(true)}
                    className="w-full flex items-center gap-2 px-3 py-2 bg-primary-100 text-primary-700 text-sm rounded-lg hover:bg-primary-200"
                     >
                   <Clock className="w-4 h-4" />
-                  Add Follow-up
+                  {t('Add Follow-up')}
                    </button>
                    <button 
                    onClick={() => setIsNoteModalOpen(true)}
                    className="w-full flex items-center gap-2 px-3 py-2 bg-amber-50 text-amber-700 text-sm rounded-lg hover:bg-amber-100"
                      >
                    <FileText className="w-4 h-4" />
-                  Add Note
+                  {t('Add Note')}
                    </button>
                 </div>
               </div>
 
               {/* Recent Activity */}
               <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-                <h3 className="text-base font-semibold mb-3">Recent Activity</h3>
+                <h3 className="text-base font-semibold mb-3">{t('Recent Activity')}</h3>
                 <div className="space-y-2">
                   {client.last_contacted_at && (
                     <div className="text-sm">
-                      <p className="text-xs text-gray-600">Last Contact</p>
+                      <p className="text-xs text-gray-600">{t('Last Contact')}</p>
                       <p className="font-medium">
-                        {new Date(client.last_contacted_at).toLocaleDateString()}
+                        {onDay(client.last_contacted_at)}
                       </p>
                     </div>
                   )}
                   {communications.length > 0 && (
                     <div className="text-sm">
-                      <p className="text-xs text-gray-600">Last Communication</p>
-                      <p className="font-medium">{communications[0].communication_type}</p>
+                      <p className="text-xs text-gray-600">{t('Last Communication')}</p>
+                      <p className="font-medium">{words.channel(communications[0].communication_type)}</p>
                       <p className="text-xs text-gray-500">
-                        {new Date(communications[0].communication_date).toLocaleDateString()}
+                        {onDay(communications[0].communication_date)}
                       </p>
                     </div>
                   )}
@@ -681,7 +690,7 @@ export default function ClientProfilePage() {
                 <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
                   <h3 className="text-base font-semibold mb-3 flex items-center gap-2">
                     <Tag className="w-4 h-4" />
-                    Tags
+                    {t('Tags')}
                   </h3>
                   <div className="flex flex-wrap gap-2">
                     {client.tags.map((tag, index) => (
@@ -706,13 +715,12 @@ export default function ClientProfilePage() {
                 a link made before migration 251 has no snapshot and renders
                 its address and link date instead — relink to backfill. */}
             <div className="mb-6">
-              <h2 className="text-xl font-bold mb-4">Emails</h2>
+              <h2 className="text-xl font-bold mb-4">{t('Emails')}</h2>
               {linkedEmails.length === 0 ? (
                 <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 text-center">
                   <Mail className="w-10 h-10 text-gray-300 mx-auto mb-2" />
                   <p className="text-sm text-gray-600">
-                    No emails linked yet. In the Inbox, open an email and use
-                    &ldquo;Link to Client&rdquo;.
+                    {t('No emails linked yet. In the Inbox, open an email and use “Link to Client”.')}
                   </p>
                 </div>
               ) : (
@@ -722,20 +730,20 @@ export default function ClientProfilePage() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-gray-900 truncate">
-                            {em.subject || '(no subject captured — relink this email to refresh)'}
+                            {em.subject || t('(no subject captured — relink this email to refresh)')}
                           </p>
                           {em.snippet && (
                             <p className="text-xs text-gray-600 mt-1 line-clamp-2">{em.snippet}</p>
                           )}
                           <p className="text-xs text-gray-500 mt-1">
-                            {em.email_address || 'unknown sender'}
+                            {em.email_address || t('unknown sender')}
                             {' · '}
-                            {new Date(em.sent_at || em.created_at).toLocaleString()}
+                            {moment(em.sent_at || em.created_at)}
                           </p>
                         </div>
                         {em.auto_linked && (
                           <span className="shrink-0 text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full">
-                            auto-linked
+                            {t('auto-linked')}
                           </span>
                         )}
                       </div>
@@ -745,8 +753,8 @@ export default function ClientProfilePage() {
               )}
             </div>
 
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Communication History</h2>
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+              <h2 className="text-xl font-bold">{t('Communication History')}</h2>
               <button 
               onClick={() => {
             setEditingCommunication(null)
@@ -755,14 +763,14 @@ export default function ClientProfilePage() {
            className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700"
             >
             <Plus className="w-4 h-4" />
-              Log Communication
+              {t('Log Communication')}
               </button>
             </div>
 
             {communications.length === 0 ? (
               <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
                 <MessageSquare className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                <p className="text-sm text-gray-600">No communications logged yet</p>
+                <p className="text-sm text-gray-600">{t('No communications logged yet')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -780,15 +788,15 @@ export default function ClientProfilePage() {
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold capitalize">{comm.communication_type.replace('_', ' ')}</span>
+                            <span className="text-sm font-semibold">{words.channel(comm.communication_type)}</span>
                             <span className={`text-xs px-2 py-0.5 rounded-full ${
                               comm.direction === 'inbound' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'
                             }`}>
-                              {comm.direction}
+                              {words.direction(comm.direction)}
                             </span>
                           </div>
                           <p className="text-xs text-gray-500">
-                            {new Date(comm.communication_date).toLocaleString()}
+                            {moment(comm.communication_date)}
                           </p>
                         </div>
                       </div>
@@ -798,7 +806,7 @@ export default function ClientProfilePage() {
                           comm.status === 'pending' ? 'bg-amber-100 text-amber-800' :
                           'bg-gray-100 text-gray-800'
                         }`}>
-                          {comm.status}
+                          {words.communicationStatus(comm.status)}
                         </span>
                         <button
                           onClick={() => {
@@ -806,7 +814,7 @@ export default function ClientProfilePage() {
                             setIsCommunicationModalOpen(true)
                           }}
                           className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-                          title="Edit communication"
+                          title={t('Edit communication')}
                         >
                           <Edit className="w-4 h-4" />
                         </button>
@@ -828,27 +836,27 @@ export default function ClientProfilePage() {
         {/* Bookings Tab */}
         {activeTab === 'bookings' && (
           <div>
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Trips</h2>
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+              <h2 className="text-xl font-bold">{t('Trips')}</h2>
               <Link
                href={`/pricing-grid?clientId=${clientId}`}
                className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700"
                >
               <Plus className="w-4 h-4" />
-              New Trip
+              {t('New Trip')}
                </Link>
             </div>
 
             {bookings.length === 0 ? (
               <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
                 <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                <p className="text-sm text-gray-600 mb-3">No trips yet</p>
+                <p className="text-sm text-gray-600 mb-3">{t('No trips yet')}</p>
                 <Link
                 href={`/pricing-grid?clientId=${clientId}`}
                 className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700"
                  >
                 <Plus className="w-4 h-4" />
-               Create First Trip
+               {t('Create First Trip')}
                  </Link>  
               </div>
             ) : (
@@ -857,15 +865,15 @@ export default function ClientProfilePage() {
                   <div key={booking.id} className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
                     <div className="flex items-start justify-between">
                       <div>
-                        <h3 className="text-base font-semibold mb-2">{booking.trip_name || booking.itinerary_code || 'Untitled trip'}</h3>
+                        <h3 className="text-base font-semibold mb-2">{booking.trip_name || booking.itinerary_code || t('Untitled trip')}</h3>
                         <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-gray-600">
                           <div className="flex items-center gap-2">
                             <Calendar className="w-3 h-3" />
-                            {booking.start_date && new Date(booking.start_date).toLocaleDateString()}
+                            {booking.start_date && plainDay(booking.start_date)}
                           </div>
                           <div className="flex items-center gap-2">
                             <User className="w-3 h-3" />
-                            {(Number(booking.num_adults) || 0) + (Number(booking.num_children) || 0)} travellers
+                            {tn((Number(booking.num_adults) || 0) + (Number(booking.num_children) || 0), { one: '{count} traveller', other: '{count} travellers' })}
                           </div>
                         </div>
                       </div>
@@ -877,13 +885,13 @@ export default function ClientProfilePage() {
                             labelled a USD trip in euros. Falls back to the
                             agency's currency only when the row has none.
                           */}
-                          {formatCurrency(Number(booking.display_total ?? 0), booking.currency || tenantCurrency)}
+                          {amount(Number(booking.display_total ?? 0), booking.currency || tenantCurrency)}
                         </div>
                         <Link
                           href={`/itineraries/${booking.id}`}
                           className="text-xs text-blue-600 hover:text-blue-800 mt-1 inline-block"
                         >
-                          View Details →
+                          {t('View Details →')}
                         </Link>
                       </div>
                     </div>
@@ -897,8 +905,8 @@ export default function ClientProfilePage() {
         {/* Notes Tab */}
         {activeTab === 'notes' && (
           <div>
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Client Notes</h2>
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+              <h2 className="text-xl font-bold">{t('Client Notes')}</h2>
               <button 
                 onClick={() => {
                   setEditingNote(null)
@@ -907,14 +915,14 @@ export default function ClientProfilePage() {
                 className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700"
               >
                 <Plus className="w-4 h-4" />
-                Add Note
+                {t('Add Note')}
               </button>
             </div>
 
             {notes.length === 0 ? (
               <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
                 <FileText className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                <p className="text-sm text-gray-600">No notes added yet</p>
+                <p className="text-sm text-gray-600">{t('No notes added yet')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -929,12 +937,12 @@ export default function ClientProfilePage() {
                           note.note_type === 'preference' ? 'bg-primary-100 text-primary-800' :
                           'bg-gray-100 text-gray-800'
                         }`}>
-                          {note.note_type}
+                          {words.noteType(note.note_type)}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs text-gray-500">
-                          {note.created_at && new Date(note.created_at).toLocaleDateString()}
+                          {note.created_at && onDay(note.created_at)}
                         </span>
                         <button
                           onClick={() => {
@@ -942,7 +950,7 @@ export default function ClientProfilePage() {
                             setIsNoteModalOpen(true)
                           }}
                           className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-                          title="Edit note"
+                          title={t('Edit note')}
                         >
                           <Edit className="w-4 h-4" />
                         </button>
@@ -950,7 +958,7 @@ export default function ClientProfilePage() {
                     </div>
                     <p className="text-sm text-gray-700">{note.note_text}</p>
                     {note.created_by_name && (
-                      <p className="text-xs text-gray-500 mt-2">By: {note.created_by_name}</p>
+                      <p className="text-xs text-gray-500 mt-2">{t('By: {name}', { name: note.created_by_name })}</p>
                     )}
                   </div>
                 ))}
@@ -962,8 +970,8 @@ export default function ClientProfilePage() {
          {/* Follow-ups Tab */}
         {activeTab === 'followups' && (
           <div>
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Follow-ups & Reminders</h2>
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+              <h2 className="text-xl font-bold">{t('Follow-ups & Reminders')}</h2>
               <button 
                 onClick={() => {
                   setEditingFollowup(null)
@@ -972,14 +980,14 @@ export default function ClientProfilePage() {
                 className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700"
               >
                 <Plus className="w-4 h-4" />
-                Add Follow-up
+                {t('Add Follow-up')}
               </button>
             </div>
 
             {followups.length === 0 ? (
               <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
                 <Clock className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                <p className="text-sm text-gray-600">No follow-ups scheduled</p>
+                <p className="text-sm text-gray-600">{t('No follow-ups scheduled')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -995,14 +1003,14 @@ export default function ClientProfilePage() {
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-2">
-                            <h4 className="text-sm font-semibold">{followup.description}</h4>
+                            <h4 className="text-sm font-semibold">{words.followupTitle(followup.description)}</h4>
                             <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
                               followup.status === 'completed' ? 'bg-green-100 text-green-800' :
                               followup.status === 'pending' ? 'bg-amber-100 text-amber-800' :
                               followup.status === 'cancelled' ? 'bg-gray-100 text-gray-800' :
                               'bg-red-100 text-red-800'
                             }`}>
-                              {followup.status}
+                              {words.followupStatus(followup.status)}
                             </span>
                             <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
                               followup.priority === 'urgent' ? 'bg-red-100 text-red-800' :
@@ -1010,14 +1018,14 @@ export default function ClientProfilePage() {
                               followup.priority === 'normal' ? 'bg-blue-100 text-blue-800' :
                               'bg-gray-100 text-gray-800'
                             }`}>
-                              {followup.priority}
+                              {words.priority(followup.priority)}
                             </span>
                           </div>
                           <div className="flex items-center gap-3 text-xs text-gray-600">
                             <div className="flex items-center gap-1">
                               <Calendar className="w-3 h-3" />
                               <span className={isOverdue ? 'text-red-600 font-semibold' : ''}>
-                                Due: {new Date(followup.due_date).toLocaleDateString()}
+                                {t('Due: {date}', { date: plainDay(followup.due_date) })}
                               </span>
                             </div>
                           </div>
@@ -1034,7 +1042,7 @@ export default function ClientProfilePage() {
                                 onClick={() => markFollowupComplete(followup.id)}
                                 className="px-2 py-1.5 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 text-xs font-medium"
                               >
-                                Mark Complete
+                                {t('Mark Complete')}
                               </button>
                               <button
                                 onClick={() => {
@@ -1107,6 +1115,7 @@ export default function ClientProfilePage() {
 
 /** "Don't contact again" (docs/plans/PAST-CLIENT-AGENT.md): never suggested for a new trip. */
 function DoNotContact({ client, onChange }: { client: { id: string; do_not_contact?: boolean | null }; onChange: (v: boolean) => void }) {
+  const { t } = useI18n()
   const [saving, setSaving] = useState(false)
   const on = client.do_not_contact === true
   const set = async (v: boolean) => {
@@ -1114,23 +1123,23 @@ function DoNotContact({ client, onChange }: { client: { id: string; do_not_conta
     try {
       const res = await fetch(`/api/clients/${client.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do_not_contact: v }) })
       const json = await res.json().catch(() => ({}))
-      if (!res.ok || json.success === false) throw new Error(json.error || 'Could not save')
+      if (!res.ok || json.success === false) throw new Error(t(json.error || 'Could not save'))
       onChange(v)
-      showToast('success', v ? 'Will not be contacted again about new trips' : 'May be contacted again')
+      showToast('success', v ? t('Will not be contacted again about new trips') : t('May be contacted again'))
     } catch (e) {
-      showToast('error', e instanceof Error ? e.message : 'Could not save')
+      showToast('error', e instanceof Error ? e.message : t('Could not save'))
     } finally {
       setSaving(false)
     }
   }
   return on ? (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-full bg-red-50 text-red-700">
-      Don&apos;t contact again
-      <button type="button" disabled={saving} onClick={() => void set(false)} className="font-normal underline disabled:opacity-50">undo</button>
+      {t("Don't contact again")}
+      <button type="button" disabled={saving} onClick={() => void set(false)} className="font-normal underline disabled:opacity-50">{t('undo')}</button>
     </span>
   ) : (
     <button type="button" disabled={saving} onClick={() => void set(true)} className="px-2 py-0.5 text-xs text-gray-500 rounded-full border border-gray-200 hover:text-red-700 disabled:opacity-50">
-      Don&apos;t contact again
+      {t("Don't contact again")}
     </button>
   )
 }

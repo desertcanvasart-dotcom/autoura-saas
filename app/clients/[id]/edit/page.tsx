@@ -7,6 +7,9 @@ import Link from 'next/link'
 import { ArrowLeft, Save, Loader2, User, Mail, Phone, Globe, Building, Star, Tag } from 'lucide-react'
 import { CLIENT_STAGES, DEFAULT_CLIENT_STAGE, normalizeClientStage } from '@/lib/client-stage'
 import { LEAD_SOURCES, clientLeadSource } from '@/lib/clients/client-fields'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { useClientRefusal } from '@/components/clients/useClientRefusal'
+import { useReadyAnswers } from '@/components/clients/useReadyAnswers'
 
 
 interface ClientFormData {
@@ -30,6 +33,9 @@ interface ClientFormData {
 
 export default function EditClientPage() {
   const params = useParams()
+  const { t } = useI18n()
+  const { interest: interestName } = useReadyAnswers()
+  const refusal = useClientRefusal()
   const router = useRouter()
   const clientId = params?.id as string
   const supabase = createClient()
@@ -99,7 +105,7 @@ export default function EditClientPage() {
       }
     } catch (err) {
       console.error('Error fetching client:', err)
-      setError('Failed to load client data')
+      setError(t('Failed to load client data'))
     } finally {
       setLoading(false)
     }
@@ -143,7 +149,7 @@ export default function EditClientPage() {
   const removeTag = (tag: string) => {
     setFormData(prev => ({
       ...prev,
-      tags: prev.tags.filter(t => t !== tag)
+      tags: prev.tags.filter(other => other !== tag)
     }))
   }
 
@@ -153,7 +159,7 @@ export default function EditClientPage() {
     // Only the first name is required — a lead from a call may have no
     // surname or email yet (both were required here, though not on create).
     if (!formData.first_name.trim()) {
-      setError('First name is required')
+      setError(t('First name is required'))
       return
     }
 
@@ -170,7 +176,7 @@ export default function EditClientPage() {
       })
       const result = await res.json().catch(() => ({}))
       if (!res.ok || !result.success) {
-        setError(result.error || 'Failed to update client. Please try again.')
+        setError(result.error ? await refusal(result.error) : t('Failed to update client. Please try again.'))
         setSaving(false)
         return
       }
@@ -183,7 +189,7 @@ export default function EditClientPage() {
       router.push(`/clients/${clientId}`)
     } catch (err) {
       console.error('Error updating client:', err)
-      setError('Failed to update client. Please try again.')
+      setError(t('Failed to update client. Please try again.'))
       setSaving(false)
     }
   }
@@ -193,7 +199,7 @@ export default function EditClientPage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="w-8 h-8 animate-spin text-primary-600 mx-auto mb-3" />
-          <p className="text-sm text-gray-600">Loading client...</p>
+          <p className="text-sm text-gray-600">{t('Loading client...')}</p>
         </div>
       </div>
     )
@@ -214,8 +220,8 @@ export default function EditClientPage() {
                 <ArrowLeft className="w-5 h-5 text-gray-600" />
               </Link>
               <div>
-                <h1 className="text-2xl font-semibold text-gray-900">Edit Client</h1>
-                <p className="text-sm text-gray-500">Update client information</p>
+                <h1 className="text-2xl font-semibold text-gray-900">{t('Edit Client')}</h1>
+                <p className="text-sm text-gray-500">{t('Update client information')}</p>
               </div>
             </div>
           </div>
@@ -236,12 +242,12 @@ export default function EditClientPage() {
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
             <h2 className="text-base font-semibold text-gray-900 mb-4 flex items-center gap-2">
               <User className="w-4 h-4 text-gray-400" />
-              Basic Information
+              {t('Basic Information')}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  First Name <span className="text-red-500">*</span>
+                  {t('First Name')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -254,7 +260,7 @@ export default function EditClientPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Last Name
+                  {t('Last Name')}
                 </label>
                 <input
                   type="text"
@@ -267,7 +273,7 @@ export default function EditClientPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   <Mail className="w-3 h-3 inline mr-1" />
-                  Email
+                  {t('Email')}
                 </label>
                 <input
                   type="email"
@@ -280,7 +286,7 @@ export default function EditClientPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   <Phone className="w-3 h-3 inline mr-1" />
-                  Phone
+                  {t('Phone')}
                 </label>
                 <input
                   type="tel"
@@ -293,7 +299,7 @@ export default function EditClientPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   <Globe className="w-3 h-3 inline mr-1" />
-                  Nationality
+                  {t('Nationality')}
                 </label>
                 <input
                   type="text"
@@ -306,7 +312,7 @@ export default function EditClientPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   <Building className="w-3 h-3 inline mr-1" />
-                  Company Name
+                  {t('Company Name')}
                 </label>
                 <input
                   type="text"
@@ -321,11 +327,11 @@ export default function EditClientPage() {
 
           {/* Classification */}
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
-            <h2 className="text-base font-semibold text-gray-900 mb-4">Classification</h2>
+            <h2 className="text-base font-semibold text-gray-900 mb-4">{t('Classification')}</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Client Type
+                  {t('Client Type')}
                 </label>
                 <select
                   name="client_type"
@@ -333,16 +339,16 @@ export default function EditClientPage() {
                   onChange={handleChange}
                   className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm bg-white"
                 >
-                  <option value="individual">Individual</option>
-                  <option value="family">Family</option>
-                  <option value="group">Group</option>
-                  <option value="corporate">Corporate</option>
-                  <option value="agent">Travel Agent</option>
+                  <option value="individual">{t('Individual')}</option>
+                  <option value="family">{t('Family', undefined, 'client')}</option>
+                  <option value="group">{t('Group')}</option>
+                  <option value="corporate">{t('Corporate')}</option>
+                  <option value="agent">{t('Travel Agent')}</option>
                 </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Status
+                  {t('Status')}
                 </label>
                 <select
                   name="status"
@@ -351,12 +357,12 @@ export default function EditClientPage() {
                   className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm bg-white"
                 >
                   {/* Lead → Customer happens on the first booking (a database trigger); here an admin can still set it by hand. */}
-                  {CLIENT_STAGES.map(st => <option key={st.key} value={st.key}>{st.label} — {st.hint}</option>)}
+                  {CLIENT_STAGES.map(st => <option key={st.key} value={st.key}>{t(st.label, undefined, 'client')} — {t(st.hint)}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Lead Source
+                  {t('Lead Source')}
                 </label>
                 <select
                   name="lead_source"
@@ -364,10 +370,10 @@ export default function EditClientPage() {
                   onChange={handleChange}
                   className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm bg-white"
                 >
-                  <option value="">Select source...</option>
+                  <option value="">{t('Select source...')}</option>
                   {LEAD_SOURCES.map(source => (
                     <option key={source.value} value={source.value}>
-                      {source.icon} {source.label}
+                      {source.icon} {t(source.label)}
                     </option>
                   ))}
                 </select>
@@ -375,7 +381,7 @@ export default function EditClientPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   <Star className="w-3 h-3 inline mr-1" />
-                  VIP Status
+                  {t('VIP Status')}
                 </label>
                 <label className="flex items-center gap-2 px-4 py-2.5 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 shadow-sm">
                   <input
@@ -386,7 +392,7 @@ export default function EditClientPage() {
                     className="w-4 h-4 text-amber-500 border-gray-300 rounded focus:ring-2 focus:ring-amber-500"
                   />
                   <Star className="w-4 h-4 text-amber-500" />
-                  <span className="text-sm text-gray-700">VIP Client</span>
+                  <span className="text-sm text-gray-700">{t('VIP Client')}</span>
                 </label>
               </div>
             </div>
@@ -394,11 +400,11 @@ export default function EditClientPage() {
 
           {/* Preferences */}
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
-            <h2 className="text-base font-semibold text-gray-900 mb-4">Preferences</h2>
+            <h2 className="text-base font-semibold text-gray-900 mb-4">{t('Preferences')}</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Passport Type
+                  {t('Passport Type')}
                 </label>
                 <select
                   name="passport_type"
@@ -406,14 +412,14 @@ export default function EditClientPage() {
                   onChange={handleChange}
                   className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm bg-white"
                 >
-                  <option value="">Select...</option>
-                  <option value="euro_passport">Euro Passport</option>
-                  <option value="other_passport">Other Passport</option>
+                  <option value="">{t('Select...')}</option>
+                  <option value="euro_passport">{t('Euro Passport')}</option>
+                  <option value="other_passport">{t('Other Passport')}</option>
                 </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Preferred Language
+                  {t('Preferred Language')}
                 </label>
                 <select
                   name="preferred_language"
@@ -421,22 +427,22 @@ export default function EditClientPage() {
                   onChange={handleChange}
                   className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm bg-white"
                 >
-                  <option value="">Select...</option>
-                  <option value="English">English</option>
-                  <option value="Arabic">Arabic</option>
-                  <option value="French">French</option>
-                  <option value="German">German</option>
-                  <option value="Spanish">Spanish</option>
-                  <option value="Italian">Italian</option>
-                  <option value="Russian">Russian</option>
-                  <option value="Chinese">Chinese</option>
-                  <option value="Japanese">Japanese</option>
-                  <option value="Korean">Korean</option>
+                  <option value="">{t('Select...')}</option>
+                  <option value="English">{t('English')}</option>
+                  <option value="Arabic">{t('Arabic')}</option>
+                  <option value="French">{t('French')}</option>
+                  <option value="German">{t('German')}</option>
+                  <option value="Spanish">{t('Spanish')}</option>
+                  <option value="Italian">{t('Italian')}</option>
+                  <option value="Russian">{t('Russian')}</option>
+                  <option value="Chinese">{t('Chinese')}</option>
+                  <option value="Japanese">{t('Japanese')}</option>
+                  <option value="Korean">{t('Korean')}</option>
                 </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Preferred Contact Method
+                  {t('Preferred Contact Method')}
                 </label>
                 <select
                   name="preferred_contact_method"
@@ -444,11 +450,11 @@ export default function EditClientPage() {
                   onChange={handleChange}
                   className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm bg-white"
                 >
-                  <option value="">Select...</option>
-                  <option value="email">Email</option>
-                  <option value="phone">Phone</option>
+                  <option value="">{t('Select...')}</option>
+                  <option value="email">{t('Email')}</option>
+                  <option value="phone">{t('Phone')}</option>
                   <option value="whatsapp">WhatsApp</option>
-                  <option value="sms">SMS</option>
+                  <option value="sms">{t('SMS')}</option>
                 </select>
               </div>
             </div>
@@ -456,14 +462,14 @@ export default function EditClientPage() {
 
           {/* Special Interests */}
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
-            <h2 className="text-base font-semibold text-gray-900 mb-4">Special Interests</h2>
+            <h2 className="text-base font-semibold text-gray-900 mb-4">{t('Special Interests')}</h2>
             <div className="flex gap-2 mb-3">
               <input
                 type="text"
                 value={newInterest}
                 onChange={(e) => setNewInterest(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addInterest())}
-                placeholder="Add interest (e.g., History, Adventure)"
+                placeholder={t('Add interest (e.g., History, Adventure)')}
                 className="flex-1 px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm"
               />
               <button
@@ -471,7 +477,7 @@ export default function EditClientPage() {
                 onClick={addInterest}
                 className="px-4 py-2.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700 transition-colors shadow-sm"
               >
-                Add
+                {t('Add')}
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -480,7 +486,7 @@ export default function EditClientPage() {
                   key={index}
                   className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm"
                 >
-                  {interest}
+                  {interestName(interest)}
                   <button
                     type="button"
                     onClick={() => removeInterest(interest)}
@@ -497,7 +503,7 @@ export default function EditClientPage() {
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
             <h2 className="text-base font-semibold text-gray-900 mb-4 flex items-center gap-2">
               <Tag className="w-4 h-4 text-gray-400" />
-              Tags
+              {t('Tags')}
             </h2>
             <div className="flex gap-2 mb-3">
               <input
@@ -505,7 +511,7 @@ export default function EditClientPage() {
                 value={newTag}
                 onChange={(e) => setNewTag(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addTag())}
-                placeholder="Add tag"
+                placeholder={t('Add tag')}
                 className="flex-1 px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm"
               />
               <button
@@ -513,7 +519,7 @@ export default function EditClientPage() {
                 onClick={addTag}
                 className="px-4 py-2.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700 transition-colors shadow-sm"
               >
-                Add
+                {t('Add')}
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -537,13 +543,13 @@ export default function EditClientPage() {
 
           {/* Internal Notes */}
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
-            <h2 className="text-base font-semibold text-gray-900 mb-4">Internal Notes</h2>
+            <h2 className="text-base font-semibold text-gray-900 mb-4">{t('Internal Notes')}</h2>
             <textarea
               name="internal_notes"
               value={formData.internal_notes}
               onChange={handleChange}
               rows={4}
-              placeholder="Add any internal notes about this client..."
+              placeholder={t('Add any internal notes about this client...')}
               className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm"
             />
           </div>
@@ -554,7 +560,7 @@ export default function EditClientPage() {
               href={`/clients/${clientId}`}
               className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors shadow-sm"
             >
-              Cancel
+              {t('Cancel')}
             </Link>
             <button
               type="submit"
@@ -564,12 +570,12 @@ export default function EditClientPage() {
               {saving ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Saving...
+                  {t('Saving...')}
                 </>
               ) : (
                 <>
                   <Save className="w-4 h-4" />
-                  Save Changes
+                  {t('Save Changes')}
                 </>
               )}
             </button>

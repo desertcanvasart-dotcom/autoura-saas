@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { createClient } from '@/app/supabase'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { X, MessageSquare, AlertCircle, Trash2 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 const supabase = createClient()
 
@@ -26,6 +27,7 @@ export default function LogCommunicationModal({
 }: LogCommunicationModalProps) {
   const isEditMode = !!editCommunication
   const { tenant } = useTenant()
+  const { t } = useI18n()
 
   const [formData, setFormData] = useState({
     communication_type: 'whatsapp',
@@ -76,7 +78,7 @@ export default function LogCommunicationModal({
     try {
       // Validate required fields
       if (!formData.content.trim()) {
-        throw new Error('Please enter communication details')
+        throw new Error(t('Please enter communication details'))
       }
 
       // Combine date and time
@@ -99,7 +101,7 @@ export default function LogCommunicationModal({
         if (updateError) throw updateError
       } else {
         // Create new communication
-        if (!tenant) throw new Error('Tenant not loaded yet. Please try again.')
+        if (!tenant) throw new Error(t('Tenant not loaded yet. Please try again.'))
         const { error: insertError } = await supabase
           .from('communication_history')
           .insert({
@@ -133,7 +135,7 @@ export default function LogCommunicationModal({
       
     } catch (err: any) {
       console.error('Error saving communication:', err)
-      setError(err.message || 'Failed to save communication')
+      setError(t(err.message || 'Failed to save communication'))
     } finally {
       setIsSaving(false)
     }
@@ -157,7 +159,7 @@ export default function LogCommunicationModal({
       
     } catch (err: any) {
       console.error('Error deleting communication:', err)
-      setError(err.message || 'Failed to delete communication')
+      setError(t(err.message || 'Failed to delete communication'))
     } finally {
       setIsDeleting(false)
       setShowDeleteConfirm(false)
@@ -180,10 +182,10 @@ export default function LogCommunicationModal({
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <div>
             <h2 className="text-2xl font-bold text-gray-900">
-              {isEditMode ? 'Edit Communication' : 'Log Communication'}
+              {isEditMode ? t('Edit Communication') : t('Log Communication')}
             </h2>
             <p className="text-sm text-gray-600 mt-1">
-              {isEditMode ? 'Update communication details' : `Record communication with ${clientName}`}
+              {isEditMode ? t('Update communication details') : t('Record communication with {name}', { name: clientName })}
             </p>
           </div>
           <button
@@ -201,17 +203,17 @@ export default function LogCommunicationModal({
             <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-red-600 mt-0.5" />
               <div>
-                <p className="text-sm font-medium text-red-800">Error</p>
+                <p className="text-sm font-medium text-red-800">{t('Error')}</p>
                 <p className="text-sm text-red-600">{error}</p>
               </div>
             </div>
           )}
 
           {/* Communication Type & Direction */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Communication Type *
+                {t('Communication Type *')}
               </label>
               <select
                 value={formData.communication_type}
@@ -220,18 +222,18 @@ export default function LogCommunicationModal({
                 required
               >
                 <option value="whatsapp">WhatsApp</option>
-                <option value="email">Email</option>
-                <option value="phone">Phone Call</option>
-                <option value="meeting">Meeting</option>
-                <option value="video_call">Video Call</option>
-                <option value="sms">SMS</option>
-                <option value="other">Other</option>
+                <option value="email">{t('Email')}</option>
+                <option value="phone">{t('Phone Call')}</option>
+                <option value="meeting">{t('Meeting')}</option>
+                <option value="video_call">{t('Video Call')}</option>
+                <option value="sms">{t('SMS')}</option>
+                <option value="other">{t('Other')}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Direction *
+                {t('Direction *')}
               </label>
               <select
                 value={formData.direction}
@@ -239,17 +241,17 @@ export default function LogCommunicationModal({
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 required
               >
-                <option value="outbound">Outbound (We contacted them)</option>
-                <option value="inbound">Inbound (They contacted us)</option>
+                <option value="outbound">{t('Outbound (We contacted them)')}</option>
+                <option value="inbound">{t('Inbound (They contacted us)')}</option>
               </select>
             </div>
           </div>
 
           {/* Date & Time */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Date *
+                {t('Date *')}
               </label>
               <input
                 type="date"
@@ -263,7 +265,7 @@ export default function LogCommunicationModal({
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Time *
+                {t('Time *')}
               </label>
               <input
                 type="time"
@@ -278,13 +280,13 @@ export default function LogCommunicationModal({
           {/* Subject */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Subject (Optional)
+              {t('Subject (Optional)')}
             </label>
             <input
               type="text"
               value={formData.subject}
               onChange={(e) => handleChange('subject', e.target.value)}
-              placeholder="e.g., Quote follow-up, Payment confirmation, Itinerary changes"
+              placeholder={t('e.g., Quote follow-up, Payment confirmation, Itinerary changes')}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
@@ -292,25 +294,25 @@ export default function LogCommunicationModal({
           {/* Content */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Details *
+              {t('Details *')}
             </label>
             <textarea
               value={formData.content}
               onChange={(e) => handleChange('content', e.target.value)}
               rows={6}
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-              placeholder="Describe what was discussed, decisions made, next steps, etc."
+              placeholder={t('Describe what was discussed, decisions made, next steps, etc.')}
               required
             />
             <p className="text-xs text-gray-500 mt-1">
-              {formData.content.length}/1000 characters
+              {t('{count}/{most} characters', { count: formData.content.length, most: 1000 })}
             </p>
           </div>
 
           {/* Status */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Status *
+              {t('Status *')}
             </label>
             <select
               value={formData.status}
@@ -318,44 +320,44 @@ export default function LogCommunicationModal({
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               required
             >
-              <option value="completed">Completed</option>
-              <option value="pending">Pending Response</option>
-              <option value="scheduled">Scheduled</option>
+              <option value="completed">{t('Completed', undefined, 'communication')}</option>
+              <option value="pending">{t('Pending Response')}</option>
+              <option value="scheduled">{t('Scheduled')}</option>
             </select>
           </div>
 
           {/* Quick Templates - Only show when adding new */}
           {!isEditMode && (
             <div>
-              <p className="text-sm font-medium text-gray-700 mb-2">Quick Templates:</p>
+              <p className="text-sm font-medium text-gray-700 mb-2">{t('Quick Templates:')}</p>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => handleChange('content', 'Called client to follow up on quote. Client is interested and will confirm by end of week.')}
+                  onClick={() => handleChange('content', t('Called client to follow up on quote. Client is interested and will confirm by end of week.'))}
                   className="px-3 py-2 text-sm text-left bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                 >
-                  Quote Follow-up Call
+                  {t('Quote Follow-up Call')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleChange('content', 'Sent detailed itinerary via WhatsApp. Client confirmed receipt and is reviewing with family.')}
+                  onClick={() => handleChange('content', t('Sent detailed itinerary via WhatsApp. Client confirmed receipt and is reviewing with family.'))}
                   className="px-3 py-2 text-sm text-left bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                 >
-                  Itinerary Sent
+                  {t('Itinerary Sent')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleChange('content', 'Payment received and confirmed. Sent booking confirmation email with all details.')}
+                  onClick={() => handleChange('content', t('Payment received and confirmed. Sent booking confirmation email with all details.'))}
                   className="px-3 py-2 text-sm text-left bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                 >
-                  Payment Received
+                  {t('Payment Received')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleChange('content', 'Client requested changes to accommodation. Updated itinerary and sent revised quote.')}
+                  onClick={() => handleChange('content', t('Client requested changes to accommodation. Updated itinerary and sent revised quote.'))}
                   className="px-3 py-2 text-sm text-left bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                 >
-                  Itinerary Changes
+                  {t('Itinerary Changes')}
                 </button>
               </div>
             </div>
@@ -371,7 +373,7 @@ export default function LogCommunicationModal({
                 disabled={isSaving || isDeleting}
               >
                 <Trash2 className="w-4 h-4" />
-                Delete
+                {t('Delete')}
               </button>
             )}
             <button
@@ -380,7 +382,7 @@ export default function LogCommunicationModal({
               className="flex-1 px-4 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
               disabled={isSaving || isDeleting}
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="submit"
@@ -390,12 +392,12 @@ export default function LogCommunicationModal({
               {isSaving ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                  Saving...
+                  {t('Saving...')}
                 </>
               ) : (
                 <>
                   <MessageSquare className="w-4 h-4" />
-                  {isEditMode ? 'Update Communication' : 'Log Communication'}
+                  {isEditMode ? t('Update Communication') : t('Log Communication')}
                 </>
               )}
             </button>
@@ -406,9 +408,9 @@ export default function LogCommunicationModal({
         {showDeleteConfirm && (
           <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center rounded-xl">
             <div className="bg-white rounded-lg shadow-xl p-6 max-w-md mx-4">
-              <h3 className="text-lg font-bold text-gray-900 mb-2">Delete Communication?</h3>
+              <h3 className="text-lg font-bold text-gray-900 mb-2">{t('Delete Communication?')}</h3>
               <p className="text-gray-600 mb-6">
-                Are you sure you want to delete this communication record? This action cannot be undone.
+                {t('Are you sure you want to delete this communication record? This action cannot be undone.')}
               </p>
               <div className="flex gap-3">
                 <button
@@ -416,14 +418,14 @@ export default function LogCommunicationModal({
                   className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
                   disabled={isDeleting}
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={handleDelete}
                   className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-red-300"
                   disabled={isDeleting}
                 >
-                  {isDeleting ? 'Deleting...' : 'Delete'}
+                  {isDeleting ? t('Deleting...') : t('Delete')}
                 </button>
               </div>
             </div>

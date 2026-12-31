@@ -6,6 +6,8 @@ import { useTenant } from '@/app/contexts/TenantContext'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useRole } from '@/hooks/useRole'
 import { X, Clock, AlertCircle, Trash2 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { FOLLOWUP_TYPES } from '@/components/clients/useActivityWords'
 
 const supabase = createClient()
 
@@ -27,6 +29,7 @@ export default function AddFollowupModal({
   editFollowup 
 }: AddFollowupModalProps) {
   const { tenant } = useTenant()
+  const { t } = useI18n()
   const { user } = useAuth()
   const { role } = useRole()
   const isEditMode = !!editFollowup
@@ -87,23 +90,11 @@ export default function AddFollowupModal({
     try {
       // Validate due date
       if (!formData.due_date) {
-        throw new Error('Please select a due date')
+        throw new Error(t('Please select a due date'))
       }
 
-      // Generate a title based on the follow-up type
-      const followupTypeLabels: { [key: string]: string } = {
-        'call': 'Phone Call',
-        'email': 'Email',
-        'whatsapp': 'WhatsApp Message',
-        'meeting': 'Meeting',
-        'quote': 'Send Quote',
-        'booking_confirmation': 'Booking Confirmation',
-        'payment_reminder': 'Payment Reminder',
-        'feedback': 'Request Feedback',
-        'other': 'Follow-up'
-      }
-
-      const title = `${followupTypeLabels[formData.followup_type] || 'Follow-up'} - ${clientName}`
+      // Named after its type, in English: every colleague reads it in their own language.
+      const title = `${FOLLOWUP_TYPES[formData.followup_type] || FOLLOWUP_TYPES.other} - ${clientName}`
 
       if (isEditMode) {
         // Update existing followup
@@ -121,7 +112,7 @@ export default function AddFollowupModal({
         if (updateError) throw updateError
       } else {
         if (!tenant) {
-          throw new Error('No active tenant found')
+          throw new Error(t('No active tenant found'))
         }
 
         // Create new followup
@@ -156,7 +147,7 @@ export default function AddFollowupModal({
       
     } catch (err: any) {
       console.error('Error saving follow-up:', err)
-      setError(err.message || 'Failed to save follow-up')
+      setError(t(err.message || 'Failed to save follow-up'))
     } finally {
       setIsSaving(false)
     }
@@ -180,7 +171,7 @@ export default function AddFollowupModal({
       
     } catch (err: any) {
       console.error('Error deleting follow-up:', err)
-      setError(err.message || 'Failed to delete follow-up')
+      setError(t(err.message || 'Failed to delete follow-up'))
     } finally {
       setIsDeleting(false)
       setShowDeleteConfirm(false)
@@ -203,10 +194,10 @@ export default function AddFollowupModal({
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <div>
             <h2 className="text-2xl font-bold text-gray-900">
-              {isEditMode ? 'Edit Follow-up' : 'Add Follow-up'}
+              {isEditMode ? t('Edit Follow-up') : t('Add Follow-up')}
             </h2>
             <p className="text-sm text-gray-600 mt-1">
-              {isEditMode ? 'Update follow-up details' : `Schedule a follow-up with ${clientName}`}
+              {isEditMode ? t('Update follow-up details') : t('Schedule a follow-up with {name}', { name: clientName })}
             </p>
           </div>
           <button
@@ -224,7 +215,7 @@ export default function AddFollowupModal({
             <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-red-600 mt-0.5" />
               <div>
-                <p className="text-sm font-medium text-red-800">Error</p>
+                <p className="text-sm font-medium text-red-800">{t('Error')}</p>
                 <p className="text-sm text-red-600">{error}</p>
               </div>
             </div>
@@ -233,7 +224,7 @@ export default function AddFollowupModal({
           {/* Follow-up Type */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Follow-up Type *
+              {t('Follow-up Type *')}
             </label>
             <select
               value={formData.followup_type}
@@ -241,23 +232,23 @@ export default function AddFollowupModal({
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               required
             >
-              <option value="call">Phone Call</option>
-              <option value="email">Email</option>
-              <option value="whatsapp">WhatsApp Message</option>
-              <option value="meeting">Meeting</option>
-              <option value="quote">Send Quote</option>
-              <option value="booking_confirmation">Booking Confirmation</option>
-              <option value="payment_reminder">Payment Reminder</option>
-              <option value="feedback">Request Feedback</option>
-              <option value="other">Other</option>
+              <option value="call">{t('Phone Call')}</option>
+              <option value="email">{t('Email')}</option>
+              <option value="whatsapp">{t('WhatsApp Message')}</option>
+              <option value="meeting">{t('Meeting')}</option>
+              <option value="quote">{t('Send Quote')}</option>
+              <option value="booking_confirmation">{t('Booking Confirmation')}</option>
+              <option value="payment_reminder">{t('Payment Reminder')}</option>
+              <option value="feedback">{t('Request Feedback')}</option>
+              <option value="other">{t('Other')}</option>
             </select>
           </div>
 
           {/* Due Date & Priority */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Due Date *
+                {t('Due Date *')}
               </label>
               <input
                 type="date"
@@ -271,7 +262,7 @@ export default function AddFollowupModal({
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Priority *
+                {t('Priority *')}
               </label>
               <select
                 value={formData.priority}
@@ -279,9 +270,9 @@ export default function AddFollowupModal({
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 required
               >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
+                <option value="low">{t('Low', undefined, 'priority')}</option>
+                <option value="medium">{t('Medium', undefined, 'priority')}</option>
+                <option value="high">{t('High', undefined, 'priority')}</option>
                 {/* No "Urgent": client_followups allows low / medium / high
                     only (migration 035), so it failed to save. */}
               </select>
@@ -291,16 +282,16 @@ export default function AddFollowupModal({
           {/* Assigned to */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Assigned to
+              {t('Assigned to')}
             </label>
             <select
               value={formData.assigned_to}
               onChange={(e) => handleChange('assigned_to', e.target.value)}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             >
-              <option value="">Anyone on the team</option>
+              <option value="">{t('Anyone on the team')}</option>
               {assignable.map(p => (
-                <option key={p.user_id} value={p.user_id}>{p.user_id === user?.id ? `${p.name} (me)` : p.name}</option>
+                <option key={p.user_id} value={p.user_id}>{p.user_id === user?.id ? t('{name} (me)', { name: p.name }) : p.name}</option>
               ))}
             </select>
           </div>
@@ -308,14 +299,14 @@ export default function AddFollowupModal({
           {/* Notes */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Notes (Optional)
+              {t('Notes (Optional)')}
             </label>
             <textarea
               value={formData.notes}
               onChange={(e) => handleChange('notes', e.target.value)}
               rows={4}
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-              placeholder="Add any additional details or context..."
+              placeholder={t('Add any additional details or context...')}
             />
           </div>
 
@@ -329,7 +320,7 @@ export default function AddFollowupModal({
                 disabled={isSaving || isDeleting}
               >
                 <Trash2 className="w-4 h-4" />
-                Delete
+                {t('Delete')}
               </button>
             )}
             <button
@@ -338,7 +329,7 @@ export default function AddFollowupModal({
               className="flex-1 px-4 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
               disabled={isSaving || isDeleting}
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="submit"
@@ -348,12 +339,12 @@ export default function AddFollowupModal({
               {isSaving ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                  Saving...
+                  {t('Saving...')}
                 </>
               ) : (
                 <>
                   <Clock className="w-4 h-4" />
-                  {isEditMode ? 'Update Follow-up' : 'Schedule Follow-up'}
+                  {isEditMode ? t('Update Follow-up') : t('Schedule Follow-up')}
                 </>
               )}
             </button>
@@ -364,9 +355,9 @@ export default function AddFollowupModal({
         {showDeleteConfirm && (
           <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center rounded-xl">
             <div className="bg-white rounded-lg shadow-xl p-6 max-w-md mx-4">
-              <h3 className="text-lg font-bold text-gray-900 mb-2">Delete Follow-up?</h3>
+              <h3 className="text-lg font-bold text-gray-900 mb-2">{t('Delete Follow-up?')}</h3>
               <p className="text-gray-600 mb-6">
-                Are you sure you want to delete this follow-up? This action cannot be undone.
+                {t('Are you sure you want to delete this follow-up? This action cannot be undone.')}
               </p>
               <div className="flex gap-3">
                 <button
@@ -374,14 +365,14 @@ export default function AddFollowupModal({
                   className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
                   disabled={isDeleting}
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={handleDelete}
                   className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-red-300"
                   disabled={isDeleting}
                 >
-                  {isDeleting ? 'Deleting...' : 'Delete'}
+                  {isDeleting ? t('Deleting...') : t('Delete')}
                 </button>
               </div>
             </div>

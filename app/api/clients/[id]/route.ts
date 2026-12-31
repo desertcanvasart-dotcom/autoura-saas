@@ -3,6 +3,7 @@ import { evaluateDeleteGuard } from '@/lib/delete-guard'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { parseClientWrite, clientFullName } from '@/lib/clients/client-fields'
+import { msg } from '@/lib/i18n/core'
 
 // GET single client
 export async function GET(
@@ -30,7 +31,7 @@ export async function GET(
     }
 
     if (!data) {
-      return NextResponse.json({ error: 'Client not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Client not found') }, { status: 404 })
     }
 
     return NextResponse.json(data)
@@ -65,7 +66,7 @@ async function updateClient(request: NextRequest, id: string) {
   if (updateData.first_name !== undefined || updateData.last_name !== undefined) {
     const { data: current } = await supabase
       .from('clients').select('first_name, last_name').eq('id', id).eq('tenant_id', tenant_id).maybeSingle()
-    if (!current) return NextResponse.json({ success: false, error: 'Client not found' }, { status: 404 })
+    if (!current) return NextResponse.json({ success: false, error: msg('Client not found') }, { status: 404 })
     updateData.full_name = clientFullName(
       updateData.first_name !== undefined ? updateData.first_name : current.first_name,
       updateData.last_name !== undefined ? updateData.last_name : current.last_name,
@@ -84,7 +85,7 @@ async function updateClient(request: NextRequest, id: string) {
     console.error('Error updating client:', error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   }
-  if (!data) return NextResponse.json({ success: false, error: 'Client not found' }, { status: 404 })
+  if (!data) return NextResponse.json({ success: false, error: msg('Client not found') }, { status: 404 })
 
   return NextResponse.json({ success: true, data })
 }
@@ -200,7 +201,7 @@ export async function DELETE(
       console.error('Error deleting client:', error)
       if (error.code === '23503') {
         return NextResponse.json(
-          { error: 'Cannot delete this client — a linked record was created while deleting. Nothing was deleted; please try again.' },
+          { error: msg('Cannot delete this client — a linked record was created while deleting. Nothing was deleted; please try again.') },
           { status: 409 }
         )
       }
@@ -208,7 +209,7 @@ export async function DELETE(
     }
 
     if (!removed || removed.length === 0) {
-      return NextResponse.json({ error: 'Client not found, or your role cannot delete it. Nothing was deleted.' }, { status: 404 })
+      return NextResponse.json({ error: msg('Client not found, or your role cannot delete it. Nothing was deleted.') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true, message: 'Client deleted successfully' })

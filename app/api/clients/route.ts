@@ -5,6 +5,7 @@ import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied, messagesDenied } from '@/lib/api-role-gate'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { parseClientWrite, clientFullName, LEAD_SOURCES } from '@/lib/clients/client-fields'
+import { msg } from '@/lib/i18n/core'
 
 /** No caller should need more than this in one list. */
 const MAX_LIST = 5000
@@ -188,7 +189,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('❌ API error:', error)
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to create client' },
+      { success: false, error: error.message || msg('Failed to create client') },
       { status: 500 }
     )
   }

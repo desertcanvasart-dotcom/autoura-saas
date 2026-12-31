@@ -11,11 +11,17 @@ import { CityDatalist } from '@/components/CitySelect'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { SUPPORTED_CURRENCIES, CURRENCY_SYMBOLS } from '@/lib/currency'
 import { LEAD_SOURCES } from '@/lib/clients/client-fields'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { useClientRefusal } from '@/components/clients/useClientRefusal'
+import { ACCESS_NEEDS, DIETS, INTERESTS, useReadyAnswers } from '@/components/clients/useReadyAnswers'
 
 
 export default function NewClientPage() {
   const router = useRouter()
   const { tenant } = useTenant()
+  const { t } = useI18n()
+  const { interest: interestName, diet, accessNeed } = useReadyAnswers()
+  const refusal = useClientRefusal()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [currentStep, setCurrentStep] = useState(1)
@@ -86,7 +92,7 @@ export default function NewClientPage() {
     // saved from step 5 with no name failed with a database error.
     if (!formData.first_name.trim()) {
       setCurrentStep(1)
-      setError('First name is required')
+      setError(t('First name is required'))
       setLoading(false)
       return
     }
@@ -104,7 +110,7 @@ export default function NewClientPage() {
         }),
       })
       const result = await res.json().catch(() => ({}))
-      if (!res.ok || !result.success) throw new Error(result.error || 'Failed to create client')
+      if (!res.ok || !result.success) throw new Error(result.error ? await refusal(result.error) : t('Failed to create client'))
       const data = result.data as { id: string }
 
             // Keep the button in its saving state THROUGH the navigation:
@@ -115,7 +121,7 @@ export default function NewClientPage() {
       router.push(`/clients/${data.id}`)
     } catch (err: any) {
       console.error('Error creating client:', err)
-      setError(err.message || 'Failed to create client')
+      setError(err.message || t('Failed to create client'))
       setLoading(false)
     }
   }
@@ -135,11 +141,11 @@ export default function NewClientPage() {
 
   const totalSteps = 5
   const steps = [
-    { num: 1, label: 'Basic Info', icon: User },
-    { num: 2, label: 'Contact', icon: MapPin },
-    { num: 3, label: 'Preferences', icon: Heart },
-    { num: 4, label: 'Business', icon: Building },
-    { num: 5, label: 'Classification', icon: Tag }
+    { num: 1, label: t('Basic Info'), icon: User },
+    { num: 2, label: t('Contact'), icon: MapPin },
+    { num: 3, label: t('Preferences'), icon: Heart },
+    { num: 4, label: t('Business'), icon: Building },
+    { num: 5, label: t('Classification'), icon: Tag }
   ]
 
   // Reusable input class
@@ -152,7 +158,7 @@ export default function NewClientPage() {
       <div className="min-h-screen bg-gray-50/50">
       {/* Header */}
       <header className="bg-white border-b border-gray-200 shadow-sm">
-        <div className="max-w-4xl mx-auto px-6 py-4">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4">
           <div className="flex items-center justify-between">
             <div>
               <Link
@@ -160,13 +166,13 @@ export default function NewClientPage() {
                 className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700 mb-2"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                Back to Clients
+                {t('Back to Clients')}
               </Link>
               <h1 className="text-2xl font-semibold text-gray-900 flex items-center gap-2">
                 <User className="w-5 h-5 text-primary-600" />
-                Add New Client
+                {t('Add New Client')}
               </h1>
-              <p className="text-xs text-gray-500 mt-0.5">Create a comprehensive client profile</p>
+              <p className="text-xs text-gray-500 mt-0.5">{t('Create a comprehensive client profile')}</p>
             </div>
           </div>
 
@@ -189,7 +195,7 @@ export default function NewClientPage() {
                     >
                       {step.num}
                     </div>
-                    <span className={`text-xs mt-1.5 ${currentStep >= step.num ? 'text-primary-600 font-medium' : 'text-gray-400'}`}>
+                    <span className={`text-xs mt-1.5 ${currentStep === step.num ? '' : 'hidden sm:block'} ${currentStep >= step.num ? 'text-primary-600 font-medium' : 'text-gray-400'}`}>
                       {step.label}
                     </span>
                   </button>
@@ -204,7 +210,7 @@ export default function NewClientPage() {
       </header>
 
       {/* Form */}
-      <form onSubmit={handleSubmit} className="max-w-4xl mx-auto px-6 py-6">
+      <form onSubmit={handleSubmit} className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
         {error && (
           <div className="mb-4 bg-white border border-red-200 rounded-lg p-3 shadow-sm border-l-4 border-l-red-500">
             <p className="text-xs text-red-600">{error}</p>
@@ -216,37 +222,37 @@ export default function NewClientPage() {
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-5">
             <h2 className="text-sm font-semibold text-gray-800 mb-4 flex items-center gap-2">
               <User className="w-4 h-4 text-primary-600" />
-              Basic Information
+              {t('Basic Information')}
             </h2>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className={labelClass}>First Name *</label>
+                <label className={labelClass}>{t('First Name *')}</label>
                 <input
                   type="text"
                   required
                   value={formData.first_name}
                   onChange={(e) => handleInputChange('first_name', e.target.value)}
                   className={inputClass}
-                  placeholder="John"
+                  placeholder={t('John')}
                 />
               </div>
 
               <div>
-                <label className={labelClass}>Last Name</label>
+                <label className={labelClass}>{t('Last Name')}</label>
                 <input
                   type="text"
                   value={formData.last_name}
                   onChange={(e) => handleInputChange('last_name', e.target.value)}
                   className={inputClass}
-                  placeholder="Smith"
+                  placeholder={t('Smith')}
                 />
               </div>
 
               <div>
   <label className="flex items-center gap-1.5 text-xs font-medium text-gray-600 mb-1">
     <Mail className="w-3.5 h-3.5" />
-    Email Address
+    {t('Email Address')}
   </label>
   <input
     type="email"
@@ -260,7 +266,7 @@ export default function NewClientPage() {
 <div>
   <label className="flex items-center gap-1.5 text-xs font-medium text-gray-600 mb-1">
     <Phone className="w-3.5 h-3.5" />
-    Phone Number
+    {t('Phone Number')}
   </label>
   <input
     type="tel"
@@ -272,7 +278,7 @@ export default function NewClientPage() {
 </div>
 
               <div>
-                <label className={labelClass}>Alternative Phone</label>
+                <label className={labelClass}>{t('Alternative Phone')}</label>
                 <input
                   type="tel"
                   value={formData.alternative_phone}
@@ -283,7 +289,7 @@ export default function NewClientPage() {
               </div>
 
               <div>
-                <label className={labelClass}>Date of Birth</label>
+                <label className={labelClass}>{t('Date of Birth')}</label>
                 <input
                   type="date"
                   value={formData.date_of_birth}
@@ -293,44 +299,44 @@ export default function NewClientPage() {
               </div>
 
               <div>
-                <label className={labelClass}>Nationality</label>
+                <label className={labelClass}>{t('Nationality')}</label>
                 <input
                   type="text"
                   value={formData.nationality}
                   onChange={(e) => handleInputChange('nationality', e.target.value)}
                   className={inputClass}
-                  placeholder="American, British, Spanish..."
+                  placeholder={t('American, British, Spanish...')}
                 />
               </div>
 
               <div>
-                <label className={labelClass}>Passport Type</label>
+                <label className={labelClass}>{t('Passport Type')}</label>
                 <select
                   value={formData.passport_type}
                   onChange={(e) => handleInputChange('passport_type', e.target.value)}
                   className={selectClass}
                 >
-                  <option value="euro_passport">Euro Passport</option>
-                  <option value="other_passport">Other Passport</option>
+                  <option value="euro_passport">{t('Euro Passport')}</option>
+                  <option value="other_passport">{t('Other Passport')}</option>
                 </select>
               </div>
 
-              <div className="col-span-2">
-                <label className={labelClass}>Preferred Language</label>
+              <div className="sm:col-span-2">
+                <label className={labelClass}>{t('Preferred Language')}</label>
                 <select
                   value={formData.preferred_language}
                   onChange={(e) => handleInputChange('preferred_language', e.target.value)}
                   className={selectClass}
                 >
-                  <option value="English">English</option>
-                  <option value="Spanish">Spanish</option>
-                  <option value="French">French</option>
-                  <option value="German">German</option>
-                  <option value="Italian">Italian</option>
-                  <option value="Arabic">Arabic</option>
-                  <option value="Russian">Russian</option>
-                  <option value="Chinese">Chinese</option>
-                  <option value="Japanese">Japanese</option>
+                  <option value="English">{t('English')}</option>
+                  <option value="Spanish">{t('Spanish')}</option>
+                  <option value="French">{t('French')}</option>
+                  <option value="German">{t('German')}</option>
+                  <option value="Italian">{t('Italian')}</option>
+                  <option value="Arabic">{t('Arabic')}</option>
+                  <option value="Russian">{t('Russian')}</option>
+                  <option value="Chinese">{t('Chinese')}</option>
+                  <option value="Japanese">{t('Japanese')}</option>
                 </select>
               </div>
             </div>
@@ -342,44 +348,44 @@ export default function NewClientPage() {
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-5">
             <h2 className="text-sm font-semibold text-gray-800 mb-4 flex items-center gap-2">
               <MapPin className="w-4 h-4 text-primary-600" />
-              Contact & Address
+              {t('Contact & Address')}
             </h2>
 
             <div className="space-y-5">
               {/* Contact Preferences */}
               <div>
-                <h3 className="text-xs font-semibold text-gray-700 mb-3">Contact Preferences</h3>
-                <div className="grid grid-cols-3 gap-3">
+                <h3 className="text-xs font-semibold text-gray-700 mb-3">{t('Contact Preferences')}</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className={labelClass}>Preferred Method</label>
+                    <label className={labelClass}>{t('Preferred Method')}</label>
                     <select
                       value={formData.preferred_contact_method}
                       onChange={(e) => handleInputChange('preferred_contact_method', e.target.value)}
                       className={selectClass}
                     >
                       <option value="whatsapp">WhatsApp</option>
-                      <option value="email">Email</option>
-                      <option value="phone">Phone Call</option>
-                      <option value="sms">SMS</option>
+                      <option value="email">{t('Email')}</option>
+                      <option value="phone">{t('Phone Call')}</option>
+                      <option value="sms">{t('SMS')}</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className={labelClass}>Best Time</label>
+                    <label className={labelClass}>{t('Best Time')}</label>
                     <select
                       value={formData.best_time_to_contact}
                       onChange={(e) => handleInputChange('best_time_to_contact', e.target.value)}
                       className={selectClass}
                     >
-                      <option value="morning">Morning (8am-12pm)</option>
-                      <option value="afternoon">Afternoon (12pm-5pm)</option>
-                      <option value="evening">Evening (5pm-9pm)</option>
-                      <option value="anytime">Anytime</option>
+                      <option value="morning">{t('Morning (8am-12pm)')}</option>
+                      <option value="afternoon">{t('Afternoon (12pm-5pm)')}</option>
+                      <option value="evening">{t('Evening (5pm-9pm)')}</option>
+                      <option value="anytime">{t('Anytime')}</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className={labelClass}>Timezone</label>
+                    <label className={labelClass}>{t('Timezone')}</label>
                     <input
                       type="text"
                       value={formData.timezone}
@@ -393,10 +399,10 @@ export default function NewClientPage() {
 
               {/* Address */}
               <div className="pt-4 border-t border-gray-100">
-                <h3 className="text-xs font-semibold text-gray-700 mb-3">Address</h3>
-                <div className="grid grid-cols-2 gap-3">
+                <h3 className="text-xs font-semibold text-gray-700 mb-3">{t('Address')}</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className={labelClass}>Country</label>
+                    <label className={labelClass}>{t('Country')}</label>
                     <input
                       type="text"
                       value={formData.country}
@@ -406,7 +412,7 @@ export default function NewClientPage() {
                   </div>
 
                   <div>
-                    <label className={labelClass}>City</label>
+                    <label className={labelClass}>{t('City')}</label>
                     <input
                       type="text"
                       list="client-city-options"
@@ -417,8 +423,8 @@ export default function NewClientPage() {
                     <CityDatalist id="client-city-options" />
                   </div>
 
-                  <div className="col-span-2">
-                    <label className={labelClass}>Address Line 1</label>
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>{t('Address Line 1')}</label>
                     <input
                       type="text"
                       value={formData.address_line1}
@@ -427,8 +433,8 @@ export default function NewClientPage() {
                     />
                   </div>
 
-                  <div className="col-span-2">
-                    <label className={labelClass}>Address Line 2</label>
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>{t('Address Line 2')}</label>
                     <input
                       type="text"
                       value={formData.address_line2}
@@ -438,7 +444,7 @@ export default function NewClientPage() {
                   </div>
 
                   <div>
-                    <label className={labelClass}>Postal Code</label>
+                    <label className={labelClass}>{t('Postal Code')}</label>
                     <input
                       type="text"
                       value={formData.postal_code}
@@ -457,28 +463,28 @@ export default function NewClientPage() {
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-5">
             <h2 className="text-sm font-semibold text-gray-800 mb-4 flex items-center gap-2">
               <Heart className="w-4 h-4 text-primary-600" />
-              Travel Preferences
+              {t('Travel Preferences')}
             </h2>
 
             <div className="space-y-5">
               <div>
-                <label className={labelClass}>Accommodation Level</label>
+                <label className={labelClass}>{t('Accommodation Level')}</label>
                 <select
                   value={formData.preferred_accommodation_level}
                   onChange={(e) => handleInputChange('preferred_accommodation_level', e.target.value)}
                   className={selectClass}
                 >
-                  <option value="budget">Budget (1-2 star)</option>
-                  <option value="moderate">Moderate (3 star)</option>
-                  <option value="luxury">Luxury (4-5 star)</option>
-                  <option value="ultra_luxury">Ultra Luxury (5+ star)</option>
+                  <option value="budget">{t('Budget (1-2 star)')}</option>
+                  <option value="moderate">{t('Moderate (3 star)')}</option>
+                  <option value="luxury">{t('Luxury (4-5 star)')}</option>
+                  <option value="ultra_luxury">{t('Ultra Luxury (5+ star)')}</option>
                 </select>
               </div>
 
               <div className="pt-4 border-t border-gray-100">
-                <label className="text-xs font-semibold text-gray-700 mb-3 block">Special Interests</label>
-                <div className="grid grid-cols-4 gap-2">
-                  {['History', 'Photography', 'Adventure', 'Food', 'Culture', 'Shopping', 'Nature', 'Architecture'].map((interest) => (
+                <label className="text-xs font-semibold text-gray-700 mb-3 block">{t('Special Interests')}</label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {INTERESTS.map((interest) => (
                     <label key={interest} className="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-gray-50 transition-colors">
                       <input
                         type="checkbox"
@@ -486,16 +492,16 @@ export default function NewClientPage() {
                         onChange={() => handleArrayToggle('special_interests', interest)}
                         className="w-3.5 h-3.5 text-primary-600 rounded border-gray-300"
                       />
-                      <span className="text-xs text-gray-700">{interest}</span>
+                      <span className="text-xs text-gray-700">{interestName(interest)}</span>
                     </label>
                   ))}
                 </div>
               </div>
 
               <div className="pt-4 border-t border-gray-100">
-                <label className="text-xs font-semibold text-gray-700 mb-3 block">Dietary Restrictions</label>
-                <div className="grid grid-cols-4 gap-2">
-                  {['Vegetarian', 'Vegan', 'Halal', 'Kosher', 'Gluten-Free', 'Lactose-Free', 'Nut Allergy', 'None'].map((restriction) => (
+                <label className="text-xs font-semibold text-gray-700 mb-3 block">{t('Dietary Restrictions')}</label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {DIETS.map((restriction) => (
                     <label key={restriction} className="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-gray-50 transition-colors">
                       <input
                         type="checkbox"
@@ -503,16 +509,16 @@ export default function NewClientPage() {
                         onChange={() => handleArrayToggle('dietary_restrictions', restriction)}
                         className="w-3.5 h-3.5 text-primary-600 rounded border-gray-300"
                       />
-                      <span className="text-xs text-gray-700">{restriction}</span>
+                      <span className="text-xs text-gray-700">{diet(restriction)}</span>
                     </label>
                   ))}
                 </div>
               </div>
 
               <div className="pt-4 border-t border-gray-100">
-                <label className="text-xs font-semibold text-gray-700 mb-3 block">Accessibility Needs</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {['Wheelchair Access', 'Elevator Required', 'Ground Floor', 'Hearing Assistance', 'Visual Assistance', 'None'].map((need) => (
+                <label className="text-xs font-semibold text-gray-700 mb-3 block">{t('Accessibility Needs')}</label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {ACCESS_NEEDS.map((need) => (
                     <label key={need} className="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-gray-50 transition-colors">
                       <input
                         type="checkbox"
@@ -520,7 +526,7 @@ export default function NewClientPage() {
                         onChange={() => handleArrayToggle('accessibility_needs', need)}
                         className="w-3.5 h-3.5 text-primary-600 rounded border-gray-300"
                       />
-                      <span className="text-xs text-gray-700">{need}</span>
+                      <span className="text-xs text-gray-700">{accessNeed(need)}</span>
                     </label>
                   ))}
                 </div>
@@ -534,12 +540,12 @@ export default function NewClientPage() {
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-5">
             <h2 className="text-sm font-semibold text-gray-800 mb-4 flex items-center gap-2">
               <Building className="w-4 h-4 text-primary-600" />
-              Business Information
+              {t('Business Information')}
             </h2>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className={labelClass}>Company Name</label>
+                <label className={labelClass}>{t('Company Name')}</label>
                 <input
                   type="text"
                   value={formData.company_name}
@@ -549,7 +555,7 @@ export default function NewClientPage() {
               </div>
 
               <div>
-                <label className={labelClass}>Job Title</label>
+                <label className={labelClass}>{t('Job Title')}</label>
                 <input
                   type="text"
                   value={formData.job_title}
@@ -558,7 +564,7 @@ export default function NewClientPage() {
                 />
               </div>
 
-              <div className="col-span-2 pt-3 border-t border-gray-100">
+              <div className="sm:col-span-2 pt-3 border-t border-gray-100">
                 <label className="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-gray-50 transition-colors">
                   <input
                     type="checkbox"
@@ -566,13 +572,13 @@ export default function NewClientPage() {
                     onChange={(e) => handleInputChange('is_travel_agent', e.target.checked)}
                     className="w-3.5 h-3.5 text-primary-600 rounded border-gray-300"
                   />
-                  <span className="text-xs font-medium text-gray-700">This client is a travel agent</span>
+                  <span className="text-xs font-medium text-gray-700">{t('This client is a travel agent')}</span>
                 </label>
               </div>
 
               {formData.is_travel_agent && (
                 <div>
-                  <label className={labelClass}>Commission Rate (%)</label>
+                  <label className={labelClass}>{t('Commission Rate (%)')}</label>
                   <input
                     type="number"
                     min="0"
@@ -586,7 +592,7 @@ export default function NewClientPage() {
               )}
 
               <div>
-                <label className={labelClass}>Currency Preference</label>
+                <label className={labelClass}>{t('Currency Preference')}</label>
                 <select
                   value={formData.currency_preference}
                   onChange={(e) => handleInputChange('currency_preference', e.target.value)}
@@ -604,38 +610,38 @@ export default function NewClientPage() {
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-5">
             <h2 className="text-sm font-semibold text-gray-800 mb-4 flex items-center gap-2">
               <Tag className="w-4 h-4 text-primary-600" />
-              Classification & Marketing
+              {t('Classification & Marketing')}
             </h2>
 
             <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className={labelClass}>Client Type</label>
+                  <label className={labelClass}>{t('Client Type')}</label>
                   <select
                     value={formData.client_type}
                     onChange={(e) => handleInputChange('client_type', e.target.value)}
                     className={selectClass}
                   >
-                    <option value="individual">Individual</option>
-                    <option value="family">Family</option>
-                    <option value="group">Group</option>
-                    <option value="corporate">Corporate</option>
-                    <option value="agent">Travel Agent</option>
+                    <option value="individual">{t('Individual')}</option>
+                    <option value="family">{t('Family', undefined, 'client')}</option>
+                    <option value="group">{t('Group')}</option>
+                    <option value="corporate">{t('Corporate')}</option>
+                    <option value="agent">{t('Travel Agent')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className={labelClass}>Lead Source *</label>
+                  <label className={labelClass}>{t('Lead Source *')}</label>
                   <select
                     value={formData.lead_source}
                     onChange={(e) => handleInputChange('lead_source', e.target.value)}
                     className={selectClass}
                     required
                   >
-                    <option value="">Select source...</option>
+                    <option value="">{t('Select source...')}</option>
                     {LEAD_SOURCES.map(source => (
                       <option key={source.value} value={source.value}>
-                        {source.icon} {source.label}
+                        {source.icon} {t(source.label)}
                       </option>
                     ))}
                   </select>
@@ -651,12 +657,12 @@ export default function NewClientPage() {
                     className="w-3.5 h-3.5 text-amber-500 rounded border-gray-300"
                   />
                   <Star className="w-4 h-4 text-amber-500" />
-                  <span className="text-xs font-medium text-gray-700">Mark as VIP Client</span>
+                  <span className="text-xs font-medium text-gray-700">{t('Mark as VIP Client')}</span>
                 </label>
               </div>
 
               <div className="pt-4 border-t border-gray-100">
-                <h3 className="text-xs font-semibold text-gray-700 mb-3">Marketing Preferences</h3>
+                <h3 className="text-xs font-semibold text-gray-700 mb-3">{t('Marketing Preferences')}</h3>
                 <div className="space-y-2">
                   <label className="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-gray-50 transition-colors">
                     <input
@@ -665,7 +671,7 @@ export default function NewClientPage() {
                       onChange={(e) => handleInputChange('marketing_consent', e.target.checked)}
                       className="w-3.5 h-3.5 text-primary-600 rounded border-gray-300"
                     />
-                    <span className="text-xs text-gray-700">Marketing communications consent</span>
+                    <span className="text-xs text-gray-700">{t('Marketing communications consent')}</span>
                   </label>
 
                   <label className="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-gray-50 transition-colors">
@@ -675,7 +681,7 @@ export default function NewClientPage() {
                       onChange={(e) => handleInputChange('newsletter_subscribed', e.target.checked)}
                       className="w-3.5 h-3.5 text-primary-600 rounded border-gray-300"
                     />
-                    <span className="text-xs text-gray-700">Subscribe to newsletter</span>
+                    <span className="text-xs text-gray-700">{t('Subscribe to newsletter')}</span>
                   </label>
 
                   <label className="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-gray-50 transition-colors">
@@ -685,19 +691,19 @@ export default function NewClientPage() {
                       onChange={(e) => handleInputChange('sms_consent', e.target.checked)}
                       className="w-3.5 h-3.5 text-primary-600 rounded border-gray-300"
                     />
-                    <span className="text-xs text-gray-700">SMS notifications consent</span>
+                    <span className="text-xs text-gray-700">{t('SMS notifications consent')}</span>
                   </label>
                 </div>
               </div>
 
               <div className="pt-4 border-t border-gray-100">
-                <label className={labelClass}>Internal Notes</label>
+                <label className={labelClass}>{t('Internal Notes')}</label>
                 <textarea
                   rows={3}
                   value={formData.internal_notes}
                   onChange={(e) => handleInputChange('internal_notes', e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md shadow-sm focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none"
-                  placeholder="Private notes about this client..."
+                  placeholder={t('Private notes about this client...')}
                 />
               </div>
             </div>
@@ -713,7 +719,7 @@ export default function NewClientPage() {
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-md hover:bg-gray-50 transition-colors shadow-sm"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              Previous
+              {t('Previous')}
             </button>
           ) : (
             <Link
@@ -721,7 +727,7 @@ export default function NewClientPage() {
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-md hover:bg-gray-50 transition-colors shadow-sm"
             >
               <X className="w-3.5 h-3.5" />
-              Cancel
+              {t('Cancel')}
             </Link>
           )}
 
@@ -731,7 +737,7 @@ export default function NewClientPage() {
               onClick={() => setCurrentStep(currentStep + 1)}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 transition-colors shadow-sm"
             >
-              Next
+              {t('Next')}
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           ) : (
@@ -743,12 +749,12 @@ export default function NewClientPage() {
               {loading ? (
                 <>
                   <div className="animate-spin rounded-full h-3.5 w-3.5 border-b-2 border-white"></div>
-                  Creating...
+                  {t('Creating...')}
                 </>
               ) : (
                 <>
                   <Save className="w-3.5 h-3.5" />
-                  Create Client
+                  {t('Create Client')}
                 </>
               )}
             </button>

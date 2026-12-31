@@ -6,6 +6,9 @@ import {
   Calendar, MessageSquare, Phone, Mail, FileText, MapPin,
   CheckCircle, Clock, AlertCircle, Users
 } from 'lucide-react'
+import { useTenant } from '@/app/contexts/TenantContext'
+import { useClientWords } from '@/components/clients/useClientWords'
+import { useActivityWords } from '@/components/clients/useActivityWords'
 
 const supabase = createClient()
 
@@ -13,8 +16,6 @@ interface TimelineEvent {
   id: string
   type: 'communication' | 'booking' | 'note' | 'followup' | 'created'
   date: string
-  title: string
-  description: string
   icon: any
   color: string
   details?: any
@@ -25,6 +26,9 @@ interface ClientTimelineProps {
 }
 
 export default function ClientTimeline({ clientId }: ClientTimelineProps) {
+  const { t, tn, language, date, amount } = useClientWords()
+  const words = useActivityWords()
+  const { tenant } = useTenant()
   const [events, setEvents] = useState<TimelineEvent[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [filter, setFilter] = useState<string>('all')
@@ -83,8 +87,7 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
           id: 'created',
           type: 'created',
           date: client.created_at,
-          title: 'Client Created',
-          description: `${client.first_name} ${client.last_name} was added to the system`,
+          details: client,
           icon: Users,
           color: 'blue'
         })
@@ -103,8 +106,6 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
           id: comm.id,
           type: 'communication',
           date: comm.communication_date,
-          title: `${comm.communication_type.toUpperCase()} - ${comm.direction}`,
-          description: comm.subject || comm.content?.substring(0, 100) || '',
           icon: iconMap[comm.communication_type] || MessageSquare,
           color: comm.direction === 'inbound' ? 'green' : 'purple',
           details: comm
@@ -126,8 +127,6 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
           id: booking.id,
           type: 'booking',
           date: booking.created_at,
-          title: `Booking: ${booking.trip_name}`,
-          description: `${booking.itinerary_code} • €${booking.total_cost} • ${booking.status}`,
           icon: MapPin,
           color: (booking.status && statusColor[booking.status]) || 'gray',
           details: booking
@@ -141,8 +140,6 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
           id: note.id,
           type: 'note',
           date: note.created_at,
-          title: note.note_type === 'internal' ? 'Internal Note' : 'Note',
-          description: note.note_text.substring(0, 100),
           icon: FileText,
           color: 'yellow',
           details: note
@@ -161,8 +158,6 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
           id: followup.id,
           type: 'followup',
           date: followup.due_date,
-          title: `Follow-up: ${followup.description}`,
-          description: followup.notes || 'No notes',
           icon: statusIcon[followup.status] || Clock,
           color: followup.status === 'completed' ? 'green' : 
                  followup.status === 'cancelled' ? 'red' : 'yellow',
@@ -185,29 +180,48 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
     ? events 
     : events.filter(e => e.type === filter)
 
+  // Said when drawn, not when loaded, so a change of language shows at once.
+  const titleOf = ({ type, details }: TimelineEvent): string => {
+    switch (type) {
+      case 'created': return t('Client Created')
+      case 'communication': return `${words.channel(details.communication_type)} - ${words.direction(details.direction)}`
+      case 'booking': return t('Booking: {name}', { name: details.trip_name ?? '' })
+      case 'note': return details.note_type === 'internal' ? t('Internal Note') : t('Note')
+      case 'followup': return t('Follow-up: {name}', { name: words.followupTitle(details.description) })
+    }
+  }
+  const descriptionOf = ({ type, details }: TimelineEvent): string => {
+    switch (type) {
+      case 'created': return t('{name} was added to the system', { name: [details.first_name, details.last_name].filter(Boolean).join(' ') })
+      case 'communication': return details.subject || details.content?.substring(0, 100) || ''
+      case 'booking': return [
+        details.itinerary_code,
+        details.total_cost == null ? null : amount(Number(details.total_cost), details.currency || tenant?.default_currency || 'EUR'),
+        words.tripStatus(details.status),
+      ].filter(Boolean).join(' • ')
+      case 'note': return details.note_text.substring(0, 100)
+      case 'followup': return details.notes || t('No notes')
+    }
+  }
+
   const formatDate = (dateString: string) => {
-    const date = new Date(dateString)
+    const then = new Date(dateString)
     const now = new Date()
-    const diffTime = now.getTime() - date.getTime()
+    const diffTime = now.getTime() - then.getTime()
     const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
 
-    if (diffDays === 0) return 'Today'
-    if (diffDays === 1) return 'Yesterday'
-    if (diffDays < 7) return `${diffDays} days ago`
-    if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`
-    if (diffDays < 365) return `${Math.floor(diffDays / 30)} months ago`
-    return `${Math.floor(diffDays / 365)} years ago`
+    if (diffDays < 0) return tn(-diffDays, { one: 'in {count} day', other: 'in {count} days' })
+    if (diffDays === 0) return t('Today')
+    if (diffDays === 1) return t('Yesterday')
+    if (diffDays < 7) return tn(diffDays, { one: '{count} day ago', other: '{count} days ago' })
+    if (diffDays < 30) return tn(Math.floor(diffDays / 7), { one: '{count} week ago', other: '{count} weeks ago' })
+    if (diffDays < 365) return tn(Math.floor(diffDays / 30), { one: '{count} month ago', other: '{count} months ago' })
+    return tn(Math.floor(diffDays / 365), { one: '{count} year ago', other: '{count} years ago' })
   }
 
   const formatFullDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      weekday: 'short',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
+    const options = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' } as const
+    return language === 'en' ? new Date(dateString).toLocaleDateString('en-US', options) : date(dateString, options)
   }
 
   const getColorClasses = (color: string) => {
@@ -238,9 +252,9 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
     <div className="bg-white rounded-xl shadow-lg p-6">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold text-gray-900">Client Timeline</h2>
+        <h2 className="text-2xl font-bold text-gray-900">{t('Client Timeline')}</h2>
         <div className="text-sm text-gray-600">
-          {filteredEvents.length} {filteredEvents.length === 1 ? 'event' : 'events'}
+          {tn(filteredEvents.length, { one: '{count} event', other: '{count} events' })}
         </div>
       </div>
 
@@ -254,7 +268,7 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
               : 'bg-gray-100 text-gray-700 hover:bg-primary-700'
           }`}
         >
-          All Events
+          {t('All Events')}
         </button>
         <button
           onClick={() => setFilter('communication')}
@@ -264,7 +278,7 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
               : 'bg-gray-100 text-gray-700 hover:bg-primary-700'
           }`}
         >
-          Communications
+          {t('Communications')}
         </button>
         <button
           onClick={() => setFilter('booking')}
@@ -274,7 +288,7 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
               : 'bg-gray-100 text-gray-700 hover:bg-primary-700'
           }`}
         >
-          Bookings
+          {t('Bookings', undefined, 'timeline')}
         </button>
         <button
           onClick={() => setFilter('note')}
@@ -284,7 +298,7 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
               : 'bg-gray-100 text-gray-700 hover:bg-primary-700'
           }`}
         >
-          Notes
+          {t('Notes')}
         </button>
         <button
           onClick={() => setFilter('followup')}
@@ -294,7 +308,7 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
               : 'bg-gray-100 text-gray-700 hover:bg-primary-700'
           }`}
         >
-          Follow-ups
+          {t('Follow-ups')}
         </button>
       </div>
 
@@ -304,7 +318,7 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
           <div className="text-gray-400 mb-2">
             <Calendar className="w-12 h-12 mx-auto" />
           </div>
-          <p className="text-gray-600">No events in timeline yet</p>
+          <p className="text-gray-600">{t('No events in timeline yet')}</p>
         </div>
       ) : (
         <div className="relative">
@@ -324,12 +338,12 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
 
                   {/* Content */}
                   <div className="bg-gray-50 rounded-lg p-4 hover:shadow-md transition-shadow">
-                    <div className="flex items-start justify-between mb-2">
-                      <div>
-                        <h3 className="font-semibold text-gray-900">{event.title}</h3>
-                        <p className="text-sm text-gray-600 mt-1">{event.description}</p>
+                    <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
+                      <div className="min-w-0">
+                        <h3 className="font-semibold text-gray-900">{titleOf(event)}</h3>
+                        <p className="text-sm text-gray-600 mt-1">{descriptionOf(event)}</p>
                       </div>
-                      <div className="text-right">
+                      <div className="sm:text-right">
                         <div className="text-xs text-gray-500">{formatDate(event.date)}</div>
                         <div className="text-xs text-gray-400">{formatFullDate(event.date)}</div>
                       </div>
@@ -338,24 +352,24 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
                     {/* Additional Details */}
                     {event.details && event.type === 'booking' && (
                       <div className="mt-3 pt-3 border-t border-gray-200">
-                        <div className="grid grid-cols-3 gap-4 text-sm">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 text-sm">
                           <div>
-                            <div className="text-gray-500">Dates</div>
-                            <div className="font-medium">{event.details.start_date} - {event.details.end_date}</div>
+                            <div className="text-gray-500">{t('Dates')}</div>
+                            <div className="font-medium">{[event.details.start_date, event.details.end_date].filter(Boolean).map(words.plainDay).join(' - ')}</div>
                           </div>
                           <div>
-                            <div className="text-gray-500">Travelers</div>
-                            <div className="font-medium">{event.details.num_adults} adults</div>
+                            <div className="text-gray-500">{t('Travelers')}</div>
+                            <div className="font-medium">{tn(Number(event.details.num_adults) || 0, { one: '{count} adult', other: '{count} adults' })}</div>
                           </div>
                           <div>
-                            <div className="text-gray-500">Status</div>
-                            <div className={`font-medium capitalize ${
+                            <div className="text-gray-500">{t('Status')}</div>
+                            <div className={`font-medium ${
                               event.details.status === 'confirmed' ? 'text-green-600' :
                               event.details.status === 'completed' ? 'text-primary-600' :
                               event.details.status === 'cancelled' ? 'text-red-600' :
                               'text-gray-600'
                             }`}>
-                              {event.details.status}
+                              {words.tripStatus(event.details.status)}
                             </div>
                           </div>
                         </div>

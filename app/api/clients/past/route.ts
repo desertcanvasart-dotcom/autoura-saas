@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { cairoToday, loadPastClients } from '@/lib/past-clients-server'
+import { msg } from '@/lib/i18n/core'
 
 // ============================================
 // GET /api/clients/past — who to write to again for a new trip
@@ -23,6 +24,6 @@ export async function GET() {
     const list = await loadPastClients(adminDb(), tenant_id, today)
     return NextResponse.json({ success: true, data: { today, clients: list } })
   } catch (e) {
-    return NextResponse.json({ success: false, error: e instanceof Error ? e.message : 'Could not read past clients' }, { status: 500 })
+    return NextResponse.json({ success: false, error: e instanceof Error ? e.message : msg('Could not read past clients') }, { status: 500 })
   }
 }
