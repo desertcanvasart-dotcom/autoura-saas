@@ -11,6 +11,8 @@
 // The worst possible default for a money communication, produced by the
 // friendliest possible input (someone left a field blank).
 
+import { msg } from '@/lib/i18n/core'
+
 /**
  * Whole days between the due date and now — negative before it is due.
  * Returns null when there is no usable due date, so callers must decide
@@ -42,11 +44,11 @@ export const REMINDABLE_INVOICE_STATUSES = ['sent', 'viewed', 'partially_paid', 
 export function reminderBlocker(invoice: { status?: string | null; due_date?: unknown }): string | null {
   if (!(REMINDABLE_INVOICE_STATUSES as readonly string[]).includes(String(invoice.status ?? ''))) {
     return invoice.status === 'draft'
-      ? 'This invoice is still a draft. Send it to the client before sending a reminder.'
-      : 'Only sent, partly paid or overdue invoices get reminders.'
+      ? msg('This invoice is still a draft. Send it to the client before sending a reminder.')
+      : msg('Only sent, partly paid or overdue invoices get reminders.')
   }
   if (daysOverdueOrNull(invoice.due_date) === null) {
-    return 'This invoice has no due date. Set one before sending a reminder.'
+    return msg('This invoice has no due date. Set one before sending a reminder.')
   }
   return null
 }

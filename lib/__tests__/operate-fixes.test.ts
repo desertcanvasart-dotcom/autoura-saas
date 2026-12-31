@@ -13,7 +13,7 @@ describe('1. the Payment Reminders page', () => {
   it('does not shadow the currency helper with one that calls itself', () => {
     const page = src('app/reminders/page.tsx')
     expect(page).not.toMatch(/const getCurrencySymbol = /)
-    expect(page).toContain("import { getCurrencySymbol } from '@/lib/currency'")
+    expect(page).toContain('sum(Number(reminder.balance_due), reminder.currency)')
   })
   it('states the schedule the daily job keeps', () => {
     const page = src('app/reminders/page.tsx')

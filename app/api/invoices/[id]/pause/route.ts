@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
 import { gateRole } from '@/lib/api-role-gate'
@@ -40,7 +41,7 @@ export async function PATCH(
       .single()
 
     if (fetchError || !invoice) {
-      return NextResponse.json({ success: false, error: 'Invoice not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Invoice not found') }, { status: 404 })
     }
 
     const newPausedStatus = requestedPaused ?? !invoice.reminder_paused

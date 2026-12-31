@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { formatMoney } from '@/lib/currency-totals'
 import { NextRequest, NextResponse } from 'next/server'
@@ -169,7 +170,7 @@ async function handle(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -186,21 +187,21 @@ async function handle(
 
     if (error || !invoice) {
       return NextResponse.json(
-        { success: false, error: 'Invoice not found' },
+        { success: false, error: msg('Invoice not found') },
         { status: 404 }
       )
     }
 
     if (!invoice.client_email) {
       return NextResponse.json(
-        { success: false, error: 'Invoice has no client email' },
+        { success: false, error: msg('Invoice has no client email') },
         { status: 400 }
       )
     }
 
     if (Number(invoice.balance_due) <= 0) {
       return NextResponse.json(
-        { success: false, error: 'Invoice has no balance due' },
+        { success: false, error: msg('Invoice has no balance due') },
         { status: 400 }
       )
     }
@@ -240,7 +241,7 @@ async function handle(
         })
 
       return NextResponse.json(
-        { success: false, error: emailResult.error || 'Failed to send email' },
+        { success: false, error: emailResult.error || msg('Failed to send email') },
         { status: 500 }
       )
     }
@@ -298,7 +299,7 @@ export async function GET(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 

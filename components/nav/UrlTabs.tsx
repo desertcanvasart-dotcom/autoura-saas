@@ -15,6 +15,8 @@ import type { PermissionRole } from '@/lib/roles'
 export interface UrlTab {
   key: string
   label: string
+  /** Which sense of the label, where a language needs two (lib/i18n/core translate). */
+  context?: string
   roles: PermissionRole[]
   /** The tab's content. Rendered only while it is the open tab. */
   render: () => ReactNode
@@ -100,7 +102,7 @@ export default function UrlTabs({
                         }`
                   }
                 >
-                  {t(tab.label)}
+                  {t(tab.label, undefined, tab.context)}
                 </Link>
               )
             })}
@@ -109,7 +111,7 @@ export default function UrlTabs({
       )}
       <div
         role="tabpanel"
-        aria-label={t(current.label)}
+        aria-label={t(current.label, undefined, current.context)}
         style={{ '--app-chrome': `calc(3.5rem + ${stripHeight}px)` } as CSSProperties}
       >
         {current.render()}
