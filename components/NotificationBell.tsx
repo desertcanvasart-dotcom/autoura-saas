@@ -87,12 +87,16 @@ export default function NotificationBell() {
       window.removeEventListener(NOTIFICATIONS_REFRESH_EVENT, background)
       document.removeEventListener('visibilitychange', background)
     }
+    // Reads only refs and state setters, so the first render's copy is fine.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
     if (isOpen) {
       fetchNotifications(true)
     }
+    // Reads only refs and state setters, so the first render's copy is fine.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen])
 
   // Close dropdown when clicking outside
