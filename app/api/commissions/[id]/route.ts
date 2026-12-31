@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { checkCommissionFields } from '@/lib/commissions/commission-fields'
 import { NextRequest, NextResponse } from 'next/server'
@@ -26,7 +27,7 @@ export async function GET(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -46,13 +47,13 @@ export async function GET(
 
     if (error) {
       console.error('Error fetching commission:', error)
-      return NextResponse.json({ error: 'Commission not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Commission not found') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in commission GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -78,7 +79,7 @@ export async function PUT(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -148,13 +149,13 @@ export async function PUT(
 
     if (error) {
       console.error('Error updating commission:', error)
-      return NextResponse.json({ error: 'Failed to update commission' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to update commission') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in commission PUT:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -180,7 +181,7 @@ export async function DELETE(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -195,15 +196,15 @@ export async function DELETE(
 
     if (error) {
       console.error('Error deleting commission:', error)
-      return NextResponse.json({ error: 'Failed to delete commission' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to delete commission') }, { status: 500 })
     }
     if (!removed || removed.length === 0) {
-      return NextResponse.json({ error: 'Commission not found, or your role cannot delete it. Nothing was deleted.' }, { status: 404 })
+      return NextResponse.json({ error: msg('Commission not found, or your role cannot delete it. Nothing was deleted.') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error in commission DELETE:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

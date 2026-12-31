@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { todayLocal } from '@/lib/today'
-import { CurrencyTotals, sumByCurrency, formatTotals } from '@/lib/currency-totals'
+import { CurrencyTotals, sumByCurrency } from '@/lib/currency-totals'
 import { 
   Plus, 
   Eye,
@@ -10,11 +10,8 @@ import {
   Trash2, 
   X,
   Receipt,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Upload,
-  ExternalLink,
   CheckCircle,
   Clock,
   AlertCircle,
@@ -23,7 +20,6 @@ import {
   BarChart3,
   List,
   Grid3X3,
-  Calendar,
   Filter,
   Hourglass,
   Banknote,
@@ -37,7 +33,9 @@ import { EXPENSE_CATEGORIES, expenseCategory } from '@/lib/expense-categories'
 import { getCurrencySymbol, SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { csvCell } from '@/lib/finance-export'
+import { msg } from '@/lib/i18n/core'
 import { TRIP_PICKER_URL } from '@/lib/itineraries/picker'
+import { canonicalCategory, PAYMENT_METHODS, SUPPLIER_TYPES, useExpenseWords } from './useExpenseWords'
 
 interface Expense {
   id: string
@@ -110,49 +108,20 @@ const initialFormData: FormData = {
 // One list with the itinerary's Add Expense (lib/expense-categories).
 const CATEGORIES = EXPENSE_CATEGORIES
 
-/** Older rows used other words for some categories; they were left out of the breakdown. */
-const LEGACY_CATEGORY: Record<string, string> = { accommodation: 'hotel', meals: 'meal', entrance_fees: 'entrance', tips: 'tipping' }
-const canonicalCategory = (c: string) => LEGACY_CATEGORY[c] ?? c
-
-/** A YYYY-MM-DD day as written (new Date('2026-03-04') showed the day before west of UTC). */
-function fmtDay(day: string | null | undefined): string {
-  if (!day) return '—'
-  const [y, m, d] = day.slice(0, 10).split('-').map(Number)
-  if (!y || !m || !d) return '—'
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, { timeZone: 'UTC' })
-}
-
-const SUPPLIER_TYPES = [
-  { value: 'guide', label: 'Tour Guide' },
-  { value: 'driver', label: 'Driver' },
-  { value: 'hotel', label: 'Hotel' },
-  { value: 'restaurant', label: 'Restaurant' },
-  { value: 'transport_company', label: 'Transport Company' },
-  { value: 'airport_staff', label: 'Airport Staff' },
-  { value: 'hotel_staff', label: 'Hotel Staff' },
-  { value: 'ground_handler', label: 'Ground Handler' },
-  { value: 'government', label: 'Government/Authority' },
-  { value: 'other', label: 'Other' }
-]
-
-const PAYMENT_METHODS = [
-  { value: 'cash', label: 'Cash' },
-  { value: 'bank_transfer', label: 'Bank Transfer' },
-  { value: 'credit_card', label: 'Credit Card' },
-  { value: 'paypal', label: 'PayPal' },
-  { value: 'company_card', label: 'Company Card' }
-]
-
-const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: any }> = {
-  pending: { label: 'Pending', color: 'text-amber-700', bg: 'bg-amber-100', icon: Clock },
-  approved: { label: 'Approved', color: 'text-blue-700', bg: 'bg-blue-100', icon: CheckCircle },
-  paid: { label: 'Paid', color: 'text-green-700', bg: 'bg-green-100', icon: CheckCircle },
-  rejected: { label: 'Rejected', color: 'text-red-700', bg: 'bg-red-100', icon: AlertCircle }
+const STATUS_CONFIG: Record<string, { color: string; bg: string; icon: any }> = {
+  pending: { color: 'text-amber-700', bg: 'bg-amber-100', icon: Clock },
+  approved: { color: 'text-blue-700', bg: 'bg-blue-100', icon: CheckCircle },
+  paid: { color: 'text-green-700', bg: 'bg-green-100', icon: CheckCircle },
+  rejected: { color: 'text-red-700', bg: 'bg-red-100', icon: AlertCircle }
 }
 
 const ITEMS_PER_PAGE = 15
 
 export default function ExpensesPage() {
+  const { t, tn, money, totals, statusName, categoryName, supplierType, dayOf } = useExpenseWords()
+  // Read when a load fails, so a language that arrives late does not load twice.
+  const tRef = useRef(t)
+  useEffect(() => { tRef.current = t }, [t])
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [itineraries, setItineraries] = useState<Itinerary[]>([])
   const [loading, setLoading] = useState(true)
@@ -190,7 +159,7 @@ export default function ExpensesPage() {
         setExpenses(data)
       } else {
         const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Could not load expenses')
+        showToast('error', tRef.current(err.error || 'Could not load expenses'))
       }
     } catch (error) {
       console.error('Error fetching expenses:', error)
@@ -232,7 +201,7 @@ export default function ExpensesPage() {
     const found = expenses.find(e => e.id === id)
     setEditHandled(true)
     if (found) openEditModal(found)
-    else showToast('error', 'That expense is not in this list — clear the filters and try again')
+    else showToast('error', tRef.current(msg('That expense is not in this list — clear the filters and try again')))
   }, [loading, expenses, editHandled])
 
   // Reset to first page when filters change
@@ -291,18 +260,18 @@ export default function ExpensesPage() {
         fetchExpenses()
       } else {
         const error = await response.json()
-        showToast('error', error.error || 'Failed to save expense')
+        showToast('error', t(error.error || 'Failed to save expense'))
       }
     } catch (error) {
       console.error('Error saving expense:', error)
-      showToast('error', 'Failed to save expense')
+      showToast('error', t('Failed to save expense'))
     } finally {
       setSaving(false)
     }
   }
 
   const handleDelete = async (id: string) => {
-    if (!(await dialog.confirm({ message: 'Are you sure you want to delete this expense?', variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Are you sure you want to delete this expense?'), variant: 'danger', confirmText: t('Delete') }))) return
 
     try {
       const response = await fetch(`/api/expenses/${id}`, { method: 'DELETE' })
@@ -310,11 +279,11 @@ export default function ExpensesPage() {
         fetchExpenses()
       } else {
         const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Failed to delete expense')
+        showToast('error', t(err.error || 'Failed to delete expense'))
       }
     } catch (error) {
       console.error('Error deleting expense:', error)
-      showToast('error', 'Failed to delete expense')
+      showToast('error', t('Failed to delete expense'))
     }
   }
 
@@ -332,11 +301,11 @@ export default function ExpensesPage() {
         fetchExpenses()
       } else {
         const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Could not mark the expense paid')
+        showToast('error', t(err.error || 'Could not mark the expense paid'))
       }
     } catch (error) {
       console.error('Error updating expense:', error)
-      showToast('error', 'Could not mark the expense paid')
+      showToast('error', t('Could not mark the expense paid'))
     }
   }
 
@@ -398,7 +367,7 @@ export default function ExpensesPage() {
 
 
   const getCategoryIcon = (category: string, className = 'w-4 h-4 text-gray-500') => {
-    const Icon = expenseCategory(category)?.icon ?? Package
+    const Icon = expenseCategory(canonicalCategory(category))?.icon ?? Package
     return <Icon className={className} />
   }
 
@@ -432,7 +401,7 @@ export default function ExpensesPage() {
   // Percentage bars only make sense when everything shares one currency.
   const expenseCurrencies = [...new Set(expenses.map(e => e.currency || 'EUR'))]
   const singleCurrency = expenseCurrencies.length === 1 ? expenseCurrencies[0] : (expenseCurrencies.length === 0 ? 'EUR' : null)
-  const mag = (t: CurrencyTotals) => Object.values(t).reduce((x, v) => x + Math.abs(v), 0)
+  const mag = (sums: CurrencyTotals) => Object.values(sums).reduce((x, v) => x + Math.abs(v), 0)
 
   // Category breakdown for chart
   const categoryBreakdown = CATEGORIES.map(cat => {
@@ -455,14 +424,14 @@ export default function ExpensesPage() {
   return (
     <div className="p-6 space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center text-lg">
             <Wallet className="w-5 h-5 text-gray-500" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Expenses</h1>
-            <p className="text-sm text-gray-500">Track operational costs and supplier payments</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Expenses')}</h1>
+            <p className="text-sm text-gray-500">{t('Track operational costs and supplier payments')}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -471,14 +440,14 @@ export default function ExpensesPage() {
             className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
             <Download className="h-4 w-4" />
-            Export CSV
+            {t('Export CSV')}
           </button>
           <button
             onClick={openAddModal}
             className="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors"
           >
             <Plus className="h-4 w-4" />
-            Add Expense
+            {t('Add Expense')}
           </button>
         </div>
       </div>
@@ -490,32 +459,32 @@ export default function ExpensesPage() {
             <BarChart3 className="w-5 h-5 text-gray-500" />
             <span className="w-1.5 h-1.5 rounded-full bg-gray-500"></span>
           </div>
-          <p className="text-xs text-gray-500 mb-1">Total Expenses</p>
-          <p className="text-2xl font-semibold text-gray-900">{formatTotals(totalExpenses)}</p>
+          <p className="text-xs text-gray-500 mb-1">{t('Total Expenses')}</p>
+          <p className="text-lg sm:text-xl font-semibold tabular-nums break-words text-gray-900">{totals(totalExpenses)}</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <div className="flex items-center gap-2 mb-2">
             <Hourglass className="w-5 h-5 text-amber-600" />
             <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
           </div>
-          <p className="text-xs text-gray-500 mb-1">Pending</p>
-          <p className="text-2xl font-semibold text-amber-600">{formatTotals(pendingExpenses)}</p>
+          <p className="text-xs text-gray-500 mb-1">{t('Pending')}</p>
+          <p className="text-lg sm:text-xl font-semibold tabular-nums break-words text-amber-600">{totals(pendingExpenses)}</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <div className="flex items-center gap-2 mb-2">
             <CheckCircle className="w-5 h-5 text-blue-600" />
             <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
           </div>
-          <p className="text-xs text-gray-500 mb-1">Approved</p>
-          <p className="text-2xl font-semibold text-blue-600">{formatTotals(approvedExpenses)}</p>
+          <p className="text-xs text-gray-500 mb-1">{statusName('approved')}</p>
+          <p className="text-lg sm:text-xl font-semibold tabular-nums break-words text-blue-600">{totals(approvedExpenses)}</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <div className="flex items-center gap-2 mb-2">
             <Banknote className="w-5 h-5 text-green-600" />
             <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
           </div>
-          <p className="text-xs text-gray-500 mb-1">Paid</p>
-          <p className="text-2xl font-semibold text-green-600">{formatTotals(paidExpenses)}</p>
+          <p className="text-xs text-gray-500 mb-1">{t('Paid')}</p>
+          <p className="text-lg sm:text-xl font-semibold tabular-nums break-words text-green-600">{totals(paidExpenses)}</p>
         </div>
       </div>
 
@@ -526,21 +495,21 @@ export default function ExpensesPage() {
           <button
             onClick={() => setViewMode('list')}
             className={`p-2 rounded-md transition-colors ${viewMode === 'list' ? 'bg-white shadow-sm' : 'hover:bg-gray-200'}`}
-            title="List View"
+            title={t('List View')}
           >
             <List className="h-4 w-4 text-gray-600" />
           </button>
           <button
             onClick={() => setViewMode('grid')}
             className={`p-2 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white shadow-sm' : 'hover:bg-gray-200'}`}
-            title="Grid View"
+            title={t('Grid View')}
           >
             <Grid3X3 className="h-4 w-4 text-gray-600" />
           </button>
           <button
             onClick={() => setViewMode('chart')}
             className={`p-2 rounded-md transition-colors ${viewMode === 'chart' ? 'bg-white shadow-sm' : 'hover:bg-gray-200'}`}
-            title="Chart View"
+            title={t('Chart View')}
           >
             <BarChart3 className="h-4 w-4 text-gray-600" />
           </button>
@@ -550,7 +519,7 @@ export default function ExpensesPage() {
         <div className="relative flex-1 max-w-sm">
           <input
             type="text"
-            placeholder="Search expenses..."
+            placeholder={t('Search expenses...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-4 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
@@ -567,7 +536,7 @@ export default function ExpensesPage() {
           }`}
         >
           <Filter className="h-4 w-4" />
-          Filters
+          {t('Filters')}
           {hasActiveFilters && (
             <span className="w-2 h-2 rounded-full bg-primary-500"></span>
           )}
@@ -578,7 +547,7 @@ export default function ExpensesPage() {
             onClick={clearFilters}
             className="text-sm text-gray-500 hover:text-gray-700"
           >
-            Clear all
+            {t('Clear all')}
           </button>
         )}
       </div>
@@ -588,50 +557,50 @@ export default function ExpensesPage() {
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">Status</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Status')}</label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
               >
-                <option value="">All Status</option>
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
-                <option value="paid">Paid</option>
-                <option value="rejected">Rejected</option>
+                <option value="">{t('All Status')}</option>
+                <option value="pending">{statusName('pending')}</option>
+                <option value="approved">{statusName('approved')}</option>
+                <option value="paid">{statusName('paid')}</option>
+                <option value="rejected">{statusName('rejected')}</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">Category</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Category')}</label>
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
               >
-                <option value="">All Categories</option>
+                <option value="">{t('All Categories')}</option>
                 {CATEGORIES.map(cat => (
-                  <option key={cat.value} value={cat.value}>{cat.label}</option>
+                  <option key={cat.value} value={cat.value}>{t(cat.label)}</option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">Supplier Type</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Supplier Type')}</label>
               <select
                 value={supplierTypeFilter}
                 onChange={(e) => setSupplierTypeFilter(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
               >
-                <option value="">All Suppliers</option>
+                <option value="">{t('All Suppliers')}</option>
                 {SUPPLIER_TYPES.map(type => (
-                  <option key={type.value} value={type.value}>{type.label}</option>
+                  <option key={type.value} value={type.value}>{t(type.label)}</option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">From Date</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('From Date')}</label>
               <input
                 type="date"
                 value={startDate}
@@ -641,7 +610,7 @@ export default function ExpensesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">To Date</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('To Date')}</label>
               <input
                 type="date"
                 value={endDate}
@@ -658,7 +627,7 @@ export default function ExpensesPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Category Breakdown */}
           <div className="bg-white border border-gray-200 rounded-lg p-5">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">Expenses by Category</h3>
+            <h3 className="text-sm font-semibold text-gray-900 mb-4">{t('Expenses by Category')}</h3>
             <div className="space-y-3">
               {categoryBreakdown.slice(0, 10).map(cat => {
                 // Width by single-currency share when unambiguous; by magnitude otherwise
@@ -671,9 +640,9 @@ export default function ExpensesPage() {
                     <div className="flex items-center justify-between text-sm mb-1">
                       <div className="flex items-center gap-2">
                         {getCategoryIcon(cat.value)}
-                        <span className="text-gray-700">{cat.label}</span>
+                        <span className="text-gray-700">{t(cat.label)}</span>
                       </div>
-                      <span className="font-medium text-gray-900">{formatTotals(cat.total)}</span>
+                      <span className="font-medium text-gray-900">{totals(cat.total)}</span>
                     </div>
                     <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
                       <div 
@@ -689,7 +658,7 @@ export default function ExpensesPage() {
 
           {/* Status Breakdown */}
           <div className="bg-white border border-gray-200 rounded-lg p-5">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">Expenses by Status</h3>
+            <h3 className="text-sm font-semibold text-gray-900 mb-4">{t('Expenses by Status')}</h3>
             <div className="space-y-4">
               {Object.entries(STATUS_CONFIG).map(([key, config]) => {
                 const amount = sumByCurrency(expenses.filter(e => e.status === key), e => e.amount, e => e.currency)
@@ -705,11 +674,11 @@ export default function ExpensesPage() {
                     <div className="flex items-center justify-between text-sm mb-1">
                       <div className="flex items-center gap-2">
                         <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${config.bg} ${config.color}`}>
-                          {config.label}
+                          {statusName(key)}
                         </span>
-                        <span className="text-gray-500">{count} items</span>
+                        <span className="text-gray-500">{tn(count, { one: '{count} expense', other: '{count} expenses' })}</span>
                       </div>
-                      <span className="font-medium text-gray-900">{formatTotals(amount)}</span>
+                      <span className="font-medium text-gray-900">{totals(amount)}</span>
                     </div>
                     <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
                       <div 
@@ -742,26 +711,26 @@ export default function ExpensesPage() {
                     {getCategoryIcon(expense.category, 'w-5 h-5 text-gray-500')}
                     <div>
                       <p className="text-sm font-medium text-gray-900">{expense.expense_number}</p>
-                      <p className="text-xs text-gray-500">{getCategoryLabel(expense.category)}</p>
+                      <p className="text-xs text-gray-500">{categoryName(expense.category)}</p>
                     </div>
                   </div>
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.color}`}>
                     <StatusIcon className="h-3 w-3" />
-                    {statusConfig.label}
+                    {statusName(STATUS_CONFIG[expense.status] ? expense.status : 'pending')}
                   </span>
                 </div>
                 
-                <p className="text-sm text-gray-600 mb-3 line-clamp-2">{expense.description || 'No description'}</p>
+                <p className="text-sm text-gray-600 mb-3 line-clamp-2">{expense.description || t('No description')}</p>
                 
                 <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                   <div>
-                    <p className="text-xs text-gray-500">{fmtDay(expense.expense_date)}</p>
+                    <p className="text-xs text-gray-500">{dayOf(expense.expense_date)}</p>
                     {expense.supplier_name && (
                       <p className="text-xs text-gray-500">{expense.supplier_name}</p>
                     )}
                   </div>
                   <p className="text-lg font-semibold text-gray-900">
-                    {getCurrencySymbol(expense.currency)}{Number(expense.amount).toLocaleString()}
+                    {money(Number(expense.amount), expense.currency)}
                   </p>
                 </div>
 
@@ -771,21 +740,21 @@ export default function ExpensesPage() {
                     className="flex-1 flex items-center justify-center gap-1 py-1.5 text-xs text-gray-600 hover:text-primary-500 hover:bg-gray-50 rounded transition-colors"
                   >
                     <Eye className="h-3.5 w-3.5" />
-                    View
+                    {t('View')}
                   </Link>
                   <button
                     onClick={() => openEditModal(expense)}
                     className="flex-1 flex items-center justify-center gap-1 py-1.5 text-xs text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
                   >
                     <Edit2 className="h-3.5 w-3.5" />
-                    Edit
+                    {t('Edit')}
                   </button>
                   <button
                     onClick={() => handleDelete(expense.id)}
                     className="flex-1 flex items-center justify-center gap-1 py-1.5 text-xs text-gray-600 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    Delete
+                    {t('Delete')}
                   </button>
                 </div>
               </div>
@@ -801,21 +770,21 @@ export default function ExpensesPage() {
             <table className="w-full">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200">
-                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Expense</th>
-                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Category</th>
-                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Supplier</th>
-                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Date</th>
-                  <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Amount</th>
-                  <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Status</th>
-                  <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Receipt</th>
-                  <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Actions</th>
+                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Expense')}</th>
+                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Category')}</th>
+                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Supplier')}</th>
+                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Date')}</th>
+                  <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Amount')}</th>
+                  <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Status')}</th>
+                  <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Receipt')}</th>
+                  <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {paginatedExpenses.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-4 py-8 text-center text-sm text-gray-500">
-                      No expenses found
+                      {t('No expenses found')}
                     </td>
                   </tr>
                 ) : (
@@ -835,31 +804,31 @@ export default function ExpensesPage() {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             {getCategoryIcon(expense.category)}
-                            <span className="text-sm text-gray-700">{getCategoryLabel(expense.category)}</span>
+                            <span className="text-sm text-gray-700">{categoryName(expense.category)}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           <div>
                             <p className="text-sm text-gray-900">{expense.supplier_name || '-'}</p>
                             {expense.supplier_type && (
-                              <p className="text-xs text-gray-500 capitalize">{expense.supplier_type.replace('_', ' ')}</p>
+                              <p className="text-xs text-gray-500">{supplierType(expense.supplier_type)}</p>
                             )}
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           <span className="text-sm text-gray-600">
-                            {fmtDay(expense.expense_date)}
+                            {dayOf(expense.expense_date)}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
                           <span className="text-sm font-semibold text-gray-900">
-                            {getCurrencySymbol(expense.currency)}{Number(expense.amount).toLocaleString()}
+                            {money(Number(expense.amount), expense.currency)}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-center">
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.color}`}>
                             <StatusIcon className="h-3 w-3" />
-                            {statusConfig.label}
+                            {statusName(STATUS_CONFIG[expense.status] ? expense.status : 'pending')}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-center">
@@ -871,7 +840,7 @@ export default function ExpensesPage() {
                               className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700"
                             >
                               <Receipt className="h-3.5 w-3.5" />
-                              View
+                              {t('View')}
                             </a>
                           ) : (
                             <span className="text-xs text-gray-400">-</span>
@@ -882,7 +851,7 @@ export default function ExpensesPage() {
                             <Link
                               href={`/expenses/${expense.id}`}
                               className="p-1.5 text-gray-400 hover:text-primary-500 hover:bg-gray-100 rounded transition-colors"
-                              title="View"
+                              title={t('View')}
                             >
                               <Eye className="h-4 w-4" />
                             </Link>
@@ -890,7 +859,7 @@ export default function ExpensesPage() {
                               <button
                                 onClick={() => handleMarkAsPaid(expense)}
                                 className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded transition-colors"
-                                title="Mark as Paid"
+                                title={t('Mark as Paid')}
                               >
                                 <Wallet className="h-4 w-4" />
                               </button>
@@ -898,14 +867,14 @@ export default function ExpensesPage() {
                             <button
                               onClick={() => openEditModal(expense)}
                               className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                              title="Edit"
+                              title={t('Edit')}
                             >
                               <Edit2 className="h-4 w-4" />
                             </button>
                             <button
                               onClick={() => handleDelete(expense.id)}
                               className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                              title="Delete"
+                              title={t('Delete')}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -925,7 +894,11 @@ export default function ExpensesPage() {
       {totalPages > 1 && (viewMode === 'list' || viewMode === 'grid') && (
         <div className="flex items-center justify-between">
           <p className="text-sm text-gray-500">
-            Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, filteredExpenses.length)} of {filteredExpenses.length} expenses
+            {t('Showing {from} to {to} of {total} expenses', {
+              from: (currentPage - 1) * ITEMS_PER_PAGE + 1,
+              to: Math.min(currentPage * ITEMS_PER_PAGE, filteredExpenses.length),
+              total: filteredExpenses.length,
+            })}
           </p>
           <div className="flex items-center gap-1">
             <button
@@ -977,7 +950,7 @@ export default function ExpensesPage() {
           <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 bg-gray-50 rounded-t-xl">
               <h2 className="text-base font-semibold text-gray-900">
-                {editingExpense ? 'Edit Expense' : 'Add Expense'}
+                {editingExpense ? t('Edit Expense') : t('Add Expense')}
               </h2>
               <button
                 onClick={() => setIsModalOpen(false)}
@@ -989,10 +962,10 @@ export default function ExpensesPage() {
 
             <form onSubmit={handleSubmit} className="p-5 space-y-5">
               {/* Category & Amount */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1.5">
-                    Category <span className="text-red-500">*</span>
+                    {t('Category')} <span className="text-red-500">*</span>
                   </label>
                   <select
                     value={formData.category}
@@ -1000,17 +973,17 @@ export default function ExpensesPage() {
                     required
                     className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white"
                   >
-                    <option value="">Select Category</option>
+                    <option value="">{t('Select Category')}</option>
                     {/* Trip costs only: Autoura keeps no office expenses (owner, 2026-12-18).
                         An old office entry being edited keeps its own category. */}
                     {CATEGORIES.filter(cat => !cat.overhead || cat.value === formData.category).map(cat => (
-                      <option key={cat.value} value={cat.value}>{cat.label}</option>
+                      <option key={cat.value} value={cat.value}>{t(cat.label)}</option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1.5">
-                    Amount <span className="text-red-500">*</span>
+                    {t('Amount')} <span className="text-red-500">*</span>
                   </label>
                   <div className="flex gap-2">
                     <select
@@ -1027,7 +1000,7 @@ export default function ExpensesPage() {
                       step="0.01"
                       min="0"
                       required
-                      className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                      className="flex-1 min-w-0 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                     />
                   </div>
                 </div>
@@ -1035,21 +1008,21 @@ export default function ExpensesPage() {
 
               {/* Description */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Description</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Description')}</label>
                 <input
                   type="text"
                   value={formData.description}
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                  placeholder="What was this expense for?"
+                  placeholder={t('What was this expense for?')}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
 
               {/* Date & Itinerary */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1.5">
-                    Expense Date <span className="text-red-500">*</span>
+                    {t('Expense Date')} <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="date"
@@ -1060,13 +1033,13 @@ export default function ExpensesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1.5">Link to Trip (Optional)</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Link to Trip (Optional)')}</label>
                   <select
                     value={formData.itinerary_id}
                     onChange={(e) => setFormData(prev => ({ ...prev, itinerary_id: e.target.value }))}
                     className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                   >
-                    <option value="">No Trip Link</option>
+                    <option value="">{t('No Trip Link')}</option>
                     {itineraries.map(it => (
                       <option key={it.id} value={it.id}>
                         {it.itinerary_code} - {it.client_name}
@@ -1088,8 +1061,8 @@ export default function ExpensesPage() {
 
               {/* Status */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Status</label>
-                <div className="flex gap-2">
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Status')}</label>
+                <div className="flex flex-wrap gap-2">
                   {Object.entries(STATUS_CONFIG).map(([key, config]) => (
                     <button
                       key={key}
@@ -1101,7 +1074,7 @@ export default function ExpensesPage() {
                           : 'border-gray-200 text-gray-600 hover:bg-gray-50'
                       }`}
                     >
-                      {config.label}
+                      {statusName(key)}
                     </button>
                   ))}
                 </div>
@@ -1109,22 +1082,22 @@ export default function ExpensesPage() {
 
               {/* Payment Info (if paid/approved) */}
               {(formData.status === 'paid' || formData.status === 'approved') && (
-                <div className="grid grid-cols-3 gap-4 p-4 bg-gray-50 rounded-lg">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-gray-50 rounded-lg">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1.5">Payment Method</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Payment Method')}</label>
                     <select
                       value={formData.payment_method}
                       onChange={(e) => setFormData(prev => ({ ...prev, payment_method: e.target.value }))}
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                     >
-                      <option value="">Select Method</option>
+                      <option value="">{t('Select Method')}</option>
                       {PAYMENT_METHODS.map(method => (
-                        <option key={method.value} value={method.value}>{method.label}</option>
+                        <option key={method.value} value={method.value}>{t(method.label)}</option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1.5">Payment Date</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Payment Date')}</label>
                     <input
                       type="date"
                       value={formData.payment_date}
@@ -1133,12 +1106,12 @@ export default function ExpensesPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1.5">Reference</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Reference')}</label>
                     <input
                       type="text"
                       value={formData.payment_reference}
                       onChange={(e) => setFormData(prev => ({ ...prev, payment_reference: e.target.value }))}
-                      placeholder="TXN-12345"
+                      placeholder={t('TXN-12345')}
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                     />
                   </div>
@@ -1147,7 +1120,7 @@ export default function ExpensesPage() {
 
               {/* Receipt URL */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Receipt URL</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Receipt URL')}</label>
                 <input
                   type="url"
                   value={formData.receipt_url}
@@ -1155,17 +1128,17 @@ export default function ExpensesPage() {
                   placeholder="https://drive.google.com/..."
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
-                <p className="text-xs text-gray-400 mt-1">Upload receipt to Google Drive and paste the link</p>
+                <p className="text-xs text-gray-400 mt-1">{t('Upload receipt to Google Drive and paste the link')}</p>
               </div>
 
               {/* Notes */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Notes</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Notes')}</label>
                 <textarea
                   value={formData.notes}
                   onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
                   rows={2}
-                  placeholder="Additional notes..."
+                  placeholder={t('Additional notes...')}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
                 />
               </div>
@@ -1177,14 +1150,14 @@ export default function ExpensesPage() {
                   onClick={() => setIsModalOpen(false)}
                   className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-4 py-2 text-sm font-medium bg-primary-500 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
                 >
-                  {saving ? 'Saving...' : (editingExpense ? 'Update Expense' : 'Add Expense')}
+                  {saving ? t('Saving...') : (editingExpense ? t('Update Expense') : t('Add Expense'))}
                 </button>
               </div>
             </form>
@@ -1194,7 +1167,7 @@ export default function ExpensesPage() {
 
       {/* Footer */}
       <div className="text-center pt-4">
-        <p className="text-xs text-gray-400">© {new Date().getFullYear()} Autoura Operations System</p>
+        <p className="text-xs text-gray-400">{t('© {year} Autoura Operations System', { year: new Date().getFullYear() })}</p>
       </div>
     </div>
   )

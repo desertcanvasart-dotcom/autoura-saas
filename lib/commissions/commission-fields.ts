@@ -2,6 +2,7 @@
 // Checks on a commission's type, status, money and dates
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 
 export const COMMISSION_TYPES = ['receivable', 'payable'] as const
@@ -18,17 +19,17 @@ export function checkCommissionFields(data: Record<string, unknown>): string | n
   }
   if (data.commission_amount !== undefined) {
     const n = Number(data.commission_amount)
-    if (data.commission_amount === null || !Number.isFinite(n) || n <= 0) return 'Commission amount must be a number above 0'
+    if (data.commission_amount === null || !Number.isFinite(n) || n <= 0) return msg('Commission amount must be a number above 0')
     data.commission_amount = n
   }
   if (data.base_amount !== undefined && data.base_amount !== null) {
     const n = Number(data.base_amount)
-    if (!Number.isFinite(n) || n < 0) return 'Base amount must be 0 or more'
+    if (!Number.isFinite(n) || n < 0) return msg('Base amount must be 0 or more')
     data.base_amount = n
   }
   if (data.commission_rate !== undefined && data.commission_rate !== null) {
     const n = Number(data.commission_rate)
-    if (!Number.isFinite(n) || n < 0 || n > 100) return 'Rate is a percentage from 0 to 100'
+    if (!Number.isFinite(n) || n < 0 || n > 100) return msg('Rate is a percentage from 0 to 100')
     data.commission_rate = n
   }
   if (data.currency !== undefined && data.currency !== null) {
