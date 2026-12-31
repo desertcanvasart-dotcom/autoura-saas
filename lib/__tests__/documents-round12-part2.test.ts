@@ -156,7 +156,9 @@ describe('commissions and guides', () => {
   it('commission totals are per currency', () => {
     const r = src('app/api/commissions/route.ts')
     expect(r).toContain('sumByCurrency(rows, c => c.commission_amount, c => c.currency)')
-    expect(src('app/commissions/page.tsx')).toContain('formatTotals(summary.total_receivable)')
+    expect(src('app/commissions/page.tsx')).toContain('totals(summary.total_receivable)')
+    // totals() writes one amount per currency (formatTotals), never a sum across them.
+    expect(src('app/invoices/useInvoiceWords.ts')).toContain('return formatTotals(sums)')
   })
   it('a cancelled trip generates no commissions', () => {
     expect(src('app/api/itineraries/[id]/generate-commissions/route.ts')).toContain("itinerary.status === 'cancelled'")

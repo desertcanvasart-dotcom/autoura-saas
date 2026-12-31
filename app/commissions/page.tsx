@@ -4,8 +4,6 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { todayLocal } from '@/lib/today'
 import { 
   Plus, 
-  Filter,
-  Download,
   TrendingUp,
   TrendingDown,
   DollarSign,
@@ -17,7 +15,6 @@ import {
   Users,
   Handshake,
   MoreHorizontal,
-  Eye,
   Pencil,
   Trash2,
   X,
