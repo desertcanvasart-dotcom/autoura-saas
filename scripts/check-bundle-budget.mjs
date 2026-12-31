@@ -67,8 +67,11 @@ const STATIC_DIR = path.join(ROOT, '.next', 'static')
 // 2026-12-27: main measured 2542.5 KB; the duplicate clients page and the
 // inbox request bar (PR #1146) make it 2546.3 KB. Raised to 2592 KB (+48 KB)
 // on the owner's OK; other budgets untouched.
+// 2026-12-31: main measured 2591.7 KB, after the daily screens went through
+// the word lists for Spanish (the lists themselves are data and do not count).
+// Raised to 2720 KB (+128 KB, ~5%) on the owner's OK; other budgets untouched.
 const BUDGETS = {
-  totalJsGzip: 2592 * 1024, // 2.53 MB (was 2544 KB until 2026-12-27)
+  totalJsGzip: 2720 * 1024, // 2.66 MB (was 2592 KB until 2026-12-31)
   largestFirstLoadChunkGzip: 160 * 1024, // 160 KB — bytes before a page is usable
   // Backstop for code loaded on demand. Deliberately loose: this is not a page
   // load, so it does not deserve the same 160 KB. It exists so a single
