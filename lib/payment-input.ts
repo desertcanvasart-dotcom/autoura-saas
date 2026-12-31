@@ -21,6 +21,8 @@
 // status column would be a bug, not a feature).
 
 /** What payments and invoice_payments accept (their CHECKs, migration 400). */
+import { msg } from '@/lib/i18n/core'
+
 export const PAYMENT_METHODS = [
   'bank_transfer', 'cash', 'credit_card', 'paypal', 'stripe', 'tab', 'other',
 ] as const
@@ -84,22 +86,22 @@ export function parsePaymentInput(
 
   const amount = typeof body.amount === 'number' ? body.amount : parseFloat(String(body.amount ?? ''))
   if (!Number.isFinite(amount)) {
-    errors.push({ field: 'amount', message: 'Amount must be a number' })
+    errors.push({ field: 'amount', message: msg('Amount must be a number') })
   } else if (amount <= 0) {
     // A zero or negative payment is a refund, which has its own payment_type.
-    errors.push({ field: 'amount', message: 'Amount must be greater than zero' })
+    errors.push({ field: 'amount', message: msg('Amount must be greater than zero') })
   }
 
   const method = str(body.payment_method)
-  if (!method) errors.push({ field: 'payment_method', message: 'Payment method is required' })
+  if (!method) errors.push({ field: 'payment_method', message: msg('Payment method is required') })
   else if (!(PAYMENT_METHODS as readonly string[]).includes(method)) {
     errors.push({ field: 'payment_method', message: `Unknown payment method "${method}"` })
   }
 
   const paymentDate = str(body.payment_date)
-  if (!paymentDate) errors.push({ field: 'payment_date', message: 'Payment date is required' })
+  if (!paymentDate) errors.push({ field: 'payment_date', message: msg('Payment date is required') })
   else if (!Number.isFinite(new Date(paymentDate).getTime())) {
-    errors.push({ field: 'payment_date', message: 'Payment date is not a valid date' })
+    errors.push({ field: 'payment_date', message: msg('Payment date is not a valid date') })
   }
 
   // The UI calls it payment_status; the column is `status`. Accept either, and
@@ -116,12 +118,12 @@ export function parsePaymentInput(
 
   const dueDate = str(body.due_date)
   if (dueDate && !Number.isFinite(new Date(dueDate).getTime())) {
-    errors.push({ field: 'due_date', message: 'Due date is not a valid date' })
+    errors.push({ field: 'due_date', message: msg('Due date is not a valid date') })
   }
 
   const currency = (str(body.currency) ?? 'EUR').toUpperCase()
   if (!/^[A-Z]{3}$/.test(currency)) {
-    errors.push({ field: 'currency', message: 'Currency must be a 3-letter code' })
+    errors.push({ field: 'currency', message: msg('Currency must be a 3-letter code') })
   }
 
   if (errors.length > 0) return { ok: false, errors }

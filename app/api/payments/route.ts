@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 // app/api/payments/route.ts
 // ============================================
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -136,14 +137,14 @@ export async function POST(request: NextRequest) {
 
       if (itineraryError || !itinerary) {
         return NextResponse.json(
-          { success: false, error: 'Itinerary not found or access denied' },
+          { success: false, error: msg('Itinerary not found or access denied') },
           { status: 404 }
         )
       }
 
       if (itinerary.tenant_id !== tenant_id) {
         return NextResponse.json(
-          { success: false, error: 'Cannot create payment for itinerary from another tenant' },
+          { success: false, error: msg('Cannot create payment for itinerary from another tenant') },
           { status: 403 }
         )
       }

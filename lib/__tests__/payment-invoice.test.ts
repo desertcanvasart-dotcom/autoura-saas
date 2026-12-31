@@ -58,7 +58,7 @@ describe('the payment invoice page', () => {
   })
 
   it('goes back to where it was opened from, else its payment', () => {
-    expect(page).toContain('<BackLink fallbackHref={`/payments/${payment.id}`} fallbackLabel="Payment" />')
+    expect(page).toContain('<BackLink fallbackHref={`/payments/${payment.id}`} fallbackLabel={t(\'Payment\')} />')
     const detail = readFileSync(join(process.cwd(), 'app/payments/[id]/page.tsx'), 'utf8')
     expect(detail).toContain('withReturnTo(`/documents/invoice/${payment.id}`, `/payments/${payment.id}`)')
     expect(detail).toContain('withReturnTo(`/documents/receipt/${payment.id}`, `/payments/${payment.id}`)')
@@ -70,7 +70,7 @@ describe('the receipt page', () => {
 
   it('has a real back link, not router.back()', () => {
     expect(page).not.toContain('router.back()')
-    expect(page).toContain('<BackLink fallbackHref="/payments?tab=receipts" fallbackLabel="Receipts" />')
+    expect(page).toContain('<BackLink fallbackHref="/payments?tab=receipts" fallbackLabel={t(\'Receipts\')} />')
   })
 
   it('never links /itineraries/null', () => {

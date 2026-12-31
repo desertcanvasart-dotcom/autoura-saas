@@ -1,5 +1,6 @@
 'use client'
 
+import { usePaymentWords } from '@/app/payments/usePaymentWords'
 import { useState, useEffect } from 'react'
 import { todayLocal } from '@/lib/today'
 import { totalAfterSale } from '@/lib/itinerary-client-total'
@@ -20,6 +21,8 @@ interface Itinerary {
 }
 
 export default function RecordPaymentPage() {
+  const { t, money, statusName, language } = usePaymentWords()
+  const say = (code: string, name: (code: string) => string) => language === 'en' ? code.replace('_', ' ') : name(code)
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [itineraries, setItineraries] = useState<Itinerary[]>([])
@@ -89,7 +92,7 @@ export default function RecordPaymentPage() {
     setError(null)
 
     if (!formData.itinerary_id || !formData.amount) {
-      setError('Please fill in all required fields')
+      setError(t('Please fill in all required fields'))
       setLoading(false)
       return
     }
@@ -112,10 +115,10 @@ export default function RecordPaymentPage() {
       if (data.success) {
         router.push('/payments')
       } else {
-        setError(data.error || 'Failed to record payment')
+        setError(t(data.error || 'Failed to record payment'))
       }
     } catch (err) {
-      setError('Error recording payment')
+      setError(t('Error recording payment'))
       console.error(err)
     } finally {
       setLoading(false)
@@ -130,17 +133,17 @@ export default function RecordPaymentPage() {
   return (
     <div className="p-4 lg:p-6">
       <div className="max-w-3xl mx-auto">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Record Payment</h1>
-            <p className="text-sm text-gray-600 mt-1">Add a new payment transaction</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Record Payment')}</h1>
+            <p className="text-sm text-gray-600 mt-1">{t('Add a new payment transaction')}</p>
           </div>
           <Link
             href="/payments"
             className="bg-primary-600 text-white px-3 py-1.5 text-sm rounded-lg hover:bg-primary-700 transition-colors font-medium flex items-center gap-2"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to Payments
+            {t('Back to Payments')}
           </Link>
         </div>
 
@@ -154,7 +157,7 @@ export default function RecordPaymentPage() {
           {/* Itinerary Selection */}
           <div className="mb-4">
             <label className="block text-xs font-medium text-gray-700 mb-2">
-              Select Itinerary <span className="text-danger">*</span>
+              {t('Select Itinerary')} <span className="text-danger">*</span>
             </label>
             <select
               name="itinerary_id"
@@ -163,10 +166,10 @@ export default function RecordPaymentPage() {
               required
               className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             >
-              <option value="">Choose an itinerary...</option>
+              <option value="">{t('Choose an itinerary...')}</option>
               {itineraries.map((itinerary) => (
                 <option key={itinerary.id} value={itinerary.id}>
-                  {itinerary.itinerary_code} - {itinerary.client_name} ({itinerary.total_cost != null ? `${getCurrencySymbol(itinerary.currency || 'EUR')}${itinerary.total_cost.toFixed(2)}` : 'not priced yet'})
+                  {itinerary.itinerary_code} - {itinerary.client_name} ({itinerary.total_cost != null ? money(itinerary.total_cost, itinerary.currency || 'EUR') : t('not priced yet')})
                 </option>
               ))}
             </select>
@@ -175,23 +178,23 @@ export default function RecordPaymentPage() {
           {/* Selected Itinerary Info */}
           {selectedItinerary && (
             <div className="mb-4 p-3 bg-primary-50 border border-primary-200 rounded-lg">
-              <h3 className="text-sm font-semibold text-gray-900 mb-2">Itinerary Details</h3>
+              <h3 className="text-sm font-semibold text-gray-900 mb-2">{t('Itinerary Details')}</h3>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <span className="text-gray-600">Total Cost:</span>
-                  <p className="font-bold text-gray-900">{selectedItinerary.total_cost != null ? `${getCurrencySymbol(selectedItinerary.currency || 'EUR')}${selectedItinerary.total_cost.toFixed(2)}` : '—'}</p>
+                  <span className="text-gray-600">{t('Total Cost:')}</span>
+                  <p className="font-bold text-gray-900">{selectedItinerary.total_cost != null ? money(selectedItinerary.total_cost, selectedItinerary.currency || 'EUR') : '—'}</p>
                 </div>
                 <div>
-                  <span className="text-gray-600">Already Paid:</span>
-                  <p className="font-bold text-success">{getCurrencySymbol(selectedItinerary.currency || 'EUR')}{(selectedItinerary.total_paid || 0).toFixed(2)}</p>
+                  <span className="text-gray-600">{t('Already Paid:')}</span>
+                  <p className="font-bold text-success">{money(selectedItinerary.total_paid || 0, selectedItinerary.currency || 'EUR')}</p>
                 </div>
                 <div>
-                  <span className="text-gray-600">Balance Due:</span>
-                  <p className="font-bold text-amber-600">{getCurrencySymbol(selectedItinerary.currency || 'EUR')}{calculateBalance().toFixed(2)}</p>
+                  <span className="text-gray-600">{t('Balance Due:')}</span>
+                  <p className="font-bold text-amber-600">{money(calculateBalance(), selectedItinerary.currency || 'EUR')}</p>
                 </div>
                 <div>
-                  <span className="text-gray-600">Payment Status:</span>
-                  <p className="font-medium text-gray-900 capitalize">{selectedItinerary.payment_status?.replace('_', ' ') || 'not paid'}</p>
+                  <span className="text-gray-600">{t('Payment Status:')}</span>
+                  <p className={`font-medium text-gray-900 ${language === 'en' ? 'capitalize' : ''}`}>{selectedItinerary.payment_status ? say(selectedItinerary.payment_status, statusName) : t('not paid')}</p>
                 </div>
               </div>
             </div>
@@ -201,7 +204,7 @@ export default function RecordPaymentPage() {
             {/* Payment Type */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Payment Type <span className="text-danger">*</span>
+                {t('Payment Type')} <span className="text-danger">*</span>
               </label>
               <select
                 name="payment_type"
@@ -210,22 +213,22 @@ export default function RecordPaymentPage() {
                 required
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               >
-                <option value="deposit_10">Deposit (10%)</option>
-                <option value="deposit_15">Deposit (15%)</option>
-                <option value="deposit_20">Deposit (20%)</option>
-                <option value="deposit_25">Deposit (25%)</option>
-                <option value="deposit_30">Deposit (30%)</option>
-                <option value="deposit_50">Deposit (50%)</option>
-                <option value="installment">Installment</option>
-                <option value="final">Final Payment</option>
-                <option value="full">Full Payment</option>
+                <option value="deposit_10">{t('Deposit ({percent}%)', { percent: 10 })}</option>
+                <option value="deposit_15">{t('Deposit ({percent}%)', { percent: 15 })}</option>
+                <option value="deposit_20">{t('Deposit ({percent}%)', { percent: 20 })}</option>
+                <option value="deposit_25">{t('Deposit ({percent}%)', { percent: 25 })}</option>
+                <option value="deposit_30">{t('Deposit ({percent}%)', { percent: 30 })}</option>
+                <option value="deposit_50">{t('Deposit ({percent}%)', { percent: 50 })}</option>
+                <option value="installment">{t('Installment')}</option>
+                <option value="final">{t('Final Payment')}</option>
+                <option value="full">{t('Full Payment')}</option>
               </select>
             </div>
 
             {/* Amount */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Amount ({getCurrencySymbol(selectedItinerary?.currency || 'EUR')}) <span className="text-danger">*</span>
+                {t('Amount ({currency})', { currency: getCurrencySymbol(selectedItinerary?.currency || 'EUR') })} <span className="text-danger">*</span>
               </label>
               <input
                 type="number"
@@ -243,7 +246,7 @@ export default function RecordPaymentPage() {
             {/* Currency */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Currency
+                {t('Currency')}
               </label>
               <select
                 name="currency"
@@ -261,7 +264,7 @@ export default function RecordPaymentPage() {
             {/* Payment Method */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Payment Method
+                {t('Payment Method')}
               </label>
               <select
                 name="payment_method"
@@ -269,10 +272,10 @@ export default function RecordPaymentPage() {
                 onChange={handleChange}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               >
-                <option value="bank_transfer">Bank Transfer</option>
+                <option value="bank_transfer">{t('Bank Transfer')}</option>
                 <option value="tab">Tab</option>
-                <option value="credit_card">Credit Card</option>
-                <option value="cash">Cash</option>
+                <option value="credit_card">{t('Credit Card')}</option>
+                <option value="cash">{t('Cash')}</option>
                 <option value="paypal">PayPal</option>
                 <option value="stripe">Stripe</option>
               </select>
@@ -281,7 +284,7 @@ export default function RecordPaymentPage() {
             {/* Payment Status */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Payment Status
+                {t('Payment Status')}
               </label>
               <select
                 name="payment_status"
@@ -289,17 +292,17 @@ export default function RecordPaymentPage() {
                 onChange={handleChange}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               >
-                <option value="completed">Completed</option>
-                <option value="pending">Pending</option>
-                <option value="failed">Failed</option>
-                <option value="refunded">Fully Refunded</option>
+                <option value="completed">{t('Completed', undefined, 'payment')}</option>
+                <option value="pending">{t('Pending')}</option>
+                <option value="failed">{t('Failed', undefined, 'payment')}</option>
+                <option value="refunded">{t('Fully Refunded')}</option>
               </select>
             </div>
 
             {/* Transaction Reference */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Transaction Reference
+                {t('Transaction Reference')}
               </label>
               <input
                 type="text"
@@ -307,14 +310,14 @@ export default function RecordPaymentPage() {
                 value={formData.transaction_reference}
                 onChange={handleChange}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                placeholder="TXN-12345"
+                placeholder={t('e.g., TXN-12345')}
               />
             </div>
 
             {/* Payment Date */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Payment Date
+                {t('Payment Date')}
               </label>
               <input
                 type="date"
@@ -328,7 +331,7 @@ export default function RecordPaymentPage() {
             {/* Due Date */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Due Date (Optional)
+                {t('Due Date (Optional)')}
               </label>
               <input
                 type="date"
@@ -343,7 +346,7 @@ export default function RecordPaymentPage() {
           {/* Notes */}
           <div className="mt-4">
             <label className="block text-xs font-medium text-gray-700 mb-2">
-              Notes
+              {t('Notes')}
             </label>
             <textarea
               name="notes"
@@ -351,7 +354,7 @@ export default function RecordPaymentPage() {
               onChange={handleChange}
               rows={3}
               className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              placeholder="Add any additional notes about this payment..."
+              placeholder={t('Add any additional notes about this payment...')}
             />
           </div>
 
@@ -361,7 +364,7 @@ export default function RecordPaymentPage() {
               href="/payments"
               className="px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors font-medium"
             >
-              Cancel
+              {t('Cancel')}
             </Link>
             <button
               type="submit"
@@ -373,12 +376,12 @@ export default function RecordPaymentPage() {
               {loading ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  Recording...
+                  {t('Recording...')}
                 </>
               ) : (
                 <>
                   <Save className="w-4 h-4" />
-                  Record Payment
+                  {t('Record Payment')}
                 </>
               )}
             </button>

@@ -7,6 +7,7 @@
 // Security: Requires authentication
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { parsePaymentInput } from '@/lib/payment-input'
@@ -34,7 +35,7 @@ export async function GET(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -130,7 +131,7 @@ export async function PUT(
     if (body.client_id === undefined) delete update.client_id
     if (update.itinerary_id === undefined) {
       const { data: stored } = await supabase.from('payments').select('itinerary_id').eq('id', id).maybeSingle()
-      if (!stored) return NextResponse.json({ success: false, error: 'Payment not found' }, { status: 404 })
+      if (!stored) return NextResponse.json({ success: false, error: msg('Payment not found') }, { status: 404 })
       parsed.value.itinerary_id = stored.itinerary_id
     }
 
@@ -142,7 +143,7 @@ export async function PUT(
         .eq('id', parsed.value.itinerary_id) // RLS: this tenant's trips only
         .maybeSingle()
       if (!itinerary) {
-        return NextResponse.json({ success: false, error: 'Itinerary not found or access denied' }, { status: 404 })
+        return NextResponse.json({ success: false, error: msg('Itinerary not found or access denied') }, { status: 404 })
       }
       const paid = paymentCurrencyFor(body.currency, itinerary.currency)
       if (!paid.ok) return NextResponse.json({ success: false, error: paid.error }, { status: 400 })
@@ -199,14 +200,14 @@ export async function DELETE(
       // RLS will return a generic error if permission denied
       if (error.code === 'PGRST116' || error.message.includes('permission')) {
         return NextResponse.json(
-          { success: false, error: 'Payment not found or you do not have permission to delete it' },
+          { success: false, error: msg('Payment not found or you do not have permission to delete it') },
           { status: 403 }
         )
       }
       throw error
     }
     if (!removed || removed.length === 0) {
-      return NextResponse.json({ success: false, error: 'Payment not found or you do not have permission to delete it' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Payment not found or you do not have permission to delete it') }, { status: 404 })
     }
 
     return NextResponse.json({
