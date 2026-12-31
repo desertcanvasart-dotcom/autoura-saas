@@ -159,7 +159,7 @@ export async function PATCH(request: NextRequest) {
     if (findError) return NextResponse.json({ success: false, error: findError.message }, { status: 500 })
     if (rate === null) {
       if (!existing) continue
-      const { error } = await supabase.from('exchange_rates').delete().eq('id', existing.id)
+      const { error } = await supabase.from('exchange_rates').delete().eq('id', existing.id).eq('tenant_id', tenant_id)
       if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
       events.push({ tenant_id, currency: code, action: 'reset', old_rate: Number(existing.rate), new_rate: null, user_id: userId })
       continue
@@ -169,7 +169,7 @@ export async function PATCH(request: NextRequest) {
       last_updated_at: nowIso, set_by: userId, set_at: nowIso,
     }
     const { error } = existing
-      ? await supabase.from('exchange_rates').update(row).eq('id', existing.id)
+      ? await supabase.from('exchange_rates').update(row).eq('id', existing.id).eq('tenant_id', tenant_id)
       : await supabase.from('exchange_rates').insert(row)
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
     events.push({ tenant_id, currency: code, action: 'override', old_rate: existing ? Number(existing.rate) : null, new_rate: rate, user_id: userId })

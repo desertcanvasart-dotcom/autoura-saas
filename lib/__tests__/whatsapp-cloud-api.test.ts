@@ -188,10 +188,10 @@ describe('parseMetaWebhook', () => {
   })
 
   it('handles empty, malformed, and non-message payloads without throwing', () => {
-    expect(parseMetaWebhook(null)).toEqual({ messages: [], statuses: [] })
-    expect(parseMetaWebhook({})).toEqual({ messages: [], statuses: [] })
+    expect(parseMetaWebhook(null)).toEqual({ messages: [], statuses: [], templates: [] })
+    expect(parseMetaWebhook({})).toEqual({ messages: [], statuses: [], templates: [] })
     expect(parseMetaWebhook({ entry: [{ changes: [{ field: 'account_update', value: {} }] }] }))
-      .toEqual({ messages: [], statuses: [] })
+      .toEqual({ messages: [], statuses: [], templates: [] })
     // message without an id (can't dedup) is dropped
     const { messages } = parseMetaWebhook(
       metaEnvelope({ metadata: baseMetadata, messages: [{ from: '2012', type: 'text', text: { body: 'x' } }] })

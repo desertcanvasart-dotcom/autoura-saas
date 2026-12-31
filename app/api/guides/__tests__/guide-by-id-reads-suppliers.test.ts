@@ -71,11 +71,11 @@ function query(table: string) {
 }
 
 vi.mock('@/lib/supabase-server', () => ({
-  requireAuth: async () => ({ error: null, tenant_id: 'tenant-A', user: { id: 'u1' } }),
+  requireAuth: async () => ({ error: null, tenant_id: 'tenant-A', role: 'manager', user: { id: 'u1' } }),
   createAdminClient: () => ({ from: (t: string) => query(t) }),
 }))
 
-vi.mock('@/lib/api-role-gate', () => ({ gateRole: async () => null }))
+vi.mock('@/lib/api-role-gate', () => ({ gateRole: async () => null, costsDenied: () => null }))
 
 import { GET, PUT, DELETE } from '@/app/api/guides/[id]/route'
 import { GET as LIST } from '@/app/api/guides/route'

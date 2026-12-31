@@ -5,6 +5,7 @@
 // printed, for a person to check (lib/rates/sheet-reader). Nothing is saved
 // here and the AI sees only the document: no rates, no company data.
 
+import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import type Anthropic from '@anthropic-ai/sdk'
 import { gateRole } from '@/lib/api-role-gate'
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
       if (tooLong) return tooLong
       content.push({ type: 'document', source: { type: 'text', media_type: 'text/plain', data: pasted }, title: 'Message from the supplier' })
     } else return refuse('Choose a file, or paste the message.', 400)
-    return await keepWaiting(readSheet(READERS[kind], content, file instanceof File ? undefined : pasted))
+    return await keepWaiting(billTo(auth.tenant_id, 'Rate sheets', () => readSheet(READERS[kind], content, file instanceof File ? undefined : pasted)))
   } catch (error) {
     return failed(error)
   }

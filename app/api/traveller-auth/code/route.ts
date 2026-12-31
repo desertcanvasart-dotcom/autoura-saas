@@ -9,7 +9,9 @@ import {
 } from '@/lib/traveller-accounts'
 import { travellerCompany } from '@/lib/traveller-session'
 import { identityKnown } from '@/lib/traveller-trips'
-import { travellerSignInLimited } from '@/lib/traveller-rate-limits'
+import { TRAVELLER_SLOW_DOWN, travellerSignInLimited } from '@/lib/traveller-rate-limits'
+import type { ContractLanguage } from '@/lib/customer-language/contract-words'
+import { codeEmail, signInAnswer } from '@/lib/customer-language/traveller-page-words'
 
 /**
  * Traveller sign-in, step 1 (docs/plans/TRAVELLER-ACCOUNT.md): an email or
@@ -19,22 +21,24 @@ import { travellerSignInLimited } from '@/lib/traveller-rate-limits'
  * with the company. Phone codes need the WhatsApp code template (decision 8).
  */
 export async function POST(request: NextRequest) {
+  let language: ContractLanguage = 'en'
   try {
     const body = await request.json().catch(() => ({}))
+    language = body.language === 'es' ? 'es' : 'en'
     const db = adminDb()
     const company = await travellerCompany(db, typeof body.company === 'string' ? body.company : null)
-    if (!company) return NextResponse.json({ success: false, error: 'This page is not available' }, { status: 404 })
+    if (!company) return NextResponse.json({ success: false, error: signInAnswer('This page is not available', language) }, { status: 404 })
     const parsed = normalizeIdentity(body.identity)
-    if (!parsed.ok) return NextResponse.json({ success: false, error: parsed.error }, { status: 400 })
+    if (!parsed.ok) return NextResponse.json({ success: false, error: signInAnswer(parsed.error, language) }, { status: 400 })
     const identity = parsed.identity
     const template = whatsAppCodeTemplate()
     const channel = codeChannel(identity.kind, !!template)
     // Says nothing about the traveller: it is the same for every number.
-    if (!channel) return NextResponse.json({ success: false, error: 'Sign in with your email address for now.' }, { status: 400 })
+    if (!channel) return NextResponse.json({ success: false, error: signInAnswer('Sign in with your email address for now.', language) }, { status: 400 })
 
-    const limited = await travellerSignInLimited(request, company.id, identity, 'code')
+    const limited = await travellerSignInLimited(request, company.id, identity, 'code', signInAnswer(TRAVELLER_SLOW_DOWN, language))
     if (limited) return limited
-    if (!(await identityKnown(db, company.id, identity))) return NextResponse.json({ success: true, message: SAME_ANSWER })
+    if (!(await identityKnown(db, company.id, identity))) return NextResponse.json({ success: true, message: signInAnswer(SAME_ANSWER, language) })
 
     await db.from('traveller_accounts').upsert(
       { tenant_id: company.id, identity_kind: identity.kind, identity: identity.value },
@@ -42,18 +46,18 @@ export async function POST(request: NextRequest) {
     )
     const { data: account } = await db.from('traveller_accounts').select('id, disabled_at')
       .eq('tenant_id', company.id).eq('identity_kind', identity.kind).eq('identity', identity.value).maybeSingle()
-    if (!account || account.disabled_at) return NextResponse.json({ success: true, message: SAME_ANSWER })
+    if (!account || account.disabled_at) return NextResponse.json({ success: true, message: signInAnswer(SAME_ANSWER, language) })
 
     const now = new Date()
     const since = new Date(now.getTime() - CODE_SEND_WINDOW_MINUTES * 60_000).toISOString()
     const { data: recent } = await db.from('traveller_login_codes').select('created_at').eq('account_id', account.id).gte('created_at', since)
-    if (!canSendCode((recent ?? []).map(r => r.created_at as string), now)) return NextResponse.json({ success: true, message: SAME_ANSWER })
+    if (!canSendCode((recent ?? []).map(r => r.created_at as string), now)) return NextResponse.json({ success: true, message: signInAnswer(SAME_ANSWER, language) })
 
     const code = generateLoginCode()
     const { error: insertError } = await db.from('traveller_login_codes').insert({
       account_id: account.id, code_hash: hashLoginCode(code, account.id), channel, expires_at: codeExpiry(now),
     })
-    if (insertError) return NextResponse.json({ success: false, error: 'Could not send a code — please try again' }, { status: 500 })
+    if (insertError) return NextResponse.json({ success: false, error: signInAnswer('Could not send a code — please try again', language) }, { status: 500 })
 
     if (channel === 'whatsapp') {
       const sent = await sendWhatsAppTemplate({ to: identity.value, template: template!, variables: { 1: code }, code, text: 'Sign-in code', tenantId: company.id, record: false })
@@ -64,18 +68,14 @@ export async function POST(request: NextRequest) {
       const sent = await sendMail({
         to: identity.value,
         from,
-        subject: `Your ${company.name} sign-in code: ${code}`,
-        html: `<div style="font-family: -apple-system, Segoe UI, Roboto, sans-serif; font-size: 15px; color: #111827;">
-<p>Your code to see your trips with ${escapeHtml(company.name)} is</p>
-<p style="font-size: 28px; font-weight: 700; letter-spacing: 6px;">${code}</p>
-<p>It works for 10 minutes. If you did not ask for it, you can ignore this email.</p></div>`,
+        ...codeEmail(language, company.name, escapeHtml(company.name), code),
       })
       if (!sent.success) console.error('[traveller sign-in] code email failed:', sent.error)
     }
-    return NextResponse.json({ success: true, message: SAME_ANSWER })
+    return NextResponse.json({ success: true, message: signInAnswer(SAME_ANSWER, language) })
   } catch (error) {
     console.error('[traveller sign-in] code:', error)
-    return NextResponse.json({ success: false, error: 'Could not send a code — please try again' }, { status: 500 })
+    return NextResponse.json({ success: false, error: signInAnswer('Could not send a code — please try again', language) }, { status: 500 })
   }
 }
 

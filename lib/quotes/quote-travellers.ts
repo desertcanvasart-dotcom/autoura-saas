@@ -9,6 +9,7 @@
 // num_travelers, and never divide a total by them. Every function here returns
 // null without children, and the caller keeps its own wording.
 
+import { msg } from '@/lib/i18n/core'
 import type { ChildAge } from '@/lib/pricing/child-price'
 import type { QuoteChildPrice } from '@/lib/quotes/b2c-quote-price'
 
@@ -19,7 +20,7 @@ export interface FamilyQuote {
 }
 
 /** Where a family quote's travellers are changed. */
-export const FAMILY_TRAVELLERS_ERROR = 'This quote has child prices. To change who travels, open the trip in the Quote Builder.'
+export const FAMILY_TRAVELLERS_ERROR = msg('This quote has child prices. To change who travels, open the trip in the Quote Builder.')
 
 const amount = (v: unknown): number | null => {
   if (v === null || v === undefined || v === '') return null
@@ -45,10 +46,10 @@ export function quoteChildren(quote: FamilyQuote): QuoteChildPrice[] {
   return out
 }
 
-const ageWords = (age: number) => (age < 1 ? 'under 1' : String(age))
+const ageWords = (age: number) => (age < 1 ? msg('under 1') : String(age))
 
 /** "Child (7)", "Child (under 1)", "Child". */
-export const childLabel = (age: ChildAge, word = 'Child') => (age === null ? word : `${word} (${ageWords(age)})`)
+export const childLabel = (age: ChildAge, word = msg('Child')) => (age === null ? word : `${word} (${ageWords(age)})`)
 
 /** "2 adults", "2 adults, 1 child (7)", "2 adults, 2 children (4, 7)". Ages only when all are known. */
 export function partyText(adults: number, ages: ChildAge[]): string {
@@ -108,7 +109,7 @@ export function quotePriceRows(quote: FamilyQuote): PriceRow[] | null {
   const adult = amount(quote.price_per_person)
   if (children.length === 0 || adult === null) return null
   const adults = Number(quote.num_travelers) - children.length
-  const rows: PriceRow[] = [{ label: adults === 1 ? 'Adult' : 'Each adult', count: adults, price: adult }]
+  const rows: PriceRow[] = [{ label: adults === 1 ? msg('Adult') : msg('Each adult'), count: adults, price: adult }]
   const groups = new Map<string, QuoteChildPrice & { count: number }>()
   for (const c of children) {
     const key = `${c.age}|${c.price}`
@@ -117,12 +118,12 @@ export function quotePriceRows(quote: FamilyQuote): PriceRow[] | null {
     else groups.set(key, { ...c, count: 1 })
   }
   for (const g of groups.values()) {
-    rows.push({ label: childLabel(g.age, g.count === 1 ? 'Child' : 'Each child'), count: g.count, price: g.price })
+    rows.push({ label: childLabel(g.age, g.count === 1 ? msg('Child') : msg('Each child')), count: g.count, price: g.price })
   }
   return rows
 }
 
 /** A row's price in words: a child who pays nothing is "Free", never a zero amount. */
 export function rowPrice(row: PriceRow, money: (amount: number) => string): string {
-  return row.price === 0 ? 'Free' : money(row.price)
+  return row.price === 0 ? msg('Free') : money(row.price)
 }

@@ -11,6 +11,8 @@
 // together. Agents' reply drafts wait in Copilot and are listed here too.
 
 import { CHANNEL_DEFAULT, isSendParts, SEND_PARTS_LABEL, type SendParts } from '@/lib/quotes/send-parts'
+import { EXPIRED_ASK } from '@/lib/quotes/post-asking'
+import type { ExpiredPrice } from '@/lib/pricing/expired-prices'
 import { useCallback, useEffect, useState } from 'react'
 import { previewBeforeSend } from '@/lib/email/show-preview'
 import Link from 'next/link'
@@ -20,6 +22,7 @@ import {
 import { formatMoney } from '@/lib/currency-totals'
 import { requestBadgeRefresh } from '@/lib/use-inbox-unread'
 import { showToast } from '@/app/contexts/ToastContext'
+import { useConfirmDialog } from '@/components/ConfirmDialog'
 
 type Channel = 'email' | 'whatsapp'
 
@@ -186,6 +189,7 @@ export default function ApprovalsPage() {
 
   useEffect(() => { setLoading(true); load(view) }, [view, load])
 
+  const dialog = useConfirmDialog()
   const after = async () => { requestBadgeRefresh(); await load(view) }
 
   const post = async (id: string, action: 'approve' | 'reject' | 'sent', body: Record<string, unknown> = {}) => {
@@ -201,13 +205,23 @@ export default function ApprovalsPage() {
     }
   }
 
-  const approve = async (i: Intent) => {
+  // Prices used outside their dates: the approver confirms them, and it goes on.
+  const approveExpired = async (i: Intent, error: string, expired: unknown, before: string[]) => {
+    const keys = (Array.isArray(expired) ? expired as ExpiredPrice[] : []).map(e => e.key).filter(k => !before.includes(k))
+    if (keys.length === 0) { showToast('error', error); return }
+    if (await dialog.confirm({ title: 'Some prices are out of date', message: `${error} ${EXPIRED_ASK}`, confirmText: 'Use these prices', variant: 'warning' })) {
+      await approve(i, [...before, ...keys])
+    }
+  }
+
+  const approve = async (i: Intent, confirmed: string[] = []) => {
     const proposed = (i.payload.channel === 'whatsapp' ? 'whatsapp' : 'email') as Channel
     const chosen = channel[i.id] ?? proposed
     const body = {
       ...(chosen !== proposed ? { channel: chosen } : {}),
       ...(i.kind === 'quote.send' && parts[i.id] ? { parts: parts[i.id] } : {}),
       ...(anyway[i.id] ? { allow_incomplete: true } : {}),
+      ...(confirmed.length ? { confirm_expired: confirmed } : {}),
       ...(isWorded(i.kind) && words[i.id] !== undefined ? { message: words[i.id] } : {}),
     }
     if (chosen === 'email') {
@@ -215,6 +229,9 @@ export default function ApprovalsPage() {
       try {
         if (!(await previewBeforeSend(`/api/approvals/${i.id}/approve`, body))) return
       } catch (e) {
+        const refused = e as Error & { code?: string; expired?: unknown }
+        if (refused.code === 'expired_prices') { setBusy(null); await approveExpired(i, refused.message, refused.expired, confirmed); return }
+        if (refused.code === 'incomplete') setAnyway(a => ({ ...a, [i.id]: false }))
         showToast('error', e instanceof Error ? e.message : 'The email could not be prepared')
         await after()
         return
@@ -224,6 +241,7 @@ export default function ApprovalsPage() {
     }
     const { ok, data } = await post(i.id, 'approve', body)
     if (!ok) {
+      if (data.code === 'expired_prices') { await approveExpired(i, data.error, data.expired, confirmed); return }
       if (data.code === 'incomplete') setAnyway(a => ({ ...a, [i.id]: false }))
       showToast('error', data.error || 'Not sent')
       await after()
@@ -280,7 +298,8 @@ export default function ApprovalsPage() {
     const st = STATUS[i.status] ?? { label: i.status, cls: 'bg-gray-100 text-gray-600' }
     const proposed = (i.payload.channel === 'whatsapp' ? 'whatsapp' : 'email') as Channel
     const chosen = channel[i.id] ?? proposed
-    const incomplete = i.kind === 'quote.send' && i.preview.complete === false
+    // Also when a price went missing, or was only found missing, after it was proposed.
+    const incomplete = i.kind === 'quote.send' && (i.preview.complete === false || anyway[i.id] !== undefined)
     const clientQuote = i.kind === 'quote.send' && i.payload.quote_type !== 'b2b'
     const agentParts = isSendParts(i.payload.parts) ? i.payload.parts : null
     const chosenParts: SendParts = parts[i.id] ?? agentParts ?? CHANNEL_DEFAULT[chosen]
@@ -297,7 +316,7 @@ export default function ApprovalsPage() {
               <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${st.cls}`}>{st.label}</span>
               {incomplete && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-700">
-                  <AlertTriangle className="h-3 w-3" /> {String(i.preview.unpriced_services)} service(s) with no price
+                  <AlertTriangle className="h-3 w-3" /> {i.preview.unpriced_services ? `${String(i.preview.unpriced_services)} service(s)` : 'Some services'} with no price
                 </span>
               )}
               {i.preview.reminder === true && <span className="text-xs text-gray-500">reminder</span>}

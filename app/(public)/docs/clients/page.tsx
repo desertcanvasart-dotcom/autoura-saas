@@ -28,10 +28,26 @@ export default function ClientsPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Lead, Customer, Inactive, Blocked</h2>
         <p className="text-gray-600 mb-3">Every client has a stage:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Lead</strong> &mdash; has asked, nothing booked yet. A client created from an inbound email, a WhatsApp message or a concierge brief starts here.</li>
+          <li><strong>Lead</strong> &mdash; has asked, nothing booked yet. A client created from an inbound email, a WhatsApp message, a website chat or a concierge brief starts here.</li>
           <li><strong>Customer</strong> &mdash; has booked at least once. The first booking moves a lead here by itself.</li>
           <li><strong>Inactive</strong> and <strong>Blocked</strong> &mdash; set by hand on the Edit page.</li>
         </ul>
+      </section>
+
+      {/* Conversations */}
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Clients and their conversations</h2>
+        <p className="text-gray-600 mb-3">
+          This page is about the client&apos;s record. What they write to you is in the <strong>Inbox</strong>, and each trip they ask for is a card on the <Link href="/docs/sales-board" className="text-primary-600 hover:underline">Sales Board</Link>. The three belong together:
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
+          <li><strong>The client is made for you</strong> &mdash; when someone new writes on WhatsApp, sends an enquiry by email, or leaves their contact details on your website. Their request opens with them</li>
+          <li><strong>One client, every channel</strong> &mdash; the same person is recognised by their email or phone number, wherever they write</li>
+          <li><strong>One client, several trips</strong> &mdash; each trip has its own request, and its messages stay with it</li>
+        </ul>
+        <p className="text-gray-600">
+          To follow a customer from the first message to the booking, read <Link href="/docs/chat-to-booking" className="text-primary-600 hover:underline">From Chat to Booking</Link>.
+        </p>
       </section>
 
       {/* The list */}
@@ -134,11 +150,23 @@ export default function ClientsPage() {
 
       {/* Roles */}
       <section className="mb-10">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Duplicate clients</h2>
+        <p className="text-gray-600 mb-3">
+          WhatsApp, email, your website and the Quote Builder all recognise a client by email or phone number, however the number is written, so the same person is filed once. When two records do share an email or a number, owners and admins find them under <strong>Clients &rarr; Duplicates</strong>.
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
+          <li>Choose the record to keep and click <strong>Merge</strong>. The chats, requests, quotes, bookings and notes of the other record move to it, and empty details are filled in. A merge cannot be undone</li>
+          <li><strong>They are different people</strong> &mdash; a couple with one phone, for example. They are not suggested again</li>
+          <li><strong>Merged before</strong> lists every merge, with who did it and when</li>
+        </ul>
+      </section>
+
+      <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Who can do what</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Members, managers and admins</strong> add and edit clients.</li>
           <li><strong>Managers and admins</strong> delete them.</li>
-          <li><strong>Viewers</strong> see clients and change nothing.</li>
+          <li><strong>Viewers</strong> do not see clients, emails, chats or notes. Their dashboard shows how many messages need a reply.</li>
         </ul>
         <Tip>
           Keep preferences &mdash; dietary needs, hotel likes, interests &mdash; on the client, so the next trip starts from them.

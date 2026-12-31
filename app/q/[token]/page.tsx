@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { PayDeposit } from './PayDeposit'
+import { booksOnAccept } from '@/lib/bookings/book-accepted'
 import { restAfterDeposit, showPayBox } from '@/lib/quotes/deposit-pay'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
@@ -12,6 +13,7 @@ import t from '@/components/customer-page/trip-story.module.css'
 import { readTripThread } from '@/lib/trips/trip-thread'
 import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import { quotePageLanguage } from '@/lib/customer-language/quote-page'
+import { mapWords } from '@/lib/customer-language/itinerary-words'
 import { actionWords, chatWords, PAGE_WORDS, PAGE_WORDS_EN } from '@/lib/customer-language/page-words'
 import { fill } from '@/lib/customer-language/words'
 import { isCustomerLanguage } from '@/lib/customer-language/languages'
@@ -233,8 +235,10 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
     title: w.payTitle, button: w.payButton, coming: w.payComing, paidNote: w.payPaidNote,
     text: deposit?.percent != null ? fill(w.payText, { percent: deposit.percent, amount: depositAmount }) : w.payTextPlain,
   }
-  // Booked: the box stays until the deposit is paid, and only with a link to pay.
-  const bookedPay = booked && phase !== 'after' && data.pay.link && showPayBox({ accepted: true, booking: booked.booking })
+  // Booked: the box stays until the deposit is paid. Without a link to pay, only
+  // for a customer who accepted here: the booking made itself (563), and they
+  // are told the link is coming.
+  const bookedPay = booked && phase !== 'after' && (data.pay.link || (link.accepted_at && booked.booking.status === 'pending_deposit')) && showPayBox({ accepted: true, booking: booked.booking })
     ? (() => {
         const dep = Number(booked.booking.deposit_amount)
         const cur = booked.booking.currency || quote.currency
@@ -246,6 +250,9 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         }
       })()
     : null
+  // They accepted, and the booking could not make itself: no deposit is asked
+  // for a trip that may not go (owner, 2026-12-27).
+  const confirming = !booked && state === 'accepted' && !!link.accepted_at && await booksOnAccept(adminDb(), link.tenant_id).catch(() => false)
   const showPrice = state === 'open' || state === 'accepted' || state === 'closed'
   const canAccept = state === 'open' && !noPrice
   const wa = waDigits(look.whatsapp ?? look.phone)
@@ -447,7 +454,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
             {data.map && (
               <div style={{ marginBottom: 48 }}>
                 <ItineraryMap defaultExpanded forClient title={w.yourRoute} color={look.palette.primary}
-                  days={data.map.days} cities={data.map.cities} pins={data.map.pins} />
+                  days={data.map.days} cities={data.map.cities} pins={data.map.pins} words={mapWords(L.language, data.map, tx)} />
               </div>
             )}
             {storyDays.map(st => {
@@ -592,6 +599,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
             {state === 'expired' && <p className={s.notice}>{data.otherChosen ? w.otherChosen : w.expired}
               {data.otherChosen && data.versions.acceptedToken && <>{' '}<a href={`/q/${data.versions.acceptedToken}`}>{w.openAccepted}</a>.</>}</p>}
             {state === 'updated' && <p className={s.notice}>{w.updated}</p>}
+            {state === 'unpriced' && <p className={s.notice}>{w.confirmingPrice}</p>}
             {state === 'declined' && <p className={s.notice}>{w.declined}</p>}
             {state === 'accepted' && (
               <p className={s.notice}>
@@ -599,8 +607,9 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
               </p>
             )}
             {/* Accepted: the deposit to pay, at once (owner's rule, 2026-12-19). */}
-            {state === 'accepted' && (
-              <PayDeposit link={data.pay.link} {...payWords} rest={quoteRest} />
+            {state === 'accepted' && (confirming
+              ? <p className={s.notice}>{w.confirmingBooking}</p>
+              : <PayDeposit link={data.pay.link} {...payWords} rest={quoteRest} />
             )}
             {state === 'closed' && <p className={s.notice}>{w.closed}</p>}
             <QuoteActions

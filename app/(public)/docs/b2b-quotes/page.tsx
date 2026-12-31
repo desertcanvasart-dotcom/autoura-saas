@@ -52,24 +52,23 @@ export default function B2BQuotesPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">The Quotes List</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Stats</strong> &mdash; Total Quotes, Drafts, Sent, Accepted</li>
-          <li><strong>Search</strong> by quote number, partner or trip; filter by status (Draft, Sent, Accepted, Rejected, Expired, each with its count); <strong>Filters</strong> adds tier, currency, tour leader, created date and validity</li>
+          <li><strong>Table</strong>, <strong>Cards</strong> or <strong>Compact</strong>: three ways to show the list. Your choice is remembered on this browser</li>
+          <li><strong>Search</strong> by quote number, partner or trip; click a status (Draft, Sent, Accepted, Rejected, Expired, each with its count) to see only those; <strong>Filters</strong> adds tier, currency, tour leader, created date and validity</li>
           <li><strong>Each quote</strong> shows its number, status, tier, partner, trip and start date, and its lowest per-person price (<strong>From</strong>). Click it to open it.</li>
           <li><strong>Tick quotes</strong> to <strong>Change Status&hellip;</strong>, <strong>Export CSV</strong> or <strong>Delete</strong> them together</li>
           <li><strong>New Quote</strong> opens the Quote Builder in B2B mode</li>
         </ul>
-        <DocScreenshot src="/docs/b2b-quotes/quotes-list.webp" alt="The B2B quotes tab of Quotes, with its stats, search and status filter" />
+        <DocScreenshot src="/docs/b2b-quotes/quotes-list.webp" alt="The B2B quotes tab of Quotes, as a table, with the status buttons, search, filters and the view switch" />
       </section>
 
       {/* Detail */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">A Quote</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Header</strong> &mdash; Quote number, status (click it to change: Draft, Sent, Accepted, Rejected, Expired), tour leader and guide badges, service tier and season</li>
-          <li><strong>Partner Information</strong> and, for a quote made from a trip, the <strong>Linked Itinerary</strong></li>
-          <li><strong>Multi-Pax Pricing Table</strong> &mdash; The partner&apos;s price per person and total at each group size, and the single supplement</li>
-          <li><strong>Services in this quote</strong>, by day, and the <strong>Cost Breakdown</strong></li>
-          <li><strong>Validity</strong>, <strong>Internal Notes</strong> and <strong>Terms &amp; Conditions</strong></li>
+          <li><strong>Header</strong> &mdash; Quote number, status (click it to change: Draft, Sent, Accepted, Rejected, Expired), the price per person, and when it was created and is valid until</li>
+          <li><strong>Price by group size</strong> &mdash; The partner&apos;s price per person and total at each group size</li>
+          <li><strong>Services in this quote</strong>, by day, the <strong>Cost breakdown</strong> with the single supplement, and your <strong>Terms and conditions</strong></li>
+          <li>On the right: the <strong>partner</strong>, the <strong>trip</strong> with its tier, season, tour leader and guide, the client, and your <strong>Internal notes</strong></li>
         </ul>
         <p className="text-gray-600 mt-3">
           A quote with unpriced services shows a warning; its PDF, sending and booking ask you to confirm first.

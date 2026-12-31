@@ -21,7 +21,7 @@ export default function CommunicationPage() {
         Everything you use to talk with clients lives in the <strong>Communicate</strong> section of the sidebar, right under Dashboard and Reports. It holds, in order:
       </p>
       <ul className="list-disc list-inside space-y-1 text-gray-700 mb-4">
-        <li><strong>Inbox</strong> &mdash; every channel in one place: WhatsApp, email and trip chat</li>
+        <li><strong>Inbox</strong> &mdash; every channel in one place: WhatsApp, email, trip chat and your website&apos;s chat</li>
         <li><strong>Email</strong> &mdash; your connected Gmail (the Inbox&apos;s Email tab)</li>
         <li><strong>WhatsApp</strong> &mdash; the WhatsApp inbox (the Inbox&apos;s WhatsApp tab)</li>
         <li><strong>Leads</strong> &mdash; everyone who enquired: AI Concierge briefs and new email, WhatsApp and website enquiries (<Link href="/docs/concierge-leads" className="text-primary-600 hover:underline">guide</Link>)</li>
@@ -47,17 +47,19 @@ export default function CommunicationPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">All Channels</h2>
         <p className="text-gray-600 mb-4">
-          The Inbox&apos;s <strong>All</strong> tab (formerly Conversations) brings your WhatsApp chats, email threads and <strong>trip chat</strong> (messages travellers send from their shared trip page) together in one list, so you see every exchange with a client whatever the channel.
+          The Inbox&apos;s <strong>All</strong> tab (formerly Conversations) brings your WhatsApp chats, email threads and <strong>trip chat</strong> (messages travellers send from their shared trip page) and the chat on your website together in one list, so you see every exchange with a client whatever the channel.
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Filter</strong> by channel (All Channels, WhatsApp Only, Email Only, Trip Chat Only) and by status (Active, Archived, All), or <strong>search</strong> conversations</li>
+          <li><strong>Filter</strong> by channel (All Channels, WhatsApp Only, Email Only, Trip Chat Only, Website Chat Only) and by status (Active, Archived, All), or <strong>search</strong> conversations</li>
           <li><strong>Star</strong> the ones to come back to; unread conversations carry a badge. Read, starred and deleted email follow Gmail both ways, and opening a conversation marks its email read in the shared mailbox for everyone</li>
           <li><strong>Sync Emails</strong> pulls in the latest mail from your connected Gmail</li>
           <li><strong>Reply</strong> from the composer at the bottom: on WhatsApp, text with line breaks and <strong>Polish</strong> (below), with files sent from the WhatsApp tab; on email a rich-text editor with your signatures and attachments, and <strong>Preview</strong> to see the email before it goes. Both offer Copilot&apos;s suggested reply.</li>
+          <li><strong>Website chat</strong> &mdash; when a visitor to your website&apos;s AI concierge leaves an email address or a phone number, the chat opens here. Your answer appears on the website, and the AI stops until you hand the chat back. See <Link href="/docs/chat-to-booking" className="text-primary-600 hover:underline">From Chat to Booking</Link></li>
+          <li><strong>The trip request</strong> &mdash; above the messages: its stage, quote, booking and who handles it, with <strong>Quote this request</strong> and <strong>They said yes</strong></li>
           <li><strong>View Client</strong> opens the linked client&apos;s profile</li>
         </ul>
         <Tip>
-          To parse a request into the Quote Builder, open it in the <strong>WhatsApp</strong> or <strong>Email</strong> tab &mdash; the All tab has no Parse button.
+          To have the Quote Builder read a whole conversation, open it in the <strong>WhatsApp</strong> or <strong>Email</strong> tab.
         </Tip>
       </section>
 
@@ -71,26 +73,28 @@ export default function CommunicationPage() {
         <h3 className="text-lg font-medium text-gray-900 mb-3">Using the WhatsApp Tab</h3>
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
           <li>Click <strong>WhatsApp</strong> in the sidebar (under Communicate), or the <strong>WhatsApp</strong> tab on the Inbox</li>
-          <li>The left panel lists conversations with the latest message, its time, an unread count and who it is assigned to. Use <strong>search</strong> to find one, or the <strong>All</strong>, <strong>Mine</strong> (assigned to you) and <strong>Unassigned</strong> tabs to filter.</li>
+          <li>The left panel lists conversations with the latest message, its time, an unread count and who it is assigned to. Use <strong>search</strong> to find one, or the <strong>All</strong>, <strong>Mine</strong> (assigned to you) and <strong>Nobody yet</strong> tabs to filter.</li>
           <li>Click a conversation to open the chat on the right; it is marked read</li>
-          <li>Type your reply in <strong>Type a message&hellip;</strong> and send. Each message you send shows whether it was sent, delivered, read or failed.</li>
+          <li>Type your reply in the message box and send. Under the text are its tools: attach a file, <strong>Suggest reply</strong>, <strong>Polish</strong> and <strong>Translate</strong>. Each message you send shows whether it was sent, delivered, read or failed.</li>
         </ol>
         <p className="text-gray-600 mt-3">The list refreshes by itself every 15 seconds; the refresh button updates it at once.</p>
-        <DocScreenshot src="/docs/communication/whatsapp-inbox.webp" alt="Inbox, WhatsApp tab: the conversations on the left, and an open chat with Translate, a Copilot draft and Polish" />
+        <p className="text-gray-600 mt-3">Some people use a WhatsApp username and don&apos;t share their phone number. Their chat shows their name and <strong>No phone number shared</strong>, and you reply as usual. If a later message brings the number, it is added to the same chat and client.</p>
+        <DocScreenshot src="/docs/communication/whatsapp-inbox.webp" alt="Inbox, WhatsApp tab: the conversations on the left, and an open chat with its request, a reply ready to use, and one message box with its tools" />
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">In a Conversation</h3>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Two-way AI translation</strong> &mdash; Pick the client&apos;s language under <strong>Send in:</strong> and yours under <strong>Read in:</strong>, then click <strong>Translate</strong> (it reads <strong>Translation ON</strong> while active). Incoming messages are translated for you, with the original underneath, and each can be switched with <strong>Translate</strong> / <strong>Show Original</strong>. As you type, a <strong>Will send:</strong> preview shows the translated text that goes out.</li>
-          <li><strong>Assignment</strong> &mdash; From the header, <strong>Claim for myself</strong>, <strong>Assign to</strong> a team member, or <strong>Unassign</strong>. <strong>Manage Agents</strong> (top of the list) adds the team members who take WhatsApp conversations and marks them Available or Away. To claim conversations and use <strong>Mine</strong>, you must be one of them: add yourself with the email you sign in with.</li>
-          <li><strong>Who answered</strong> &mdash; Your messages show the name of the person who sent them, taken from their login. The first person to answer an unassigned chat becomes its owner automatically; a chat that already has an owner keeps them. For this to work each person signs in with their own login and is in the Staff Directory with the same email.</li>
-          <li><strong>AI Copilot</strong> &mdash; A draft already prepared for the latest message shows in the composer panel; otherwise click <strong>Suggest Reply</strong>. <strong>Use</strong> puts it in the composer to edit and send, or dismiss it.</li>
-          <li><strong>Client</strong> / <strong>Create</strong> &mdash; <strong>Client</strong> opens the linked client&apos;s profile; <strong>Create</strong> starts a new client with the phone number filled in</li>
-          <li><strong>Parse</strong> &mdash; Sends the whole chat to the Quote Builder (see below)</li>
+          <li><strong>Two-way AI translation</strong> &mdash; Click <strong>Translate</strong> under the message box (it reads <strong>Translation on</strong> while active), then pick the client&apos;s language under <strong>Send in:</strong> and yours under <strong>Read in:</strong>. Incoming messages are translated for you, with the original underneath, and each can be switched with <strong>Translate</strong> / <strong>Show Original</strong>. As you type, a <strong>Will send:</strong> preview shows the translated text that goes out.</li>
+          <li><strong>Assignment</strong> &mdash; The name at the top right is who the chat belongs to. Click it to <strong>Claim for myself</strong>, <strong>Assign to</strong> a team member, or choose <strong>Nobody</strong>. <strong>Manage Agents</strong> (top of the list) adds the team members who take WhatsApp conversations and marks them Available or Away.</li>
+          <li><strong>Who answered</strong> &mdash; Your messages show the name of the person who sent them, taken from their login. The first person to answer a chat that belongs to nobody becomes its owner automatically; a chat that already has an owner keeps them. For this your login must be linked to you on the team list. If it is not, a yellow note above the chats says so: owners, admins and managers choose who they are there and click <strong>This is me</strong>; anyone else asks an owner or admin to put their sign-in email on their record in the Staff Directory.</li>
+          <li><strong>AI Copilot</strong> &mdash; A draft already prepared for the latest message shows above the message box; otherwise click <strong>Suggest reply</strong>. <strong>Use</strong> puts it in the composer to edit and send, or dismiss it.</li>
+          <li><strong>The client</strong> &mdash; click the customer&apos;s name to open their profile. When they are not a client yet, <strong>Add as client</strong> starts a new client with the phone number filled in</li>
+          <li><strong>Quoting</strong> &mdash; The line above the messages shows the request, with <strong>Details</strong> and <strong>Quote this request</strong>, which opens the Quote Builder with the trip details you confirmed. If your company does not have its chats read into trip details, the button is <strong>Quote this chat</strong> and it reads the whole chat (see below)</li>
+          <li><strong>The &#8942; menu</strong> &mdash; what you need now and then: <strong>Price from this chat</strong>, <strong>Plan first</strong>, <strong>History</strong>, <strong>Block number</strong> and <strong>Delete chat</strong></li>
           <li><strong>Older messages</strong> &mdash; A chat opens on its latest 50 messages. <strong>Show older messages</strong> at the top loads 50 more each time, until it says <strong>Start of the conversation</strong></li>
-          <li><strong>Activity History</strong> &mdash; The history icon shows what has happened on the conversation</li>
+          <li><strong>History</strong> &mdash; In the &#8942; menu: shows what has happened on the conversation</li>
           <li><strong>New conversation</strong> &mdash; The green <strong>+</strong> opens <strong>New Conversation</strong>: enter the phone number and click <strong>Start Chat</strong></li>
-          <li><strong>Delete</strong> &mdash; Hides the conversation from the inbox. If the client writes again, it comes back.</li>
-          <li><strong>Block number</strong> &mdash; (owners, admins and managers) The 🚫 button in the header blocks the number, after you confirm. From then on, a message from that number to your company is ignored. Nothing is stored and no bell rings. No lead is created and the AI doesn&apos;t reply. The header shows a red <strong>Blocked</strong> tag, and the same button unblocks. The conversation you already have stays as it is. Your company&apos;s block list is in Settings &rsaquo; WhatsApp &rsaquo; <strong>Blocked numbers</strong>. The sender&apos;s own WhatsApp still shows the message as delivered, because Autoura ignores it rather than refusing it.</li>
+          <li><strong>Delete chat</strong> &mdash; In the &#8942; menu: hides the conversation from the inbox. If the client writes again, it comes back.</li>
+          <li><strong>Block number</strong> &mdash; (owners, admins and managers) In the &#8942; menu: blocks the number, after you confirm. From then on, a message from that number to your company is ignored. Nothing is stored and no bell rings. No lead is created and the AI doesn&apos;t reply. The header shows a red <strong>Blocked</strong> tag, and <strong>Unblock number</strong> in the same menu undoes it. The conversation you already have stays as it is. Your company&apos;s block list is in Settings &rsaquo; WhatsApp &rsaquo; <strong>Blocked numbers</strong>. The sender&apos;s own WhatsApp still shows the message as delivered, because Autoura ignores it rather than refusing it.</li>
         </ul>
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Writing a Message</h3>
@@ -98,6 +102,13 @@ export default function CommunicationPage() {
           <li><strong>Line breaks are kept</strong> &mdash; <strong>Enter</strong> sends and <strong>Shift+Enter</strong> starts a new line, as in WhatsApp Web. Pasted text keeps its layout, and <code>*bold*</code> shows bold on the client&apos;s phone.</li>
           <li><strong>Long messages</strong> &mdash; a message longer than WhatsApp allows goes out as several messages, split at a paragraph, line or sentence.</li>
           <li><strong>Polish</strong> &mdash; type your reply your own way, in any language or a mix, as rough notes. Then pick a style (<strong>Professional &amp; friendly</strong>, <strong>Short</strong>, <strong>Detailed</strong> or <strong>Formal</strong>) and click <strong>Polish</strong>. The box fills with a ready-to-send message in the language of the client&apos;s last message. Nothing is sent until you press Send. <strong>Undo</strong> brings your notes back, and polishing again in another style starts from your notes. Polish adds no price, date, time or number of people that isn&apos;t in your notes or the chat. If one appears anyway, it&apos;s flagged for you to check. Polish is on the WhatsApp, Email and All tabs.</li>
+        </ul>
+
+        <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">When You May Write</h3>
+        <ul className="list-disc list-inside space-y-2 text-gray-700">
+          <li><strong>24 hours</strong> &mdash; WhatsApp delivers a typed message only within 24 hours of the person&apos;s last one. The chat says so when less than 4 hours are left. After that only a template WhatsApp approved goes: <strong>Send follow-up</strong> appears above the message box, and a quote, a booking confirmation or a message to a guide or supplier goes as your approved template for it, when you have one. Without one nothing is sent, and Autoura says why. If your company changed its WhatsApp number, the 24 hours count only from messages written to the number you send from now.</li>
+          <li><strong>Your templates</strong> &mdash; Settings &rsaquo; Messaging &amp; integrations &rsaquo; WhatsApp keeps them by purpose (follow-up, quote ready, booking confirmed, supplier request) and language, with WhatsApp&apos;s verdict on each. The client&apos;s language is used when you have it, else English.</li>
+          <li><strong>STOP</strong> &mdash; when somebody writes only STOP, or the same in their language, they get one message saying it is done, and your team hears about it. Nothing more can be sent to them on WhatsApp until they write to you again, and the chat says so. They also stop getting offers and follow-ups by email. Messages about a trip they booked still go by email.</li>
         </ul>
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Voice Notes, Photos and Files</h3>
@@ -113,30 +124,30 @@ export default function CommunicationPage() {
           <strong>Settings &rsaquo; Messaging &amp; integrations &rsaquo; WhatsApp</strong> (admins) shows the number your clients see under <strong>Your WhatsApp number</strong>:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Your own number</strong> &mdash; Every message to it reaches your company, even from someone who has never written before: they are added to your clients as a new <strong>Lead</strong>, and everything you send goes out from your number. The Autoura team sets it up for you.</li>
+          <li><strong>Your own number</strong> &mdash; Every message to it reaches your company, even from someone who has never written before: they are added to your clients as a new <strong>Lead</strong>, and everything you send goes out from your number. The Autoura team helps you connect it. If the page shows <strong>Connect WhatsApp</strong>, an admin can do it: have a Facebook login, your company&apos;s legal name and website, a number that is not on WhatsApp now, and a payment card ready. Meta charges you directly for the messages it charges for.</li>
           <li><strong>The shared platform number</strong> &mdash; Replies from your existing clients reach you, but someone writing to it for the first time cannot be matched to your company. Ask the Autoura team for your own number.</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          The same page has <strong>Test Connection</strong>, which sends a test message from your number, and <strong>AI Auto-Reply</strong>: when it is on, the AI answers incoming WhatsApp messages by itself.
+          The same page has <strong>Test Connection</strong>, which sends a test message from your number to a phone that wrote to you in the last 24 hours, and <strong>Messages sent</strong>, a count of what your company sent each month, by kind.
         </p>
         <p className="text-gray-600 mt-3">
-          <strong>WhatsApp templates</strong>, on the same page, lists the message templates of your WhatsApp account with WhatsApp&apos;s verdict on each: approved, waiting, or rejected with the reason. Owners and admins can click <strong>New template</strong>: give it a name, a language and a kind (utility or marketing), write the message with blanks such as {'{{1}}'} and {'{{2}}'}, give an example for each blank, and click <strong>Send to WhatsApp for approval</strong>. The form checks WhatsApp&apos;s rules before sending. This needs your own number connected through Meta; the card tells you if yours is not.
+          <strong>WhatsApp templates</strong>, on the same page, lists the message templates of your WhatsApp account with WhatsApp&apos;s verdict on each: approved, waiting, or rejected with the reason. Owners and admins can click <strong>New template</strong>: give it a name, a language and a kind (utility or marketing), write the message with blanks such as {'{{1}}'} and {'{{2}}'}, give an example for each blank, and click <strong>Send to WhatsApp for approval</strong>. The form checks WhatsApp&apos;s rules before sending. This needs your own number connected through Meta; the card tells you if yours is not. Say what the template is for and what goes in each blank, and Autoura uses it once WhatsApp approves it.
         </p>
         <Tip>
           Invoices, quotes, receipts and reminders are sent over WhatsApp from their own pages (for an invoice, its detail page) &mdash; not from the inbox.
         </Tip>
       </section>
 
-      {/* Parse to the Quote Builder */}
+      {/* A conversation into the Quote Builder */}
       <section className="mb-10">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">Parse a Request into the Quote Builder</h2>
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Price a Whole Conversation</h2>
         <p className="text-gray-600 mb-4">
           A client&apos;s request can go to the <strong>Quote Builder</strong> (the pricing grid), which reads it, lays out the trip day by day and prices every day from your rates. Or it can become a <Link href="/docs/itinerary-creation" className="text-primary-600 hover:underline">trip plan</Link> first: the days with no price, for the customer to agree before you price them.
         </p>
 
         <h3 className="text-lg font-medium text-gray-900 mb-3">How to Use It</h3>
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
-          <li>In a WhatsApp conversation, click <strong>Parse</strong>. On the Inbox&apos;s Email tab, click the purple sparkles icon on the email. Then choose <strong>Price now</strong>; <strong>Plan first</strong> makes a trip plan instead.</li>
+          <li>In a WhatsApp conversation, open the <strong>&#8942;</strong> menu and choose <strong>Price from this chat</strong>. On the Inbox&apos;s Email tab, click the purple sparkles icon on the email, then <strong>Price now</strong>. <strong>Plan first</strong>, in the same places, makes a trip plan instead.</li>
           <li>The Quote Builder opens and reads the request: the days and their cities, the number of travellers, start date, nationality, tour name and client name are filled in for you</li>
           <li>From an email, the client&apos;s address is filled in too, even when the email came from you: a website form sent from your own address, or a request a colleague forwarded to another of your mailboxes. Your company&apos;s own addresses are never used. If the email names no client, the box stays empty for you to fill in.</li>
           <li>Review each day, adjust services, tier and margin, then <strong>Save</strong></li>
@@ -198,7 +209,7 @@ export default function CommunicationPage() {
           <li><strong>Reports &rsaquo; Copilot</strong> tab (admins and managers) &mdash; Draft volume and how many are accepted</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          Copilot&apos;s drafts are never sent by themselves. Two separate switches, both off until an admin turns them on, answer without review: WhatsApp <strong>AI Auto-Reply</strong> and <strong>Answer group day tour requests automatically</strong>. See the <Link href="/docs/copilot" className="text-primary-600 hover:underline">AI Copilot guide</Link>.
+          Copilot&apos;s drafts are never sent by themselves. One switch, off until an admin turns it on, answers without review: <strong>Answer group day tour requests automatically</strong>. See the <Link href="/docs/copilot" className="text-primary-600 hover:underline">AI Copilot guide</Link>.
         </p>
       </section>
 

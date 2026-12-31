@@ -19,6 +19,8 @@
 // the operator to name a priority, and reads the way a contract does: the
 // specific Christmas line overrides the general October–April line.
 
+import { cruiseNightsStated } from './cruise-ppd'
+
 /** Dates are 'YYYY-MM-DD'. Rates are entity-specific — see RATE_FIELDS. */
 export interface RateSeason {
   name: string
@@ -307,6 +309,22 @@ export function seasonsForRow(input: object, entity: RateSeasonEntity): RateSeas
     : seasonsFromCruiseColumns(row)
 }
 
+/**
+ * A ship's price for ONE date is the price of the sailing that leaves that day
+ * (a quoted departure), not of its first night only: it covers every night of
+ * that sailing. Longer periods, and hotels, are read as written.
+ */
+function sailingWindows(seasons: RateSeason[], row: RateRow, entity: RateSeasonEntity): RateSeason[] {
+  const nights = entity === 'cruise' ? cruiseNightsStated(row.duration_nights) : null
+  if (!nights || nights < 2) return seasons
+  return seasons.map(s => (s.from === s.to ? { ...s, to: shiftDay(s.from, nights - 1) } : s))
+}
+
+/** The dates a rate row's periods cover, night by night. */
+export function stayWindows(input: object, entity: RateSeasonEntity): RateSeason[] {
+  return sailingWindows(seasonsForRow(input, entity), asRow(input), entity)
+}
+
 /** The rates that apply to a rate row on a travel date, or null when no
  *  period covers it (the caller then falls back to the row's base columns). */
 export function ratesForTravelDate(
@@ -340,7 +358,7 @@ export function resolveTravelDateRates(
 ): TravelDateRates {
   const stored = parseSeasons(asRow(row).seasons, entity)
   if (stored?.length) {
-    const season = seasonForTravelDate(stored, travelDate)
+    const season = seasonForTravelDate(sailingWindows(stored, asRow(row), entity), travelDate)
     if (season) return { kind: 'period', season, rates: season.rates }
     // A date-less read of a period row is legitimate (the grid, the CSV
     // export) — the mirrored base columns ARE the first period. Only a real

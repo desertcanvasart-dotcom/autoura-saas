@@ -26,11 +26,12 @@ import {
   type VocabularyKind,
 } from '@/lib/vocabulary'
 import { VOCABULARY_KIND_INFO, wouldBreakMinimum } from '@/lib/vocabulary-info'
+import { isOnRequestVehicle } from '@/lib/pricing/people-prices'
 
 interface Notice { kind: 'success' | 'error'; text: string }
 
-type AddForm = { label: string; key: string; keyTouched: boolean; behavior: string; min_pax: string; max_pax: string; needs_destination: boolean; code: string; description: string }
-const EMPTY_ADD: AddForm = { label: '', key: '', keyTouched: false, behavior: 'other', min_pax: '1', max_pax: '4', needs_destination: false, code: '', description: '' }
+type AddForm = { label: string; key: string; keyTouched: boolean; behavior: string; min_pax: string; max_pax: string; on_request: boolean; needs_destination: boolean; code: string; description: string }
+const EMPTY_ADD: AddForm = { label: '', key: '', keyTouched: false, behavior: 'other', min_pax: '1', max_pax: '4', on_request: false, needs_destination: false, code: '', description: '' }
 
 const inputCls = 'px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent'
 
@@ -41,7 +42,7 @@ export default function VocabularySettingsPage() {
   const [kind, setKind] = useState<VocabularyKind>('tier')
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
-  const [editing, setEditing] = useState<{ id: string; label: string; behavior: string; min_pax: string; max_pax: string; needs_destination: boolean; code: string } | null>(null)
+  const [editing, setEditing] = useState<{ id: string; label: string; behavior: string; min_pax: string; max_pax: string; on_request: boolean; needs_destination: boolean; code: string } | null>(null)
   const [add, setAdd] = useState<AddForm | null>(null)
 
   // Thirty-nine lists in seven groups is a wall, so the group nav behaves like
@@ -158,7 +159,7 @@ export default function VocabularySettingsPage() {
     if (!item) return
     const body: Record<string, unknown> = { label: editing.label }
     if (kind === 'supplier_type') body.behavior = editing.behavior
-    if (kind === 'vehicle_type') body.meta = { ...item.meta, min_pax: Number(editing.min_pax), max_pax: Number(editing.max_pax) }
+    if (kind === 'vehicle_type') body.meta = { ...item.meta, min_pax: Number(editing.min_pax), max_pax: Number(editing.max_pax), on_request: editing.on_request }
     if (kind === 'transport_service_type') body.meta = { ...item.meta, needs_destination: editing.needs_destination }
     if (kind === 'airline') body.meta = { ...item.meta, code: editing.code.trim().toUpperCase() }
     if (await patch(item, body, 'Saved')) setEditing(null)
@@ -169,7 +170,7 @@ export default function VocabularySettingsPage() {
     const body: Record<string, unknown> = { kind, label: add.label, description: add.description }
     if (add.keyTouched && add.key) body.key = add.key
     if (kind === 'supplier_type') body.behavior = add.behavior
-    if (kind === 'vehicle_type') body.meta = { min_pax: Number(add.min_pax), max_pax: Number(add.max_pax) }
+    if (kind === 'vehicle_type') body.meta = { min_pax: Number(add.min_pax), max_pax: Number(add.max_pax), on_request: add.on_request }
     if (kind === 'transport_service_type') body.meta = { needs_destination: add.needs_destination }
     if (kind === 'airline') body.meta = { code: add.code.trim().toUpperCase() }
     if (await call('add', () => fetch('/api/vocabulary', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), `"${add.label}" added`)) setAdd(null)
@@ -178,6 +179,7 @@ export default function VocabularySettingsPage() {
   const startEdit = (item: VocabularyItem) => setEditing({
     id: item.id, label: item.label, behavior: item.behavior || 'other',
     min_pax: String(item.meta?.min_pax ?? 1), max_pax: String(item.meta?.max_pax ?? 4),
+    on_request: isOnRequestVehicle(item),
     needs_destination: Boolean(item.meta?.needs_destination),
     code: typeof item.meta?.code === 'string' ? item.meta.code : '',
   })
@@ -326,6 +328,10 @@ export default function VocabularySettingsPage() {
                             <span className="flex items-center gap-1 text-sm text-gray-600">
                               <input type="number" min={1} value={editing.min_pax} onChange={e => setEditing({ ...editing, min_pax: e.target.value })} className={`${inputCls} w-16`} />–
                               <input type="number" min={1} value={editing.max_pax} onChange={e => setEditing({ ...editing, max_pax: e.target.value })} className={`${inputCls} w-16`} /> pax
+                              <label className="ml-2 flex items-center gap-1.5" title="A jeep: never picked by the size of the group. A day has to ask for it.">
+                                <input type="checkbox" checked={editing.on_request} onChange={e => setEditing({ ...editing, on_request: e.target.checked })} className="w-3.5 h-3.5" />
+                                only when a day asks for it
+                              </label>
                             </span>
                           )}
                           {kind === 'transport_service_type' && (
@@ -346,7 +352,7 @@ export default function VocabularySettingsPage() {
                           <p className={`text-sm font-medium ${item.is_active ? 'text-gray-900' : 'text-gray-400 line-through'}`}>
                             {item.label}
                             {kind === 'vehicle_type' && item.meta?.min_pax != null && (
-                              <span className="ml-2 text-xs font-normal text-gray-500">{String(item.meta.min_pax)}–{String(item.meta.max_pax)} pax</span>
+                              <span className="ml-2 text-xs font-normal text-gray-500">{String(item.meta.min_pax)}–{String(item.meta.max_pax)} pax{isOnRequestVehicle(item) ? ' · only when a day asks for it' : ''}</span>
                             )}
                             {kind === 'transport_service_type' && item.meta?.needs_destination === true && (
                               <span className="ml-2 text-xs font-normal text-gray-500">→ needs a destination</span>
@@ -414,6 +420,12 @@ export default function VocabularySettingsPage() {
                           <input type="number" min={1} value={add.max_pax} onChange={e => setAdd({ ...add, max_pax: e.target.value })} className={`${inputCls} w-16`} />
                         </span>
                       </div>
+                    )}
+                    {kind === 'vehicle_type' && (
+                      <label className="flex items-center gap-1.5 text-sm text-gray-600 self-end pb-2" title="A jeep: never picked by the size of the group. A day has to ask for it.">
+                        <input type="checkbox" checked={add.on_request} onChange={e => setAdd({ ...add, on_request: e.target.checked })} className="w-3.5 h-3.5" />
+                        only when a day asks for it
+                      </label>
                     )}
                     {kind === 'transport_service_type' && (
                       <label className="flex items-center gap-1.5 text-sm text-gray-600 self-end pb-2">

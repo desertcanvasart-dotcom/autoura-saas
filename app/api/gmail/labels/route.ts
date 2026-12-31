@@ -1,4 +1,5 @@
 import { gmailReconnectResponse } from '@/lib/gmail-reconnect'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { sealToken } from '@/lib/token-crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { getGmailClient, refreshAccessToken } from '@/lib/gmail'
@@ -22,6 +23,8 @@ export async function GET(request: NextRequest) {
         { status: authResult.status }
       )
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const user = authResult.user!
     // The mailbox of the company being worked in (migration 415: one per
     // person per company).

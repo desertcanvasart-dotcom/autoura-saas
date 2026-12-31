@@ -14,13 +14,14 @@
 //
 // Pure: the page and the tests share it.
 
+import { routeCards, vehicleCount } from '@/lib/pricing/route-vehicles'
 import type { AllRates, GridDay, RateOption, SelectedItem } from '../types'
 import { DAY_TYPE_DEFAULTS, DEFAULT_DAY_TYPE } from '../types'
 import { tipLinesForTour, whyTipRowIsNotPriced, type DayOccasions, type TipLine, type TippingRow } from '@/lib/pricing/tipping'
 import { isAboard } from './cruise-day-car'
 
 type TipRates = Pick<AllRates, 'tipping' | 'route'> & Partial<Pick<AllRates, 'guide'>>
-type RouteOption = RateOption & { origin_city?: string | null }
+type RouteOption = RateOption & { origin_city?: string | null; cars?: number }
 
 /** How many airport runs a car does: a day car may meet a flight, and drop at one too. */
 const AIRPORT_RUNS: Record<string, number> = { airport_transfer: 1, airport_full_day: 1, airport_full_day_airport: 2 }
@@ -54,7 +55,7 @@ export function tipsForDays(days: readonly GridDay[], rates: TipRates, tripLangu
   const tips = rates.tipping.filter(t => norm(t.tip_unit) !== 'per_person')
   if (tips.length === 0) return out
   const byId = new Map(tips.map(t => [t.id, t]))
-  const routes = new Map((rates.route as RouteOption[]).map(r => [r.id, r]))
+  const routes = routeCards(rates.route as RouteOption[])
   const rows = tips.map(tipRow)
   const guides = new Map((rates.guide ?? []).map(g => [g.id, g]))
 
@@ -67,7 +68,7 @@ export function tipsForDays(days: readonly GridDay[], rates: TipRates, tripLangu
     const cars = picked(day, 'route').map(item => {
       const route = routes.get(item.rateId)
       const type = route?.service_type ?? item.serviceType ?? ''
-      return { type, city: tipCity(route?.origin_city ?? route?.city ?? day.city, tips) }
+      return { type, city: tipCity(route?.origin_city ?? route?.city ?? day.city, tips), vehicles: route?.cars ?? vehicleCount(item.rateId).count }
     })
     const byCity = new Map<string, { city: string | null; airport: number; transfers: number }>()
     for (const car of cars) {
@@ -78,10 +79,12 @@ export function tipsForDays(days: readonly GridDay[], rates: TipRates, tripLangu
       byCity.set(norm(car.city), { ...at, airport: at.airport + airport, transfers: at.transfers + transfers })
     }
     if (cars.some(c => AIRPORT_RUNS[c.type])) carried.add(day.id)
+    // The most cars at once in a city: two vans have two drivers all day.
+    const vehiclesIn = (city: string) => Math.max(1, ...cars.filter(c => norm(c.city) === city).map(c => c.vehicles))
     const atHome = byCity.get(norm(here))
     for (const [key, at] of byCity) {
       if (key === norm(here)) continue
-      elsewhere.push({ day: i, city: at.city, sightseeing: null, restaurantMeals: 0, transfers: at.transfers, airportServices: at.airport, hotelServices: 0, night: null })
+      elsewhere.push({ day: i, city: at.city, sightseeing: null, restaurantMeals: 0, transfers: at.transfers, airportServices: at.airport, hotelServices: 0, night: null, vehicles: vehiclesIn(key) })
     }
     const sightsees = picked(day, 'guide').length + picked(day, 'entrance_fees').length > 0
     const half = cars.some(c => c.type === 'half_day') && !cars.some(c => /day_tour|full_day|day_trip/.test(c.type))
@@ -95,6 +98,7 @@ export function tipsForDays(days: readonly GridDay[], rates: TipRates, tripLangu
       // Met at the airport with no car of ours: still an airport service.
       airportServices: atHome?.airport || (carried.has(day.id) ? 0 : picked(day, 'airport_services').length),
       hotelServices,
+      vehicles: vehiclesIn(norm(here)),
       night: isAboard(day) ? 'cruise' : picked(day, 'accommodation').length || hotelServices ? 'hotel' : null,
       guideLanguages: picked(day, 'guide').flatMap(g => guideLanguage(guides.get(g.rateId), tripLanguage)),
     }

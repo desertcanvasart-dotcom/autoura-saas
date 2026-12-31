@@ -1,3 +1,4 @@
+import { clientRpc } from './_client-rpc'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -24,28 +25,31 @@ function adminDb() {
     const c: Record<string, unknown> = {}
     const self = () => c
     Object.assign(c, {
-      select: self, eq: self, in: self, is: self, order: self, limit: self,
+      select: self, eq: self, in: self, is: self, not: self, gte: self, order: self, limit: self,
       update: () => { op = 'update'; return c },
       insert: (row: Row) => { op = 'insert'; inserts.push({ table, row }); return c },
       maybeSingle: async () => {
         if (table === 'whatsapp_conversations') return { data: conversation, error: lookupError }
         return { data: null, error: null }
       },
-      single: async () => (table === 'tenant_features' ? { data: { whatsapp_ai_enabled: true } } : { data: { id: 'new' }, error: null }),
+      single: async () => ({ data: { id: 'new' }, error: null }),
       then: (res: (v: unknown) => unknown) => {
         const v = op === 'insert' && table === 'whatsapp_messages'
           ? { error: insertError }
+          // Our delivered sends to this phone: the shared number's proof (migration 567).
+          : op === 'select' && table === 'whatsapp_outbound'
+          ? { data: conversation ? [conversation] : [], error: lookupError }
           : table === 'clients' ? { data: [], error: null } : { data: null, error: null }
         return Promise.resolve(v).then(res)
       },
     })
     return c
   }
-  return { from: chain }
+  return { from: chain, rpc: clientRpc({ clients: () => [], insert: () => ({ id: 'new' }) }) }
 }
 
 vi.mock('@/lib/supabase-server', () => ({ createAdminClient: () => adminDb() }))
-// The AI reply runs after the response (next/server after()); here it runs at
+// What follows a message runs after the response (next/server after()); here it runs at
 // once and the test waits for it.
 const afterWork: Promise<unknown>[] = []
 vi.mock('next/server', async (orig) => ({
@@ -55,10 +59,11 @@ vi.mock('next/server', async (orig) => ({
 vi.mock('@/lib/ai-guard', () => ({ inboundAiAllowed: async () => true }))
 vi.mock('twilio', () => ({ default: { validateRequest: () => true } }))
 vi.mock('@/lib/notifications', () => ({ notifyTeam: async () => {}, bellSnippet: (s: string) => s }))
+// A held message emails the super admins: never for real from a test, even
+// on a machine whose settings hold a working email key.
+const alerts = vi.hoisted(() => [] as string[])
+vi.mock('@/lib/email', async orig => ({ ...(await orig<object>()), sendSystemEmail: async (m: { subject: string }) => { alerts.push(m.subject); return { sent: true } } }))
 vi.mock('@/lib/copilot-suggest', () => ({ generateDraftReplies: async () => {} }))
-vi.mock('@/lib/whatsapp-ai-agent', () => ({
-  processIncomingMessage: async () => ({ success: true, shouldRespond: true, reply: 'Hello!' }),
-}))
 vi.mock('@/lib/whatsapp', () => ({
   sendWhatsAppMessage: async (m: unknown) => { sends.push(m); return { success: true, messageId: 'SMout' } },
 }))
@@ -73,7 +78,6 @@ const inbound = () => new NextRequest('http://x/api/whatsapp/webhook', {
 
 beforeEach(() => {
   process.env.TWILIO_AUTH_TOKEN = 'token'
-  process.env.WHATSAPP_AI_ENABLED = 'true'
   conversation = { id: 'conv1', tenant_id: 't1', client_id: 'c1' }
   insertError = null
   lookupError = null
@@ -84,13 +88,13 @@ beforeEach(() => {
 })
 
 describe('an incoming WhatsApp message', () => {
-  it('is stored under its conversation’s company, and the AI reply goes out from that company', async () => {
+  it('is stored under the company proven for this phone, and nothing answers it by itself', async () => {
     const res = await POST(inbound())
     expect(res.status).toBe(200)
     await Promise.all(afterWork)
     expect(inserts.find(i => i.table === 'whatsapp_messages' && i.row.direction === 'inbound')?.row)
-      .toMatchObject({ tenant_id: 't1', conversation_id: 'conv1', message_sid: 'SM1', message_body: 'Is my pickup at 8?' })
-    expect(sends).toEqual([expect.objectContaining({ to: '+201234567890', tenantId: 't1' })])
+      .toMatchObject({ tenant_id: 't1', conversation_id: 'conv1', message_sid: 'SM1', message_body: 'Is my pickup at 8?', business_number: '+14155238886' })
+    expect(sends).toEqual([])
   })
 
   it('that could not be stored is asked for again (500), not acknowledged and lost', async () => {
@@ -102,16 +106,18 @@ describe('an incoming WhatsApp message', () => {
     expect((await POST(inbound())).status).toBe(500)
   })
 
-  it('re-delivered after it was stored is acknowledged and not answered twice', async () => {
+  it('re-delivered after it was stored is acknowledged', async () => {
     insertError = { code: '23505', message: 'duplicate key' }
     expect((await POST(inbound())).status).toBe(200)
     expect(sends).toEqual([])
   })
 
-  it('from a number no company knows is acknowledged and nothing is stored', async () => {
+  it('from a number no company knows is acknowledged and held for a super admin — in no company’s inbox', async () => {
     conversation = null
     expect((await POST(inbound())).status).toBe(200)
-    expect(inserts).toEqual([])
+    expect(inserts.map(i => i.table)).toEqual(['whatsapp_held_messages'])
+    expect(inserts[0].row).toMatchObject({ message_sid: 'SM1', reason: 'no_company' })
+    expect(sends).toEqual([])
   })
 
   it('is never read or written through the browser client', () => {

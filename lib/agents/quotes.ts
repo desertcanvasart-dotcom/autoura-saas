@@ -21,6 +21,7 @@
 // Costs and margins are left out of every answer unless the token also has
 // rates:cost:read.
 
+import { passportBasis, unknownNationalityNote } from '@/lib/passport-basis'
 import type { PoolClient } from 'pg'
 import type { AgentContext, HandlerResult } from './db'
 import { fail } from './http'
@@ -55,7 +56,8 @@ export interface QuoteRequest {
   variationId: string
   numPax: number
   travelDate: string
-  isEurPassport: boolean
+  /** null = not said: from the nationality, else the dearer of the two. */
+  isEurPassport: boolean | null
   partnerId: string | null
   language: string | null
   tourLeader: boolean
@@ -103,7 +105,7 @@ export function parseQuoteRequest(body: Body, saving: boolean, now = new Date())
   }
   if (date < today(now)) return { ok: false, error: 'travel_date is in the past.' }
 
-  const eur = bool(body.is_eur_passport, 'is_eur_passport', true); if (!eur.ok) return eur
+  const eur = bool(body.is_eur_passport, 'is_eur_passport', false); if (!eur.ok) return eur
   const leader = bool(body.tour_leader_included, 'tour_leader_included', false); if (!leader.ok) return leader
   const sheet = bool(body.include_rate_sheet, 'include_rate_sheet', false); if (!sheet.ok) return sheet
   const incomplete = bool(body.allow_incomplete, 'allow_incomplete', false); if (!incomplete.ok) return incomplete
@@ -138,7 +140,7 @@ export function parseQuoteRequest(body: Body, saving: boolean, now = new Date())
   return {
     ok: true,
     req: {
-      variationId: body.variation_id as string, numPax, travelDate: date, isEurPassport: eur.value,
+      variationId: body.variation_id as string, numPax, travelDate: date, isEurPassport: typeof body.is_eur_passport === 'boolean' ? eur.value : null,
       partnerId: (body.partner_id as string | undefined) ?? null, language: language.value, tourLeader: leader.value,
       guideGrade: (body.guide_grade as string | undefined) ?? null,
       guideMode: (body.guide_mode as string | undefined) ?? null,
@@ -153,7 +155,7 @@ export function parseQuoteRequest(body: Body, saving: boolean, now = new Date())
 /** The engine's request, with the company's margin (a partner's own margin, if any, wins inside the engine). */
 export function engineBody(r: QuoteRequest, marginPercent: number, markupByType: MarkupByType | null = null): Record<string, unknown> {
   const b: Record<string, unknown> = {
-    variation_id: r.variationId, num_pax: r.numPax, travel_date: r.travelDate, is_eur_passport: r.isEurPassport,
+    variation_id: r.variationId, num_pax: r.numPax, travel_date: r.travelDate, is_eur_passport: r.isEurPassport ?? false,
     margin_percent: marginPercent, partner_id: r.partnerId, tour_leader_included: r.tourLeader,
   }
   if (markupByType) b.markup_by_type = markupByType
@@ -238,8 +240,29 @@ export async function priceTour(tx: PoolClient, ctx: AgentContext, body: Body, s
     'select default_margin_percent, markup_by_type from public.tenants where id = $1', [ctx.tenantId])).rows[0]
   const markup = resolveMarkup({ tenantDefault: company?.default_margin_percent ?? null, tenantByType: company?.markup_by_type })
 
-  const out = await engine.price(ctx.tenantId, engineBody(r, markup.marginPercent, markup.byType))
-  const p = out.body.data
+  const priceAs = (eu: boolean) => engine.price(ctx.tenantId, engineBody({ ...r, isEurPassport: eu }, markup.marginPercent, markup.byType))
+
+  let eu = r.isEurPassport
+  if (eu === null) {
+    const nationality = r.client.nationality ?? (r.clientId
+      ? (await tx.query<{ nationality: string | null }>('select nationality from public.clients where id = $1 and tenant_id = $2', [r.clientId, ctx.tenantId])).rows[0]?.nationality
+      : null)
+    const basis = passportBasis(nationality)
+    eu = basis && basis === 'eu'
+  }
+  let out = await priceAs(eu ?? false)
+  let p = out.body.data
+  // Nobody said which passport, and it changes the price: the dearer one, and
+  // the quote says so. An incomplete price is not compared: it stays incomplete.
+  if (eu === null && out.status === 200 && p && p.complete !== false && p.selling_price > 0) {
+    const other = await priceAs(true)
+    const q = other.body.data
+    if (other.status === 200 && q && q.selling_price !== p.selling_price) {
+      const euDearer = q.complete !== false && q.selling_price > p.selling_price
+      if (euDearer) { out = other; p = q }
+      p = { ...p, warnings: [...(p.warnings ?? []), unknownNationalityNote(euDearer ? 'eu' : 'non_eu')] }
+    }
+  }
   if (out.status >= 500) throw new Error(`pricing engine: ${out.body.error ?? out.status}`)
   if (out.status !== 200 || !p) return { ok: false, result: fail(422, 'not_priced', String(out.body.error ?? 'The price could not be calculated.')) }
   if (!(p.total_cost > 0) || !(p.selling_price > 0)) {

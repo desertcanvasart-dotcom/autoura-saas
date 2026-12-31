@@ -18,6 +18,7 @@
 //   META_WHATSAPP_PHONE_NUMBER_ID      the number a company WITHOUT its own
 //                                      sends from (the shared one)
 
+import { GRAPH_BASE, graphVersion } from './meta-graph'
 import { toWhatsAppE164 } from './whatsapp-tenant'
 
 export interface MetaPhoneNumber {
@@ -38,8 +39,6 @@ type FetchLike = (url: string, init?: { headers?: Record<string, string>; signal
   json(): Promise<unknown>
 }>
 
-const GRAPH_BASE = 'https://graph.facebook.com'
-const graphVersion = () => process.env.META_GRAPH_API_VERSION || 'v21.0'
 
 /** The WhatsApp account IDs to look numbers up in. */
 export function metaBusinessAccountIds(): string[] {

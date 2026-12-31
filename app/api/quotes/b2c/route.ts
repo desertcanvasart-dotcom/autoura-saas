@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, createAdminClient } from '@/lib/supabase-server';
+import { costsDenied } from '@/lib/api-role-gate';
 
 /**
  * GET /api/quotes/b2c
@@ -14,6 +15,8 @@ export async function GET(request: NextRequest) {
         { status: authResult.status }
       )
     }
+    const hidden = costsDenied(authResult.role);
+    if (hidden) return hidden;
 
     const supabase = createAdminClient();
 

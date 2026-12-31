@@ -12,6 +12,7 @@
 import { nearby } from '@/lib/maps/travel'
 import { AMBIGUITY_NAMES_SHOWN, pickCandidate, type CandidatePick } from '@/lib/pricing/candidate-selection'
 import { renameProperties, type NightProperty } from '@/lib/pricing/night-text'
+import { nightDate, optionForNight } from '@/lib/rates/night-rates'
 import type { GridDay, RateOption } from '../types'
 import { dayList } from './grid-completeness'
 import { optionItems } from './option-item'
@@ -100,10 +101,11 @@ export interface LevelChange {
   notes: string[]
 }
 
-export function changeLevel(days: GridDay[], slotId: NightSlot, level: Level, options: RateOption[], properties: readonly NightProperty[]): LevelChange {
+export function changeLevel(days: GridDay[], slotId: NightSlot, level: Level, options: RateOption[], properties: readonly NightProperty[], startDate?: string | null): LevelChange {
   const byId = new Map(options.map(o => [o.id, o]))
   const what = slotId === 'cruise' ? 'ship' : 'hotel'
-  const pool = options.filter(o => o.tier === level.key && isPriced(o))
+  // The new level's, at the price of that night; one with none is not offered.
+  const poolOn = (dayNumber: number) => options.filter(o => o.tier === level.key).map(o => optionForNight(o, nightDate(startDate, dayNumber))).filter(isPriced)
   const moved = new Map<number, RateOption>()
   const renamed = new Map<string, string>()
   /** Nights with the same news, said once. */
@@ -115,6 +117,7 @@ export function changeLevel(days: GridDay[], slotId: NightSlot, level: Level, op
     const day = days.find(d => d.dayNumber === dayNumber)!
     const item = slotOf(day, slotId)!.selectedItems[0]
     const now = item ? byId.get(item.rateId) : undefined
+    const pool = poolOn(dayNumber)
     const found = slotId === 'cruise' ? shipAt(now, sailingNights(days, day), pool) : hotelAt(day, now, pool)
     if (found.kind === 'one') {
       const to = found.row
@@ -125,7 +128,8 @@ export function changeLevel(days: GridDay[], slotId: NightSlot, level: Level, op
         say(`the board is ${to.board_basis}, not ${now.board_basis}. Check the meals.`, dayNumber)
       }
       if (slotId === 'cruise' && !!now?.sightseeing_included !== !!to.sightseeing_included) {
-        say(`the new ship’s price ${to.sightseeing_included ? 'includes' : 'does not include'} the visits. Check the entrance fees.`, dayNumber)
+        // One that does include them takes them off the day, said below.
+        if (!to.sightseeing_included) say('the new ship’s price does not include the visits. Add the tickets, the guide and the car.', dayNumber)
       }
     } else if (found.kind === 'ambiguous') {
       toChoose.push(dayNumber)

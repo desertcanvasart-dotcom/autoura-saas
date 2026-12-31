@@ -25,13 +25,17 @@
 // - New: calculateDayBasedPricing() returns full pricing table
 // ============================================
 
+import { isSightseeingCar, shipCoversMessage } from './pricing/ship-sightseeing'
 import { createClient } from '@supabase/supabase-js'
+import { isDatedTable, validityKey, validityNote } from '@/lib/pricing/expired-prices'
+import { loadValidity } from '@/lib/pricing/expired-check'
 import { packageConfig } from '@/lib/package-types'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { getCurrencySymbol } from '@/lib/currency'
 import { seasonForDate, computeUplift, type SeasonWindow } from '@/lib/pricing/season-uplift'
 import { resolveTravelDateRates } from '@/lib/rates/rate-seasons'
+import { nightDate } from '@/lib/rates/night-rates'
 import { passportRate, periodRatesForPassport } from '@/lib/rates/passport-rate'
 import { resolveEntranceRate } from '@/lib/pricing/entrance-rate'
 import { loadAttractionAliasIndex, resolveAttractionAlias } from '@/lib/pricing/attraction-aliases'
@@ -63,6 +67,7 @@ import { cruiseNightsStated } from '@/lib/rates/cruise-ppd'
 import { knownAirportCode, routeAirportCode, legAssistance, legRoute, arrivalDayIndex, departureDayIndex, groundedNeighbour, isInTransit, sanitizeLegPlace, sanitizeLegAssist, type LegAssist } from '@/lib/pricing/flight-leg'
 import { pickNamedProperty, namedAmbiguityMessage, type NamedPick, type PropertyRow } from '@/lib/pricing/named-property'
 import { sanitizeTransportLines, isIntercityType, type TransportLine } from '@/lib/pricing/transport-lines'
+import { carCost, onRequestIn, parsePeoplePrices } from '@/lib/pricing/people-prices'
 import { cruiseSailings } from '@/lib/pricing/cruise-package'
 import { cruisePort, docksideCruiseStop } from '@/lib/pricing/cruise-stops'
 import { pickCruiseDayRoute, type RoutePick } from '@/lib/pricing/cruise-day-route'
@@ -70,7 +75,8 @@ import { narrowCruiseCandidates } from '@/lib/rates/cruise-candidates'
 import { guideLanguageKey, pickGuideRateRow, rateSpeaks, type GuideRateRow } from '@/lib/guides/guide-language'
 import { roadShapeAt, type RoadShape } from '@/lib/pricing/road-trips'
 import { dayTripFrom } from '@/lib/pricing/day-trip'
-import { tipLinesForTour, tipTotals, type TippingRow, type DayOccasions, type TipLine } from '@/lib/pricing/tipping'
+import { noSinglePriceText } from '@/lib/pricing/single-price'
+import { driversFor, tipLinesForTour, tipTotals, type TippingRow, type DayOccasions, type TipLine } from '@/lib/pricing/tipping'
 import { chooseEntranceFee, ambiguousFeeMessage } from '@/lib/pricing/entrance-fee-match'
 // The shared multi-pax rate-sheet primitive — the ONE engine both the pricing
 // grid and this service feed. See lib/pricing/pax-range.ts and STEP 10 below.
@@ -321,7 +327,7 @@ export interface DayPricingParams {
   /** 'spot' (default, historical: per-city guide on sightseeing days) or
    *  'throughout' (+1: one guide travels day 1 → end — a fee every day, a
    *  bed each night at the property's period guide rate, meals at group
-   *  rates for small parties, one extra vehicle seat). */
+   *  rates for small parties). He is never counted when a vehicle is chosen. */
   guideMode?: GuideMode
   /** The pax count the quote is FOR. Used only by the throughout guide's
    *  meal rule (guide eats at group rates when the party is ≤ 3); the
@@ -372,6 +378,8 @@ export interface PaxPricingResult {
     marginAmount: number
     sellingPrice: number
     pricePerPerson: number
+    /** No vehicle for this many on some route (lib/pricing/pax-range). */
+    onRequest?: true
   }
   withLeader: {
     totalCost: number
@@ -379,6 +387,7 @@ export interface PaxPricingResult {
     marginAmount: number
     sellingPrice: number
     pricePerPerson: number
+    onRequest?: true
   }
 }
 
@@ -408,6 +417,8 @@ export interface PricedService {
   excluded?: boolean
   /** The operator-facing reason for an unpriced or included line. */
   issue?: string
+  /** The price is used outside its dates (lib/pricing/expired-prices). */
+  expired?: { key: string; note: string }
   /** A hotel or ship the customer stays on, by name — for pages that show
    *  where a tour sleeps (Publish) without parsing serviceName. */
   property?: { kind: 'hotel' | 'cruise'; name: string; city?: string }
@@ -481,6 +492,10 @@ interface TransportRate {
   zone?: string | null
   /** The sights a sightseeing card covers (migration 471). */
   covers_sights?: string[] | null
+  /** A jeep: the whole car's price with 1 person, 2, 3 … (migration 566). */
+  people_prices?: unknown
+  /** Used only when a day asks for it; stamped from the agency's vehicle list. */
+  on_request?: boolean
   /** Set when several companies price this journey and none (or several) is
    *  starred — a lookup landing here is a hole, not a price. */
   ambiguity?: Ambiguity
@@ -1201,6 +1216,49 @@ export function detectCruiseSeason(cruise: any, startDate: string): 'low' | 'hig
   return 'low'
 }
 
+export interface CruiseNightRate {
+  shipName: string
+  /** The nile_cruises row priced from — the pin a caller may store. */
+  cruiseId?: string
+  /** The company the ship is bought from, when the row names one. */
+  supplierId?: string | null
+  /** The cabin the rate is for, as the row spells it. */
+  cabinType?: string | null
+  ppdNight: number
+  singleSuppNight: number
+  tripleRedNight: number
+  durationNights: number
+  season: 'low' | 'high' | 'peak'
+  source: RateSource
+  /** The ship's price covers the visits (lib/pricing/ship-sightseeing). */
+  sightseeingIncluded?: boolean
+  /** The weekday keys this sailing departs on (migration 382); empty = no
+   *  fixed day. The day-loop warns when the boarding date does not match. */
+  sailingDays?: string[]
+  /** The throughout guide's cabin for one night, from the resolved period's
+   *  guide_rate_eur (B-item 1). Null = no concession on file — a pricing
+   *  hole in throughout mode, never a free bed. */
+  guideBedNight?: number | null
+  /** Set when the row HAS stored contract periods and none covers the travel
+   *  date — a pricing hole naming the uncovered night, never a base-column
+   *  fallback (the base columns mirror the FIRST period's rate). */
+  periodGap?: { propertyName: string; date: string }
+  /** The period that covers the date exists but its nightly rate is blank. */
+  periodBlank?: { propertyName: string; date: string; periodName: string }
+  /** The row has NO price at all — no period, and nothing in the base or the
+   *  room-rate columns. A gap naming it; never an exact match at 0. */
+  noPrice?: { propertyName: string }
+  /** The ship is priced PER TRIP and does not say how many nights the trip is
+   *  (no length, or several) — so it has no nightly price. */
+  noDuration?: { propertyName: string }
+  /** Several ships fit and none (or more than one) is preferred — a hole
+   *  naming the candidates; the engine refuses to pick one (see
+   *  lib/pricing/candidate-selection.ts). */
+  ambiguous?: Ambiguity
+  /** The same ship on another night: a sailing can cross two price periods. */
+  onNight?: (date: string | undefined) => CruiseNightRate
+}
+
 /**
  * Get cruise rates for a tier (season-aware PPD model).
  * Picks the seasonal PPD for the travel date's season (low = ppd_eur,
@@ -1228,44 +1286,7 @@ export async function getCruiseRates(
      *  star decides — one starred boat per route and length. */
     nights?: number | null
   }
-): Promise<{
-  shipName: string
-  /** The nile_cruises row priced from — the pin a caller may store. */
-  cruiseId?: string
-  /** The company the ship is bought from, when the row names one. */
-  supplierId?: string | null
-  /** The cabin the rate is for, as the row spells it. */
-  cabinType?: string | null
-  ppdNight: number
-  singleSuppNight: number
-  tripleRedNight: number
-  durationNights: number
-  season: 'low' | 'high' | 'peak'
-  source: RateSource
-  /** The weekday keys this sailing departs on (migration 382); empty = no
-   *  fixed day. The day-loop warns when the boarding date does not match. */
-  sailingDays?: string[]
-  /** The throughout guide's cabin for one night, from the resolved period's
-   *  guide_rate_eur (B-item 1). Null = no concession on file — a pricing
-   *  hole in throughout mode, never a free bed. */
-  guideBedNight?: number | null
-  /** Set when the row HAS stored contract periods and none covers the travel
-   *  date — a pricing hole naming the uncovered night, never a base-column
-   *  fallback (the base columns mirror the FIRST period's rate). */
-  periodGap?: { propertyName: string; date: string }
-  /** The period that covers the date exists but its nightly rate is blank. */
-  periodBlank?: { propertyName: string; date: string; periodName: string }
-  /** The row has NO price at all — no period, and nothing in the base or the
-   *  room-rate columns. A gap naming it; never an exact match at 0. */
-  noPrice?: { propertyName: string }
-  /** The ship is priced PER TRIP and does not say how many nights the trip is
-   *  (no length, or several) — so it has no nightly price. */
-  noDuration?: { propertyName: string }
-  /** Several ships fit and none (or more than one) is preferred — a hole
-   *  naming the candidates; the engine refuses to pick one (see
-   *  lib/pricing/candidate-selection.ts). */
-  ambiguous?: Ambiguity
-} | null> {
+): Promise<CruiseNightRate | null> {
   try {
     let cruise: any
     const base = () => getSupabaseAdmin()
@@ -1325,6 +1346,7 @@ export async function getCruiseRates(
       if (pick.kind === 'none') return null
       cruise = pick.row
     }
+    const onNight = (travelDate: string | undefined): CruiseNightRate => {
     // The trip's length — when the ship SAYS (lib/rates/cruise-ppd). It was
     // `|| 4`. Needed only to turn a per-TRIP price into a nightly one, below.
     const statedNights = cruiseNightsStated(cruise.duration_nights)
@@ -1474,8 +1496,11 @@ export async function getCruiseRates(
       // The weekdays this sailing departs on (migration 382); empty = no fixed
       // day. The day-loop warns when the boarding date does not match.
       sailingDays: cruise.sailing_days ?? [],
+      sightseeingIncluded: cruise.sightseeing_included === true,
       source: 'db'
     }
+    }
+    return { ...onNight(travelDate), onNight }
   } catch (err) {
     console.error('Error fetching cruise rates:', err)
     return null
@@ -1508,27 +1533,7 @@ export function detectHotelSeason(hotel: any, startDate: string): 'low' | 'high'
   return 'low'
 }
 
-/**
- * Get hotel rates for a city and tier (season-aware PPD model, mirrors
- * getCruiseRates). Picks the seasonal PPD for the travel date's season
- * (low = ppd_eur, high = high_season_ppd_eur, peak = peak_season_ppd_eur)
- * + matching single supplement + triple reduction. Falls back to the base
- * (low) PPD when a seasonal column is unset, then to legacy rates.
- * No travelDate => low season (prior behaviour).
- */
-export async function getHotelRates(
-  scope: CatalogScope,
-  city: string,
-  tier: ServiceTier,
-  travelDate?: string,
-  opts?: {
-    rateId?: string | null
-    /** The traveller's passport: a non-EU traveller pays the hotel's non-EU
-     *  rate when one is entered (lib/rates/passport-rate). Default EU — the
-     *  column every caller read before. */
-    isEurPassport?: boolean
-  }
-): Promise<{
+export interface HotelNightRate {
   hotelName: string
   /** The accommodation_rates row priced from — the pin a caller may store. */
   hotelId?: string
@@ -1556,11 +1561,35 @@ export async function getHotelRates(
    *  naming the candidates; the engine refuses to pick one (see
    *  lib/pricing/candidate-selection.ts). */
   ambiguous?: Ambiguity
-} | null> {
+  /** The same hotel on another night: a stay can cross two price periods. */
+  onNight?: (date: string | undefined) => HotelNightRate
+}
+
+/**
+ * Get hotel rates for a city and tier (season-aware PPD model, mirrors
+ * getCruiseRates). Picks the seasonal PPD for the travel date's season
+ * (low = ppd_eur, high = high_season_ppd_eur, peak = peak_season_ppd_eur)
+ * + matching single supplement + triple reduction. Falls back to the base
+ * (low) PPD when a seasonal column is unset, then to legacy rates.
+ * No travelDate => low season (prior behaviour).
+ */
+export async function getHotelRates(
+  scope: CatalogScope,
+  city: string,
+  tier: ServiceTier,
+  travelDate?: string,
+  opts?: {
+    rateId?: string | null
+    /** The traveller's passport: a non-EU traveller pays the hotel's non-EU
+     *  rate when one is entered (lib/rates/passport-rate). Default EU — the
+     *  column every caller read before. */
+    isEurPassport?: boolean
+  }
+): Promise<HotelNightRate | null> {
   const cityNorm = city.trim().toLowerCase()
   const eu = opts?.isEurPassport ?? true
 
-  const mapRow = (hotel: any, source: RateSource) => {
+  const priceRow = (hotel: any, source: RateSource, travelDate: string | undefined): HotelNightRate => {
     // C3.2: dated rate periods first — real contract windows with years.
     // detectHotelSeason below compares month-day only, so a window entered
     // for one contract year silently applied to every year after it. A row
@@ -1675,6 +1704,12 @@ export async function getHotelRates(
     }
   }
 
+  const mapRow = (hotel: any, source: RateSource): HotelNightRate => {
+    const zone = (hotel as { zone?: string | null }).zone ?? null
+    const onNight = (date: string | undefined): HotelNightRate => ({ ...priceRow(hotel, source, date), zone })
+    return { ...onNight(travelDate), onNight }
+  }
+
   try {
     const base = () => getSupabaseAdmin()
       .from('accommodation_rates')
@@ -1687,7 +1722,7 @@ export async function getHotelRates(
       const { data: rawPinned } = await base().eq('id', opts.rateId).limit(1)
       const pinned = await normalizeRateRows(getSupabaseAdmin(), 'accommodation_rates', rawPinned, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
       if (!pinned || pinned.length === 0) return null
-      return { ...mapRow(pinned[0], 'db'), zone: (pinned[0] as { zone?: string | null }).zone ?? null }
+      return mapRow(pinned[0], 'db')
     }
 
     // Primary: exact tier; city matched by ilike (substring). EVERY candidate
@@ -1717,7 +1752,7 @@ export async function getHotelRates(
           ambiguous: { count: pick.count, names: pick.names, preferredCount: pick.preferredCount },
         }
       }
-      if (pick.kind === 'one') return { ...mapRow(pick.row, exact.length > 0 ? 'db' : 'fuzzy'), zone: (pick.row as { zone?: string | null }).zone ?? null }
+      if (pick.kind === 'one') return mapRow(pick.row, exact.length > 0 ? 'db' : 'fuzzy')
     }
 
     // Fallback: any tier for this city — wrong tier ⇒ fuzzy, never deliverable.
@@ -1731,7 +1766,7 @@ export async function getHotelRates(
     const anyHotel = await normalizeRateRows(getSupabaseAdmin(), 'accommodation_rates', rawAnyHotel, await getTenantRunCurrency(getSupabaseAdmin(), scope.tenantId), scope.tenantId)
 
     if (anyHotel && anyHotel.length > 0) {
-      return { ...mapRow(anyHotel[0], 'fuzzy'), zone: (anyHotel[0] as { zone?: string | null }).zone ?? null }
+      return mapRow(anyHotel[0], 'fuzzy')
     }
 
     // No rate at all.
@@ -2481,11 +2516,12 @@ async function buildTransportCacheUncached(scope: CatalogScope): Promise<Map<str
   // Each card answers for its pickup area (migration 471): the city's default
   // area reads as no area, so an old card and a card set to the default are
   // the same card; a West Bank card answers only a West Bank lookup.
-  const zones = await loadEngineCityZones(scope.tenantId)
+  const [zones, vehicles] = await Promise.all([loadEngineCityZones(scope.tenantId), tenantVehicleBands(scope.tenantId)])
   const rows = (normalized as unknown as TransportRate[])
     // Zones unreadable: every card as the city's (never a non-default card in its place).
     .filter(r => zones || !r.zone)
-    .map(r => ({ ...r, zone: zones && isNonDefaultZone(zones, r.city, r.zone) ? r.zone : null, covers_sights: Array.isArray(r.covers_sights) ? r.covers_sights : [] }))
+    .map(r => ({ ...r, zone: zones && isNonDefaultZone(zones, r.city, r.zone) ? r.zone : null, covers_sights: Array.isArray(r.covers_sights) ? r.covers_sights : [],
+      ...(onRequestIn(vehicles, r.vehicle_type) ? { on_request: true } : {}) }))
   const nameIds = suppliersNeedingNames(rows)
   const names = new Map<string, string>()
   if (nameIds.length) {
@@ -2585,6 +2621,8 @@ export interface ExtraTransfer {
   /** A road move between cities: its route (keyed from → to, never by a city). */
   originCity?: string
   destinationCity?: string
+  /** The vehicle the day's own line asks for (a 4x4); absent = by group size. */
+  vehicleType?: VehicleType
 }
 
 /** Boarding the ship / leaving it — derived from the nights unless the day
@@ -2617,6 +2655,7 @@ export function extraTransfersFor(day: ItineraryDay, previousDay?: ItineraryDay 
         slug: `line-${n + 1}-${line.service_type}`,
         city: where,
         ...(intercity ? { originCity: from, destinationCity: to } : {}),
+        ...(line.vehicle_type ? { vehicleType: line.vehicle_type } : {}),
       }
     })
   }
@@ -2719,12 +2758,12 @@ export interface DayTransportPreviewLine {
 export async function previewDayTransport(
   scope: CatalogScope,
   itineraryData: unknown,
-  opts: { tourType?: string | null; pax?: number; throughoutGuide?: boolean }
+  opts: { tourType?: string | null; pax?: number }
 ): Promise<Array<{ day: number; automatic: boolean; lines: DayTransportPreviewLine[] }>> {
   const days = Array.isArray(itineraryData) ? itineraryData : []
   const itinerary = parseItinerary(days, { dayTour: isDayTourProgramme(opts.tourType, days.length) })
   const [cache, bands, aliasIndex] = await Promise.all([buildTransportCache(scope), tenantVehicleBands(scope.tenantId), loadAttractionAliasIndex(getSupabaseAdmin(), scope.tenantId)])
-  const seats = (opts.pax ?? 2) + (opts.throughoutGuide ? 1 : 0)
+  const seats = opts.pax ?? 2
   const out: Array<{ day: number; automatic: boolean; lines: DayTransportPreviewLine[] }> = []
   for (let i = 0; i < itinerary.length; i++) {
     const day = itinerary[i]
@@ -2736,24 +2775,28 @@ export async function previewDayTransport(
     const sights = day.attraction_ids && day.attraction_ids.length > 0
       ? undefined
       : [...new Set(day.attractions.flatMap(w => resolveAttractionAlias(w, aliasIndex)))]
-    const lookup = (serviceType: string, city: string, route: { from: string; to: string } | undefined, alsoTry: string[], label: string, derived: boolean) => {
-      const vehicleType = getVehicleTypeByPax(seats, city, bands)
-      let match: ReturnType<typeof findTransportRate> = null
-      for (const st of [serviceType, ...alsoTry]) {
-        match = findTransportRate(cache, { serviceType: st as TransportServiceType, city, duration: '' as never, vehicleType, zone: pickupZoneFor(itinerary, i, city, () => null), sights, ...(route ? { originCity: route.from, destinationCity: route.to } : {}) })
-        if (match && match.source !== 'fuzzy') break
+    const lookup = (serviceType: string, city: string, route: { from: string; to: string } | undefined, alsoTry: string[], label: string, derived: boolean, asked?: VehicleType) => {
+      const vehicleType = asked ?? getVehicleTypeByPax(seats, city, bands)
+      const find = (vehicleType: VehicleType) => {
+        let match: ReturnType<typeof findTransportRate> = null
+        for (const st of [serviceType, ...alsoTry]) {
+          match = findTransportRate(cache, { serviceType: st as TransportServiceType, city, duration: '' as never, vehicleType, zone: pickupZoneFor(itinerary, i, city, () => null), sights, ...(route ? { originCity: route.from, destinationCity: route.to } : {}) })
+          if (match && match.source !== 'fuzzy') break
+        }
+        // As pricing does: a cruise's day in Luxor or Aswan takes a city route.
+        if (match?.source !== 'db' && match?.source !== 'ambiguous') {
+          const car = cruiseCityCar(cache, day, previousDay, { city, serviceType, sights: sights ?? [], vehicleType, seats })
+          if (car) match = { rate: car.rate, source: 'db' }
+        }
+        return match
       }
-      // As pricing does: a cruise's day in Luxor or Aswan takes a city route.
-      if (match?.source !== 'db' && match?.source !== 'ambiguous') {
-        const car = cruiseCityCar(cache, day, previousDay, { city, serviceType, sights: sights ?? [], vehicleType, seats })
-        if (car) match = { rate: car.rate, source: 'db' }
-      }
+      const match = matchThatSeats(find, { vehicleType, seats, bands, asked: !!asked })
       const ok = match && match.source === 'db'
       lines.push({
-        serviceType, city, route, vehicleType, label, derived,
-        cost: ok ? Number(match!.rate.base_rate_eur) : null,
+        serviceType, city, route, vehicleType: (ok && match!.vehicle) || vehicleType, label, derived,
+        cost: ok ? carCost(match!.rate, seats).cost : null,
         rateName: ok ? (match!.rate.route_name ?? undefined) : undefined,
-        reason: ok ? undefined : match?.source === 'ambiguous' || match?.source === 'uncovered'
+        reason: ok ? undefined : match?.source === 'ambiguous' || match?.source === 'uncovered' || match?.source === 'too_small'
           ? transportHoleMessage(match, `${vehicleType} ${route ? `${route.from} → ${route.to}` : `in ${city || 'this city'}`}`, '')
           : match ? `Only an approximate rate (another city or length) — not used` : `No ${vehicleType} rate for ${serviceType.replace(/_/g, ' ')} ${route ? `${route.from} → ${route.to}` : `in ${city || 'this city'}`}`,
       })
@@ -2784,7 +2827,7 @@ export async function previewDayTransport(
     // or the operator's own list.
     for (const extra of extraTransfersFor(day, previousDay, nextDay)) {
       const route = extra.originCity !== undefined ? { from: extra.originCity ?? '', to: extra.destinationCity ?? '' } : undefined
-      lookup(String(extra.serviceType), extra.city ?? day.city, route, (extra.alsoTry ?? []).map(String), extra.label, !day.transport_lines)
+      lookup(String(extra.serviceType), extra.city ?? day.city, route, (extra.alsoTry ?? []).map(String), extra.label, !day.transport_lines, extra.vehicleType)
     }
     out.push({ day: day.day, automatic: !day.transport_lines, lines })
   }
@@ -2861,6 +2904,31 @@ function applyLandCoverage(itinerary: ItineraryDay[], coverage: Coverage, packag
   }
 }
 
+/** What a ship whose price includes the sightseeing covers, taken off the days
+ *  aboard before anything is priced (lib/pricing/ship-sightseeing). A true
+ *  extra is an activity on the day, which stays. Says what was left out. */
+function applyShipCoverage(days: ItineraryDay[], shipName: string, throughoutGuide: boolean): string[] {
+  const said: string[] = []
+  for (const day of days) {
+    const sights = day.attractions.length > 0 || (day.attraction_ids?.length ?? 0) > 0
+    const ownLines = day.transport_lines?.filter(l => !isSightseeingCar(l.service_type))
+    const car = day.transport_lines ? ownLines!.length < day.transport_lines.length : sights || day.services.guide_required || !!day.day_trip_to
+    const out = [
+      ...(sights ? ['the tickets'] : []),
+      ...((sights || day.services.guide_required) && !throughoutGuide ? ['the guide'] : []),
+      ...(car ? ['the sightseeing car'] : []),
+    ]
+    if (out.length === 0) continue
+    said.push(`Day ${day.day}: ${shipCoversMessage(shipName, out)}`)
+    day.attractions = []
+    day.attraction_ids = []
+    day.services = { ...day.services, guide_required: false }
+    day.day_trip_to = undefined
+    if (ownLines) day.transport_lines = ownLines
+  }
+  return said
+}
+
 /** What a transport lookup outside the engine found. */
 export interface DayTransportRate { rate: number; rateId: string; vehicleType: string; serviceType: string }
 
@@ -2880,14 +2948,14 @@ export async function getTransportRateFor(
   if (!where) return null
   const [cache, bands] = await Promise.all([buildTransportCache(scope), tenantVehicleBands(scope.tenantId)])
   const vehicleType = need.specialVehicleType ?? getVehicleTypeByPax(totalPax, undefined, bands)
-  const match = findTransportRate(cache, {
-    serviceType: need.serviceType, city: where, duration: need.duration ?? ('' as TransportDuration), vehicleType,
+  const match = matchThatSeats(v => findTransportRate(cache, {
+    serviceType: need.serviceType, city: where, duration: need.duration ?? ('' as TransportDuration), vehicleType: v,
     originCity: need.originCity ?? undefined, destinationCity: where,
     zone: need.zone, sights: need.sights,
-  })
+  }), { vehicleType, seats: totalPax, bands, asked: !!need.specialVehicleType })
   if (!match || match.source !== 'db') return null
-  const rate = Number(match.rate.base_rate_eur)
-  return rate > 0 ? { rate, rateId: match.rate.id, vehicleType, serviceType: need.serviceType } : null
+  const rate = carCost(match.rate, totalPax).cost
+  return rate > 0 ? { rate, rateId: match.rate.id, vehicleType: match.vehicle ?? vehicleType, serviceType: need.serviceType } : null
 }
 
 /** The one-way airport transfer in a city, for a group of this size. */
@@ -3047,7 +3115,7 @@ function cruiseCityCar(
   const here = (c: string | null | undefined) => String(c ?? '').trim().toLowerCase() === ask.city.trim().toLowerCase()
   const rows = cards.filter(c => c.route_name === pick.name && !c.zone && here(c.origin_city || c.city))
   const rate = rows.find(c => vehicleKey(c.vehicle_type) === vehicleKey(ask.vehicleType))
-    ?? rows.filter(c => (c.capacity_min ?? 1) <= ask.seats && ask.seats <= (c.capacity_max ?? 99))
+    ?? rows.filter(c => !c.on_request && (c.capacity_min ?? 1) <= ask.seats && ask.seats <= (c.capacity_max ?? 99))
       .sort((a, b) => (a.capacity_max ?? 99) - (b.capacity_max ?? 99))[0]
   return rate ? { rate, pick } : null
 }
@@ -3055,14 +3123,50 @@ function cruiseCityCar(
 /** What a transport lookup found: a definite row, an approximate one (another
  *  city), or several companies with none starred. Only 'db' is a price. */
 export type TransportMatch =
-  | { rate: TransportRate; source: 'db' | 'fuzzy'; ambiguity?: undefined }
+  /** `vehicle`: the larger one taken because the first did not seat the group. */
+  | { rate: TransportRate; source: 'db' | 'fuzzy'; ambiguity?: undefined; vehicle?: VehicleType }
   | { rate: TransportRate; source: 'ambiguous'; ambiguity: Ambiguity }
   /** Cards list their sights and none covers the day's — a gap naming them. */
   | { rate: TransportRate; source: 'uncovered'; ambiguity?: undefined; cards: string[]; sights: string[] }
+  /** The vehicle for this size does not seat it: a gap, never one car for all. */
+  | { rate: TransportRate; source: 'too_small'; ambiguity?: undefined; people: number }
+
+/** A price only when the vehicle seats the group: 14 people in one car of 12
+ *  is no price (owner, 2026-12-29). Jeeps fill one after another. */
+function seatedOrNot(match: TransportMatch | null, people: number): TransportMatch | null {
+  if (match?.source !== 'db') return match
+  const { rate } = match
+  const max = Number(rate.capacity_max)
+  if (rate.on_request || parsePeoplePrices(rate.people_prices) || !(max > 0) || max >= people) return match
+  return { rate, source: 'too_small', people }
+}
+
+/** The vehicles larger than this one, smallest first: the agency's own. */
+function largerVehicles(bands: VehicleBand[] | undefined, vehicleType: VehicleType): VehicleType[] {
+  const ladder: VehicleType[] = bands && bands.length > 0
+    ? bands.filter(b => !b.on_request).sort((a, b) => a.max_pax - b.max_pax || a.min_pax - b.min_pax).map(b => b.key)
+    : ['Sedan', 'Minivan', 'Van', 'Minibus', 'Bus']
+  const at = ladder.indexOf(vehicleType)
+  return at < 0 ? [] : ladder.slice(at + 1)
+}
+
+/** The price of a vehicle that seats the group. The agency's list may say a
+ *  minivan takes 8 where this route's card says 7: the next size up is tried
+ *  before "no vehicle seats them". A vehicle staff asked for is not swapped. */
+function matchThatSeats(find: (vehicleType: VehicleType) => TransportMatch | null, ask: { vehicleType: VehicleType; seats: number; bands?: VehicleBand[]; asked?: boolean }): TransportMatch | null {
+  const first = seatedOrNot(find(ask.vehicleType), ask.seats)
+  if (first?.source !== 'too_small' || ask.asked) return first
+  for (const larger of largerVehicles(ask.bands, ask.vehicleType)) {
+    const match = seatedOrNot(find(larger), ask.seats)
+    if (match?.source === 'db') return { ...match, vehicle: larger }
+  }
+  return first
+}
 
 /** The hole message for a transport lookup that found no price: the
  *  companies to choose between when it was ambiguous, else `fallback`. */
 export function transportHoleMessage(match: TransportMatch | null, what: string, fallback: string): string {
+  if (match?.source === 'too_small') return `No vehicle seats ${match.people} people on this route (${what}: "${match.rate.route_name || match.rate.vehicle_type}" takes ${match.rate.capacity_max}). Add a larger vehicle in Rates → Transportation, or price this group in the Quote Builder, where you choose the vehicles and how many.`
   if (match?.source === 'ambiguous') return ambiguityMessage(`transport companies price ${what}`, match.ambiguity, 'Rates → Transportation')
   if (match?.source === 'uncovered') return `No ${what} card covers ${match.sights.join(' + ')} (cards: ${match.cards.join(', ')}). Add a card that covers them, or add the sight to a card's "Sights covered", in Rates → Transportation.`
   return fallback
@@ -3172,8 +3276,11 @@ export async function calculateDayBasedPricing(
   const warnings: string[] = []
   const services: PricedService[] = []
   const lineSources = new Map<string, LineSource>()
+  // The rate behind each line whose price has dates (lib/pricing/expired-prices).
+  const datedLines = new Map<string, { table: string; id: string }>()
   const trace = (lineId: string, table: LineSource['table'], id: string | null | undefined, times = 1) => {
     if (traceSources && id) lineSources.set(lineId, { table, id, times })
+    if (id && isDatedTable(table)) datedLines.set(lineId, { table, id })
   }
 
   // Harness Layer 1: collect rate-data gaps instead of fabricating defaults.
@@ -3450,7 +3557,12 @@ export async function calculateDayBasedPricing(
   // STEP 4: Fetch all required rates
   // ============================================
 
-  let cruiseRates: NonNullable<Awaited<ReturnType<typeof getCruiseRates>>> | null = null
+  // Each night is priced at its own date: a stay can cross two price periods
+  // (owner, 2026-12-29). A trip with no date reads the rates as before.
+  const dateOfNight = (day: number | undefined): string | undefined =>
+    (day ? nightDate(travelDate, day) : null) ?? travelDate
+
+  let cruiseRates: CruiseNightRate | null = null
   if (cruiseNights > 0) {
     const firstCruiseDay = cruiseDays[0]
     // A cruise night may NAME its ship for this tier, exactly as a hotel night
@@ -3467,7 +3579,7 @@ export async function calculateDayBasedPricing(
         )
     // The first sailing's nights narrow the ships to the sailing it really is.
     const sailingNights = cruiseSailings(itinerary)[0]?.nights ?? null
-    const cr = namedShip.kind === 'ambiguous' ? null : await getCruiseRates(catalogScope, tier, firstCruiseDay?.city, travelDate, {
+    const cr = namedShip.kind === 'ambiguous' ? null : await getCruiseRates(catalogScope, tier, firstCruiseDay?.city, dateOfNight(firstCruiseDay?.day), {
       rateId: chosenShip ?? (namedShip.kind === 'one' ? namedShip.rateId : undefined),
       isEurPassport,
       nights: sailingNights,
@@ -3483,6 +3595,7 @@ export async function calculateDayBasedPricing(
       })
     } else if (cr && cr.source === 'db') {
       cruiseRates = cr
+      if (cr.sightseeingIncluded) warnings.push(...applyShipCoverage(cruiseDays, cr.shipName, throughoutGuide))
       // A sailing with fixed departure days cannot start on another one.
       // Priced, not blocked — the numbers are real and the operator may be
       // moving the itinerary to fit — but a quote nobody can book must not look
@@ -3608,7 +3721,7 @@ export async function calculateDayBasedPricing(
   const hotelRatesMap = new Map<string, NonNullable<Awaited<ReturnType<typeof getHotelRates>>>>()
   const hotelResults = await Promise.all(
     hotelCities.map(city =>
-      getHotelRates(catalogScope, city, tier, travelDate, { rateId: hotelRateIdFor(city), isEurPassport })
+      getHotelRates(catalogScope, city, tier, dateOfNight(hotelDays.find(d => d.city === city)?.day), { rateId: hotelRateIdFor(city), isEurPassport })
     )
   )
   hotelCities.forEach((city, i) => {
@@ -3677,6 +3790,55 @@ export async function calculateDayBasedPricing(
     }
   })
 
+  // The nights themselves, from the hotels and the ship found above. A night
+  // no period covers is a gap naming its date, and adds nothing.
+  const ratesByNight = new Map<number, HotelNightRate>()
+  const saidGaps = new Set<string>()
+  const nightGap = (kind: 'hotel' | 'cruise', rate: HotelNightRate | CruiseNightRate, day: { day: number; city: string }) => {
+    const page = kind === 'hotel' ? 'Rates → Hotels' : 'Rates → Cruises'
+    const { periodGap: gap, periodBlank: blank } = rate
+    const key = `${kind}|${gap ? `${gap.propertyName}|${gap.date}` : blank ? `${blank.propertyName}|${blank.periodName}` : day.day}`
+    if (saidGaps.has(key)) return
+    saidGaps.add(key)
+    addHole({
+      kind,
+      reason: 'missing',
+      tier,
+      dayNumber: day.day,
+      city: day.city,
+      lookupAttempted: gap ? `${kind} rate period covering ${gap.date} (${day.city}, ${tier})` : `${kind} nightly rate (${day.city}, ${tier})`,
+      message: gap
+        ? `${gap.propertyName} has rate periods, but none covers ${gap.date}. Add a period for that date in ${page}.`
+        : blank
+          ? `${blank.propertyName}'s "${blank.periodName}" period has no nightly rate. Fill it in ${page}, or use a period that has one.`
+          : `No ${kind} price for the night of day ${day.day}. Add it in ${page}.`,
+    })
+  }
+  for (const day of hotelDays) {
+    const found = hotelRatesMap.get(day.city)
+    if (!found) continue
+    const night = found.onNight?.(dateOfNight(day.day)) ?? found
+    if (night.source === 'db') ratesByNight.set(day.day, night)
+    else nightGap('hotel', night, day)
+  }
+  const cruiseNightRates: Array<{ day: number; rate: CruiseNightRate }> = []
+  for (const day of cruiseRates ? cruiseDays : []) {
+    const night: CruiseNightRate = cruiseRates!.onNight?.(dateOfNight(day.day)) ?? cruiseRates!
+    if (night.source === 'db') cruiseNightRates.push({ day: day.day, rate: night })
+    else nightGap('cruise', night, day)
+  }
+  /** Nights aboard at one price, in a row: one line each. */
+  const cruiseRuns = (price: (r: CruiseNightRate) => number | null | undefined) => {
+    const runs: Array<{ day: number; nights: number; price: number | null }> = []
+    for (const { day, rate } of cruiseNightRates) {
+      const at = price(rate) ?? null
+      const run = runs[runs.length - 1]
+      if (run && run.price === at) run.nights++
+      else runs.push({ day, nights: 1, price: at })
+    }
+    return runs
+  }
+
   // These four are independent — fetch concurrently. Water cost is
   // admin-configurable via Rates → Fixed Costs (fixed_daily_costs); falls back
   // to €2 (the previous hardcoded value) if the table is empty.
@@ -3702,7 +3864,7 @@ export async function calculateDayBasedPricing(
   let tripleReduction = 0
 
   for (const day of hotelDays) {
-    const hotelRate = hotelRatesMap.get(day.city)
+    const hotelRate = ratesByNight.get(day.day)
     if (hotelRate) {
       singleSupplement += hotelRate.singleSuppNight
       tripleReduction += hotelRate.tripleRedNight || 0
@@ -3710,9 +3872,17 @@ export async function calculateDayBasedPricing(
     // Missing/fuzzy hotel rate already recorded as a hole in STEP 4 — add nothing.
   }
 
-  if (cruiseRates && cruiseNights > 0) {
-    singleSupplement += cruiseRates.singleSuppNight * cruiseNights
-    tripleReduction += (cruiseRates.tripleRedNight || 0) * cruiseNights
+  for (const { rate } of cruiseNightRates) {
+    singleSupplement += rate.singleSuppNight
+    tripleReduction += rate.tripleRedNight || 0
+  }
+  // One guest alone, on a ship with no single supplement: said, never guessed.
+  if (requestedPax === 1) {
+    const missing = new Map<string, number[]>()
+    for (const { day, rate } of cruiseNightRates) {
+      if (rate.ppdNight > 0 && !(rate.singleSuppNight > 0)) missing.set(rate.shipName, [...(missing.get(rate.shipName) ?? []), day])
+    }
+    for (const [ship, on] of missing) warnings.push(noSinglePriceText(ship, on))
   }
 
   // ----- THROUGHOUT GUIDE: bed each night (fixed) — B-item 1 -----
@@ -3724,7 +3894,7 @@ export async function calculateDayBasedPricing(
   if (throughoutGuide) {
     const holedBedCities = new Set<string>()
     for (const day of hotelDays) {
-      const hotelRate = hotelRatesMap.get(day.city)
+      const hotelRate = ratesByNight.get(day.day)
       if (!hotelRate) continue // the hotel itself is already a hole (STEP 4)
       if (hotelRate.guideBedNight != null) {
         guideBedCosts += hotelRate.guideBedNight
@@ -3754,22 +3924,25 @@ export async function calculateDayBasedPricing(
       }
     }
     if (cruiseRates && cruiseNights > 0) {
-      if (cruiseRates.guideBedNight != null) {
-        guideBedCosts += cruiseRates.guideBedNight * cruiseNights
+      const runs = cruiseRuns(r => r.guideBedNight)
+      for (const [i, run] of runs.entries()) {
+        if (run.price === null) continue
+        guideBedCosts += run.price * run.nights
         guideBedLines.push({
-          id: `cruise-guide-bed`,
-          dayNumber: cruiseDays[0]?.day ?? 1,
+          id: i === 0 ? `cruise-guide-bed` : `cruise-guide-bed-day${run.day}`,
+          dayNumber: run.day,
           serviceType: 'cruise',
           serviceName: `Throughout Guide — cabin (${cruiseRates.shipName})`,
-          quantity: cruiseNights,
+          quantity: run.nights,
           quantityMode: 'fixed',
-          unitCost: cruiseRates.guideBedNight,
-          lineTotal: cruiseRates.guideBedNight * cruiseNights,
+          unitCost: run.price,
+          lineTotal: run.price * run.nights,
           rateSource: 'nile_cruises',
           isPerPax: false,
           isOptional: false,
         })
-      } else {
+      }
+      if (runs.some(r => r.price === null)) {
         addHole({
           kind: 'cruise',
           reason: 'missing',
@@ -4120,7 +4293,8 @@ export async function calculateDayBasedPricing(
   const tipLanguage = tippingRows.some(r => r.guide_language)
     ? guideLanguageKey(language, [...(await tenantVocabularyLabels(catalogScope.tenantId, 'guide_language'))].map(([key, label]) => ({ key, label })))
     : ''
-  const tips = tipLinesForTour(tippingRows, tipOccasionsFor(itinerary, [language, tipLanguage]))
+  const tipDays = tipOccasionsFor(itinerary, [language, tipLanguage])
+  const tips = tipLinesForTour(tippingRows, tipDays)
   const tipSums = tipTotals(tips.lines)
   fixedCosts += tipSums.group
   const tipsPerPax = tipSums.perPerson
@@ -4507,7 +4681,7 @@ export async function calculateDayBasedPricing(
 
   // Hotel PPD
   for (const day of hotelDays) {
-    const hotelRate = hotelRatesMap.get(day.city)
+    const hotelRate = ratesByNight.get(day.day)
     if (hotelRate) {
       accommodationPPD += hotelRate.ppdNight
       services.push({
@@ -4530,22 +4704,23 @@ export async function calculateDayBasedPricing(
   }
 
   // Cruise PPD
-  if (cruiseRates && cruiseNights > 0) {
-    accommodationPPD += cruiseRates.ppdNight * cruiseNights
+  for (const [i, run] of (cruiseRates ? cruiseRuns(r => r.ppdNight) : []).entries()) {
+    const nightly = run.price ?? 0
+    accommodationPPD += nightly * run.nights
     services.push({
-      id: `cruise-accommodation`,
-      dayNumber: cruiseDays[0]?.day || 1,
+      id: i === 0 ? `cruise-accommodation` : `cruise-accommodation-day${run.day}`,
+      dayNumber: run.day,
       serviceType: 'cruise',
-      serviceName: `Nile Cruise - ${cruiseRates.shipName} (${cruiseNights} nights)`,
-      property: { kind: 'cruise', name: cruiseRates.shipName },
-      quantity: cruiseNights,
+      serviceName: `Nile Cruise - ${cruiseRates!.shipName} (${run.nights} ${run.nights === 1 && cruiseNights > 1 ? 'night' : 'nights'})`,
+      property: { kind: 'cruise', name: cruiseRates!.shipName },
+      quantity: run.nights,
       quantityMode: 'per_pax',
-      unitCost: cruiseRates.ppdNight,
-      lineTotal: cruiseRates.ppdNight * cruiseNights,
+      unitCost: nightly,
+      lineTotal: nightly * run.nights,
       rateSource: 'nile_cruises',
       isPerPax: true,
       isOptional: false,
-      notes: `PPD €${cruiseRates.ppdNight.toFixed(2)}/night × ${cruiseNights} nights`
+      notes: `PPD €${nightly.toFixed(2)}/night × ${run.nights} nights`
     })
   }
 
@@ -4951,7 +5126,16 @@ export async function calculateDayBasedPricing(
   // passengers. Same seats, same city rule as transportAtPax, so the row IS
   // the vehicle that was charged. No group asked for (the rate sheet, the
   // tours page) keeps the two-passenger lines it always had.
-  const shownSeats = (requestedPax ?? 2) + (throughoutGuide ? 1 : 0)
+  // The guide is never counted (owner, 2026-12-29).
+  const shownSeats = requestedPax ?? 2
+  // The most cars at once each day, at each group size: every car has a driver to tip.
+  const carsAt = new Map<number, Map<number, number>>()
+  const noteCars = (people: number, day: number, cars: number) => {
+    if (cars < 2) return
+    const byDay = carsAt.get(people) ?? new Map<number, number>()
+    byDay.set(day, Math.max(byDay.get(day) ?? 1, cars))
+    carsAt.set(people, byDay)
+  }
   const vehicleFor = (seats: number, city: string | undefined): VehicleType =>
     getVehicleTypeByPax(seats, city, vehicleBands)
 
@@ -4994,7 +5178,9 @@ export async function calculateDayBasedPricing(
    * transport packages these days once took were removed 2026-12-05. The
    * day the party leaves the ship there is the same (2026-12-07).
    */
-  const findDayTransport = (info: DayTransportInfo, vehicleType: VehicleType, seats: number): TransportMatch | null => {
+  const findDayTransport = (info: DayTransportInfo, vehicleType: VehicleType, seats: number): TransportMatch | null =>
+    matchThatSeats(v => dayTransportIn(info, v, seats), { vehicleType, seats, bands: vehicleBands, asked: !!info.needs.useSpecialVehicle })
+  const dayTransportIn = (info: DayTransportInfo, vehicleType: VehicleType, seats: number): TransportMatch | null => {
     const { needs } = info
     const match = findTransportRate(transportCache, {
       serviceType: needs.serviceType,
@@ -5025,7 +5211,9 @@ export async function calculateDayBasedPricing(
     if (!warnings.includes(w)) warnings.push(w)
   }
 
-  const findExtraTransfer = (day: ItineraryDay, extra: ExtraTransfer, vehicleType: VehicleType, seats: number): TransportMatch | null => {
+  const findExtraTransfer = (day: ItineraryDay, extra: ExtraTransfer, vehicleType: VehicleType, seats: number): TransportMatch | null =>
+    matchThatSeats(v => extraTransferIn(day, extra, v, seats), { vehicleType, seats, bands: vehicleBands, asked: !!extra.vehicleType })
+  const extraTransferIn = (day: ItineraryDay, extra: ExtraTransfer, vehicleType: VehicleType, seats: number): TransportMatch | null => {
     // No duration: `transportation_rates.duration` is NULL on all 2,040
     // production rows — the length of a journey is carried by the service
     // type itself (Half Day, Long Day Tour, Multi-Day). Asking for
@@ -5066,21 +5254,22 @@ export async function calculateDayBasedPricing(
     const match = findDayTransport(info, vehicleType, shownSeats)
 
     if (match && match.source === 'db') {
-      noteRouteChoice(info.day, match.rate, `${String(needs.serviceType).replace(/_/g, ' ')} · ${vehicleType} · ${info.city}`)
+      noteRouteChoice(info.day, match.rate, `${String(needs.serviceType).replace(/_/g, ' ')} · ${match.vehicle ?? vehicleType} · ${info.city}`)
       trace(`day${info.day}-transport`, 'transportation_rates', match.rate.id)
+      const { cost, cars } = carCost(match.rate, shownSeats)
       services.push({
         id: `day${info.day}-transport`,
         dayNumber: info.day,
         serviceType: 'transportation',
-        serviceName: match.rate.route_name || (needs.originCity ? `${vehicleType} - ${needs.originCity} → ${needs.destinationCity} and back` : `${vehicleType} - ${info.city}`),
+        serviceName: match.rate.route_name || (needs.originCity ? `${match.vehicle ?? vehicleType} - ${needs.originCity} → ${needs.destinationCity} and back` : `${match.vehicle ?? vehicleType} - ${info.city}`),
         quantity: 1,
         quantityMode: 'fixed',
-        unitCost: match.rate.base_rate_eur,
-        lineTotal: match.rate.base_rate_eur,
+        unitCost: cost,
+        lineTotal: cost,
         rateSource: 'transportation_rates',
         isPerPax: false,
         isOptional: false,
-        notes: `${needs.serviceType} | ${needs.duration}`
+        notes: `${needs.serviceType} | ${needs.duration}${cars > 1 ? ` | ${cars} cars` : ''}`
       })
     } else {
       // No exact transport rate — record a hole, never substitute a default.
@@ -5108,11 +5297,12 @@ export async function calculateDayBasedPricing(
     const day = itinerary[i]
     for (const extra of extraTransfersFor(day, groundedNeighbour(itinerary, i, -1), groundedNeighbour(itinerary, i, 1))) {
       const where = extra.city ?? day.city
-      const extraVehicle = vehicleFor(shownSeats, where)
+      const extraVehicle = extra.vehicleType ?? vehicleFor(shownSeats, where)
       const match = findExtraTransfer(day, extra, extraVehicle, shownSeats)
       if (match && match.source === 'db') {
-        noteRouteChoice(day.day, match.rate, `${extra.label.toLowerCase()} · ${extraVehicle} · ${where}`)
+        noteRouteChoice(day.day, match.rate, `${extra.label.toLowerCase()} · ${match.vehicle ?? extraVehicle} · ${where}`)
         trace(`day${day.day}-${extra.slug}`, 'transportation_rates', match.rate.id)
+        const { cost, cars } = carCost(match.rate, shownSeats)
         services.push({
           id: `day${day.day}-${extra.slug}`,
           dayNumber: day.day,
@@ -5120,12 +5310,12 @@ export async function calculateDayBasedPricing(
           serviceName: match.rate.route_name || `${extra.label} - ${where}`,
           quantity: 1,
           quantityMode: 'fixed',
-          unitCost: match.rate.base_rate_eur,
-          lineTotal: match.rate.base_rate_eur,
+          unitCost: cost,
+          lineTotal: cost,
           rateSource: 'transportation_rates',
           isPerPax: false,
           isOptional: false,
-          notes: `${extra.serviceType} | one_way`,
+          notes: `${extra.serviceType} | one_way${cars > 1 ? ` | ${cars} cars` : ''}`,
         })
       } else {
         addHole({
@@ -5160,6 +5350,13 @@ export async function calculateDayBasedPricing(
   // perPaxCosts×pax), identical margin/rounding, and the same tour-leader cost.
   // The core calls transportAtPax(pax) for +0 and transportAtPax(pax+1) for +1,
   // reproducing the original two inline loops (and their hole-recording) exactly.
+  // A size with a route it has no vehicle for is on request on the sheet. A
+  // vehicle too small for a size nobody asked about is only that: it is not a
+  // gap in THIS tour's price.
+  const onRequestSizes = new Set<number>()
+  // A route with no price for the group itself is the gap its line says, at
+  // every size; it is not a size too large for its vehicles.
+  const pricedLines = new Set(services.map(s => s.id))
   const transportAtPax = (pax: number): number => {
     let transportCost = 0
     for (const info of transportInfoByDay) {
@@ -5178,8 +5375,13 @@ export async function calculateDayBasedPricing(
       const match = findDayTransport(info, vehicleType, pax)
 
       if (match && match.source === 'db') {
-        transportCost += match.rate.base_rate_eur
+        const priced = carCost(match.rate, pax)
+        transportCost += priced.cost
+        noteCars(pax, info.day, priced.cars)
+      } else if (match?.source === 'too_small' && pax !== shownSeats) {
+        onRequestSizes.add(pax)
       } else {
+        if (match?.source === 'too_small' || pricedLines.has(`day${info.day}-transport`)) onRequestSizes.add(pax)
         // No exact rate for THIS pax's vehicle size — record a hole, add nothing.
         addHole({
           kind: 'transport',
@@ -5207,11 +5409,16 @@ export async function calculateDayBasedPricing(
       const day = itinerary[i]
       for (const extra of extraTransfersFor(day, groundedNeighbour(itinerary, i, -1), groundedNeighbour(itinerary, i, 1))) {
         const where = extra.city ?? day.city
-        const vehicleType = vehicleFor(pax, where)
+        const vehicleType = extra.vehicleType ?? vehicleFor(pax, where)
         const match = findExtraTransfer(day, extra, vehicleType, pax)
         if (match && match.source === 'db') {
-          transportCost += match.rate.base_rate_eur
+          const priced = carCost(match.rate, pax)
+          transportCost += priced.cost
+          noteCars(pax, day.day, priced.cars)
+        } else if (match?.source === 'too_small' && pax !== shownSeats) {
+          onRequestSizes.add(pax)
         } else {
+          if (match?.source === 'too_small' || pricedLines.has(`day${day.day}-${extra.slug}`)) onRequestSizes.add(pax)
           addHole({
             kind: 'transport',
             reason: match?.source === 'fuzzy' ? 'fuzzy' : 'missing',
@@ -5228,6 +5435,14 @@ export async function calculateDayBasedPricing(
     return transportCost
   }
 
+  // The tips of the second car's driver, and the third's. Asked after
+  // transportAtPax has counted the cars for that many people.
+  const extraDriverTips = (people: number): number => {
+    const byDay = carsAt.get(people)
+    if (!byDay) return 0
+    return tipTotals(tipLinesForTour(tippingRows, tipDays.map(d => ({ ...d, vehicles: byDay.get(d.day) }))).lines).group - tipSums.group
+  }
+
   // The whole group's cost by type at one size: the same parts as the total
   // below, sorted. The tour leader is one more person, in a single room, and
   // leaves no tips.
@@ -5238,10 +5453,10 @@ export async function calculateDayBasedPricing(
       transport: transport + (ticketFaresPerPax - flightFaresPerPax) * people,
       guide: guideFixed,
       tickets: entranceFeesPerPax * people,
-      activities: activitiesFixed + groupSized + (activitiesPerPax + landPackagesPerPax) * people,
+      activities: activitiesFixed + groupSized - extraDriverTips(people) + (activitiesPerPax + landPackagesPerPax) * people,
       meals: externalMealsPerPax * people,
       flights: flightFaresPerPax * people,
-      other: fixedCosts - guideFixed - activitiesFixed + (waterPerPax + staffPerPax) * people + tipsPerPax * pax,
+      other: fixedCosts - guideFixed - activitiesFixed + extraDriverTips(people) + (waterPerPax + staffPerPax) * people + tipsPerPax * pax,
     }
   }
 
@@ -5249,11 +5464,10 @@ export async function calculateDayBasedPricing(
     groupFixed: fixedCosts,
     perPerson: perPaxCosts,
     marginPercent,
-    // Throughout guide (B-item 1): one extra seat in EVERY vehicle sizing.
-    // Combined with the tour leader, the sheet's +1 rows become pax+2 —
-    // the two roles stack, as the operator's model says they can.
-    transportAt: throughoutGuide ? (pax: number) => transportAtPax(pax + 1) : transportAtPax,
-    groupSizedAt: (pax: number) => groupSizedActivities.reduce((sum, at) => sum + at(pax), 0),
+    // Sized for the travellers; a tour leader is one, a guide is not.
+    transportAt: transportAtPax,
+    onRequestAt: people => onRequestSizes.has(people),
+    groupSizedAt: (pax: number) => groupSizedActivities.reduce((sum, at) => sum + at(pax), extraDriverTips(pax)),
     markupAdjustmentAt: markupByType
       ? ({ pax, transport, groupSized, leader }) =>
           markupAdjustment(costByTypeAt(pax, transport, groupSized, leader), marginPercent, markupByType)
@@ -5265,6 +5479,16 @@ export async function calculateDayBasedPricing(
     // A group larger than the sheet is priced at its own size: 50 travellers
     // used to be priced as the 40-pax row and that total split 50 ways.
     paxTo: Math.max(PAX_COUNTS[PAX_COUNTS.length - 1], Math.floor(Number(requestedPax) || 0)),
+  })
+
+  // The drivers' tip lines as the group itself is charged them.
+  tips.lines.forEach((tip, n) => {
+    const drivers = tip.perPerson ? 1 : driversFor(tip.role, carsAt.get(shownSeats)?.get(tip.day))
+    const line = drivers > 1 ? services.find(s => s.id === `day${tip.day}-tip-${n}`) : undefined
+    if (!line) return
+    line.quantity = tip.quantity * drivers
+    line.lineTotal = tip.amount * line.quantity
+    line.notes = `${tip.amount} × ${line.quantity}, one for each driver`
   })
 
   // ============================================
@@ -5279,6 +5503,24 @@ export async function calculateDayBasedPricing(
   // record one, so a hole added later is listed too and the two can never
   // disagree about what is missing.
   for (const line of unpricedLinesForHoles(holes, itinerary, services)) services.push(line)
+
+  // A price used outside its dates still counts, and says so on its line.
+  if (travelDate && datedLines.size > 0) {
+    try {
+      const validity = await loadValidity(getSupabaseAdmin(), [...datedLines.values()])
+      for (const s of services) {
+        const rate = datedLines.get(s.id)
+        const v = rate && validity.get(`${rate.table}:${rate.id}`)
+        const note = validityNote(v, nightDate(travelDate, s.dayNumber))
+        if (!rate || !v || !note || s.unpriced) continue
+        s.expired = { key: validityKey(rate.table, rate.id, v), note }
+        warnings.push(`Day ${s.dayNumber}: the price of ${s.serviceName} ${note}. It is used as it is.`)
+      }
+    } catch (e) {
+      console.error('[tour pricing] price dates not read:', (e as Error).message)
+      warnings.push('The dates of the guide, meal, ticket and activity prices could not be checked. Calculate again.')
+    }
+  }
 
   // One ordering rule, shared with the calculator page
   // (lib/pricing/breakdown-order.ts): day by day, each day in the order it
@@ -5589,11 +5831,14 @@ export async function calculateAutoPricing(params: PricingParams): Promise<Prici
 
   const pricing = tourLeaderIncluded ? paxResult.withLeader : paxResult.withoutLeader
 
-
-
-
-  if (tourLeaderIncluded) {
-
+  // The vehicles that seat the group do not seat it with its tour leader: the
+  // lines are the group's, so nothing above has said so.
+  if (pricing.onRequest && dayResult.complete) {
+    dayResult.complete = false
+    dayResult.holes.push({
+      kind: 'transport', reason: 'missing', tier: dayResult.tier, lookupAttempted: `a vehicle for ${numPax + 1} people`,
+      message: `No vehicle seats ${numPax + 1} people (the group and its tour leader) on every route of this tour. Add a larger vehicle in Rates → Transportation, or price this group in the Quote Builder.`,
+    })
   }
 
   const ratesUsed: PricingResult['ratesUsed'] = {}

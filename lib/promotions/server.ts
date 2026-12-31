@@ -4,6 +4,7 @@
 // Every place that prices a customer quote asks here: the Quote Builder's
 // save, a quote from an itinerary, an edit, and the quote page's Sale card.
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { tenantToday } from '@/lib/tenant-today'
 import { quoteChildren } from '@/lib/quotes/quote-travellers'
@@ -119,13 +120,13 @@ export async function setQuoteTour(
 ): Promise<{ ok: true; changed: string[]; refused: string | null } | { ok: false; status: number; error: string }> {
   const group = await loadQuoteGroup(admin, tenantId, quoteId)
   const ids = group ? [group.main, ...group.variants].filter(q => isOpenQuote(q.status)).map(q => q.id) : []
-  if (!group) return { ok: false, status: 404, error: 'Quote not found' }
-  if (!ids.includes(quoteId)) return { ok: false, status: 409, error: 'This quote is closed, so its price stays as it is.' }
+  if (!group) return { ok: false, status: 404, error: msg('Quote not found') }
+  if (!ids.includes(quoteId)) return { ok: false, status: 409, error: msg('This quote is closed, so its price stays as it is.') }
   const { data, error } = await admin.from('b2c_quotes').select(QUOTE_COLUMNS).eq('tenant_id', tenantId).in('id', ids)
   if (error) throw new Error(error.message)
   const rows = (data ?? []) as unknown as Array<SaleQuoteRow & Row & { itineraries: { id: string; start_date: string | null; partner_id: string | null; client_id: string | null; coupon_code: string | null } | null }>
-  if (rows.some(q => !q.itinerary_id || !q.itineraries)) return { ok: false, status: 400, error: 'This quote has no trip, so it cannot be in a sale.' }
-  if (rows.some(q => q.itineraries?.partner_id)) return { ok: false, status: 400, error: 'Sales are for customers, not partners.' }
+  if (rows.some(q => !q.itinerary_id || !q.itineraries)) return { ok: false, status: 400, error: msg('This quote has no trip, so it cannot be in a sale.') }
+  if (rows.some(q => q.itineraries?.partner_id)) return { ok: false, status: 400, error: msg('Sales are for customers, not partners.') }
 
   // Worked out for all of them before anything is written.
   let refused: string | null = null
@@ -159,7 +160,7 @@ export async function setQuoteTour(
       .select('id')
     if (saveError) throw new Error(saveError.message)
     if (saved?.length) changed.push(String(q.id))
-    else if (q.id === quoteId) return { ok: false, status: 409, error: 'This quote changed while you were looking at it. Reload the page and try again.' }
+    else if (q.id === quoteId) return { ok: false, status: 409, error: msg('This quote changed while you were looking at it. Reload the page and try again.') }
   }
   return { ok: true, changed, refused }
 }

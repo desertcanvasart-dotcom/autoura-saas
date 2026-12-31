@@ -14,7 +14,7 @@ import { SLOT_DEFINITIONS } from '@/app/pricing-grid/types'
 // Pure grid math from what the slots already hold: bed from the chosen
 // property's first-period guide rate; meals when pax ≤ 3; a seat per
 // flight pick at the guide fare else customer fare (a real 0 = rides
-// free); the sheet sizes vehicles at pax+1; unpriced bed nights are an
+// free); no vehicle counts the guide; unpriced bed nights are an
 // amber count, never a silent zero; the saved synthetic rows are skipped
 // on reload so the money never doubles.
 
@@ -103,7 +103,7 @@ describe('totals and the rate sheet', () => {
     expect(withGuideBed.costPerPerson - base.costPerPerson).toBeCloseTo(9, 2)
   })
 
-  it('the sheet sizes vehicles at pax+1 and carries the extras at every count', () => {
+  it('the sheet sizes vehicles for the travellers and carries the extras at every count', () => {
     // One transport row with two tiers: sedan (1–3) and minivan (4–7).
     const routeOptions: RateOption[] = [
       { id: 'r1__sedan', name: 'Sedan', rateEur: 100, rateNonEur: 100, capacity_min: 1, capacity_max: 3 },
@@ -113,18 +113,15 @@ describe('totals and the rate sheet', () => {
     const days = [day(1, { route: [{ rateId: 'r1__sedan', name: 'Sedan', rateEur: 100, rateNonEur: 100 }] })]
 
     const spot = calculatePaxRange(days, { ...CONFIG, guideMode: 'spot' }, tierIndex)
-    const thru = calculatePaxRange(days, CONFIG, tierIndex, { throughoutGroupExtraEur: 18, throughoutExtraSeats: 1 })
+    const thru = calculatePaxRange(days, CONFIG, tierIndex, { throughoutGroupExtraEur: 18 })
 
-    const at = (r: typeof spot, pax: number) => r.paxPricing.find(p => p.numPax === pax)!.withoutLeader.totalCost
-    // pax 3: spot rides the Sedan (100); throughout sizes at 4 → Minivan
-    // (200) and carries the 18 bed: +118.
-    expect(at(thru, 3) - at(spot, 3)).toBeCloseTo(118, 2)
-    // pax 2: 3 seats still fit the Sedan — only the bed differs.
-    expect(at(thru, 2) - at(spot, 2)).toBeCloseTo(18, 2)
-    // Tour-leader rows stack: leader row at pax 3 sizes at 3+1+1 = 5 (Minivan).
-    const leaderThru = thru.paxPricing.find(p => p.numPax === 3)!.withLeader.totalCost
-    const leaderSpot = spot.paxPricing.find(p => p.numPax === 3)!.withLeader.totalCost
-    expect(leaderThru - leaderSpot).toBeCloseTo(18, 2) // both already Minivan at 4/5 seats
+    // The guide is never counted (owner, 2026-12-29): only the bed differs, at
+    // every size, with or without a tour leader.
+    for (const pax of [2, 3, 5]) {
+      const row = (r: typeof spot) => r.paxPricing.find(p => p.numPax === pax)!
+      expect(row(thru).withoutLeader.totalCost - row(spot).withoutLeader.totalCost).toBeCloseTo(18, 2)
+      expect(row(thru).withLeader.totalCost - row(spot).withLeader.totalCost).toBeCloseTo(18, 2)
+    }
   })
 })
 

@@ -9,11 +9,13 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 // caption goes as its own message.
 
 const ownNumber: { value: string | null } = { value: null }
+// Whether a company with no number of its own is one already on the shared number (migration 549).
+const onShared = { value: true }
 vi.mock('@/lib/supabase-server', () => ({
   createAdminClient: () => ({
     from: () => ({
       select: () => ({
-        eq: () => ({ maybeSingle: async () => ({ data: { whatsapp_number: ownNumber.value, operating_country: 'EG' }, error: null }) }),
+        eq: () => ({ maybeSingle: async () => ({ data: { whatsapp_number: ownNumber.value, whatsapp_shared_number: onShared.value, operating_country: 'EG' }, error: null }) }),
       }),
     }),
   }),
@@ -145,11 +147,21 @@ describe('sending through Meta', () => {
     expect(calls.at(-1)!.url).toContain('/900002/messages')
   })
 
-  it('a company without one sends from the shared ID', async () => {
+  it('a company without one, already on the shared number, sends from the shared ID', async () => {
     stubMeta(); const calls = stubGraph()
     const r = await sendViaMeta({ to: '+201234567890', body: 'hi', tenantId: 'other' })
     expect(r.success).toBe(true)
     expect(calls.at(-1)!.url).toContain('/111222333/messages')
+  })
+
+  it('a company never switched on for the shared number sends nothing, and is told why (migration 549)', async () => {
+    stubMeta(); const calls = stubGraph()
+    onShared.value = false
+    const r = await sendViaMeta({ to: '+201234567890', body: 'hi', tenantId: 'new' })
+    onShared.value = true
+    expect(r.success).toBe(false)
+    expect(r.error).toContain('no WhatsApp number yet')
+    expect(calls.filter(c => c.url.endsWith('/messages'))).toEqual([])
   })
 
   it('a caption over Meta’s limit: the file goes bare, the words follow as a text', async () => {

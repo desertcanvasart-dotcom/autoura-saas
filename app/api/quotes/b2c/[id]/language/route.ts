@@ -1,3 +1,5 @@
+import { msg } from '@/lib/i18n/core'
+import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -30,12 +32,12 @@ async function readQuote(id: string) {
   if (auth.error !== null) return { error: bad(auth.error, auth.status) }
   const denied = roleDenied(auth.role, 'staff')
   if (denied) return { error: denied }
-  if (!auth.supabase || !auth.tenant_id || !auth.user) return { error: bad('Authentication failed', 401) }
-  if (!UUID.test(id)) return { error: bad('Quote not found', 404) }
+  if (!auth.supabase || !auth.tenant_id || !auth.user) return { error: bad(msg('Authentication failed'), 401) }
+  if (!UUID.test(id)) return { error: bad(msg('Quote not found'), 404) }
   const { data, error } = await (auth.supabase as unknown as SupabaseClient)
     .from('b2c_quotes').select(QUOTE_COLUMNS).eq('id', id).eq('tenant_id', auth.tenant_id).maybeSingle()
-  if (error) return { error: bad('Could not load the quote', 500) }
-  if (!data) return { error: bad('Quote not found', 404) }
+  if (error) return { error: bad(msg('Could not load the quote'), 500) }
+  if (!data) return { error: bad(msg('Quote not found'), 404) }
   return { auth: { tenantId: auth.tenant_id, userId: auth.user.id }, quote: data as Record<string, unknown> }
 }
 
@@ -64,7 +66,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     return NextResponse.json(await state(createAdminClient() as unknown as SupabaseClient, r.auth.tenantId, r.quote))
   } catch (e) {
     console.error('Customer language: read failed:', e instanceof Error ? e.message : e)
-    return bad('Could not read the translation', 500)
+    return bad(msg('Could not read the translation'), 500)
   }
 }
 
@@ -73,10 +75,10 @@ export async function PUT(request: NextRequest, { params }: Params) {
   const r = await readQuote(id)
   if (r.error) return r.error
   const body = await request.json().catch(() => null) as { language?: unknown } | null
-  if (!isCustomerLanguage(body?.language)) return bad('Choose one of the languages offered.', 400)
+  if (!isCustomerLanguage(body?.language)) return bad(msg('Choose one of the languages offered.'), 400)
   const admin = createAdminClient() as unknown as SupabaseClient
   const { error } = await admin.from('b2c_quotes').update({ customer_language: body.language }).eq('id', id).eq('tenant_id', r.auth.tenantId)
-  if (error) return bad('Could not save the language', 500)
+  if (error) return bad(msg('Could not save the language'), 500)
   // The client's language too, for their next quote (D3).
   const client = r.quote.clients as { id?: string } | null
   if (client?.id) {
@@ -90,7 +92,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const r = await readQuote(id)
   if (r.error) return r.error
   const language = r.quote.customer_language
-  if (!isCustomerLanguage(language) || language === 'en') return bad('Choose the customer\'s language first.', 400)
+  if (!isCustomerLanguage(language) || language === 'en') return bad(msg('Choose the customer\'s language first.'), 400)
   const body = await request.json().catch(() => ({})) as { retry?: unknown }
   const admin = createAdminClient() as unknown as SupabaseClient
   try {
@@ -100,12 +102,12 @@ export async function POST(request: NextRequest, { params }: Params) {
     if (todo.length > 0) {
       const over = await aiBudgetDenied(r.auth.userId, r.auth.tenantId)
       if (over) return over
-      await draftMissing(admin, { tenantId: r.auth.tenantId, language: language as TranslatedLanguage, sources, retry: body.retry === true }, claudeModelCall)
+      await billTo(r.auth.tenantId, 'Customer language', () => draftMissing(admin, { tenantId: r.auth.tenantId, language: language as TranslatedLanguage, sources, retry: body.retry === true }, claudeModelCall))
     }
     return NextResponse.json(await state(admin, r.auth.tenantId, r.quote))
   } catch (e) {
     console.error('Customer language: translate failed:', e instanceof Error ? e.message : e)
-    return bad('The translation could not be made. Try again in a minute.', 502)
+    return bad(msg('The translation could not be made. Try again in a minute.'), 502)
   }
 }
 
@@ -114,7 +116,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const r = await readQuote(id)
   if (r.error) return r.error
   const language = r.quote.customer_language
-  if (!isCustomerLanguage(language) || language === 'en') return bad('Choose the customer\'s language first.', 400)
+  if (!isCustomerLanguage(language) || language === 'en') return bad(msg('Choose the customer\'s language first.'), 400)
   const body = await request.json().catch(() => null) as { items?: unknown } | null
   const given = Array.isArray(body?.items) ? (body!.items as Array<{ source?: unknown; text?: unknown }>) : []
   const admin = createAdminClient() as unknown as SupabaseClient
@@ -123,7 +125,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const valid = given
     .filter((i): i is { source: string; text: string } => typeof i?.source === 'string' && typeof i.text === 'string')
     .slice(0, 500)
-  if (valid.length === 0) return bad('Nothing to approve.', 400)
+  if (valid.length === 0) return bad(msg('Nothing to approve.'), 400)
   const items = valid.filter(i => sources.has(i.source.trim()))
   // The quote's text changed while its list was open (a new story): say so,
   // never let "Approve all" look complete.
@@ -133,6 +135,6 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     return NextResponse.json({ ...(await state(admin, r.auth.tenantId, r.quote)), refused: done.refused, outdated })
   } catch (e) {
     console.error('Customer language: approve failed:', e instanceof Error ? e.message : e)
-    return bad('Could not approve the translation', 500)
+    return bad(msg('Could not approve the translation'), 500)
   }
 }

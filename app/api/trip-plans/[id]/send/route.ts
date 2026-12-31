@@ -5,6 +5,7 @@
 //   to, note }. 'link' only makes the page link, to copy. Each sending is
 // kept with the plan as it was (lib/trip-plans/send-server.ts).
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { gate, bad } from '@/lib/trip-plans/server'
 import { readSendRequest } from '@/lib/trip-plans/send'
@@ -18,8 +19,8 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ id: 
   if (!g.ok) return g.res
   const { id } = await params
   const { req, error } = readSendRequest(await request.json().catch(() => null))
-  if (!req) return bad(error ?? 'Nothing was sent')
-  if (preview && req.channel !== 'email') return bad('Only the email has a preview')
+  if (!req) return bad(error ?? msg('Nothing was sent'))
+  if (preview && req.channel !== 'email') return bad(msg('Only the email has a preview'))
   const appBase = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin
   const out = await sendPlan(g.db, { tenantId: g.tenantId, userId: g.userId, planId: id, req, appBase, preview })
   if (!out.ok) return bad(out.error, out.status)

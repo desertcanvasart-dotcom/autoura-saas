@@ -68,7 +68,7 @@ describe('the docs follow the app', () => {
     const { docNeighbours } = await import('@/app/(public)/docs/pager')
     expect(docNeighbours('/docs/communication')).toMatchObject({
       prev: { href: '/docs/analytics-reports' },
-      next: { href: '/docs/concierge-leads' },
+      next: { href: '/docs/chat-to-booking' },
     })
     for (const dir of pageDirs) {
       const src = readFileSync(join(DOCS_DIR, dir.replace('/docs/', ''), 'page.tsx'), 'utf8')

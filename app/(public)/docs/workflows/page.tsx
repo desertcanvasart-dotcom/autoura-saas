@@ -26,11 +26,11 @@ export default function WorkflowsPage() {
         </p>
         <ol className="list-decimal list-inside space-y-3 text-gray-700">
           <li><strong>Receive inquiry</strong> &mdash; The client messages on WhatsApp. The conversation appears on the Inbox&apos;s <strong>WhatsApp</strong> tab.</li>
-          <li><strong>Parse</strong> &mdash; Open the conversation and click <strong>Parse</strong>, then <strong>Price now</strong>. The <strong>Quote Builder</strong> opens with the chat loaded, reads the trip from it and prices every day from your rates. To agree the days before any price, choose <strong>Plan first</strong> and send a <Link href="/docs/itinerary-creation" className="text-primary-600 hover:underline">trip plan</Link> instead.</li>
+          <li><strong>Quote</strong> &mdash; Open the conversation and click <strong>Quote this request</strong>: the <strong>Quote Builder</strong> opens with the trip details you confirmed. When the customer wrote the days themselves, choose <strong>Price from this chat</strong> in the <strong>&#8942;</strong> menu instead: it reads the days from the chat and prices each one from your rates. To agree the days before any price, choose <strong>Plan first</strong> there and send a <Link href="/docs/itinerary-creation" className="text-primary-600 hover:underline">trip plan</Link> instead.</li>
           <li><strong>Review and adjust</strong> &mdash; Check the days, services, hotels and margin in the grid.</li>
           <li><strong>Save</strong> &mdash; <strong>Save as Itinerary</strong> creates the itinerary and its B2C quote; for a partner, <strong>Save as B2B Quote</strong>.</li>
           <li><strong>Send to client</strong> &mdash; Send the quote by WhatsApp or email, as a web page, a PDF or both. On the page the client can accept, ask a question or decline.</li>
-          <li><strong>Client accepts</strong> &mdash; Accepting on the quote page marks the quote <strong>Accepted</strong> and tells your team; it makes no booking. To book, either set the itinerary&rsquo;s status to <strong>Confirmed</strong>, which creates its booking, or open the quote under <strong>Quotes</strong> (the B2C quotes tab, or B2B quotes for partners), set its status to <strong>Accepted</strong> and click <strong>Convert to Booking</strong>. Each quote converts once.</li>
+          <li><strong>Client accepts</strong> &mdash; Accepting on the quote page marks the quote <strong>Accepted</strong> and tells your team, and the booking makes itself. If something is in the way, such as a full day or a service with no price, the alert says why and you book it yourself. When the client says yes in the chat, click <strong>They said yes</strong> above the messages. You can also set the itinerary&rsquo;s status to <strong>Confirmed</strong>, or open the quote under <strong>Quotes</strong> (the B2C quotes tab, or B2B quotes for partners), set its status to <strong>Accepted</strong> and click <strong>Convert to Booking</strong>. Each quote converts once.</li>
           <li><strong>Confirm suppliers</strong> &mdash; In the booking, track each supplier&apos;s confirmation status.</li>
           <li><strong>Invoice and get paid</strong> &mdash; Create the invoice, send it, and record payments as they arrive.</li>
           <li><strong>Complete trip</strong> &mdash; After the trip, mark the booking as completed; managers and admins review its P&amp;L.</li>
@@ -43,7 +43,7 @@ export default function WorkflowsPage() {
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
           <li>Go to <strong>Quotes</strong> (Sell section) &mdash; the <strong>B2C quotes</strong> tab &mdash; to see every quote and its status</li>
           <li>Chase the ones the client hasn&apos;t answered &mdash; the dashboard&apos;s <strong>Quotes awaiting client</strong> card takes you to the same list</li>
-          <li>When a client says yes, open the quote, set it to <strong>Accepted</strong> and click <strong>Convert to Booking</strong></li>
+          <li>When a client says yes in a chat, click <strong>They said yes</strong> above the messages, or open the quote, set it to <strong>Accepted</strong> and click <strong>Convert to Booking</strong></li>
         </ol>
         <Tip>
           Confirming an itinerary also creates its booking. Use one way or the other for a trip, not both.
@@ -81,7 +81,7 @@ export default function WorkflowsPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Replying Faster with Copilot</h2>
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
           <li>Open <strong>Copilot</strong> in the sidebar (Communicate) to see AI-drafted replies to incoming messages</li>
-          <li>Review each draft, edit if needed, then send &mdash; nothing is sent without your approval, unless an admin has switched on WhatsApp AI auto-reply or the automatic answer to group day tour requests</li>
+          <li>Review each draft, edit if needed, then send &mdash; nothing is sent without your approval, unless an admin has switched on the automatic answer to group day tour requests</li>
           <li>In the Inbox, Copilot suggestions also appear right above the message box, for WhatsApp and email</li>
           <li>Improve future drafts by adding facts to <strong>Copilot knowledge</strong> (Settings &rsaquo; AI &amp; content, admins and managers); admins tune <strong>Copilot settings</strong></li>
         </ol>
@@ -97,7 +97,7 @@ export default function WorkflowsPage() {
           <li>Open <strong>Documents</strong> &rarr; <strong>Itinerary PDF</strong> to download it, or <strong>Send</strong> &rarr; <strong>Send quote</strong> to send it to the client</li>
         </ol>
         <Tip>
-          <strong>New Quote</strong> on the Dashboard opens the new-itinerary form. Most quotes start in the <strong>Quote Builder</strong> (Sell section): <strong>Parse</strong> a WhatsApp or email into it and it prices every day from your rates, or choose <strong>Plan first</strong> to agree the days with the customer before pricing.
+          <strong>New Quote</strong> on the Dashboard opens the new-itinerary form. Most quotes start in the <strong>Quote Builder</strong> (Sell section): open a WhatsApp chat or an email in it and it prices every day from your rates, or choose <strong>Plan first</strong> to agree the days with the customer before pricing.
         </Tip>
       </section>
 

@@ -7,6 +7,7 @@
 // Security: Requires authentication for all operations
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { gateRole, roleDenied } from '@/lib/api-role-gate'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { checkExpenseFields } from '@/lib/expenses/expense-fields'
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -67,13 +68,13 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('❌ Error fetching expenses:', error)
-      return NextResponse.json({ error: 'Failed to fetch expenses' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to fetch expenses') }, { status: 500 })
     }
 
     return NextResponse.json(data || [])
   } catch (error) {
     console.error('❌ Error in expenses GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -101,7 +102,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -110,7 +111,7 @@ export async function POST(request: NextRequest) {
     // Validate required fields
     if (!body.category || body.amount === undefined || body.amount === '' || !body.expense_date) {
       return NextResponse.json(
-        { error: 'Category, amount, and expense date are required' },
+        { error: msg('Category, amount, and expense date are required') },
         { status: 400 }
       )
     }
@@ -151,14 +152,14 @@ export async function POST(request: NextRequest) {
 
       if (itineraryError || !itinerary) {
         return NextResponse.json(
-          { error: 'Itinerary not found or access denied' },
+          { error: msg('Itinerary not found or access denied') },
           { status: 404 }
         )
       }
 
       if (itinerary.tenant_id !== tenant_id) {
         return NextResponse.json(
-          { error: 'Cannot create expense for itinerary from another tenant' },
+          { error: msg('Cannot create expense for itinerary from another tenant') },
           { status: 403 }
         )
       }
@@ -172,7 +173,7 @@ export async function POST(request: NextRequest) {
         .eq('id', body.supplier_id)
         .maybeSingle()
       if (!supplier) {
-        return NextResponse.json({ error: 'Supplier not found or access denied' }, { status: 404 })
+        return NextResponse.json({ error: msg('Supplier not found or access denied') }, { status: 404 })
       }
     }
 
@@ -215,12 +216,12 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('❌ Error creating expense:', error)
-      return NextResponse.json({ error: 'Failed to create expense' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to create expense') }, { status: 500 })
     }
 
     return NextResponse.json(data, { status: 201 })
   } catch (error) {
     console.error('❌ Error in expenses POST:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

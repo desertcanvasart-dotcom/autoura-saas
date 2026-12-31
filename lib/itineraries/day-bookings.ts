@@ -12,6 +12,7 @@
 // per booking) and into the day flags the share page and tasks read, so the
 // flags follow the lines instead of being a second, separate answer.
 
+import { msg } from '@/lib/i18n/core'
 import { propertyFromService, type ServiceLike } from './overnight-property'
 
 export type BookingKind =
@@ -99,7 +100,7 @@ export function bookingKind(s: ServiceLike): BookingKind {
 }
 
 const SHORT: Partial<Record<BookingKind, string>> = {
-  guide: 'Guide', lunch: 'Lunch', dinner: 'Dinner', tips: 'Tips', water: 'Water',
+  guide: msg('Guide'), lunch: msg('Lunch'), dinner: msg('Dinner'), tips: msg('Tips'), water: msg('Water'),
 }
 
 /** The day's bookings, one chip per line, in a steady order. */

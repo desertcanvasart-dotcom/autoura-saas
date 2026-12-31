@@ -51,6 +51,7 @@ export async function supplierTypeKeysForBehaviors(supabase: Client, behaviors: 
 // ------------------------------------------------------------------
 
 import { PRESET_TIERS, type VehicleBand } from '@/lib/vocabulary'
+import { isOnRequestVehicle } from '@/lib/pricing/people-prices'
 
 /** Every entry of one kind for a NAMED tenant, through a service-role
  *  client. Only for code that already holds a tenant it has authorised. */
@@ -97,7 +98,7 @@ export async function tierLadderForTenant(admin: Client, tenantId: string): Prom
  *  when the tenant has none (callers keep their built-in bands). */
 export async function vehicleBandsForTenant(admin: Client, tenantId: string): Promise<VehicleBand[]> {
   return activeInOrder(await loadVocabularyForTenant(admin, tenantId, 'vehicle_type'))
-    .map(i => ({ key: i.key, min_pax: Number(i.meta?.min_pax ?? 0), max_pax: Number(i.meta?.max_pax ?? 0) }))
+    .map(i => ({ key: i.key, min_pax: Number(i.meta?.min_pax ?? 0), max_pax: Number(i.meta?.max_pax ?? 0), ...(isOnRequestVehicle(i) ? { on_request: true } : {}) }))
     .filter(v => v.max_pax > 0)
 }
 

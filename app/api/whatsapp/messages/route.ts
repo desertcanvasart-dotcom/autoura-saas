@@ -1,10 +1,11 @@
 import { sendGuard } from '@/lib/send-guard'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { assignOnReply, senderNames, COPILOT_SENDER } from '@/lib/inbox/who-replied'
 import { indexWhatsAppReply } from '@/lib/copilot-indexer'
 import { sendWhatsAppMessage, conversationPhoneNumber } from '@/lib/whatsapp'
-import { conversationPhoneKeys } from '@/lib/whatsapp-phone'
+import { conversationPhoneKeys, isWhatsAppUserId } from '@/lib/whatsapp-phone'
 import { clampedIntParam, MAX_LIST_LIMIT } from '@/lib/http/list-params'
 
 // GET /api/whatsapp/messages - Get messages for a conversation
@@ -85,6 +86,8 @@ export async function POST(request: NextRequest) {
         error: authResult.error
       }, { status: authResult.status })
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase, tenant_id } = authResult
 
     const body = await request.json()
@@ -141,7 +144,7 @@ export async function POST(request: NextRequest) {
       toPhone = cleanPhone
     }
 
-    const formattedPhone = toPhone.startsWith('+') ? toPhone : `+${toPhone}`
+    const formattedPhone = isWhatsAppUserId(toPhone) || toPhone.startsWith('+') ? toPhone : `+${toPhone}`
 
     // Send via the active provider (Twilio or Meta Cloud API)
     const sendResult = await sendWhatsAppMessage({
@@ -153,6 +156,8 @@ export async function POST(request: NextRequest) {
       statusCallback: `${process.env.NEXT_PUBLIC_APP_URL || "https://autoura.net"}/api/whatsapp/status-callback`
     })
 
+    // WhatsApp's own rules: 24 hours, or they said stop (lib/whatsapp-rules).
+    if (sendResult.code) return NextResponse.json({ error: sendResult.error, code: sendResult.code }, { status: 409 })
     if (!sendResult.success || !sendResult.messageId) {
       throw new Error(sendResult.error || 'Failed to send WhatsApp message')
     }
@@ -168,8 +173,8 @@ export async function POST(request: NextRequest) {
         message_body: message,
         status: 'sent',
         sent_at: new Date().toISOString(),
-        // Attribution (mig 269): the staff member sending. The webhook
-        // auto-reply and AI agent leave this null on purpose.
+        // Attribution (mig 269): the staff member sending. An answer
+        // Autoura sends by itself leaves this null on purpose.
         sent_by: authResult.user!.id
       })
       .select()

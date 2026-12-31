@@ -12,6 +12,7 @@
 // (lib/itineraries/coverage) and the margin (lib/itineraries/margin).
 // Pure: the page, the route and the tests share it.
 
+import { ENGLISH, type TripWords } from '@/lib/i18n/core'
 import { resolveItineraryMargin } from '@/lib/itinerary-client-total'
 import { tripCoverage, type CoverageAssignment, type CoverageDay, type CoverageRow } from './coverage'
 import { actualMargin, quotedMargin, type ActualPnlLike } from './margin'
@@ -67,7 +68,7 @@ export interface TripAttention {
   attention: Attention[]
 }
 
-export function buildTripAttention(src: AttentionSource): TripAttention {
+export function buildTripAttention(src: AttentionSource, words: TripWords = ENGLISH): TripAttention {
   const { itinerary, pnl, days } = src
   const invoiced = pnl && pnl.invoice_count > 0 ? pnl.total_revenue : null
   const facts: TripFacts = {
@@ -97,6 +98,6 @@ export function buildTripAttention(src: AttentionSource): TripAttention {
     minMarginPercent: src.minMarginPercent,
     quotedMarginPercent: q.supplierCost > 0 ? q.percent : null,
     actualMargin: actualMargin(pnl),
-  })
+  }, words)
   return { facts, coverage, attention }
 }

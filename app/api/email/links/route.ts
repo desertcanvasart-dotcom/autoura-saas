@@ -1,4 +1,4 @@
-import { gateRole } from '@/lib/api-role-gate'
+import { gateRole, messagesDenied } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { autoLinkEmails } from '@/lib/email-auto-link'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -14,6 +14,8 @@ export async function GET(request: NextRequest) {
         { status: authResult.status }
       )
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const supabase = createAdminClient()
 
     const { searchParams } = new URL(request.url)

@@ -54,6 +54,8 @@ interface PricingResult {
     included?: boolean
     /** Why the line is unpriced or included. */
     issue?: string
+    /** The price is used outside its dates. */
+    expired?: { key: string; note: string }
     // Present on catalogue-extra lines (rate_source 'extras_catalogue').
     extra?: { unit: 'per_person' | 'per_booking'; pinned: boolean; sell_total: number | null; margin_total: number; cost_known: boolean }
   }>
@@ -98,6 +100,8 @@ interface RateSheetRow {
   selling_price: number
   price_per_person: number
   single_supplement?: number
+  /** No vehicle seats this many on some route. */
+  on_request?: boolean
 }
 
 interface Partner {
@@ -157,7 +161,8 @@ export default function TourPriceCalculator() {
   // Form state
   const [numPax, setNumPax] = useState(2)
   const [travelDate, setTravelDate] = useState(todayLocal())
-  const [isEurPassport, setIsEurPassport] = useState(true)
+  // Not known here: the dearer, non-EU prices until staff say otherwise.
+  const [isEurPassport, setIsEurPassport] = useState(false)
   // Starts at the company's own markup and types (Settings › Pricing defaults).
   // Null until they are read: none is sent, and the server uses the company's.
   const [markup, setMarkup] = useState<{ general: number | null; byType: MarkupByType | null }>({ general: null, byType: null })
@@ -385,7 +390,8 @@ export default function TourPriceCalculator() {
               total_cost: pricing.totalCost,
               margin_amount: pricing.marginAmount,
               selling_price: pricing.sellingPrice,
-              price_per_person: pricing.pricePerPerson
+              price_per_person: pricing.pricePerPerson,
+              on_request: pricing.onRequest === true,
             }
           })
         setRateSheet(sheet)
@@ -423,7 +429,7 @@ export default function TourPriceCalculator() {
     }
   }
 
-  const handleSaveQuote = async (allowIncomplete = false) => {
+  const handleSaveQuote = async (allowIncomplete = false, sent: 'ask' | 'change' | 'new' = 'ask') => {
     if (!result || !pricedInputs) return
     
     setSaving(true)
@@ -448,12 +454,26 @@ export default function TourPriceCalculator() {
           pricing: pricedInputs,
           include_rate_sheet: rateSheet.length > 0,
           notes: quoteForm.notes || null,
-          ...(linkedQuoteId ? { quote_id: linkedQuoteId } : {}),
+          ...(linkedQuoteId && sent !== 'new' ? { quote_id: linkedQuoteId } : {}),
+          ...(sent === 'change' ? { update_sent: true } : {}),
           ...(allowIncomplete ? { allow_incomplete: true } : {}),
         })
       })
       
       const data = await res.json()
+
+      // The partner has this quote: changed only when staff say so.
+      if (data.reason === 'sent' && sent === 'ask') {
+        setSaving(false)
+        const answer = await dialog.choose({
+          title: `${data.number} was already sent`,
+          message: 'Make a new quote and leave the one the partner has as it is, or change theirs?',
+          confirmText: 'Make a new quote',
+          otherText: `Change ${data.number}`,
+        })
+        if (answer) await handleSaveQuote(allowIncomplete, answer === 'other' ? 'change' : 'new')
+        return
+      }
 
       // Services with no rate: the price is short of them. Saved only when
       // the operator chooses to keep it as it is.
@@ -466,7 +486,7 @@ export default function TourPriceCalculator() {
           confirmText: 'Save anyway',
           variant: 'warning',
         })
-        if (ok) await handleSaveQuote(true)
+        if (ok) await handleSaveQuote(true, sent)
         return
       }
       
@@ -507,7 +527,7 @@ export default function TourPriceCalculator() {
     const tourLeaderSuffix = (tourLeaderIncluded ? ' (+1 TL)' : ' (+0)') + guideSuffix
     const cur = result?.currency || rateCurrency
     const headers = ['Passengers', `Total Cost (${cur})`, `Markup (${cur})`, `Selling Price (${cur})`, `Per Person (${cur})`]
-    const rows = rateSheet.map(row => [
+    const rows = rateSheet.map(row => row.on_request ? [row.pax, 'On request', '', '', ''] : [
       row.pax,
       row.total_cost.toFixed(2),
       row.margin_amount.toFixed(2),
@@ -720,7 +740,7 @@ export default function TourPriceCalculator() {
                 </select>
                 <p className="text-xs text-gray-500 mt-2">
                   {guideMode === 'throughout'
-                    ? 'One guide travels the whole trip: fee every day, bed each night at the property\u2019s guide rate, meals at group rates for small parties, one extra vehicle seat.'
+                    ? 'One guide travels the whole trip: fee every day, bed each night at the property\u2019s guide rate, meals at group rates for small parties. The vehicle is chosen for the travellers only.'
                     : 'Per-city guide on sightseeing days only (the historical model).'}
                 </p>
               </div>
@@ -993,6 +1013,7 @@ export default function TourPriceCalculator() {
                           {service.unpriced && service.issue && (
                             <p className="text-xs text-red-600">{service.issue}</p>
                           )}
+                          {service.expired && <p className="text-xs text-amber-800">Price {service.expired.note}</p>}
                           {service.extra && service.pricing_note && (
                             <p className={`text-xs ${service.extra.cost_known === false ? 'text-red-600' : 'text-gray-500'}`}>
                               {service.pricing_note}
@@ -1142,10 +1163,14 @@ export default function TourPriceCalculator() {
                         {row.pax}
                         {tourLeaderIncluded && <span className="text-xs text-blue-500 ml-1">(+1)</span>}
                       </td>
+                      {row.on_request ? (
+                        <td colSpan={4} className="px-4 py-2 text-right text-gray-500">On request: no vehicle seats this many on every route</td>
+                      ) : (<>
                       <td className="px-4 py-2 text-right">{money(row.total_cost)}</td>
                       <td className="px-4 py-2 text-right text-green-600">{money(row.margin_amount)}</td>
                       <td className="px-4 py-2 text-right font-medium">{money(row.selling_price)}</td>
                       <td className="px-4 py-2 text-right font-bold text-primary-500">{money(row.price_per_person)}</td>
+                      </>)}
                     </tr>
                   ))}
                 </tbody>

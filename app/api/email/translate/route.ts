@@ -6,6 +6,7 @@
 // the new part of the email (latestReplyText); stores and sends nothing.
 // Rules: lib/email/translate-email.ts.
 
+import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { aiBudgetDenied, aiInputTooLong } from '@/lib/ai-guard'
@@ -35,13 +36,13 @@ export async function POST(request: NextRequest) {
     const prompt = buildTranslatePrompt(text, target.code)
     let result: ReturnType<typeof parseTranslateReply> = null
     try {
-      const resp = await createMessageWithRetry({
+      const resp = await billTo(auth.tenant_id, 'Translation', () => createMessageWithRetry({
         model: whatsappModel(),
         // Room for adaptive thinking plus a long email.
         max_tokens: 16000,
         system: prompt.system,
         messages: [{ role: 'user', content: prompt.user }],
-      })
+      }))
       result = parseTranslateReply(replyText(resp))
     } catch (err) {
       if (isAiServiceError(err)) {

@@ -7,6 +7,7 @@
 //   - Email sync                           (pre-generation on inbound)
 // ============================================
 
+import { billTo } from '@/lib/ai/usage'
 import { loadReplyRulesBlock } from '@/lib/ai/reply-rules'
 import { groupToursLine } from '@/lib/group-tours/auto-reply'
 import { copilotCategoriesLine } from '@/lib/customer-page/property-names'
@@ -17,6 +18,7 @@ import { retrieveKnowledge, formatRetrievalContext, type RetrievedItem } from '.
 import { messageWords } from '@/lib/whatsapp/transcript'
 import { matchEnquiry } from './copilot-match'
 import { buildRatesBlock } from './copilot-rates'
+import { moneyIn, ratesIn, unknownPrices, type Money } from './copilot-unknown-prices'
 import { customerReplyLanguage, replyLanguageLine } from '@/lib/customer-language/reply-language'
 import type { CustomerLanguage } from '@/lib/customer-language/languages'
 
@@ -78,6 +80,15 @@ export interface SuggestResult {
   /** The prompt answered NO_DRAFT: — no draft stored, the reason is on the inbox entry. */
   skipped?: boolean
   skip_reason?: string
+}
+
+/** The prices of the quotes this customer has. None on a failure: the warning then shows, which is the safe side. */
+async function quotedTo(supabase: SupabaseClient, tenantId: string, clientId: string | null | undefined): Promise<Money[]> {
+  if (!clientId) return []
+  const { data } = await supabase.from('b2c_quotes').select('selling_price, price_per_person, currency')
+    .eq('tenant_id', tenantId).eq('client_id', clientId).in('status', ['sent', 'viewed', 'accepted'])
+  return ((data ?? []) as Array<{ selling_price: number | null; price_per_person: number | null; currency: string | null }>)
+    .flatMap(q => [q.selling_price, q.price_per_person].map(Number).filter(n => n > 0).map(amount => ({ amount, currency: q.currency, text: '' })))
 }
 
 // ============================================
@@ -246,13 +257,13 @@ export async function generateDraftReplies(args: SuggestArgs): Promise<SuggestRe
   // (getUserFriendlyError) — it used to reach the operator as the SDK's raw
   // "401 {"type":"error",...}" text. Only an unusable reply keeps its own message.
   try {
-    const resp = await createMessageWithRetry({
+    const resp = await billTo(tenantId, 'Reply drafts', () => createMessageWithRetry({
       model: MODEL,
       // Room for adaptive thinking (on by default since Sonnet 5) plus the drafts.
       max_tokens: 16000,
       system: systemPrompt,
       messages: [{ role: 'user', content: userPromptParts.join('\n') }],
-    })
+    }))
     const reply = readDraftReply(replyText(resp), { plainTextAllowed: Boolean(tenantSystemPrompt) })
     if (reply.kind === 'skip') {
       skipReason = reply.reason
@@ -317,6 +328,15 @@ export async function generateDraftReplies(args: SuggestArgs): Promise<SuggestRe
       .eq('status', 'pending')
   }
 
+  // The amounts it may write: the rates it was handed, what the company or this
+  // person told it, reviewed knowledge, and the customer's own quotes. A past
+  // reply is no source: its prices were for another customer.
+  const known: Money[] = [
+    ...ratesIn(ratesBlock),
+    ...[tenantSystemPrompt ?? '', writingRules, instruction ?? '', ...retrieved.filter(r => r.source_type.startsWith('kb_')).map(r => r.answer_text)].flatMap(moneyIn),
+    ...await quotedTo(supabase, tenantId, ctx.clientId),
+  ]
+
   // Persist drafts
   const rows = normalized.map((d) => ({
     tenant_id: tenantId,
@@ -332,6 +352,7 @@ export async function generateDraftReplies(args: SuggestArgs): Promise<SuggestRe
       rationale: d.rationale,
       instruction,
       pregenerated: reviewerUserId === null,
+      unknown_prices: unknownPrices(d.body, known),
       // The review panel's red banner reads these; nothing set them before.
       ...(escalation.escalate ? escalation : {}),
     },

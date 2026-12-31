@@ -118,6 +118,6 @@ describe('itineraries', () => {
     expect(page).not.toContain('Please add it in edit mode')
   })
   it('the editor’s Invoice reports a refusal', () => {
-    expect(src('app/itineraries/[id]/edit/page.tsx')).toContain("showToast('error', body.error || 'Failed to create invoice')")
+    expect(src('app/itineraries/[id]/edit/page.tsx')).toContain("showToast('error', t(body.error || 'Failed to create invoice'))")
   })
 })

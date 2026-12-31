@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 
@@ -18,7 +19,7 @@ export async function PUT(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -49,7 +50,7 @@ export async function PUT(
     return NextResponse.json(
       { 
         success: false, 
-        error: 'Failed to update day',
+        error: msg('Failed to update day'),
         message: error instanceof Error ? error.message : 'Unknown error'
       },
       { status: 500 }

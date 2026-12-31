@@ -16,10 +16,16 @@
 // depending on whether the week starts on Sunday, and this data travels between
 // installs. Pure and import-free, so the rule is tested without a database.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
+
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
 export type SailingDay = (typeof DAY_KEYS)[number]
 export const SAILING_DAYS: readonly SailingDay[] = DAY_KEYS
 
+const PLURAL_DAYS: Record<SailingDay, string> = {
+  mon: msg('Mondays'), tue: msg('Tuesdays'), wed: msg('Wednesdays'), thu: msg('Thursdays'),
+  fri: msg('Fridays'), sat: msg('Saturdays'), sun: msg('Sundays'),
+}
 const DAY_NAMES: Record<SailingDay, string> = {
   mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday',
   fri: 'Friday', sat: 'Saturday', sun: 'Sunday',
@@ -95,11 +101,11 @@ export function sailsOn(days: unknown, date: string | null | undefined): boolean
 }
 
 /** "Mondays and Fridays" / "Mondays, Wednesdays and Fridays". */
-export function sailingDaysLabel(days: unknown): string {
-  const list = sanitizeSailingDays(days).map(d => `${DAY_NAMES[d]}s`)
+export function sailingDaysLabel(days: unknown, t: Words['t'] = ENGLISH.t): string {
+  const list = sanitizeSailingDays(days).map(d => t(PLURAL_DAYS[d]))
   if (list.length === 0) return ''
   if (list.length === 1) return list[0]
-  return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`
+  return t('{list} and {last}', { list: list.slice(0, -1).join(', '), last: list[list.length - 1] })
 }
 
 // ============================================================================
@@ -121,11 +127,27 @@ export interface CruiseShip { ship_name?: string | null; sailing_days?: unknown 
 const isCruiseDay = (d: ItineraryCruiseDay): boolean =>
   d.accommodation_type === 'cruise' || d.is_cruise_day === true
 
+/** A boarding date its ship does not sail on, for cruiseNote to put in words. */
+export interface CruiseGap { ship: string | null; sailing_days: SailingDay[]; day_number: number | null; date: string }
+
+export function cruiseNote(gap: CruiseGap, { t }: Words = ENGLISH, showDate: (date: string) => string = date => date): string {
+  return t('{ship} departs {weekdays}, but day {n} boards on {day}. Move the cruise day, or pick a sailing that leaves then.', {
+    ship: gap.ship || t('The cruise'),
+    weekdays: sailingDaysLabel(gap.sailing_days, t),
+    n: gap.day_number ?? '?',
+    day: showDate(gap.date),
+  })
+}
+
 /** One note per cruise segment whose boarding date does not match the ship's
  *  sailing days. Empty when every sailing fits, or none has a fixed day. */
-export function cruiseSailingNotes(days: ItineraryCruiseDay[], shipByRateId: Map<string, CruiseShip>): string[] {
+export function cruiseSailingNotes(days: ItineraryCruiseDay[], shipByRateId: Map<string, CruiseShip>, words: Words = ENGLISH, showDate?: (date: string) => string): string[] {
+  return cruiseSailingGaps(days, shipByRateId).map(gap => cruiseNote(gap, words, showDate))
+}
+
+export function cruiseSailingGaps(days: ItineraryCruiseDay[], shipByRateId: Map<string, CruiseShip>): CruiseGap[] {
   const sorted = [...days].sort((a, b) => (a.day_number ?? 0) - (b.day_number ?? 0))
-  const notes: string[] = []
+  const gaps: CruiseGap[] = []
   let i = 0
   while (i < sorted.length) {
     if (!isCruiseDay(sorted[i])) { i++; continue }
@@ -141,10 +163,12 @@ export function cruiseSailingNotes(days: ItineraryCruiseDay[], shipByRateId: Map
     if (!rateId) continue
     const ship = shipByRateId.get(rateId)
     if (!ship || sailsOn(ship.sailing_days, first.date)) continue
-    notes.push(
-      `${ship.ship_name || 'The cruise'} departs ${sailingDaysLabel(ship.sailing_days)}, but day ${first.day_number ?? '?'} boards on ${String(first.date).slice(0, 10)}. ` +
-      'Move the cruise day, or pick a sailing that leaves then.'
-    )
+    gaps.push({
+      ship: ship.ship_name || null,
+      sailing_days: sanitizeSailingDays(ship.sailing_days),
+      day_number: first.day_number ?? null,
+      date: String(first.date).slice(0, 10),
+    })
   }
-  return notes
+  return gaps
 }

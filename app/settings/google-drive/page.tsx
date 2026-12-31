@@ -20,6 +20,7 @@ const PROBLEMS: Record<string, string> = {
   session_mismatch: 'Finish connecting in the same browser and login you started with, then try again.',
   company_changed: 'You switched company while connecting. Open the right company and connect again.',
   not_admin: 'Only admins can connect Google Drive.',
+  encryption_not_configured: 'Google Drive was not connected: this server cannot store the connection safely yet (its encryption key is not set). Nothing was saved. Please contact support.',
 }
 
 function GoogleDriveSettings() {

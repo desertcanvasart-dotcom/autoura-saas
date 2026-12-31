@@ -3,19 +3,22 @@
 import { swapSignatureBlock } from '@/lib/email/signature'
 import { useEffect, useState } from 'react'
 import {
-  Sparkles, Loader2, RefreshCw, X, Check, Send, Paperclip, PenLine, MessageSquare, Mail, Reply, ChevronDown, Luggage,
+  Sparkles, Loader2, RefreshCw, X, Check, Send, Paperclip, PenLine, MessageSquare, Mail, Reply, ChevronDown, Luggage, Globe,
 } from 'lucide-react'
 import MessageBox from '@/components/whatsapp/MessageBox'
+import FollowUpNotice from '@/components/whatsapp/FollowUpNotice'
 import PolishBar from '@/components/whatsapp/PolishBar'
 import dynamic from 'next/dynamic'
 import RichReplyEditor, { plainTextToHtml, htmlToPlainText } from './RichReplyEditor'
+import UnknownPrices from '@/components/copilot/UnknownPrices'
 import PricesUsed, { ratesOf } from '@/components/copilot/PricesUsed'
+import WebsiteCompose, { type WebsiteChat } from './WebsiteCompose'
 import EmailPolishBar from '@/components/inbox/EmailPolishBar'
 
 // Loaded when it is opened: one copy for every screen, outside the pages' own code.
 const EmailPreview = dynamic(() => import('@/components/inbox/EmailPreview'), { ssr: false })
 
-type Channel = 'whatsapp' | 'email' | 'trip'
+type Channel = 'whatsapp' | 'email' | 'trip' | 'website'
 
 interface UnifiedConversation {
   id: string
@@ -29,7 +32,7 @@ interface Draft {
   id: string
   draft_body: string
   ai_confidence?: 'high' | 'medium' | 'low' | null
-  ai_flags?: { subject?: string | null; rationale?: string | null; pregenerated?: boolean } | null
+  ai_flags?: { subject?: string | null; rationale?: string | null; pregenerated?: boolean; unknown_prices?: string[] } | null
   /** lib/copilot-suggest: `rates` is the RATES block the model was given (company prompt only). */
   context_used?: { rates?: string | null } | null
 }
@@ -54,20 +57,25 @@ interface Props {
   userId: string
   /** The client wrote on their trip page: reply there (trip chat), not by email. */
   trip?: { itineraryId: string; lastWasTrip: boolean } | null
+  /** Their chat on the company's website, and whether they last wrote there. */
+  website?: { chat: WebsiteChat; last: boolean } | null
+  /** Read WhatsApp's rules for the chat again when this changes: they may have written. */
+  messageCount?: number
   onSent?: () => void
 }
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024
 
-export default function UnifiedConversationComposer({ conversation, userId, trip, onSent }: Props) {
+export default function UnifiedConversationComposer({ conversation, userId, trip, website, messageCount, onSent }: Props) {
   const hasWhatsApp = !!conversation.whatsapp_conversation_id
   const hasEmail = !!conversation.contact_email
   const hasTrip = !!trip?.itineraryId
+  const hasWebsite = !!website
   // A reply goes back where the client last wrote: their trip page when that
   // was trip chat — the reply box offered only email, so a trip-chat answer
   // left as an email (2026-12-06).
-  const firstChannel = (): Channel => (trip?.lastWasTrip ? 'trip' : hasWhatsApp ? 'whatsapp' : hasEmail ? 'email' : 'trip')
+  const firstChannel = (): Channel => (website?.last ? 'website' : trip?.lastWasTrip ? 'trip' : hasWhatsApp ? 'whatsapp' : hasEmail ? 'email' : hasTrip ? 'trip' : 'website')
 
   // ---------- Channel selection ----------
   const [channel, setChannel] = useState<Channel>(firstChannel)
@@ -76,14 +84,15 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
   // through. It opens on "Reply" now; closing it keeps what was typed.
   const [emailOpen, setEmailOpen] = useState(false)
 
-  // Re-pick channel when conversation changes
+  // Re-pick channel when conversation changes. Not when a website visitor
+  // writes while somebody is typing an email.
   useEffect(() => {
     setChannel(firstChannel())
     setEmailOpen(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversation.id, trip?.itineraryId, trip?.lastWasTrip])
 
-  if (!hasWhatsApp && !hasEmail && !hasTrip) {
+  if (!hasWhatsApp && !hasEmail && !hasTrip && !hasWebsite) {
     return (
       <div className="border-t border-gray-200 p-4 text-center text-sm text-gray-400">
         This customer has no reachable channel — add an email or phone number to start messaging.
@@ -94,9 +103,20 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
   return (
     <div className="border-t border-gray-200 bg-white">
       {/* Channel switcher (only when there is more than one way to reply) */}
-      {[hasWhatsApp, hasEmail, hasTrip].filter(Boolean).length > 1 && (
+      {[hasWhatsApp, hasEmail, hasTrip, hasWebsite].filter(Boolean).length > 1 && (
         <div className="flex items-center gap-2 px-4 py-2 bg-gray-50 border-b border-gray-200">
           <span className="text-xs text-gray-500">Reply via:</span>
+          {hasWebsite && (
+            <button
+              onClick={() => setChannel('website')}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${
+                channel === 'website' ? 'bg-primary-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+              }`}
+            >
+              <Globe className="w-3 h-3" />
+              Website chat
+            </button>
+          )}
           {hasTrip && (
             <button
               onClick={() => setChannel('trip')}
@@ -129,10 +149,12 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
         </div>
       )}
 
-      {channel === 'trip' && trip ? (
+      {channel === 'website' && website ? (
+        <WebsiteCompose key={website.chat.id} chat={website.chat} onSent={onSent} />
+      ) : channel === 'trip' && trip ? (
         <TripCompose itineraryId={trip.itineraryId} onSent={onSent} />
       ) : channel === 'whatsapp' && hasWhatsApp ? (
-        <WhatsAppCompose conversation={conversation} onSent={onSent} />
+        <WhatsAppCompose conversation={conversation} messageCount={messageCount} onSent={onSent} />
       ) : (
         <>
           {!emailOpen && (
@@ -174,11 +196,14 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
 // WhatsApp branch (plain text + copilot)
 // ============================================
 function WhatsAppCompose({
-  conversation, onSent,
-}: { conversation: UnifiedConversation; onSent?: () => void }) {
+  conversation, messageCount, onSent,
+}: { conversation: UnifiedConversation; messageCount?: number; onSent?: () => void }) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  // Why WhatsApp would refuse a typed message now (FollowUpNotice).
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const [sent, setSent] = useState(0)
 
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [generating, setGenerating] = useState(false)
@@ -187,11 +212,12 @@ function WhatsAppCompose({
   const [fromPregenerate, setFromPregenerate] = useState(false)
   const [lastParentId, setLastParentId] = useState<string | null>(null)
   const [acceptedDraftId, setAcceptedDraftId] = useState<string | null>(null)
+  const [unknownPrices, setUnknownPrices] = useState<string[]>([])
   const [panelError, setPanelError] = useState<string | null>(null)
 
   useEffect(() => {
-    setText(''); setErr(null); setDrafts([]); setPanelError(null)
-    setAcceptedDraftId(null); setFromPregenerate(false); setRetrievedCount(0); setLastParentId(null)
+    setText(''); setErr(null); setRefusal(null); setDrafts([]); setPanelError(null)
+    setAcceptedDraftId(null); setUnknownPrices([]); setFromPregenerate(false); setRetrievedCount(0); setLastParentId(null)
     const wa = conversation.whatsapp_conversation_id
     if (!wa) return
     fetch(`/api/ai/suggest-reply?whatsapp_conversation_id=${wa}`)
@@ -241,6 +267,7 @@ function WhatsAppCompose({
   const accept = (d: Draft) => {
     setText(d.draft_body)
     setAcceptedDraftId(d.id)
+    setUnknownPrices(d.ai_flags?.unknown_prices ?? [])
     setDrafts([])
     fetch(`/api/ai/suggest-reply/${d.id}`, {
       method: 'PATCH',
@@ -276,6 +303,7 @@ function WhatsAppCompose({
   const send = async () => {
     const msg = text.trim()
     if (!conversation.whatsapp_conversation_id || !msg || sending) return
+    if (refusal) { setErr(refusal); return }
     setSending(true); setErr(null)
     try {
       const res = await fetch('/api/whatsapp/messages', {
@@ -351,6 +379,7 @@ function WhatsAppCompose({
                   </button>
                 </div>
               </div>
+              <UnknownPrices prices={d.ai_flags?.unknown_prices} text={d.draft_body} />
               <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{d.draft_body}</p>
               {d.ai_flags?.rationale && <p className="mt-1.5 text-xs text-gray-400 italic">{d.ai_flags.rationale}</p>}
             </div>
@@ -358,7 +387,18 @@ function WhatsAppCompose({
         </div>
       )}
 
+      {conversation.whatsapp_conversation_id && (
+        <FollowUpNotice
+          key={conversation.whatsapp_conversation_id}
+          conversationId={conversation.whatsapp_conversation_id}
+          refreshKey={(messageCount ?? 0) + sent}
+          onBlocked={setRefusal}
+          onSent={() => { setSent(n => n + 1); onSent?.() }}
+        />
+      )}
+
       <div className="p-4">
+        <UnknownPrices prices={unknownPrices} text={text} />
         <PolishBar conversationId={conversation.whatsapp_conversation_id} text={text} setText={setText} disabled={sending} />
         <div className="flex items-end gap-2">
           <MessageBox
@@ -401,6 +441,7 @@ function EmailCompose({
   const [panelError, setPanelError] = useState<string | null>(null)
   const [lastParentId, setLastParentId] = useState<string | null>(null)
   const [acceptedDraftId, setAcceptedDraftId] = useState<string | null>(null)
+  const [unknownPrices, setUnknownPrices] = useState<string[]>([])
   const [fromPregenerate, setFromPregenerate] = useState(false)
   // The accepted draft's RATES block, shown above the body; why the copilot wrote none.
   const [pricesUsed, setPricesUsed] = useState<string | null>(null)
@@ -430,7 +471,7 @@ function EmailCompose({
   useEffect(() => {
     setSubject('')
     setSendError(null); setPanelError(null); setAttachErr(null)
-    setAttachments([]); setDrafts([]); setAcceptedDraftId(null)
+    setAttachments([]); setDrafts([]); setAcceptedDraftId(null); setUnknownPrices([])
     setFromPregenerate(false); setRetrievedCount(0); setLastParentId(null)
     setPricesUsed(null); setSkipReason(null)
 
@@ -448,6 +489,7 @@ function EmailCompose({
           setBodyHtml(sig ? `${draftHtml}${sigToHtml(sig)}` : draftHtml)
           if (data.approved.subject) setSubject(data.approved.subject)
           setAcceptedDraftId(data.approved.id)
+          setUnknownPrices(data.approved.unknown_prices ?? [])
           setPricesUsed(typeof data.approved.rates === 'string' ? data.approved.rates : null)
           return
         }
@@ -513,6 +555,7 @@ function EmailCompose({
     setBodyHtml(combined)
     if (draft.ai_flags?.subject) setSubject(draft.ai_flags.subject)
     setAcceptedDraftId(draft.id)
+    setUnknownPrices(draft.ai_flags?.unknown_prices ?? [])
     setPricesUsed(ratesOf(draft))
     setDrafts([])
     fetch(`/api/ai/suggest-reply/${draft.id}`, {
@@ -643,6 +686,7 @@ function EmailCompose({
                 </div>
               </div>
               {ratesOf(d) !== null && <PricesUsed rates={ratesOf(d)!} />}
+              <UnknownPrices prices={d.ai_flags?.unknown_prices} text={d.draft_body} />
               <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{d.draft_body}</p>
               {d.ai_flags?.rationale && <p className="mt-1.5 text-xs text-gray-400 italic">{d.ai_flags.rationale}</p>}
             </div>
@@ -663,6 +707,7 @@ function EmailCompose({
         {skipReason && !skipWasAuto && drafts.length === 0 && (
           <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">Copilot did not draft: {skipReason}</div>
         )}
+        <UnknownPrices prices={unknownPrices} text={bodyHtml} className="" />
         {pricesUsed !== null && <PricesUsed rates={pricesUsed} />}
         <EmailPolishBar html={bodyHtml} setHtml={setBodyHtml} conversationId={conversation.id} subject={subject} disabled={sending} />
         <RichReplyEditor html={bodyHtml} onChange={setBodyHtml} placeholder="Write your email…" minHeight={180} />

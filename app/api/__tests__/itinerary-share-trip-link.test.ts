@@ -34,6 +34,9 @@ vi.mock('@/lib/customer-page/host-check', () => ({
 vi.mock('@/lib/pricing/itinerary-completeness', () => ({
   loadItineraryCompleteness: vi.fn(async () => ({ ok: true, completeness: { complete: true, gaps: [] }, services: [] })),
 }))
+// Prices outside their dates have their own test (expired-prices.test.ts).
+const expired = vi.hoisted(() => ({ value: null as null | { status: number; json: Record<string, unknown> } }))
+vi.mock('@/lib/pricing/expired-check', () => ({ expiredGate: vi.fn(async () => expired.value) }))
 vi.mock('@/lib/itinerary-client-total', () => ({ effectiveItineraryTotal: () => 1000 }))
 vi.mock('@/lib/pricing-guards', () => ({ checkAmountDeliverable: () => ({ ok: true }) }))
 
@@ -61,7 +64,7 @@ import { GET, POST } from '@/app/api/itineraries/[id]/share/route'
 const params = { params: Promise.resolve({ id: 'it1' }) }
 const req = (method = 'GET') => new NextRequest('http://localhost/api/itineraries/it1/share', { method, body: method === 'POST' ? '{}' : undefined })
 
-beforeEach(() => { tripToken.value = null; inserts.length = 0; updates.length = 0; status.value = 'quoted'; quotes.rows = []; adminUpdates.length = 0; ensured.length = 0 })
+beforeEach(() => { expired.value = null; tripToken.value = null; inserts.length = 0; updates.length = 0; status.value = 'quoted'; quotes.rows = []; adminUpdates.length = 0; ensured.length = 0 })
 
 describe('the itinerary Share button', () => {
   it('reads the trip page when the client has one', async () => {
@@ -102,6 +105,14 @@ describe('the itinerary Share button', () => {
     expect(ensured[0]).toMatchObject({ tenantId: 't1', quoteId: 'q1', fresh: false, booked: false })
     expect(adminUpdates.find(u => u.table === 'b2c_quotes')?.row).toMatchObject({ status: 'sent' })
     expect(updates.find(u => u.table === 'itineraries')?.row).toMatchObject({ status: 'sent' })
+  })
+
+  it('prices outside their dates stop the link until confirmed', async () => {
+    expired.value = { status: 422, json: { success: false, expired: [{ key: 'k1' }] } }
+    const res = await POST(req('POST'), params)
+    expect(res.status).toBe(422)
+    expect(await res.json()).toMatchObject({ expired: [{ key: 'k1' }] })
+    expect([inserts, updates]).toEqual([[], []])
   })
 
   it('a quote already sent keeps its status', async () => {

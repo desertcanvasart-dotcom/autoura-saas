@@ -41,6 +41,8 @@ import { coverDay, landPackageOptionId, sightCovered } from '@/lib/pricing/land-
 import { cruisePort, docksideCruiseStop } from '@/lib/pricing/cruise-stops'
 import { isLayoverRoute } from '@/lib/rates/layover-route'
 import { cruiseDayCar, carItems } from '@/app/pricing-grid/lib/cruise-day-car'
+import { vehicleForPax } from '@/app/pricing-grid/lib/option-filters'
+import { isNoVehicle } from '@/lib/pricing/route-vehicles'
 
 export interface GridBlock extends DayBlock {
   /** From /api/day-blocks: each paid attraction and the fee(s) it lands on. */
@@ -75,16 +77,9 @@ function item(opt: RateOption): SelectedItem {
   }
 }
 
-/** The vehicle of a transport route that fits the party: the tier whose band
- *  holds it, else the smallest that seats it, else the largest. */
-function vehicleFor(options: RateOption[], pax: number): RateOption | null {
-  if (options.length === 0) return null
-  const fits = options.filter(o => (o.capacity_min ?? 1) <= pax && pax <= (o.capacity_max ?? 99))
-  if (fits.length) return fits.sort((a, b) => a.rateEur - b.rateEur)[0]
-  const seats = options.filter(o => (o.capacity_max ?? 99) >= pax).sort((a, b) => (a.capacity_max ?? 99) - (b.capacity_max ?? 99))
-  if (seats.length) return seats[0]
-  return [...options].sort((a, b) => (b.capacity_max ?? 0) - (a.capacity_max ?? 0))[0]
-}
+/** The vehicle of a transport route that fits the party; none seats it: the
+ *  route with no price, for staff to choose (lib/pricing/route-vehicles). */
+const vehicleFor = (options: RateOption[], pax: number): RateOption | null => (options.length ? vehicleForPax(options, pax) : null)
 
 type RouteOption = RateOption & { origin_city?: string | null; destination_city?: string | null }
 
@@ -92,7 +87,7 @@ type RouteOption = RateOption & { origin_city?: string | null; destination_city?
 function route(rates: AllRates, pax: number, match: (o: RouteOption) => boolean): RateOption | null {
   const byRoute = new Map<string, RateOption[]>()
   for (const o of rates.route as RouteOption[]) {
-    if (!match(o)) continue
+    if (o.on_request || !match(o)) continue
     const key = o.id.split('__')[0]
     byRoute.set(key, [...(byRoute.get(key) ?? []), o])
   }
@@ -113,7 +108,7 @@ export function airportTransfer(rates: Pick<AllRates, 'route'>, pax: number, whe
     const some = list.filter(test)
     return some.length ? some : list
   }
-  let pool = (rates.route as RouteOption[]).filter(o => o.service_type === 'airport_transfer' && sameCity(o.origin_city ?? o.city, where))
+  let pool = (rates.route as RouteOption[]).filter(o => !o.on_request && o.service_type === 'airport_transfer' && sameCity(o.origin_city ?? o.city, where))
   pool = prefer(pool, o => !isLayoverRoute({ route_name: o.route_name ?? o.name }))
   pool = prefer(pool, o => o.default_area !== false)
   pool = prefer(pool, o => o.starred === true)
@@ -123,7 +118,7 @@ export function airportTransfer(rates: Pick<AllRates, 'route'>, pax: number, whe
     byRoute.set(key, [...(byRoute.get(key) ?? []), o])
   }
   // A route with no vehicle for the party never wins on price.
-  const seats = (o: RateOption) => (o.capacity_max ?? 99) >= pax ? 0 : 1
+  const seats = (o: RateOption) => isNoVehicle(o.id) ? 1 : 0
   const toHotel = (o: RateOption) => /hotel/i.test(o.route_name ?? o.name) ? 0 : 1
   return [...byRoute.values()].map(tiers => vehicleFor(tiers, pax)!)
     .sort((a, b) => seats(a) - seats(b) || a.rateEur - b.rateEur || toHotel(a) - toHotel(b))[0] ?? null
@@ -135,14 +130,17 @@ type SightseeingType = 'day_tour' | 'half_day'
 function cityCars(rates: Pick<AllRates, 'route'>, pax: number, type: SightseeingType, near: (c: string | null | undefined) => boolean) {
   const byRoute = new Map<string, RouteOption[]>()
   for (const o of rates.route as RouteOption[]) {
-    if (o.service_type !== type || !near(o.origin_city ?? o.city) || (norm(o.destination_city) && !near(o.destination_city))) continue
+    if (o.on_request || o.service_type !== type || !near(o.origin_city ?? o.city) || (norm(o.destination_city) && !near(o.destination_city))) continue
     const key = o.id.split('__')[0]
     byRoute.set(key, [...(byRoute.get(key) ?? []), o])
   }
-  return [...byRoute.values()].map(tiers => {
+  const cars = [...byRoute.values()].map(tiers => {
     const car = vehicleFor(tiers, pax)!
     return { car, route_name: car.route_name ?? car.name, base_rate_eur: car.rateEur, is_preferred: car.starred === true, covers_sights: car.covers_sights ?? [] }
   })
+  // A route with no vehicle for the party has no price to win on.
+  const priced = cars.filter(c => !isNoVehicle(c.car.id))
+  return priced.length ? priced : cars
 }
 /** The cars from the city's usual pickup area, unless there are none. */
 const usualArea = <T extends { car: RateOption }>(cards: T[]): T[] => {
@@ -214,6 +212,29 @@ function hotelCity(day: GridDay, rates: AllRates): string | null {
 
 /** The words of a city name, for finding it in a route's name ("Hotel → Abu Simbel → Hotel"). */
 const words = (s: string | null | undefined) => norm(s).replace(/[^a-z0-9]+/g, ' ').trim()
+/**
+ * The jeeps a block's transport line asks for by the vehicle's name ("4x4
+ * Siwa day tour"), one per part of the line, in the block's city: the route it
+ * also names, else the cheapest. `only`: no part of the line is another car.
+ */
+export function askedJeeps(rates: Pick<AllRates, 'route'>, pax: number, transport: string | null | undefined, city: string | null | undefined): { cars: RateOption[]; only: boolean } {
+  const parts = String(transport ?? '').split(';').map(words).filter(Boolean)
+  const byRoute = new Map<string, RouteOption[]>()
+  for (const o of rates.route as RouteOption[]) {
+    if (!o.on_request || !(sameCity(o.origin_city ?? o.city, city) || sameCity(o.destination_city, city))) continue
+    const key = o.id.split('__')[0]
+    byRoute.set(key, [...(byRoute.get(key) ?? []), o])
+  }
+  const jeeps = [...byRoute.values()].map(tiers => vehicleFor(tiers, pax)!)
+  const labelOf = (o: RateOption) => o.name.match(/^(?:\d+ × )?(.*?) \(\d+ pax\)/)?.[1]
+  const cars = parts.map(part => {
+    const named = jeeps.filter(o => names(part, labelOf(o))).sort((a, b) => a.rateEur - b.rateEur)
+    return named.find(o => names(part, o.route_name)) ?? named[0]
+  })
+  const found = cars.filter((o): o is RouteOption => !!o)
+  return { cars: found.filter((o, i) => found.findIndex(x => x.id === o.id) === i), only: parts.length > 0 && found.length === parts.length }
+}
+
 const names = (label: string | null | undefined, place: string | null | undefined) =>
   !!words(place) && ` ${words(label)} `.includes(` ${words(place)} `)
 
@@ -307,6 +328,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   // Entrance fees: the paid attractions, as the library resolved them.
   const paidAttractions = pkg ? block.attractions.filter(a => !sightCovered(pkg, a)) : block.attractions
   if (pkg && paidAttractions.length < block.attractions.length) filled.push('entrance (in the package)')
+  const feeCities: (string | null | undefined)[] = []
   if (paidAttractions.length > 0) {
     const fees: SelectedItem[] = []
     for (const name of paidAttractions) {
@@ -316,6 +338,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
         const candidates = rates.entrance_fees.filter(o => norm(o.name) === norm(feeName))
         const opt = candidates.find(o => sameCity(o.city, city)) ?? candidates[0]
         if (opt) {
+          feeCities.push(opt.city)
           if (!fees.some(f => f.rateId === opt.id)) fees.push(item(opt))
         } else {
           toPick.push(`Entrance fee: ${name}`)
@@ -327,6 +350,15 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   } else {
     set('entrance_fees', [])
   }
+
+  // A road move whose sights are all where it ends (Cairo → Alexandria, the
+  // Alexandria sights, the night there): the guide and lunch are looked for
+  // there first, then in the city the day leaves from. The car still starts
+  // from that city.
+  const seenAt = block.night === 'move' && block.to_city && !isFlight(block)
+    && feeCities.length > 0 && feeCities.every(c => sameCity(c, block.to_city)) ? block.to_city : null
+  const place = seenAt ?? city
+  const otherwise = seenAt ? city : start
 
   // Guide.
   if (cover?.guide) {
@@ -342,8 +374,10 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
       ...rates.guide.filter(o => sameCity(o.city, where)),
       ...rates.guide.filter(o => !sameCity(o.city, where) && (o.cities ?? []).some(c => sameCity(c, where))),
     ]
-    const inCity = guidesIn(city)
-    const local = inCity.length ? inCity : start ? guidesIn(start) : []
+    // At the end of a road move only a guide based there: one who merely covers
+    // it (a Cairo guide who lists Abu Simbel) is no nearer than the start's own.
+    const inCity = seenAt ? rates.guide.filter(o => sameCity(o.city, seenAt)) : guidesIn(place)
+    const local = inCity.length ? inCity : otherwise ? guidesIn(otherwise) : []
     const pool = preferLanguage(local.length ? local : rates.guide.filter(o => !o.city), opts.guideLanguage)
     const kind = block.guide === 'assistant' ? /assistant/i : block.guide === 'spot' ? /spot/i : null
     const opt = kind ? pool.find(o => kind.test(o.name)) : pool.find(o => !/assistant|meet|spot/i.test(o.name)) ?? pool[0]
@@ -352,7 +386,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
       set('guide', [item(opt)])
       filled.push(label.toLowerCase())
     } else {
-      toPick.push(`${label} in ${city || 'this city'}`)
+      toPick.push(`${label} in ${place || 'this city'}`)
     }
   }
 
@@ -364,13 +398,13 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     if (cover?.meals[m]) continue // the package gives it
     if (/ship|camp|hotel|board/i.test(meal.venue ?? '')) continue
     const kind = new RegExp(m, 'i')
-    const opt = rates.meals.find(o => sameCity(o.city, city) && kind.test(o.category || o.name))
-      ?? (start ? rates.meals.find(o => sameCity(o.city, start) && kind.test(o.category || o.name)) : undefined)
+    const opt = rates.meals.find(o => sameCity(o.city, place) && kind.test(o.category || o.name))
+      ?? (otherwise ? rates.meals.find(o => sameCity(o.city, otherwise) && kind.test(o.category || o.name)) : undefined)
     if (opt) {
       meals.push(item(opt))
       filled.push(m)
     } else {
-      toPick.push(`${m[0].toUpperCase()}${m.slice(1)} in ${city || 'this city'}`)
+      toPick.push(`${m[0].toUpperCase()}${m.slice(1)} in ${place || 'this city'}`)
     }
   }
   set('meals', meals)
@@ -384,6 +418,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
       toPick.push(missing)
     }
   }
+  const jeeps = cover?.transport ? { cars: [], only: false } : askedJeeps(rates, pax, block.transport, city)
   const airport = (where: string | null) => airportTransfer(rates, pax, where)
   const comps = components(block)
   // The day flies in before the block's part of it (Cairo → Aswan, then the
@@ -435,7 +470,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   } else if (NO_CAR.test(block.transport ?? '')) {
     // Guests come to the dock themselves; a car from the hotel is an extra.
     filled.push('no car')
-  } else if (comps.hasSightseeing && block.day_type !== 'cruise') {
+  } else if (comps.hasSightseeing && block.day_type !== 'cruise' && !jeeps.only) {
     const dayTour = (o: RouteOption) => o.service_type === 'day_tour'
     const dayTrip = (o: RouteOption) => o.service_type === 'intercity_day_trip'
     const inCity = (o: RouteOption) => dayTour(o) && sameCity(o.origin_city ?? o.city, city) && (!norm(o.destination_city) || sameCity(o.destination_city, city))
@@ -500,6 +535,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     if (car) transport.unshift(...carItems(car.option))
     else if (city && !docksideCruiseStop({ city, accommodation_type: 'cruise' })) toPick.push(leavesShip ? `Sightseeing car in ${city}` : `Car aboard in ${city}`)
   }
+  for (const j of jeeps.cars) transport.push(item(j))
   if (keepsFlight && transport.length) {
     for (const t of day.slots.find(s => s.slotId === 'route')?.selectedItems ?? []) {
       if (t.serviceType === 'airport_transfer' && !transport.some(x => x.rateId === t.rateId)) transport.push(t)

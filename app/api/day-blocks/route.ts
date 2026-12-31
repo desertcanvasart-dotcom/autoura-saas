@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { pageReader } from '@/lib/viewer-reads'
 import { buildAliasIndex } from '@/lib/pricing/attraction-aliases'
 import type { FeeName } from '@/lib/pricing/alias-admin'
 import { checkBlockAttractions } from '@/lib/day-blocks/attraction-check'
@@ -29,9 +30,11 @@ export async function GET() {
     const { supabase, tenant_id, role } = auth
     if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
 
+    // Names only: the fees and packages behind them are closed to viewers.
+    const reader = pageReader(auth)
     const [blockRes, feeRes, aliasRes] = await Promise.all([
       supabase.from('day_blocks').select(BLOCK_COLS).eq('tenant_id', tenant_id).order('code'),
-      supabase.from('entrance_fees').select('attraction_name, city').eq('tenant_id', tenant_id).eq('is_active', true),
+      reader.from('entrance_fees').select('attraction_name, city').eq('tenant_id', tenant_id).eq('is_active', true),
       supabase.from('attraction_aliases').select('alias, canonical, tenant_id').eq('tenant_id', tenant_id).eq('is_active', true),
     ])
     if (blockRes.error) throw blockRes.error
@@ -44,7 +47,7 @@ export async function GET() {
     // ticket covers needs no fee of its own.
     const pkgIds = [...new Set((blockRes.data ?? []).map(b => b.land_package_id).filter((v): v is string => !!v))]
     const { data: pkgRows } = pkgIds.length
-      ? await supabase.from('land_packages').select('id, package_name, includes_entrance, covered_attractions').in('id', pkgIds)
+      ? await reader.from('land_packages').select('id, package_name, includes_entrance, covered_attractions').eq('tenant_id', tenant_id).in('id', pkgIds)
       : { data: [] as Array<{ id: string; package_name: string; includes_entrance: boolean; covered_attractions: string[] }> }
     const pkgById = new Map((pkgRows ?? []).map(p => [p.id, p]))
     const blocks = (blockRes.data ?? []).map(b => {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { isViewer, pageReader } from '@/lib/viewer-reads'
 import { supplierTypeKeysForBehaviors } from '@/lib/vocabulary-server'
 import { supplierTypesOrFilter } from '@/lib/suppliers/type-filter'
 
@@ -20,15 +21,16 @@ export async function GET(request: NextRequest) {
     const isActive = searchParams.get('is_active')
     const city = searchParams.get('city')
 
-    // Query suppliers filtered by transport types (RLS handles tenant filtering).
+    // Query suppliers filtered by transport types of this company.
     // Any of a supplier's roles, not only the legacy main supplier_type: a
     // hotel group that also runs cars was missing (documents audit, round 12).
     // The agency's own types that behave as transport count too, as on
     // /api/suppliers.
     const transportKeys = await supplierTypeKeysForBehaviors(supabase, ['transport_company', 'transport', 'driver'])
-    let query = supabase
+    let query = pageReader(authResult)
       .from('suppliers')
       .select('*')
+      .eq('tenant_id', authResult.tenant_id)
       .or(supplierTypesOrFilter(transportKeys) ?? 'supplier_type.in.(transport_company,transport,driver)')
       .order('company_name', { ascending: true })
 
@@ -58,7 +60,8 @@ export async function GET(request: NextRequest) {
       whatsapp: supplier.whatsapp || null,
       email: supplier.contact_email || null,
       vehicle_types: supplier.vehicle_types || [],
-      notes: supplier.notes || null,
+      // Free text about a supplier can hold prices.
+      notes: isViewer(authResult.role) ? null : supplier.notes || null,
       is_active: supplier.is_active,
       created_at: supplier.created_at,
     }))

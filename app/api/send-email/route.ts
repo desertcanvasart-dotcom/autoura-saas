@@ -1,7 +1,12 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
+import { confirmedKeys } from '@/lib/pricing/expired-prices'
+import { expiredGate } from '@/lib/pricing/expired-check'
 import { NextResponse } from 'next/server'
 import { previewResponse } from '@/lib/email/email-preview'
-import { generateEmailTemplate } from '@/lib/communication-utils'
+import { generateEmailTemplate } from '@/lib/email/itinerary-email'
+import { messageWording } from '@/lib/itineraries/language'
+import { sayer } from '@/lib/itineraries/wording'
 import { formatCurrency } from '@/lib/currency'
 import { currencyDecimals } from '@/lib/currency-totals'
 import { contractDepositPercent, contractSettingsFromTenant } from '@/lib/contract-terms'
@@ -15,7 +20,7 @@ import { resolveSender } from '@/lib/tenant-email-domain'
 import { checkAmountDeliverable } from '@/lib/pricing-guards'
 import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
-import { allowsIncomplete, describeGaps } from '@/lib/pricing/quote-completeness'
+import { allowsIncomplete, gapRefusal } from '@/lib/pricing/quote-completeness'
 
 async function handle(request: Request, preview: boolean) {
   // Staff only, and a per-person and per-company ceiling (lib/send-guard);
@@ -45,11 +50,11 @@ async function handle(request: Request, preview: boolean) {
       .eq('id', auth.tenant_id!)
       .maybeSingle()
 
-    const { itineraryId, clientName, clientEmail, pdfBase64, allow_incomplete } = await request.json()
+    const { itineraryId, clientName, clientEmail, pdfBase64, allow_incomplete, confirm_expired, breakdown } = await request.json()
 
     if (!clientEmail) {
       return NextResponse.json(
-        { success: false, error: 'Client email is required' },
+        { success: false, error: msg('Client email is required') },
         { status: 400 }
       )
     }
@@ -73,7 +78,7 @@ async function handle(request: Request, preview: boolean) {
 
     if (!itinerary) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary not found' },
+        { success: false, error: msg('Itinerary not found') },
         { status: 404 }
       )
     }
@@ -93,7 +98,7 @@ async function handle(request: Request, preview: boolean) {
     // A failed read must not become a smaller total (silent-empty is the enemy).
     if (daysError || servicesError) {
       return NextResponse.json(
-        { success: false, error: 'Could not read the itinerary services' },
+        { success: false, error: msg('Could not read the itinerary services') },
         { status: 500 }
       )
     }
@@ -115,23 +120,19 @@ async function handle(request: Request, preview: boolean) {
         { status: itineraryLines.status }
       )
     }
-    if (!itineraryLines.completeness.complete && !allowsIncomplete(allow_incomplete)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `${itineraryLines.completeness.gaps.length} service(s) have no price: ${describeGaps(itineraryLines.completeness.gaps)}. Add the costs on the itinerary, or send it anyway.`,
-          gaps: itineraryLines.completeness.gaps,
-        },
-        { status: 422 }
-      )
-    }
+    const refused = gapRefusal(itineraryLines.completeness, allowsIncomplete(allow_incomplete), { of: 'This trip has', hint: 'Add the costs on the itinerary, or send it anyway.' })
+    if (refused) return NextResponse.json(refused, { status: 422 })
+    const confirmExpired = confirmedKeys(confirm_expired)
+    // A preview sends nothing, so it does not ask.
+    const expired = preview ? null : await expiredGate(createAdminClient() as never, auth.tenant_id!, { itinerary_id: itineraryId }, { userId: auth.user!.id, confirmed: confirmExpired })
+    if (expired) return NextResponse.json(expired.json, { status: expired.status })
 
     // Itinerary email with PDF — output gate (harness Layer 2): never email a
     // non-deliverable price.
     const priceCheck = checkAmountDeliverable(totalCost, { currency })
     if (!priceCheck.ok) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary price is not deliverable', violations: priceCheck.violations },
+        { success: false, error: msg('Itinerary price is not deliverable'), violations: priceCheck.violations },
         { status: 422 }
       )
     }
@@ -155,6 +156,7 @@ async function handle(request: Request, preview: boolean) {
         appBase: appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url),
         sentBy: auth.user!.id,
         allowIncomplete: allowsIncomplete(allow_incomplete),
+        confirmExpired,
         // The page makes the PDF when it sends; a preview only names it.
         tripPdf: pdfBase64 || preview ? { filename: pdfName, base64: pdfBase64 || '', total: totalCost, currency } : null,
         copyCompany: true,
@@ -165,13 +167,16 @@ async function handle(request: Request, preview: boolean) {
     }
 
     // No client quote (a partner's trip, say): the PDF alone.
+    // In the customer's language when the PDF is (every sentence approved).
+    const wording = await messageWording(createAdminClient() as never, auth.tenant_id!, itinerary.id, breakdown === true)
+    const { phrase, say, money } = sayer(wording)
     // Generate email HTML
     const emailHtml = generateEmailTemplate(
       recipientName,
       itineraryCode,
-      tripName,
+      say(tripName),
       // ¥450,000, not "JPY 450000.00".
-      formatCurrency(totalCost, currency, { decimals: currencyDecimals(currency) }),
+      wording ? money(totalCost, currency) : formatCurrency(totalCost, currency, { decimals: currencyDecimals(currency) }),
       {
         company: tenant?.company_name || '',
         email: tenant?.contact_email || '',
@@ -179,10 +184,11 @@ async function handle(request: Request, preview: boolean) {
         website: tenant?.company_website || '',
       },
       // The deposit the operator asks for (Settings → Organization).
-      contractDepositPercent(contractSettingsFromTenant(tenant))
+      contractDepositPercent(contractSettingsFromTenant(tenant)),
+      wording,
     )
 
-    const subject = `Your Tour Itinerary - ${tripName} (${itineraryCode})`
+    const subject = phrase('Your Tour Itinerary - {trip} ({code})', { trip: say(tripName), code: itineraryCode })
     if (preview) {
       return previewResponse({ to: clientEmail, bcc: tenant?.contact_email || undefined, subject, html: emailHtml, attachments: [pdfName] })
     }
@@ -207,7 +213,7 @@ async function handle(request: Request, preview: boolean) {
         return NextResponse.json(
           {
             success: false,
-            error: 'Email is not configured.',
+            error: msg('Email is not configured.'),
             details:
               'Set RESEND_API_KEY and RESEND_FROM_EMAIL, and verify the sending domain in Resend.'
           },
@@ -215,7 +221,7 @@ async function handle(request: Request, preview: boolean) {
         )
       }
       return NextResponse.json(
-        { success: false, error: 'Failed to send email', message: result.error },
+        { success: false, error: msg('Failed to send email'), message: result.error },
         { status: 500 }
       )
     }
@@ -231,7 +237,7 @@ async function handle(request: Request, preview: boolean) {
     return NextResponse.json(
       {
         success: false,
-        error: 'Failed to send email',
+        error: msg('Failed to send email'),
         message: error instanceof Error ? error.message : 'Unknown error'
       },
       { status: 500 }

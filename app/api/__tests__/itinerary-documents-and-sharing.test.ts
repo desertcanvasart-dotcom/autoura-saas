@@ -78,7 +78,6 @@ describe('PDFs sent by WhatsApp', () => {
     for (const f of [
       'app/api/whatsapp/send-contract/route.ts',
       'app/api/whatsapp/send-invoice/route.ts',
-      'app/api/whatsapp/send-supplier-document/route.ts',
       // The WhatsApp quote route and the AI agent render through this.
       'lib/quotes/fresh-quote-pdf.ts',
     ]) {
@@ -87,7 +86,7 @@ describe('PDFs sent by WhatsApp', () => {
       expect(src, f).not.toContain('getPublicUrl')
       expect(src, f).toContain('uploadShareablePdf(')
     }
-    for (const f of ['lib/quotes/send-quote.ts', 'lib/whatsapp-ai-agent.ts']) {
+    for (const f of ['lib/quotes/send-quote.ts']) {
       const src = code(read(f))
       expect(src, f).not.toContain('getPublicUrl')
       expect(src, f).toContain('freshQuotePdf(')

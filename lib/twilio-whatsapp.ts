@@ -11,7 +11,8 @@
 // ============================================
 
 import twilio from 'twilio'
-import { whatsAppSenderFor } from './whatsapp-tenant'
+import { isWhatsAppUserId } from './whatsapp-phone'
+import { whatsAppSenderFor, whatsAppSenderDecision, noSenderMessage } from './whatsapp-tenant'
 
 // Types
 export interface WhatsAppMessage {
@@ -99,6 +100,8 @@ export async function listWhatsAppSenders(): Promise<Array<{ senderId: string; s
  * Converts various formats to: whatsapp:+201234567890
  */
 export function formatWhatsAppNumber(phone: string): string {
+  // Its digits would be somebody else's number.
+  if (isWhatsAppUserId(phone)) throw new Error('This person has not shared a phone number, and this WhatsApp number cannot write to them without one.')
   // Remove all non-digit characters
   let cleaned = phone.replace(/\D/g, '')
 
@@ -151,11 +154,10 @@ export async function sendWhatsAppMessage({
   try {
     const client = getTwilioClient()
     // The company's own number, else the shared one (lib/whatsapp-tenant).
-    const from = await whatsAppSenderFor(await adminForSender(), tenantId)
-
-    if (!from) {
-      throw new Error('TWILIO_WHATSAPP_FROM not configured')
-    }
+    // The company's own number, else the shared one when it is on it.
+    const sender = await whatsAppSenderDecision(await adminForSender(), tenantId)
+    if (sender.from === null) throw new Error(noSenderMessage(sender.reason))
+    const from = sender.from
 
     const formattedTo = formatWhatsAppNumber(to)
 
@@ -225,8 +227,9 @@ export async function sendWhatsAppTemplate({
 }): Promise<{ success: boolean; messageId?: string; error?: string }> {
   try {
     const client = getTwilioClient()
-    const from = await whatsAppSenderFor(await adminForSender(), tenantId)
-    if (!from) throw new Error('TWILIO_WHATSAPP_FROM not configured')
+    const sender = await whatsAppSenderDecision(await adminForSender(), tenantId)
+    if (sender.from === null) throw new Error(noSenderMessage(sender.reason))
+    const from = sender.from
     const callbackUrl =
       statusCallback ??
       (process.env.NEXT_PUBLIC_APP_URL ? `${process.env.NEXT_PUBLIC_APP_URL}/api/whatsapp/status-callback` : undefined)

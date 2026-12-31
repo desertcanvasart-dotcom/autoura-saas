@@ -182,7 +182,7 @@ export async function upsertMirroredDeparture(
     .maybeSingle()
 
   if (existing?.id) {
-    const { error } = await supabase.from('tour_departures').update(row).eq('id', existing.id)
+    const { error } = await supabase.from('tour_departures').update(row).eq('id', existing.id).eq('tenant_id', tenantId)
     if (error) throw error
     return { outcome: 'updated', departureId: existing.id as string }
   }

@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // ============================================
 // A band where each day starts
@@ -37,20 +38,22 @@ export function groupByDay<T>(lines: readonly T[], dayOf: (line: T) => number | 
 }
 
 export function DayBandRow({ day, columns }: { day: number | null; columns: number }) {
+  const { t } = useI18n()
   return (
     <tr className="bg-gray-50">
       <td colSpan={columns} className="px-4 py-1.5 text-xs font-semibold text-gray-600 uppercase tracking-wide">
-        {day === null ? 'Whole trip' : `Day ${day}`}
+        {day === null ? t('Whole trip') : t('Day {n}', { n: day })}
       </td>
     </tr>
   )
 }
 
 export function DayBandBlock({ day, children }: { day: number | null; children: ReactNode }) {
+  const { t } = useI18n()
   return (
     <div>
       <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide bg-gray-50 rounded px-2 py-1 mb-1">
-        {day === null ? 'Whole trip' : `Day ${day}`}
+        {day === null ? t('Whole trip') : t('Day {n}', { n: day })}
       </p>
       <div className="space-y-1">{children}</div>
     </div>

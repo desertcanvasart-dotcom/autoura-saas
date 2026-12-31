@@ -5,10 +5,12 @@
 // room's type), printed per hotel or Nile cruise with that stay's own dates.
 // Pure so the screen, the email and the tests build the same list.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
+
 export const ROOM_KINDS = ['double', 'twin', 'single', 'triple', 'family'] as const
 export type RoomKind = (typeof ROOM_KINDS)[number]
 export const ROOM_KIND_LABEL: Record<RoomKind, string> = {
-  double: 'Double', twin: 'Twin', single: 'Single', triple: 'Triple', family: 'Family',
+  double: msg('Double'), twin: msg('Twin'), single: msg('Single'), triple: msg('Triple'), family: msg('Family'),
 }
 export const isRoomKind = (v: unknown): v is RoomKind => typeof v === 'string' && (ROOM_KINDS as readonly string[]).includes(v)
 
@@ -37,10 +39,12 @@ const isChild = (t: Pick<Traveller, 'passenger_type'>) => t.passenger_type === '
 const isInfant = (t: Pick<Traveller, 'passenger_type'>) => t.passenger_type === 'infant'
 const surname = (t: Traveller) => (t.last_name ?? '').trim().toLowerCase()
 
+const NO_NAME = msg('Guest {n} (name to come)')
+
 /** "Mr John Smith", or "Guest 3 (name to come)" when the name isn't known yet. */
-export function guestName(t: Traveller, n: number): string {
+export function guestName(t: Traveller, n: number, words: Words = ENGLISH): string {
   const name = [t.first_name, t.last_name].map(x => (x ?? '').trim()).filter(Boolean).join(' ') || (t.full_name ?? '').trim()
-  if (!name || /^(tbc|tba|guest|traveller|passenger)\s*\d*$/i.test(name)) return `Guest ${n} (name to come)`
+  if (!name || /^(tbc|tba|guest|traveller|passenger)\s*\d*$/i.test(name)) return words.t(NO_NAME, { n })
   return [t.title?.trim(), name].filter(Boolean).join(' ')
 }
 
@@ -274,11 +278,11 @@ export function roomingHash(stay: Pick<Stay, 'check_in' | 'check_out'>, rooms: R
 }
 
 /** Why a list shouldn't go yet, as warnings (decision 8: it may still be sent). */
-export function roomingWarnings(rooms: Room[], unplaced: Traveller[]): string[] {
+export function roomingWarnings(rooms: Room[], unplaced: Traveller[], { tn }: Words = ENGLISH): string[] {
   const out: string[] = []
-  if (unplaced.length) out.push(`${unplaced.length} traveller${unplaced.length === 1 ? ' is' : 's are'} not in a room yet.`)
+  if (unplaced.length) out.push(tn(unplaced.length, { one: '{count} traveller is not in a room yet.', other: '{count} travellers are not in a room yet.' }))
   const n = numbering(rooms)
   const unnamed = rooms.flatMap(r => r.guests).filter(g => guestName(g, n(g)).endsWith('(name to come)')).length
-  if (unnamed) out.push(`${unnamed} name${unnamed === 1 ? ' is' : 's are'} still to come.`)
+  if (unnamed) out.push(tn(unnamed, { one: '{count} name is still to come.', other: '{count} names are still to come.' }))
   return out
 }

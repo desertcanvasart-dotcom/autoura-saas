@@ -9,6 +9,7 @@
 // supplier the agency has, airlines and cruise lines for a lunch.
 
 import { useEffect, useMemo, useState } from 'react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { useVocabulary } from '@/hooks/useVocabulary'
 import {
   supplierBehaviorsForService, groupSuppliersByCity, type SupplierOption,
@@ -55,6 +56,7 @@ export default function ServiceSupplierSelect({
   onChange: (next: { supplier_id: string | null; supplier_name: string | null }) => void
   className?: string
 }) {
+  const { t } = useI18n()
   const types = useMemo(() => supplierBehaviorsForService(serviceType), [serviceType])
   const typesKey = types.join(',')
   const { labelFor } = useVocabulary('supplier_type')
@@ -74,7 +76,7 @@ export default function ServiceSupplierSelect({
 
   const groups = useMemo(() => groupSuppliersByCity(inCity, ofKind), [inCity, ofKind])
   const listed = useMemo(() => new Set([...groups.inCity, ...groups.otherCities].map(s => s.id)), [groups])
-  const kindLabel = types.length ? labelFor(types[0]) : 'supplier'
+  const kindLabel = types.length ? labelFor(types[0]) : t('supplier')
 
   const all = [...groups.inCity, ...groups.otherCities]
   return (
@@ -88,23 +90,23 @@ export default function ServiceSupplierSelect({
       }}
       className={className}
     >
-      <option value="">-- No Supplier (Optional) --</option>
+      <option value="">{t('-- No Supplier (Optional) --')}</option>
       {/* The saved supplier stays selectable even when it is not of this kind or city. */}
       {supplierId && !listed.has(supplierId) && (
-        <option value={supplierId}>{supplierName || 'Selected supplier'}</option>
+        <option value={supplierId}>{supplierName || t('Selected supplier')}</option>
       )}
       {groups.inCity.length > 0 && (
-        <optgroup label={`${kindLabel} in ${city}`}>
+        <optgroup label={t('{what} in {city}', { what: kindLabel, city: city ?? '' })}>
           {groups.inCity.map(s => <option key={s.id} value={s.id}>{label(s)}</option>)}
         </optgroup>
       )}
       {groups.otherCities.length > 0 && (
-        <optgroup label={city && groups.inCity.length === 0 ? `No ${kindLabel.toLowerCase()} in ${city} — other cities` : `${kindLabel} in other cities`}>
+        <optgroup label={city && groups.inCity.length === 0 ? t('No {what} in {city} — other cities', { what: kindLabel.toLowerCase(), city }) : t('{what} in other cities', { what: kindLabel })}>
           {groups.otherCities.map(s => <option key={s.id} value={s.id}>{label(s)}</option>)}
         </optgroup>
       )}
-      {failed && <option disabled>Could not load suppliers — reopen to try again</option>}
-      {!failed && types.length > 0 && all.length === 0 && <option disabled>No {kindLabel.toLowerCase()} suppliers yet</option>}
+      {failed && <option disabled>{t('Could not load suppliers — reopen to try again')}</option>}
+      {!failed && types.length > 0 && all.length === 0 && <option disabled>{t('No {what} suppliers yet', { what: kindLabel.toLowerCase() })}</option>}
     </select>
   )
 }

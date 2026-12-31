@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { useRole } from '@/hooks/useRole'
 import type { PermissionRole } from '@/lib/roles'
 
@@ -43,6 +44,7 @@ export default function UrlTabs({
 }) {
   const pathname = usePathname()
   const params = useSearchParams()
+  const { t } = useI18n()
   const { visible, current } = useUrlTab(tabs, param)
 
   // A full-height page inside a tab (an inbox) sizes itself against
@@ -73,19 +75,19 @@ export default function UrlTabs({
         <div ref={stripRef} className="px-4 sm:px-6 pt-4">
           <div
             role="tablist"
-            aria-label={label}
+            aria-label={t(label)}
             className={
               variant === 'toggle'
                 ? 'inline-flex p-1 rounded-lg border border-gray-200 bg-white'
                 : 'flex gap-1 border-b border-gray-200 overflow-x-auto'
             }
           >
-            {visible.map(t => {
-              const active = t.key === current.key
+            {visible.map(tab => {
+              const active = tab.key === current.key
               return (
                 <Link
-                  key={t.key}
-                  href={hrefFor(t.key)}
+                  key={tab.key}
+                  href={hrefFor(tab.key)}
                   replace
                   scroll={false}
                   role="tab"
@@ -98,7 +100,7 @@ export default function UrlTabs({
                         }`
                   }
                 >
-                  {t.label}
+                  {t(tab.label)}
                 </Link>
               )
             })}
@@ -107,7 +109,7 @@ export default function UrlTabs({
       )}
       <div
         role="tabpanel"
-        aria-label={current.label}
+        aria-label={t(current.label)}
         style={{ '--app-chrome': `calc(3.5rem + ${stripHeight}px)` } as CSSProperties}
       >
         {current.render()}

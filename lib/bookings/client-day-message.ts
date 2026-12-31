@@ -11,7 +11,8 @@
 // covered yet still shows its time and service, never a made-up car.
 // No prices, no supplier names (the client deals with the agency).
 
-import { lineService } from '@/lib/bookings/service-label'
+import { humanService, lineService } from '@/lib/bookings/service-label'
+import { ES_DAY } from '@/lib/customer-language/booking-message-words'
 import { isCovered, isCancelled } from '@/lib/bookings/service-booking-states'
 
 export interface DayLine {
@@ -48,9 +49,9 @@ export function dayHasDetails(lines: DayLine[]): boolean {
   return lines.some(l => isCovered(l.status) && !!(clean(l.assigned_vehicle_plate) || clean(l.assigned_guide_name) || clean(l.driver_note)))
 }
 
-function dayName(iso: string): string {
+export function dayName(iso: string, language: 'en' | 'es' = 'en'): string {
   const d = new Date(`${iso}T00:00:00Z`)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(language === 'es' ? 'es-ES' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 }
 
 
@@ -61,22 +62,33 @@ export function buildClientDayMessage(m: {
   lines: DayLine[]
   /** "tomorrow" when the date is tomorrow; otherwise the date is named. */
   isTomorrow: boolean
+  /** The traveller's; English when absent. */
+  language?: 'en' | 'es'
 }): string {
-  const first = clean(m.clientName).split(/\s+/)[0] || 'there'
-  const out: string[] = [`Hello ${first},`, '', m.isTomorrow ? `Here are your details for tomorrow, ${dayName(m.date)}:` : `Here are your details for ${dayName(m.date)}:`]
+  const language = m.language ?? 'en'
+  const es = language === 'es'
+  const first = clean(m.clientName).split(/\s+/)[0]
+  const date = dayName(m.date, language)
+  const out: string[] = es
+    ? [ES_DAY.hello(first), '', m.isTomorrow ? ES_DAY.detailsTomorrow(date) : ES_DAY.detailsFor(date)]
+    : [`Hello ${first || 'there'},`, '', m.isTomorrow ? `Here are your details for tomorrow, ${date}:` : `Here are your details for ${date}:`]
+  const label = es
+    ? { pickup: ES_DAY.pickup, dropoff: ES_DAY.dropoff, car: ES_DAY.car, driver: ES_DAY.driver, guide: ES_DAY.guide }
+    : { pickup: 'Pickup', dropoff: 'Drop-off', car: 'Car', driver: 'Driver', guide: 'Guide' }
   for (const l of m.lines) {
-    const what = lineService(l)
+    // A described service is said as written; an undescribed one by its kind.
+    const what = es && !humanService(l.service_description) ? ES_DAY.kinds[clean(l.supplier_type)] ?? lineService(l) : lineService(l)
     const time = clean(l.service_time).slice(0, 5)
     out.push('', `${time ? `🕘 ${time} · ` : '• '}${what}`)
-    if (clean(l.pickup_location)) out.push(`📍 Pickup: ${clean(l.pickup_location)}`)
-    if (clean(l.dropoff_location)) out.push(`🏁 Drop-off: ${clean(l.dropoff_location)}`)
+    if (clean(l.pickup_location)) out.push(`📍 ${label.pickup}: ${clean(l.pickup_location)}`)
+    if (clean(l.dropoff_location)) out.push(`🏁 ${label.dropoff}: ${clean(l.dropoff_location)}`)
     if (isCovered(l.status)) {
-      if (clean(l.assigned_vehicle_plate)) out.push(`🚗 Car: ${clean(l.assigned_vehicle_plate)}`)
-      if (clean(l.driver_note)) out.push(`👤 Driver: ${clean(l.driver_note)}`)
-      if (clean(l.assigned_guide_name)) out.push(`🧭 Guide: ${clean(l.assigned_guide_name)}${clean(l.assigned_guide_phone) ? ` (${clean(l.assigned_guide_phone)})` : ''}`)
+      if (clean(l.assigned_vehicle_plate)) out.push(`🚗 ${label.car}: ${clean(l.assigned_vehicle_plate)}`)
+      if (clean(l.driver_note)) out.push(`👤 ${label.driver}: ${clean(l.driver_note)}`)
+      if (clean(l.assigned_guide_name)) out.push(`🧭 ${label.guide}: ${clean(l.assigned_guide_name)}${clean(l.assigned_guide_phone) ? ` (${clean(l.assigned_guide_phone)})` : ''}`)
     }
   }
-  out.push('', `Have a wonderful day!${clean(m.agency) ? ` — ${clean(m.agency)}` : ''}`)
+  out.push('', `${es ? ES_DAY.goodDay : 'Have a wonderful day!'}${clean(m.agency) ? ` — ${clean(m.agency)}` : ''}`)
   return out.join('\n')
 }
 

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
 import { roleAllows } from '@/lib/api-role-gate'
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
   ])
   if (error || recent instanceof Error) {
     console.error('Sales board failed:', error?.message ?? (recent as Error).message)
-    return fail('Could not load the sales board', 500)
+    return fail(msg('Could not load the sales board'), 500)
   }
   // Only the search and Block need these: without them the board still opens.
   const contacts = await contactsOf(auth.supabase, auth.tenant_id, data.map(c => c.client_id)).catch((e: Error) => {
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
   if (ctx instanceof NextResponse) return ctx
   const { auth, card } = ctx
   const body = await request.json().catch(() => null) as { client_id?: unknown } | null
-  if (!isUuid(body?.client_id)) return fail('Choose a client.')
+  if (!isUuid(body?.client_id)) return fail(msg('Choose a client.'))
 
   const { data: id, error } = await adminDb().rpc('open_sales_case', {
     p_tenant_id: auth.tenant_id, p_client_id: body.client_id, p_kind: 'request', p_source: 'direct',
@@ -74,8 +75,8 @@ export async function POST(request: NextRequest) {
   })
   if (error) {
     console.error('New sales request failed:', error.message)
-    return fail('Could not add the request', 500)
+    return fail(msg('Could not add the request'), 500)
   }
-  if (!id) return fail('This client is blocked, or is not one of yours.', 404)
+  if (!id) return fail(msg('This client is blocked, or is not one of yours.'), 404)
   return NextResponse.json({ success: true, data: { id } })
 }

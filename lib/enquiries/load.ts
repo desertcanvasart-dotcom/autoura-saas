@@ -24,6 +24,7 @@ export interface Conversation {
   contact_phone: string | null
   last_inbound_at: string | null
   last_outbound_at: string | null
+  assigned_team_member_id?: string | null
 }
 export interface Enquiry { facts: CaseFacts; talk: Talk; conversations: Conversation[]; step: EnquiryStep | null; savedTour: SavedTour | null }
 /** The day tour a website request names, and the one variation to price. */
@@ -41,7 +42,7 @@ function must<T>(what: string, r: { data: T | null; error: DbError | null }): T 
   return r.data
 }
 
-async function companyClock(admin: Admin, tenantId: string, now: Date): Promise<Clock> {
+export async function companyClock(admin: Admin, tenantId: string, now: Date): Promise<Clock> {
   const { data: t, error } = await admin.from('tenants').select('working_hours, timezone').eq('id', tenantId).single()
   if (error || !t) throw new Error(`enquiries: could not read the company: ${error?.message ?? 'not found'}`)
   const timeZone = resolveTimeZone(t.timezone)
@@ -81,8 +82,17 @@ export async function loadEnquiries(admin: Admin, tenantId: string, now: Date, c
   const conversations: Conversation[] = []
   for (const ids of chunks([...new Set(cases.map(c => c.client_id))])) {
     conversations.push(...must('conversations', await fetchAllPages<Conversation, DbError>((from, to) =>
-      admin.from('unified_conversations').select('id, client_id, whatsapp_conversation_id, contact_phone, last_inbound_at, last_outbound_at')
+      admin.from('unified_conversations').select('id, client_id, whatsapp_conversation_id, contact_phone, last_inbound_at, last_outbound_at, assigned_team_member_id')
         .eq('tenant_id', tenantId).in('client_id', ids).order('id').range(from, to) as never)))
+  }
+
+  // STOP on WhatsApp, or the link in an email: no follow-up until they write
+  // again, on any channel (owner, 2026-12-27).
+  const stoppedAt = new Map<string, string>()
+  for (const ids of chunks([...new Set(cases.map(c => c.client_id))])) {
+    for (const c of must('who asked us to stop', await admin.from('clients').select('id, do_not_contact_at').eq('tenant_id', tenantId).eq('do_not_contact', true).in('id', ids))) {
+      if (c.do_not_contact_at) stoppedAt.set(c.id, c.do_not_contact_at)
+    }
   }
 
   const of = new Map<string, Conversation[]>()
@@ -107,6 +117,11 @@ export async function loadEnquiries(admin: Admin, tenantId: string, now: Date, c
       admin.from('email_messages').select('unified_conversation_id, sent_at, created_at').eq('tenant_id', tenantId).eq('direction', 'outbound')
         .in('unified_conversation_id', part.map(v => v.id)).gte('created_at', since).order('id').range(from, to) as never))
     for (const m of mail) add(m.unified_conversation_id, m.sent_at ?? m.created_at)
+    // What a person answered in the website chat; not what the AI said there.
+    const web = must('website chats', await fetchAllPages<{ created_at: string; chat: { unified_conversation_id: string } }, DbError>((from, to) =>
+      admin.from('website_chat_messages').select('created_at, chat:website_chats!inner(unified_conversation_id)').eq('tenant_id', tenantId).eq('author', 'team')
+        .in('chat.unified_conversation_id', part.map(v => v.id)).gte('created_at', since).order('id').range(from, to) as never))
+    for (const m of web) add(m.chat.unified_conversation_id, m.created_at)
   }
 
   const saved = await savedTours(admin, tenantId, cases, clock)
@@ -117,7 +132,9 @@ export async function loadEnquiries(admin: Admin, tenantId: string, now: Date, c
     const from = last ? Date.parse(last) : 0
     const ours = [...mine.flatMap(v => [...(wrote.get(v.id) ?? []), ...(v.whatsapp_conversation_id ? wrote.get(v.whatsapp_conversation_id) ?? [] : [])]), ...sentSteps(c)]
       .filter(t => Date.parse(t) > from)
-    const talk: Talk = { lastInbound: last, ours, blocked: mine.some(v => !!findBlocked(blocked, v.contact_phone)) }
+    const talk: Talk = { lastInbound: last, ours, blocked: mine.some(v => !!findBlocked(blocked, v.contact_phone)),
+      // A new request on the website is writing to us too.
+      stopped: Math.max(from, Date.parse(c.enquiry?.at ?? '') || 0) <= Date.parse(stoppedAt.get(c.client_id) ?? '') }
     return { facts: c, talk, conversations: mine, step: enquiryStep(c, talk, clock, !!savedTour), savedTour }
   })
 }

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { syncBookingSuppliers } from '@/lib/bookings/booking-suppliers'
@@ -22,7 +23,7 @@ export async function POST(
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id, user } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const { id: bookingId } = await params
     const result = await syncBookingSuppliers(supabase, tenant_id, bookingId, {
@@ -52,10 +53,10 @@ export async function POST(
     return NextResponse.json({
       success: true,
       message: parts.join('; '),
-      data: { added: result.added, expenses_added: expensesAdded },
+      data: { added: result.added, replaced: result.replaced, expenses_added: expensesAdded },
     })
   } catch (error) {
     console.error('Sync suppliers error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

@@ -1,19 +1,17 @@
 import { effectiveItineraryTotal, totalWithBookingExtras } from '@/lib/itinerary-client-total'
-import { formatMoney } from '@/lib/currency-totals'
 import { createClient } from '@supabase/supabase-js'
 import { notFound, redirect } from 'next/navigation'
 import { openTripLinkForItinerary } from '@/lib/trip-page/one-link'
 import { pageAllowedHere } from '@/lib/customer-page/host-check'
 import {
   isValidShareToken,
-  toClientItinerary,
   toClientTripMessages,
   type ClientItinerary,
   type ClientTeamMember,
   type ClientTripEvent,
   type ClientTripMessage,
 } from '@/lib/itinerary-share'
-import { customerOvernight, hideNamesInClientItinerary, hideNamesInText, loadPropertyNameRule } from '@/lib/customer-page/property-names'
+import { hideNamesInText, loadPropertyNameRule } from '@/lib/customer-page/property-names'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
 import { sharePriceDecision } from '@/lib/itineraries/share-approval'
 import { recordEvent, viewIsNewVisit } from '@/lib/events/record'
@@ -28,7 +26,12 @@ import ItineraryMap from '@/components/ItineraryMap'
 import type { MapCity, MapDay, MapPin } from '@/lib/maps/route'
 import { dayTickets } from '@/lib/maps/travel'
 import { loadTripPins } from '@/lib/maps/trip-pins'
-import { dayDrives, documentDriveLine, ticketLine, type DriveDay } from '@/lib/maps/day-drives'
+import { clientTrip } from '@/lib/itineraries/client-trip'
+import { sharePageWording, shareTexts } from '@/lib/itineraries/language'
+import { sayer, type TripWording } from '@/lib/itineraries/wording'
+import { mapWords } from '@/lib/customer-language/itinerary-words'
+import { TRIP_WORDS, TRIP_WORDS_EN } from '@/lib/customer-language/trip-words'
+import { travellerPageWords } from '@/lib/customer-language/traveller-page-words'
 import type { RoadTimeRow } from '@/lib/maps/road-times'
 
 // ============================================
@@ -71,7 +74,7 @@ interface Operator {
   operatingCountry: string | null
 }
 
-async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary: ClientItinerary; operator: Operator; team: ClientTeamMember[]; events: ClientTripEvent[]; messages: ClientTripMessage[]; mapCities: MapCity[]; mapDays: MapDay[]; mapPins: MapPin[] } | null> {
+async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary: ClientItinerary; wording: TripWording | null; operator: Operator; team: ClientTeamMember[]; events: ClientTripEvent[]; messages: ClientTripMessage[]; mapCities: MapCity[]; mapDays: MapDay[]; mapPins: MapPin[] } | null> {
   if (!isValidShareToken(token)) return null
   const supabase = admin()
 
@@ -183,14 +186,6 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
   const { data: ticketRows } = dayIds.length
     ? await supabase.from('itinerary_services').select('itinerary_day_id, service_type, service_name').in('itinerary_day_id', dayIds)
     : { data: [] as Array<{ itinerary_day_id: string; service_type: string; service_name: string }> }
-  const ticketDays = new Set((ticketRows ?? []).filter(r => ticketLine(r.service_type)).map(r => r.itinerary_day_id))
-  const roadLines = new Map<number, string>()
-  const driveDays = (days ?? []).map(d => ({ ...d, ticket: ticketDays.has(d.id) })) as DriveDay[]
-  for (const drive of dayDrives(driveDays, (roadRows ?? []) as RoadTimeRow[])) {
-    const line = documentDriveLine(drive)
-    if (line) roadLines.set(drive.day_number, line)
-  }
-
   // The company's website look (Settings → Customer pages, migration 498):
   // the same frame, colours and typefaces as its quote page.
   const look = await loadCustomerLook(supabase as never, share.tenant_id)
@@ -199,21 +194,21 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
   // (docs/plans/HOTEL-CATEGORIES.md): every name below goes through it.
   const nameRule = await loadPropertyNameRule(supabase as never, share.tenant_id, { itineraryId: share.itinerary_id })
 
+  const trip = clientTrip({
+    // A withheld price does not reach the projection at all, so it cannot
+    // be rendered by accident.
+    itinerary: priceDecision.show ? { ...itinerary, total_cost: clientTotal } : { ...itinerary, total_cost: null },
+    days: days ?? [], stayLines: stayLines ?? [], ticketLines: ticketRows ?? [], roadRows: (roadRows ?? []) as RoadTimeRow[], nameRule,
+  })
+  // A hotel's pin gives the hotel away: none until names are shown.
+  const mapPins = (await loadTripPins(supabase as never, share.tenant_id, share.itinerary_id).catch(() => []))
+    .filter(p => !nameRule.hide || p.kind !== 'hotel')
+
   return {
     look,
-    // The property name is resolved HERE, from lines that stay in this
-    // function: only the name is handed to the projection.
-    itinerary: hideNamesInClientItinerary(toClientItinerary(
-      // A withheld price does not reach the projection at all, so it cannot
-      // be rendered by accident.
-      priceDecision.show ? { ...itinerary, total_cost: clientTotal } : { ...itinerary, total_cost: null },
-      (days ?? []).map(d => ({
-        ...d,
-        overnight_property:
-          customerOvernight((stayLines ?? []).filter(l => l.itinerary_day_id === d.id), nameRule)?.name ?? null,
-        road_line: roadLines.get(d.day_number) ?? null,
-      }))
-    ), nameRule),
+    itinerary: trip,
+    // The customer's language, once every sentence of this page is approved in it.
+    wording: await sharePageWording(supabase as never, share.tenant_id, share.itinerary_id, () => shareTexts(trip, mapPins)),
     mapCities: (cityRows ?? []) as MapCity[],
     // Only what the map draws from: no costs, suppliers or notes.
     mapDays: (days ?? []).map((d): MapDay => ({
@@ -221,9 +216,7 @@ async function loadShare(token: string): Promise<{ look: CustomerLook; itinerary
       is_cruise_day: d.is_cruise_day, day_type: d.day_type, intercity: d.intercity, transport_type: d.transport_type,
       tickets: dayTickets((ticketRows ?? []).filter(r => r.itinerary_day_id === d.id)),
     })),
-    // A hotel's pin gives the hotel away: none until names are shown.
-    mapPins: (await loadTripPins(supabase as never, share.tenant_id, share.itinerary_id).catch(() => []))
-      .filter(p => !nameRule.hide || p.kind !== 'hotel'),
+    mapPins,
     messages: toClientTripMessages((messageRows ?? []) as Array<Record<string, unknown>>),
     events: tripTeam.events,
     team: tripTeam.team,
@@ -259,10 +252,10 @@ function validTimeZone(tz: string | null | undefined): string | null {
   try { new Intl.DateTimeFormat('en-GB', { timeZone: tz }); return tz } catch { return null }
 }
 
-function fmtDate(d: string | null): string {
+function fmtDate(d: string | null, locale: string): string {
   if (!d) return ''
   try {
-    return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+    return new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
   } catch {
     return d
   }
@@ -278,7 +271,10 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   const data = await loadShare(token)
   if (!data) notFound()
 
-  const { look, itinerary: it, operator: op, team, events, messages, mapCities, mapDays, mapPins } = data
+  const { look, itinerary: it, wording, operator: op, team, events, messages, mapCities, mapDays, mapPins } = data
+  const { phrase, say, lines, title, road, party, money, locale } = sayer(wording)
+  const language = wording ? 'es' : 'en'
+  const date = (d: string | null) => fmtDate(d, locale)
   const EVENT_LABEL: Record<ClientTripEvent['kind'], string> = {
     departed: 'Departed', en_route: 'En route', arrived: 'Arrived',
     picked_up: 'Picked up', dropped_off: 'Dropped off',
@@ -293,8 +289,8 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
       const d = new Date(iso)
       const sameDay = dayIn(d) === todayStr
       return sameDay
-        ? d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone })
-        : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone })
+        ? d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone })
+        : d.toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone })
     } catch { return iso }
   }
   const todayStr = dayIn(new Date())
@@ -324,18 +320,18 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   const travellers = it.numAdults + it.numChildren
 
   return (
-    <CustomerFrame look={look}>
+    <CustomerFrame look={look} lang={language} words={travellerPageWords(language)}>
       <div style={{ ['--brand' as string]: op.brandHex }}>
       {/* Header, in the company's website look */}
       <section className={cs.hero} style={{ paddingBottom: 24 }}>
         <div className={cs.narrow}>
-          <p className={cs.eyebrow}>Your itinerary{it.code ? ` · ${it.code}` : ''}</p>
-          <h1 className={cs.display}>{it.tripName}</h1>
+          <p className={cs.eyebrow}>{phrase('Your itinerary')}{it.code ? ` · ${it.code}` : ''}</p>
+          <h1 className={cs.display}>{say(it.tripName)}</h1>
           <div className={cs.facts}>
-            {it.startDate && <span className={cs.fact}>Dates<strong>{fmtDate(it.startDate)}{it.endDate ? ` – ${fmtDate(it.endDate)}` : ''}</strong></span>}
-            {it.totalDays ? <span className={cs.fact}>Length<strong>{it.totalDays} days</strong></span> : null}
-            {travellers > 0 && <span className={cs.fact}>Travellers<strong>{it.party ?? travellers}</strong></span>}
-            {it.tier && <span className={cs.fact}>Service level<strong>{it.tier.charAt(0).toUpperCase() + it.tier.slice(1)}</strong></span>}
+            {it.startDate && <span className={cs.fact}>{phrase('Dates')}<strong>{date(it.startDate)}{it.endDate ? ` – ${date(it.endDate)}` : ''}</strong></span>}
+            {it.totalDays ? <span className={cs.fact}>{phrase('Length')}<strong>{phrase('{n} days', { n: it.totalDays })}</strong></span> : null}
+            {travellers > 0 && <span className={cs.fact}>{phrase('Travellers')}<strong>{it.party ? party(it.party) : travellers}</strong></span>}
+            {it.tier && <span className={cs.fact}>{phrase('Service level')}<strong>{say(it.tier.charAt(0).toUpperCase() + it.tier.slice(1))}</strong></span>}
           </div>
         </div>
       </section>
@@ -346,14 +342,15 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
           <ItineraryMap
             defaultExpanded
             forClient
-            title="Your route"
+            title={phrase('Your route')}
             color={op.brandHex}
             cities={mapCities}
             days={mapDays}
             pins={mapPins}
+            words={mapWords(language, { days: mapDays, pins: mapPins }, say)}
             taps={events.filter(e => e.lat !== null && e.lng !== null).map(e => ({
               lat: e.lat as number, lng: e.lng as number,
-              label: `${e.teamMemberName || 'Your team'} — ${EVENT_LABEL[e.kind]} · ${fmtTime(e.occurredAt)}`,
+              label: `${e.teamMemberName || phrase('Your team')} — ${phrase(EVENT_LABEL[e.kind])} · ${fmtTime(e.occurredAt)}`,
             }))}
           />
         </div>
@@ -369,22 +366,22 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                 </span>
                 <div className="min-w-0">
                   <h2 className="font-semibold text-gray-900">
-                    {day.title || `Day ${day.dayNumber}`}
+                    {wording ? title(day.title, day.dayNumber) : day.title || `Day ${day.dayNumber}`}
                   </h2>
                   <p className="text-xs text-gray-500">
-                    {fmtDate(day.date)}
-                    {day.city ? ` · ${day.city}` : ''}
-                    {day.overnightCity && day.overnightCity !== day.city ? ` → ${day.overnightCity}` : ''}
+                    {date(day.date)}
+                    {day.city ? ` · ${say(day.city)}` : ''}
+                    {day.overnightCity && day.overnightCity !== day.city ? ` → ${say(day.overnightCity)}` : ''}
                   </p>
                 </div>
               </div>
 
               <div className="px-5 pb-4 pt-3 sm:pl-[68px]">
                 {day.roadLine && (
-                  <p className="mb-2 text-xs text-gray-500">{day.roadLine}</p>
+                  <p className="mb-2 text-xs text-gray-500">{road(day.roadLine)}</p>
                 )}
                 {day.description && (
-                  <p className="text-sm text-gray-700 whitespace-pre-line">{day.description}</p>
+                  <p className="text-sm text-gray-700 whitespace-pre-line">{lines(day.description)}</p>
                 )}
 
                 {/* Where the night is spent: the hotel or ship by name, which
@@ -392,10 +389,10 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                     hotel_name column). */}
                 {(day.overnightProperty || day.overnightCity) && (
                   <p className="mt-3 text-sm text-gray-700">
-                    <span className="text-gray-500">Overnight:</span>{' '}
-                    <span className="font-medium">{day.overnightProperty || day.overnightCity}</span>
+                    <span className="text-gray-500">{phrase('Overnight:')}</span>{' '}
+                    <span className="font-medium">{say((day.overnightProperty || day.overnightCity)!)}</span>
                     {day.overnightProperty && day.overnightCity ? (
-                      <span className="text-gray-500">, {day.overnightCity}</span>
+                      <span className="text-gray-500">, {say(day.overnightCity)}</span>
                     ) : null}
                   </p>
                 )}
@@ -404,23 +401,23 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {day.attractions.map((a) => (
                       <span key={a} className="text-xs px-2 py-1 rounded-full border border-gray-200 bg-gray-50 text-gray-700">
-                        {a}
+                        {say(a)}
                       </span>
                     ))}
                   </div>
                 )}
 
                 <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-500">
-                  {day.isArrival && <span>✈️ Arrival</span>}
-                  {day.isDeparture && <span>✈️ Departure</span>}
+                  {day.isArrival && <span>✈️ {phrase('Arrival')}</span>}
+                  {day.isDeparture && <span>✈️ {phrase('Departure')}</span>}
                   {(day.flightFrom || day.flightTo) && (
-                    <span>🛫 {[day.flightFrom, day.flightTo].filter(Boolean).join(' → ')}</span>
+                    <span>🛫 {[day.flightFrom, day.flightTo].filter(f => f !== null).map(say).join(' → ')}</span>
                   )}
-                  {day.isCruiseDay && <span>🚢 Cruise</span>}
-                  {day.isFreeDay && <span>🌴 Free day</span>}
-                  {day.lunchIncluded && <span>🍽 Lunch included</span>}
-                  {day.dinnerIncluded && <span>🌙 Dinner included</span>}
-                  {day.hotelIncluded && <span>🏨 {day.hotelName || 'Hotel included'}</span>}
+                  {day.isCruiseDay && <span>🚢 {phrase('Cruise')}</span>}
+                  {day.isFreeDay && <span>🌴 {phrase('Free day')}</span>}
+                  {day.lunchIncluded && <span>🍽 {phrase('Lunch included')}</span>}
+                  {day.dinnerIncluded && <span>🌙 {phrase('Dinner included')}</span>}
+                  {day.hotelIncluded && <span>🏨 {day.hotelName || phrase('Hotel included')}</span>}
                 </div>
               </div>
             </li>
@@ -430,15 +427,15 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         {/* Live updates — the checkpoint log, newest first */}
         {events.length > 0 && (
           <section className="mt-8">
-            <h2 className="text-lg font-semibold text-gray-900 mb-3">Live updates</h2>
+            <h2 className="text-lg font-semibold text-gray-900 mb-3">{phrase('Live updates')}</h2>
             <ol className="bg-white rounded-xl border border-gray-200 shadow-sm divide-y divide-gray-100">
               {events.map((e, i) => (
                 <li key={i} className="px-4 py-3 flex items-center gap-3">
                   <span className={`shrink-0 w-2 h-2 rounded-full ${i === 0 ? 'animate-pulse' : ''}`} style={{ background: op.brandHex }} />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-gray-900">
-                      <span className="font-medium">{e.teamMemberName || 'Your team'}</span>
-                      {' — '}{EVENT_LABEL[e.kind]}
+                      <span className="font-medium">{e.teamMemberName || phrase('Your team')}</span>
+                      {' — '}{phrase(EVENT_LABEL[e.kind])}
                     </p>
                   </div>
                   <div className="shrink-0 flex items-center gap-2 text-xs text-gray-500">
@@ -448,7 +445,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                         target="_blank" rel="noopener noreferrer"
                         className="underline"
                       >
-                        📍 map
+                        📍 {phrase('map')}
                       </a>
                     )}
                     <span>{fmtTime(e.occurredAt)}</span>
@@ -462,7 +459,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         {/* Your team — confirmed assignments only; contacts for the people */}
         {team.length > 0 && (
           <section className="mt-8">
-            <h2 className="text-lg font-semibold text-gray-900 mb-3">Who&rsquo;s with you</h2>
+            <h2 className="text-lg font-semibold text-gray-900 mb-3">{phrase('Who’s with you')}</h2>
             <ul className="grid gap-3 sm:grid-cols-2">
               {team.map((m, i) => (
                 <li key={i} className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 flex gap-3">
@@ -475,16 +472,16 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                     </span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs text-gray-500">{TEAM_META[m.type].label}</p>
+                    <p className="text-xs text-gray-500">{phrase(TEAM_META[m.type].label)}</p>
                     <p className="font-semibold text-gray-900 truncate">{m.name}</p>
                     {m.type === 'vehicle' && m.driverName && (
-                      <p className="text-xs text-gray-600">Driver: {m.driverName}</p>
+                      <p className="text-xs text-gray-600">{phrase('Driver: {name}', { name: m.driverName })}</p>
                     )}
                     <p className="text-xs text-gray-500 mt-0.5">
-                      {fmtDate(m.startDate)}{m.endDate && m.endDate !== m.startDate ? ` – ${fmtDate(m.endDate)}` : ''}
+                      {date(m.startDate)}{m.endDate && m.endDate !== m.startDate ? ` – ${date(m.endDate)}` : ''}
                       {withYouToday(m) && (
                         <span className="ml-2 inline-block px-1.5 py-0.5 rounded text-white text-[10px] font-medium align-middle" style={{ background: op.brandHex }}>
-                          with you today
+                          {phrase('with you today')}
                         </span>
                       )}
                     </p>
@@ -499,7 +496,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
                         {m.phone && (
                           <a href={telLink(m.phone)}
                              className="text-xs px-2.5 py-1 rounded-full border border-gray-300 text-gray-700 font-medium">
-                            Call
+                            {phrase('Call')}
                           </a>
                         )}
                       </p>
@@ -515,23 +512,23 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         {it.totalPrice !== null && it.totalPrice > 0 && (
           <div className="mt-8 bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">Total for {it.party ?? `${travellers || 'your'} traveller${travellers === 1 ? '' : 's'}`}</p>
+              <p className="text-sm text-gray-500">{phrase('Total for {who}', { who: it.party ? party(it.party) : travellers ? phrase(travellers === 1 ? '{n} traveller' : '{n} travellers', { n: travellers }) : phrase('your travellers') })}</p>
               <p className="text-2xl font-bold text-gray-900">
-                {it.currency ? formatMoney(it.totalPrice, it.currency) : it.totalPrice.toLocaleString('en-US', { maximumFractionDigits: 2 })}
+                {it.currency ? money(it.totalPrice, it.currency) : it.totalPrice.toLocaleString(wording ? locale : 'en-US', { maximumFractionDigits: 2 })}
               </p>
             </div>
-            {it.code && <span className="text-xs text-gray-400">Ref: {it.code}</span>}
+            {it.code && <span className="text-xs text-gray-400">{phrase('Ref: {code}', { code: it.code })}</span>}
           </div>
         )}
 
         {/* The trip thread — two-way with the office (mig 291) */}
-        <TripChat token={token} brandHex={op.brandHex} operatorName={op.name} initialMessages={messages} />
+        <TripChat token={token} brandHex={op.brandHex} operatorName={op.name} initialMessages={messages} words={wording?.words} locale={locale} />
 
         {/* Report a problem — lands as an urgent task in the operator's app */}
-        <ReportProblem endpoint={`/api/share/${token}/report`} brandHex={op.brandHex} />
+        <ReportProblem endpoint={`/api/share/${token}/report`} brandHex={op.brandHex} w={wording ? TRIP_WORDS.es : TRIP_WORDS_EN} errors={wording?.words} />
 
         <p className="mt-8 text-xs" style={{ opacity: 0.6 }}>
-          This page always shows the latest version of your itinerary.
+          {phrase('This page always shows the latest version of your itinerary.')}
         </p>
       </div>
       </div>

@@ -5,14 +5,16 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
   MessageSquare, Send, Phone, User, Clock, Paperclip,
-  Sparkles, RefreshCw, Plus, CheckCheck, Check,
+  Calculator, RefreshCw, Plus, CheckCheck, Check,
   AlertCircle, X, Languages, ChevronDown, Loader2,
   Trash2, UserPlus, Users, History, ArrowRight,
   Settings, Filter, UserCheck, UserX, Ban, ArrowDown
 } from 'lucide-react'
+import UnknownPrices from '@/components/copilot/UnknownPrices'
 import CopilotSuggestPanel from '@/components/CopilotSuggestPanel'
 import { showToast } from '@/app/contexts/ToastContext'
-import MessageMedia, { hasMedia, mediaLabel } from '@/components/whatsapp/MessageMedia'
+import MessageMedia, { hasMedia } from '@/components/whatsapp/MessageMedia'
+import { mediaLabel } from '@/lib/whatsapp/last-message'
 import { isPhotoMessage, photoLine, photoRead } from '@/lib/whatsapp/photo-text'
 import VoiceRecorder from '@/components/whatsapp/VoiceRecorder'
 import { SENDABLE_ACCEPT, checkSendable } from '@/lib/whatsapp/attachments'
@@ -20,13 +22,17 @@ import { messageWords } from '@/lib/whatsapp/transcript'
 import { requestBadgeRefresh } from '@/lib/use-inbox-unread'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { stashConversation, toUrlBase64 } from '@/lib/grid-handoff'
-import { ParseChoice, type ParseMode } from '@/components/inbox/ParseChoice'
+import type { ParseMode } from '@/components/inbox/ParseChoice'
+import NotOnTeamNotice from '@/components/inbox/NotOnTeamNotice'
+import ChatMenu from '@/components/whatsapp/ChatMenu'
 import { useRole } from '@/hooks/useRole'
 import { useBlockedNumbers } from '@/components/whatsapp/useBlockedNumbers'
 import { findBlocked } from '@/lib/whatsapp-blocked'
 import MessageBox from '@/components/whatsapp/MessageBox'
 import PolishBar from '@/components/whatsapp/PolishBar'
 import ChatBookingBar from '@/components/booking/ChatBookingBar'
+import { chatPhone, chatPhoneText } from '@/lib/whatsapp-phone'
+import ChatRequestBar from '@/components/inbox/ChatRequestBar'
 import FollowUpNotice from '@/components/whatsapp/FollowUpNotice'
 import { useStickToBottom } from '@/components/whatsapp/useStickToBottom'
 import { MESSAGE_PAGE, mayHaveOlder, mergeNewest, prependOlder } from '@/lib/whatsapp/message-pages'
@@ -69,6 +75,8 @@ interface SalesAgent {
 interface Conversation {
   id: string
   phone_number: string
+  /** Shown when WhatsApp gave no number. */
+  wa_username?: string | null
   client_id: string | null
   client_name: string | null
   last_message: string | null
@@ -86,6 +94,10 @@ interface Conversation {
     client_code: string
   } | null
 }
+
+/** Their number, or their WhatsApp username when they did not share it. */
+const addressText = (c: { phone_number: string; wa_username?: string | null }) =>
+  chatPhone(c.phone_number) ?? (c.wa_username ? `@${c.wa_username} · ${chatPhoneText(c.phone_number)}` : chatPhoneText(c.phone_number))
 
 interface Message {
   id: string
@@ -192,7 +204,7 @@ function AgentSelector({
         ) : (
           <>
             <UserX className="w-4 h-4 text-gray-400" />
-            <span className="text-gray-500">Unassigned</span>
+            <span className="text-gray-600">Nobody yet</span>
           </>
         )}
         <ChevronDown className="w-4 h-4 text-gray-400" />
@@ -216,7 +228,7 @@ function AgentSelector({
               className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 border-b border-gray-100"
             >
               <UserX className="w-4 h-4 text-gray-400" />
-              <span>Unassign</span>
+              <span>Nobody (unassign)</span>
             </button>
 
             {/* Agent List */}
@@ -344,7 +356,7 @@ function DeleteConfirmationModal({
   onCancel: () => void
   isDeleting: boolean
 }) {
-  const displayName = conversation.client_name || conversation.clients?.full_name || conversation.phone_number
+  const displayName = conversation.client_name || conversation.clients?.full_name || addressText(conversation)
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -369,7 +381,7 @@ function DeleteConfirmationModal({
               </div>
               <div>
                 <p className="font-medium text-gray-900">{displayName}</p>
-                <p className="text-sm text-gray-500">{conversation.phone_number}</p>
+                <p className="text-sm text-gray-500">{addressText(conversation)}</p>
               </div>
             </div>
           </div>
@@ -550,6 +562,7 @@ export default function WhatsAppInboxPage() {
   const blockDialog = useConfirmDialog()
   const [blockBusy, setBlockBusy] = useState(false)
   const [acceptedDraftId, setAcceptedDraftId] = useState<string | null>(null)
+  const [unknownPrices, setUnknownPrices] = useState<string[]>([])
   const [messages, setMessages] = useState<Message[]>([])
   const [newMessage, setNewMessage] = useState('')
   // The customer's trips ahead (ChatBookingBar), and the message being added as an extra.
@@ -573,8 +586,8 @@ export default function WhatsAppInboxPage() {
   // Where the reader was before older messages went in above, to keep them there.
   const keepPlaceRef = useRef<{ height: number; top: number } | null>(null)
   const [sending, setSending] = useState(false)
-  // WhatsApp's 24-hour window (components/whatsapp/FollowUpNotice): closed = a typed message would be refused.
-  const [windowOpen, setWindowOpen] = useState(true)
+  // Why a typed message would be refused (components/whatsapp/FollowUpNotice): 24 hours over, or they said stop.
+  const [refusal, setRefusal] = useState<string | null>(null)
   // A voice note being recorded or reviewed takes the send box's place.
   const [voiceActive, setVoiceActive] = useState(false)
   // A file chosen with the attach button; the typed text goes with it as the caption.
@@ -587,6 +600,12 @@ export default function WhatsAppInboxPage() {
   // Agents state
   const [agents, setAgents] = useState<SalesAgent[]>([])
   const [currentAgentId, setCurrentAgentId] = useState<string | null>(null) // The logged-in agent
+  const [agentsRead, setAgentsRead] = useState(false)
+  // Not on the team list: answering a chat cannot make it theirs.
+  const nobodyOnTeam = agentsRead && !currentAgentId && !isViewer
+  // Whether chats fill a request card here (ChatRequestBar says). Where they do
+  // not, "Quote this chat" stays in sight.
+  const [readsRequests, setReadsRequests] = useState(true)
   const [showAgentsModal, setShowAgentsModal] = useState(false)
   const [assigningConversation, setAssigningConversation] = useState(false)
 
@@ -625,6 +644,7 @@ export default function WhatsAppInboxPage() {
         setAgents(data.agents || [])
         // Who "Mine" and "Claim for myself" mean (the route works it out).
         setCurrentAgentId(data.current_agent_id ?? null)
+        setAgentsRead(true)
       }
     } catch (error) {
       console.error('Error fetching agents:', error)
@@ -742,7 +762,10 @@ export default function WhatsAppInboxPage() {
   // Answering a chat nobody holds makes it yours (lib/inbox/who-replied): show
   // it on the chat and in the list without waiting for a reload.
   const showNewOwner = (conversationId: string, owner: { id: string } | null | undefined) => {
-    if (!owner) return
+    if (!owner) {
+      if (nobodyOnTeam && !selectedConversation?.assigned_agent) showToast('warning', 'Sent, but this chat still has no owner: your login is not linked to anyone on the team.')
+      return
+    }
     const agent = agents.find(a => a.id === owner.id)
     if (!agent) return
     const give = (c: Conversation) => (c.id === conversationId ? { ...c, assigned_agent: agent } : c)
@@ -777,7 +800,7 @@ export default function WhatsAppInboxPage() {
       if (res.ok) {
         const data = await res.json()
         setSelectedConversation(data.conversation)
-        setConversations(prev => prev.map(c => c.id === data.conversation.id ? data.conversation : c))
+        setConversations(prev => prev.map(c => c.id === data.conversation.id ? { ...c, ...data.conversation } : c))
         fetchActivity(selectedConversation.id)
       }
     } catch (error) {
@@ -792,8 +815,7 @@ export default function WhatsAppInboxPage() {
     if (currentAgentId) {
       assignConversation(currentAgentId, 'claim')
     } else {
-      showToast('warning', 'You are not a WhatsApp agent yet — add yourself in Manage Agents with your login email')
-      setShowAgentsModal(true)
+      showToast('warning', 'Your login is not linked to anyone on the team yet. See the note above the chats.')
     }
   }
 
@@ -817,13 +839,16 @@ export default function WhatsAppInboxPage() {
   // count it as unread until you clicked away and back.
   const selectedBlock = selectedConversation ? findBlocked(blockedNumbers.blocked, selectedConversation.phone_number) : null
 
+  const chatName = selectedConversation ? selectedConversation.client_name || selectedConversation.clients?.full_name || addressText(selectedConversation) : ''
+
   const toggleBlock = async () => {
     if (!selectedConversation || blockBusy) return
     const phone = selectedConversation.phone_number
+    const who = chatPhone(phone) ?? (selectedConversation.client_name || 'This person')
     if (!selectedBlock) {
       const ok = await blockDialog.confirm({
-        title: 'Block this number?',
-        message: `New WhatsApp messages from ${phone} will be ignored: not shown in the inbox, no notification, no lead, no AI reply. They can still send to your number — this blocks inside Autoura only. You can unblock it any time.`,
+        title: chatPhone(phone) ? 'Block this number?' : 'Block this person?',
+        message: `New WhatsApp messages from ${who} will be ignored: not shown in the inbox, no notification, no lead, no AI reply. They can still send to your number — this blocks inside Autoura only. You can unblock it any time.`,
         variant: 'danger',
         confirmText: 'Block',
       })
@@ -832,7 +857,7 @@ export default function WhatsAppInboxPage() {
     setBlockBusy(true)
     const r = selectedBlock ? await blockedNumbers.unblock(phone) : await blockedNumbers.block(phone)
     setBlockBusy(false)
-    if (r.ok) showToast('success', selectedBlock ? `${phone} unblocked` : `${phone} blocked`)
+    if (r.ok) showToast('success', selectedBlock ? `${who} unblocked` : `${who} blocked`)
     else showToast('error', r.error)
   }
 
@@ -960,6 +985,7 @@ export default function WhatsAppInboxPage() {
             }),
           }).catch(() => {})
           setAcceptedDraftId(null)
+          setUnknownPrices([])
         }
         // Log reply activity
         if (currentAgentId) {
@@ -1003,7 +1029,7 @@ export default function WhatsAppInboxPage() {
     }
   }
 
-  // Parse conversation
+  // Read the whole chat into the Quote Builder, or into a trip plan
   const [readingPhotos, setReadingPhotos] = useState(false)
   const parseConversation = async (mode: ParseMode = 'price') => {
     if (!selectedConversation || messages.length === 0 || readingPhotos) return
@@ -1034,9 +1060,11 @@ export default function WhatsAppInboxPage() {
     // days, prices them, and saves onto the CRM client. The text goes by
     // sessionStorage, not the URL (lib/grid-handoff.ts).
     const handoff = stashConversation(conversationText)
+    const known = chatPhone(selectedConversation.phone_number)
+    const phone: { phone?: string } = known ? { phone: known } : {}
     const params = new URLSearchParams(handoff
-      ? { handoff, source: 'whatsapp', phone: selectedConversation.phone_number }
-      : { conversation: toUrlBase64(conversationText), encoded: 'base64', source: 'whatsapp', phone: selectedConversation.phone_number })
+      ? { handoff, source: 'whatsapp', ...phone }
+      : { conversation: toUrlBase64(conversationText), encoded: 'base64', source: 'whatsapp', ...phone })
     if (selectedConversation.client_id) params.set('clientId', selectedConversation.client_id)
     const clientName = selectedConversation.clients?.full_name || selectedConversation.client_name
     if (clientName) params.set('clientName', clientName)
@@ -1048,7 +1076,7 @@ export default function WhatsAppInboxPage() {
   // Select conversation
   const selectConversation = (conv: Conversation) => {
     setSelectedConversation(conv)
-    setWindowOpen(true) // until FollowUpNotice has read this conversation's window
+    setRefusal(null) // until FollowUpNotice has read this conversation's rules
     fetchMessages(conv.id, true)
     fetchActivity(conv.id)
     if (conv.unread_count > 0) markAsRead(conv.id)
@@ -1058,6 +1086,7 @@ export default function WhatsAppInboxPage() {
     setExtraFrom(null)
     setTranslatedMessage('')
     setAcceptedDraftId(null)
+    setUnknownPrices([])
     setIncomingTranslations({})
     setShowOriginalMap({})
   }
@@ -1137,7 +1166,7 @@ export default function WhatsAppInboxPage() {
             {[
               { key: 'all', label: 'All' },
               { key: 'mine', label: 'Mine' },
-              { key: 'unassigned', label: 'Unassigned' }
+              { key: 'unassigned', label: 'Nobody yet' }
             ].map(tab => (
               <button
                 key={tab.key}
@@ -1162,11 +1191,13 @@ export default function WhatsAppInboxPage() {
           </div>
         </div>
 
+        {nobodyOnTeam && <NotOnTeamNotice onLinked={fetchAgents} />}
+
         <div className="flex-1 overflow-y-auto">
           {loading ? (
             <div className="flex items-center justify-center h-32"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#25D366]"></div></div>
           ) : conversations.length === 0 ? (
-            <div className="p-6 text-center text-gray-500"><MessageSquare className="w-10 h-10 mx-auto mb-2 text-gray-300" /><p className="text-sm">{filterMode === 'mine' && !currentAgentId ? 'You are not a WhatsApp agent yet — add yourself in Manage Agents with your login email.' : 'No conversations'}</p></div>
+            <div className="p-6 text-center text-gray-500"><MessageSquare className="w-10 h-10 mx-auto mb-2 text-gray-300" /><p className="text-sm">{filterMode === 'mine' && !currentAgentId ? 'Your login is not linked to anyone on the team yet, so no chat can be yours. See the note above.' : 'No conversations'}</p></div>
           ) : (
             conversations.map((conv) => (
               <div
@@ -1188,7 +1219,7 @@ export default function WhatsAppInboxPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium text-gray-900 truncate">{conv.client_name || conv.clients?.full_name || conv.phone_number}</p>
+                      <p className="text-sm font-medium text-gray-900 truncate">{conv.client_name || conv.clients?.full_name || addressText(conv)}</p>
                       <div className="flex items-center gap-1">
                         {conv.last_message_at && <span className="text-xs text-gray-500">{formatTime(conv.last_message_at)}</span>}
                         <button onClick={(e) => { e.stopPropagation(); setConversationToDelete(conv) }} className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded opacity-0 group-hover:opacity-100 transition-opacity ml-1" title="Delete">
@@ -1201,8 +1232,8 @@ export default function WhatsAppInboxPage() {
                       {conv.unread_count > 0 && <span className="px-1.5 py-0.5 text-xs font-medium bg-[#25D366] text-white rounded-full">{conv.unread_count}</span>}
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <p className="text-xs text-gray-400">{conv.phone_number}</p>
-                      {!conv.assigned_agent && <span className="text-xs text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">Unassigned</span>}
+                      {(conv.client_name || conv.clients?.full_name) && <p className="text-xs text-gray-500 truncate">{addressText(conv)}</p>}
+                      {!conv.assigned_agent && <span className="text-xs text-gray-600 whitespace-nowrap">Nobody yet</span>}
                     </div>
                   </div>
                 </div>
@@ -1217,20 +1248,35 @@ export default function WhatsAppInboxPage() {
         {selectedConversation ? (
           <>
             {/* Chat Header */}
-            <div className="p-4 bg-white border-b border-gray-200">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center"><User className="w-5 h-5 text-gray-500" /></div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-900">{selectedConversation.client_name || selectedConversation.clients?.full_name || selectedConversation.phone_number}</p>
-                    <p className="text-xs text-gray-500">
-                      {selectedConversation.phone_number}
-                      {selectedBlock && <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-medium"><Ban className="w-3 h-3" />Blocked — new messages are ignored</span>}
+            <div className="px-4 py-3 bg-white border-b border-gray-200">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm">
+                    {selectedConversation.client_id ? (
+                      <Link href={`/clients/${selectedConversation.client_id}`} className="font-medium text-gray-900 hover:underline" title="Open the client">{chatName}</Link>
+                    ) : (
+                      <>
+                        <span className="font-medium text-gray-900">{chatName}</span>
+                        <Link href={`/clients/new?phone=${chatPhone(selectedConversation.phone_number) ?? ''}`} className="ml-2 text-primary-700 hover:underline">Add as client</Link>
+                      </>
+                    )}
+                  </p>
+                  {(chatName !== addressText(selectedConversation) || selectedBlock) && (
+                    <p className="truncate text-xs text-gray-500">
+                      {chatName !== addressText(selectedConversation) && addressText(selectedConversation)}
+                      {selectedBlock && <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-xs font-medium"><Ban className="w-3 h-3" aria-hidden />Blocked: new messages are ignored</span>}
                     </p>
-                  </div>
+                  )}
                 </div>
-                <div className="flex items-center gap-2">
-                  {/* Agent Selector */}
+                <div className="flex shrink-0 items-center gap-2">
+                  {readingPhotos ? (
+                    <span role="status" className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />Reading photos…</span>
+                  ) : !readsRequests && !isViewer && (
+                    <button type="button" onClick={() => { void parseConversation('price') }} disabled={messages.length === 0} title="Reads the days and photos into the Quote Builder"
+                      className="flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+                      <Calculator className="w-4 h-4" aria-hidden />Quote this chat
+                    </button>
+                  )}
                   <AgentSelector
                     agents={agents}
                     selectedAgent={selectedConversation.assigned_agent || null}
@@ -1238,29 +1284,15 @@ export default function WhatsAppInboxPage() {
                     onClaim={claimConversation}
                     isLoading={assigningConversation}
                   />
-                  {/* Activity Toggle */}
-                  <button onClick={() => setShowActivity(!showActivity)} className={`p-2 rounded-lg ${showActivity ? 'bg-primary-100 text-primary-600' : 'text-gray-500 hover:bg-gray-100'}`} title="Activity History">
-                    <History className="w-4 h-4" />
-                  </button>
-                  {canBlock && (
-                    <button
-                      onClick={toggleBlock}
-                      disabled={blockBusy}
-                      className={`p-2 rounded-lg disabled:opacity-50 ${selectedBlock ? 'bg-red-50 text-red-600' : 'text-gray-500 hover:bg-gray-100'}`}
-                      title={selectedBlock ? 'Unblock number' : 'Block number'}
-                    >
-                      <Ban className="w-4 h-4" />
-                    </button>
-                  )}
-                  <button onClick={(e) => { e.stopPropagation(); setConversationToDelete(selectedConversation) }} className="p-2 text-red-500 hover:bg-red-50 rounded-lg" title="Delete"><Trash2 className="w-4 h-4" /></button>
-                  <ParseChoice onChoose={mode => { void parseConversation(mode) }} disabled={messages.length === 0 || readingPhotos} className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50">
-                    {readingPhotos ? <><Loader2 className="w-4 h-4 animate-spin" />Reading photos…</> : <><Sparkles className="w-4 h-4" />Parse</>}
-                  </ParseChoice>
-                  {selectedConversation.client_id ? (
-                    <Link href={`/clients/${selectedConversation.client_id}`} className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium border border-gray-200 rounded-lg hover:bg-gray-50"><User className="w-4 h-4" />Client</Link>
-                  ) : (
-                    <Link href={`/clients/new?phone=${selectedConversation.phone_number}`} className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium border border-gray-200 rounded-lg hover:bg-gray-50"><Plus className="w-4 h-4" />Create</Link>
-                  )}
+                  <ChatMenu
+                    key={selectedConversation.id}
+                    onQuote={mode => { void parseConversation(mode) }}
+                    noQuote={messages.length === 0 || readingPhotos}
+                    historyOpen={showActivity}
+                    onHistory={() => setShowActivity(!showActivity)}
+                    block={canBlock ? { on: Boolean(selectedBlock), busy: blockBusy, toggle: () => { void toggleBlock() } } : undefined}
+                    onDelete={() => setConversationToDelete(selectedConversation)}
+                  />
                 </div>
               </div>
               {/* Activity Panel (collapsible) */}
@@ -1275,6 +1307,15 @@ export default function WhatsAppInboxPage() {
               )}
             </div>
 
+            {/* The trip request this chat is about. */}
+            <ChatRequestBar
+              key={`request-${selectedConversation.id}`}
+              lookup={{ whatsapp: selectedConversation.id }}
+              refreshKey={`${selectedConversation.client_id ?? ''}-${messages[messages.length - 1]?.id ?? ''}`}
+              oneLine
+              chatOwner={selectedConversation.assigned_agent?.name}
+              onReadsRequests={setReadsRequests}
+            />
             {/* The customer's trip, to add an extra they agreed to here. */}
             <ChatBookingBar
               key={`trip-${selectedConversation.id}`}
@@ -1361,85 +1402,16 @@ export default function WhatsAppInboxPage() {
             )}
             </div>
 
-            {/* Translation Controls */}
-            <div className="px-4 py-2 bg-gray-50 border-t border-gray-200">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button onClick={() => { setTranslationEnabled(!translationEnabled); setTranslatedMessage('') }} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${translationEnabled ? 'bg-blue-100 text-blue-700 border border-blue-200' : 'bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200'}`}>
-                    <Languages className="w-4 h-4" />{translationEnabled ? 'Translation ON' : 'Translate'}
-                  </button>
-                  {translationEnabled && (
-                    <>
-                      {/* Outgoing: Send to customer in this language */}
-                      <div className="relative">
-                        <div className="text-xs text-gray-400 mb-0.5">Send in:</div>
-                        <button onClick={() => { setShowLanguageSelector(!showLanguageSelector); setShowAgentLanguageSelector(false) }} className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-sm hover:bg-gray-50">
-                          <span>{getLanguageInfo(customerLanguage).name}</span><ChevronDown className="w-4 h-4 text-gray-400" />
-                        </button>
-                        {showLanguageSelector && (
-                          <div className="absolute bottom-full left-0 mb-1 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
-                            {SUPPORTED_LANGUAGES.map(lang => (
-                              <button key={lang.code} onClick={() => { setCustomerLanguage(lang.code); setShowLanguageSelector(false); setTranslatedMessage('') }} className={`w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 ${customerLanguage === lang.code ? 'bg-blue-50 text-blue-700' : ''}`}>
-                                <span>{lang.name}</span>{customerLanguage === lang.code && <Check className="w-4 h-4 ml-auto" />}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      {/* Incoming: Read messages in this language */}
-                      <div className="relative">
-                        <div className="text-xs text-gray-400 mb-0.5">Read in:</div>
-                        <button onClick={() => { setShowAgentLanguageSelector(!showAgentLanguageSelector); setShowLanguageSelector(false) }} className="flex items-center gap-2 px-3 py-1.5 bg-white border border-green-300 rounded-lg text-sm hover:bg-gray-50">
-                          <span>{getLanguageInfo(agentLanguage).name}</span><ChevronDown className="w-4 h-4 text-gray-400" />
-                        </button>
-                        {showAgentLanguageSelector && (
-                          <div className="absolute bottom-full left-0 mb-1 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
-                            {SUPPORTED_LANGUAGES.map(lang => (
-                              <button key={lang.code} onClick={() => { setAgentLanguage(lang.code); setShowAgentLanguageSelector(false); setIncomingTranslations({}) }} className={`w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 ${agentLanguage === lang.code ? 'bg-green-50 text-green-700' : ''}`}>
-                                <span>{lang.name}</span>{agentLanguage === lang.code && <Check className="w-4 h-4 ml-auto" />}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </div>
-                {translationEnabled && newMessage && (
-                  <div className="text-xs">
-                    {isTranslating ? <span className="flex items-center gap-1 text-blue-600"><Loader2 className="w-3.5 h-3.5 animate-spin" />Translating...</span>
-                      : translatedMessage ? <span className="flex items-center gap-1 text-green-600"><Check className="w-3.5 h-3.5" />Ready in {getLanguageInfo(customerLanguage).name}</span>
-                      : <span className="text-gray-400">Type to translate</span>}
-                  </div>
-                )}
-              </div>
-              {translationEnabled && translatedMessage && !isTranslating && (
-                <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-lg">
-                  <p className="text-xs text-blue-600 font-medium mb-1">Will send:</p>
-                  <p className="text-sm text-gray-700">{translatedMessage}</p>
-                </div>
-              )}
-            </div>
-
-            {/* AI Copilot Suggestions */}
-            <CopilotSuggestPanel
-              whatsappConversationId={selectedConversation?.id || null}
-              onAccept={(text, draftId) => {
-                setNewMessage(text)
-                setAcceptedDraftId(draftId)
-              }}
-            />
-
             {/* Message Input */}
             <FollowUpNotice
               key={selectedConversation.id}
               conversationId={selectedConversation.id}
               refreshKey={messages.length}
-              onWindowChange={setWindowOpen}
+              onBlocked={setRefusal}
               onSent={saved => {
                 chatScroll.followNext()
                 setMessages(prev => [...prev, saved as Message])
-                if (!selectedConversation.assigned_agent) fetchConversations(false)
+                if (!selectedConversation.assigned_agent) { fetchConversations(false); if (nobodyOnTeam) showNewOwner(selectedConversation.id, null) }
                 setConversations(prev => prev.map(c =>
                   c.id === selectedConversation.id ? { ...c, last_message: (saved as Message).message_body, last_message_at: new Date().toISOString() } : c
                 ))
@@ -1448,27 +1420,28 @@ export default function WhatsAppInboxPage() {
             <form
               ref={composerFormRef}
               onSubmit={e => {
-                // Outside the 24-hour window Twilio refuses a typed message (63016):
-                // say so now instead of after a failed send.
-                if (!windowOpen) {
+                // Said now, instead of after a refused send.
+                if (refusal) {
                   e.preventDefault()
-                  showToast('error', 'WhatsApp will not deliver a typed message: the client has not written in 24 hours. Send the follow-up above first.')
+                  showToast('error', refusal)
                   return
                 }
                 sendMessage(e)
               }}
-              className="p-4 bg-white border-t border-gray-200"
+              className="px-4 py-3 bg-white border-t border-gray-200"
             >
+              {/* One box: the text, its tools under it, and what they answer above it. */}
+              <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-gray-300 p-2 focus-within:border-[#25D366] focus-within:ring-1 focus-within:ring-[#25D366]">
               {attachedFile && (
-                <div className="mb-2 flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
+                <div className="order-1 basis-full flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm">
                   <Paperclip className="w-4 h-4 shrink-0 text-gray-500" aria-hidden />
                   <span className="min-w-0 flex-1 truncate text-gray-800">{attachedFile.name}</span>
                   <span className="shrink-0 text-xs text-gray-500">{attachedFile.size < 1024 * 1024 ? `${Math.max(1, Math.round(attachedFile.size / 1024))} KB` : `${(attachedFile.size / (1024 * 1024)).toFixed(1)} MB`}</span>
                   <button type="button" onClick={() => setAttachedFile(null)} className="shrink-0 rounded p-0.5 text-gray-400 hover:text-gray-700" aria-label="Remove the file"><X className="w-4 h-4" /></button>
                 </div>
               )}
-              {!voiceActive && <PolishBar conversationId={selectedConversation.id} text={newMessage} setText={setNewMessage} disabled={sending} />}
-              <div className="flex items-end gap-3">
+              {!voiceActive && unknownPrices.length > 0 && <div className="order-1 basis-full empty:hidden"><UnknownPrices prices={unknownPrices} text={newMessage} /></div>}
+                {!voiceActive && <MessageBox value={newMessage} onChange={setNewMessage} onSend={() => composerFormRef.current?.requestSubmit()} placeholder={attachedFile ? 'Add a caption (optional)…' : translationEnabled ? `Type any language → sends in ${getLanguageInfo(customerLanguage).name}` : 'Type a message…'} className="order-2 basis-full bg-transparent !border-0 !shadow-none !ring-0 px-2 py-1.5 text-sm !outline-none" />}
                 {!voiceActive && (
                   <>
                     <input
@@ -1485,16 +1458,85 @@ export default function WhatsAppInboxPage() {
                         setAttachedFile(f)
                       }}
                     />
-                    <button type="button" onClick={() => fileInputRef.current?.click()} disabled={sending} className="p-2 text-gray-500 hover:text-gray-800 rounded-full hover:bg-gray-100 disabled:opacity-50" title="Attach a photo, video or document" aria-label="Attach a file">
+                    <button type="button" onClick={() => fileInputRef.current?.click()} disabled={sending} className="order-3 p-1.5 text-gray-600 hover:text-gray-900 rounded-full hover:bg-gray-100 disabled:opacity-50" title="Attach a photo, video or document" aria-label="Attach a file">
                       <Paperclip className="w-5 h-5" />
                     </button>
                   </>
                 )}
-                {!voiceActive && <MessageBox value={newMessage} onChange={setNewMessage} onSend={() => composerFormRef.current?.requestSubmit()} placeholder={attachedFile ? 'Add a caption (optional)…' : translationEnabled ? `Type any language → sends in ${getLanguageInfo(customerLanguage).name}` : "Type a message... (Shift+Enter for a new line)"} className="flex-1 px-4 py-2 text-sm border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#25D366]" />}
+                {/* Kept while a voice note is recorded, so its drafts are still there after. */}
+                <div className={voiceActive ? 'hidden' : 'contents'}>
+                  <CopilotSuggestPanel
+                    key={selectedConversation.id}
+                    whatsappConversationId={selectedConversation.id}
+                    disabled={sending}
+                    onAccept={(text, draftId, prices) => {
+                      setNewMessage(text)
+                      setAcceptedDraftId(draftId)
+                      setUnknownPrices(prices)
+                    }}
+                  />
+                </div>
+                {!voiceActive && <PolishBar inBox conversationId={selectedConversation.id} text={newMessage} setText={setNewMessage} disabled={sending} />}
+                {!voiceActive && (
+                  <button type="button" aria-pressed={translationEnabled} onClick={() => { setTranslationEnabled(!translationEnabled); setTranslatedMessage('') }}
+                    className={`order-3 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${translationEnabled ? 'bg-blue-100 text-blue-800' : 'text-gray-700 hover:bg-gray-100'}`}>
+                    <Languages className="h-3.5 w-3.5" aria-hidden />{translationEnabled ? 'Translation on' : 'Translate'}
+                  </button>
+                )}
+                {!voiceActive && translationEnabled && (
+                  <div className="order-1 flex basis-full flex-wrap items-center gap-3 px-2">
+                      {/* Outgoing: Send to customer in this language */}
+                      <div className="relative flex items-center gap-1.5">
+                        <div className="text-xs text-gray-600">Send in:</div>
+                        <button type="button" onClick={() => { setShowLanguageSelector(!showLanguageSelector); setShowAgentLanguageSelector(false) }} className="flex items-center gap-2 px-2 py-1 bg-white border border-gray-300 rounded-lg text-xs hover:bg-gray-50">
+                          <span>{getLanguageInfo(customerLanguage).name}</span><ChevronDown className="w-4 h-4 text-gray-400" />
+                        </button>
+                        {showLanguageSelector && (
+                          <div className="absolute bottom-full left-0 mb-1 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
+                            {SUPPORTED_LANGUAGES.map(lang => (
+                              <button type="button" key={lang.code} onClick={() => { setCustomerLanguage(lang.code); setShowLanguageSelector(false); setTranslatedMessage('') }} className={`w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 ${customerLanguage === lang.code ? 'bg-blue-50 text-blue-700' : ''}`}>
+                                <span>{lang.name}</span>{customerLanguage === lang.code && <Check className="w-4 h-4 ml-auto" />}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      {/* Incoming: Read messages in this language */}
+                      <div className="relative flex items-center gap-1.5">
+                        <div className="text-xs text-gray-600">Read in:</div>
+                        <button type="button" onClick={() => { setShowAgentLanguageSelector(!showAgentLanguageSelector); setShowLanguageSelector(false) }} className="flex items-center gap-2 px-2 py-1 bg-white border border-gray-300 rounded-lg text-xs hover:bg-gray-50">
+                          <span>{getLanguageInfo(agentLanguage).name}</span><ChevronDown className="w-4 h-4 text-gray-400" />
+                        </button>
+                        {showAgentLanguageSelector && (
+                          <div className="absolute bottom-full left-0 mb-1 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
+                            {SUPPORTED_LANGUAGES.map(lang => (
+                              <button type="button" key={lang.code} onClick={() => { setAgentLanguage(lang.code); setShowAgentLanguageSelector(false); setIncomingTranslations({}) }} className={`w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 ${agentLanguage === lang.code ? 'bg-green-50 text-green-700' : ''}`}>
+                                <span>{lang.name}</span>{agentLanguage === lang.code && <Check className="w-4 h-4 ml-auto" />}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      {newMessage && (
+                        <span className="text-xs">
+                          {isTranslating ? <span className="flex items-center gap-1 text-blue-700"><Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />Translating…</span>
+                            : translatedMessage ? null
+                            : <span className="text-gray-600">Not translated yet</span>}
+                        </span>
+                      )}
+                      {translatedMessage && !isTranslating && (
+                        <div className="basis-full rounded-lg bg-blue-50 px-3 py-2">
+                          <p className="mb-1 text-xs font-medium text-blue-700">Will send:</p>
+                          <p className="max-h-32 overflow-y-auto whitespace-pre-wrap text-sm text-gray-800">{translatedMessage}</p>
+                        </div>
+                      )}
+                  </div>
+                )}
                 {/* Text typed → Send; empty → the microphone (as in WhatsApp). */}
-                {!voiceActive && (newMessage.trim() || attachedFile) && <button type="submit" disabled={sending || (translationEnabled && isTranslating)} className="p-2.5 bg-[#25D366] text-white rounded-full hover:bg-[#20bd5a] disabled:opacity-50">
+                {!voiceActive && (newMessage.trim() || attachedFile) && <button type="submit" disabled={sending || (translationEnabled && isTranslating)} aria-label="Send" className="order-3 ml-auto p-2 bg-[#25D366] text-white rounded-full hover:bg-[#20bd5a] disabled:opacity-50">
                   {sending ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <Send className="w-5 h-5" />}
                 </button>}
+                <div className={`order-3 ml-auto flex empty:hidden ${voiceActive ? 'basis-full' : ''}`}>
                 <VoiceRecorder
                   conversationId={selectedConversation.id}
                   showIdleButton={!newMessage.trim() && !attachedFile}
@@ -1503,12 +1545,13 @@ export default function WhatsAppInboxPage() {
                   onSent={saved => {
                     chatScroll.followNext()
                 setMessages(prev => [...prev, saved as Message])
-                if (!selectedConversation.assigned_agent) fetchConversations(false)
+                if (!selectedConversation.assigned_agent) { fetchConversations(false); if (nobodyOnTeam) showNewOwner(selectedConversation.id, null) }
                     setConversations(prev => prev.map(c =>
                       c.id === selectedConversation.id ? { ...c, last_message: `🎤 ${mediaLabel('audio/ogg')}`, last_message_at: new Date().toISOString() } : c
                     ))
                   }}
                 />
+                </div>
               </div>
             </form>
           </>
@@ -1518,7 +1561,7 @@ export default function WhatsAppInboxPage() {
               <div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-4"><MessageSquare className="w-8 h-8 text-gray-400" /></div>
               <h2 className="text-lg font-medium text-gray-900 mb-1">WhatsApp Business</h2>
               <p className="text-sm text-gray-500">Select a conversation to start messaging</p>
-              <div className="mt-4 flex items-center justify-center gap-2 text-xs text-gray-400"><Users className="w-4 h-4" /><span>{agents.length} agents active</span></div>
+              <div className="mt-4 flex items-center justify-center gap-2 text-xs text-gray-400"><Users className="w-4 h-4" /><span>{agents.length} on the team</span></div>
             </div>
           </div>
         )}

@@ -1,7 +1,9 @@
 'use client'
 
+import { msg } from '@/lib/i18n/core'
 import { useState, useEffect } from 'react'
 import { Plus, X, Receipt } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { showToast } from '@/app/contexts/ToastContext'
 import ExpenseSupplierPicker from '@/components/expenses/ExpenseSupplierPicker'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
@@ -36,10 +38,10 @@ interface FormData {
 }
 
 const PAYMENT_METHODS = [
-  { value: 'cash', label: 'Cash' },
-  { value: 'bank_transfer', label: 'Bank Transfer' },
-  { value: 'credit_card', label: 'Credit Card' },
-  { value: 'company_card', label: 'Company Card' }
+  { value: 'cash', label: msg('Cash') },
+  { value: 'bank_transfer', label: msg('Bank Transfer') },
+  { value: 'credit_card', label: msg('Credit Card') },
+  { value: 'company_card', label: msg('Company Card') }
 ]
 
 export default function AddExpenseFromItinerary({ 
@@ -50,6 +52,7 @@ export default function AddExpenseFromItinerary({
   openSignal = 0,
   hideTrigger = false,
 }: AddExpenseFromItineraryProps) {
+  const { t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   useEffect(() => {
     if (openSignal > 0) setIsOpen(true)
@@ -111,11 +114,11 @@ export default function AddExpenseFromItinerary({
         onExpenseAdded?.()
       } else {
         const error = await response.json()
-        showToast('error', error.error || 'Failed to save expense')
+        showToast('error', t(error.error || 'Failed to save expense'))
       }
     } catch (error) {
       console.error('Error saving expense:', error)
-      showToast('error', 'Failed to save expense')
+      showToast('error', t('Failed to save expense'))
     } finally {
       setSaving(false)
     }
@@ -130,7 +133,7 @@ export default function AddExpenseFromItinerary({
           className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 hover:border-primary-500 hover:text-primary-500 transition-colors"
         >
           <Receipt className="h-4 w-4" />
-          Add Expense
+          {t('Add Expense')}
         </button>
       )}
 
@@ -140,7 +143,7 @@ export default function AddExpenseFromItinerary({
           <div className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 bg-gray-50 rounded-t-xl">
               <div>
-                <h2 className="text-base font-semibold text-gray-900">Add Expense</h2>
+                <h2 className="text-base font-semibold text-gray-900">{t('Add Expense')}</h2>
                 <p className="text-xs text-gray-500">{itineraryCode} • {clientName}</p>
               </div>
               <button
@@ -156,7 +159,7 @@ export default function AddExpenseFromItinerary({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1.5">
-                    Category <span className="text-red-500">*</span>
+                    {t('Category')} <span className="text-red-500">*</span>
                   </label>
                   <select
                     value={formData.category}
@@ -165,15 +168,15 @@ export default function AddExpenseFromItinerary({
                     required
                     className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white"
                   >
-                    <option value="">Select Category</option>
+                    <option value="">{t('Select Category')}</option>
                     {TRIP_EXPENSE_CATEGORIES.map(cat => (
-                      <option key={cat.value} value={cat.value}>{cat.label}</option>
+                      <option key={cat.value} value={cat.value}>{t(cat.label)}</option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1.5">
-                    Amount <span className="text-red-500">*</span>
+                    {t('Amount')} <span className="text-red-500">*</span>
                   </label>
                   <div className="flex gap-2">
                     <select
@@ -198,12 +201,12 @@ export default function AddExpenseFromItinerary({
 
               {/* Description */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Description</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Description')}</label>
                 <input
                   type="text"
                   value={formData.description}
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                  placeholder="e.g., Guide fee for Pyramids tour"
+                  placeholder={t('e.g., Guide fee for Pyramids tour')}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
@@ -211,7 +214,7 @@ export default function AddExpenseFromItinerary({
               {/* Date */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1.5">
-                  Expense Date <span className="text-red-500">*</span>
+                  {t('Expense Date')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="date"
@@ -233,22 +236,22 @@ export default function AddExpenseFromItinerary({
 
               {/* Payment Method */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Payment Method</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Payment Method')}</label>
                 <select
                   value={formData.payment_method}
                   onChange={(e) => setFormData(prev => ({ ...prev, payment_method: e.target.value }))}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                 >
-                  <option value="">Select Method</option>
+                  <option value="">{t('Select Method')}</option>
                   {PAYMENT_METHODS.map(method => (
-                    <option key={method.value} value={method.value}>{method.label}</option>
+                    <option key={method.value} value={method.value}>{t(method.label)}</option>
                   ))}
                 </select>
               </div>
 
               {/* Receipt URL */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Receipt URL</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Receipt URL')}</label>
                 <input
                   type="url"
                   value={formData.receipt_url}
@@ -260,12 +263,12 @@ export default function AddExpenseFromItinerary({
 
               {/* Notes */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Notes</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Notes')}</label>
                 <textarea
                   value={formData.notes}
                   onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
                   rows={2}
-                  placeholder="Additional notes..."
+                  placeholder={t('Additional notes...')}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
                 />
               </div>
@@ -277,14 +280,14 @@ export default function AddExpenseFromItinerary({
                   onClick={() => setIsOpen(false)}
                   className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-4 py-2 text-sm font-medium bg-primary-500 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
                 >
-                  {saving ? 'Saving...' : 'Add Expense'}
+                  {saving ? t('Saving...') : t('Add Expense')}
                 </button>
               </div>
             </form>

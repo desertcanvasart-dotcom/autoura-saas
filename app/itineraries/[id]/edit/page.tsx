@@ -57,8 +57,11 @@ import GenerateDocumentsButton from '@/app/components/GenerateDocumentsButton'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useRole } from '@/hooks/useRole'
 import ItineraryBookingAction from '@/components/ItineraryBookingAction'
-import { byServiceKind } from '@/lib/itineraries/display'
+import { byServiceKind, serviceTypeLabel } from '@/lib/itineraries/display'
 import { effectiveItineraryTotal, itineraryClientTotal } from '@/lib/itinerary-client-total'
+import { cruiseNote, type CruiseGap } from '@/lib/rates/cruise-sailing'
+import { msg } from '@/lib/i18n/core'
+import { useTripWords } from '@/components/itineraries/useTripWords'
 import { dayBookings, includesFromLines, type DayBooking } from '@/lib/itineraries/day-bookings'
 import { daySavePlan, isSavedDayId, renumberDays } from '@/lib/itineraries/day-save-plan'
 import { hotelRateIdOf, nightFromBooking, tripChecks, tripStays, type CheckDay, type TripCheck } from '@/lib/itineraries/trip-checks'
@@ -175,33 +178,33 @@ const CITY_COLORS: Record<string, { bg: string; text: string; dot: string }> = {
 }
 
 const PACKAGE_TYPES = [
-  { id: 'day-trips', name: 'Day Trips', desc: 'No accommodation' },
-  { id: 'tours-only', name: 'Tours Only', desc: 'Client has own hotel' },
-  { id: 'land-package', name: 'Land Package', desc: 'Tours + Hotels' },
-  { id: 'cruise-package', name: 'Cruise Only', desc: 'Nights on board, no hotels' },
-  { id: 'cruise-land', name: 'Cruise + Land', desc: 'Cruise and land combo' },
-  { id: 'shore-excursions', name: 'Shore Excursions', desc: 'Port pickup, time-limited' }
+  { id: 'day-trips', name: msg('Day Trips'), desc: msg('No accommodation') },
+  { id: 'tours-only', name: msg('Tours Only'), desc: msg('Client has own hotel') },
+  { id: 'land-package', name: msg('Land Package'), desc: msg('Tours + Hotels') },
+  { id: 'cruise-package', name: msg('Cruise Only'), desc: msg('Nights on board, no hotels') },
+  { id: 'cruise-land', name: msg('Cruise + Land'), desc: msg('Cruise and land combo') },
+  { id: 'shore-excursions', name: msg('Shore Excursions'), desc: msg('Port pickup, time-limited') }
 ]
 
 
 const STATUS_OPTIONS = [
-  { value: 'draft', label: 'Draft', color: 'bg-gray-100 text-gray-700' },
-  { value: 'sent', label: 'Sent', color: 'bg-blue-100 text-blue-700' },
-  { value: 'confirmed', label: 'Confirmed', color: 'bg-green-100 text-green-700' },
-  { value: 'completed', label: 'Completed', color: 'bg-primary-100 text-primary-700' },
-  { value: 'cancelled', label: 'Cancelled', color: 'bg-red-100 text-red-700' }
+  { value: 'draft', label: msg('Draft'), color: 'bg-gray-100 text-gray-700' },
+  { value: 'sent', label: msg('Sent'), color: 'bg-blue-100 text-blue-700' },
+  { value: 'confirmed', label: msg('Confirmed'), color: 'bg-green-100 text-green-700' },
+  { value: 'completed', label: msg('Completed'), color: 'bg-primary-100 text-primary-700' },
+  { value: 'cancelled', label: msg('Cancelled'), color: 'bg-red-100 text-red-700' }
 ]
 
 const SERVICE_TYPES = [
-  { value: 'transportation', label: 'Transportation' },
-  { value: 'guide', label: 'Guide' },
-  { value: 'entrance', label: 'Entrance Fee' },
-  { value: 'meal', label: 'Meal' },
-  { value: 'accommodation', label: 'Accommodation' },
-  { value: 'activity', label: 'Activity' },
-  { value: 'tips', label: 'Tips' },
-  { value: 'supplies', label: 'Supplies' },
-  { value: 'service_fee', label: 'Service Fee' },
+  { value: 'transportation', label: msg('Transportation') },
+  { value: 'guide', label: msg('Guide') },
+  { value: 'entrance', label: msg('Entrance Fee') },
+  { value: 'meal', label: msg('Meal') },
+  { value: 'accommodation', label: msg('Accommodation') },
+  { value: 'activity', label: msg('Activity') },
+  { value: 'tips', label: msg('Tips') },
+  { value: 'supplies', label: msg('Supplies') },
+  { value: 'service_fee', label: msg('Service Fee') },
 ]
 
 // ============================================
@@ -224,6 +227,8 @@ const getServiceIcon = (type: string | null) => {
 // ============================================
 
 export default function ItineraryEditorPage() {
+  const words = useTripWords()
+  const { t, tn, language, date, people, shortDate, total, bookingNote } = words
   const { fmtRate } = useRateRowFormat()
   const router = useRouter()
   const params = useParams()
@@ -247,7 +252,7 @@ export default function ItineraryEditorPage() {
   const [removedDayIds, setRemovedDayIds] = useState<string[]>([])
   // A cruise that boards on a day its ship does not sail (migration 382),
   // computed on the saved itinerary — a note, never a blocker.
-  const [cruiseSailingNotes, setCruiseSailingNotes] = useState<string[]>([])
+  const [cruiseGaps, setCruiseGaps] = useState<CruiseGap[]>([])
   const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set())
   const [draggedDay, setDraggedDay] = useState<string | null>(null)
 
@@ -316,7 +321,7 @@ export default function ItineraryEditorPage() {
           console.error('User not authenticated!')
         }
 
-        throw new Error('Itinerary not found or you do not have access')
+        throw new Error(t('Itinerary not found or you do not have access'))
       }
 
       setItinerary({
@@ -385,8 +390,8 @@ export default function ItineraryEditorPage() {
       try {
         const noteRes = await fetch(`/api/itineraries/${itineraryId}?include=days`)
         const noteJson = await noteRes.json()
-        if (noteJson?.success && Array.isArray(noteJson.data?.cruise_sailing_notes)) {
-          setCruiseSailingNotes(noteJson.data.cruise_sailing_notes)
+        if (noteJson?.success && Array.isArray(noteJson.data?.cruise_sailing_gaps)) {
+          setCruiseGaps(noteJson.data.cruise_sailing_gaps)
         }
       } catch {
         // a note that cannot be fetched is not worth failing the editor over
@@ -487,12 +492,12 @@ export default function ItineraryEditorPage() {
     try {
       const response = await fetch(`/api/itineraries/${itineraryId}/reprice-fx`, { method: 'POST' })
       const data = await response.json()
-      if (!response.ok || !data.success) throw new Error(data.error || 'Reprice failed')
+      if (!response.ok || !data.success) throw new Error(data.error || msg('Reprice failed'))
       const d = data.data
-      showToast('success', `FX repriced: ${d.repriced} line${d.repriced === 1 ? '' : 's'} restated${d.skipped?.length ? `, ${d.skipped.length} skipped` : ''}`)
+      showToast('success', tn(d.repriced, { one: 'FX repriced: {count} line restated', other: 'FX repriced: {count} lines restated' }) + (d.skipped?.length ? `, ${tn(d.skipped.length, { one: '{count} skipped', other: '{count} skipped' })}` : ''))
       await loadItinerary()
     } catch (error) {
-      showToast('error', error instanceof Error ? error.message : 'Reprice failed')
+      showToast('error', error instanceof Error ? t(error.message) : t('Reprice failed'))
     } finally {
       setRepricingFx(false)
     }
@@ -511,18 +516,18 @@ export default function ItineraryEditorPage() {
         body: JSON.stringify({ status: newStatus })
       })
       const data = await response.json()
-      if (!response.ok || !data.success) throw new Error(data.error || 'Update failed')
+      if (!response.ok || !data.success) throw new Error(data.error || msg('Update failed'))
       setItinerary({ ...itinerary, status: newStatus })
       // Confirming creates the booking (B-item 7) — tell the operator what
       // happened either way; a silent side effect is how money gets lost.
       if (data.booking?.booking_number) {
-        showToast('success', `Booking ${data.booking.booking_number} created — deposit ${data.booking.deposit_percent}% due ${data.booking.payment_deadline}`)
+        showToast('success', t('Booking {number} created — deposit {percent}% due {day}', { number: data.booking.booking_number, percent: data.booking.deposit_percent, day: language === 'en' ? data.booking.payment_deadline : date(data.booking.payment_deadline) }))
       } else if (data.booking_note) {
-        showToast('info', data.booking_note)
+        showToast('info', bookingNote(data))
       }
     } catch (error) {
       console.error('Error updating status:', error)
-      showToast('error', 'Failed to update status')
+      showToast('error', t('Failed to update status'))
     } finally {
       setUpdatingStatus(false)
     }
@@ -915,7 +920,7 @@ export default function ItineraryEditorPage() {
 
     } catch (error: any) {
       console.error('❌ Error saving draft:', error)
-      showToast('error', `Failed to save: ${error.message || 'Unknown error'}`)
+      showToast('error', t('Failed to save: {reason}', { reason: t(error.message || 'Unknown error') }))
       return false
     } finally {
       setSaving(false)
@@ -933,7 +938,7 @@ export default function ItineraryEditorPage() {
       const saveSuccess = await saveDraft()
 
       if (!saveSuccess) {
-        showToast('error', 'Failed to save draft. Please try again.')
+        showToast('error', t('Failed to save draft. Please try again.'))
         setCalculating(false)
         return
       }
@@ -946,7 +951,7 @@ export default function ItineraryEditorPage() {
       router.push(`/pricing-grid?itinerary=${itineraryId}`)
     } catch (error: any) {
       console.error('❌ Error opening pricing grid:', error)
-      showToast('error', `Failed to open the Quote Builder: ${error.message || 'Unknown error'}`)
+      showToast('error', t('Failed to open the Quote Builder: {reason}', { reason: t(error.message || 'Unknown error') }))
       setCalculating(false)
     }
   }
@@ -993,8 +998,8 @@ export default function ItineraryEditorPage() {
     ticket: services.some(sv => sv.itinerary_day_id === d.id && !sv.isDeleted && ticketLine(sv.service_type)),
   })), roadRows)
   const driveOf = (dayNumber: number) => drives.find(d => d.day_number === dayNumber)
-  const longDrives: TripCheck[] = drives.filter(d => d.long).map(d => ({ day_number: d.day_number, kind: 'long-drive', message: longDriveMessage(d) }))
-  const checks = [...tripChecks(checkDays, lineCities, { sellsHotels }), ...longDrives]
+  const longDrives: TripCheck[] = drives.filter(d => d.long).map(d => ({ day_number: d.day_number, kind: 'long-drive', message: longDriveMessage(d, words) }))
+  const checks = [...tripChecks(checkDays, lineCities, { sellsHotels }, words), ...longDrives]
     .sort((a, b) => a.day_number - b.day_number)
   const checksOf = (dayNumber: number) => checks.filter(c => c.day_number === dayNumber)
 
@@ -1017,7 +1022,7 @@ export default function ItineraryEditorPage() {
   if (!itinerary) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <p className="text-gray-500">Itinerary not found</p>
+        <p className="text-gray-500">{t('Itinerary not found')}</p>
       </div>
     )
   }
@@ -1027,12 +1032,12 @@ export default function ItineraryEditorPage() {
       {/* Cruise sailing-day note: this itinerary boards a cruise on a day its
           ship does not leave. The price stands; confirm the date. Reflects the
           SAVED itinerary — save and it refreshes (migration 382). */}
-      {cruiseSailingNotes.length > 0 && (
+      {cruiseGaps.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg mb-4">
-          <p className="text-sm font-semibold text-amber-800 mb-1 flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 text-amber-600" />Check the cruise date</p>
+          <p className="text-sm font-semibold text-amber-800 mb-1 flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 text-amber-600" />{t('Check the cruise date')}</p>
           <ul className="text-xs text-amber-700 space-y-0.5">
-            {cruiseSailingNotes.map((n, i) => (
-              <li key={i}>• {n}</li>
+            {cruiseGaps.map((gap, i) => (
+              <li key={i}>• {cruiseNote(gap, words, language === 'en' ? undefined : shortDate)}</li>
             ))}
           </ul>
         </div>
@@ -1048,7 +1053,7 @@ export default function ItineraryEditorPage() {
           <button
             onClick={() => router.push(`/itineraries/${itineraryId}`)}
             className="p-2 -ml-1 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
-            title="Back to view"
+            title={t('Back to view')}
           >
             <ArrowLeft size={18} className="text-gray-600" />
           </button>
@@ -1058,11 +1063,10 @@ export default function ItineraryEditorPage() {
               <span className="font-mono text-gray-700">{itinerary.itinerary_code}</span>
               {itinerary.client_name && <><span className="text-gray-300">•</span><span>{itinerary.client_name}</span></>}
               <span className="text-gray-300">•</span>
-              <span>{days.length} {days.length === 1 ? 'day' : 'days'}</span>
+              <span>{tn(days.length, { one: '{count} day', other: '{count} days' })}</span>
               <span className="text-gray-300">•</span>
               <span>
-                {itinerary.num_adults} {itinerary.num_adults === 1 ? 'adult' : 'adults'}
-                {itinerary.num_children > 0 && `, ${itinerary.num_children} ${itinerary.num_children === 1 ? 'child' : 'children'}`}
+                {people(itinerary.num_adults, itinerary.num_children)}
               </span>
             </p>
           </div>
@@ -1075,13 +1079,13 @@ export default function ItineraryEditorPage() {
               value={itinerary.status || 'draft'}
               onChange={(e) => updateStatus(e.target.value)}
               disabled={updatingStatus}
-              aria-label="Status"
+              aria-label={t('Status')}
               className={`!w-auto !px-2.5 !py-1.5 !text-sm font-semibold !border-0 !rounded-lg cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-primary-500 flex-shrink-0 ${
                 STATUS_OPTIONS.find(s => s.value === itinerary.status)?.color || 'bg-gray-100 text-gray-700'
               }`}
             >
               {STATUS_OPTIONS.map(status => (
-                <option key={status.value} value={status.value}>{status.label}</option>
+                <option key={status.value} value={status.value}>{t(status.label, undefined, 'trip')}</option>
               ))}
             </select>
 
@@ -1098,10 +1102,10 @@ export default function ItineraryEditorPage() {
               <button
                 onClick={repriceFx}
                 disabled={repricingFx}
-                title="Restate supplier costs of foreign-currency lines at today's exchange rates (logged; client price unchanged)"
+                title={t("Restate supplier costs of foreign-currency lines at today's exchange rates (logged; client price unchanged)")}
                 className="px-3 py-1.5 rounded-lg text-sm font-medium border border-gray-200 text-gray-600 hover:text-primary-500 hover:border-primary-500/40 disabled:opacity-50 flex-shrink-0"
               >
-                {repricingFx ? 'Repricing…' : 'Reprice FX'}
+                {repricingFx ? t('Repricing…') : t('Reprice FX')}
               </button>
             )}
           </div>
@@ -1114,7 +1118,7 @@ export default function ItineraryEditorPage() {
               className="px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 flex items-center gap-1.5"
             >
               <Eye size={14} />
-              View
+              {t('View')}
             </Link>
 
             {/* Invoice Button */}
@@ -1162,13 +1166,13 @@ export default function ItineraryEditorPage() {
                     // A refusal (no price yet, an invoice already made…) said
                     // nothing: the button simply did nothing.
                     const body = await response.json().catch(() => ({}))
-                    showToast('error', body.error || 'Failed to create invoice')
+                    showToast('error', t(body.error || 'Failed to create invoice'))
                   }
                 }}
                 className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 flex items-center gap-1.5"
               >
                 <Receipt size={14} />
-                Invoice
+                {t('Invoice')}
               </button>
             )}
 
@@ -1178,7 +1182,7 @@ export default function ItineraryEditorPage() {
             <GenerateDocumentsButton
               itineraryId={itinerary.id}
               itineraryCode={itinerary.itinerary_code}
-              label="Supplier docs"
+              label={t('Supplier docs')}
             />
 
             {/* Contract Link */}
@@ -1187,7 +1191,7 @@ export default function ItineraryEditorPage() {
               className="px-3 py-1.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 flex items-center gap-1.5"
             >
               <FileText size={14} />
-              Contract
+              {t('Contract')}
             </Link>
 
             {/* Add Expense */}
@@ -1204,7 +1208,7 @@ export default function ItineraryEditorPage() {
               className="px-3 py-1.5 bg-primary-500 text-white rounded-lg text-sm font-semibold hover:bg-[#4a5c35] flex items-center gap-1.5 disabled:opacity-50"
             >
               <Calculator size={14} />
-              {calculating ? 'Opening…' : 'Price in Grid'}
+              {calculating ? t('Opening…') : t('Price in Grid')}
             </button>
           </div>
         </div>
@@ -1216,42 +1220,42 @@ export default function ItineraryEditorPage() {
           <span className="w-6 h-6 bg-primary-500 rounded-full flex items-center justify-center text-white text-xs font-bold">
             <Check size={14} />
           </span>
-          <span className="text-sm font-semibold text-[#4a5c35]">AI Generated</span>
+          <span className="text-sm font-semibold text-[#4a5c35]">{t('AI Generated')}</span>
         </div>
         <div className="w-10 h-0.5 bg-primary-500"></div>
         <div className="flex items-center gap-2 px-4 py-2 bg-[#f4f7f1] rounded-full border-2 border-primary-500">
           <span className="w-6 h-6 bg-primary-500 rounded-full flex items-center justify-center text-white text-xs font-bold">2</span>
-          <span className="text-sm font-semibold text-primary-500">Edit Content</span>
+          <span className="text-sm font-semibold text-primary-500">{t('Edit Content')}</span>
         </div>
         <div className="w-10 h-0.5 bg-gray-200"></div>
         <div className="flex items-center gap-2 px-4 py-2 bg-gray-100 rounded-full">
           <span className="w-6 h-6 bg-gray-400 rounded-full flex items-center justify-center text-white text-xs font-bold">3</span>
-          <span className="text-sm font-medium text-gray-500">Price in Grid</span>
+          <span className="text-sm font-medium text-gray-500">{t('Price in Grid')}</span>
         </div>
         <div className="w-10 h-0.5 bg-gray-200"></div>
         <div className="flex items-center gap-2 px-4 py-2 bg-gray-100 rounded-full">
           <span className="w-6 h-6 bg-gray-400 rounded-full flex items-center justify-center text-white text-xs font-bold">4</span>
-          <span className="text-sm font-medium text-gray-500">Download PDF</span>
+          <span className="text-sm font-medium text-gray-500">{t('Download PDF')}</span>
         </div>
       </div>
 
       {/* PACKAGE TYPE SELECTOR — one compact row, as in the pricing grid */}
       <div className="bg-white rounded-xl px-5 py-3 mb-5 shadow-sm flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Package Type</h3>
+        <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">{t('Package Type')}</h3>
         <div className="flex flex-wrap gap-1.5">
           {PACKAGE_TYPES.map(pkg => (
             <button
               key={pkg.id}
               type="button"
               onClick={() => setItinerary({ ...itinerary, package_type: pkg.id })}
-              title={pkg.desc}
+              title={t(pkg.desc)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all ${
                 itinerary.package_type === pkg.id
                   ? 'bg-primary-500 border-[#4a5c35] text-white shadow-sm'
                   : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'
               }`}
             >
-              {pkg.name}
+              {t(pkg.name)}
             </button>
           ))}
         </div>
@@ -1264,7 +1268,7 @@ export default function ItineraryEditorPage() {
           {/* Trip Name */}
           <div className="bg-white rounded-xl p-5 mb-4 shadow-sm">
             <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-2">
-              Trip Name
+              {t('Trip Name')}
             </label>
             <input
               type="text"
@@ -1276,8 +1280,8 @@ export default function ItineraryEditorPage() {
 
           {/* Section Header */}
           <div className="flex justify-between items-center mb-3">
-            <h2 className="text-base font-semibold text-gray-900">Itinerary Days</h2>
-            <span className="text-xs text-gray-500 flex items-center gap-1"><Lightbulb className="w-3.5 h-3.5" />Drag to reorder • Click Edit to expand</span>
+            <h2 className="text-base font-semibold text-gray-900">{t('Itinerary Days')}</h2>
+            <span className="text-xs text-gray-500 flex items-center gap-1"><Lightbulb className="w-3.5 h-3.5" />{t('Drag to reorder • Click Edit to expand')}</span>
           </div>
 
           {/* Where each night is slept, from the booked hotels; and what
@@ -1285,7 +1289,7 @@ export default function ItineraryEditorPage() {
           {(stays.length > 0 || checks.length > 0) && (
             <div className="bg-white rounded-xl mb-3 shadow-sm border border-gray-200 p-4">
               {stays.length > 0 && <>
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Stays</p>
+              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">{t('Stays')}</p>
               <div className="flex flex-wrap gap-2">
                 {stays.map(st => (
                   <span
@@ -1295,20 +1299,20 @@ export default function ItineraryEditorPage() {
                     }`}
                   >
                     <Moon size={13} />
-                    {st.from === st.to ? `Night ${st.from}` : `Nights ${st.from}–${st.to}`}
-                    {' · '}{st.city ?? 'somewhere'}
-                    {st.property ? ` · ${st.property}` : isPriced && sellsHotels ? ' · no hotel booked' : ''}
+                    {st.from === st.to ? t('Night {n}', { n: st.from }) : t('Nights {from}–{to}', { from: st.from, to: st.to })}
+                    {' · '}{st.city ?? t('somewhere')}
+                    {st.property ? ` · ${st.property}` : isPriced && sellsHotels ? ` · ${t('no hotel booked')}` : ''}
                   </span>
                 ))}
               </div>
               </>}
               {checks.length > 0 && (
                 <div className={stays.length > 0 ? 'mt-3 pt-3 border-t border-gray-100' : ''}>
-                  <p className="text-xs font-semibold text-amber-800 mb-1">Check before sending</p>
+                  <p className="text-xs font-semibold text-amber-800 mb-1">{t('Check before sending')}</p>
                   <ul className="space-y-0.5">
                     {checks.map(c => (
                       <li key={`${c.day_number}-${c.kind}`} className="text-xs text-amber-800">
-                        Day {c.day_number}: {c.message}
+                        {t('Day {n}: {text}', { n: c.day_number, text: c.message })}
                       </li>
                     ))}
                   </ul>
@@ -1343,26 +1347,26 @@ export default function ItineraryEditorPage() {
                     value={day.title}
                     onChange={(e) => updateDay(day.id, { title: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-[15px] font-semibold text-gray-900 bg-white focus:outline-none"
-                    placeholder="Day title..."
+                    placeholder={t('Day title...')}
                   />
                   <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
                     <span className={`px-2 py-0.5 rounded text-xs font-semibold ${getCityColor(day.city).bg} ${getCityColor(day.city).text}`}>
                       <MapPin className="w-3 h-3 inline -mt-0.5 mr-0.5" />{day.city}
                     </span>
-                    {day.flight_from && <span className="flex items-center gap-1"><Plane size={12} /> from {day.flight_from}</span>}
+                    {day.flight_from && <span className="flex items-center gap-1"><Plane size={12} /> {t('from {city}', { city: day.flight_from })}</span>}
                     {nightOf(day) && <span className="flex items-center gap-1"><Moon size={12} /> {nightOf(day)}</span>}
                     {(() => {
                       const drive = driveOf(day.day_number)
                       if (!drive) return null
-                      const route = drive.kind === 'day-trip' ? `${drive.from} ↔ ${drive.to}, there and back` : drive.legs.map(l => l.from).concat(drive.to).join(' → ')
+                      const route = drive.kind === 'day-trip' ? t('{route}, there and back', { route: `${drive.from} ↔ ${drive.to}` }) : drive.legs.map(l => l.from).concat(drive.to).join(' → ')
                       return (
-                        <span className={`flex items-center gap-1 ${drive.long ? 'text-amber-700' : ''}`} title={`${route}${drive.estimate ? ' (rough estimate)' : ''}. Settings → Road times.`}>
-                          <Car size={12} /> {formatDriveTime(drive.minutes)} by road
+                        <span className={`flex items-center gap-1 ${drive.long ? 'text-amber-700' : ''}`} title={`${route}${drive.estimate ? ` ${t('(rough estimate)')}` : ''}. ${t('Settings → Road times.')}`}>
+                          <Car size={12} /> {t('{time} by road', { time: formatDriveTime(drive.minutes) })}
                         </span>
                       )
                     })()}
                     {checksOf(day.day_number).length > 0 && (
-                      <span className="flex items-center gap-1 text-amber-700"><AlertTriangle size={12} /> Check</span>
+                      <span className="flex items-center gap-1 text-amber-700"><AlertTriangle size={12} /> {t('Check')}</span>
                     )}
                   </div>
                 </div>
@@ -1374,7 +1378,7 @@ export default function ItineraryEditorPage() {
                       : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
                   }`}
                 >
-                  {expandedDays.has(day.id) ? 'Collapse' : 'Edit'}
+                  {expandedDays.has(day.id) ? t('Collapse') : t('Edit')}
                 </button>
               </div>
 
@@ -1384,7 +1388,7 @@ export default function ItineraryEditorPage() {
                   {/* City Selector */}
                   <div className="mb-4">
                     <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-2">
-                      City
+                      {t('City')}
                     </label>
                     <div className="flex flex-wrap gap-2">
                       {cityOptionsFor(destinationCities, day.city).map(city => (
@@ -1411,18 +1415,18 @@ export default function ItineraryEditorPage() {
                       own choice, not the day's city. */}
                   <div className="mb-4">
                     <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-2">
-                      Overnight in
+                      {t('Overnight in')}
                     </label>
                     {hotelNightCity(day) ? (
                       <div className="flex flex-wrap items-center gap-3 px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-sm">
                         <span className="px-3 py-1 rounded-md bg-primary-500 text-white">{hotelNightCity(day)}</span>
                         <span className="text-gray-600">
-                          Set by the hotel booked this night
+                          {t('Set by the hotel booked this night')}
                           {nightFromBooking(linesOf(day.id), lineCities)?.property ? ` (${nightFromBooking(linesOf(day.id), lineCities)?.property})` : ''}.
-                          {day.overnight_city && day.overnight_city !== hotelNightCity(day) ? ` It was saved as ${day.overnight_city}; saving corrects it.` : ''}
+                          {day.overnight_city && day.overnight_city !== hotelNightCity(day) ? ` ${t('It was saved as {city}; saving corrects it.', { city: day.overnight_city })}` : ''}
                         </span>
                         <button onClick={calculatePricing} className="text-primary-500 font-medium hover:underline">
-                          Change the hotel in the Grid
+                          {t('Change the hotel in the Grid')}
                         </button>
                       </div>
                     ) : (
@@ -1448,7 +1452,7 @@ export default function ItineraryEditorPage() {
                             : 'bg-white border border-gray-200 text-gray-600 hover:border-[#b8c9a8]'
                         }`}
                       >
-                        No overnight
+                        {t('No overnight')}
                       </button>
                     </div>
                     )}
@@ -1457,21 +1461,21 @@ export default function ItineraryEditorPage() {
                   {/* Description */}
                   <div className="mb-4">
                     <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-2">
-                      Description
+                      {t('Description')}
                     </label>
                     <textarea
                       value={day.description}
                       onChange={(e) => updateDay(day.id, { description: e.target.value })}
                       rows={3}
                       className="w-full px-4 py-3 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary-500 resize-y"
-                      placeholder="Describe this day..."
+                      placeholder={t('Describe this day...')}
                     />
                   </div>
 
                   {/* Attractions */}
                   <div className="mb-4">
                     <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-2">
-                      Attractions / Sites
+                      {t('Attractions / Sites')}
                     </label>
                     <div className="flex flex-wrap gap-2">
                       {day.attractions.map((attr, i) => (
@@ -1495,7 +1499,7 @@ export default function ItineraryEditorPage() {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 border border-dashed border-gray-300 rounded-full text-sm text-gray-500 hover:border-primary-500 hover:text-primary-500"
                       >
                         <Plus size={14} />
-                        Add attraction
+                        {t('Add attraction')}
                       </button>
                     </div>
                   </div>
@@ -1505,28 +1509,28 @@ export default function ItineraryEditorPage() {
                   {isPriced ? (
                     <div className="p-4 bg-gray-50 rounded-lg">
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Booked this day</span>
+                        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('Booked this day')}</span>
                         <div className="flex items-center gap-3">
                           <button
                             onClick={() => { addNewService(day.id, day.day_number); setShowServicesSection(true) }}
                             className="text-xs text-primary-500 hover:text-[#4a5c35] font-medium flex items-center gap-1"
                           >
-                            <Plus size={12} /> Add service
+                            <Plus size={12} /> {t('Add service')}
                           </button>
                           <button onClick={calculatePricing} className="text-xs text-primary-500 hover:text-[#4a5c35] font-medium">
-                            Change in Grid
+                            {t('Change in Grid')}
                           </button>
                         </div>
                       </div>
                       {dayBookings(linesOf(day.id)).length === 0 ? (
-                        <p className="text-sm text-gray-500">Nothing is booked on this day.</p>
+                        <p className="text-sm text-gray-500">{t('Nothing is booked on this day.')}</p>
                       ) : (
                         <div className="flex flex-wrap gap-2">
                           {dayBookings(linesOf(day.id)).map((b: DayBooking) => (
                             <button
                               key={b.serviceId}
                               onClick={() => openService(b.serviceId)}
-                              title="Edit this service"
+                              title={t('Edit this service')}
                               className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-gray-200 rounded-md text-sm text-gray-700 hover:border-[#b8c9a8]"
                             >
                               {b.kind === 'hotel' && <Hotel size={14} />}
@@ -1538,7 +1542,7 @@ export default function ItineraryEditorPage() {
                               {b.kind === 'transport' && <Car size={14} />}
                               {b.kind === 'entrance' && <Ticket size={14} />}
                               {b.kind === 'flight' && <Plane size={14} />}
-                              <span className="max-w-[220px] truncate">{b.label}</span>
+                              <span className="max-w-[220px] truncate">{t(b.label)}</span>
                             </button>
                           ))}
                         </div>
@@ -1554,29 +1558,29 @@ export default function ItineraryEditorPage() {
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
                           <input type="checkbox" checked={day.services.guide} onChange={(e) => updateDayService(day.id, 'guide', e.target.checked)} className="w-4 h-4 accent-primary-500" />
-                          <User size={14} /> Guide
+                          <User size={14} /> {t('Guide')}
                         </label>
                         <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
                           <input type="checkbox" checked={day.services.lunch} onChange={(e) => updateDayService(day.id, 'lunch', e.target.checked)} className="w-4 h-4 accent-primary-500" />
-                          <Utensils size={14} /> Lunch
+                          <Utensils size={14} /> {t('Lunch')}
                         </label>
                         <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
                           <input type="checkbox" checked={day.services.dinner} onChange={(e) => updateDayService(day.id, 'dinner', e.target.checked)} className="w-4 h-4 accent-primary-500" />
-                          <Wine size={14} /> Dinner
+                          <Wine size={14} /> {t('Dinner')}
                         </label>
                         <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
                           <input type="checkbox" checked={day.services.hotel} onChange={(e) => updateDayService(day.id, 'hotel', e.target.checked)} className="w-4 h-4 accent-primary-500" disabled={day.day_number === days.length} />
-                          <Hotel size={14} /> Hotel
+                          <Hotel size={14} /> {t('Hotel')}
                         </label>
                       </div>
-                      <p className="mt-2 text-xs text-gray-500">Not priced yet. &ldquo;Price in Grid&rdquo; books the services for these choices.</p>
+                      <p className="mt-2 text-xs text-gray-500">{t('Not priced yet. “Price in Grid” books the services for these choices.')}</p>
                     </div>
                   )}
 
                   {days.length > 1 && (
                     <div className="mt-4 pt-4 border-t border-gray-200">
                       <button onClick={() => removeDay(day.id)} className="text-sm text-red-500 hover:text-red-700">
-                        Remove this day
+                        {t('Remove this day')}
                       </button>
                     </div>
                   )}
@@ -1591,7 +1595,7 @@ export default function ItineraryEditorPage() {
             className="w-full p-4 bg-white border-2 border-dashed border-gray-300 rounded-xl text-sm font-medium text-gray-500 hover:border-primary-500 hover:text-primary-500 flex items-center justify-center gap-2 mb-5"
           >
             <Plus size={18} />
-            Add Another Day
+            {t('Add Another Day')}
           </button>
 
           {/* ============================================ */}
@@ -1607,16 +1611,16 @@ export default function ItineraryEditorPage() {
                   <DollarSign className="text-white" size={20} />
                 </div>
                 <div className="text-left">
-                  <h3 className="text-base font-semibold text-gray-900">Services & Pricing</h3>
+                  <h3 className="text-base font-semibold text-gray-900">{t('Services & Pricing')}</h3>
                   <p className="text-xs text-gray-500">
-                    {services.filter(s => !s.isDeleted).length} services • Total: {itinerary.currency} {totalServicesCost.toFixed(2)}
+                    {t('{services} • Total: {amount}', { services: tn(services.filter(s => !s.isDeleted).length, { one: '{count} services', other: '{count} services' }), amount: total(totalServicesCost, itinerary.currency) })}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 {servicesChanged && (
                   <span className="px-2 py-1 bg-amber-100 text-amber-700 text-xs font-medium rounded">
-                    Unsaved changes
+                    {t('Unsaved changes')}
                   </span>
                 )}
                 {showServicesSection ? <ChevronDown size={20} /> : <ChevronRight size={20} />}
@@ -1627,8 +1631,8 @@ export default function ItineraryEditorPage() {
               <div className="p-5">
                 {services.filter(s => !s.isDeleted).length === 0 ? (
                   <div className="text-center py-8 text-gray-500">
-                    <p className="text-sm mb-2">No services added yet</p>
-                    <p className="text-xs">Click "Price in Grid" to auto-generate services from your itinerary</p>
+                    <p className="text-sm mb-2">{t('No services added yet')}</p>
+                    <p className="text-xs">{t('Click "Price in Grid" to auto-generate services from your itinerary')}</p>
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -1648,7 +1652,7 @@ export default function ItineraryEditorPage() {
                             onClick={() => addNewService(day.id, day.day_number)}
                             className="text-xs text-primary-500 hover:text-[#4a5c35] font-medium flex items-center gap-1"
                           >
-                            <Plus size={14} /> Add Service
+                            <Plus size={14} /> {t('Add Service')}
                           </button>
                         </div>
 
@@ -1673,8 +1677,8 @@ export default function ItineraryEditorPage() {
                                         onChange={(e) => updateService(service.id, { service_type: e.target.value })}
                                         className="w-36 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-primary-500"
                                       >
-                                        {SERVICE_TYPES.map(t => (
-                                          <option key={t.value} value={t.value}>{t.label}</option>
+                                        {SERVICE_TYPES.map(type => (
+                                          <option key={type.value} value={type.value}>{t(type.label)}</option>
                                         ))}
                                       </select>
                                       <input
@@ -1682,14 +1686,14 @@ export default function ItineraryEditorPage() {
                                         value={service.service_name}
                                         onChange={(e) => updateService(service.id, { service_name: e.target.value })}
                                         className="flex-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-primary-500"
-                                        placeholder="Service name"
+                                        placeholder={t('Service name')}
                                       />
                                     </div>
 
                                     {/* Row 2: Supplier Selection - Full Width */}
                                     <div className="flex items-center gap-2 pl-10">
                                       <label className="text-xs font-medium text-gray-600 whitespace-nowrap">
-                                        <Package className="w-3.5 h-3.5 inline -mt-0.5 mr-1 text-gray-500" />Supplier:
+                                        <Package className="w-3.5 h-3.5 inline -mt-0.5 mr-1 text-gray-500" />{t('Supplier:')}
                                       </label>
                                       <ServiceSupplierSelect
                                         serviceType={service.service_type}
@@ -1704,21 +1708,21 @@ export default function ItineraryEditorPage() {
                                     {/* Row 3: Qty, Rate, Total, Actions */}
                                     <div className="flex items-center gap-3 pl-10">
                                       <div className="flex items-center gap-1">
-                                        <label className="text-xs text-gray-500">Qty:</label>
+                                        <label className="text-xs text-gray-500">{t('Qty:')}</label>
                                         <input
                                           type="number"
                                           value={service.quantity ?? ''}
                                           onChange={(e) => {
                                             const qty = parseInt(e.target.value) || 1
-                                            const total = qty * (service.rate_non_eur || service.rate_eur || 0)
-                                            updateService(service.id, { quantity: qty, total_cost: total })
+                                            const lineTotal = qty * (service.rate_non_eur || service.rate_eur || 0)
+                                            updateService(service.id, { quantity: qty, total_cost: lineTotal })
                                           }}
                                           className="w-16 px-2 py-1.5 border border-gray-300 rounded text-sm text-center focus:outline-none focus:border-primary-500"
                                           min="1"
                                         />
                                       </div>
                                       <div className="flex items-center gap-1">
-                                        <label className="text-xs text-gray-500">Rate:</label>
+                                        <label className="text-xs text-gray-500">{t('Rate:')}</label>
                                         <input
                                           type="number"
                                           value={service.rate_non_eur || service.rate_eur || 0}
@@ -1737,14 +1741,14 @@ export default function ItineraryEditorPage() {
                                       </div>
                                       <div className="flex-1"></div>
                                       <div className="text-right font-semibold text-gray-900 text-lg">
-                                        {itinerary.currency} {service.total_cost?.toFixed(2) || '0.00'}
+                                        {total(service.total_cost ?? 0, itinerary.currency)}
                                       </div>
                                       <button
                                         onClick={() => setEditingServiceId(null)}
                                         className="px-3 py-1.5 bg-primary-600 text-white rounded text-sm font-medium hover:bg-primary-700 flex items-center gap-1"
-                                        title="Done editing"
+                                        title={t('Done editing')}
                                       >
-                                        <Check size={14} /> Done
+                                        <Check size={14} /> {t('Done')}
                                       </button>
                                     </div>
                                   </div>
@@ -1755,8 +1759,10 @@ export default function ItineraryEditorPage() {
                                     <div className="flex-1">
                                       <p className="text-sm font-medium text-gray-900">{service.service_name}</p>
                                       <p className="text-xs text-gray-500">
-                                        <span className="capitalize">{(service.service_type ?? '').replace('_', ' ')}</span>
-                                        {(service.quantity ?? 0) > 1 && ` • Qty: ${service.quantity}`}
+                                        {language === 'en'
+                                          ? <span className="capitalize">{(service.service_type ?? '').replace('_', ' ')}</span>
+                                          : t(serviceTypeLabel(service.service_type))}
+                                        {(service.quantity ?? 0) > 1 && ` • ${t('Qty:')} ${service.quantity}`}
                                         {service.supplier_name && (
                                           <span className="ml-2 px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-medium">
                                             <Package className="w-3 h-3 inline -mt-0.5 mr-0.5" />{service.supplier_name}
@@ -1766,19 +1772,19 @@ export default function ItineraryEditorPage() {
                                     </div>
                                     <div className="flex items-center gap-3">
                                       <span className="text-sm font-semibold text-gray-900">
-                                        {itinerary.currency} {service.total_cost?.toFixed(2) || '0.00'}
+                                        {total(service.total_cost ?? 0, itinerary.currency)}
                                       </span>
                                       <button
                                         onClick={() => setEditingServiceId(service.id)}
                                         className="p-1.5 text-gray-400 hover:text-primary-500 hover:bg-gray-100 rounded"
-                                        title="Edit"
+                                        title={t('Edit')}
                                       >
                                         <Edit3 size={14} />
                                       </button>
                                       <button
                                         onClick={() => deleteService(service.id)}
                                         className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded"
-                                        title="Delete"
+                                        title={t('Delete')}
                                       >
                                         <Trash2 size={14} />
                                       </button>
@@ -1790,7 +1796,7 @@ export default function ItineraryEditorPage() {
                           </div>
                         ) : (
                           <div className="px-4 py-6 text-center text-gray-400 text-sm">
-                            No services for this day
+                            {t('No services for this day')}
                           </div>
                         )}
                       </div>
@@ -1800,9 +1806,9 @@ export default function ItineraryEditorPage() {
 
                 {/* Total Cost Bar */}
                 <div className="mt-5 p-4 bg-[#e8ede3] rounded-lg flex items-center justify-between">
-                  <span className="font-semibold text-[#4a5c35]">Total Cost</span>
+                  <span className="font-semibold text-[#4a5c35]">{t('Total Cost')}</span>
                   <span className="text-xl font-bold text-[#4a5c35]">
-                    {itinerary.currency} {totalServicesCost.toFixed(2)}
+                    {total(totalServicesCost, itinerary.currency)}
                   </span>
                 </div>
               </div>
@@ -1814,40 +1820,39 @@ export default function ItineraryEditorPage() {
         <div>
           {/* Trip Summary */}
           <div className="bg-white rounded-xl p-5 mb-4 shadow-sm">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">Trip Summary</h3>
+            <h3 className="text-sm font-semibold text-gray-900 mb-4">{t('Trip Summary')}</h3>
             <div className="space-y-3">
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Duration</span>
-                <span className="font-semibold text-gray-900">{days.length} days</span>
+                <span className="text-gray-500">{t('Duration')}</span>
+                <span className="font-semibold text-gray-900">{tn(days.length, { one: '{count} day', other: '{count} days' })}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Travelers</span>
+                <span className="text-gray-500">{t('Travelers')}</span>
                 <span className="font-semibold text-gray-900">
-                  {itinerary.num_adults} adults
-                  {itinerary.num_children > 0 && `, ${itinerary.num_children} children`}
+                  {people(itinerary.num_adults, itinerary.num_children)}
                 </span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Tier</span>
+                <span className="text-gray-500">{t('Tier')}</span>
                 <VocabSelect kind="tier" value={itinerary.tier} onChange={tier => setItinerary({ ...itinerary, tier })} placeholder={null}
                   className="font-semibold text-gray-900 bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs border-none focus:outline-none" />
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Package</span>
+                <span className="text-gray-500">{t('Package')}</span>
                 <span className="font-semibold text-gray-900">
-                  {PACKAGE_TYPES.find(p => p.id === itinerary.package_type)?.name || 'Land Package'}
+                  {t(PACKAGE_TYPES.find(p => p.id === itinerary.package_type)?.name || 'Land Package')}
                 </span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Start Date</span>
-                <span className="font-semibold text-gray-900">{itinerary.start_date}</span>
+                <span className="text-gray-500">{t('Start Date')}</span>
+                <span className="font-semibold text-gray-900">{language === 'en' ? itinerary.start_date : date(itinerary.start_date)}</span>
               </div>
             </div>
 
             {/* Cities Breakdown */}
             <div className="mt-4 pt-4 border-t border-gray-200">
               <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-3">
-                Cities Involved
+                {t('Cities Involved')}
               </label>
               {Object.entries(citiesBreakdown).map(([city, count]) => (
                 <div key={city} className="flex items-center justify-between py-2 text-sm">
@@ -1855,7 +1860,7 @@ export default function ItineraryEditorPage() {
                     <span className={`w-2.5 h-2.5 rounded-full ${getCityColor(city).dot}`}></span>
                     {city}
                   </span>
-                  <span className="text-gray-500">{count} day{count > 1 ? 's' : ''}</span>
+                  <span className="text-gray-500">{tn(count, { one: '{count} day', other: '{count} days' })}</span>
                 </div>
               ))}
             </div>
@@ -1864,7 +1869,7 @@ export default function ItineraryEditorPage() {
           {/* Action Box */}
           <div className="bg-[#f4f7f1] rounded-xl p-5 border border-[#b8c9a8]">
             <p className="text-sm text-[#4a5c35] mb-4">
-              <Sparkles className="w-4 h-4 inline -mt-0.5 mr-1" />Edit content, then save or price it in the Quote Builder.
+              <Sparkles className="w-4 h-4 inline -mt-0.5 mr-1" />{t('Edit content, then save or price it in the Quote Builder.')}
             </p>
             <button
               onClick={saveDraft}
@@ -1872,7 +1877,7 @@ export default function ItineraryEditorPage() {
               className="w-full py-3 bg-primary-500 text-white rounded-lg text-sm font-semibold hover:bg-[#4a5c35] mb-2.5 flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Save size={18} />
-              {saving ? 'Saving...' : 'Save Changes'}
+              {saving ? t('Saving...') : t('Save Changes')}
             </button>
             <button
               onClick={calculatePricing}
@@ -1880,21 +1885,21 @@ export default function ItineraryEditorPage() {
               className="w-full py-3 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Calculator size={16} />
-              {calculating ? 'Opening…' : 'Price in Grid'}
+              {calculating ? t('Opening…') : t('Price in Grid')}
             </button>
             <p className="text-xs text-gray-500 mt-3 text-center">
-              Recalculating will regenerate services from your rate tables
+              {t('Recalculating will regenerate services from your rate tables')}
             </p>
           </div>
 
           {/* Tips */}
           <div className="mt-4 p-4 bg-[#e8ede3] rounded-lg border border-[#b8c9a8]">
-            <h4 className="text-sm font-semibold text-[#4a5c35] mb-2 flex items-center gap-1.5"><Lightbulb className="w-4 h-4" />Tips</h4>
+            <h4 className="text-sm font-semibold text-[#4a5c35] mb-2 flex items-center gap-1.5"><Lightbulb className="w-4 h-4" />{t('Tips', undefined, 'advice')}</h4>
             <ul className="text-xs text-primary-500 space-y-1.5 list-disc pl-4">
-              <li>Edit services directly in the pricing section</li>
-              <li>Add/remove services for each day</li>
-              <li>Changes are saved when you click Save Draft</li>
-              <li>Price in Grid regenerates from rate tables</li>
+              <li>{t('Edit services directly in the pricing section')}</li>
+              <li>{t('Add/remove services for each day')}</li>
+              <li>{t('Changes are saved when you click Save Draft')}</li>
+              <li>{t('Price in Grid regenerates from rate tables')}</li>
             </ul>
           </div>
         </div>
@@ -1905,7 +1910,7 @@ export default function ItineraryEditorPage() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setShowAttractionModal(false)}>
           <div className="bg-white rounded-2xl w-[550px] max-h-[80vh] overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b border-gray-200 flex justify-between items-center">
-              <h3 className="text-lg font-semibold">Add Attraction</h3>
+              <h3 className="text-lg font-semibold">{t('Add Attraction')}</h3>
               <button onClick={() => setShowAttractionModal(false)} className="text-gray-400 hover:text-gray-600">
                 <X size={24} />
               </button>
@@ -1914,7 +1919,7 @@ export default function ItineraryEditorPage() {
               <div className="relative mb-4">
                 <input
                   type="text"
-                  placeholder="Search attractions..."
+                  placeholder={t('Search attractions...')}
                   value={attractionSearch}
                   onChange={(e) => setAttractionSearch(e.target.value)}
                   className="w-full pl-4 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500"
@@ -1928,7 +1933,7 @@ export default function ItineraryEditorPage() {
                     !attractionCityFilter ? 'bg-primary-500 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:border-primary-500'
                   }`}
                 >
-                  All Cities
+                  {t('All Cities')}
                 </button>
                 {[...new Set(attractions.map(a => a.city))].map(city => (
                   <button
@@ -1969,12 +1974,12 @@ export default function ItineraryEditorPage() {
                       </div>
                       <div className="text-right">
                         <div className="text-sm font-semibold text-primary-500">{fmtRate(attr.base_rate_eur, attr, 0)} / {fmtRate(attr.base_rate_non_eur, attr, 0)}</div>
-                        <div className="text-xs text-gray-500">EUR / non-EUR</div>
+                        <div className="text-xs text-gray-500">{t('EUR / non-EUR')}</div>
                       </div>
                     </div>
                   )
                 })}
-                {filteredAttractions.length === 0 && <p className="text-center text-gray-500 py-8">No attractions found</p>}
+                {filteredAttractions.length === 0 && <p className="text-center text-gray-500 py-8">{t('No attractions found')}</p>}
               </div>
             </div>
           </div>

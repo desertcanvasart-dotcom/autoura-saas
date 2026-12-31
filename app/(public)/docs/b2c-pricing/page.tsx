@@ -43,7 +43,7 @@ export default function B2CPricingPage() {
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Hotels</strong> &mdash; At the trip&apos;s tier, priced from the rate period that covers the start date</li>
-          <li><strong>Nile Cruises</strong> &mdash; At the trip&apos;s tier, per person per night, by cabin</li>
+          <li><strong>Nile Cruises</strong> &mdash; At the trip&apos;s tier, per person per night, by cabin. A ship marked <strong>Sightseeing included</strong> (Rates &rarr; Cruises) covers the tickets, the guide and the sightseeing transport on its days, so they are taken off when you pick it. Airport transfers stay, and you can still add an extra</li>
           <li><strong>Transportation</strong> &mdash; By route, vehicle and pickup area; on a cruise, the Luxor and Aswan days take a day tour, and Edfu, Kom Ombo and Esna need none (the ship docks at the temple)</li>
           <li><strong>Tour Guides</strong> &mdash; By language and type of guide</li>
           <li><strong>Attractions</strong> &mdash; one entrance price per attraction, whatever the passport</li>
@@ -90,30 +90,30 @@ export default function B2CPricingPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Reading the Results</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Live Quote</strong> (header) &mdash; Cost/PP, Total Cost, Markup, Sell/PP and Sell Total, once something is priced</li>
-          <li><strong>The bottom bar</strong> &mdash; Cost / person, Total cost, Markup, Selling / person and Selling total, beside the save button</li>
-          <li><strong>Each day</strong> &mdash; Its own cost, also in the day bar</li>
+          <li><strong>The bottom bar</strong> &mdash; Always in view: the selling price, the price per person, the cost and the markup, beside the save button</li>
+          <li><strong>Each day</strong> &mdash; Its own cost per person, also in the day bar; at the foot of an open day, how it is made up</li>
         </ul>
         <p className="text-gray-600 mt-3">
           The <strong>Currency</strong> setting shows the prices in any of 12 currencies. The itinerary and its quote are saved in the currency your rates are in.
         </p>
         <p className="text-gray-600 mt-3">
-          <strong>Download costs (Excel)</strong>, beside the save button, gives you the trip as a spreadsheet for your own use: one row for each service with its day, city, type of service, how it is charged, unit cost, quantity and net cost, and the markup it sells at. The selling price, the profit and the totals are formulas, so changing one row&apos;s markup in Excel updates the whole trip. A second sheet adds the trip up by type of service, and a B2B quote gets a third with each group size. The figures are in the currency the Quote Builder is showing. Changes made in the file do not come back into Autoura, and viewers do not get the button.
+          <strong>Download costs (Excel)</strong>, under <strong>More</strong> beside the save button, gives you the trip as a spreadsheet for your own use: one row for each service with its day, city, type of service, how it is charged, unit cost, quantity and net cost, and the markup it sells at. The selling price, the profit and the totals are formulas, so changing one row&apos;s markup in Excel updates the whole trip. A second sheet adds the trip up by type of service, and a B2B quote gets a third with each group size. The figures are in the currency the Quote Builder is showing. Changes made in the file do not come back into Autoura, and viewers do not get the button.
         </p>
         <p className="text-gray-600 mt-3">
-          <strong>Save to Google Drive</strong> keeps the same sheet in your company&apos;s Google Drive as a Google Sheet, in a folder for the trip. An admin connects the Drive once in Settings → Google Drive. Each save adds a new dated sheet and never replaces an older one. If you change the quote afterwards, the Quote Builder tells you the sheet is out of date: save again for a new one. Autoura can only see the files it makes there. The sheets show your net costs, so share that folder with care.
+          <strong>Save to Google Drive</strong>, in the same menu, keeps the same sheet in your company&apos;s Google Drive as a Google Sheet, in a folder for the trip. An admin connects the Drive once in Settings → Google Drive. Each save adds a new dated sheet and never replaces an older one. If you change the quote afterwards, the Quote Builder tells you the sheet is out of date: save again for a new one. Autoura can only see the files it makes there. The sheets show your net costs, so share that folder with care.
         </p>
-        <DocScreenshot src="/docs/b2c-pricing/pricing-grid.webp" alt="The Quote Builder: the live price at the top, the days as tabs, and one day open with its services and costs" />
+        <DocScreenshot src="/docs/b2c-pricing/pricing-grid.webp" alt="The Quote Builder: the days as tabs, one day open with its services and costs, and the price bar at the bottom" />
       </section>
 
       {/* B2C quotes */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">B2C Quotes</h2>
         <p className="text-gray-600 mb-3">
-          Saving a B2C trip makes its quote, or reprices the open one. They are on the <strong>B2C quotes</strong> tab of <strong>Sell &rarr; Quotes</strong> (the tab Quotes opens on; B2B quotes are on the other tab, for managers and admins):
+          Saving a B2C trip makes its quote, or reprices its draft. If the quote was already sent, you are asked first: make a new quote and leave the customer&apos;s as it is, or change theirs. A booked trip is never saved over, so the booking keeps its costs; save your changes as a new trip. They are on the <strong>B2C quotes</strong> tab of <strong>Sell &rarr; Quotes</strong> (the tab Quotes opens on; B2B quotes are on the other tab, for managers and admins):
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Total Quotes</strong>, <strong>Drafts</strong>, <strong>Sent/Viewed</strong> and <strong>Accepted</strong>; the status filter counts every status</li>
+          <li><strong>All</strong>, <strong>Draft</strong>, <strong>Sent</strong>, <strong>Viewed</strong>, <strong>Accepted</strong>, <strong>Rejected</strong> and <strong>Expired</strong>, each with its count; click one to see only those</li>
+          <li><strong>Table</strong>, <strong>Cards</strong> or <strong>Compact</strong>: three ways to show the list. Your choice is remembered on this browser</li>
           <li><strong>Search</strong> by quote number, client name or trip, and <strong>Filters</strong> by tier, currency, created date and validity</li>
           <li>Tick quotes to change their status, export them as CSV, or delete them</li>
           <li><strong>New Quote</strong> opens the Quote Builder</li>
@@ -124,7 +124,7 @@ export default function B2CPricingPage() {
         <p className="text-gray-600 mt-3">
           The <strong>Sale</strong> card on a quote puts a sale or a customer&apos;s coupon code on it, never below your cost: see <Link href="/docs/sales-coupons" className="text-primary-600 hover:underline">Sales and Coupons</Link>.
         </p>
-        <DocScreenshot src="/docs/b2c-pricing/b2c-quotes.webp" alt="The B2C quotes tab of Quotes, with its stats, search, filters and the New Quote button" />
+        <DocScreenshot src="/docs/b2c-pricing/b2c-quotes.webp" alt="The B2C quotes tab of Quotes, as a table, with the status buttons, search, filters and the view switch" />
       </section>
 
       {/* Previous / next — from the docs order (pager.tsx) */}

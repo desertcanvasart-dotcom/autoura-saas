@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import {
@@ -41,14 +42,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         .eq('id', id)
         .maybeSingle()
       if (readError) throw readError
-      if (!task) return NextResponse.json({ success: false, error: 'Task not found' }, { status: 404 })
+      if (!task) return NextResponse.json({ success: false, error: msg('Task not found') }, { status: 404 })
       if (!Array.isArray(task.checklist)) {
-        return NextResponse.json({ success: false, error: 'This task has no checklist' }, { status: 400 })
+        return NextResponse.json({ success: false, error: msg('This task has no checklist') }, { status: 400 })
       }
 
       const now = new Date().toISOString()
       const next = applyChecklistChange(task.checklist as unknown as ChecklistItem[], change, now)
-      if (!next) return NextResponse.json({ success: false, error: 'Checklist row not found' }, { status: 404 })
+      if (!next) return NextResponse.json({ success: false, error: msg('Checklist row not found') }, { status: 404 })
 
       const status = statusFromChecklist(next, task.status)
       const fields: { checklist: Json; status: string; updated_at: string; completed_at?: string | null } = {
@@ -69,10 +70,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       // Someone else wrote in between — read again and re-apply.
     }
 
-    return NextResponse.json({ success: false, error: 'The task is being changed by someone else — try again' }, { status: 409 })
+    return NextResponse.json({ success: false, error: msg('The task is being changed by someone else — try again') }, { status: 409 })
   } catch (error) {
     console.error('Error in task checklist PATCH:', error)
-    return NextResponse.json({ success: false, error: 'Failed to update checklist' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to update checklist') }, { status: 500 })
   }
 }
 

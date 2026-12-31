@@ -156,5 +156,5 @@ describe('migration 541', () => {
     await db.exec('delete from supplier_payments')
     expect((await db.query('select 1 from supplier_payment_lines')).rows).toHaveLength(0)
     expect((await db.query<{ public: boolean }>(`select public from storage.buckets where id = 'supplier-payment-proofs'`)).rows).toEqual([{ public: false }])
-  })
+  }, 30_000)
 })

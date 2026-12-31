@@ -1,9 +1,11 @@
+import { msg } from '@/lib/i18n/core'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { NextRequest, NextResponse } from 'next/server'
 import { defaultCostMode } from '@/lib/itineraries/default-cost-mode'
-import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
+import { requireAuth } from '@/lib/supabase-server'
 import { gateVolume, incrementVolumeUsage, loadUsageAnchor } from '@/lib/usage-enforcement'
 import { roleDenied } from '@/lib/api-role-gate'
+import { isViewer, only, pageReader, VIEWER_TRIP_FIELDS } from '@/lib/viewer-reads'
 import type { TablesInsert } from '@/types/database.types'
 import { effectiveItineraryTotal, type PricedService } from '@/lib/itinerary-client-total'
 
@@ -27,18 +29,22 @@ function calculateTotalDays(startDate: string, endDate: string): number {
 /**
  * GET /api/itineraries
  * List all itineraries for the authenticated user's tenant
- * RLS policies automatically filter by tenant_id
+ * A viewer gets the trip without its cost, profit, margin or notes.
  */
 export async function GET(request: NextRequest) {
   try {
-    // Use authenticated client - RLS will automatically filter by tenant
-    const supabase = await createAuthenticatedClient()
+    const auth = await requireAuth()
+    if (auth.error !== null) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+    }
+    const supabase = pageReader(auth)
 
     // Every itinerary: the list, calendar and every trip picker use this, and
     // a plain select stopped at 1000 — older trips silently vanished.
     const { data, error } = await fetchAllPages((from, to) => supabase
       .from('itineraries')
       .select('*')
+      .eq('tenant_id', auth.tenant_id)
       .order('created_at', { ascending: false })
       .order('id', { ascending: true })
       .range(from, to))
@@ -60,6 +66,7 @@ export async function GET(request: NextRequest) {
       const { data: svc } = await fetchAllPages((from, to) => supabase
         .from('itinerary_services')
         .select('id, itinerary_id, total_cost, client_price, markup_percent')
+        .eq('tenant_id', auth.tenant_id)
         .in('itinerary_id', ids.slice(i, i + 200))
         .order('id', { ascending: true })
         .range(from, to))
@@ -77,7 +84,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: rows
+      data: isViewer(auth.role) ? rows.map(r => only(r, VIEWER_TRIP_FIELDS)) : rows
     })
   } catch (error: any) {
     console.error('❌ API error:', error)
@@ -109,7 +116,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }

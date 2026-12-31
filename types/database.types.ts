@@ -3389,6 +3389,112 @@ export interface Database {
           },
         ]
       }
+      client_merges: {
+        Row: {
+          id: string
+          tenant_id: string
+          kept_client_id: string
+          removed_client_id: string
+          removed_name: string | null
+          removed_email: string | null
+          removed_phone: string | null
+          removed_whatsapp: string | null
+          removed_record: Json
+          moved: Json
+          merged_by: string | null
+          merged_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          kept_client_id: string
+          removed_client_id: string
+          removed_name?: string | null
+          removed_email?: string | null
+          removed_phone?: string | null
+          removed_whatsapp?: string | null
+          removed_record: Json
+          moved?: Json
+          merged_by?: string | null
+          merged_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          kept_client_id?: string
+          removed_client_id?: string
+          removed_name?: string | null
+          removed_email?: string | null
+          removed_phone?: string | null
+          removed_whatsapp?: string | null
+          removed_record?: Json
+          moved?: Json
+          merged_by?: string | null
+          merged_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_merges_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_merges_kept_client_id_fkey"
+            columns: ["kept_client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_not_duplicates: {
+        Row: {
+          tenant_id: string
+          client_a: string
+          client_b: string
+          decided_by: string | null
+          decided_at: string
+        }
+        Insert: {
+          tenant_id: string
+          client_a: string
+          client_b: string
+          decided_by?: string | null
+          decided_at?: string
+        }
+        Update: {
+          tenant_id?: string
+          client_a?: string
+          client_b?: string
+          decided_by?: string | null
+          decided_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_not_duplicates_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_not_duplicates_client_a_fkey"
+            columns: ["client_a"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_not_duplicates_client_b_fkey"
+            columns: ["client_b"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_notes: {
         Row: {
           id: string
@@ -6195,6 +6301,36 @@ export interface Database {
             referencedColumns: ["id"]
           },
         ]
+      }
+      expired_price_confirmations: {
+        Row: {
+          b2b_quote_id: string | null
+          confirmed_at: string
+          confirmed_by: string | null
+          id: string
+          itinerary_id: string | null
+          prices: Json
+          tenant_id: string
+        }
+        Insert: {
+          b2b_quote_id?: string | null
+          confirmed_at?: string
+          confirmed_by?: string | null
+          id?: string
+          itinerary_id?: string | null
+          prices: Json
+          tenant_id: string
+        }
+        Update: {
+          b2b_quote_id?: string | null
+          confirmed_at?: string
+          confirmed_by?: string | null
+          id?: string
+          itinerary_id?: string | null
+          prices?: Json
+          tenant_id?: string
+        }
+        Relationships: []
       }
       expenses: {
         Row: {
@@ -10754,6 +10890,58 @@ export interface Database {
         }
         Relationships: []
       }
+      conversation_requests: {
+        Row: {
+          id: string
+          tenant_id: string
+          conversation_id: string
+          case_id: string
+          from_at: string
+          moved_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          conversation_id: string
+          case_id: string
+          from_at: string
+          moved_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          conversation_id?: string
+          case_id?: string
+          from_at?: string
+          moved_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversation_requests_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_requests_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "unified_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_requests_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "sales_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sales_case_history: {
         Row: {
           id: string
@@ -12983,6 +13171,9 @@ export interface Database {
           group_tours_reply_enabled: boolean
           group_tours_url: string | null
           group_tours_message: string | null
+          book_on_accept: boolean
+          quiet_alerts: boolean
+          reads_requests: boolean
         }
         Insert: {
           id?: string
@@ -13005,6 +13196,9 @@ export interface Database {
           group_tours_reply_enabled?: boolean
           group_tours_url?: string | null
           group_tours_message?: string | null
+          book_on_accept?: boolean
+          quiet_alerts?: boolean
+          reads_requests?: boolean
         }
         Update: {
           id?: string
@@ -13027,6 +13221,9 @@ export interface Database {
           group_tours_reply_enabled?: boolean
           group_tours_url?: string | null
           group_tours_message?: string | null
+          book_on_accept?: boolean
+          quiet_alerts?: boolean
+          reads_requests?: boolean
         }
         Relationships: [
           {
@@ -13380,6 +13577,7 @@ export interface Database {
           operating_country: string | null
           contract_governing_law: string | null
           whatsapp_number: string | null
+          whatsapp_shared_number: boolean
           default_max_groups_per_day: number | null
           supplier_sourcing: string
           default_cost_mode: string
@@ -13443,6 +13641,7 @@ export interface Database {
           operating_country?: string | null
           contract_governing_law?: string | null
           whatsapp_number?: string | null
+          whatsapp_shared_number?: boolean
           default_max_groups_per_day?: number | null
           supplier_sourcing?: string
           default_cost_mode?: string
@@ -13506,6 +13705,7 @@ export interface Database {
           operating_country?: string | null
           contract_governing_law?: string | null
           whatsapp_number?: string | null
+          whatsapp_shared_number?: boolean
           default_max_groups_per_day?: number | null
           supplier_sourcing?: string
           default_cost_mode?: string
@@ -14732,6 +14932,7 @@ export interface Database {
           is_preferred: boolean
           zone: string | null
           covers_sights: string[]
+          people_prices: Json | null
         }
         Insert: {
           id?: string
@@ -14758,6 +14959,7 @@ export interface Database {
           is_preferred?: boolean
           zone?: string | null
           covers_sights?: string[]
+          people_prices?: Json | null
         }
         Update: {
           id?: string
@@ -14784,6 +14986,7 @@ export interface Database {
           is_preferred?: boolean
           zone?: string | null
           covers_sights?: string[]
+          people_prices?: Json | null
         }
         Relationships: [
           {
@@ -15039,6 +15242,144 @@ export interface Database {
             columns: ["team_member_id"]
             isOneToOne: false
             referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      website_chats: {
+        Row: {
+          id: string
+          tenant_id: string
+          site_conversation_id: string
+          brand: string | null
+          unified_conversation_id: string | null
+          visitor_name: string | null
+          visitor_email: string | null
+          visitor_phone: string | null
+          language: string | null
+          mode: string
+          mode_changed_at: string | null
+          mode_changed_by: string | null
+          wants_person_at: string | null
+          last_seen_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          site_conversation_id: string
+          brand?: string | null
+          unified_conversation_id?: string | null
+          visitor_name?: string | null
+          visitor_email?: string | null
+          visitor_phone?: string | null
+          language?: string | null
+          mode?: string
+          mode_changed_at?: string | null
+          mode_changed_by?: string | null
+          wants_person_at?: string | null
+          last_seen_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          site_conversation_id?: string
+          brand?: string | null
+          unified_conversation_id?: string | null
+          visitor_name?: string | null
+          visitor_email?: string | null
+          visitor_phone?: string | null
+          language?: string | null
+          mode?: string
+          mode_changed_at?: string | null
+          mode_changed_by?: string | null
+          wants_person_at?: string | null
+          last_seen_at?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_chats_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_chats_unified_conversation_id_fkey"
+            columns: ["unified_conversation_id"]
+            isOneToOne: false
+            referencedRelation: "unified_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      website_chat_messages: {
+        Row: {
+          id: string
+          tenant_id: string
+          chat_id: string
+          site_message_id: string | null
+          author: string
+          direction: string
+          content: string
+          sender_name: string | null
+          sent_by: string | null
+          is_read: boolean
+          delivered_at: string | null
+          away_at: string | null
+          away_channel: string | null
+          away_error: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          chat_id: string
+          site_message_id?: string | null
+          author: string
+          direction?: string
+          content: string
+          sender_name?: string | null
+          sent_by?: string | null
+          is_read?: boolean
+          delivered_at?: string | null
+          away_at?: string | null
+          away_channel?: string | null
+          away_error?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          chat_id?: string
+          site_message_id?: string | null
+          author?: string
+          direction?: string
+          content?: string
+          sender_name?: string | null
+          sent_by?: string | null
+          is_read?: boolean
+          delivered_at?: string | null
+          away_at?: string | null
+          away_channel?: string | null
+          away_error?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_chat_messages_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_chat_messages_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "website_chats"
             referencedColumns: ["id"]
           },
         ]
@@ -15916,6 +16257,59 @@ export interface Database {
           },
         ]
       }
+      website_webhook_secrets: {
+        Row: {
+          brand_key: string
+          created_at: string
+          created_by: string | null
+          last_own_used_at: string | null
+          last_shared_used_at: string | null
+          previous_secret_ciphertext: string | null
+          previous_secret_expires_at: string | null
+          rotated_at: string | null
+          rotated_by: string | null
+          secret_ciphertext: string
+          shared_secret_allowed: boolean
+          updated_at: string
+        }
+        Insert: {
+          brand_key: string
+          created_at?: string
+          created_by?: string | null
+          last_own_used_at?: string | null
+          last_shared_used_at?: string | null
+          previous_secret_ciphertext?: string | null
+          previous_secret_expires_at?: string | null
+          rotated_at?: string | null
+          rotated_by?: string | null
+          secret_ciphertext: string
+          shared_secret_allowed?: boolean
+          updated_at?: string
+        }
+        Update: {
+          brand_key?: string
+          created_at?: string
+          created_by?: string | null
+          last_own_used_at?: string | null
+          last_shared_used_at?: string | null
+          previous_secret_ciphertext?: string | null
+          previous_secret_expires_at?: string | null
+          rotated_at?: string | null
+          rotated_by?: string | null
+          secret_ciphertext?: string
+          shared_secret_allowed?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_webhook_secrets_brand_key_fkey"
+            columns: ["brand_key"]
+            isOneToOne: true
+            referencedRelation: "concierge_brand_mappings"
+            referencedColumns: ["brand_key"]
+          },
+        ]
+      }
       whatsapp_blocked_numbers: {
         Row: {
           id: string
@@ -15957,6 +16351,344 @@ export interface Database {
           },
         ]
       }
+      whatsapp_connect_access: {
+        Row: {
+          tenant_id: string
+          enabled_by: string | null
+          enabled_at: string
+        }
+        Insert: {
+          tenant_id: string
+          enabled_by?: string | null
+          enabled_at?: string
+        }
+        Update: {
+          tenant_id?: string
+          enabled_by?: string | null
+          enabled_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_connect_access_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      request_cards: {
+        Row: {
+          case_id: string
+          tenant_id: string
+          details: Json
+          suggested: Json
+          dismissed: Json
+          read_at: string | null
+          read_failed_at: string | null
+          updated_by: string | null
+          updated_at: string
+          created_at: string
+        }
+        Insert: {
+          case_id: string
+          tenant_id: string
+          details?: Json
+          suggested?: Json
+          dismissed?: Json
+          read_at?: string | null
+          read_failed_at?: string | null
+          updated_by?: string | null
+          updated_at?: string
+          created_at?: string
+        }
+        Update: {
+          case_id?: string
+          tenant_id?: string
+          details?: Json
+          suggested?: Json
+          dismissed?: Json
+          read_at?: string | null
+          read_failed_at?: string | null
+          updated_by?: string | null
+          updated_at?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "request_cards_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: true
+            referencedRelation: "sales_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "request_cards_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_window_alerts: {
+        Row: {
+          conversation_id: string
+          waiting_since: string
+          tenant_id: string
+          created_at: string
+        }
+        Insert: {
+          conversation_id: string
+          waiting_since: string
+          tenant_id: string
+          created_at?: string
+        }
+        Update: {
+          conversation_id?: string
+          waiting_since?: string
+          tenant_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_window_alerts_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "unified_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_window_alerts_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_readings: {
+        Row: {
+          conversation_id: string
+          tenant_id: string
+          due_at: string
+          waiting_since: string
+          tries: number
+        }
+        Insert: {
+          conversation_id: string
+          tenant_id: string
+          due_at: string
+          waiting_since?: string
+          tries?: number
+        }
+        Update: {
+          conversation_id?: string
+          tenant_id?: string
+          due_at?: string
+          waiting_since?: string
+          tries?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_readings_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: true
+            referencedRelation: "unified_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_readings_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_usage_days: {
+        Row: {
+          tenant_id: string
+          day: string
+          kind: string
+          model: string
+          calls: number
+          input_tokens: number
+          output_tokens: number
+          cost_usd: number
+        }
+        Insert: {
+          tenant_id: string
+          day: string
+          kind: string
+          model: string
+          calls?: number
+          input_tokens?: number
+          output_tokens?: number
+          cost_usd?: number
+        }
+        Update: {
+          tenant_id?: string
+          day?: string
+          kind?: string
+          model?: string
+          calls?: number
+          input_tokens?: number
+          output_tokens?: number
+          cost_usd?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_usage_days_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_old_numbers: {
+        Row: {
+          tenant_id: string
+          number: string
+          since: string
+          pin_sealed: string | null
+        }
+        Insert: {
+          tenant_id: string
+          number: string
+          since?: string
+          pin_sealed?: string | null
+        }
+        Update: {
+          tenant_id?: string
+          number?: string
+          since?: string
+          pin_sealed?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_old_numbers_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_connections: {
+        Row: {
+          tenant_id: string
+          state: string
+          waba_id: string | null
+          phone_number_id: string | null
+          number: string | null
+          meta_business_id: string | null
+          access_token_sealed: string | null
+          token_expires_at: string | null
+          pin_sealed: string | null
+          problem: string | null
+          connected_by: string | null
+          connected_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          tenant_id: string
+          state?: string
+          waba_id?: string | null
+          phone_number_id?: string | null
+          number?: string | null
+          meta_business_id?: string | null
+          access_token_sealed?: string | null
+          token_expires_at?: string | null
+          pin_sealed?: string | null
+          problem?: string | null
+          connected_by?: string | null
+          connected_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          tenant_id?: string
+          state?: string
+          waba_id?: string | null
+          phone_number_id?: string | null
+          number?: string | null
+          meta_business_id?: string | null
+          access_token_sealed?: string | null
+          token_expires_at?: string | null
+          pin_sealed?: string | null
+          problem?: string | null
+          connected_by?: string | null
+          connected_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_connections_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_consent_events: {
+        Row: {
+          id: string
+          tenant_id: string
+          phone_number: string
+          client_id: string | null
+          kind: string
+          source: string
+          message_sid: string | null
+          words: string | null
+          happened_at: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          phone_number: string
+          client_id?: string | null
+          kind: string
+          source?: string
+          message_sid?: string | null
+          words?: string | null
+          happened_at: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          phone_number?: string
+          client_id?: string | null
+          kind?: string
+          source?: string
+          message_sid?: string | null
+          words?: string | null
+          happened_at?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_consent_events_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_consent_events_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_conversations: {
         Row: {
           id: string
@@ -15975,6 +16707,8 @@ export interface Database {
           is_hidden: boolean
           hidden_at: string | null
           hidden_by: string | null
+          wa_user_id: string | null
+          wa_username: string | null
         }
         Insert: {
           id?: string
@@ -15993,6 +16727,8 @@ export interface Database {
           is_hidden?: boolean
           hidden_at?: string | null
           hidden_by?: string | null
+          wa_user_id?: string | null
+          wa_username?: string | null
         }
         Update: {
           id?: string
@@ -16011,6 +16747,8 @@ export interface Database {
           is_hidden?: boolean
           hidden_at?: string | null
           hidden_by?: string | null
+          wa_user_id?: string | null
+          wa_username?: string | null
         }
         Relationships: [
           {
@@ -16036,6 +16774,87 @@ export interface Database {
           },
         ]
       }
+      whatsapp_held_messages: {
+        Row: {
+          alerted_at: string | null
+          id: string
+          message_sid: string
+          from_number: string
+          to_number: string | null
+          sender_name: string | null
+          message_body: string | null
+          media_url: string | null
+          media_storage_path: string | null
+          media_type: string | null
+          media_filename: string | null
+          reason: string
+          candidate_tenant_ids: string[]
+          received_at: string
+          assigned_tenant_id: string | null
+          assigned_by: string | null
+          assigned_by_email: string | null
+          assigned_at: string | null
+          assigned_conversation_id: string | null
+        }
+        Insert: {
+          alerted_at?: string | null
+          id?: string
+          message_sid: string
+          from_number: string
+          to_number?: string | null
+          sender_name?: string | null
+          message_body?: string | null
+          media_url?: string | null
+          media_storage_path?: string | null
+          media_type?: string | null
+          media_filename?: string | null
+          reason: string
+          candidate_tenant_ids?: string[]
+          received_at?: string
+          assigned_tenant_id?: string | null
+          assigned_by?: string | null
+          assigned_by_email?: string | null
+          assigned_at?: string | null
+          assigned_conversation_id?: string | null
+        }
+        Update: {
+          alerted_at?: string | null
+          id?: string
+          message_sid?: string
+          from_number?: string
+          to_number?: string | null
+          sender_name?: string | null
+          message_body?: string | null
+          media_url?: string | null
+          media_storage_path?: string | null
+          media_type?: string | null
+          media_filename?: string | null
+          reason?: string
+          candidate_tenant_ids?: string[]
+          received_at?: string
+          assigned_tenant_id?: string | null
+          assigned_by?: string | null
+          assigned_by_email?: string | null
+          assigned_at?: string | null
+          assigned_conversation_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_held_messages_assigned_conversation_id_fkey"
+            columns: ["assigned_conversation_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_held_messages_assigned_tenant_id_fkey"
+            columns: ["assigned_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_messages: {
         Row: {
           id: string
@@ -16056,6 +16875,7 @@ export interface Database {
           sent_by: string | null
           media_storage_path: string | null
           media_filename: string | null
+          business_number: string | null
         }
         Insert: {
           id?: string
@@ -16076,6 +16896,7 @@ export interface Database {
           sent_by?: string | null
           media_storage_path?: string | null
           media_filename?: string | null
+          business_number?: string | null
         }
         Update: {
           id?: string
@@ -16096,6 +16917,7 @@ export interface Database {
           sent_by?: string | null
           media_storage_path?: string | null
           media_filename?: string | null
+          business_number?: string | null
         }
         Relationships: [
           {
@@ -16116,6 +16938,7 @@ export interface Database {
       }
       whatsapp_outbound: {
         Row: {
+          from_number: string | null
           id: string
           tenant_id: string | null
           message_sid: string
@@ -16127,8 +16950,13 @@ export interface Database {
           error_message: string | null
           created_at: string
           updated_at: string
+          kind: string | null
+          category: string | null
+          billable: boolean | null
+          template_name: string | null
         }
         Insert: {
+          from_number?: string | null
           id?: string
           tenant_id?: string | null
           message_sid: string
@@ -16140,8 +16968,13 @@ export interface Database {
           error_message?: string | null
           created_at?: string
           updated_at?: string
+          kind?: string | null
+          category?: string | null
+          billable?: boolean | null
+          template_name?: string | null
         }
         Update: {
+          from_number?: string | null
           id?: string
           tenant_id?: string | null
           message_sid?: string
@@ -16153,10 +16986,76 @@ export interface Database {
           error_message?: string | null
           created_at?: string
           updated_at?: string
+          kind?: string | null
+          category?: string | null
+          billable?: boolean | null
+          template_name?: string | null
         }
         Relationships: [
           {
             foreignKeyName: "whatsapp_outbound_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_templates: {
+        Row: {
+          id: string
+          tenant_id: string
+          purpose: string
+          language: string
+          body: string
+          fields: string[]
+          content_sid: string | null
+          meta_name: string | null
+          meta_language: string | null
+          status: string
+          category: string | null
+          rejection_reason: string | null
+          status_at: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          purpose: string
+          language: string
+          body: string
+          fields?: string[]
+          content_sid?: string | null
+          meta_name?: string | null
+          meta_language?: string | null
+          status?: string
+          category?: string | null
+          rejection_reason?: string | null
+          status_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          purpose?: string
+          language?: string
+          body?: string
+          fields?: string[]
+          content_sid?: string | null
+          meta_name?: string | null
+          meta_language?: string | null
+          status?: string
+          category?: string | null
+          rejection_reason?: string | null
+          status_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_templates_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -16256,6 +17155,14 @@ export interface Database {
         Args: Record<PropertyKey, never>
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
+      }
+      disconnect_whatsapp_connection: {
+        Args: { p_tenant_id: string; p_phone_number_id: string }
+        Returns: string
+      }
+      activate_whatsapp_connection: {
+        Args: { p_tenant_id: string; p_phone_number_id: string }
+        Returns: string
       }
       agent_authenticate: {
         Args: {
@@ -16513,6 +17420,50 @@ export interface Database {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
       }
+      client_matches: {
+        Args: { p_tenant_id: string; p_email: string; p_phone: string }
+        Returns: { id: string; full_name: string | null }[]
+      }
+      find_or_create_client: {
+        Args: { p_tenant_id: string; p_email: string; p_phone: string; p_new: Json }
+        Returns: { id: string; full_name: string | null; created: boolean }[]
+      }
+      duplicate_clients: {
+        Args: { p_tenant_id: string }
+        Returns: { client_a: string; client_b: string; same_email: boolean; same_phone: boolean }[]
+      }
+      merge_clients: {
+        Args: { p_tenant_id: string; p_keep: string; p_remove: string; p_by: string }
+        Returns: string
+      }
+      move_conversation_request: {
+        Args: { p_tenant_id: string; p_conversation_id: string; p_case_id: string; p_by: string }
+        Returns: undefined
+      }
+      note_whatsapp_consent: {
+        Args: { p_tenant_id: string; p_message_sid: string; p_stop: boolean; p_words?: string }
+        Returns: string
+      }
+      whatsapp_windows_closing: {
+        Args: { p_tenant_id: string; p_now: string }
+        Returns: { conversation_id: string; waiting_since: string; last_inbound_at: string; name: string | null; assigned_to: string | null }[]
+      }
+      whatsapp_sender: {
+        Args: { p_tenant_id: string; p_user_id: string; p_phone?: string }
+        Returns: string
+      }
+      whatsapp_send_state: {
+        Args: { p_tenant_id: string; p_phone: string; p_number?: string; p_meta?: boolean }
+        Returns: { last_inbound_at: string | null; elsewhere_at: string | null; stopped_at: string | null }[]
+      }
+      whatsapp_usage_by_month: {
+        Args: { p_tenant_id: string; p_from: string }
+        Returns: { month: string; kind: string | null; category: string | null; sent: number; charged: number; failed: number }[]
+      }
+      request_of_message: {
+        Args: { p_conversation_id: string; p_at: string }
+        Returns: string | null
+      }
       open_sales_case: {
         Args: { p_tenant_id: string; p_client_id: string; p_kind: string; p_source: string; p_at: string; p_by?: string }
         Returns: string | null
@@ -16520,6 +17471,26 @@ export interface Database {
       fill_sales_cases: {
         Args: { p_days?: number }
         Returns: number
+      }
+      add_ai_usage: {
+        Args: { p_tenant_id: string; p_kind: string; p_model: string; p_input: number; p_output: number; p_cost: number }
+        Returns: undefined
+      }
+      answer_request_card: {
+        Args: { p_tenant_id: string; p_case_id: string; p_set: Json; p_drop: string[]; p_by: string; p_passport?: string | null }
+        Returns: undefined
+      }
+      claim_away_replies: {
+        Args: { p_message_id?: string | null; p_limit?: number }
+        Returns: { id: string; tenant_id: string; content: string; sender_name: string | null; visitor_name: string | null; visitor_email: string | null; visitor_phone: string | null; language: string | null }[]
+      }
+      claim_chat_readings: {
+        Args: { p_limit: number }
+        Returns: { conversation_id: string; tenant_id: string; due_at: string; tries: number }[]
+      }
+      save_request_reading: {
+        Args: { p_tenant_id: string; p_case_id: string; p_found: Json }
+        Returns: undefined
       }
       sales_board_cards: {
         Args: { p_tenant_id: string; p_scope: string; p_today: string; p_from?: string; p_case_id?: string }
@@ -16877,6 +17848,7 @@ export interface Database {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         Returns: any
       }
+      viewer_company_ids: { Args: never; Returns: string[] }
       user_has_role: {
         Args: {
           required_roles?: string[]

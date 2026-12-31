@@ -1,3 +1,4 @@
+import { billTo } from '@/lib/ai/usage'
 import { perMealEntries } from '@/lib/meals/meal-rate-meals'
 import { operatingCountryOf, regionTravelPhrase, isEgypt } from '@/lib/tenant-region'
 // ============================================
@@ -27,8 +28,10 @@ import { lessonsPrompt, planLessons } from '@/lib/trip-plans/lessons'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
 import { resolveTransportSuppliers, type TransportSupplierRow } from '@/lib/pricing/transport-suppliers'
+import { onRequestIn } from '@/lib/pricing/people-prices'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
+import { costsDenied } from '@/lib/api-role-gate'
 import { clientMetadata, loadOwnAddresses, type OwnAddresses } from '@/lib/email/own-address'
 import { aiBudgetDenied, aiInputTooLong } from '@/lib/ai-guard'
 
@@ -99,6 +102,7 @@ async function fetchAllRates(tenantId: string) {
 
   // Guide rows store the language KEY (346); the AI reads the agency's word.
   const guideLanguages = await loadVocabularyForTenant(admin as Parameters<typeof loadVocabularyForTenant>[0], tenantId, 'guide_language')
+  const vehicleTypes = await loadVocabularyForTenant(admin as Parameters<typeof loadVocabularyForTenant>[0], tenantId, 'vehicle_type')
   const airlines = await loadVocabularyForTenant(admin as Parameters<typeof loadVocabularyForTenant>[0], tenantId, 'airline')
   const directions = await loadVocabularyForTenant(admin as Parameters<typeof loadVocabularyForTenant>[0], tenantId, 'airport_direction')
   const airportRows = (airportRes.data || []).map((r: { direction?: string | null }) => ({ ...r, direction: r.direction ? labelFor(directions, r.direction) : r.direction }))
@@ -126,7 +130,7 @@ async function fetchAllRates(tenantId: string) {
     // Several companies on one route (migration 460): where one is starred the
     // AI sees only its rows, so it cannot pick the other company's price.
     norm('transportation_rates', resolveTransportSuppliers((transportRes.data || []) as TransportSupplierRow[], () => '')
-      .map(r => { const out: Record<string, unknown> = { ...r }; delete out.ambiguity; delete out.supplier_id; delete out.is_preferred; return out })),
+      .map(r => { const out: Record<string, unknown> = { ...r }; delete out.ambiguity; delete out.supplier_id; delete out.is_preferred; if (onRequestIn(vehicleTypes, r.vehicle_type)) out.on_request = true; return out })),
     norm('guide_rates', guideRows),
     norm('airport_staff_rates', airportRows),
     norm('hotel_staff_rates', hotelStaffRes.data),
@@ -171,7 +175,7 @@ function buildRateCatalog(rates: Record<string, any[]>, tier: string, startDate:
   if (rates.transportation.length > 0) {
     catalog += '\n## TRANSPORT (group cost)\n'
     for (const r of rates.transportation) {
-      catalog += `ID: ${r.id} | ${r.service_type}${routeMark(r)} | ${r.route_name ? r.route_name + ' | ' : ''}${r.vehicle_type || ''} | ${r.origin_city || r.city}${r.destination_city ? ' → ' + r.destination_city : ''} | ${r.capacity_min || '?'}-${r.capacity_max || '?'} pax | €${r.base_rate_eur || 0}\n`
+      catalog += `ID: ${r.id} | ${r.service_type}${routeMark(r)} | ${r.route_name ? r.route_name + ' | ' : ''}${r.vehicle_type || ''}${r.on_request ? ' (ONLY when the text asks for this vehicle or a jeep)' : ''} | ${r.origin_city || r.city}${r.destination_city ? ' → ' + r.destination_city : ''} | ${r.capacity_min || '?'}-${r.capacity_max || '?'} pax | €${r.base_rate_eur || 0}\n`
     }
   }
 
@@ -353,6 +357,8 @@ export async function POST(request: NextRequest) {
     if (authResult.error !== null) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
     const { tenant_id } = authResult
     if (!tenant_id) {
       return NextResponse.json({ success: false, error: 'No tenant' }, { status: 403 })
@@ -377,7 +383,8 @@ export async function POST(request: NextRequest) {
       // A trip plan's first draft (body.learn): with what this company's
       // customers changed in earlier plans (lib/trip-plans/lessons).
       const lessons = body.learn === true ? await loadPlanLessons(tenant_id) : []
-      return handleStructureParse(text, pax, await operatingCountryOf(tenant_id), ownAddresses, lessons)
+      const country = await operatingCountryOf(tenant_id)
+      return await billTo(tenant_id, 'Quote from text', () => handleStructureParse(text, pax, country, ownAddresses, lessons))
     }
 
     // 1. Fetch all rates for this tenant
@@ -398,7 +405,7 @@ export async function POST(request: NextRequest) {
     // 2. What the customer asked for, read without rates or package. A reply
     // that cannot be used leaves no list, and the operator is told so; the
     // pricing goes on as before.
-    const reading = toReading(await askForJson(READING_PROMPT, `Read this request:\n\n${text}`, 'low'), text)
+    const reading = toReading(await billTo(tenant_id, 'Quote from text', () => askForJson(READING_PROMPT, `Read this request:\n\n${text}`, 'low')), text)
     const asked = airportAsked(reading)
 
     // What the customer is buying. Decides what the AI is TOLD to include and
@@ -520,10 +527,10 @@ Match the origin_city and destination_city of each transport entry to the day's 
     let aiResult: any = null
     let generationMode: 'parsed' | 'generated' = 'parsed'
 
-    aiResult = await askForJson(
+    aiResult = await billTo(tenant_id, 'Quote from text', () => askForJson(
       systemPrompt,
       `Parse this travel inquiry/itinerary into a priced day-by-day grid:\n\n${text}${readingForPrompt(reading)}`,
-    )
+    ))
 
     // 3. Stage 2: Generative fallback if 0 days
     if (!aiResult || !aiResult.days || aiResult.days.length === 0) {
@@ -539,7 +546,7 @@ ${rateCatalog}
 Return the same JSON format as before with suggested days, matching real rate IDs from the catalog.
 Generate a reasonable 5-7 day itinerary${country ? ` in ${country}` : ''} covering popular sites, using only places that appear in the rates above.`
 
-      aiResult = await askForJson(genPrompt, `Generate a suggested itinerary for this inquiry:\n\n${text}`)
+      aiResult = await billTo(tenant_id, 'Quote from text', () => askForJson(genPrompt, `Generate a suggested itinerary for this inquiry:\n\n${text}`))
       if (!aiResult) {
         return NextResponse.json({
           success: false,

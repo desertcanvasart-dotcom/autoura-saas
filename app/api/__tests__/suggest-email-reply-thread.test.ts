@@ -22,7 +22,7 @@ function from(table: string) {
 }
 
 vi.mock('@/lib/supabase-server', () => ({
-  requireAuth: async () => ({ supabase: { from }, tenant_id: 'T1', user: { id: 'U1' }, status: 200 }),
+  requireAuth: async () => ({ supabase: { from }, tenant_id: 'T1', user: { id: 'U1' }, role: 'member', status: 200 }),
 }))
 vi.mock('@/lib/ai-guard', () => ({ aiBudgetDenied: async () => null }))
 const generateDraftReplies = vi.hoisted(() => vi.fn(async (args: { unifiedConversationId: string }) => ({

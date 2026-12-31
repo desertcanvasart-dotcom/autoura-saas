@@ -6,12 +6,17 @@
 // platform and upserts them into tour_departures for the mapped tenant.
 //
 // Auth:    HMAC-SHA256, X-Autoura-Signature: t=<unix>,v1=<hex> over
-//          `${t}.${rawBody}` — same envelope as the concierge webhook,
-//          but with its own secret pair: SAWA_SYNC_SECRET (current) and
-//          SAWA_SYNC_SECRET_PREVIOUS (rotation overlap).
-// Routing: payload `brand` -> concierge_brand_mappings (strict: unknown
-//          or inactive brand is a 422 — mirrored data must never land in
-//          a guessed tenant; there is deliberately NO fallback).
+//          `${t}.${rawBody}` — same envelope as the concierge webhook.
+//          Signed with the BRAND'S OWN secret (website_webhook_secrets,
+//          the one its website already signs enquiries with). The old
+//          SAWA_SYNC_SECRET / _PREVIOUS pair is still accepted while it
+//          is set on the server (the changeover). lib/sawa-sync-auth.ts.
+// Routing: THE COMPANY COMES FROM THE SECRET THAT VERIFIED THE REQUEST.
+//          A payload naming another brand is a 403 brand_mismatch. Only
+//          on the old sync secret does the payload `brand` still choose.
+//          Strict either way: an unknown or inactive brand is a 422 —
+//          mirrored data must never land in a guessed tenant; there is
+//          deliberately NO fallback.
 // Idempotency: (tenant_id, external_source='sawa', external_id) upsert.
 // pending_review departures are Sawa-internal and are skipped.
 // ============================================
@@ -19,7 +24,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import {
-  verifyConciergeSignature,
   signConciergePayload,
   SIGNATURE_HEADER,
   TIMESTAMP_HEADER,
@@ -27,7 +31,7 @@ import {
   DEFAULT_TOLERANCE_SECONDS,
 } from '@/lib/concierge-webhook-auth'
 import { validateDepartureSync, upsertMirroredDeparture, MIRROR_SOURCE } from '@/lib/departure-mirror'
-import { normalizeBrandKey } from '@/lib/concierge-brief-schema'
+import { verifySawaSyncSignature, companyForSync, legacySyncSecrets } from '@/lib/sawa-sync-auth'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -43,13 +47,6 @@ function getSupabase(): SupabaseClient<any, any, any, any, any> {
   return _supabase
 }
 
-function syncSecrets(): Array<{ label: 'current' | 'previous'; secret: string }> {
-  const out: Array<{ label: 'current' | 'previous'; secret: string }> = []
-  if (process.env.SAWA_SYNC_SECRET) out.push({ label: 'current', secret: process.env.SAWA_SYNC_SECRET })
-  if (process.env.SAWA_SYNC_SECRET_PREVIOUS) out.push({ label: 'previous', secret: process.env.SAWA_SYNC_SECRET_PREVIOUS })
-  return out
-}
-
 function json(body: unknown, status: number) {
   return NextResponse.json(body, { status })
 }
@@ -58,12 +55,10 @@ export async function POST(request: NextRequest) {
   const requestId = request.headers.get(REQUEST_ID_HEADER) || null
   const rawBody = await request.text()
 
-  const secrets = syncSecrets()
-  const verify = verifyConciergeSignature({
+  const verify = await verifySawaSyncSignature(getSupabase(), {
     rawBody,
     signatureHeader: request.headers.get(SIGNATURE_HEADER),
     timestampHeader: request.headers.get(TIMESTAMP_HEADER),
-    secrets,
   })
   if (!verify.ok) {
     const status = verify.code === 'no_secret_configured' ? 500 : 401
@@ -86,27 +81,21 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  // Strict brand -> tenant mapping. Mirrored rows must never land in a
-  // guessed tenant, so there is no env/oldest-tenant fallback here.
-  const brandKey = normalizeBrandKey(validation.payload.brand)
-  const { data: mapping } = await getSupabase()
-    .from('concierge_brand_mappings')
-    .select('tenant_id, active')
-    .eq('brand_key', brandKey)
-    .maybeSingle()
-  if (!mapping || !mapping.active) {
-    console.warn('[departure-mirror] unmapped brand', { requestId, brand: brandKey })
-    return json(
-      { success: false, error: `No active tenant mapping for brand "${brandKey}".`, code: 'unknown_brand' },
-      422
-    )
+  // The company is the one whose secret verified the request. Strict: no
+  // env/oldest-tenant fallback, mirrored rows never land in a guessed tenant.
+  const company = await companyForSync(getSupabase(), verify, validation.payload.brand)
+  if (!company.ok) {
+    console.warn('[departure-mirror] refused', { requestId, code: company.code, secret_used: verify.secretUsed })
+    return json({ success: false, error: company.message, code: company.code }, company.status)
   }
+  const brandKey = company.brandKey
 
   try {
-    const result = await upsertMirroredDeparture(getSupabase(), mapping.tenant_id as string, validation.payload)
+    const result = await upsertMirroredDeparture(getSupabase(), company.tenantId, validation.payload)
     console.log('[departure-mirror] sync', {
       requestId,
       brand: brandKey,
+      secret_used: verify.secretUsed,
       external_id: String(validation.payload.departure?.externalId),
       outcome: result.outcome,
     })
@@ -137,10 +126,11 @@ export async function GET() {
         signed_content: '`${t}.${rawBody}`',
         algorithm: 'HMAC-SHA256, lowercase hex',
         tolerance_seconds: DEFAULT_TOLERANCE_SECONDS,
-        dual_secret: 'SAWA_SYNC_SECRET (current) and SAWA_SYNC_SECRET_PREVIOUS (rotation overlap) both accepted',
+        secret: "the brand's own secret (the one its website signs enquiries with)",
+        changeover: 'the old SAWA_SYNC_SECRET / SAWA_SYNC_SECRET_PREVIOUS is still accepted while it is set on the server',
       },
-      secrets_configured: syncSecrets().length,
-      routing: 'payload `brand` -> concierge_brand_mappings (strict; no fallback)',
+      old_sync_secrets_configured: legacySyncSecrets().length,
+      routing: 'the brand of the secret that verified the request -> concierge_brand_mappings (strict; no fallback); a payload naming another brand is refused',
       idempotency: `(tenant_id, external_source='${MIRROR_SOURCE}', external_id) upsert; pending_review is skipped`,
       test_vector: {
         secret: TEST_SECRET,

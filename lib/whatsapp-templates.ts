@@ -1,50 +1,85 @@
 // ============================================
-// WhatsApp follow-up templates (operator, 2026-11-19)
+// A company's approved WhatsApp templates (migration 557)
 // ============================================
 // WhatsApp lets a business type a free message only within 24 hours of the
-// customer's last message. After that, Twilio refuses it with error 63016 and
-// only an approved TEMPLATE goes through. Travel2Egypt's 13 failed sends in
-// 30 days were all 63016, and the app had no template to send.
+// customer's last one. After that only an approved TEMPLATE goes through
+// (Twilio's error 63016, Meta's 131047).
 //
-// Each company keeps its own approved follow-up templates, one per language,
-// in tenants.settings.whatsapp_templates.follow_up (the white-label rule:
-// nothing a company sends may be another company's):
+// Each company has its own (the white-label rule: nothing a company sends may
+// be another company's), in whatsapp_templates: one per purpose and language.
+// WhatsApp approves it once; each connection names it its own way, Twilio by
+// its HX id and Meta by name and language. A row holds one or both, and a send
+// uses the one for the connection the company's number is on (lib/whatsapp).
 //
-//   { "en": { "contentSid": "HX…", "meta": { "name": "t2e_follow_up_en", "language": "en" },
-//             "body": "Hello from Travel2Egypt. …" },
-//     "es": { … }, "ja": { … } }
-//
-// The template is approved by WhatsApp once; each connection names it its own
-// way: Twilio by its HX id, Meta by its name and language. A language holds
-// one or both, and a send uses the one for the connection the company's
-// number is on (lib/whatsapp.ts). `body` is the approved text, copied when
-// the template is saved, so the inbox can show what was sent.
-//
-// Pure: the inbox and Settings screens import it. The Twilio lookup is in
-// lib/whatsapp-templates-twilio.ts (server only); importing Twilio here put
-// its fs/net/tls code into the browser bundle and broke the build.
+// Pure: the screens import it. Reading and saving is lib/whatsapp-template-store.
 
-export const FOLLOW_UP_LANGUAGES = ['en', 'es', 'ja'] as const
-export type FollowUpLanguage = (typeof FOLLOW_UP_LANGUAGES)[number]
+import { CUSTOMER_LANGUAGES, LANGUAGE_INFO, type CustomerLanguage } from '@/lib/customer-language/languages'
 
-export const FOLLOW_UP_LANGUAGE_NAMES: Record<FollowUpLanguage, string> = {
-  en: 'English',
-  es: 'Spanish',
-  ja: 'Japanese',
-}
+/** What can stand in a blank, and how the Settings screen says it. */
+export const TEMPLATE_FIELDS = {
+  first_name: 'First name',
+  company: 'Your company’s name',
+  trip_name: 'Trip name',
+  dates: 'Trip dates',
+  quote_number: 'Quote number',
+  booking_number: 'Booking number',
+  guests: 'Number of guests',
+  link: 'Link to the quote',
+} as const
+export type TemplateField = keyof typeof TEMPLATE_FIELDS
+export type TemplateValues = Partial<Record<TemplateField, string | null | undefined>>
 
-export interface FollowUpTemplate {
-  /** Twilio's id, "HX…". */
-  contentSid?: string
-  /** Meta's name and language code ("en", "en_US"). */
-  meta?: { name: string; language: string }
+interface Purpose { label: string; when: string; fields: readonly TemplateField[]; needs?: TemplateField; example: string }
+export const TEMPLATE_PURPOSES = {
+  follow_up: {
+    label: 'Follow-up', when: 'You press “Send follow-up” in a chat that has been quiet for more than 24 hours.',
+    fields: ['first_name', 'company'],
+    example: 'Hello {{1}}, this is {{2}}. You wrote to us about a trip, and we would be glad to help you plan it. Reply here whenever suits you.',
+  },
+  quote_ready: {
+    label: 'Quote ready', when: 'You send a quote on WhatsApp to a client who has been quiet for more than 24 hours.',
+    // Without the link they would hear of a quote and never see it.
+    fields: ['first_name', 'company', 'trip_name', 'quote_number', 'link'], needs: 'link',
+    example: 'Hello {{1}}, your quote for {{2}} is ready. You can see it here: {{3}} Reply to this message with any question.',
+  },
+  booking_confirmed: {
+    label: 'Booking confirmed', when: 'You send a booking confirmation to a client who has been quiet for more than 24 hours.',
+    fields: ['first_name', 'company', 'trip_name', 'dates', 'booking_number'],
+    example: 'Hello {{1}}, your booking {{2}} is confirmed: {{3}}, {{4}}. Reply here if you have any question.',
+  },
+  supplier_request: {
+    label: 'Supplier request', when: 'You notify a guide, a driver or a restaurant who has not written to you in 24 hours.',
+    fields: ['first_name', 'company', 'trip_name', 'dates', 'guests'],
+    example: 'Hello {{1}}, {{2}} would like to book you: {{3}}, {{4}}, {{5}} guests. Please reply here to confirm and get the details.',
+  },
+} as const satisfies Record<string, Purpose>
+export type TemplatePurpose = keyof typeof TEMPLATE_PURPOSES
+export const PURPOSES = Object.keys(TEMPLATE_PURPOSES) as TemplatePurpose[]
+export const purposeInfo = (p: TemplatePurpose): Purpose => TEMPLATE_PURPOSES[p]
+export const isTemplatePurpose = (v: unknown): v is TemplatePurpose => typeof v === 'string' && Object.hasOwn(TEMPLATE_PURPOSES, v)
+
+export const FOLLOW_UP_LANGUAGES = CUSTOMER_LANGUAGES
+export type FollowUpLanguage = CustomerLanguage
+export const FOLLOW_UP_LANGUAGE_NAMES = Object.fromEntries(CUSTOMER_LANGUAGES.map(l => [l, LANGUAGE_INFO[l].name])) as Record<FollowUpLanguage, string>
+
+export interface StoredTemplate {
+  purpose: TemplatePurpose
+  language: FollowUpLanguage
   body: string
+  /** fields[0] goes in {{1}}, fields[1] in {{2}} … */
+  fields: TemplateField[]
+  contentSid: string | null
+  meta: { name: string; language: string } | null
+  /** WhatsApp's verdict: approved, pending, rejected, paused, disabled … */
+  status: string
+  category: string | null
+  rejectionReason: string | null
 }
-
-export type FollowUpTemplates = Partial<Record<FollowUpLanguage, FollowUpTemplate>>
 
 /** WhatsApp's customer-service window. */
 export const WINDOW_HOURS = 24
+/** The chat says so when less than this is left. */
+export const WINDOW_WARNING_HOURS = 4
 
 /** The follow-ups in the order to offer them: the customer's own language first (docs/plans/CUSTOMER-LANGUAGE.md, stage B). */
 export function followUpOrder(customer: string | null | undefined): FollowUpLanguage[] {
@@ -65,34 +100,78 @@ export function isMetaTemplateName(v: unknown): v is string {
   return typeof v === 'string' && /^[a-z0-9_]{1,512}$/.test(v.trim())
 }
 
-/** A Meta language code: "en", "es", "en_US", "pt_BR". */
-export function isMetaLanguage(v: unknown): v is string {
-  return typeof v === 'string' && /^[a-z]{2,3}(_[A-Z]{2})?$/.test(v.trim())
+/** A row of whatsapp_templates; null when it is not one we know. */
+export function readTemplate(row: unknown): StoredTemplate | null {
+  const r = (row ?? {}) as Record<string, unknown>
+  if (!isTemplatePurpose(r.purpose) || !isFollowUpLanguage(r.language) || typeof r.body !== 'string') return null
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+  const name = text(r.meta_name)
+  return {
+    purpose: r.purpose, language: r.language, body: r.body,
+    fields: (Array.isArray(r.fields) ? r.fields : []).filter((f): f is TemplateField => typeof f === 'string' && Object.hasOwn(TEMPLATE_FIELDS, f)),
+    contentSid: text(r.content_sid),
+    meta: name ? { name, language: text(r.meta_language) ?? r.language } : null,
+    status: text(r.status) ?? 'pending', category: text(r.category), rejectionReason: text(r.rejection_reason),
+  }
 }
 
-/** The company's follow-up templates, from tenants.settings; anything malformed is left out. */
-export function readFollowUpTemplates(settings: unknown): FollowUpTemplates {
-  const raw = (settings as { whatsapp_templates?: { follow_up?: unknown } } | null)?.whatsapp_templates?.follow_up
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
-  const out: FollowUpTemplates = {}
-  for (const lang of FOLLOW_UP_LANGUAGES) {
-    const t = (raw as Record<string, unknown>)[lang] as { contentSid?: unknown; meta?: { name?: unknown; language?: unknown }; body?: unknown } | undefined
-    if (!t || typeof t.body !== 'string' || !t.body.trim()) continue
-    const contentSid = isContentSid(t.contentSid) ? t.contentSid.trim() : undefined
-    const meta = isMetaTemplateName(t.meta?.name) && isMetaLanguage(t.meta?.language)
-      ? { name: t.meta.name.trim(), language: t.meta.language.trim() } : undefined
-    if (contentSid || meta) out[lang] = { ...(contentSid && { contentSid }), ...(meta && { meta }), body: t.body }
+/** How many blanks a text has: its highest {{n}}. */
+export function blanksIn(body: string): number {
+  return Math.max(0, ...[...body.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map(m => Number(m[1])))
+}
+
+/** Why a saved template cannot be sent yet, in words for the Settings screen; null when it can. */
+export function templateProblem(t: StoredTemplate, provider: 'twilio' | 'meta'): string | null {
+  if (provider === 'meta' ? !t.meta : !t.contentSid) {
+    return provider === 'meta' ? 'Your number sends through Meta, and this has no Meta name yet.' : 'Your number sends through Twilio, and this has no Twilio ID yet.'
+  }
+  if (t.status !== 'approved') return t.status === 'pending' ? 'Waiting for WhatsApp to approve it.' : `WhatsApp’s answer: ${t.status}.`
+  if (t.fields.length < blanksIn(t.body)) return 'Choose what goes in each blank.'
+  const { needs } = purposeInfo(t.purpose)
+  if (needs && !t.fields.slice(0, blanksIn(t.body)).includes(needs)) return `It must have a blank for: ${TEMPLATE_FIELDS[needs].toLowerCase()}.`
+  return null
+}
+
+/** Meta refuses a value with a line break or a tab, or with more than four spaces together. */
+const oneLine = (v: string | null | undefined) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 500)
+
+/** The value of each blank; null when one has none, because WhatsApp refuses an empty one. */
+export function templateVariables(t: Pick<StoredTemplate, 'body' | 'fields'>, values: TemplateValues): Record<string, string> | null {
+  const out: Record<string, string> = {}
+  for (let n = 1; n <= blanksIn(t.body); n++) {
+    const field = t.fields[n - 1]
+    const value = field ? oneLine(values[field]) : ''
+    if (!value) return null
+    out[String(n)] = value
   }
   return out
 }
 
-/** tenants.settings with the follow-up templates replaced, every other setting kept. */
-export function withFollowUpTemplates(settings: unknown, templates: FollowUpTemplates): Record<string, unknown> {
-  const base = settings && typeof settings === 'object' && !Array.isArray(settings) ? (settings as Record<string, unknown>) : {}
-  const wt = base.whatsapp_templates && typeof base.whatsapp_templates === 'object' && !Array.isArray(base.whatsapp_templates)
-    ? (base.whatsapp_templates as Record<string, unknown>)
-    : {}
-  return { ...base, whatsapp_templates: { ...wt, follow_up: templates } }
+/** The template text with its blanks filled, as kept in the conversation. */
+export function fillTemplate(body: string, variables: Record<string, string>): string {
+  return body.replace(/\{\{\s*(\d+)\s*\}\}/g, (all, n: string) => variables[n] ?? all)
+}
+
+/** The one to send: the customer's language, else English; only one that can go with these values. */
+export function templateToSend(
+  list: readonly StoredTemplate[], purpose: TemplatePurpose, language: string | null, provider: 'twilio' | 'meta', values: TemplateValues,
+): { template: StoredTemplate; variables: Record<string, string>; text: string } | null {
+  for (const l of new Set([language, 'en'])) {
+    const template = list.find(t => t.purpose === purpose && t.language === l)
+    if (!template || templateProblem(template, provider)) continue
+    const variables = templateVariables(template, values)
+    if (variables) return { template, variables, text: fillTemplate(template.body, variables) }
+  }
+  return null
+}
+
+export const firstNameOf = (name: string | null | undefined): string | null => (name ?? '').trim().split(/\s+/)[0] || null
+
+/** "3 March 2027 to 10 March 2027", for a blank. */
+export function tripDates(from: string | null | undefined, to: string | null | undefined): string | null {
+  const day = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  if (!from) return null
+  return to && to.slice(0, 10) !== from.slice(0, 10) ? `${day(from)} – ${day(to)}` : day(from)
 }
 
 export interface WindowState {
@@ -113,23 +192,11 @@ export function windowState(lastInboundAt: string | null | undefined, now: Date 
   return { open: now < closes, lastInboundAt: last.toISOString(), closesAt: closes.toISOString() }
 }
 
-/**
- * The template's variables ({{1}}, {{2}} …) as Twilio's ContentVariables.
- * The drafted follow-ups have none; a company's own template may use {{1}}
- * for the client's first name. Returns null when a variable has no value —
- * WhatsApp refuses an empty one, so the send is refused with a reason instead.
- */
-export function templateVariables(body: string, values: { clientFirstName?: string | null }): Record<string, string> | null {
-  const used = [...new Set([...body.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map(m => m[1]))]
-  const out: Record<string, string> = {}
-  for (const n of used) {
-    if (n === '1' && values.clientFirstName?.trim()) out['1'] = values.clientFirstName.trim()
-    else return null
-  }
-  return out
-}
-
-/** The template text with its variables filled, as stored in the conversation. */
-export function fillTemplate(body: string, variables: Record<string, string>): string {
-  return body.replace(/\{\{\s*(\d+)\s*\}\}/g, (all, n: string) => variables[n] ?? all)
+/** "2 h 10 min" left, when it is little enough to say so; null otherwise. */
+export function windowClosingSoon(w: WindowState, now: Date = new Date()): string | null {
+  if (!w.open || !w.closesAt) return null
+  const minutes = Math.ceil((Date.parse(w.closesAt) - now.getTime()) / 60_000)
+  if (minutes > WINDOW_WARNING_HOURS * 60) return null
+  const h = Math.floor(minutes / 60)
+  return [h ? `${h} h` : '', minutes % 60 || !h ? `${minutes % 60} min` : ''].filter(Boolean).join(' ')
 }

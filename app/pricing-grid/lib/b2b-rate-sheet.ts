@@ -17,6 +17,7 @@
 
 import type { GridConfig, GridDay } from '../types'
 import { calculatePaxRange, sheetCostByType, type TransportTierIndex } from './calculator'
+import { onRequestRow, type PriceTable } from '@/lib/quotes/price-table'
 import { markupAdjustment, type MarkupRules } from '@/lib/pricing/markup'
 
 /** The group sizes a B2B sheet prices — the same as every other B2B quote. */
@@ -31,6 +32,8 @@ export interface SheetCost {
   totalCost: number
   /** What types with a markup of their own add to the price at this size. */
   markupAdjustment?: number
+  /** No vehicle seats this many on some route: the size is on request. */
+  onRequest?: true
 }
 
 /** The grid's cost at each sheet size, and at the trip's own group size. */
@@ -43,10 +46,9 @@ export function gridSheetCosts(
   markup?: MarkupRules | null,
 ): SheetCost[] {
   const sizes = [...new Set([...B2B_SHEET_PAX, Math.max(1, Math.floor(config.pax) || 1)])].sort((a, b) => a - b)
-  // The throughout guide's bed / meals / seats, and his seat in every vehicle.
+  // The throughout guide's bed, meals and flight seats; never a vehicle seat.
   const guide = {
     throughoutGroupExtraEur: throughout?.groupExtraEur ?? 0,
-    throughoutExtraSeats: config.guideMode === 'throughout' ? 1 : 0,
   }
   const sheet = calculatePaxRange(days, { ...config, marginPercent: 0, markupByType: undefined }, tierIndex, {
     paxFrom: sizes[0],
@@ -59,6 +61,7 @@ export function gridSheetCosts(
     .map(row => ({
       pax: row.numPax,
       totalCost: row.withoutLeader.totalCost,
+      ...(row.withoutLeader.onRequest ? { onRequest: true as const } : {}),
       ...(markup
         ? { markupAdjustment: markupAdjustment(sheetCostByType(days, config, row.numPax, tierIndex, guide), markup.general, markup.byType) }
         : {}),
@@ -76,7 +79,7 @@ export function cleanSheetCosts(raw: unknown): SheetCost[] | null {
     if (!Number.isInteger(pax) || pax < 1 || pax > 100 || seen.has(pax)) return null
     if (!Number.isFinite(totalCost) || totalCost < 0) return null
     seen.add(pax)
-    rows.push({ pax, totalCost })
+    rows.push({ pax, totalCost, ...((r as SheetCost).onRequest === true ? { onRequest: true as const } : {}) })
   }
   return rows.sort((a, b) => a.pax - b.pax)
 }
@@ -93,9 +96,13 @@ export function keyedPricingTable(
   costs: SheetCost[],
   marginPercent: number,
   own: { pax: number; sellingPrice: number; pricePerPerson: number },
-): Record<string, { pp: number; total: number }> {
-  const table: Record<string, { pp: number; total: number }> = {}
-  for (const { pax, totalCost, markupAdjustment: ownMarkups = 0 } of costs) {
+): PriceTable {
+  const table: PriceTable = {}
+  for (const { pax, totalCost, markupAdjustment: ownMarkups = 0, onRequest } of costs) {
+    if (onRequest) {
+      table[String(pax)] = onRequestRow()
+      continue
+    }
     const total = round2(totalCost * (1 + marginPercent / 100) + ownMarkups)
     table[String(pax)] = { pp: round2(total / pax), total }
   }

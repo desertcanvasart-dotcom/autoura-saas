@@ -1,23 +1,32 @@
 // GET /api/copilot/threads — the review queue: open threads that have a
-// pending draft or an inbound awaiting review. RLS scopes to the tenant.
+// pending draft or an inbound awaiting review.
+//
+// Only the company the person is working in: every query names it, and the
+// row policies say the same (migration 550). Until 550 the queries named no
+// company and the policy allowed every company the person belonged to, so
+// someone in two companies got both queues at once.
 import { NextResponse } from 'next/server'
-import { createAuthenticatedClient } from '@/lib/supabase-server'
+import { messagesDenied } from '@/lib/api-role-gate'
+import { requireAuth } from '@/lib/supabase-server'
 import type { CopilotThreadSummary } from '@/app/types/copilot'
 
 const ACTIONABLE = new Set(['new', 'draft_pending', 'draft_ready'])
 
 export async function GET() {
   try {
-    const supabase = await createAuthenticatedClient()
-    const { data: { user }, error: authErr } = await supabase.auth.getUser()
-    if (authErr || !user) {
-      return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 })
+    const auth = await requireAuth()
+    if (auth.error || !auth.supabase || !auth.tenant_id) {
+      return NextResponse.json({ success: false, error: auth.error || 'Not authenticated' }, { status: auth.status || 401 })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
+    const { supabase, tenant_id } = auth
 
     // Latest inbox row per thread
     const { data: inboxRows } = await supabase
       .from('communication_inbox')
       .select('thread_id, message_snippet, message_body, status, received_at')
+      .eq('tenant_id', tenant_id)
       .order('received_at', { ascending: false })
       .limit(400)
     const latestByThread = new Map<string, any>()
@@ -29,6 +38,7 @@ export async function GET() {
     const { data: pendingDrafts } = await supabase
       .from('communication_drafts')
       .select('thread_id')
+      .eq('tenant_id', tenant_id)
       .eq('status', 'pending')
       .limit(1000)
     const pendingByThread = new Map<string, number>()
@@ -39,6 +49,7 @@ export async function GET() {
     const { data: threads } = await supabase
       .from('communication_threads')
       .select('id, channel, client_id, client_name, contact_info, subject, status, urgency, last_message_at, last_draft_at')
+      .eq('tenant_id', tenant_id)
       .in('status', ['open', 'waiting'])
       .order('last_message_at', { ascending: false })
       .limit(200)

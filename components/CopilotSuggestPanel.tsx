@@ -1,18 +1,19 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import UnknownPrices from '@/components/copilot/UnknownPrices'
 import { Sparkles, Loader2, RefreshCw, X, Check } from 'lucide-react'
 
 interface Draft {
   id: string
   draft_body: string
   ai_confidence?: 'high' | 'medium' | 'low' | null
-  ai_flags?: { rationale?: string | null } | null
+  ai_flags?: { rationale?: string | null; unknown_prices?: string[] } | null
 }
 
 interface Props {
   whatsappConversationId: string | null
-  onAccept: (text: string, draftId: string) => void
+  onAccept: (text: string, draftId: string, unknownPrices: string[]) => void
   disabled?: boolean
 }
 
@@ -77,7 +78,7 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
   }
 
   const accept = async (draft: Draft) => {
-    onAccept(draft.draft_body, draft.id)
+    onAccept(draft.draft_body, draft.id, draft.ai_flags?.unknown_prices ?? [])
     // Fire-and-forget status update; UI doesn't wait for it
     fetch(`/api/ai/suggest-reply/${draft.id}`, {
       method: 'PATCH',
@@ -118,73 +119,30 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
       : c === 'low' ? 'bg-amber-100 text-amber-700'
       : 'bg-gray-100 text-gray-600'
 
+  // Inside the message box's form: "contents" lets the button sit among its
+  // tools and the drafts above the text. Every button is type="button", or it
+  // would send the message.
   return (
-    <div className="border-t border-gray-200 bg-gradient-to-b from-primary-50/40 to-white">
-      <div className="px-4 py-2 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs">
-          <Sparkles className="w-3.5 h-3.5 text-primary-600" />
-          <span className="font-medium text-gray-700">AI Copilot</span>
-          {tone && <span className="text-gray-400">· {tone}</span>}
-          {retrievedCount > 0 && (
-            <span className="text-primary-600 bg-primary-50 border border-primary-100 rounded-full px-1.5 py-0.5 text-xs">
-              {retrievedCount} memory match{retrievedCount === 1 ? '' : 'es'}
-            </span>
-          )}
-          {fromPregenerate && drafts.length > 0 && (
-            <span className="text-green-700 bg-green-50 border border-green-100 rounded-full px-1.5 py-0.5 text-xs">
-              ready
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-1">
-          {drafts.length > 0 && (
-            <button
-              onClick={() => generate(true)}
-              disabled={loading || disabled}
-              className="flex items-center gap-1 text-xs text-gray-500 hover:text-primary-600 px-2 py-1 rounded disabled:opacity-50"
-              title="Regenerate with different angles"
-            >
-              <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-              Regenerate
-            </button>
-          )}
-          {drafts.length === 0 && (
-            <button
-              onClick={() => generate(false)}
-              disabled={loading || disabled}
-              className="flex items-center gap-1.5 text-xs bg-primary-600 text-white px-3 py-1.5 rounded-full hover:bg-primary-700 disabled:opacity-50"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                  Thinking...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3 h-3" />
-                  Suggest Reply
-                </>
-              )}
-            </button>
-          )}
-          {drafts.length > 0 && (
-            <button
-              onClick={dismissAll}
-              className="p-1 text-gray-400 hover:text-gray-600 rounded"
-              title="Dismiss all"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      </div>
+    <div className="contents">
+      <button type="button" onClick={() => generate(drafts.length > 0)} disabled={loading || disabled}
+        title={drafts.length > 0 ? 'Two other drafts, with different angles' : 'Two drafted answers to their last message'}
+        className="order-3 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-primary-700 hover:bg-primary-50 disabled:opacity-50">
+        {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : drafts.length > 0 ? <RefreshCw className="h-3.5 w-3.5" aria-hidden /> : <Sparkles className="h-3.5 w-3.5" aria-hidden />}
+        {loading ? 'Thinking…' : drafts.length > 0 ? 'Other drafts' : 'Suggest reply'}
+      </button>
 
       {error && (
-        <div className="px-4 pb-2 text-xs text-red-600">{error}</div>
+        <p role="alert" className="order-1 basis-full px-2 text-xs text-red-600">{error}</p>
       )}
 
       {drafts.length > 0 && (
-        <div className="px-4 pb-3 space-y-2">
+        <div className="order-1 max-h-[40vh] basis-full space-y-2 overflow-y-auto">
+          <div className="flex items-center gap-2 px-1 text-xs text-gray-600">
+            <span className="font-medium text-gray-800">{fromPregenerate ? 'A reply is ready' : 'Suggested replies'}</span>
+            {tone && <span>{tone}</span>}
+            {retrievedCount > 0 && <span>{retrievedCount} match{retrievedCount === 1 ? '' : 'es'} from your past answers</span>}
+            <button type="button" onClick={dismissAll} className="ml-auto rounded p-1 text-gray-500 hover:text-gray-800" aria-label="Dismiss the suggestions" title="Dismiss all"><X className="h-4 w-4" aria-hidden /></button>
+          </div>
           {drafts.map((d, idx) => (
             <div
               key={d.id}
@@ -203,6 +161,7 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
                 </div>
                 <div className="flex items-center gap-1">
                   <button
+                    type="button"
                     onClick={() => accept(d)}
                     className="flex items-center gap-1 text-xs bg-[#25D366] text-white px-2.5 py-1 rounded-full hover:bg-[#20bd5a]"
                     title="Insert into compose"
@@ -211,6 +170,7 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
                     Use
                   </button>
                   <button
+                    type="button"
                     onClick={() => dismiss(d.id)}
                     className="p-1 text-gray-400 hover:text-red-500 rounded"
                     title="Dismiss"
@@ -219,6 +179,7 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
                   </button>
                 </div>
               </div>
+              <UnknownPrices prices={d.ai_flags?.unknown_prices} text={d.draft_body} />
               <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{d.draft_body}</p>
               {d.ai_flags?.rationale && (
                 <p className="mt-1.5 text-xs text-gray-400 italic">{d.ai_flags.rationale}</p>

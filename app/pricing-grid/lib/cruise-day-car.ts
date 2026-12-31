@@ -15,6 +15,7 @@ import type { AllRates, GridDay, RateOption, SelectedItem } from '../types'
 import { pickCruiseDayRoute, type RoutePick } from '@/lib/pricing/cruise-day-route'
 import { cruisePort, docksideCruiseStop } from '@/lib/pricing/cruise-stops'
 import { vehicleForPax } from './option-filters'
+import { routeCards } from '@/lib/pricing/route-vehicles'
 import { optionItems } from './option-item'
 
 type RouteOption = RateOption & { origin_city?: string | null; destination_city?: string | null }
@@ -37,7 +38,7 @@ export function feeSights(day: GridDay, rates: AllRates): string[] {
 /** The car for a day aboard in `city` that sees `sights`, at the vehicle for `pax`. */
 export function cruiseDayCar(city: string, sights: readonly string[], rates: AllRates, pax: number): { option: RateOption; pick: RoutePick } | null {
   if (!city || docksideCruiseStop({ city, accommodation_type: 'cruise' })) return null
-  const routes = (rates.route as RouteOption[]).filter(o => o.route_name)
+  const routes = (rates.route as RouteOption[]).filter(o => o.route_name && !o.on_request)
   const pick = pickCruiseDayRoute(routes.map(o => ({
     name: o.route_name!, service_type: o.service_type, origin_city: o.origin_city ?? o.city,
     destination_city: o.destination_city, covers_sights: o.covers_sights, defaultArea: o.default_area !== false,
@@ -75,7 +76,7 @@ export function fillCruiseDayCars(days: GridDay[], rates: AllRates, pax: number)
     if (!route) return day
     const own = route.selectedItems
     const airportRun = (item: SelectedItem) =>
-      (item.serviceType ?? rates.route.find(o => o.id === item.rateId)?.service_type) === 'airport_transfer'
+      (item.serviceType ?? routeCards(rates.route).get(item.rateId)?.service_type) === 'airport_transfer'
     if (leaving ? !own.every(airportRun) : own.length > 0) return day
     const sights = feeSights(day, rates)
     if (leaving && sights.length === 0) return day

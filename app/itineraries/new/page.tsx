@@ -1,13 +1,16 @@
 'use client'
 
+import { msg } from '@/lib/i18n/core'
 import { useState, useEffect } from 'react'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { SUPPORTED_CURRENCIES, getCurrencySymbol } from '@/lib/currency'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Check, User, Plane, Users, FileText, CalendarDays } from 'lucide-react'
+import { useBookingWords } from '@/components/booking/useBookingWords'
 
 export default function NewItineraryPage() {
+  const { t, tn, people } = useBookingWords()
   const router = useRouter()
   const { tenant } = useTenant()
   const [loading, setLoading] = useState(false)
@@ -56,13 +59,13 @@ export default function NewItineraryPage() {
     setError(null)
 
     if (!formData.client_name || !formData.trip_name || !formData.start_date || !formData.end_date) {
-      setError('Please fill in all required fields')
+      setError(msg('Please fill in all required fields'))
       setLoading(false)
       return
     }
 
     if (new Date(formData.end_date) < new Date(formData.start_date)) {
-      setError('End date must be after start date')
+      setError(msg('End date must be after start date'))
       setLoading(false)
       return
     }
@@ -81,10 +84,10 @@ export default function NewItineraryPage() {
       if (data.success) {
         router.push(`/itineraries/${data.data.id}`)
       } else {
-        setError(data.error || 'Failed to create itinerary')
+        setError(data.error || msg('Failed to create itinerary'))
       }
     } catch (err) {
-      setError('Error creating itinerary')
+      setError(msg('Error creating itinerary'))
       console.error(err)
     } finally {
       setLoading(false)
@@ -98,15 +101,15 @@ export default function NewItineraryPage() {
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Create New Itinerary</h1>
-            <p className="text-gray-600 mt-1">Fill in the details to create a new trip plan</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Create New Itinerary')}</h1>
+            <p className="text-gray-600 mt-1">{t('Fill in the details to create a new trip plan')}</p>
           </div>
           <Link 
             href="/itineraries" 
             className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors font-medium flex items-center gap-2"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to List
+            {t('Back to List')}
           </Link>
         </div>
 
@@ -114,19 +117,19 @@ export default function NewItineraryPage() {
           
           {error && (
             <div className="mb-6 p-4 bg-danger/10 border-l-4 border-danger rounded">
-              <p className="text-danger">{error}</p>
+              <p className="text-danger">{t(error)}</p>
             </div>
           )}
 
           <div className="mb-8">
             <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
               <User className="w-5 h-5 text-primary-600" />
-              Client Information
+              {t('Client Information')}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Client Name <span className="text-danger">*</span>
+                  {t('Client Name')} <span className="text-danger">*</span>
                 </label>
                 <input
                   type="text"
@@ -135,12 +138,12 @@ export default function NewItineraryPage() {
                   onChange={handleChange}
                   required
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                  placeholder="John Smith"
+                  placeholder={t('John Smith')}
                 />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Email Address
+                  {t('Email Address')}
                 </label>
                 <input
                   type="email"
@@ -153,7 +156,7 @@ export default function NewItineraryPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Phone Number
+                  {t('Phone Number')}
                 </label>
                 <input
                   type="tel"
@@ -170,12 +173,12 @@ export default function NewItineraryPage() {
           <div className="mb-8">
             <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
               <Plane className="w-5 h-5 text-primary-600" />
-              Trip Details
+              {t('Trip Details')}
             </h2>
             <div className="grid grid-cols-1 gap-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Trip Name <span className="text-danger">*</span>
+                  {t('Trip Name')} <span className="text-danger">*</span>
                 </label>
                 <input
                   type="text"
@@ -184,13 +187,13 @@ export default function NewItineraryPage() {
                   onChange={handleChange}
                   required
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                  placeholder="Classic Egypt - 7 Days"
+                  placeholder={t('Classic Egypt - 7 Days')}
                 />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Start Date <span className="text-danger">*</span>
+                    {t('Start Date')} <span className="text-danger">*</span>
                   </label>
                   <input
                     type="date"
@@ -203,7 +206,7 @@ export default function NewItineraryPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    End Date <span className="text-danger">*</span>
+                    {t('End Date')} <span className="text-danger">*</span>
                   </label>
                   <input
                     type="date"
@@ -219,7 +222,7 @@ export default function NewItineraryPage() {
               {totalDays > 0 && (
                 <div className="p-4 bg-primary-50 rounded-lg border border-primary-200">
                   <p className="text-primary-900 font-medium">
-                    <CalendarDays className="inline w-5 h-5 -mt-1 mr-1.5 text-primary-600" />Trip Duration: <span className="text-2xl font-bold">{totalDays}</span> {totalDays === 1 ? 'day' : 'days'}
+                    <CalendarDays className="inline w-5 h-5 -mt-1 mr-1.5 text-primary-600" />{t('Trip Duration:')} <span className="text-2xl font-bold">{totalDays}</span> {tn(totalDays, { one: 'day', other: 'days' })}
                   </p>
                 </div>
               )}
@@ -229,12 +232,12 @@ export default function NewItineraryPage() {
           <div className="mb-8">
             <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
               <Users className="w-5 h-5 text-primary-600" />
-              Passengers
+              {t('Passengers')}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Number of Adults
+                  {t('Number of Adults')}
                 </label>
                 <input
                   type="number"
@@ -248,7 +251,7 @@ export default function NewItineraryPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Number of Children
+                  {t('Number of Children')}
                 </label>
                 <input
                   type="number"
@@ -262,7 +265,7 @@ export default function NewItineraryPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Currency
+                  {t('Currency')}
                 </label>
                 <select
                   name="currency"
@@ -278,10 +281,9 @@ export default function NewItineraryPage() {
             </div>
             <div className="mt-4 p-4 bg-gray-50 rounded-lg">
               <p className="text-gray-700">
-                <span className="font-medium">Total Passengers:</span>{' '}
-                {formData.num_adults + formData.num_children} 
-                {' '}({formData.num_adults} {formData.num_adults === 1 ? 'adult' : 'adults'}
-                {formData.num_children > 0 && `, ${formData.num_children} ${formData.num_children === 1 ? 'child' : 'children'}`})
+                <span className="font-medium">{t('Total Passengers:')}</span>{' '}
+                {formData.num_adults + formData.num_children}{' '}
+                ({people(formData.num_adults, formData.num_children)})
               </p>
             </div>
           </div>
@@ -289,7 +291,7 @@ export default function NewItineraryPage() {
           <div className="mb-8">
             <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
               <FileText className="w-5 h-5 text-primary-600" />
-              Additional Notes
+              {t('Additional Notes')}
             </h2>
             <textarea
               name="notes"
@@ -297,7 +299,7 @@ export default function NewItineraryPage() {
               onChange={handleChange}
               rows={4}
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              placeholder="Add any special requests, preferences, or important information..."
+              placeholder={t('Add any special requests, preferences, or important information...')}
             />
           </div>
 
@@ -306,7 +308,7 @@ export default function NewItineraryPage() {
               href="/itineraries"
               className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
             >
-              Cancel
+              {t('Cancel')}
             </Link>
             <button
               type="submit"
@@ -318,12 +320,12 @@ export default function NewItineraryPage() {
               {loading ? (
                 <>
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  Creating...
+                  {t('Creating...')}
                 </>
               ) : (
                 <>
                   <Check className="w-5 h-5" />
-                  Create Itinerary
+                  {t('Create Itinerary')}
                 </>
               )}
             </button>

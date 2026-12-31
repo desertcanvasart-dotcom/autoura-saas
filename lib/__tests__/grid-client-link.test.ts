@@ -1,17 +1,15 @@
+import { clientRpc } from './_client-rpc'
 import { describe, it, expect } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { resolveGridClient, escapeLike, phoneVariants, splitName } from '@/lib/grid-client-link'
 
 // Minimal in-memory Supabase: the query shapes resolveGridClient uses —
-// eq / ilike / in / is filters, limit, maybeSingle / single, insert, update.
+// eq / in / is filters, limit, maybeSingle / single, insert, update.
 type Row = Record<string, unknown>
 function fakeSupabase(seed: Record<string, Row[]>) {
   const store: Record<string, Row[]> = {}
   for (const [k, v] of Object.entries(seed)) store[k] = v.map(r => ({ ...r }))
   let seq = 0
-  const likeToRegex = (p: string) =>
-    new RegExp('^' + p.replace(/\\([\\%_])|([%_])|([.*+?^${}()|[\]])/g,
-      (_m, esc, wild, rx) => esc ? `\\${esc}` : wild ? (wild === '%' ? '.*' : '.') : `\\${rx}`) + '$', 'i')
   class Q {
     filters: ((r: Row) => boolean)[] = []
     op: 'select' | 'insert' | 'update' = 'select'
@@ -21,7 +19,6 @@ function fakeSupabase(seed: Record<string, Row[]>) {
     insert(r: Row) { this.op = 'insert'; this.payload = r; return this }
     update(r: Row) { this.op = 'update'; this.payload = r; return this }
     eq(c: string, v: unknown) { this.filters.push(r => String(r[c]) === String(v)); return this }
-    ilike(c: string, p: string) { const re = likeToRegex(p); this.filters.push(r => re.test(String(r[c] ?? ''))); return this }
     in(c: string, vs: unknown[]) { this.filters.push(r => vs.includes(r[c])); return this }
     is(c: string, v: unknown) { this.filters.push(r => (r[c] ?? null) === v); return this }
     limit() { return this }
@@ -39,7 +36,8 @@ function fakeSupabase(seed: Record<string, Row[]>) {
     single() { return this.maybeSingle() }
     then<A, B = never>(res?: (v: { data: unknown; error: null }) => A, rej?: (e: unknown) => B) { return Promise.resolve(this.run()).then(res, rej) }
   }
-  return { store, client: { from: (t: string) => new Q(t) } as unknown as SupabaseClient }
+  const rpc = clientRpc({ clients: () => store.clients, insert: r => { const row = { id: `clients-${++seq}`, ...r }; store.clients.push(row); return row } })
+  return { store, client: { from: (t: string) => new Q(t), rpc } as unknown as SupabaseClient }
 }
 
 const T = 'tenant-a'
@@ -69,7 +67,7 @@ describe('resolveGridClient — which CRM client a grid save lands on', () => {
   it('matches email case-insensitively, and _ is not a wildcard', async () => {
     const { client } = fakeSupabase(seed())
     expect(await resolveGridClient(client, T, { email: 'anna_b@example.COM', allowCreate: true }))
-      .toEqual({ clientId: 'c-anna', how: 'email' })
+      .toEqual({ clientId: 'c-anna', how: 'matched' })
     // "annaxb" would match an unescaped anna_b pattern
     const r = await resolveGridClient(client, T, { email: 'annaXb@example.com', allowCreate: false })
     expect(r.how).toBe('none')
@@ -78,7 +76,7 @@ describe('resolveGridClient — which CRM client a grid save lands on', () => {
   it('matches a phone with or without the leading +', async () => {
     const { client } = fakeSupabase(seed())
     expect(await resolveGridClient(client, T, { phone: '201001112222', allowCreate: true }))
-      .toEqual({ clientId: 'c-anna', how: 'phone' })
+      .toEqual({ clientId: 'c-anna', how: 'matched' })
   })
 
   it('creates a Lead for a new traveller, and links their WhatsApp chat', async () => {

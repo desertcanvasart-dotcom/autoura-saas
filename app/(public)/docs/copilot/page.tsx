@@ -18,7 +18,7 @@ export default function CopilotPage() {
 
       <h1 className="text-3xl font-bold text-gray-900 mb-4">AI Copilot</h1>
       <p className="text-gray-600 mb-8">
-        The AI Copilot drafts replies to incoming WhatsApp and email messages so your team reviews and sends them instead of typing from scratch. A Copilot draft never reaches a customer until someone on your team sends it. (WhatsApp <strong>AI auto-reply</strong> and the <strong>group day tours</strong> answer are separate switches that answer on their own &mdash; see Copilot settings below.)
+        The AI Copilot drafts replies to incoming WhatsApp and email messages so your team reviews and sends them instead of typing from scratch. A Copilot draft never reaches a customer until someone on your team sends it. (The <strong>group day tours</strong> answer is a separate switch that answers on its own &mdash; see Copilot settings below.)
       </p>
 
       {/* Review Queue */}
@@ -80,6 +80,7 @@ export default function CopilotPage() {
         </p>
         <ol className="list-decimal list-inside space-y-2 text-gray-700">
           <li>Click <strong>Suggest Reply</strong> &mdash; Copilot writes two options, <strong>Option 1</strong> and <strong>Option 2</strong>, with its confidence and reasoning. A draft written in advance shows straight away, marked <strong>ready</strong>.</li>
+          <li>If a draft names an amount that is not in your rates, a yellow note says <strong>Check before you send</strong> and names it. The note goes when you change or remove the amount.</li>
           <li><strong>Use</strong> puts an option in the message box to edit and send; the <strong>&times;</strong> dismisses it</li>
           <li><strong>Regenerate</strong> asks again; <strong>Dismiss all</strong> clears them</li>
         </ol>
@@ -112,10 +113,9 @@ export default function CopilotPage() {
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li><strong>Proactive draft pre-generation</strong> (off by default) &mdash; Copilot drafts a reply as soon as a WhatsApp or email message arrives, so it is waiting in the review queue. Drafts written this way use the professional tone. Nothing is sent.</li>
-          <li><strong>WhatsApp AI auto-reply</strong> (off by default, marked dangerous) &mdash; The AI answers incoming WhatsApp messages by itself, with no review. The same switch is under <strong>Settings &rsaquo; Messaging &amp; integrations &rsaquo; WhatsApp</strong>, and it only works once the Autoura team has enabled AI replies for the platform.</li>
           <li><strong>Answer group day tour requests automatically</strong> (off by default) &mdash; When a customer asks on WhatsApp or by email to join a group day tour, Copilot replies at once, in their language, and sends them to the website you enter. You can write what it should say. It answers once per conversation, stays quiet if your team wrote in the last two hours, and tells your team each time.</li>
         </ul>
-        <ScreenshotPlaceholder caption="Copilot Settings: the Proactive draft pre-generation switch and the WhatsApp AI auto-reply switch marked dangerous" />
+        <ScreenshotPlaceholder caption="Copilot Settings: the Proactive draft pre-generation switch and the group day tour answer" />
       </section>
 
       {/* Analytics */}

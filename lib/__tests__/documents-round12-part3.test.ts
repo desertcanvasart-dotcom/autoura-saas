@@ -126,10 +126,10 @@ describe('dates the system writes', () => {
   })
 
   it('bookings are dated, and their deadlines set, on the company’s day', () => {
-    for (const f of ['lib/bookings/create-booking-on-confirm.ts', 'app/api/bookings/from-quote/route.ts']) {
+    for (const f of ['lib/bookings/create-booking-on-confirm.ts', 'lib/bookings/book-quote.ts']) {
       const r = src(f)
       expect(r, f).toContain('booking_date: today')
-      expect(r, f).toMatch(/payment_deadline: shiftDateISO\(today, \w+\.depositDueDays\)/)
+      expect(r, f).toMatch(/payment_deadline: (hasDeposit \? )?shiftDateISO\(today, \w+\.depositDueDays\)/)
     }
   })
 

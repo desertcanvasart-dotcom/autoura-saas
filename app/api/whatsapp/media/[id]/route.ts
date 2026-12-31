@@ -26,6 +26,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { requireAuth } from '@/lib/supabase-server'
+import { costsDenied } from '@/lib/api-role-gate'
 import { MEDIA_BUCKET, storagePathBelongsTo, isOwnTwilioMediaUrl } from '@/lib/whatsapp/voice-note-storage'
 import { downloadName } from '@/lib/whatsapp/attachments'
 
@@ -53,6 +54,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (auth.error || !auth.supabase) {
       return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status })
     }
+    // The file may be a passport page or a supplier's price list.
+    const hidden = costsDenied(auth.role)
+    if (hidden) return hidden
     const { supabase } = auth
     const { id } = await params
 

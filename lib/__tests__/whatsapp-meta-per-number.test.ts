@@ -1,3 +1,4 @@
+import { clientRpc } from './_client-rpc'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 
 // ============================================================================
@@ -9,11 +10,14 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 // same connection, by Meta's name or Twilio's HX id.
 
 const ownNumber: { value: string | null } = { value: null }
+// Whether a company with no number of its own is one already on the shared number (migration 549).
+const onShared = { value: true }
 vi.mock('@/lib/supabase-server', () => ({
   createAdminClient: () => ({
+    rpc: clientRpc({ clients: () => [] }),
     from: () => ({
       select: () => ({
-        eq: () => ({ maybeSingle: async () => ({ data: { whatsapp_number: ownNumber.value, operating_country: 'EG' }, error: null }) }),
+        eq: () => ({ maybeSingle: async () => ({ data: { whatsapp_number: ownNumber.value, whatsapp_shared_number: onShared.value, operating_country: 'EG' }, error: null }) }),
       }),
     }),
   }),
@@ -31,7 +35,6 @@ vi.mock('../twilio-whatsapp', async (orig) => ({
 import { providerForNumber, metaWhatsAppNumbers } from '../whatsapp-tenant'
 import { providerForTenant, sendWhatsAppMessage, sendWhatsAppTemplate } from '../whatsapp'
 import { clearMetaNumberCache } from '../whatsapp-meta-numbers'
-import { readFollowUpTemplates } from '../whatsapp-templates'
 import { pickLanguage } from '../whatsapp-templates-meta'
 
 const SHARED = '+201503040468'
@@ -166,17 +169,6 @@ describe('templates', () => {
     const r = await sendWhatsAppTemplate({ to: '+447700900123', template: { contentSid: SID }, variables: {}, text: 'x', tenantId: null })
     expect(r.success).toBe(false)
     expect(r.error).toMatch(/Meta name/)
-  })
-
-  it('a saved follow-up may hold a Twilio id, a Meta name, or both', () => {
-    expect(readFollowUpTemplates({ whatsapp_templates: { follow_up: {
-      en: { contentSid: SID, body: 'Hi' },
-      es: { meta: { name: 'follow_up_es', language: 'es' }, body: 'Hola' },
-      ja: { meta: { name: 'Bad Name', language: 'ja' }, body: 'x' },
-    } } })).toEqual({
-      en: { contentSid: SID, body: 'Hi' },
-      es: { meta: { name: 'follow_up_es', language: 'es' }, body: 'Hola' },
-    })
   })
 
   it('a Meta language "en" finds a template in en_US; an exact match wins', () => {

@@ -5,6 +5,8 @@
 // reacting (owner, 2026-12-03). The same choice for email and WhatsApp.
 // docs/plans/QUOTE-WEB-PAGE-ASSESSMENT.md §5.
 
+import { msg } from '@/lib/i18n/core'
+
 export const SEND_PARTS = ['page', 'pdf', 'both'] as const
 export type SendParts = typeof SEND_PARTS[number]
 export type SendChannel = 'email' | 'whatsapp'
@@ -43,7 +45,7 @@ export function initialSendParts(channel: SendChannel, stored: unknown): SendPar
 }
 
 export const SEND_PARTS_LABEL: Record<SendParts, string> = {
-  page: 'web page',
-  pdf: 'PDF',
-  both: 'web page and PDF',
+  page: msg('web page'),
+  pdf: msg('PDF'),
+  both: msg('web page and PDF'),
 }

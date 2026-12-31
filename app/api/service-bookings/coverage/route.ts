@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { pageReader } from '@/lib/viewer-reads'
 import { coverageByTrip, type CoverageLine } from '@/lib/bookings/service-coverage'
 
 // ============================================
@@ -11,7 +12,8 @@ import { coverageByTrip, type CoverageLine } from '@/lib/bookings/service-covera
 export async function GET() {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
-  const { supabase, tenant_id } = auth
+  const { tenant_id } = auth
+  const supabase = pageReader(auth)
   if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
 
   const { data: lines, error } = await supabase

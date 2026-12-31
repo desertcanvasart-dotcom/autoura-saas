@@ -1,8 +1,10 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
+import { tripDates } from '@/lib/whatsapp-templates'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { formatDateOnly } from '@/lib/date-utils'
 
@@ -29,7 +31,7 @@ export async function POST(request: NextRequest) {
 
     if (!itineraryId || !guideId) {
       return NextResponse.json(
-        { success: false, error: 'Missing required fields' },
+        { success: false, error: msg('Missing required fields') },
         { status: 400 }
       )
     }
@@ -47,14 +49,14 @@ export async function POST(request: NextRequest) {
     if (itinError || !itinerary) {
       console.error('❌ Itinerary error:', itinError)
       return NextResponse.json(
-        { success: false, error: 'Itinerary not found' },
+        { success: false, error: msg('Itinerary not found') },
         { status: 404 }
       )
     }
 
     if (!itinerary.start_date || !itinerary.end_date) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary start and end dates are required' },
+        { success: false, error: msg('Itinerary start and end dates are required') },
         { status: 400 }
       )
     }
@@ -70,7 +72,7 @@ export async function POST(request: NextRequest) {
     if (guideError || !guide) {
       console.error('❌ Guide error:', guideError)
       return NextResponse.json(
-        { success: false, error: 'Guide not found' },
+        { success: false, error: msg('Guide not found') },
         { status: 404 }
       )
     }
@@ -82,7 +84,7 @@ export async function POST(request: NextRequest) {
 
     if (!guidePhone) {
       return NextResponse.json(
-        { success: false, error: 'Guide phone number not found. Please add contact_phone to the supplier.' },
+        { success: false, error: msg('Guide phone number not found. Please add contact_phone to the supplier.') },
         { status: 400 }
       )
     }
@@ -145,14 +147,18 @@ export async function POST(request: NextRequest) {
       // A local number takes this tenant's country code (lib/whatsapp).
       tenantId: authResult.tenant_id,
       to: guidePhone,
-      body: message
+      body: message,
+      orTemplate: { purpose: 'supplier_request', values: {
+        first_name: guide.name, company: businessName, trip_name: itinerary.trip_name, dates: tripDates(fromDate, toDate),
+        guests: String((itinerary.num_adults || 1) + (itinerary.num_children || 0)),
+      } },
     })
 
     if (!result.success) {
       console.error('❌ WhatsApp error:', result.error)
       return NextResponse.json(
         { success: false, error: result.error },
-        { status: 500 }
+        { status: result.code ? 409 : 500 }
       )
     }
 
@@ -161,6 +167,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       messageId: result.messageId,
+      warning: result.warning,
       message: 'Guide notified successfully'
     })
 

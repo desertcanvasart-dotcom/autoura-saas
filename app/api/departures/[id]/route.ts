@@ -256,6 +256,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       .from('departure_bookings')
       .select('id', { count: 'exact', head: true })
       .eq('departure_id', id)
+      .eq('tenant_id', tenant_id)
       .in('status', ['pending', 'confirmed'])
 
     if (count && count > 0) {

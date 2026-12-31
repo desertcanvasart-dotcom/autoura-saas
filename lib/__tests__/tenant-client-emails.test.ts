@@ -5,7 +5,7 @@ import { autoLinkEmails } from '@/lib/email-auto-link'
 // A company with more than 1000 clients: a plain select stopped at 1000 rows
 // (PostgREST max_rows), so mail from the rest was never linked to its client.
 
-function clientsDb(total: number) {
+function clientsDb(total: number, merged: Array<{ id: string; email: string }> = []) {
   const rows = Array.from({ length: total }, (_, i) => ({ id: `c${String(i).padStart(5, '0')}`, email: `client${i}@x.test` }))
   const upserts: Array<{ rows: unknown[]; opts: unknown }> = []
   const db = {
@@ -17,6 +17,7 @@ function clientsDb(total: number) {
       q.eq = () => q
       q.not = () => q
       q.order = () => q
+      q.limit = async () => ({ data: table === 'client_merges' ? merged : [], error: null })
       q.in = async () => ({ data: [] })
       q.range = async (a: number, b: number) => {
         range = [a, Math.min(b, a + 999)] // the server's own cap
@@ -26,7 +27,6 @@ function clientsDb(total: number) {
         upserts.push({ rows: r, opts })
         return { select: async () => ({ data: r.map((_, i) => ({ id: `l${i}` })), error: null }) }
       }
-      void table
       return q
     },
   }
@@ -44,6 +44,15 @@ describe('tenantClientEmails', () => {
 })
 
 describe('autoLinkEmails', () => {
+  it('the old address of a merged record finds the client who was kept (555)', async () => {
+    const db = clientsDb(2, [{ id: 'c00001', email: 'old@x.test' }, { id: 'gone', email: 'client0@x.test' }])
+    await autoLinkEmails(db as never, 't1', 'u1', [
+      { messageId: 'm1', threadId: 't', fromEmail: 'Old@x.test', toEmails: [] },
+      { messageId: 'm2', threadId: 't', fromEmail: 'client0@x.test', toEmails: [] },
+    ])
+    expect(db.upserts[0].rows).toMatchObject([{ client_id: 'c00001' }, { client_id: 'c00000' }])
+  })
+
   it('links mail from a client past the first 1000', async () => {
     const db = clientsDb(1500)
     const res = await autoLinkEmails(db as never, 't1', 'u1', [

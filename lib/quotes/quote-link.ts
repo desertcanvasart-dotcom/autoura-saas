@@ -231,13 +231,16 @@ export type QuotePageState =
   | 'declined'  // the customer said it is not for them
   | 'expired'   // past valid_until: no price, no Accept (owner decision 3)
   | 'updated'   // the quote was re-priced after this link was sent: no price
+  | 'unpriced'  // a hotel or ship of the trip has no price: no price, no Accept, until the team fixes it
   | 'closed'    // the quote was accepted, rejected or expired another way
 
 /** What the page shows, from the link and the quote as they are now. */
 export function quotePageState(
   link: Pick<QuoteLinkRow, 'accepted_at' | 'declined_at' | 'price_fingerprint'>,
   quote: Record<string, unknown>,
-  now: Date
+  now: Date,
+  /** A hotel or ship has no price (missingStay, lib/quotes/quote-prices). */
+  missingStay = false,
 ): QuotePageState {
   if (link.accepted_at) return 'accepted'
   if (link.declined_at) return 'declined'
@@ -249,7 +252,7 @@ export function quotePageState(
   }
   if (quote.status === 'expired') return 'expired'
   if (quote.status === 'accepted' || quote.status === 'rejected') return 'closed'
-  return 'open'
+  return missingStay ? 'unpriced' : 'open'
 }
 
 /** A first visit, or a new visit after a quiet half hour (as the share page). */

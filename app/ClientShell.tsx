@@ -15,12 +15,16 @@ import { Toaster } from './contexts/ToastContext'
 import MarketingAnalytics from '@/components/MarketingAnalytics'
 import { getCurrencySymbol } from '@/lib/currency'
 import { previewBeforeSend } from '@/lib/email/show-preview'
+import { LanguageProvider } from '@/components/i18n/LanguageProvider'
+import { useVocabulary } from '@/hooks/useVocabulary'
+import { useTripWords } from '@/components/itineraries/useTripWords'
+import { sailingDaysLabel } from '@/lib/rates/cruise-sailing'
 
 // Used by most pages, so held by the shell: each is then shipped once. A file
 // many pages use and no layout does is copied into every page's own code;
-// money formatting was there 58 times (scripts/check-bundle-budget.mjs). The
+// money formatting was there 58 times, the company's words 38 (scripts/check-bundle-budget.mjs). The
 // bundler drops an import nothing refers to, hence the reference below.
-const SHIPPED_ONCE = [getCurrencySymbol, previewBeforeSend]
+const SHIPPED_ONCE = [getCurrencySymbol, previewBeforeSend, useVocabulary, useTripWords, sailingDaysLabel]
 
 // Client half of the root layout: chrome selection (sidebar vs public) and
 // the provider tree. The root layout itself is a server component so the
@@ -50,7 +54,7 @@ export default function ClientShell({
   // and no notification-polling nav 401ing in their console. Found missing
   // for the supplier pages in the 2026-10-30 click-through.
   // /q is a customer's quote page (migration 498), /p a trip plan (528).
-  const TOKEN_PREFIXES = ['/share/', '/q/', '/p/', '/staff/', '/portal/', '/reply/', '/supplier/', '/my-trips/']
+  const TOKEN_PREFIXES = ['/share/', '/q/', '/p/', '/staff/', '/portal/', '/reply/', '/supplier/', '/my-trips/', '/stop/']
   const TOKEN_PAGES = ['/supplier-login', '/supplier-home', '/my-trips']
   const isTokenPage = TOKEN_PREFIXES.some(p => pathname.startsWith(p)) || TOKEN_PAGES.includes(pathname)
   const isPublicPage =
@@ -63,6 +67,11 @@ export default function ClientShell({
     pathname.startsWith('/onboarding') ||
     isTokenPage
   const isSuperAdminPage = pathname.startsWith('/super-admin')
+  // Where the chosen language applies: the staff app and its sign-in pages.
+  // Travellers' pages follow the client's own language, the public site is
+  // English for now, and platform admin stays English.
+  const SIGN_IN_PAGES = ['/login', '/forgot-password', '/reset-password']
+  const translated = SIGN_IN_PAGES.includes(pathname) || (!isPublicPage && !isSuperAdminPage)
   // The Settings area has its own frame (components/nav/SettingsFrame.tsx): its own
   // grouped sidebar and a way back, never the main sidebar.
   const isSettingsPage = inSettingsArea(pathname)
@@ -77,6 +86,7 @@ export default function ClientShell({
   return (
     <AuthProvider>
       <TenantProvider>
+        <LanguageProvider enabled={translated}>
         <ConfirmDialogProvider>
           <Toaster />
           <ImpersonationBanner />
@@ -116,6 +126,7 @@ export default function ClientShell({
             </div>
           )}
         </ConfirmDialogProvider>
+        </LanguageProvider>
       </TenantProvider>
     </AuthProvider>
   )

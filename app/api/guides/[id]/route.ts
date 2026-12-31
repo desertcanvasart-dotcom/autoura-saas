@@ -20,7 +20,7 @@ import {
   guideBodyToSupplierUpdate,
   supplierToGuide,
 } from '@/lib/guides/supplier-guide'
-import { gateRole } from '@/lib/api-role-gate'
+import { costsDenied, gateRole } from '@/lib/api-role-gate'
 import { supplierTypeKeysForBehaviors } from '@/lib/vocabulary-server'
 import { supplierTypesOrFilter } from '@/lib/suppliers/type-filter'
 
@@ -46,6 +46,8 @@ export async function GET(
         { status: authResult.status }
       )
     }
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
 
     const supabase = createAdminClient()
     const { id } = await params

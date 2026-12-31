@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import { showToast } from '@/app/contexts/ToastContext'
+import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { postTemplate } from '@/lib/templates/post-template'
 import {
   Send,
   Mail, 
@@ -182,6 +184,7 @@ function QuickSendModal({ client, itinerary, category, onClose }: QuickSendModal
     }
   }
 
+  const dialog = useConfirmDialog()
   const handleSend = async () => {
     if (!selectedTemplate || !client) return
     
@@ -201,27 +204,17 @@ function QuickSendModal({ client, itinerary, category, onClose }: QuickSendModal
         filledSubject = filledSubject.replace(new RegExp(key.replace(/[{}]/g, '\\$&'), 'g'), value || key)
       })
 
-      const response = await fetch('/api/templates/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          templateId: selectedTemplate.id,
-          channel,
-          clientId: client.id,
-          recipient,
-          subject: filledSubject,
-          body: preview,
-        }),
-      })
+      const sent = await postTemplate({
+        templateId: selectedTemplate.id, channel, clientId: client.id, recipient, subject: filledSubject, body: preview,
+      }, question => dialog.confirm({ message: question, confirmText: 'It is about their trip' }))
 
-      if (response.ok) {
+      if (sent.ok) {
         setSent(true)
         setTimeout(() => {
           onClose()
         }, 1500)
-      } else {
-        const data = await response.json()
-        showToast('error', data.error || 'Failed to send message')
+      } else if (!sent.cancelled) {
+        showToast('error', sent.error || 'Failed to send message')
       }
     } catch (error) {
       console.error('Error sending:', error)

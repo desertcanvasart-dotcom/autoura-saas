@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server';
 import { createAuthenticatedClient, createAdminClient, requireAuth } from '@/lib/supabase-server';
 import { gateRole } from '@/lib/api-role-gate'
@@ -25,7 +26,7 @@ export async function GET(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -63,7 +64,7 @@ export async function GET(
     if (error) {
       if (error.code === 'PGRST116') {
         return NextResponse.json(
-          { success: false, error: 'B2B Quote not found' },
+          { success: false, error: msg('B2B Quote not found') },
           { status: 404 }
         );
       }
@@ -112,7 +113,7 @@ export async function PUT(
     const { supabase, user } = authResult;
     if (!supabase || !user) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       );
     }
@@ -242,7 +243,7 @@ export async function DELETE(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 

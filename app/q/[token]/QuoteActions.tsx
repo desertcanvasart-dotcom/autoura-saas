@@ -3,17 +3,16 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import s from '@/components/customer-page/customer-page.module.css'
-import { actionWords, PAGE_WORDS_EN, type ActionWords } from '@/lib/customer-language/page-words'
+import type { ActionWords } from '@/lib/customer-language/page-words'
 
-const ENGLISH = actionWords(PAGE_WORDS_EN)
 
 /**
  * Accept, ask a question, download the PDF, or say "not for me". Accepting
- * only marks the quote accepted and tells the team (owner decision 2): no
- * booking and no payment are made here.
+ * marks the quote accepted, makes the booking where the company has that on
+ * (migration 563), and tells the team. No payment is taken here.
  */
 export default function QuoteActions({
-  token, version, canAccept, staff, firstName, askHref, pdfHref, w = ENGLISH,
+  token, version, canAccept, staff, firstName, askHref, pdfHref, w,
 }: {
   token: string
   /** Which of the trip's versions this is, with its price; null when it is the only one. */
@@ -24,7 +23,7 @@ export default function QuoteActions({
   askHref: string | null
   pdfHref: string | null
   /** The page's language (lib/customer-language/page-words). */
-  w?: ActionWords
+  w: ActionWords
 }) {
   const router = useRouter()
   const [open, setOpen] = useState<null | 'accept' | 'decline'>(null)

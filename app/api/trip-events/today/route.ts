@@ -1,5 +1,7 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { pageReader } from '@/lib/viewer-reads'
 
 /**
  * The ops-board seed: every trip that is ON THE GROUND today (start_date <=
@@ -15,13 +17,14 @@ export async function GET() {
     }
     const { supabase } = auth
     if (!supabase) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
 
     const today = new Date().toISOString().slice(0, 10)
-    const { data: trips, error: tripsErr } = await supabase
+    const { data: trips, error: tripsErr } = await pageReader(auth)
       .from('itineraries')
       .select('id, trip_name, client_name, start_date, end_date, status')
+      .eq('tenant_id', auth.tenant_id)
       .lte('start_date', today)
       .gte('end_date', today)
       .neq('status', 'cancelled')
@@ -30,7 +33,7 @@ export async function GET() {
       .limit(50)
     if (tripsErr) {
       console.error('[trip-events today]', tripsErr.message)
-      return NextResponse.json({ success: false, error: 'Failed to load trips' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to load trips') }, { status: 500 })
     }
     if (!trips || trips.length === 0) {
       return NextResponse.json({ success: true, trips: [] })
@@ -48,7 +51,7 @@ export async function GET() {
       .limit(200)
     if (evErr) {
       console.error('[trip-events today]', evErr.message)
-      return NextResponse.json({ success: false, error: 'Failed to load events' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to load events') }, { status: 500 })
     }
 
     const latest = new Map<string, NonNullable<typeof events>[number]>()
@@ -88,6 +91,6 @@ export async function GET() {
     })
   } catch (err) {
     console.error('[trip-events today]', err)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

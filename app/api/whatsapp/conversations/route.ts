@@ -1,9 +1,11 @@
 import { orIlikeContains } from '@/lib/postgrest-search'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { markTeamNotificationsRead } from '@/lib/notifications'
 import { conversationPhoneNumber } from '@/lib/whatsapp'
 import { conversationPhoneKeys } from '@/lib/whatsapp-phone'
+import { attachLastMessages } from '@/lib/whatsapp/last-message'
 
 // GET /api/whatsapp/conversations - List all conversations
 
@@ -110,7 +112,8 @@ export async function GET(request: NextRequest) {
       } : null
     }))
 
-    return NextResponse.json({ conversations: await attachAssignees(supabase, conversations) })
+    const withPreview = await attachLastMessages(supabase, conversations)
+    return NextResponse.json({ conversations: await attachAssignees(supabase, withPreview) })
   } catch (error: any) {
     console.error('Error fetching conversations:', error)
     return NextResponse.json({ error: error.message }, { status: 500 })
@@ -127,6 +130,8 @@ export async function POST(request: NextRequest) {
         error: authResult.error
       }, { status: authResult.status })
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase, tenant_id } = authResult
 
     const body = await request.json()

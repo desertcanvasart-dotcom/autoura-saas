@@ -5,33 +5,35 @@
 // messages (docs/plans/SALES-BOARD.md §3), so the board cannot disagree with
 // them and nobody can drag a card to "Confirmed" without a deposit.
 
+import { msg } from '@/lib/i18n/core'
+
 export const COLUMNS = ['new', 'in_conversation', 'plan_sent', 'quoted', 'waiting_deposit', 'confirmed', 'travelling', 'completed'] as const
 export type Column = (typeof COLUMNS)[number]
 /** The closed list: lost and not_enquiry by staff, cancelled with its booking. */
 export type Stage = Column | 'lost' | 'not_enquiry' | 'cancelled'
 
 export const STAGE_LABEL: Record<Stage, string> = {
-  new: 'New',
-  in_conversation: 'In conversation',
-  plan_sent: 'Plan sent',
-  quoted: 'Quoted',
-  waiting_deposit: 'Waiting for deposit',
-  confirmed: 'Confirmed',
-  travelling: 'Travelling',
-  completed: 'Completed',
-  lost: 'Lost',
-  not_enquiry: 'Not an enquiry',
-  cancelled: 'Booking cancelled',
+  new: msg('New'),
+  in_conversation: msg('In conversation'),
+  plan_sent: msg('Plan sent'),
+  quoted: msg('Quoted'),
+  waiting_deposit: msg('Waiting for deposit'),
+  confirmed: msg('Confirmed'),
+  travelling: msg('Travelling'),
+  completed: msg('Completed'),
+  lost: msg('Lost'),
+  not_enquiry: msg('Not an enquiry'),
+  cancelled: msg('Booking cancelled'),
 }
 
 /** What "Not an enquiry" was (migration 515): a fixed list, unlike the lost reasons. */
-export const NOT_ENQUIRY = { supplier: 'Supplier or partner', job_seeker: 'Job seeker', spam: 'Spam', other: 'Something else' } as const
+export const NOT_ENQUIRY = { supplier: msg('Supplier or partner'), job_seeker: msg('Job seeker'), spam: msg('Spam'), other: msg('Something else') } as const
 export type NotEnquiry = keyof typeof NOT_ENQUIRY
 
 /** Why a request was closed, in words; null when nothing was said. */
-export function closedReason(closedAs: unknown, reason: unknown, lostLabel: (key: string) => string): string | null {
+export function closedReason(closedAs: unknown, reason: unknown, lostLabel: (key: string) => string, t: (english: string) => string = s => s): string | null {
   if (typeof reason !== 'string' || !reason) return null
-  return closedAs === 'not_enquiry' ? NOT_ENQUIRY[reason as NotEnquiry] ?? reason : lostLabel(reason)
+  return t(closedAs === 'not_enquiry' ? NOT_ENQUIRY[reason as NotEnquiry] ?? reason : lostLabel(reason))
 }
 
 export interface QuoteFacts {

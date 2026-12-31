@@ -13,6 +13,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import CitySelect from '@/components/CitySelect'
 import { useVocabulary } from '@/hooks/useVocabulary'
 import { supplierTypesForCategory } from '@/lib/expense-categories'
@@ -45,10 +46,11 @@ export default function ExpenseSupplierPicker({
   value: SupplierChoice
   onChange: (next: SupplierChoice) => void
 }) {
+  const { t } = useI18n()
   const types = useMemo(() => supplierTypesForCategory(category), [category])
   const typesKey = types.join(',')
   const { labelFor } = useVocabulary('supplier_type')
-  const roleLabel = types.length ? labelFor(types[0]) : 'Supplier'
+  const roleLabel = types.length ? labelFor(types[0]) : t('Supplier')
 
   const [options, setOptions] = useState<SupplierOption[]>([])
   const [loading, setLoading] = useState(false)
@@ -84,8 +86,8 @@ export default function ExpenseSupplierPicker({
   // The saved supplier stays selectable even when the city filter hides it.
   const selectOptions = useMemo(() => {
     if (!value.supplier_id || options.some(o => o.id === value.supplier_id)) return options
-    return [{ id: value.supplier_id, name: value.supplier_name || 'Selected supplier', city: null, type: value.supplier_type, types: null }, ...options]
-  }, [options, value.supplier_id, value.supplier_name, value.supplier_type])
+    return [{ id: value.supplier_id, name: value.supplier_name || t('Selected supplier'), city: null, type: value.supplier_type, types: null }, ...options]
+  }, [options, value.supplier_id, value.supplier_name, value.supplier_type, t])
 
   const pick = (id: string) => {
     if (id === OTHER) {
@@ -97,7 +99,7 @@ export default function ExpenseSupplierPicker({
     const s = selectOptions.find(o => o.id === id)
     if (!s) { onChange({ supplier_id: null, supplier_name: '', supplier_type: types[0] ?? '' }); return }
     // The role it is paid in here: the first of its types this category wants.
-    const role = (s.types || []).find(t => types.includes(t)) ?? s.type ?? types[0] ?? ''
+    const role = (s.types || []).find(type => types.includes(type)) ?? s.type ?? types[0] ?? ''
     onChange({ supplier_id: s.id, supplier_name: s.name, supplier_type: role })
   }
 
@@ -106,7 +108,7 @@ export default function ExpenseSupplierPicker({
       type="text"
       value={value.supplier_name}
       onChange={e => onChange({ supplier_id: null, supplier_name: e.target.value, supplier_type: value.supplier_type || types[0] || '' })}
-      placeholder={types.length ? `${roleLabel} name` : 'e.g., Ahmed Mohamed'}
+      placeholder={types.length ? t('{what} name', { what: roleLabel }) : t('e.g., Ahmed Mohamed')}
       className={inputClass}
     />
   )
@@ -115,7 +117,7 @@ export default function ExpenseSupplierPicker({
   if (!types.length) {
     return (
       <div>
-        <label className="block text-xs font-medium text-gray-600 mb-1.5">Paid to</label>
+        <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Paid to')}</label>
         {nameInput}
       </div>
     )
@@ -127,8 +129,8 @@ export default function ExpenseSupplierPicker({
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1.5">Location</label>
-          <CitySelect value={city} onChange={onCityChange} placeholder="All locations" className={inputClass} aria-label="Location" />
+          <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Location')}</label>
+          <CitySelect value={city} onChange={onCityChange} placeholder={t('All locations')} className={inputClass} aria-label={t('Location')} />
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-600 mb-1.5 flex items-center gap-1.5">
@@ -141,11 +143,11 @@ export default function ExpenseSupplierPicker({
             className={inputClass}
             aria-label={roleLabel}
           >
-            <option value="">{loading ? 'Loading…' : `Select ${roleLabel.toLowerCase()}`}</option>
+            <option value="">{loading ? t('Loading…') : t('Select {what}', { what: roleLabel.toLowerCase() })}</option>
             {selectOptions.map(s => (
               <option key={s.id} value={s.id}>{s.name}{s.city && !city ? ` — ${s.city}` : ''}</option>
             ))}
-            <option value={OTHER}>Not in the list — type a name</option>
+            <option value={OTHER}>{t('Not in the list — type a name')}</option>
           </select>
         </div>
       </div>
@@ -154,13 +156,13 @@ export default function ExpenseSupplierPicker({
 
       {empty && (
         <p className="text-xs text-gray-500">
-          No {roleLabel.toLowerCase()} suppliers{city ? ` in ${city}` : ''} yet.{' '}
-          {city && <button type="button" onClick={() => onCityChange('')} className="text-primary-500 hover:underline">Show all locations</button>}
+          {city ? t('No {what} suppliers in {city} yet.', { what: roleLabel.toLowerCase(), city }) : t('No {what} suppliers yet.', { what: roleLabel.toLowerCase() })}{' '}
+          {city && <button type="button" onClick={() => onCityChange('')} className="text-primary-500 hover:underline">{t('Show all locations')}</button>}
           {city && ' · '}
-          <Link href="/suppliers" target="_blank" className="text-primary-500 hover:underline">Add one in Suppliers</Link>
+          <Link href="/suppliers" target="_blank" className="text-primary-500 hover:underline">{t('Add one in Suppliers')}</Link>
         </p>
       )}
-      {loadFailed && <p className="text-xs text-red-600">Couldn&apos;t load suppliers — type the name instead.</p>}
+      {loadFailed && <p className="text-xs text-red-600">{t("Couldn't load suppliers — type the name instead.")}</p>}
     </div>
   )
 }

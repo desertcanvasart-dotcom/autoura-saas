@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { documentText } from '@/lib/customer-language/document-words'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { invoiceMoney } from '@/lib/invoices/invoice-money'
@@ -50,19 +51,8 @@ describe('tenant country for local numbers', () => {
   })
 })
 
-describe('AI agent trip currency', () => {
-  it('labels the draft trip with the run currency the rates are in', () => {
-    const agent = src('lib/whatsapp-ai-agent.ts')
-    expect(agent).toContain('getTenantRunCurrency(createAdminClient(), this.tenantId)')
-    expect(agent).not.toContain("select('default_currency, rates_currency')")
-  })
-})
-
 describe('blank company name or email', () => {
   it('no bare "**", " Team" or leading " | "', () => {
-    const wa = src('app/api/whatsapp/send-supplier-document/route.ts')
-    expect(wa).not.toContain('`*${businessName}*\\n\\n` +')
-    expect(wa).toContain("(businessName ? `Best regards,\\n${businessName} Team` : 'Best regards')")
     const receipt = src('app/api/whatsapp/send-receipt/route.ts')
     expect(receipt).toContain("(businessEmail ? `📧 ${businessEmail}\\n` : '')")
     const email = src('app/api/send-supplier-document/route.ts')
@@ -89,6 +79,9 @@ describe('round 10', () => {
   it('a receipt with no payment method prints no "undefined"', () => {
     const r = src('app/api/whatsapp/send-receipt/route.ts')
     expect(r).not.toContain('receipt.paymentMethod?.replace')
-    expect(r).toContain('.replace(/_/g, \' \')')
+    // The method's words come from the document's language; every underscore
+    // still becomes a space.
+    expect(r).toContain('text.method(')
+    expect(documentText('en').method('bank_transfer_in_cash')).toBe('Bank Transfer In Cash')
   })
 })

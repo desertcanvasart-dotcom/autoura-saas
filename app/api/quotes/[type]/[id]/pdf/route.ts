@@ -1,4 +1,7 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
+import { confirmedKeys } from '@/lib/pricing/expired-prices'
+import { expiredGate, sentRecord } from '@/lib/pricing/expired-check'
 import { loadDocumentIdentity } from '@/lib/document-identity'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { createElement } from 'react'
@@ -6,7 +9,8 @@ import B2CQuotePDF from '@/components/pdf/B2CQuotePDF'
 import { b2cPdfProps } from '@/lib/customer-language/quote-pdf'
 import B2BQuotePDF from '@/components/pdf/B2BQuotePDF'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
-import { quoteCompleteness, allowsIncomplete, describeGaps } from '@/lib/pricing/quote-completeness'
+import { allowsIncomplete, gapRefusal } from '@/lib/pricing/quote-completeness'
+import { loadQuotePrices } from '@/lib/quotes/quote-prices'
 import { gateRole } from '@/lib/api-role-gate'
 
 /**
@@ -33,7 +37,7 @@ export async function GET(
 
     if (type !== 'b2c' && type !== 'b2b') {
       return NextResponse.json(
-        { success: false, error: 'Invalid quote type. Must be b2c or b2b' },
+        { success: false, error: msg('Invalid quote type. Must be b2c or b2b') },
         { status: 400 }
       )
     }
@@ -98,7 +102,7 @@ export async function GET(
 
     if (!quote) {
       return NextResponse.json(
-        { success: false, error: 'Quote not found' },
+        { success: false, error: msg('Quote not found') },
         { status: 404 }
       )
     }
@@ -109,17 +113,12 @@ export async function GET(
     // refusal can name them. `allow_incomplete=true` is the explicit override
     // for an operator who means it.
     const { searchParams: gateParams } = new URL(request.url)
-    const completeness = quoteCompleteness(quote.services_snapshot)
-    if (!completeness.complete && !allowsIncomplete(gateParams.get('allow_incomplete'))) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `This quote has ${completeness.gaps.length} service(s) with no price: ${describeGaps(completeness.gaps)}. Add the rates, or send it anyway with allow_incomplete=true.`,
-          gaps: completeness.gaps,
-        },
-        { status: 422 }
-      )
-    }
+    const prices = await loadQuotePrices(supabaseAdmin as never, authResult.tenant_id!, type === 'b2c' ? 'b2c' : 'b2b', quote)
+    if (!prices.ok) return NextResponse.json({ success: false, error: prices.error }, { status: prices.status })
+    const refused = gapRefusal(prices.completeness, allowsIncomplete(gateParams.get('allow_incomplete')), { of: 'This quote has', hint: 'Add the rates, or send it anyway with allow_incomplete=true.' })
+    if (refused) return NextResponse.json(refused, { status: 422 })
+    const expired = await expiredGate(supabaseAdmin as never, authResult.tenant_id!, sentRecord(type, quote), { userId: authResult.user!.id, confirmed: confirmedKeys(gateParams.get('confirm_expired')) })
+    if (expired) return NextResponse.json(expired.json, { status: expired.status })
 
     // Generate PDF
     let pdfBuffer: Buffer
@@ -161,7 +160,7 @@ export async function GET(
   } catch (error: any) {
     console.error('PDF generation error:', error)
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to generate PDF' },
+      { success: false, error: error.message || msg('Failed to generate PDF') },
       { status: 500 }
     )
   }

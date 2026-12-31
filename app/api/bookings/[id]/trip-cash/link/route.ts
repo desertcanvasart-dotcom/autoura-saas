@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { whatsappRecipient } from '@/lib/communication-utils'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
@@ -29,16 +30,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (denied) return denied
   const { id } = await params
   const who = await person(request)
-  if (!who) return NextResponse.json({ success: false, error: 'Say whose link.' }, { status: 400 })
+  if (!who) return NextResponse.json({ success: false, error: msg('Say whose link.') }, { status: 400 })
   const db = adminDb()
   try {
     const booking = await bookingOf(db, auth.tenant_id, id)
-    if (!booking) return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
+    if (!booking) return NextResponse.json({ success: false, error: msg('Booking not found') }, { status: 404 })
     const { data: floats, error } = await db.from('trip_cash_floats').select('holder_role, holder_name, holder_phone')
       .eq('tenant_id', auth.tenant_id).eq('booking_id', id).eq('holder_role', who.role)
     if (error) throw new Error(error.message)
     const theirs = (floats ?? []).filter(f => holderKey(f.holder_role, f.holder_name) === holderKey(who.role, who.name))
-    if (!theirs.length) return NextResponse.json({ success: false, error: 'Give them cash on this booking first.' }, { status: 400 })
+    if (!theirs.length) return NextResponse.json({ success: false, error: msg('Give them cash on this booking first.') }, { status: 400 })
 
     const active = async () => {
       const { data, error: e } = await db.from('trip_cash_links').select('token, holder_name').eq('tenant_id', auth.tenant_id)
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, data: { url: cashLinkUrl(base, token), phone } })
   } catch (e) {
     console.error('trip cash link POST:', e)
-    return NextResponse.json({ success: false, error: 'The link could not be made.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The link could not be made.') }, { status: 500 })
   }
 }
 
@@ -75,7 +76,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (denied) return denied
   const { id } = await params
   const who = await person(request)
-  if (!who) return NextResponse.json({ success: false, error: 'Say whose link.' }, { status: 400 })
+  if (!who) return NextResponse.json({ success: false, error: msg('Say whose link.') }, { status: 400 })
   const db = adminDb()
   try {
     const { data, error } = await db.from('trip_cash_links').select('id, holder_name').eq('tenant_id', auth.tenant_id)
@@ -89,6 +90,6 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     return NextResponse.json({ success: true })
   } catch (e) {
     console.error('trip cash link DELETE:', e)
-    return NextResponse.json({ success: false, error: 'The link could not be stopped.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The link could not be stopped.') }, { status: 500 })
   }
 }

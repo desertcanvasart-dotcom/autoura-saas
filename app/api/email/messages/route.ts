@@ -5,6 +5,7 @@
 // ============================================
 
 import { NextRequest, NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 import { VISIBLE_MAIL_FILTER, pushToGmail } from '@/lib/email/mail-state'
 import { companyMailboxes } from '@/lib/gmail-mailbox'
@@ -15,6 +16,8 @@ export async function GET(request: NextRequest) {
     if (auth.error || !auth.supabase || !auth.tenant_id) {
       return NextResponse.json({ error: auth.error || 'Unauthorized', success: false }, { status: auth.status })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const { supabase, tenant_id } = auth
 
     const { searchParams } = new URL(request.url)
@@ -73,6 +76,8 @@ export async function PATCH(request: NextRequest) {
     if (auth.error || !auth.supabase || !auth.tenant_id) {
       return NextResponse.json({ error: auth.error || 'Unauthorized', success: false }, { status: auth.status })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const { supabase, tenant_id } = auth
 
     const body = await request.json().catch(() => ({}))

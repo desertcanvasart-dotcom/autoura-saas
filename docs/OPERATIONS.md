@@ -378,6 +378,100 @@ secret.
   it.
 - Deployments should track release tags, not `main`.
 
+## Website webhook secrets
+
+The websites send concierge briefs (`/api/webhooks/concierge`), enquiry forms (`/api/webhooks/website-lead`) and the website chat (`/api/webhooks/website-chat`, see `docs/integrations/WEBSITE-CHAT.md`) to the app, signed. Each brand signs with **its own secret**, and the app files the request for the brand whose secret verified it. A request that names another brand is refused (`403 brand_mismatch`).
+
+- **Where they live.** Table `website_webhook_secrets` (migration 551), one row per brand, sealed with AES-256-GCM under `EVENTS_SECRET_KEY`. Service role only. Managed in **Super admin → Concierge brand routing** (the key button).
+- **`EVENTS_SECRET_KEY` must be set** on the web service. Without it no brand secret can be created (the screen says so) and existing ones cannot be opened.
+- **Shown once.** A secret is displayed when created and never again. Lost it: press the key button again to replace it.
+- **The old shared secret** (`CONCIERGE_WEBHOOK_SECRET`) still works for a brand until you press **Stop accepting** for that brand. After that a request for that brand signed with it is refused (`401 shared_secret_retired`).
+
+### Moving a website to its own secret (no enquiry lost)
+
+Do one brand at a time, the quietest first.
+
+1. Super admin → Concierge brand routing → key button on the brand. Copy the secret.
+2. Put it in that website's hosting settings as its webhook secret (the Travel2Egypt and Sawa sites call it `AUTOURA_WEBHOOK_SECRET`) and redeploy the website. Until the redeploy the site keeps signing with the shared secret, which still works.
+3. Send a test enquiry from the site (or its dry run). Back on the screen, **Own secret last used** shows the time.
+4. Only then press **Stop accepting** on the shared secret for that brand.
+5. When every brand shows "Shared secret refused", remove `CONCIERGE_WEBHOOK_SECRET` and `CONCIERGE_WEBHOOK_SECRET_PREVIOUS` from the web service.
+
+Undo at any step: **Accept again** puts the shared secret back for that brand at once; putting the old value back in the website undoes step 2.
+
+A website that sends for **more than one brand** needs each brand's secret and must sign each request with the secret of the brand it names.
+
+### Replacing a secret
+
+Press the key button again. The secret before it keeps working for 24 hours; update the website within that time.
+
+### If `EVENTS_SECRET_KEY` is lost or changed
+
+Brand secrets can no longer be opened: requests signed with them are refused (the log says "a brand secret could not be opened"). Nothing is accepted in their place. Fix: set the new key, press **Accept again** where needed so sites fall back to the shared secret, then create each brand's secret again and update the websites. The same key seals the outbound event subscription secrets, which would also need re-creating.
+
+### What is logged
+
+Each accepted request logs `secret_used`: `brand:current`, `brand:previous`, `shared:current` or `shared:previous`. Never a value.
+
+## Sawa sync secrets
+
+The Sawa website talks to the app in two more ways: it sends its departures (`POST /api/webhooks/departures`) and it reads the company's closed dates (`GET /api/integrations/capacity`). Both now follow the same rule as the website webhooks above, with the **same secrets**: the request is verified with the brand's own secret, and the company is that brand's. A request that names another brand is refused (`403 brand_mismatch`).
+
+- **No new secret and no new table.** The secret is the brand's row in `website_webhook_secrets`, the one its website already signs enquiries with (Super admin → Concierge brand routing).
+- **The old secret** (`SAWA_SYNC_SECRET`, and `SAWA_SYNC_SECRET_PREVIOUS`) still works for as long as it is set on the web service, with the brand taken from the request as before. Only the Sawa site holds it, so there is no per-brand switch: it stops when the variable is removed.
+- The capacity feed presents its secret in the `x-sync-secret` header (not a signature). It is compared in constant time and never logged.
+
+### Moving the Sawa site to its own secret (no sync lost)
+
+**Done on production on 27 December 2026**, all four steps. The steps stay here for the next time a site has to be moved.
+
+1. Deploy the app with this change. Nothing changes for the site: the old secret still works.
+2. On the **Sawa** site's hosting (Railway, repo "Sawa"): check `AUTOURA_BRAND_KEY` is `sawa`. Set `AUTOURA_SYNC_SECRET` to the same value as that site's `AUTOURA_WEBHOOK_SECRET` (its own brand secret). Redeploy the site. No code change on the site.
+3. Check: the app's log lines `[departure-mirror] sync` and `[capacity-feed] read` show `secret_used: brand:current` (before the change they show `sync:current`). Neither line appears for a plain visit to the site. The capacity line appears when a traveller sends a booking or a date request (the site then reuses the answer for 10 minutes); a departure line appears when a departure next changes. A public booking changes its departure only after the traveller clicks the link in the confirmation email. Super admin → Concierge brand routing shows a fresh **Own secret last used** for `sawa`.
+4. Only then remove `SAWA_SYNC_SECRET` (and `SAWA_SYNC_SECRET_PREVIOUS`) from the app's web service, and **redeploy it**: removing the variable does not restart the app, and the old secret is accepted until it restarts. Check: `GET /api/webhooks/departures` shows `old_sync_secrets_configured: 0`. From then on the old secret is refused for every brand.
+
+Undo: step 4, put the variable back with its old value and redeploy. Step 2, put the old value back in the Sawa site's `AUTOURA_SYNC_SECRET` (it is the app's `SAWA_SYNC_SECRET`, as long as step 4 has not been done).
+
+If the site is moved (step 2) **before** the app is deployed (step 1), both calls are refused until the app is deployed: departures are retried three times and then wait for the next change, and the site keeps taking requests without the closed dates. So keep the order.
+
+### What is logged
+
+Each accepted sync request logs `secret_used`: `brand:current`, `brand:previous`, `sync:current` or `sync:previous`. Never a value.
+
+## Google token encryption
+
+Connecting Gmail or Google Drive stores a Google token. It is encrypted with
+`TOKEN_ENCRYPTION_KEY` (AES-256-GCM, `lib/token-crypto.ts`).
+
+- **Production needs the key.** Without it `/api/health` answers 503 (check
+  `tokenKey`), so a deployment does not go live, and any attempt to store a
+  token fails with an error naming the variable. A token is never saved as
+  plain text. Local development and tests run without a key.
+- **Create it once:** `openssl rand -base64 32`. Put it on the web service
+  only (the cron services call the web service and hold no tokens). Keep a
+  second copy outside the hosting account, with the database backups' key.
+- **Existing plain tokens** (written before the key was set) are still read.
+  To encrypt them:
+
+  ```bash
+  node scripts/seal-google-tokens.mjs            # dry run: counts only
+  node scripts/seal-google-tokens.mjs --apply    # encrypt
+  ```
+
+  The script needs the same key the server runs with. It prints counts only
+  and can be run again at any time; the 10-minute mail sync also seals any
+  plain token it meets.
+- **Never change or remove the key** while tokens are stored. If the script
+  reports tokens "unreadable with this key", the server and the script hold
+  different keys: stop and find out which is right.
+- **If the key is lost,** the stored tokens cannot be read by anyone. No mail
+  or file is lost (they are in Google and in the database), but every mailbox
+  and Drive must be connected again: set a new key, then each person clicks
+  Connect in Settings. Until they do, their mail does not sync or send.
+- **Backups** taken before the tokens were encrypted still contain the plain
+  tokens. A token stays valid at Google until it is revoked, so reconnecting
+  a mailbox (Disconnect, then Connect) is what makes an old copy useless.
+
 ## Optional integrations
 
 - **Stripe billing.** Leave `STRIPE_*` unset to manage tenants by hand in the
@@ -402,3 +496,28 @@ settings in the Supabase dashboard make them work from any device:
   The default `{{ .ConfirmationURL }}` link only works in the browser that
   asked for the reset (PKCE); the token-hash link works anywhere. The reset
   page accepts both.
+
+## Connect WhatsApp (a company's own number)
+
+Plan: `docs/plans/CONNECT-WHATSAPP.md`. Settings needed on the web service, or the button says it is not set up:
+
+| Setting | What it is |
+|---|---|
+| `META_APP_ID` | The Autoura Connect app's ID. Not a secret |
+| `META_EMBEDDED_SIGNUP_CONFIG_ID` | The ID of its Embedded Signup configuration. Not a secret |
+| `META_WHATSAPP_APP_SECRET` | The app's secret; also checks incoming messages |
+| `TOKEN_ENCRYPTION_KEY` | Seals each company's token. If it is lost, every company must reconnect |
+
+Switch it on for one company in Super Admin → the company → Connect WhatsApp button. Its admins then see the card in Settings → WhatsApp. Switching it off hides the button; a connected company stays connected.
+
+When a sign-up stops, the log has `WhatsApp connection not finished` with the step and Meta's code, and `WhatsApp sign-up window` when the window was closed or failed (with Meta's session ID, which their support asks for). Neither holds a number or a token.
+
+**Disconnect** (migration 561) is in the same card, for the company's admins. It deletes the connection and its token, and the company then has no number, not the shared one either. The number stays at Meta. Its PIN is kept sealed in `whatsapp_old_numbers`, because Meta asks for the same one on reconnecting.
+
+**Meta's warnings.** In the Meta app's dashboard, WhatsApp → Configuration → Webhook fields, subscribe to `account_update`, `phone_number_name_update` and `phone_number_quality_update`. The company's owners and admins get them in the bell. Only a removal changes the connection (to "Not working"), and only after Meta confirms that the number no longer answers. The log has `WhatsApp account notice from Meta` with the kind.
+
+## WhatsApp's rules (migration 557)
+
+- **Template news.** In the Meta app's dashboard, WhatsApp → Configuration → Webhook fields, subscribe to `message_template_status_update` as well as `messages`. Without it a template's verdict is read only when somebody opens Settings → WhatsApp.
+- **Who said STOP.** `whatsapp_consent_events` holds every opt-in and opt-out with its date and message; the latest one for a phone counts. Rows are only added. It is lifted by the customer writing again, never by hand.
+- **"Autoura could not check WhatsApp's rules".** A send stops when `whatsapp_send_state` cannot be read. The log has `WhatsApp rules not read`. Nothing was sent; it can be tried again.

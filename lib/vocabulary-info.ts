@@ -279,7 +279,7 @@ export const VOCABULARY_KIND_INFO: Record<VocabularyKind, VocabularyKindInfo> = 
     kind: 'guide_mode',
     group: 'Guides & tipping',
     title: 'Guide modes',
-    description: 'How the guide is engaged: a Spot guide on each sightseeing day in that city, or one Throughout guide who travels the whole trip (fee every day, a bed each night, one vehicle seat). A guide rate says which mode it is for, and a quote is priced only from rates of its mode.',
+    description: 'How the guide is engaged: a Spot guide on each sightseeing day in that city, or one Throughout guide who travels the whole trip (fee every day, a bed each night). A guide rate says which mode it is for, and a quote is priced only from rates of its mode.',
     usedIn: 'Guide rates, the calculator, pricing engine',
     minItems: 1,
     example: 'Spot guide / Throughout guide',

@@ -1,5 +1,5 @@
 import { withoutKeys, IDENTITY_KEYS } from '@/lib/without-keys'
-import { gateRole } from '@/lib/api-role-gate'
+import { costsDenied, gateRole } from '@/lib/api-role-gate'
 // app/api/cruises/[id]/route.ts
 
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -17,6 +17,8 @@ export async function GET(
         { status: authResult.status }
       )
     }
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
 
     const { id } = await params
     const supabase = createAdminClient()

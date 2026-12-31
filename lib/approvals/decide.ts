@@ -19,6 +19,7 @@
 // they say they sent it (/sent).
 
 import { CHANNEL_DEFAULT, isSendParts, type SendParts } from '@/lib/quotes/send-parts'
+import { confirmedKeys } from '@/lib/pricing/expired-prices'
 import { roleAllows, type RoleLevel } from '@/lib/api-role-gate'
 import type { PreviewedEmail } from '@/lib/email/email-preview'
 import { INTENT_KINDS, cleanMessage, hasMessage, isIntentKind, isLineNotice, isRateKind, lineNoticeTarget, lineTarget, quoteTarget, type BuiltTarget, type IntentChannel, type IntentKind, type IntentTarget, type LineSnapshot, type QuoteSnapshot } from '@/lib/agents/intents'
@@ -73,7 +74,7 @@ export type ReadyEmail = { ok: true; email: PreviewedEmail; send: () => Promise<
 
 /** The actions themselves, as the person (the Send buttons' code). */
 export interface Executors {
-  sendQuote(channel: IntentChannel, input: { type: 'b2c' | 'b2b'; id: string; to: string; allowIncomplete: boolean; parts: SendParts }): Promise<{ ok: boolean; status: number; json: Record<string, unknown> }>
+  sendQuote(channel: IntentChannel, input: { type: 'b2c' | 'b2b'; id: string; to: string; allowIncomplete: boolean; confirmExpired: string[]; parts: SendParts }): Promise<{ ok: boolean; status: number; json: Record<string, unknown> }>
   /** Email the supplier now; the line becomes Requested (or a reminder is noted). */
   emailSupplier(input: { bookingId: string; lineId: string; to: string }): Promise<{ ok: true; detail: Record<string, unknown> } | { ok: false; status: number; error: string }>
   /** The reply link and message for the person's own WhatsApp; nothing changes yet. */
@@ -84,6 +85,8 @@ export interface Executors {
   supplierMail(intent: IntentRow, payload: Record<string, unknown>): Promise<ReadyEmail | Failed>
   /** The company's approved WhatsApp follow-up, sent now. */
   sendFollowUp(payload: Record<string, unknown>): Promise<{ ok: true; detail: Record<string, unknown> } | Failed>
+  /** Prices the quote uses outside their dates that nobody confirmed yet, or null. Records nothing. */
+  expiredPrices(input: { type: 'b2c' | 'b2b'; id: string; confirmed: string[] }): Promise<{ status: number; json: Record<string, unknown> } | null>
   /** The email a quote or a service request would send, not sent. */
   previewSend(kind: 'quote.send' | 'supplier.request', payload: Record<string, unknown>, opts: { allowIncomplete: boolean; parts: SendParts }): Promise<{ ok: true; emails: PreviewedEmail[] } | Failed>
 }
@@ -143,7 +146,7 @@ async function rebuild(store: ApprovalStore, intent: IntentRow, channel: IntentC
   return lineTarget(l, channel)
 }
 
-export interface ApproveInput { channel?: unknown; allow_incomplete?: unknown; note?: unknown; parts?: unknown; message?: unknown }
+export interface ApproveInput { channel?: unknown; allow_incomplete?: unknown; confirm_expired?: unknown; note?: unknown; parts?: unknown; message?: unknown }
 
 interface Plan {
   kind: IntentKind
@@ -154,7 +157,7 @@ interface Plan {
 }
 
 /** Steps 1–3 of approving: what would run, checked against the record as it is now. The same for showing it and for doing it. */
-async function planApproval(store: ApprovalStore, person: Person, intent: IntentRow, body: ApproveInput): Promise<{ ok: true; plan: Plan } | { ok: false; outcome: Outcome }> {
+async function planApproval(store: ApprovalStore, run: Executors, person: Person, intent: IntentRow, body: ApproveInput): Promise<{ ok: true; plan: Plan } | { ok: false; outcome: Outcome }> {
   const refused = (o: Outcome) => ({ ok: false as const, outcome: o })
   const kind = intent.kind as IntentKind
   const proposed = channelOf(intent)
@@ -178,10 +181,20 @@ async function planApproval(store: ApprovalStore, person: Person, intent: Intent
     target = switched.target
   }
 
+  // A hotel or ship with no price is not sent, whoever says so.
+  if (kind === 'quote.send' && target.preview.missing_stay) {
+    return refused(refuse(422, 'missing_price', `${String(target.preview.missing_stay)} Add the price and save the trip again.`))
+  }
   // Unpriced services: the person must say they mean it, as on the Send button.
   // Asked before claiming, so the proposal is still there to approve again.
   if (kind === 'quote.send' && target.preview.complete === false && body.allow_incomplete !== true) {
     return refused(refuse(422, 'incomplete', `This quote has ${target.preview.unpriced_services} service(s) with no price. Approve with "send anyway" to send it as it is.`))
+  }
+
+  // Prices used outside their dates: confirmed by the approver, also before claiming.
+  if (kind === 'quote.send') {
+    const expired = await run.expiredPrices({ type: target.payload.quote_type as 'b2c' | 'b2b', id: target.payload.quote_id as string, confirmed: confirmedKeys(body.confirm_expired) })
+    if (expired) return refused({ status: expired.status, body: { ...expired.json, code: 'expired_prices' } })
   }
 
   // What goes, for a quote: the approver's choice, else the agent's, else the
@@ -216,7 +229,7 @@ async function planApproval(store: ApprovalStore, person: Person, intent: Intent
 
 /** The email approving would send, as this person, not sent. */
 export async function previewIntent(store: ApprovalStore, run: Executors, person: Person, intent: IntentRow, body: ApproveInput): Promise<Outcome> {
-  const planned = await planApproval(store, person, intent, body)
+  const planned = await planApproval(store, run, person, intent, body)
   if (!planned.ok) return planned.outcome
   const { kind, channel, target, parts } = planned.plan
   if (channel !== 'email') return refuse(409, 'not_email', 'Only an email can be shown before it goes.')
@@ -229,7 +242,7 @@ export async function previewIntent(store: ApprovalStore, run: Executors, person
 }
 
 export async function approveIntent(store: ApprovalStore, run: Executors, person: Person, intent: IntentRow, body: ApproveInput, now = new Date()): Promise<Outcome> {
-  const planned = await planApproval(store, person, intent, body)
+  const planned = await planApproval(store, run, person, intent, body)
   if (!planned.ok) return planned.outcome
   const { kind, channel, target, parts, edit } = planned.plan
   const note = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) || null : null
@@ -248,6 +261,7 @@ export async function approveIntent(store: ApprovalStore, run: Executors, person
       const sent = await run.sendQuote(channel, {
         type: p.quote_type as 'b2c' | 'b2b', id: p.quote_id as string, to: p.recipient as string,
         allowIncomplete: body.allow_incomplete === true,
+        confirmExpired: confirmedKeys(body.confirm_expired),
         parts,
       })
       if (!sent.ok) {

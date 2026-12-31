@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode } from 'react'
 import { AlertTriangle, X, Trash2, Info, HelpCircle, CheckCircle } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // ============================================
 // TYPES
@@ -14,6 +15,8 @@ interface DialogOptions {
   message: string
   confirmText?: string
   cancelText?: string
+  /** A second answer beside the main one: `choose` returns 'other' for it. */
+  otherText?: string
   variant?: 'danger' | 'warning' | 'info' | 'success'
   placeholder?: string
   defaultValue?: string
@@ -27,6 +30,8 @@ interface DialogState extends DialogOptions {
 
 interface ConfirmDialogContextType {
   confirm: (options: DialogOptions) => Promise<boolean>
+  /** A question with two answers, or neither (closed, cancelled). */
+  choose: (options: DialogOptions & { otherText: string }) => Promise<'main' | 'other' | null>
   alert: (title: string, message: string, variant?: 'info' | 'success' | 'warning') => Promise<boolean>
   prompt: (title: string, message: string, options?: Partial<DialogOptions>) => Promise<string | null>
   confirmDelete: (itemName: string, customMessage?: string) => Promise<boolean>
@@ -41,6 +46,7 @@ const ConfirmDialogContext = createContext<ConfirmDialogContextType | null>(null
 // No-op fallback for SSR/prerendering when ConfirmDialogProvider isn't available
 const noopConfirmDialogContext: ConfirmDialogContextType = {
   confirm: async () => false,
+  choose: async () => null,
   alert: async () => true,
   prompt: async () => null,
   confirmDelete: async () => false,
@@ -66,6 +72,7 @@ export function useConfirmDialog() {
 // ============================================
 
 export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n()
   const [state, setState] = useState<DialogState>({
     type: 'confirm',
     isOpen: false,
@@ -158,6 +165,18 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
         isOpen: true,
         resolve: resolve as (value: boolean | string | null) => void,
         ...options,
+        otherText: undefined,
+      })
+    })
+  }, [])
+
+  const choose = useCallback((options: DialogOptions & { otherText: string }): Promise<'main' | 'other' | null> => {
+    return new Promise((resolve) => {
+      setState({
+        type: 'confirm',
+        isOpen: true,
+        ...options,
+        resolve: v => resolve(v === 'other' ? 'other' : v === true ? 'main' : null),
       })
     })
   }, [])
@@ -174,11 +193,11 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
         title,
         message,
         variant,
-        confirmText: 'OK',
+        confirmText: t('OK'),
         resolve: resolve as (value: boolean | string | null) => void,
       })
     })
-  }, [])
+  }, [t])
 
   const prompt = useCallback((
     title: string,
@@ -193,14 +212,14 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
         title,
         message,
         variant: 'info',
-        confirmText: options?.confirmText || 'OK',
-        cancelText: options?.cancelText || 'Cancel',
+        confirmText: options?.confirmText || t('OK'),
+        cancelText: options?.cancelText || t('Cancel'),
         placeholder: options?.placeholder,
         defaultValue: options?.defaultValue,
         resolve: resolve as (value: boolean | string | null) => void,
       })
     })
-  }, [])
+  }, [t])
 
   const confirmDelete = useCallback((itemName: string, customMessage?: string): Promise<boolean> => {
     return new Promise((resolve) => {
@@ -210,12 +229,12 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
         title: `Delete ${itemName}?`,
         message: customMessage || `Are you sure you want to delete this ${itemName.toLowerCase()}? This action cannot be undone.`,
         variant: 'danger',
-        confirmText: 'Delete',
-        cancelText: 'Cancel',
+        confirmText: t('Delete'),
+        cancelText: t('Cancel'),
         resolve: resolve as (value: boolean | string | null) => void,
       })
     })
-  }, [])
+  }, [t])
 
   // ============================================
   // STYLING
@@ -263,7 +282,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
   const isDestructive = variant === 'danger'
 
   return (
-    <ConfirmDialogContext.Provider value={{ confirm, alert, prompt, confirmDelete }}>
+    <ConfirmDialogContext.Provider value={{ confirm, choose, alert, prompt, confirmDelete }}>
       {children}
       
       {state.isOpen && (
@@ -285,7 +304,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
             <button
               onClick={handleCancel}
               className="absolute top-4 right-4 p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors z-10"
-              aria-label="Close"
+              aria-label={t('Close')}
             >
               <X className="w-5 h-5" />
             </button>
@@ -304,11 +323,11 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
                     id="dialog-title"
                     className={`text-lg font-semibold ${isDestructive ? 'text-red-900' : 'text-gray-900'}`}
                   >
-                    {state.title || 'Confirm Action'}
+                    {state.title || t('Confirm Action')}
                   </h3>
                   <p 
                     id="dialog-description"
-                    className="mt-2 text-sm text-gray-600 leading-relaxed"
+                    className="mt-2 text-sm text-gray-600 leading-relaxed whitespace-pre-line"
                   >
                     {state.message}
                   </p>
@@ -334,20 +353,28 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
               {isDestructive && !isAlert && (
                 <div className="mt-4 ml-16 p-3 bg-red-50 border border-red-100 rounded-lg">
                   <p className="text-xs text-red-700">
-                    <strong>Warning:</strong> This action cannot be undone.
+                    <strong>{t('Warning:')}</strong> {t('This action cannot be undone.')}
                   </p>
                 </div>
               )}
             </div>
             
             {/* Actions */}
-            <div className="flex items-center justify-end gap-3 px-6 py-4 bg-gray-50 border-t border-gray-100">
+            <div className="flex flex-wrap items-center justify-end gap-3 px-6 py-4 bg-gray-50 border-t border-gray-100">
               {!isAlert && (
                 <button
                   onClick={handleCancel}
                   className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300 transition-colors"
                 >
-                  {state.cancelText || 'Cancel'}
+                  {state.cancelText || t('Cancel')}
+                </button>
+              )}
+              {state.otherText && (
+                <button
+                  onClick={() => { state.resolve?.('other'); setState(prev => ({ ...prev, isOpen: false, resolve: null })) }}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300 transition-colors"
+                >
+                  {state.otherText}
                 </button>
               )}
               <button
@@ -355,7 +382,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
                 onClick={handleConfirm}
                 className={`px-4 py-2 text-sm font-medium rounded-lg focus:outline-none focus:ring-2 transition-colors ${styles.button}`}
               >
-                {state.confirmText || 'Confirm'}
+                {state.confirmText || t('Confirm')}
               </button>
             </div>
           </div>

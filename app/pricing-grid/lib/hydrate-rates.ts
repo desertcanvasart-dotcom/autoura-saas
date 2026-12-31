@@ -25,7 +25,7 @@
 // Water held as a hidden amount becomes a visible Water item: at the
 // company's water rate after a parse, at its own amount otherwise. An item
 // with no pricing basis takes its rate's (per group / person / unit). A hotel
-// without its single supplement takes it back: the save writes the supplement
+// or ship without its single supplement takes it back: the save writes the supplement
 // only for a party of one (single-supplement.ts), but the grid keeps it for
 // any party — the B2B sheet's tour leader and a later switch to 1 pax use it.
 // A transport item takes its rate's current name (the route, and the kind of
@@ -33,7 +33,8 @@
 
 import type { AllRates, GridDay, RateOption, SelectedItem, SlotValue } from '../types'
 import { optionsOfEveryTier } from './rate-options'
-import { supplementItem } from './single-supplement'
+import { isStaySlot, isSupplement, supplementItem } from './single-supplement'
+import { ratesForNight } from '@/lib/rates/night-rates'
 
 export type HydrateMode = 'all' | 'missing'
 
@@ -58,12 +59,15 @@ export function hydrateDayRates(
   days: GridDay[],
   rates: Partial<AllRates>,
   mode: HydrateMode,
+  /** The trip's first day: a hotel or ship is priced for its own night. */
+  startDate?: string | null,
 ): { days: GridDay[]; changed: number } {
   let changed = 0
   const next = days.map(day => {
     let dayChanged = false
+    const nightRates = ratesForNight(rates, startDate, day.dayNumber)
     const slots = day.slots.map(slot => {
-      const options = optionsOfEveryTier(rates, slot.slotId)
+      const options = optionsOfEveryTier(nightRates, slot.slotId)
       let out = slot
       if (slot.slotId === 'water') {
         out = waterSlot(slot, options, mode)
@@ -72,7 +76,7 @@ export function hydrateDayRates(
       if (options.length === 0 || out.selectedItems.length === 0) return out
       const byId = new Map(options.map(o => [o.id, o]))
       let itemsChanged = false
-      const items = out.selectedItems.map(item => {
+      let items = out.selectedItems.map(item => {
         const opt = byId.get(item.rateId)
         if (!opt) return item
         let next = item
@@ -102,11 +106,17 @@ export function hydrateDayRates(
         changed++
         return next
       })
-      if (out.slotId === 'accommodation' && items.length === 1) {
-        const hotel = byId.get(items[0].rateId)
-        const supp = hotel ? supplementItem(hotel) : null
-        if (supp) {
-          items.push(supp)
+      if (isStaySlot(out.slotId) && items.length > 0) {
+        const stay = byId.get(items[0].rateId)
+        const supp = stay ? supplementItem(stay) : null
+        const had = items.find(isSupplement)
+        if (supp && items.length === 1) {
+          items = [...items, supp]
+          itemsChanged = true
+          changed++
+        } else if (stay && had && (mode === 'all' || !priced(had)) && (had.rateEur !== (supp?.rateEur ?? 0) || had.rateNonEur !== (supp?.rateNonEur ?? 0))) {
+          // It follows the night too: that night's supplement, or none.
+          items = items.flatMap(i => (i !== had ? [i] : supp ? [supp] : []))
           itemsChanged = true
           changed++
         }
@@ -117,4 +127,18 @@ export function hydrateDayRates(
     return dayChanged ? { ...day, slots } : day
   })
   return { days: changed > 0 ? next : days, changed }
+}
+
+/** The hotels and ships of these days at the price of their own night: for a
+ *  day that moved to another date. Everything else on the day stays as it is. */
+export function priceNights(days: GridDay[], rates: Partial<AllRates>, startDate: string | null | undefined, fromDay = 1): GridDay[] {
+  if (!startDate) return days
+  return days.map(day => {
+    if (day.dayNumber < fromDay) return day
+    const stays = day.slots.filter(s => isStaySlot(s.slotId) || s.slotId === 'hotel_services')
+    const [priced] = hydrateDayRates([{ ...day, slots: stays }], rates, 'all', startDate).days
+    if (priced.slots.every((s, i) => s === stays[i])) return day
+    const by = new Map(priced.slots.map(s => [s.slotId, s]))
+    return { ...day, slots: day.slots.map(s => by.get(s.slotId) ?? s) }
+  })
 }

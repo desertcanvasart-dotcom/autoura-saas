@@ -6,6 +6,7 @@
 //                 (kb_faq / kb_policy / kb_tour / kb_custom), each stored separately
 // ============================================
 
+import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyText } from '@/lib/ai/anthropic-client'
 import { whatsappModel } from '@/lib/ai/models'
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
   let entries: ExtractedEntry[]
   if (mode === 'ai_extract') {
     try {
-      entries = await aiExtract(text)
+      entries = await billTo(tenant_id, 'Knowledge import', () => aiExtract(text))
     } catch (err: any) {
       // A failed call names the service fault; only an unusable reply is an extraction failure.
       if (isAiServiceError(err)) {

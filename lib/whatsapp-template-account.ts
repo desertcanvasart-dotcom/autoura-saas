@@ -8,17 +8,27 @@
 
 import { createAdminClient } from '@/lib/supabase-server'
 import { isConfirmedSuperAdmin } from '@/lib/super-admin-shared'
+import { connectionForTenant, connectionToken } from '@/lib/whatsapp-connection'
 import { listMetaPhoneNumbers, metaBusinessAccountIds } from '@/lib/whatsapp-meta-numbers'
 import { sharedWhatsAppNumber, toWhatsAppE164 } from '@/lib/whatsapp-tenant'
 
 export type TemplateAccount =
-  | { available: true; wabaId: string; number: string; shared: boolean }
+  /** `ownToken`: the company's own connection's. Server only: never in an answer to the browser. */
+  | { available: true; wabaId: string; number: string; shared: boolean; ownToken?: string }
   | { available: false; reason: string }
 
 export async function templateAccountFor(
   tenantId: string,
   user: { email?: string | null; email_confirmed_at?: string | null } | null | undefined,
 ): Promise<TemplateAccount> {
+  try {
+    const connection = await connectionForTenant(tenantId)
+    if (connection) {
+      return { available: true, wabaId: connection.wabaId, number: connection.number, shared: false, ownToken: connectionToken(connection) }
+    }
+  } catch (error) {
+    return { available: false, reason: (error as Error).message }
+  }
   if (!process.env.META_WHATSAPP_ACCESS_TOKEN || metaBusinessAccountIds().length === 0) {
     return { available: false, reason: 'WhatsApp templates need the Meta connection, which is not set up yet.' }
   }

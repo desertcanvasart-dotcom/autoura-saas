@@ -15,12 +15,14 @@ import { CRUISE_COLOR, HOTEL_COLOR, SITE_COLOR, TAP_COLOR, travelStyles } from '
 
 export interface MapTap { lat: number; lng: number; label: string }
 
-export default function ItineraryMapCanvas({ stops, legs, pins, taps, tiles, height, color }: {
-  stops: RouteStop[]; legs: RouteLeg[]; pins: MapPin[]; taps: MapTap[]; tiles: TileSource; height: number; color: string
+export default function ItineraryMapCanvas({ stops, legs, pins, taps, tiles, height, color, words }: {
+  stops: RouteStop[]; legs: RouteLeg[]; pins: MapPin[]; taps: MapTap[]; tiles: TileSource; height: number; color: string; words?: Record<string, string>
 }) {
   const points: [number, number][] = [...stops.map(s => s.at), ...pins, ...taps].map(p => [p.lat, p.lng])
   const one = points.length === 1
   const styles = travelStyles(color)
+  const say = (s: string) => words?.[s] ?? s
+  const on = (days: number[]) => daysLabel(days).replace(/^Days?/, say)
   return (
     <div style={{ height }} className="relative z-0">
       <MapContainer
@@ -38,13 +40,13 @@ export default function ItineraryMapCanvas({ stops, legs, pins, taps, tiles, hei
         {stops.map(s => (
           <CircleMarker key={s.place} center={[s.at.lat, s.at.lng]} radius={8}
             pathOptions={{ color: '#fff', weight: 2, fillColor: s.cruise ? CRUISE_COLOR : color, fillOpacity: 1 }}>
-            <Tooltip direction="top" offset={[0, -6]}>{s.place}: {daysLabel(s.days)}</Tooltip>
+            <Tooltip direction="top" offset={[0, -6]}>{say(s.place)}: {on(s.days)}</Tooltip>
           </CircleMarker>
         ))}
         {pins.map((p, i) => (
           <CircleMarker key={`pin-${i}`} center={[p.lat, p.lng]} radius={p.kind === 'hotel' ? 6 : 4.5}
             pathOptions={{ color: '#fff', weight: 1.5, fillColor: p.kind === 'hotel' ? HOTEL_COLOR : SITE_COLOR, fillOpacity: 1 }}>
-            <Tooltip direction="top" offset={[0, -4]}>{p.name}: {daysLabel(p.days)}</Tooltip>
+            <Tooltip direction="top" offset={[0, -4]}>{say(p.name)}: {on(p.days)}</Tooltip>
           </CircleMarker>
         ))}
         {taps.map((t, i) => (

@@ -7,6 +7,8 @@
 // there is one, sets the language and is the only other source of facts.
 // Rules and styles: lib/email/polish-email.ts.
 
+import { billTo } from '@/lib/ai/usage'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { aiBudgetDenied, aiInputTooLong } from '@/lib/ai-guard'
@@ -25,6 +27,8 @@ export async function POST(request: NextRequest) {
     if (auth.error || !auth.supabase || !auth.tenant_id || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const { supabase, tenant_id, user } = auth
     const overBudget = await aiBudgetDenied(user.id, tenant_id)
     if (overBudget) return overBudget
@@ -78,13 +82,13 @@ export async function POST(request: NextRequest) {
 
     let result: ReturnType<typeof parseEmailPolishReply> = null
     try {
-      const resp = await createMessageWithRetry({
+      const resp = await billTo(tenant_id, 'Polish', () => createMessageWithRetry({
         model: whatsappModel(),
         // Room for adaptive thinking plus the email.
         max_tokens: 10000,
         system: prompt.system,
         messages: [{ role: 'user', content: userPrompt }],
-      })
+      }))
       result = parseEmailPolishReply(replyText(resp))
     } catch (err) {
       if (isAiServiceError(err)) {

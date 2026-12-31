@@ -1,7 +1,9 @@
 'use client'
 
+import { msg } from '@/lib/i18n/core'
 import { useState, useEffect, useRef } from 'react'
 import { X, Download, Printer, Mail, Loader2, Maximize2, Minimize2, List, DollarSign } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface PDFPreviewModalProps {
   /** The PDF as a Blob (from jsPDF.output('blob') or new Blob([uint8Array])) */
@@ -34,10 +36,11 @@ export default function PDFPreviewModal({
   onDownload,
   onPrint,
   onSendEmail,
-  title = 'PDF Preview',
+  title = msg('PDF Preview'),
   showBreakdown,
   onToggleBreakdown,
 }: PDFPreviewModalProps) {
+  const { t } = useI18n()
   const [pdfUrl, setPdfUrl] = useState<string | null>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -137,7 +140,7 @@ export default function PDFPreviewModal({
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-gray-50 rounded-t-xl shrink-0">
           <div className="flex items-center gap-3">
-            <h3 className="text-sm font-semibold text-gray-800">{title}</h3>
+            <h3 className="text-sm font-semibold text-gray-800">{t(title)}</h3>
             <span className="text-xs text-gray-400 truncate max-w-[200px]">{filename}</span>
           </div>
 
@@ -146,29 +149,29 @@ export default function PDFPreviewModal({
             <button
               onClick={handleDownload}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
-              title="Download PDF"
+              title={t('Download PDF')}
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Download</span>
+              <span className="hidden sm:inline">{t('Download')}</span>
             </button>
 
             <button
               onClick={handlePrint}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
-              title="Print"
+              title={t('Print')}
             >
               <Printer className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Print</span>
+              <span className="hidden sm:inline">{t('Print')}</span>
             </button>
 
             {onSendEmail && (
               <button
                 onClick={onSendEmail}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary-500 hover:bg-primary-700 rounded-lg transition-colors"
-                title="Send via Email"
+                title={t('Send via Email')}
               >
                 <Mail className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Email</span>
+                <span className="hidden sm:inline">{t('Email')}</span>
               </button>
             )}
 
@@ -182,10 +185,10 @@ export default function PDFPreviewModal({
                       ? 'text-primary-500 bg-primary-500/10 hover:bg-primary-500/20'
                       : 'text-gray-600 hover:text-gray-800 hover:bg-gray-100'
                   }`}
-                  title={showBreakdown ? 'Show total only' : 'Show breakdown'}
+                  title={showBreakdown ? t('Show total only') : t('Show breakdown')}
                 >
                   {showBreakdown ? <List className="w-3.5 h-3.5" /> : <DollarSign className="w-3.5 h-3.5" />}
-                  <span className="hidden sm:inline">{showBreakdown ? 'Detailed' : 'Total Only'}</span>
+                  <span className="hidden sm:inline">{showBreakdown ? t('Detailed') : t('Total Only')}</span>
                 </button>
               </>
             )}
@@ -196,7 +199,7 @@ export default function PDFPreviewModal({
             <button
               onClick={() => setIsFullscreen(!isFullscreen)}
               className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-              title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              title={isFullscreen ? t('Exit fullscreen') : t('Fullscreen')}
             >
               {isFullscreen ? (
                 <Minimize2 className="w-4 h-4" />
@@ -209,7 +212,7 @@ export default function PDFPreviewModal({
             <button
               onClick={onClose}
               className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-              title="Close"
+              title={t('Close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -222,7 +225,7 @@ export default function PDFPreviewModal({
             <div className="absolute inset-0 flex items-center justify-center bg-white z-10">
               <div className="flex flex-col items-center gap-3">
                 <Loader2 className="w-8 h-8 text-primary-500 animate-spin" />
-                <span className="text-sm text-gray-500">Loading preview...</span>
+                <span className="text-sm text-gray-500">{t('Loading preview...')}</span>
               </div>
             </div>
           )}
@@ -232,14 +235,14 @@ export default function PDFPreviewModal({
               ref={iframeRef}
               src={`${pdfUrl}#toolbar=1&navpanes=0`}
               className="w-full h-full border-0"
-              title="PDF Preview"
+              title={t('PDF Preview')}
               onLoad={handleIframeLoad}
             />
           )}
 
           {!pdfUrl && !loading && (
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-sm text-gray-400">No PDF to preview</span>
+              <span className="text-sm text-gray-400">{t('No PDF to preview')}</span>
             </div>
           )}
         </div>

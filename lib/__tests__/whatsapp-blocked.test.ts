@@ -1,3 +1,4 @@
+import { clientRpc } from './_client-rpc'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -75,16 +76,16 @@ const inserts: Array<{ table: string; row: Row }> = []
 const updates: Array<{ table: string; row: Row }> = []
 let blocked = false
 const notifyTeam = vi.fn(async () => {})
-const aiReply = vi.fn(async () => ({ success: false }))
 
 vi.mock('@/lib/supabase-server', () => ({
   createAdminClient: () => ({
+    rpc: clientRpc({ clients: () => [], insert: row => { inserts.push({ table: 'clients', row }); return { id: 'client-new', full_name: 'Spammer' } } }),
     from: (table: string) => {
       let op = 'select'
       const c: Record<string, unknown> = {}
       const self = () => c
       Object.assign(c, {
-        select: self, in: self, is: self, order: self, limit: self, eq: self,
+        select: self, in: self, is: self, contains: self, order: self, limit: self, eq: self,
         update: (row: Row) => { op = 'update'; updates.push({ table, row }); return c },
         insert: (row: Row) => { op = 'insert'; inserts.push({ table, row }); return c },
         maybeSingle: async () => {
@@ -110,7 +111,6 @@ vi.mock('twilio', () => ({ default: { validateRequest: () => true } }))
 vi.mock('@/lib/twilio-signature', () => ({ isValidTwilioSignature: () => true }))
 vi.mock('@/lib/notifications', () => ({ notifyTeam, bellSnippet: (s: string) => s }))
 vi.mock('@/lib/copilot-suggest', () => ({ generateDraftReplies: async () => {} }))
-vi.mock('@/lib/whatsapp-ai-agent', () => ({ processIncomingMessage: aiReply }))
 vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: async () => ({ success: true }) }))
 
 const inbound = () => new NextRequest('http://x/api/whatsapp/webhook', {
@@ -122,22 +122,19 @@ const inbound = () => new NextRequest('http://x/api/whatsapp/webhook', {
 describe('a message from a blocked number', () => {
   beforeEach(() => {
     process.env.TWILIO_AUTH_TOKEN = 'token'
-    process.env.WHATSAPP_AI_ENABLED = 'true'
     inserts.length = 0
     updates.length = 0
     notifyTeam.mockClear()
-    aiReply.mockClear()
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
-  it('is not filed: no lead, conversation, message, bell or AI reply — only the count', async () => {
+  it('is not filed: no lead, conversation, message or bell — only the count', async () => {
     blocked = true
     const { POST } = await import('@/app/api/whatsapp/webhook/route')
     expect((await POST(inbound())).status).toBe(200)
     expect(inserts).toEqual([])
     expect(notifyTeam).not.toHaveBeenCalled()
-    expect(aiReply).not.toHaveBeenCalled()
     expect(updates.map(u => u.table)).toEqual(['whatsapp_blocked_numbers'])
     expect(updates[0].row.blocked_message_count).toBe(3)
   })
@@ -169,7 +166,8 @@ describe('the API and the pages', () => {
 
   it('the inbox has Block/Unblock on a conversation and Settings lists the blocks', () => {
     const inbox = src('app/inbox/_views/WhatsAppView.tsx')
-    expect(inbox).toContain("title={selectedBlock ? 'Unblock number' : 'Block number'}")
+    expect(inbox).toContain('block={canBlock ?')
+    expect(src('components/whatsapp/ChatMenu.tsx')).toContain("block.on ? 'Unblock number' : 'Block number'")
     expect(inbox).toContain("const canBlock = canAccess(['admin', 'manager'])")
     expect(src('app/settings/whatsapp/page.tsx')).toContain('<BlockedNumbersCard />')
   })

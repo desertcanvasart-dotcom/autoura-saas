@@ -80,10 +80,13 @@ export function summariseReplies(rows: readonly ReplyRow[], from: Date, now: Dat
 }
 
 /** "40 min", "3.5 h", "2 days". */
+export function waitOf(minutes: number): { n: number; unit: 'min' | 'h' | 'days' } {
+  if (minutes < 60) return { n: Math.max(1, Math.round(minutes)), unit: 'min' }
+  const round = (n: number) => Math.round(n * 10) / 10
+  return minutes < 48 * 60 ? { n: round(minutes / 60), unit: 'h' } : { n: round(minutes / 1440), unit: 'days' }
+}
 export function formatWait(minutes: number | null): string {
   if (minutes == null) return '—'
-  if (minutes < 60) return `${Math.max(1, Math.round(minutes))} min`
-  const round = (n: number) => String(Math.round(n * 10) / 10)
-  if (minutes < 48 * 60) return `${round(minutes / 60)} h`
-  return `${round(minutes / 1440)} days`
+  const { n, unit } = waitOf(minutes)
+  return `${n} ${unit}`
 }

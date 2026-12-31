@@ -1,6 +1,10 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server';
+import { confirmedKeys } from '@/lib/pricing/expired-prices';
+import { expiredGate, sentRecord } from '@/lib/pricing/expired-check';
+import type { PriceTable } from '@/lib/quotes/price-table';
 import { loadDocumentIdentity } from '@/lib/document-identity'
-import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server';
+import { createAdminClient, createAuthenticatedClient, requireAuth } from '@/lib/supabase-server';
 import { renderToBuffer } from '@react-pdf/renderer';
 import B2BQuotePDF from '@/components/pdf/B2BQuotePDF';
 import React from 'react';
@@ -27,7 +31,7 @@ type B2BQuoteWithRelations = Tables<'b2b_quotes'> & {
 function toPdfQuote(quote: B2BQuoteWithRelations) {
   return {
     ...quote,
-    pricing_table: quote.pricing_table as Record<string, { pp: number; total: number }>,
+    pricing_table: quote.pricing_table as unknown as PriceTable,
     tour_leader_cost: quote.tour_leader_cost ?? 0,
     created_at: quote.created_at ?? '',
     b2b_partners: quote.b2b_partners && {
@@ -64,7 +68,7 @@ export async function POST(
 
     if (!supabase || !user || !tenant_id) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       );
     }
@@ -101,7 +105,7 @@ export async function POST(
 
     if (quoteError || !quote) {
       return NextResponse.json(
-        { success: false, error: 'Quote not found' },
+        { success: false, error: msg('Quote not found') },
         { status: 404 }
       );
     }
@@ -119,6 +123,9 @@ export async function POST(
         { status: 422 }
       );
     }
+
+    const expired = await expiredGate(createAdminClient() as never, tenantId, sentRecord('b2b', quote), { userId: user.id, confirmed: confirmedKeys(new URL(request.url).searchParams.get('confirm_expired')) });
+    if (expired) return NextResponse.json(expired.json, { status: expired.status });
 
     // Generate PDF using React PDF renderer
     const pdfBuffer = await renderToBuffer(
@@ -139,7 +146,7 @@ export async function POST(
     if (uploadError) {
       console.error('Error uploading PDF:', uploadError);
       return NextResponse.json(
-        { success: false, error: 'Failed to upload PDF to storage' },
+        { success: false, error: msg('Failed to upload PDF to storage') },
         { status: 500 }
       );
     }
@@ -152,7 +159,7 @@ export async function POST(
     if (signError || !signed?.signedUrl) {
       console.error('Error signing PDF URL:', signError);
       return NextResponse.json(
-        { success: false, error: 'PDF stored, but a link to it could not be made' },
+        { success: false, error: msg('PDF stored, but a link to it could not be made') },
         { status: 500 }
       );
     }
@@ -180,7 +187,7 @@ export async function POST(
   } catch (error: any) {
     console.error('PDF generation error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to generate PDF' },
+      { success: false, error: error.message || msg('Failed to generate PDF') },
       { status: 500 }
     );
   }
@@ -204,7 +211,7 @@ export async function GET(
 
     if (!supabase || !user || !tenant_id) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       );
     }
@@ -241,7 +248,7 @@ export async function GET(
 
     if (quoteError || !quote) {
       return NextResponse.json(
-        { success: false, error: 'Quote not found' },
+        { success: false, error: msg('Quote not found') },
         { status: 404 }
       );
     }
@@ -260,6 +267,9 @@ export async function GET(
       );
     }
 
+    const expired = await expiredGate(createAdminClient() as never, tenantId, sentRecord('b2b', quote), { userId: user.id, confirmed: confirmedKeys(new URL(request.url).searchParams.get('confirm_expired')) });
+    if (expired) return NextResponse.json(expired.json, { status: expired.status });
+
     // Generate PDF using React PDF renderer
     const pdfBuffer = await renderToBuffer(
       React.createElement(B2BQuotePDF, { quote: toPdfQuote(quote), company: await loadDocumentIdentity(tenantId) }) as any
@@ -275,7 +285,7 @@ export async function GET(
   } catch (error: any) {
     console.error('PDF generation error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to generate PDF' },
+      { success: false, error: error.message || msg('Failed to generate PDF') },
       { status: 500 }
     );
   }

@@ -29,7 +29,7 @@ const GATED: Record<string, string> = {
   'app/api/bookings/[id]/portal-link/route.ts': "roleDenied(authResult.role, 'staff')",
   'app/api/bookings/[id]/suppliers/route.ts': "roleDenied(authResult.role, 'manage')",
   'app/api/bookings/[id]/sync-suppliers/route.ts': "'manage'",
-  'app/api/bookings/from-quote/route.ts': "if (quote_type === 'b2b') {",
+  'lib/bookings/book-quote.ts': "if (quote_type === 'b2b') {",
   'app/api/b2b/quotes/route.ts': "'manage'",
   'app/api/b2b/calculate-price/route.ts': "'manage'",
   'app/api/b2b/calculator-init/route.ts': "'manage'",

@@ -25,7 +25,13 @@ const names = (day: GridDay, slotId: string): string[] =>
 const norm = (s: string | null | undefined) => String(s ?? '').trim().toLowerCase()
 
 /** A transport option's name without its vehicle: "Van (8-12 pax) — Cairo Day Tour" → "Cairo Day Tour". */
-const routeName = (name: string) => name.replace(/^.*?\(\d+-\d+ pax\)\s*—\s*/, '').trim()
+const routeName = (name: string) => {
+  const route = name.replace(/^.*?\(\d+(?:-\d+)? pax\)\s*—\s*/, '').trim()
+  // A jeep's entry is for one number of people ("4x4 (3 pax) — Siwa"): the
+  // block keeps its name, so the day asks for it again (grid-apply askedJeeps).
+  const jeep = name.match(/^(?:\d+ × )?(.*?) \(\d+ pax\)\s*—/)?.[1]
+  return jeep ? `${jeep} ${route}` : route
+}
 
 export function blockDraftFromGridDay(day: GridDay, nextDay?: GridDay | null): DayBlock {
   const comps = resolveComponents(day)

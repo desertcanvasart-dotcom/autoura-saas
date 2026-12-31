@@ -176,7 +176,7 @@ describe('b2cNumTravelers', () => {
 // client column of its own; the itinerary it was built from does.
 describe('/api/bookings/from-quote client_id', () => {
   const source = readFileSync(
-    path.join(__dirname, '..', '..', 'app', 'api', 'bookings', 'from-quote', 'route.ts'),
+    path.join(__dirname, '..', 'bookings', 'book-quote.ts'),
     'utf8'
   )
 

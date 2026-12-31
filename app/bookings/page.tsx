@@ -1,13 +1,15 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
+import { AlertCircle, BookOpen, Loader2 } from 'lucide-react'
+import { StatusButtons, ViewButtons, useListPrefs } from '@/components/list/ListControls'
+import { PageBar } from '@/components/clients/ClientListViews'
+import { BookingList, bookingStatusLabel, type BookingRow } from '@/components/bookings/BookingListViews'
 import { partDeposit } from '@/lib/bookings/deposit'
-import {
-  BookOpen, User, Calendar, Eye, DollarSign, Filter, ChevronRight, AlertCircle, Loader2, Clock, CheckCircle2,
-  Plane, PartyPopper, XCircle, Users, Building2
-} from 'lucide-react'
+import { BOOKING_LIST_KEY, paidPercent, tripDates } from '@/lib/bookings/list-view'
+import { pageOf } from '@/lib/clients/list-paging'
+import { msg } from '@/lib/i18n/core'
+import { useBookingWords } from '@/components/booking/useBookingWords'
 
 interface Booking {
   deposit_amount: number
@@ -40,36 +42,46 @@ interface Booking {
     id: string
     itinerary_code: string
     trip_name: string
+    client_name?: string | null
   } | null
 }
 
-const STATUS_COLORS: Record<string, { bg: string; text: string; icon: any }> = {
-  pending_deposit: { bg: 'bg-amber-100', text: 'text-amber-700', icon: Clock },
-  confirmed: { bg: 'bg-blue-100', text: 'text-blue-700', icon: CheckCircle2 },
-  paid_full: { bg: 'bg-green-100', text: 'text-green-700', icon: DollarSign },
-  in_progress: { bg: 'bg-primary-100', text: 'text-primary-700', icon: Plane },
-  completed: { bg: 'bg-gray-100', text: 'text-gray-700', icon: PartyPopper },
-  cancelled: { bg: 'bg-red-100', text: 'text-red-700', icon: XCircle }
-}
+type BookingType = 'all' | 'b2c' | 'b2b'
+const TYPES: Array<[BookingType, string]> = [['all', msg('All bookings')], ['b2c', msg('B2C (direct clients)')], ['b2b', msg('B2B (partners)')]]
 
-const STATUS_LABELS: Record<string, string> = {
-  pending_deposit: 'Pending Deposit',
-  confirmed: 'Confirmed',
-  paid_full: 'Paid in Full',
-  in_progress: 'In Progress',
-  completed: 'Completed',
-  cancelled: 'Cancelled'
+const clientOf = (b: Booking) => b.clients?.full_name || b.b2b_partners?.company_name || b.itineraries?.client_name || null
+
+function toRow(booking: Booking, { t, amount, language }: ReturnType<typeof useBookingWords>): BookingRow {
+  const part = partDeposit(booking)
+  return {
+    id: booking.id,
+    number: booking.booking_number,
+    status: booking.status,
+    partPaid: part !== null,
+    note: part && t('{amount} short of the deposit', { amount: amount(part.short, booking.currency) ?? '' }),
+    who: clientOf(booking),
+    trip: booking.trip_name || null,
+    dates: tripDates(booking.start_date, booking.end_date, language),
+    travellers: booking.num_travelers,
+    total: amount(booking.total_amount, booking.currency),
+    paid: amount(booking.total_paid ?? 0, booking.currency),
+    paidPercent: paidPercent(booking.total_paid, booking.total_amount),
+    kind: booking.quote_type ? booking.quote_type.toUpperCase() : t('Direct', undefined, 'booking'),
+  }
 }
 
 export default function BookingsPage() {
-  const router = useRouter()
+  const words = useBookingWords()
+  const { t } = words
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState('')
 
-  const [bookingType, setBookingType] = useState<'all' | 'b2c' | 'b2b'>('all')
+  const [bookingType, setBookingType] = useState<BookingType>('all')
+  const [page, setPage] = useState(1)
+  const [prefs, setPrefs] = useListPrefs(BOOKING_LIST_KEY)
 
   // The status filter is applied here, not by the API: fetching only the
   // filtered status made every card and count read that status alone
@@ -81,6 +93,7 @@ export default function BookingsPage() {
   const fetchBookings = async () => {
     try {
       setLoading(true)
+      setError(null)
       const params = new URLSearchParams()
       if (bookingType !== 'all') {
         params.append('quote_type', bookingType)
@@ -92,10 +105,10 @@ export default function BookingsPage() {
       if (data.success) {
         setBookings(data.data || [])
       } else {
-        setError(data.error || 'Failed to fetch bookings')
+        setError(data.error || msg('Failed to fetch bookings'))
       }
-    } catch (err: any) {
-      setError(err.message)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : msg('Failed to fetch bookings'))
     } finally {
       setLoading(false)
     }
@@ -108,8 +121,7 @@ export default function BookingsPage() {
     return (
       booking.booking_number.toLowerCase().includes(search) ||
       booking.trip_name?.toLowerCase().includes(search) ||
-      booking.clients?.full_name?.toLowerCase().includes(search) ||
-      booking.b2b_partners?.company_name?.toLowerCase().includes(search)
+      clientOf(booking)?.toLowerCase().includes(search)
     )
   })
 
@@ -124,256 +136,72 @@ export default function BookingsPage() {
     cancelled: bookings.filter(b => b.status === 'cancelled').length
   }
 
-  const stats = {
-    total: bookings.length,
-    pending: statusCounts.pending_deposit,
-    confirmed: statusCounts.confirmed + statusCounts.paid_full,
-    inProgress: statusCounts.in_progress,
-    completed: statusCounts.completed
-  }
-
+  // A new filter starts at its first page.
+  useEffect(() => { setPage(1) }, [statusFilter, searchQuery, bookingType])
+  const paged = pageOf(filteredBookings, page, prefs.pageSize)
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-green-100 rounded-lg">
-                <BookOpen className="w-6 h-6 text-green-600" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-semibold text-gray-900">Bookings</h1>
-                <p className="text-sm text-gray-500">Manage confirmed trips and payments</p>
-              </div>
-            </div>
-          </div>
-
-          {/* B2C/B2B Tabs - Only show if tenant has both */}
-          {(
-            <div className="flex items-center gap-2 mt-4 border-b border-gray-200">
-              <button
-                type="button"
-                onClick={() => setBookingType('all')}
-                className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-                  bookingType === 'all'
-                    ? 'border-green-600 text-green-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                All Bookings
-              </button>
-              <button
-                type="button"
-                onClick={() => setBookingType('b2c')}
-                className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${
-                  bookingType === 'b2c'
-                    ? 'border-green-600 text-green-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                <Users className="w-4 h-4" />
-                B2C (Direct Clients)
-              </button>
-              <button
-                type="button"
-                onClick={() => setBookingType('b2b')}
-                className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${
-                  bookingType === 'b2b'
-                    ? 'border-green-600 text-green-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                <Building2 className="w-4 h-4" />
-                B2B (Partners)
-              </button>
-            </div>
-          )}
-
-          {/* Stats */}
-          <div className="grid grid-cols-5 gap-4 mt-4">
-            <div className="bg-gray-50 rounded-lg p-3">
-              <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
-              <div className="text-xs text-gray-500">Total Bookings</div>
-            </div>
-            <div className="bg-amber-50 rounded-lg p-3">
-              <div className="text-2xl font-bold text-amber-700">{stats.pending}</div>
-              <div className="text-xs text-amber-600">Pending Deposit</div>
-            </div>
-            <div className="bg-blue-50 rounded-lg p-3">
-              <div className="text-2xl font-bold text-blue-700">{stats.confirmed}</div>
-              <div className="text-xs text-blue-600">Confirmed</div>
-            </div>
-            <div className="bg-primary-50 rounded-lg p-3">
-              <div className="text-2xl font-bold text-primary-700">{stats.inProgress}</div>
-              <div className="text-xs text-primary-600">In Progress</div>
-            </div>
-            <div className="bg-green-50 rounded-lg p-3">
-              <div className="text-2xl font-bold text-green-700">{stats.completed}</div>
-              <div className="text-xs text-green-600">Completed</div>
-            </div>
-          </div>
+    <div className="p-4 lg:p-6 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">{t('Bookings')}</h1>
+          <p className="text-sm text-gray-500 mt-0.5">{t('Confirmed trips and their payments')}</p>
+        </div>
+        <div className="inline-flex rounded-lg border border-gray-300 bg-white p-0.5" role="group" aria-label={t('Kind of booking')}>
+          {TYPES.map(([key, label]) => (
+            <button key={key} type="button" onClick={() => setBookingType(key)} aria-pressed={bookingType === key}
+              className={`rounded-md px-3 py-1.5 text-sm ${bookingType === key ? 'bg-primary-50 font-medium text-primary-700' : 'text-gray-600 hover:bg-gray-50'}`}>
+              {t(label)}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="max-w-7xl mx-auto px-4 py-4">
-        <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <div className="flex items-center gap-4">
-            {/* Search */}
-            <div className="flex-1 relative">
-              <input
-                type="text"
-                placeholder="Search by booking #, client name, or trip..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-4 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-              />
-            </div>
-
-            {/* Status Filter */}
-            <div className="flex items-center gap-2">
-              <Filter className="w-5 h-5 text-gray-400" />
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                aria-label="Filter bookings by status"
-              >
-                <option value="all">All Status ({statusCounts.all})</option>
-                <option value="pending_deposit">Pending Deposit ({statusCounts.pending_deposit})</option>
-                <option value="confirmed">Confirmed ({statusCounts.confirmed})</option>
-                <option value="paid_full">Paid in Full ({statusCounts.paid_full})</option>
-                <option value="in_progress">In Progress ({statusCounts.in_progress})</option>
-                <option value="completed">Completed ({statusCounts.completed})</option>
-                <option value="cancelled">Cancelled ({statusCounts.cancelled})</option>
-              </select>
-            </div>
-          </div>
+      <div className="space-y-3">
+        <StatusButtons counts={statusCounts} value={statusFilter} onChange={setStatusFilter} what={msg('bookings')} labelOf={k => t(bookingStatusLabel(k))} />
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            type="search"
+            placeholder={t('Search by booking number, client or trip')}
+            aria-label={t('Search bookings')}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="flex-1 min-w-[12rem] h-10 px-4 text-sm bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          />
+          <ViewButtons view={prefs.view} onChange={(view) => setPrefs({ view })} what={msg('bookings')} />
         </div>
       </div>
 
-      {/* Bookings List */}
-      <div className="max-w-7xl mx-auto px-4 pb-8">
-        {loading ? (
-          <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
-            <Loader2 className="w-8 h-8 text-gray-400 animate-spin mx-auto mb-3" />
-            <p className="text-sm text-gray-500">Loading bookings...</p>
+      {loading ? (
+        <div className="bg-white rounded-lg border border-gray-200 p-12 text-center">
+          <Loader2 className="w-8 h-8 text-gray-400 animate-spin mx-auto mb-3" />
+          <p className="text-sm text-gray-500">{t('Loading bookings...')}</p>
+        </div>
+      ) : error ? (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-red-500 mt-0.5" />
+          <div>
+            <p className="text-sm font-medium text-red-800">{t('Error loading bookings')}</p>
+            <p className="text-xs text-red-600 mt-1">{t(error)}</p>
           </div>
-        ) : error ? (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-red-500 mt-0.5" />
-            <div>
-              <p className="text-sm font-medium text-red-800">Error loading bookings</p>
-              <p className="text-xs text-red-600 mt-1">{error}</p>
-            </div>
+        </div>
+      ) : filteredBookings.length === 0 ? (
+        <div className="bg-white rounded-lg border border-dashed border-gray-300 p-12 text-center">
+          <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+          <h3 className="text-sm font-medium text-gray-600 mb-1">{bookings.length > 0 ? t('No bookings found') : t('No bookings yet')}</h3>
+          <p className="text-xs text-gray-500">
+            {bookings.length > 0 ? t('Try another status or search') : t('Bookings will appear here when quotes are accepted')}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <BookingList rows={paged.rows.map(b => toRow(b, words))} view={prefs.view} />
+          <div className="bg-white rounded-lg border border-gray-200">
+            <PageBar page={paged.page} pages={paged.pages} first={paged.first} last={paged.last} total={paged.total} pageSize={prefs.pageSize}
+              onPage={setPage} onPageSize={(pageSize) => { setPrefs({ pageSize }); setPage(1) }} what={msg('Bookings')} frame="" />
           </div>
-        ) : filteredBookings.length === 0 ? (
-          <div className="bg-white rounded-xl border border-dashed border-gray-300 p-12 text-center">
-            <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <h3 className="text-sm font-medium text-gray-600 mb-1">
-              {searchQuery ? 'No bookings found' : 'No bookings yet'}
-            </h3>
-            <p className="text-xs text-gray-400">
-              {searchQuery ? 'Try adjusting your search filters' : 'Bookings will appear here when quotes are accepted'}
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {filteredBookings.map((booking) => {
-              const statusConfig = STATUS_COLORS[booking.status] || STATUS_COLORS.pending_deposit
-              const StatusIcon = statusConfig.icon
-              const part = partDeposit(booking)
-              const paymentProgress = (booking.total_paid / booking.total_amount) * 100
-
-              return (
-                <Link
-                  key={booking.id}
-                  href={`/bookings/${booking.id}`}
-                  className="block bg-white rounded-xl border-2 border-gray-200 p-4 hover:border-green-300 transition-all"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <span className="text-lg font-bold text-gray-900">{booking.booking_number}</span>
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.text} flex items-center gap-1`}>
-                          <StatusIcon className="w-3 h-3" />
-                          {part ? 'Deposit part paid' : STATUS_LABELS[booking.status]}
-                        </span>
-                        <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
-                          {booking.quote_type ? booking.quote_type.toUpperCase() : 'DIRECT'}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-4 gap-4 text-sm">
-                        <div>
-                          <div className="flex items-center gap-2 text-gray-500 mb-1">
-                            <User className="w-4 h-4" />
-                            <span className="text-xs">Client</span>
-                          </div>
-                          <div className="font-medium text-gray-900">
-                            {booking.clients?.full_name || booking.b2b_partners?.company_name || 'No client'}
-                          </div>
-                        </div>
-
-                        <div>
-                          <div className="flex items-center gap-2 text-gray-500 mb-1">
-                            <BookOpen className="w-4 h-4" />
-                            <span className="text-xs">Trip</span>
-                          </div>
-                          <div className="font-medium text-gray-900 truncate">
-                            {booking.trip_name}
-                          </div>
-                        </div>
-
-                        <div>
-                          <div className="flex items-center gap-2 text-gray-500 mb-1">
-                            <Calendar className="w-4 h-4" />
-                            <span className="text-xs">Travel Dates</span>
-                          </div>
-                          <div className="font-medium text-gray-900 text-xs">
-                            {new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}
-                          </div>
-                        </div>
-
-                        <div>
-                          <div className="flex items-center gap-2 text-gray-500 mb-1">
-                            <DollarSign className="w-4 h-4" />
-                            <span className="text-xs">Payment</span>
-                          </div>
-                          <div className="font-medium text-gray-900">
-                            {booking.currency} {booking.total_paid.toFixed(0)} / {booking.total_amount.toFixed(0)}
-                          </div>
-                          <div className="w-full bg-gray-200 rounded-full h-1.5 mt-1">
-                            <div
-                              className="bg-green-600 h-1.5 rounded-full"
-                              style={{ width: `${paymentProgress}%` }}
-                            ></div>
-                          </div>
-                          {part && <div className="mt-1 text-xs font-medium text-amber-700">{booking.currency} {part.short.toFixed(2)} short of the deposit</div>}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="ml-6">
-                      <ChevronRight className="w-5 h-5 text-gray-400" />
-                    </div>
-                  </div>
-                </Link>
-              )
-            })}
-          </div>
-        )}
-
-        {/* Results Count */}
-        {!loading && !error && filteredBookings.length > 0 && (
-          <div className="mt-4 text-center text-sm text-gray-600">
-            Showing <span className="font-medium">{filteredBookings.length}</span> of{' '}
-            <span className="font-medium">{bookings.length}</span> bookings
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

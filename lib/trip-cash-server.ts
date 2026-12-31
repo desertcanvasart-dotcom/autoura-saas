@@ -5,6 +5,7 @@
 // caller's company here, because the tables refuse writes from the browser
 // (migration 540).
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadFxContext } from '@/lib/fx-report'
 import { convertOnDate } from '@/lib/fx-conversion'
@@ -97,11 +98,11 @@ export async function suggestionFor(db: SupabaseClient, b: CashBooking, ctx: Awa
 /** Store a receipt photo or PDF; returns its key, or a reason it was refused. */
 export async function storeReceipt(db: SupabaseClient, tenantId: string, bookingId: string, file: File):
   Promise<{ ok: true; path: string; type: string } | { ok: false; error: string; status: number }> {
-  if (file.size > MAX_RECEIPT_BYTES) return { ok: false, error: 'The receipt is too large (10 MB maximum).', status: 413 }
-  if (!RECEIPT_TYPES.includes(file.type)) return { ok: false, error: 'Use a photo (JPEG, PNG, WEBP) or a PDF.', status: 415 }
+  if (file.size > MAX_RECEIPT_BYTES) return { ok: false, error: msg('The receipt is too large (10 MB maximum).'), status: 413 }
+  if (!RECEIPT_TYPES.includes(file.type)) return { ok: false, error: msg('Use a photo (JPEG, PNG, WEBP) or a PDF.'), status: 415 }
   const bytes = new Uint8Array(await file.arrayBuffer())
   const verdict = checkContractUpload(bytes, file.type)
-  if (!verdict.ok) return { ok: false, error: 'The file does not look like a photo or a PDF.', status: 400 }
+  if (!verdict.ok) return { ok: false, error: msg('The file does not look like a photo or a PDF.'), status: 400 }
   const path = `${safeKeySegment(tenantId, 'tenant')}/${safeKeySegment(bookingId, 'booking')}/${crypto.randomUUID()}.${verdict.ext}`
   let up = await db.storage.from(RECEIPTS_BUCKET).upload(path, bytes, { contentType: verdict.type, upsert: false })
   if (up.error && /not found/i.test(up.error.message)) {
@@ -111,7 +112,7 @@ export async function storeReceipt(db: SupabaseClient, tenantId: string, booking
   }
   if (up.error) {
     console.error('trip cash receipt upload:', up.error.message)
-    return { ok: false, error: 'The receipt could not be saved.', status: 500 }
+    return { ok: false, error: msg('The receipt could not be saved.'), status: 500 }
   }
   return { ok: true, path, type: verdict.type }
 }
@@ -160,9 +161,9 @@ export function spendFromForm(form: FormData): SpendInput | { error: string } {
   const serviceId = String(form.get('service_id') ?? '') || null
   const receipt = form.get('receipt')
   const file = receipt instanceof File && receipt.size > 0 ? receipt : null
-  if (!description) return { error: 'Say what it was for.' }
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e8) return { error: 'Give the amount paid.' }
-  if (!isDay(spentOn)) return { error: 'Give the day it was paid.' }
+  if (!description) return { error: msg('Say what it was for.') }
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e8) return { error: msg('Give the amount paid.') }
+  if (!isDay(spentOn)) return { error: msg('Give the day it was paid.') }
   return { description, amount, spentOn, serviceId, file }
 }
 
@@ -188,9 +189,9 @@ export async function receiptOver(db: SupabaseClient, tenantId: string): Promise
  */
 export async function addSpend(db: SupabaseClient, tenantId: string, f: FloatRow & { booking_id: string }, booking: CashBooking, input: SpendInput,
   by: { via: 'office'; userId: string } | { via: 'holder' } | { via: 'whatsapp'; messageId: string }): Promise<SpendOutcome> {
-  if (f.settled_at) return { ok: false, error: 'This cash is settled. Open it again to add a payment.', status: 400 }
+  if (f.settled_at) return { ok: false, error: msg('This cash is settled. Open it again to add a payment.'), status: 400 }
   const service = await serviceOnTrip(db, tenantId, booking, input.serviceId)
-  if (!service.ok) return { ok: false, error: 'That service is not on this trip.', status: 400 }
+  if (!service.ok) return { ok: false, error: msg('That service is not on this trip.'), status: 400 }
   const over = await receiptOver(db, tenantId)
   if (!input.file && needsReceipt(input.amount, f.currency, over)) {
     return { ok: false, error: `A receipt photo is needed above ${f.currency} ${Number(over[f.currency]).toLocaleString('en-GB')}.`, status: 400 }
@@ -244,22 +245,22 @@ export async function acceptSpend(db: SupabaseClient, tenantId: string, spendId:
   const { data: s, error } = await db.from('trip_cash_spends').select('id, float_id, booking_id, spent_on, description, amount, itinerary_service_id, receipt_path, status')
     .eq('id', spendId).eq('tenant_id', tenantId).maybeSingle()
   if (error) throw new Error(error.message)
-  if (!s) return { ok: false, error: 'Not found', status: 404 }
+  if (!s) return { ok: false, error: msg('Not found'), status: 404 }
   const spend = s as { id: string; float_id: string; booking_id: string; spent_on: string; description: string; amount: number | string; itinerary_service_id: string | null; receipt_path: string | null; status: string }
-  if (spend.status !== 'waiting') return { ok: false, error: 'This payment was already decided.', status: 409 }
+  if (spend.status !== 'waiting') return { ok: false, error: msg('This payment was already decided.'), status: 409 }
   const f = await floatOf(db, tenantId, spend.float_id)
-  if (!f) return { ok: false, error: 'Not found', status: 404 }
-  if (f.settled_at) return { ok: false, error: 'This cash is settled. Open it again first.', status: 409 }
+  if (!f) return { ok: false, error: msg('Not found'), status: 404 }
+  if (f.settled_at) return { ok: false, error: msg('This cash is settled. Open it again first.'), status: 409 }
   const booking = await bookingOf(db, tenantId, spend.booking_id)
-  if (!booking) return { ok: false, error: 'Booking not found', status: 404 }
+  if (!booking) return { ok: false, error: msg('Booking not found'), status: 404 }
   const chosen = serviceId ?? spend.itinerary_service_id
   const service = await serviceOnTrip(db, tenantId, booking, chosen)
-  if (!service.ok) return { ok: false, error: 'That service is not on this trip.', status: 400 }
+  if (!service.ok) return { ok: false, error: msg('That service is not on this trip.'), status: 400 }
 
   const claim = await db.from('trip_cash_spends').update({ status: 'accepted', entered_by: userId, itinerary_service_id: chosen })
     .eq('id', spendId).eq('tenant_id', tenantId).eq('status', 'waiting').select('id')
   if (claim.error) throw new Error(claim.error.message)
-  if (!claim.data?.length) return { ok: false, error: 'This payment was already decided.', status: 409 }
+  if (!claim.data?.length) return { ok: false, error: msg('This payment was already decided.'), status: 409 }
   let expenseId: string
   try {
     expenseId = await fileExpense(db, tenantId, {

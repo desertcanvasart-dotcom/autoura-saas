@@ -29,7 +29,7 @@ export default function QuoteTripPageDoc() {
           <Link href="/docs/customer-language" className="text-primary-600 hover:underline">Customer Language</Link>.
         </p>
         <p className="text-gray-600 mb-3">
-          Open the quote under <strong>Quotes</strong> and click <strong>Send Email</strong> or <strong>WhatsApp</strong>. The client needs an email address or a phone number. Then choose <strong>What to send</strong>:
+          Open the quote under <strong>Quotes</strong> and click <strong>Send Email</strong> or <strong>WhatsApp</strong>. The client needs an email address or a phone number. If the client wrote to you by email in the last 60 days and your mailbox is connected, the quote goes as a reply in that conversation. Then choose <strong>What to send</strong>:
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-4">
           <li><strong>Web page</strong> &mdash; the link only</li>
@@ -99,7 +99,7 @@ export default function QuoteTripPageDoc() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">The Trip Page</h2>
         <p className="text-gray-600 mb-3">
-          When the customer accepts, click <strong>Convert to Booking</strong> on the quote. Their link turns into the trip page by itself. If you need to send it again, use <strong>Portal link</strong> on the booking&apos;s <strong>Passengers</strong> tab.
+          When the customer accepts, the trip is booked and their link turns into the trip page by itself. If the booking could not be made, you get an alert: open the quote and click <strong>Convert to Booking</strong>. If you need to send it again, use <strong>Portal link</strong> on the booking&apos;s <strong>Passengers</strong> tab.
         </p>
         <div className="max-w-[300px] mx-auto"><DocScreenshot src="/screens/trip-page-phone.webp" alt="The trip page on a phone, with the booking and its payments" /></div>
         <p className="text-gray-600 mb-3">

@@ -24,13 +24,15 @@ export default function BookingsPage() {
       {/* Creating */}
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Creating a Booking</h2>
-        <p className="text-gray-600 mb-3">A booking is created in one of two ways:</p>
+        <p className="text-gray-600 mb-3">A booking is created in one of these ways:</p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
+          <li><strong>By itself</strong> &mdash; When a customer accepts a quote on its page. Its status is <strong>Pending Deposit</strong>, or <strong>Confirmed</strong> when you ask for no deposit. If it can&apos;t be made, you get an alert with the reason and the customer reads that you are confirming their booking. Check that the hotels and guides are free, then send the supplier requests. We can switch this off for your company.</li>
+          <li><strong>From a chat</strong> &mdash; When the customer says yes in a message, click <strong>They said yes</strong> above the messages. The quote is marked accepted and the booking is made. With several quotes open, you choose which one.</li>
           <li><strong>From an accepted quote</strong> &mdash; Open the B2C or B2B quote, set its status to <strong>Accepted</strong>, then click <strong>Convert to Booking</strong> and confirm <strong>Create booking</strong>. The button stays disabled until the quote is accepted.</li>
           <li><strong>From an itinerary</strong> &mdash; Confirming an itinerary creates its booking. On the itinerary page, <strong>Convert to Booking</strong> confirms it; <strong>Create Booking</strong> books an itinerary that is already confirmed; once booked, <strong>Go to Booking BK-&hellip;</strong> opens it. These bookings are marked <strong>DIRECT</strong>.</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          A new booking starts as <strong>Pending Deposit</strong>, with the deposit set by your company&apos;s deposit rule. A conversion is refused &mdash; and says why &mdash; when the quote has unpriced services, no price or no traveller count, when its itinerary has no dates, or when the trip is already booked.
+          A new booking starts as <strong>Pending Deposit</strong>, with the deposit set by your company&apos;s deposit rule. A trip whose first day is in the past is not booked: correct its dates first. A conversion is refused &mdash; and says why &mdash; when the quote has unpriced services, no price or no traveller count, when its itinerary has no dates, or when the trip is already booked.
         </p>
         <Tip>
           A quote converts only once: afterwards the button reads <strong>View booking BK-&hellip;</strong> and opens it. A quote with services that have no price asks first, and books it as it is if you choose <strong>Book as it is</strong>.
@@ -44,11 +46,12 @@ export default function BookingsPage() {
           Go to <strong>Bookings</strong> in the sidebar (Sell section):
         </p>
         <ul className="list-disc list-inside space-y-2 text-gray-700">
-          <li><strong>Tabs</strong> &mdash; <strong>All Bookings</strong>, <strong>B2C (Direct Clients)</strong> and <strong>B2B (Partners)</strong>. Bookings made from an itinerary show under All Bookings.</li>
-          <li><strong>Stat cards</strong> &mdash; Total Bookings, Pending Deposit, Confirmed (including paid in full), In Progress and Completed</li>
-          <li><strong>Search</strong> by booking number, client name or trip, and the <strong>status filter</strong></li>
+          <li><strong>All bookings</strong>, <strong>B2C (direct clients)</strong> or <strong>B2B (partners)</strong>, at the top right. Bookings made from an itinerary show under All bookings.</li>
+          <li><strong>Statuses</strong>, each with its count: click one to see only those bookings</li>
+          <li><strong>Search</strong> by booking number, client name or trip</li>
+          <li><strong>Table</strong>, <strong>Cards</strong> or <strong>Compact</strong>: three ways to show the list. Your choice is remembered on this browser</li>
         </ul>
-        <DocScreenshot src="/docs/bookings/bookings-list.webp" alt="The Bookings list with its tabs, stat cards, search and status filter" />
+        <DocScreenshot src="/docs/bookings/bookings-list.webp" alt="The Bookings list as a table, with the status buttons, search and the view switch" />
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Statuses</h3>
         <p className="text-gray-600 mb-3">Three follow the payments by themselves:</p>
@@ -128,7 +131,7 @@ export default function BookingsPage() {
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Documents</h3>
         <p className="text-gray-600">
-          <strong>Traveller uploads</strong>: the passport scans and documents travellers sent through the portal. Open each with <strong>View</strong>; the links are short-lived, and the files are deleted automatically after the trip.
+          <strong>Traveller uploads</strong>: the passport scans and documents travellers sent through the portal. Open each with <strong>View</strong>; the links are short-lived, and the files are deleted automatically after the trip. Passport numbers and expiry dates are deleted 30 days after the trip ends; the names stay.
         </p>
       </section>
 
@@ -145,7 +148,7 @@ export default function BookingsPage() {
           <li>Answer the options and upgrades you offer, and ask for others</li>
         </ul>
         <p className="text-gray-600 mt-3">
-          A request to add travellers shows on the <strong>Passengers</strong> tab: <strong>Approve</strong> re-prices it per person and adds empty passenger rows; <strong>Reject</strong> declines it.
+          A request to add travellers shows on the <strong>Passengers</strong> tab: <strong>Approve</strong> re-prices it per person and adds empty passenger rows. If a day&apos;s vehicle does not seat everyone, you are shown the one that does and its cost, and choose whether to change it; <strong>Reject</strong> declines it.
         </p>
         <p className="text-gray-600 mt-3">
           Once the details are final, <strong>Lock details</strong> (beside <strong>Portal link</strong>) stops changes: travellers still see the portal but can no longer edit their details, upload documents or ask for extras. <strong>Unlock details</strong> opens it again.

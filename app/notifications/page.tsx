@@ -127,6 +127,7 @@ export default function NotificationsPage() {
       case 'task_due_soon': return <Clock className="w-5 h-5 text-amber-600" />
       case 'task_overdue': return <AlertTriangle className="w-5 h-5 text-red-600" />
       case 'task_completed': return <CheckCircle2 className="w-5 h-5 text-green-600" />
+      case 'whatsapp_account': return <MessageSquare className="w-5 h-5 text-amber-600" />
       case 'whatsapp_assigned': return <MessageSquare className="w-5 h-5 text-primary-600" />
       case 'whatsapp_new_message': return <Smartphone className="w-5 h-5 text-primary-600" />
       case 'whatsapp_mention': return <Bell className="w-5 h-5 text-primary-600" />
@@ -143,6 +144,7 @@ export default function NotificationsPage() {
       case 'task_due_soon': return 'bg-amber-50 border-l-amber-500'
       case 'task_overdue': return 'bg-red-50 border-l-red-500'
       case 'task_completed': return 'bg-green-50 border-l-green-500'
+      case 'whatsapp_account': return 'bg-amber-50 border-l-amber-500'
       case 'whatsapp_assigned': return 'bg-primary-50 border-l-[#25D366]'
       case 'whatsapp_new_message': return 'bg-primary-50 border-l-[#25D366]'
       case 'whatsapp_mention': return 'bg-primary-50 border-l-[#25D366]'
@@ -159,6 +161,7 @@ export default function NotificationsPage() {
       case 'task_due_soon': return 'Due Soon'
       case 'task_overdue': return 'Overdue'
       case 'task_completed': return 'Completed'
+      case 'whatsapp_account': return 'WhatsApp account'
       case 'whatsapp_assigned': return 'Chat Assigned'
       case 'whatsapp_new_message': return 'New Message'
       case 'whatsapp_mention': return 'Mentioned'

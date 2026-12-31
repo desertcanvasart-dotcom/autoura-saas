@@ -1,3 +1,4 @@
+import { clientRpc } from './_client-rpc'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { officeRule } from '@/lib/email/office-addresses'
 
@@ -27,8 +28,12 @@ function db(opts: { clients?: string[]; dismissed?: string[]; insertFails?: bool
   return {
     inserted,
     linked,
+    rpc: clientRpc({
+      clients: () => (opts.clients ?? []).map(email => ({ id: `known-${email}`, email })),
+      fails: () => opts.failRead === 'lookup',
+      insert: row => { inserted.push(row); return opts.insertFails ? null : { id: `client-${inserted.length}` } },
+    }) as never,
     from(table: string) {
-      let pattern = ''
       const chain: Record<string, unknown> = {
         select: () => chain,
         eq: () => chain,
@@ -40,19 +45,6 @@ function db(opts: { clients?: string[]; dismissed?: string[]; insertFails?: bool
               ? (opts.clients ?? []).filter(e => vals.includes(e)).map(email => ({ email }))
               : (opts.dismissed ?? []).filter(e => vals.includes(e)).map(sender_email => ({ sender_email })),
         }),
-        ilike: (_col: string, p: string) => { pattern = p.replace(/\\(.)/g, '$1').toLowerCase(); return chain },
-        limit: async () => opts.failRead === 'lookup' ? { data: null, error: { message: 'timeout' } } : ({
-          data: (opts.clients ?? []).filter(e => e.toLowerCase() === pattern).map(email => ({ email })),
-        }),
-        insert: (row: Record<string, unknown>) => {
-          inserted.push(row)
-          return {
-            select: () => ({
-              single: async () =>
-                opts.insertFails ? { data: null, error: { message: 'nope' } } : { data: { id: `client-${inserted.length}` }, error: null },
-            }),
-          }
-        },
         update: (patch: Record<string, unknown>) => ({
           eq: async (_c: string, id: string) => {
             linked.push({ id, client_id: String(patch.client_id) })

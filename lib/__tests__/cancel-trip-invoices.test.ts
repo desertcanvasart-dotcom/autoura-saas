@@ -64,7 +64,7 @@ describe('wiring', () => {
   it('a cancelled trip\'s Finance tab offers Void / Write off instead of Record payment', () => {
     const panel = read('components/itineraries/InvoicesPayments.tsx')
     expect(panel).toContain("{!tripCancelled && inv.status !== 'cancelled' && due > 0.005 && recording !== inv.id && (")
-    expect(panel).toContain("'Void invoice' : 'Write off balance'")
+    expect(panel).toContain("t('Void invoice') : t('Write off balance')")
     expect(read('app/itineraries/[id]/page.tsx')).toContain("tripCancelled={itinerary.status === 'cancelled'}")
   })
 })

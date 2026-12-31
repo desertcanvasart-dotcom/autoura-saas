@@ -467,6 +467,7 @@ beforeEach(() => {
     ],
     quote_links: [{ id: 'l', tenant_id: 't', quote_id: 'w' }],
     bookings: [{ id: 'b', tenant_id: 't', booking_number: 'B-1', itinerary_id: 'im', status: 'confirmed' }],
+    itineraries: ['im', 'iw', 'ix'].map(id => ({ id, tenant_id: 't' })),
   }
 })
 
@@ -502,6 +503,8 @@ describe('several prices in one message', () => {
     sent.email.length = 0
     sent.whatsapp.length = 0
     const main = quoteRow('m', { quote_number: 'Q-1', selling_price: 1000, price_per_person: 500, variant_of: null, itinerary_id: 'im', itineraries: { trip_name: 'Nile' } })
+    // The prices are read from each version's own trip (lib/quotes/quote-prices).
+    tables.itineraries = ['im', 'iw', 'ix'].map(id => ({ id, tenant_id: 't' }))
     tables.b2c_quotes = [main, quoteRow('w', {
       quote_number: 'Q-2', selling_price: 750, price_per_person: 375, total_cost: 600, variant_of: 'm', variant_choices: { hotels: 'without' }, itinerary_id: 'iw', main_fingerprint: toGroup(main, []).fingerprint,
       itineraries: { trip_name: 'Nile (without hotels)', own_hotels: [{ day: 1, rate_id: null, city: 'Giza' }] },

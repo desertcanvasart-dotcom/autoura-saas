@@ -1,3 +1,4 @@
+import type { NightPrices } from '@/lib/rates/night-rates'
 import type { PricingBasis } from '@/lib/pricing/pricing-basis'
 import type { PackageType } from '@/lib/package-types'
 import type { RequestItem } from '@/lib/requests/checklist'
@@ -24,6 +25,11 @@ export interface GridConfig {
   /** The child rules this quote uses; unset = the company's. */
   childRules?: ChildRules | null
   passport: PassportType
+  /** Chosen with the button (or in the request): the nationality no longer sets it. */
+  passportByHand?: boolean
+  /** Nationality not known, and it changes the price: `passport` is the dearer
+   *  one (lib/passport-basis). The header and the quote say so. */
+  passportAssumed?: boolean
   tier: Tier
   clientType: ClientType
   /** What the customer is buying — decides which day components the grid
@@ -41,7 +47,7 @@ export interface GridConfig {
   /** Spot (default): the per-day guide slots as picked. Throughout (B-item
    *  3): ONE guide travels the whole trip — his bed from each night's
    *  chosen property's guide rate, meals when pax ≤ 3, a seat on every
-   *  flight pick, and the rate sheet sizes vehicles at pax+1. Pure grid
+   *  flight pick. He is never counted when a vehicle is chosen. Pure grid
    *  math from what the slots already hold; nothing is fetched. Grade
    *  needs no control — the guide slot's dropdown lists every guide-rate
    *  row (senior and Meet & Assist included). */
@@ -276,7 +282,7 @@ export interface RateOption {
   city?: string
   category?: string
   details?: string  // e.g., "4★", "Standard cabin", "Aswan → Luxor"
-  /** Cruises: the rate already includes the sightseeing (entrance fees). */
+  /** Cruises: the rate already includes the sightseeing: tickets, guide and transport. */
   sightseeing_included?: boolean
   /** Hotels and cruises: their tier. Cruises: the trip's own first; other tiers are offered after it. */
   tier?: string
@@ -302,6 +308,12 @@ export interface RateOption {
   // vehicle as group size grows — the one cost that is non-linear in pax.
   capacity_min?: number
   capacity_max?: number
+  /** Guides, meals, tickets, activities: the dates the price holds for. */
+  valid_from?: string
+  valid_to?: string
+  /** Transport only: a jeep, there for the day that asks for it. Nothing
+   *  picks it by itself (lib/pricing/people-prices). */
+  on_request?: boolean
   /** Transport only: the vehicle's own transportation_rates row (the option
    *  id is the route's keeper row + the vehicle). */
   row_id?: string
@@ -325,10 +337,15 @@ export interface RateOption {
    *  (airport / hotel services, activities). */
   pricing_basis?: PricingBasis
   unit_capacity?: number | null
-  /** Accommodation only: the single supplement, added as a second item when
-   *  the hotel is picked (single-supplement.ts). */
+  /** Hotels and ships: the single supplement, added as a second item when
+   *  it is picked (single-supplement.ts). */
   single_supp_eur?: number | null
   single_supp_non_eur?: number | null
+  /** Hotels, ships and room supplements: the price by date, when it changes
+   *  (lib/rates/night-rates). `rateEur` is the trip's first day's. */
+  nights?: NightPrices
+  /** No period covers this date, so there is no price for it. */
+  gap_date?: string | null
   /** Tipping only: who the tip is for (tipping_rates.role_type). */
   tip_role?: string | null
   /** Tipping only: the occasion and how it is counted (lib/pricing/tipping). */

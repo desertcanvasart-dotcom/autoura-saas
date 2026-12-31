@@ -8,6 +8,7 @@
 //
 // What a trip needs, and how it is grouped: lib/documents/plan-supplier-documents.
 
+import { msg } from '@/lib/i18n/core'
 import { BOOKING_LINE_COLUMNS, matchBookingLines, type BookingLineRow } from '@/lib/documents/booking-line-match'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { insertNumbered } from '@/lib/documents/numberer'
@@ -16,7 +17,7 @@ import { checkAmountDeliverable } from '@/lib/pricing-guards'
 import { requestedDocTypes } from '@/lib/documents/group-services'
 import { parseManualAssignee } from '@/lib/notify/assignment-message'
 import { syncSupplierDocuments, updatesOnly, coverageWarnings, excludedLines, type PlanDay, type PlanGuide } from '@/lib/documents/plan-supplier-documents'
-import { gateRole } from '@/lib/api-role-gate'
+import { costsDenied, gateRole } from '@/lib/api-role-gate'
 
 type Admin = ReturnType<typeof createAdminClient>
 
@@ -125,8 +126,8 @@ async function loadTrip(supabase: Admin, itineraryId: string, tenantId: string) 
     .eq('id', itineraryId)
     .eq('tenant_id', tenantId)
     .maybeSingle()
-  if (itinError) return { error: NextResponse.json({ error: 'Itinerary not found', details: itinError.message }, { status: 404 }) }
-  if (!itinerary) return { error: NextResponse.json({ error: 'Itinerary not found' }, { status: 404 }) }
+  if (itinError) return { error: NextResponse.json({ error: msg('Itinerary not found'), details: itinError.message }, { status: 404 }) }
+  if (!itinerary) return { error: NextResponse.json({ error: msg('Itinerary not found') }, { status: 404 }) }
 
   const { data: days, error: daysError } = await supabase
     .from('itinerary_days')
@@ -149,6 +150,8 @@ export async function GET(
   if (authResult.error !== null) {
     return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
   }
+  const hidden = costsDenied(authResult.role)
+  if (hidden) return hidden
   const supabase = createAdminClient()
   const { id: itineraryId } = await params
   try {
@@ -174,7 +177,7 @@ export async function GET(
     })
   } catch (error) {
     console.error('❌ Error listing missing documents:', error)
-    return NextResponse.json({ success: false, error: 'Failed to check documents' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to check documents') }, { status: 500 })
   }
 }
 
@@ -215,7 +218,7 @@ export async function POST(
     const priceCheck = checkAmountDeliverable(itinerary.total_cost, { currency: itinerary.currency })
     if (!priceCheck.ok) {
       return NextResponse.json(
-        { error: 'Itinerary price is not deliverable', violations: priceCheck.violations },
+        { error: msg('Itinerary price is not deliverable'), violations: priceCheck.violations },
         { status: 422 }
       )
     }
@@ -296,6 +299,6 @@ export async function POST(
 
   } catch (error) {
     console.error('❌ Error generating documents:', error)
-    return NextResponse.json({ error: 'Failed to generate documents' }, { status: 500 })
+    return NextResponse.json({ error: msg('Failed to generate documents') }, { status: 500 })
   }
 }

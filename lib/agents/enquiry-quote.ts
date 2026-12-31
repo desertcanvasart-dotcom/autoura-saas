@@ -11,6 +11,7 @@
 // Day tours without children only (owner, 2026-12-17: saved tours). A longer
 // tour has hotels to choose, and children need the Quote Builder's prices.
 
+import { passportBasis } from '@/lib/passport-basis'
 import type { PoolClient } from 'pg'
 import type { AgentContext, HandlerResult } from './db'
 import { fail } from './http'
@@ -98,24 +99,20 @@ export async function quoteEnquiry(tx: PoolClient, ctx: AgentContext, taskId: st
     return fail(409, 'group_size', `This variation is for ${tour.min_pax ?? 1} to ${tour.max_pax ?? 'any number of'} people.`)
   }
 
+  const client = (await tx.query<{ full_name: string | null; email: string | null; phone: string | null; whatsapp: string | null; nationality: string | null }>(
+    'select full_name, email, phone, whatsapp, nationality from public.clients where id = $1 and tenant_id = $2', [f.client_id, ctx.tenantId])).rows[0]
+  if (!client) return fail(404, 'not_found', 'No such client in this company.')
+
+  // Theirs when it is known; not known, the dearer price with a note (priceTour).
+  const basis = passportBasis(client.nationality)
+  const euro = body.is_eur_passport ?? (basis ? basis === 'eu' : null)
   const ask = { variation_id: body.variation_id, travel_date: body.travel_date, num_pax: body.num_pax, language: body.language }
-  const priced = await priceTour(tx, ctx, { ...ask, is_eur_passport: body.is_eur_passport ?? true }, false, now)
+  const priced = await priceTour(tx, ctx, { ...ask, is_eur_passport: euro }, false, now)
   if (!priced.ok) return priced.result
   const p = priced.price
   if (p.complete === false) {
     return { status: 422, body: { error: { code: 'incomplete', message: 'Some services have no rate for that day and group, so there is no quote. Leave it to a person.', holes: (p.holes ?? []).map(h => h.message) } } }
   }
-  // Nobody said which passport: it only matters when it changes the price.
-  if (body.is_eur_passport === undefined || body.is_eur_passport === null) {
-    const other = await priceTour(tx, ctx, { ...ask, is_eur_passport: false }, false, now)
-    if (!other.ok || other.price.complete === false || other.price.selling_price !== p.selling_price) {
-      return fail(409, 'passport', 'The price depends on the passport. Ask for their nationality, then send is_eur_passport.')
-    }
-  }
-
-  const client = (await tx.query<{ full_name: string | null; email: string | null; phone: string | null; whatsapp: string | null; nationality: string | null }>(
-    'select full_name, email, phone, whatsapp, nationality from public.clients where id = $1 and tenant_id = $2', [f.client_id, ctx.tenantId])).rows[0]
-  if (!client) return fail(404, 'not_found', 'No such client in this company.')
 
   const db = adminDb()
   const premium = Number(p.season_premium) || 0

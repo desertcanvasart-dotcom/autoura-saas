@@ -87,11 +87,6 @@ describe('money on client documents', () => {
 })
 
 describe('client-facing identity', () => {
-  it('the AI agent no longer speaks for one env-configured operator in Egypt', () => {
-    const agent = src('lib/whatsapp-ai-agent.ts')
-    expect(agent).not.toContain("process.env.BUSINESS_NAME")
-    expect(agent).not.toContain("timeZone: 'Africa/Cairo'")
-  })
   it('the portal traveller email escapes what visitors typed', () => {
     expect(src('lib/booking-portal.ts')).toContain('escapeHtml(firstName)')
   })

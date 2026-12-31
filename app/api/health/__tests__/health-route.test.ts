@@ -81,4 +81,32 @@ describe('/api/health', () => {
     const body = await (await GET()).json()
     expect(JSON.stringify(body)).not.toContain('user_profiles')
   })
+
+  // Google tokens are never stored in plain text in production
+  // (lib/token-crypto). A deployment without the key must not take traffic.
+  it('returns 503 in production when TOKEN_ENCRYPTION_KEY is not set', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', '')
+    mockSupabase({ error: null })
+    const { GET } = await loadRoute()
+    const res = await GET()
+    const body = await res.json()
+    vi.unstubAllEnvs()
+    expect(res.status).toBe(503)
+    expect(body.checks.db.ok).toBe(true)
+    expect(body.checks.tokenKey).toEqual({ ok: false, error: 'unconfigured' })
+  })
+
+  it('returns 200 in production when the key is set, and never echoes it', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', 'a-test-key-that-is-long-enough')
+    mockSupabase({ error: null })
+    const { GET } = await loadRoute()
+    const res = await GET()
+    const text = await res.text()
+    vi.unstubAllEnvs()
+    expect(res.status).toBe(200)
+    expect(JSON.parse(text).checks.tokenKey).toEqual({ ok: true })
+    expect(text).not.toContain('a-test-key-that-is-long-enough')
+  })
 })

@@ -94,6 +94,24 @@ describe('the draft quote', () => {
   })
 })
 
+describe('EU or non-EU prices', () => {
+  const note = 'Nationality not known'
+  it('nobody said: the dearer one, and the draft says so', async () => {
+    priceAs(b => ({ is_eur_passport: b.is_eur_passport, selling_price: b.is_eur_passport ? 165 : 180 }))
+    const r = await run()
+    expect(r.data).toMatchObject({ selling_price: 180 })
+    expect(r.t.wrote.itineraries).toMatchObject({ is_euro_passport: false })
+    expect(r.t.wrote.b2c_quotes.internal_notes).toContain(`${note}: priced at the higher, non-EU rates`)
+  })
+  it('said by the agent, or the same price either way: no note', async () => {
+    expect((await run()).t.wrote.b2c_quotes.internal_notes).not.toContain(note)
+    priceAs(b => ({ is_eur_passport: b.is_eur_passport, selling_price: b.is_eur_passport ? 165 : 180 }))
+    const r = await run(tx(), { ...body, is_eur_passport: true })
+    expect(r.data).toMatchObject({ selling_price: 165 })
+    expect(r.t.wrote.b2c_quotes.internal_notes).not.toContain(note)
+  })
+})
+
 describe('it refuses, and saves nothing', () => {
   const refused = async (code: string, t = tx(), b: Row = body) => { const r = await run(t, b); expect(r.code).toBe(code); expect(t.wrote).toEqual({}) }
   it('when the request is not its own, closed, blocked or booked', async () => {
@@ -113,10 +131,8 @@ describe('it refuses, and saves nothing', () => {
     await refused('not_found', tx({ tour: null }))
     s.enquiry = enquiry({ enquiry: { children: 1 } }); await refused('children')
   })
-  it('when a rate is missing, or the passport changes the price and nobody said it', async () => {
+  it('when a rate is missing', async () => {
     priceAs(() => ({ complete: false, holes: [{ message: 'No guide rate' }] })); await refused('incomplete')
-    priceAs(b => ({ selling_price: b.is_eur_passport ? 165 : 180 })); await refused('passport')
-    expect((await run(tx(), { ...body, is_eur_passport: false })).status).toBe(201)
   })
   it('a price, a markup, a client or a partner from the agent', async () => {
     for (const k of ['selling_price', 'margin_percent', 'client_id', 'partner_id', 'allow_incomplete']) await refused('unknown_field', tx(), { ...body, [k]: 1 })

@@ -17,6 +17,10 @@
 
 import type { GridDay, RateOption, SelectedItem } from '@/app/pricing-grid/types'
 import { optionsOfEveryTier } from '@/app/pricing-grid/lib/rate-options'
+import { isStaySlot } from '@/app/pricing-grid/lib/single-supplement'
+import { ratesForNight } from '@/lib/rates/night-rates'
+import { routeLabel } from '@/app/pricing-grid/lib/option-filters'
+import { isNoVehicle, routeOptionFor } from '@/lib/pricing/route-vehicles'
 import { WATER_CUSTOM_ID } from '@/app/pricing-grid/lib/hydrate-rates'
 
 export interface RepricedLine {
@@ -26,6 +30,22 @@ export interface RepricedLine {
   name: string
   from: { eur: number; nonEur: number }
   to: { eur: number; nonEur: number }
+}
+
+/** A hotel or ship night no price period covers: saved with no price. */
+export interface UnpricedNight { dayNumber: number; slotId: string; rateId?: string; name: string; date: string }
+
+/** A route none of whose vehicles seats the group: saved with no price. */
+export const unseatedRoutes = (days: GridDay[]): Array<{ dayNumber: number; name: string }> =>
+  days.flatMap(d => (d.slots.find(s => s.slotId === 'route')?.selectedItems ?? [])
+    .filter(i => isNoVehicle(i.rateId)).map(i => ({ dayNumber: d.dayNumber, name: routeLabel(i.name) })))
+
+/** What the save says about them; null when there are none. */
+export function unseatedWarning(days: GridDay[], pax: number): string | null {
+  const routes = unseatedRoutes(days)
+  if (routes.length === 0) return null
+  const list = routes.slice(0, 5).map(r => `${r.name} (day ${r.dayNumber})`).join('; ')
+  return `Not priced: no vehicle seats ${pax} people on ${list}${routes.length > 5 ? ' …' : ''}. Choose the vehicle and how many in the day's Transport.`
 }
 
 export interface KeptLine {
@@ -45,7 +65,9 @@ const num = (v: unknown): number => {
 /** The rate an item is priced from, as an item, or null when it has none. */
 function rateFor(slotId: string, item: SelectedItem, options: RateOption[]): SelectedItem | null {
   const id = String(item.rateId ?? '')
-  const byId = options.find(o => o.id === id)
+  // No vehicle seats the group: it stays at no price until staff choose.
+  if (slotId === 'route' && isNoVehicle(id)) return { ...item, rateEur: 0, rateNonEur: 0 }
+  const byId = (slotId === 'route' ? routeOptionFor(options, id) : options.find(o => o.id === id))
     ?? (slotId === 'route' ? options.find(o => o.row_id === id) : undefined)
   if (byId) {
     return {
@@ -59,7 +81,7 @@ function rateFor(slotId: string, item: SelectedItem, options: RateOption[]): Sel
       ...(byId.child_discount_percent !== undefined ? { childDiscountPercent: byId.child_discount_percent } : {}),
     }
   }
-  if (slotId === 'accommodation' && id.endsWith(SUPP_SUFFIX)) {
+  if (isStaySlot(slotId) && id.endsWith(SUPP_SUFFIX)) {
     const hotel = options.find(o => o.id === id.slice(0, -SUPP_SUFFIX.length))
     if (hotel) {
       // The same figures single-supplement.ts supplementItem() puts in the grid.
@@ -72,14 +94,23 @@ function rateFor(slotId: string, item: SelectedItem, options: RateOption[]): Sel
 export function repriceGridDays(
   days: GridDay[],
   rates: Record<string, RateOption[] | undefined>,
-): { days: GridDay[]; repriced: RepricedLine[]; kept: KeptLine[] } {
+  /** The trip's first day: each hotel and ship night has its own date's price. */
+  startDate?: string | null,
+): { days: GridDay[]; repriced: RepricedLine[]; kept: KeptLine[]; unpriced: UnpricedNight[] } {
   const repriced: RepricedLine[] = []
   const kept: KeptLine[] = []
-  const out = days.map(day => ({
+  const unpriced: UnpricedNight[] = []
+  const out = days.map(day => {
+    const night = ratesForNight(rates, startDate, day.dayNumber)
+    return {
     ...day,
     slots: (day.slots ?? []).map(slot => {
-      const options = optionsOfEveryTier(rates, slot.slotId)
-      const selectedItems = (slot.selectedItems ?? []).map(item => {
+      // A hotel or ship of any tier with no price that night is still in the
+      // rates: the night has no price, it does not keep an old one.
+      const options = isStaySlot(slot.slotId)
+        ? [...optionsOfEveryTier(night, slot.slotId), ...(night[`${slot.slotId}_other_tiers`] ?? []).filter(o => o.gap_date)]
+        : optionsOfEveryTier(night, slot.slotId)
+      const selectedItems = (slot.selectedItems ?? []).flatMap(item => {
         // A typed water amount is the operator's own figure.
         if (slot.slotId === 'water' && item.rateId === WATER_CUSTOM_ID) return item
         const priced = rateFor(slot.slotId, item, options)
@@ -87,6 +118,13 @@ export function repriceGridDays(
           kept.push({ dayNumber: day.dayNumber, slotId: slot.slotId, rateId: item.rateId, name: item.name || slot.slotId })
           return { ...item, rateEur: num(item.rateEur), rateNonEur: num(item.rateNonEur) }
         }
+        const gap = isStaySlot(slot.slotId) ? options.find(o => o.id === priced.rateId)?.gap_date : null
+        if (gap) {
+          unpriced.push({ dayNumber: day.dayNumber, slotId: slot.slotId, rateId: priced.rateId, name: item.name || slot.slotId, date: gap })
+          return priced
+        }
+        // No supplement that night: no line, not one at 0.
+        if (isStaySlot(slot.slotId) && String(item.rateId).endsWith(SUPP_SUFFIX) && !priced.rateEur && !priced.rateNonEur) return []
         if (priced.rateEur !== num(item.rateEur) || priced.rateNonEur !== num(item.rateNonEur)) {
           repriced.push({
             dayNumber: day.dayNumber,
@@ -101,13 +139,18 @@ export function repriceGridDays(
       })
       return { ...slot, selectedItems }
     }),
-  }))
-  return { days: out, repriced, kept }
+    }
+  })
+  return { days: out, repriced, kept, unpriced }
 }
 
 /** What the save tells the operator about the prices it changed or kept. */
-export function repriceWarnings(repriced: RepricedLine[], kept: KeptLine[], passport: 'eu' | 'non_eu'): string[] {
+export function repriceWarnings(repriced: RepricedLine[], kept: KeptLine[], passport: 'eu' | 'non_eu', unpriced: UnpricedNight[] = []): string[] {
   const warnings: string[] = []
+  if (unpriced.length > 0) {
+    const list = unpriced.slice(0, 5).map(u => `${u.name} on ${u.date} (day ${u.dayNumber})`).join('; ')
+    warnings.push(`${unpriced.length === 1 ? 'One night has' : `${unpriced.length} nights have`} no price, because no price period covers the date: ${list}${unpriced.length > 5 ? ' …' : ''}. The quote cannot be sent until ${unpriced.length === 1 ? 'it has' : 'they have'} one.`)
+  }
   const rate = (r: { eur: number; nonEur: number }) => (passport === 'eu' ? r.eur : r.nonEur)
   const moved = repriced.filter(r => rate(r.from) !== rate(r.to))
   if (moved.length > 0) {

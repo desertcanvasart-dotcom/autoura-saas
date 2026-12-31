@@ -1,10 +1,12 @@
 'use client'
 import CookieSettingsLink from '@/components/CookieSettingsLink'
+import { TECH_PROVIDER, TECH_PROVIDER_MEANS } from '@/lib/meta-tech-provider'
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { 
   MessageSquare, 
+  MessagesSquare,
   Mail, 
   Check, 
   ArrowRight, 
@@ -76,12 +78,13 @@ function AnimatedSection({
 const activeIntegrations = [
   {
     name: "WhatsApp Business API",
-    description: "Receive and answer client WhatsApp conversations in Autoura. WhatsApp runs on the Autoura platform account and our team connects your number for you. AI extracts client details, dates, and preferences from the messages you choose to parse.",
+    description: "Receive and answer client WhatsApp conversations in Autoura. Your agency uses its own WhatsApp number, and our team helps you connect it. AI extracts client details, dates, and preferences from the messages you choose to parse.",
     icon: MessageSquare,
     color: "from-green-500 to-green-600",
     bgColor: "bg-green-50",
     borderColor: "border-green-200",
     status: "Live",
+    note: `Autoura is a ${TECH_PROVIDER}. ${TECH_PROVIDER_MEANS} WhatsApp and Meta are trademarks of Meta Platforms, Inc.`,
     features: [
       "Receive messages in unified inbox",
       "Voice notes, photos and files in the chat; voice notes transcribed automatically",
@@ -92,6 +95,8 @@ const activeIntegrations = [
       "AI-powered conversation parsing",
       "Send quotes and invoices on WhatsApp",
       "Receipt photos from guides read into their trip cash",
+      "Approved templates after 24 hours, and STOP requests respected",
+      "Quote and booking started from the chat",
       "Team assignment and notifications",
       "Full conversation history per client"
     ]
@@ -110,6 +115,21 @@ const activeIntegrations = [
       "Custom email templates",
       "Quotes emailed in your own look, with the page link and/or the PDF",
       "Conversation history per client"
+    ]
+  },
+  {
+    name: "Website chat",
+    description: "An AI concierge on your website answers visitors at any hour. As soon as a visitor leaves an email address or a phone number, the chat opens in your Autoura inbox, and your team can answer in the same chat. If the visitor has left, the answer goes by email or WhatsApp.",
+    icon: MessagesSquare,
+    color: "from-sky-600 to-sky-700",
+    bgColor: "bg-sky-50",
+    borderColor: "border-sky-200",
+    status: "On request",
+    features: [
+      "The whole chat in the inbox, with email and WhatsApp",
+      "The AI stops when a person answers, until you hand the chat back",
+      "The visitor becomes a client and a request on the sales board",
+      "A bell when a visitor asks for a person"
     ]
   },
   {
@@ -302,7 +322,7 @@ export default function IntegrationsPage() {
             </h1>
 
             <p className="text-base sm:text-lg md:text-xl text-stone-600 max-w-2xl mx-auto leading-relaxed">
-              Connect Autoura with the tools your clients already use: WhatsApp and Gmail flow into one inbox. Your own AI agents and systems connect through the API and webhooks.
+              Connect Autoura with the tools your clients already use: WhatsApp, Gmail and your website’s chat flow into one inbox. Your own AI agents and systems connect through the API and webhooks.
             </p>
           </div>
         </div>
@@ -321,7 +341,7 @@ export default function IntegrationsPage() {
                 Active Integrations
               </h2>
               <p className="text-stone-600 max-w-2xl mx-auto">
-                These work today. WhatsApp numbers and AI agents are set up by our team when you ask.
+                These work today. WhatsApp numbers, website chat and AI agents are set up by our team when you ask.
               </p>
             </div>
           </AnimatedSection>
@@ -348,6 +368,13 @@ export default function IntegrationsPage() {
                   <p className="text-stone-600 mb-6 leading-relaxed">
                     {integration.description}
                   </p>
+
+                  {'note' in integration && (
+                    <p className="flex items-start gap-3 mb-6 text-sm text-stone-700 leading-relaxed">
+                      <Shield className="w-5 h-5 text-green-600 flex-shrink-0" aria-hidden />
+                      <span>{integration.note}</span>
+                    </p>
+                  )}
 
                   <div className="space-y-3">
                     <h4 className="text-sm font-semibold text-stone-700 uppercase tracking-wide">Features</h4>

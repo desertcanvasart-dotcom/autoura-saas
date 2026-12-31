@@ -15,12 +15,14 @@
 // and clean-up on a failed send.
 
 import { assignOnReply } from '@/lib/inbox/who-replied'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { sendGuard } from '@/lib/send-guard'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
+import { toConversationPhone } from '@/lib/whatsapp-phone'
 import { MEDIA_BUCKET, outboundFilePath, uploadWhatsAppMedia } from '@/lib/whatsapp/voice-note-storage'
 import { checkSendable, safeFileName } from '@/lib/whatsapp/attachments'
 
@@ -43,6 +45,8 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await requireAuth()
     if (auth.error !== null) return fail(auth.error, auth.status)
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const { supabase, tenant_id, user } = auth
     if (!supabase || !tenant_id || !user) return fail('Authentication failed', 401)
 
@@ -81,7 +85,7 @@ export async function POST(request: NextRequest) {
       return fail('Could not prepare the file.', 500)
     }
 
-    const to = conv.phone_number.startsWith('+') ? conv.phone_number : `+${conv.phone_number}`
+    const to = toConversationPhone(conv.phone_number)
     const sent = await sendWhatsAppMessage({
       chat: 'caller',
       to,
@@ -92,7 +96,7 @@ export async function POST(request: NextRequest) {
     })
     if (!sent.success || !sent.messageId) {
       await removeFile()
-      return fail(sent.error || 'WhatsApp did not accept the file.', 502)
+      return fail(sent.error || 'WhatsApp did not accept the file.', sent.code ? 409 : 502)
     }
 
     const { data: saved, error: saveErr } = await supabase

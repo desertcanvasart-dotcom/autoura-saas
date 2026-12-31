@@ -1,10 +1,11 @@
 'use client'
 
+import { unknownNationalityNote } from '@/lib/passport-basis'
 import { useState, useEffect } from 'react'
 import type { GridConfig, GridTotals, ClientType, PassportType } from '../types'
 import { VocabSelect } from '@/components/vocabulary'
-import { convertAmount, shownMarkup } from '../lib/calculator'
-import { childName, gridPriceRows, MAX_TRAVELLERS, removeChild, setTravellers } from '../lib/children'
+import { shownMarkup } from '../lib/calculator'
+import { childName, MAX_TRAVELLERS, removeChild, setTravellers } from '../lib/children'
 import { CHILD_AGE_MAX, cleanChildAges } from '@/lib/pricing/child-price'
 import { X } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
@@ -27,7 +28,7 @@ interface B2BPartner {
   default_margin_percent: number | null
 }
 
-import { SUPPORTED_CURRENCIES, getCurrencySymbol } from '@/lib/currency'
+import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { startingMargin, startingMarkupByType, type CompanyDefaults } from '../lib/starting-config'
 import { MarkupControl } from '@/components/pricing/MarkupByType'
@@ -43,11 +44,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
   const { isAdmin, isManager } = useRole()
   const canB2b = isAdmin || isManager
   const update = (partial: Partial<GridConfig>) => onChange({ ...config, ...partial })
-  const sym = getCurrencySymbol(config.currency)
   const ages = cleanChildAges(config.childAges, config.pax)
-  const priceRows = totals ? gridPriceRows(totals, config) : null
-  const fmt = (n: number) => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  const cv = (n: number) => convertAmount(n, config.exchangeRate)
 
   // Fetch B2B partners when switching to B2B
   useEffect(() => {
@@ -74,7 +71,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
   }
 
   const togglePassport = () => {
-    update({ passport: config.passport === 'eu' ? 'non_eu' : 'eu' })
+    update({ passport: config.passport === 'eu' ? 'non_eu' : 'eu', passportByHand: true, passportAssumed: false })
   }
 
   const toggleGuide = () => {
@@ -98,19 +95,15 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
   }
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl shadow-sm mb-4">
+    <div className="bg-white border border-gray-200 rounded-xl">
       {/* Row 1: Trip Parameters + Pricing Mode */}
-      <div className="px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
 
         {/* ===== TRIP PARAMETERS GROUP ===== */}
-        <div className="flex flex-wrap items-center gap-3 border border-gray-100 rounded-lg px-3 py-1.5 bg-gray-50/50">
-          <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Trip</span>
-
-          <div className="w-px h-5 bg-gray-200" />
-
+        <div className="flex flex-wrap items-center gap-3">
           {/* Travellers: the children are part of config.pax (lib/children) */}
           <div className="flex items-center gap-1.5">
-            <label htmlFor="grid-adults" className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Adults</label>
+            <label htmlFor="grid-adults" className="text-sm text-gray-500">Adults</label>
             <input
               id="grid-adults"
               type="number"
@@ -119,17 +112,17 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
               value={config.pax - ages.length}
               onChange={(e) => update(setTravellers(config, { adults: parseInt(e.target.value) || 1 }))}
               style={{ width: '4rem', padding: '0.25rem 0.5rem' }}
-              className="!w-16 h-8 !p-1 text-sm border !border-gray-300 rounded-lg text-center font-bold !text-gray-900 bg-white focus:ring-2 focus:ring-blue-200 focus:border-blue-300"
+              className="!w-16 h-8 !p-1 text-sm border !border-gray-300 rounded-lg text-center font-medium !text-gray-900 bg-white focus:ring-2 focus:ring-blue-200 focus:border-blue-300"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <label htmlFor="grid-children" className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Children</label>
+            <label htmlFor="grid-children" className="text-sm text-gray-500">Children</label>
             <select
               id="grid-children"
               value={ages.length}
               onChange={(e) => update(setTravellers(config, { children: Number(e.target.value) }))}
-              className="h-8 !py-0 px-1.5 text-sm font-bold text-gray-900 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-200"
+              className="h-8 !py-0 px-1.5 text-sm font-medium text-gray-900 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-200"
             >
               {Array.from({ length: Math.max(10, ages.length) + 1 }, (_, n) => <option key={n} value={n}>{n}</option>)}
             </select>
@@ -156,7 +149,7 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
 
           {/* Start Date */}
           <div className="flex items-center gap-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Start</label>
+            <label className="text-sm text-gray-500">Start</label>
             <input
               type="date"
               value={config.startDate}
@@ -165,20 +158,21 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
             />
           </div>
 
-          <div className="w-px h-5 bg-gray-200" />
-
           {/* Passport Toggle */}
           <button
             type="button"
             onClick={togglePassport}
-            className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all whitespace-nowrap ${
+            className={`px-2.5 py-1 text-sm font-medium rounded-lg border transition-all whitespace-nowrap ${
               config.passport === 'eu'
-                ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
-                : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+                ? 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
+                : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
             }`}
           >
             {config.passport === 'eu' ? 'EU' : 'Non-EU'}
           </button>
+          {config.passportAssumed && (
+            <span className="text-xs text-amber-800" title={unknownNationalityNote(config.passport)}>Nationality not known: higher price used</span>
+          )}
 
           {/* Tier */}
           <VocabSelect kind="tier" value={config.tier} onChange={tier => update({ tier })} placeholder={null}
@@ -186,21 +180,17 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
         </div>
 
         {/* ===== PRICING MODE GROUP ===== */}
-        <div className="flex flex-wrap items-center gap-3 border border-gray-100 rounded-lg px-3 py-1.5 bg-gray-50/50">
-          <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Pricing</span>
-
-          <div className="w-px h-5 bg-gray-200" />
-
+        <div className="flex flex-wrap items-center gap-3">
           {/* B2B / B2C Toggle */}
           <button
             type="button"
             onClick={toggleClientType}
             disabled={!canB2b && config.clientType === 'b2c'}
             title={!canB2b && config.clientType === 'b2c' ? 'B2B quotes are made by managers and admins' : undefined}
-            className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-70 ${
+            className={`px-2.5 py-1 text-sm font-medium rounded-lg border transition-all whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-70 ${
               config.clientType === 'b2b'
                 ? 'bg-primary-50 border-primary-200 text-primary-700 hover:bg-primary-100'
-                : 'bg-green-50 border-green-200 text-green-700 hover:bg-green-100'
+                : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
             }`}
           >
             {config.clientType.toUpperCase()}
@@ -224,10 +214,10 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
           <button
             type="button"
             onClick={toggleGuide}
-            className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all whitespace-nowrap ${
+            className={`px-2.5 py-1 text-sm font-medium rounded-lg border transition-all whitespace-nowrap ${
               config.withGuide
                 ? 'bg-primary-50 border-primary-200 text-primary-700 hover:bg-primary-100'
-                : 'bg-gray-100 border-gray-200 text-gray-400 hover:bg-gray-150'
+                : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
             }`}
           >
             {config.withGuide ? 'Guide' : 'No Guide'}
@@ -235,16 +225,16 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
 
           {/* Spot / Throughout (B-item 3): one guide travels the whole trip
               — bed from each night's property guide rate, meals when the
-              party is small, a seat on every flight pick, vehicles at pax+1
-              on the sheet. Pure grid math; nothing fetched. */}
+              party is small, a seat on every flight pick; never counted
+              when a vehicle is chosen. Pure grid math; nothing fetched. */}
           <button
             type="button"
             onClick={() => update({ guideMode: config.guideMode === 'throughout' ? 'spot' : 'throughout' })}
-            title="Throughout: one guide travels day 1 to the end — bed, meals (small parties), flight seats, +1 vehicle seat"
-            className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all whitespace-nowrap ${
+            title="Throughout: one guide travels day 1 to the end — bed, meals (small parties), flight seats"
+            className={`px-2.5 py-1 text-sm font-medium rounded-lg border transition-all whitespace-nowrap ${
               config.guideMode === 'throughout'
                 ? 'bg-primary-50 border-primary-200 text-primary-700 hover:bg-primary-100'
-                : 'bg-gray-100 border-gray-200 text-gray-400 hover:bg-gray-150'
+                : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
             }`}
           >
             {config.guideMode === 'throughout' ? 'Throughout +1' : 'Spot'}
@@ -263,14 +253,12 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
               title={guideLanguages.length > 0
                 ? "The guide language for the whole trip: every day's guide is picked in it"
                 : 'No guide rate has a language yet: set one on your guide rates (Rates → Guides)'}
-              className="px-2 py-1 text-xs border border-gray-200 rounded-lg bg-white focus:ring-1 focus:ring-blue-200 disabled:text-gray-400 disabled:bg-gray-50"
+              className="px-2 py-1 text-sm border border-gray-200 rounded-lg bg-white focus:ring-1 focus:ring-blue-200 disabled:text-gray-400 disabled:bg-gray-50"
             >
               <option value="">{guideLanguages.length > 0 ? 'Guide language…' : 'No guide languages'}</option>
               {guideLanguages.map(l => <option key={l} value={l}>{l}</option>)}
             </select>
           )}
-
-          <div className="w-px h-5 bg-gray-200" />
 
           {/* Currency */}
           <select
@@ -285,61 +273,19 @@ export default function GridHeader({ config, onChange, totals, guideLanguages = 
 
           {/* Markup % — separate visible input with label */}
           <div className="flex items-center gap-1.5">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider whitespace-nowrap">Markup %</label>
+            <label className="text-sm text-gray-500 whitespace-nowrap">Markup %</label>
             <MarkupControl
               general={config.marginPercent}
               byType={config.markupByType}
               overall={totals && totals.totalCost > 0 ? shownMarkup(totals, config) : null}
               onChange={next => update({ marginPercent: next.general ?? 0, markupByType: next.byType })}
               inputStyle={{ width: '4rem', padding: '0.25rem 0.5rem' }}
-              inputClassName="!w-16 h-8 !p-1 text-sm border !border-gray-300 rounded-lg text-center font-bold !text-gray-900 bg-white focus:ring-2 focus:ring-blue-200"
+              inputClassName="!w-16 h-8 !p-1 text-sm border !border-gray-300 rounded-lg text-center font-medium !text-gray-900 bg-white focus:ring-2 focus:ring-blue-200"
             />
           </div>
         </div>
       </div>
 
-      {/* Row 2: Live Pricing Summary (always visible when data exists) */}
-      {totals && totals.totalCost > 0 ? (
-        // Not on a phone, where five amounts do not fit: the bottom bar has them.
-        <div className="hidden sm:block border-t border-green-200 bg-gradient-to-r from-green-50/60 to-white">
-          <div className="flex items-center">
-            {/* Live indicator */}
-            <div className="px-3 py-2 flex items-center gap-1.5 border-r border-green-100">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              <span className="text-xs font-bold text-green-600 uppercase tracking-wider whitespace-nowrap">Live Quote</span>
-            </div>
-            <div className="flex-1 grid grid-cols-5 divide-x divide-green-100">
-              <div className="px-3 py-2">
-                <div className="text-xs text-gray-400 uppercase tracking-wider font-medium">{priceRows ? 'Cost/Adult' : 'Cost/PP'}</div>
-                <div className="text-sm font-bold text-gray-700">{sym}{fmt(cv(totals.costPerPerson))}</div>
-              </div>
-              <div className="px-3 py-2">
-                <div className="text-xs text-gray-400 uppercase tracking-wider font-medium">Total Cost</div>
-                <div className="text-sm font-bold text-gray-700">{sym}{fmt(cv(totals.totalCost))}</div>
-              </div>
-              <div className="px-3 py-2">
-                <div className="text-xs text-gray-400 uppercase tracking-wider font-medium">Markup ({shownMarkup(totals, config)}%)</div>
-                <div className={`text-sm font-bold ${totals.marginAmount > 0 ? 'text-amber-600' : 'text-red-500'}`}>{sym}{fmt(cv(totals.marginAmount))}</div>
-              </div>
-              <div className="px-3 py-2 bg-green-50/50">
-                <div className="text-xs text-green-600 uppercase tracking-wider font-medium">{priceRows ? 'Sell/Adult' : 'Sell/PP'}</div>
-                <div className="text-sm font-extrabold text-green-700">{sym}{fmt(cv(totals.sellingPricePerPerson))}</div>
-                {priceRows?.slice(1).map((r, i) => (
-                  <div key={i} className="text-xs text-green-700">{r.label} {r.price === 0 ? 'free' : `${sym}${fmt(cv(r.price))}`}</div>
-                ))}
-              </div>
-              <div className="px-3 py-2 bg-green-50/50">
-                <div className="text-xs text-green-600 uppercase tracking-wider font-medium">Sell Total</div>
-                <div className="text-sm font-extrabold text-green-700">{sym}{fmt(cv(totals.sellingPriceTotal))}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="border-t border-gray-100 px-4 py-2 bg-gray-50/50">
-          <p className="text-xs text-gray-400 text-center">Pricing updates automatically as you add services</p>
-        </div>
-      )}
     </div>
   )
 }

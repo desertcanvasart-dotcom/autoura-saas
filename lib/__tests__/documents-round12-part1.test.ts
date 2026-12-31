@@ -50,7 +50,6 @@ vi.mock('@/lib/supabase-server', () => ({
 
 import { POST as revert } from '@/app/api/quotes/[type]/[id]/versions/revert/route'
 import { POST as agentsPost, PATCH as agentsPatch, DELETE as agentsDelete } from '@/app/api/whatsapp/agents/route'
-import { pickInboundClient } from '@/lib/whatsapp-inbound-client'
 
 const json = (body: unknown) => ({ json: async () => body, url: 'http://x/api' }) as never
 const params = (type: string, id: string) => ({ params: Promise.resolve({ type, id }) })
@@ -114,20 +113,12 @@ describe('the WhatsApp team', () => {
 })
 
 describe('an inbound WhatsApp number', () => {
-  const c = (id: string, tenant_id: string) => ({ id, full_name: id, tenant_id })
-  it('is the client of the one tenant that has it', () => {
-    expect(pickInboundClient([c('a', 't1'), c('b', 't1')])?.id).toBe('a')
-  })
-  it('known to two tenants, is nobody’s to guess', () => {
-    expect(pickInboundClient([c('a', 't1'), c('b', 't2')])).toBeNull()
-    expect(pickInboundClient([])).toBeNull()
-  })
   it('the webhook looks for the client inside the conversation’s tenant', () => {
     const src = readFileSync(path.join(process.cwd(), 'app/api/whatsapp/webhook/route.ts'), 'utf8')
     const convAt = src.indexOf(".from('whatsapp_conversations')")
     // The tenant the number written to says (408), else the conversation's.
-    const clientAt = src.indexOf("if (knownTenantId) clientQuery = clientQuery.eq('tenant_id', knownTenantId)")
-    expect(src).toContain('const knownTenantId = ownerTenantId ?? existingConversation?.tenant_id ?? null')
+    const clientAt = src.indexOf('await findClient(supabase, knownTenantId, { phone: phoneNumber })')
+    expect(src).toContain('const knownTenantId = routedTenantId ?? existingConversation?.tenant_id ?? null')
     expect(convAt).toBeGreaterThan(-1)
     expect(clientAt).toBeGreaterThan(convAt)
   })

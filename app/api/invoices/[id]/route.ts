@@ -7,6 +7,7 @@
 // Security: Requires authentication
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { invoiceMoney } from '@/lib/invoices/invoice-money'
 import { NextRequest, NextResponse } from 'next/server'
@@ -33,7 +34,7 @@ export async function GET(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -45,13 +46,13 @@ export async function GET(
 
     if (error) {
       console.error('❌ Error fetching invoice:', error)
-      return NextResponse.json({ error: 'Invoice not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Invoice not found') }, { status: 404 })
     }
 
     return NextResponse.json(data)
   } catch (error) {
     console.error('❌ Error in invoice GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -97,7 +98,7 @@ export async function PUT(
     // Status by hand is draft, sent or cancelled. Paid and part-paid come
     // from the payments: PUT { status: 'paid' } marked an unpaid invoice paid.
     if (updateData.status !== undefined && !['draft', 'sent', 'cancelled'].includes(String(updateData.status))) {
-      return NextResponse.json({ error: 'Status can be set to draft, sent or cancelled — paid and part paid follow the payments' }, { status: 400 })
+      return NextResponse.json({ error: msg('Status can be set to draft, sent or cancelled — paid and part paid follow the payments') }, { status: 400 })
     }
 
     // Lines, tax or discount changed: the money is worked out here, never
@@ -110,9 +111,9 @@ export async function PUT(
         .select('invoice_type, line_items, tax_rate, discount_amount, total_amount, amount_paid, currency')
         .eq('id', id)
         .maybeSingle()
-      if (!cur) return NextResponse.json({ error: 'Invoice not found' }, { status: 404 })
+      if (!cur) return NextResponse.json({ error: msg('Invoice not found') }, { status: 404 })
       if (updateData.status === 'cancelled' && Number(cur.amount_paid || 0) > 0) {
-        return NextResponse.json({ error: 'Payments were recorded on this invoice — delete them before cancelling it' }, { status: 409 })
+        return NextResponse.json({ error: msg('Payments were recorded on this invoice — delete them before cancelling it') }, { status: 409 })
       }
       // An invoice with payments keeps the status they give it: "Mark as
       // sent" or a WhatsApp send would have turned a part-paid one back to Sent.
@@ -144,12 +145,12 @@ export async function PUT(
         .eq('id', id)
         .single()
       if (!current) {
-        return NextResponse.json({ error: 'Invoice not found' }, { status: 404 })
+        return NextResponse.json({ error: msg('Invoice not found') }, { status: 404 })
       }
       if (updateData.total_amount !== undefined) {
         const total = Number(updateData.total_amount)
         if (updateData.total_amount === null || updateData.total_amount === '' || !Number.isFinite(total) || total <= 0) {
-          return NextResponse.json({ error: 'The total must be a positive amount' }, { status: 400 })
+          return NextResponse.json({ error: msg('The total must be a positive amount') }, { status: 400 })
         }
       }
       const currency = updateData.currency ?? current.currency
@@ -159,7 +160,7 @@ export async function PUT(
         Number(current.amount_paid || 0) > 0
       ) {
         return NextResponse.json(
-          { error: 'Payments were recorded in the current currency — delete them before changing it' },
+          { error: msg('Payments were recorded in the current currency — delete them before changing it') },
           { status: 409 }
         )
       }
@@ -194,7 +195,7 @@ export async function PUT(
 
     if (error) {
       console.error('❌ Error updating invoice:', error)
-      return NextResponse.json({ error: 'Failed to update invoice' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to update invoice') }, { status: 500 })
     }
 
     // A cancelled invoice bills nothing: its booking extras are free to go on
@@ -207,7 +208,7 @@ export async function PUT(
     return NextResponse.json(data)
   } catch (error) {
     console.error('❌ Error in invoice PUT:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -234,16 +235,16 @@ export async function DELETE(
       .eq('id', id)
       .maybeSingle()
     if (!target) {
-      return NextResponse.json({ error: 'Invoice not found or you do not have permission to delete it' }, { status: 404 })
+      return NextResponse.json({ error: msg('Invoice not found or you do not have permission to delete it') }, { status: 404 })
     }
     if (Number(target.amount_paid || 0) > 0) {
-      return NextResponse.json({ error: 'Payments were recorded on this invoice — delete them before deleting it' }, { status: 409 })
+      return NextResponse.json({ error: msg('Payments were recorded on this invoice — delete them before deleting it') }, { status: 409 })
     }
 
     // Its booking extras are free to be billed again.
     const released = await releaseInvoicedExtras(id)
     if (released) {
-      return NextResponse.json({ error: 'Could not release the invoice\'s booking extras. The invoice was not removed.' }, { status: 500 })
+      return NextResponse.json({ error: msg('Could not release the invoice\'s booking extras. The invoice was not removed.') }, { status: 500 })
     }
 
     // Then any zero-amount payment rows (RLS filters to the tenant's own).
@@ -258,7 +259,7 @@ export async function DELETE(
     if (paymentsErr) {
       console.error('[invoices DELETE] invoice_payments:', paymentsErr.message)
       return NextResponse.json(
-        { error: 'Failed to delete the invoice payments. The invoice was not removed.' },
+        { error: msg('Failed to delete the invoice payments. The invoice was not removed.') },
         { status: 500 }
       )
     }
@@ -275,21 +276,21 @@ export async function DELETE(
       // RLS will return a generic error if permission denied
       if (error.code === 'PGRST116' || error.message.includes('permission')) {
         return NextResponse.json(
-          { error: 'Invoice not found or you do not have permission to delete it' },
+          { error: msg('Invoice not found or you do not have permission to delete it') },
           { status: 403 }
         )
       }
-      return NextResponse.json({ error: 'Failed to delete invoice' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to delete invoice') }, { status: 500 })
     }
     // Nothing deleted is not a success.
     if (!removed || removed.length === 0) {
-      return NextResponse.json({ error: 'Invoice not found or you do not have permission to delete it' }, { status: 404 })
+      return NextResponse.json({ error: msg('Invoice not found or you do not have permission to delete it') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('❌ Error in invoice DELETE:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 

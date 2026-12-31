@@ -2,57 +2,39 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import {
-  FOLLOW_UP_LANGUAGES,
-  isContentSid,
-  isFollowUpLanguage,
-  isMetaTemplateName,
-  readFollowUpTemplates,
-  withFollowUpTemplates,
-  type FollowUpTemplate,
+  blanksIn, isContentSid, isFollowUpLanguage, isMetaTemplateName, isTemplatePurpose, purposeInfo, templateProblem,
+  type StoredTemplate, type TemplateField,
 } from '@/lib/whatsapp-templates'
+import { companyTemplates, fieldsFor, ownMetaAccount, refreshStatuses, removeTemplate, saveTemplate } from '@/lib/whatsapp-template-store'
 import { fetchTwilioTemplate } from '@/lib/whatsapp-templates-twilio'
 import { fetchMetaTemplate } from '@/lib/whatsapp-templates-meta'
-import { sendingNumberFor } from '@/lib/whatsapp'
-import { providerForNumber } from '@/lib/whatsapp-tenant'
+import { providerForTenant } from '@/lib/whatsapp'
 
 // ============================================
-// The company's WhatsApp follow-up templates (lib/whatsapp-templates.ts)
+// The company's WhatsApp templates (lib/whatsapp-templates.ts)
 // ============================================
-// GET → the saved template per language (EN/ES/JA): its Twilio ID and/or Meta
-//       name, each with WhatsApp's current approval, and which connection
-//       the company's number is on (that one is used to send).
-// PUT { language, contentSid } or { language, metaName } — owners and admins.
+// GET → every saved one with WhatsApp's verdict, asked again now, and what
+//       still keeps it from being sent; and which connection the number uses.
+// PUT { purpose, language, contentSid | metaName } — owners and admins.
 //       Checked where it lives (Twilio, or Meta's WhatsApp account): it must
-//       exist and be APPROVED; its approved text is stored beside it. The
-//       other connection's id is kept. "" removes that id; a language with
-//       neither left is removed.
+//       exist, and its text is kept. One WhatsApp is still reading is saved
+//       and waits. "" removes that id; with neither left, the row goes.
+// PUT { purpose, language, fields } → what goes in each blank.
+
+type Row = StoredTemplate & { problem: string | null }
 
 export async function GET() {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
-  const { supabase, tenant_id } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
-  const [{ data }, number] = await Promise.all([
-    supabase.from('tenants').select('settings').eq('id', tenant_id).maybeSingle(),
-    sendingNumberFor(tenant_id),
-  ])
-  const saved = readFollowUpTemplates(data?.settings)
-  const templates = await Promise.all(
-    FOLLOW_UP_LANGUAGES.map(async (language) => {
-      const t = saved[language]
-      if (!t) return { language, contentSid: null, approval: null, metaName: null, metaApproval: null, body: null }
-      const [twilio, meta] = await Promise.all([
-        t.contentSid ? fetchTwilioTemplate(t.contentSid).catch(() => null) : null,
-        t.meta ? fetchMetaTemplate(t.meta.name, t.meta.language).catch(() => null) : null,
-      ])
-      return {
-        language, body: t.body,
-        contentSid: t.contentSid ?? null, approval: t.contentSid ? twilio?.approval ?? 'unknown' : null,
-        metaName: t.meta?.name ?? null, metaApproval: t.meta ? meta?.approval ?? 'unknown' : null,
-      }
-    })
-  )
-  return NextResponse.json({ success: true, data: { templates, provider: providerForNumber(number) } })
+  const { tenant_id } = auth
+  if (!tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  try {
+    const [saved, provider] = await Promise.all([companyTemplates(tenant_id), providerForTenant(tenant_id)])
+    const templates: Row[] = (await refreshStatuses(tenant_id, saved, provider)).map(t => ({ ...t, problem: templateProblem(t, provider) }))
+    return NextResponse.json({ success: true, data: { templates, provider } })
+  } catch (error) {
+    return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 })
+  }
 }
 
 export async function PUT(request: NextRequest) {
@@ -60,65 +42,66 @@ export async function PUT(request: NextRequest) {
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const denied = roleDenied(auth.role, 'admin')
   if (denied) return denied
-  const { supabase, tenant_id } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  const { tenant_id } = auth
+  if (!tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
 
   const body = await request.json().catch(() => ({}))
-  if (!isFollowUpLanguage(body.language)) {
-    return NextResponse.json({ success: false, error: `Language must be one of ${FOLLOW_UP_LANGUAGES.join(', ')}` }, { status: 400 })
-  }
-  const lang = body.language as keyof ReturnType<typeof readFollowUpTemplates>
-  const asMeta = 'metaName' in body
-  const raw = String((asMeta ? body.metaName : body.contentSid) ?? '').trim()
-
-  const { data: current, error: readError } = await supabase.from('tenants').select('settings').eq('id', tenant_id).maybeSingle()
-  if (readError) return NextResponse.json({ success: false, error: readError.message }, { status: 500 })
-  const templates = readFollowUpTemplates(current?.settings)
-  const was: Partial<FollowUpTemplate> = templates[lang] ?? {}
+  const { purpose, language } = body
   const fail = (error: string) => NextResponse.json({ success: false, error }, { status: 400 })
+  if (!isTemplatePurpose(purpose)) return fail('Choose what the template is for.')
+  if (!isFollowUpLanguage(language)) return fail('Choose a language from the list.')
 
-  let next: Partial<FollowUpTemplate>
-  if (!raw) {
-    next = asMeta ? { ...was, meta: undefined } : { ...was, contentSid: undefined }
-  } else if (asMeta) {
-    if (!isMetaTemplateName(raw)) return fail('A Meta template name has lower-case letters, digits and underscores only, as in WhatsApp Manager.')
-    let info
-    try {
-      info = await fetchMetaTemplate(raw, lang)
-    } catch (e) {
-      return fail((e as Error).message)
-    }
-    if (info.approval !== 'approved') {
-      const why = info.rejectionReason ? ` (${info.rejectionReason})` : ''
-      return fail(`WhatsApp has not approved this template yet: it is "${info.approval}"${why}. Save it once it shows approved in WhatsApp Manager.`)
-    }
-    if (!info.body.trim()) return fail('This template has no text Autoura can send.')
-    next = { ...was, meta: { name: info.name, language: info.language }, body: info.body }
-  } else {
-    if (!isContentSid(raw)) return fail('A Twilio template ID starts with HX and has 34 characters.')
-    let info
-    try {
-      info = await fetchTwilioTemplate(raw)
-    } catch {
-      return fail('Twilio has no template with this ID.')
-    }
-    if (info.approval !== 'approved') {
-      const why = info.rejectionReason ? ` (${info.rejectionReason})` : ''
-      return fail(`WhatsApp has not approved this template yet: it is "${info.approval}"${why}. Save it once it shows approved in Twilio.`)
-    }
-    if (!info.body.trim()) return fail('This template has no text Autoura can send.')
-    next = { ...was, contentSid: raw, body: info.body }
-  }
-  if ((next.contentSid || next.meta) && next.body) {
-    templates[lang] = { ...(next.contentSid && { contentSid: next.contentSid }), ...(next.meta && { meta: next.meta }), body: next.body }
-  } else {
-    delete templates[lang]
-  }
+  try {
+    const was = (await companyTemplates(tenant_id)).find(t => t.purpose === purpose && t.language === language)
+    let next: StoredTemplate
 
-  const { error } = await supabase
-    .from('tenants')
-    .update({ settings: withFollowUpTemplates(current?.settings, templates) as never })
-    .eq('id', tenant_id)
-  if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
-  return NextResponse.json({ success: true, data: { language: body.language, template: templates[body.language as keyof typeof templates] ?? null } })
+    if ('fields' in body) {
+      if (!was) return NextResponse.json({ success: false, error: 'This template is not saved yet.' }, { status: 404 })
+      const allowed: readonly string[] = purposeInfo(purpose).fields
+      const fields: unknown[] = Array.isArray(body.fields) ? body.fields : []
+      if (fields.length !== blanksIn(was.body) || !fields.every(f => typeof f === 'string' && allowed.includes(f))) return fail('Choose what goes in each blank.')
+      next = { ...was, fields: fields as TemplateField[] }
+    } else {
+      const asMeta = 'metaName' in body
+      const raw = String((asMeta ? body.metaName : body.contentSid) ?? '').trim()
+      const base: StoredTemplate = was ?? { purpose, language, body: '', fields: [], contentSid: null, meta: null, status: 'pending', category: null, rejectionReason: null }
+      if (!raw) {
+        next = asMeta ? { ...base, meta: null } : { ...base, contentSid: null }
+        if (!next.meta && !next.contentSid) {
+          await removeTemplate(tenant_id, purpose, language)
+          return NextResponse.json({ success: true, data: { template: null } })
+        }
+      } else {
+        if (asMeta && !isMetaTemplateName(raw)) return fail('A Meta template name has lower-case letters, digits and underscores only, as in WhatsApp Manager.')
+        if (!asMeta && !isContentSid(raw)) return fail('A Twilio template ID starts with HX and has 34 characters.')
+        let info: { approval: string; body: string; rejectionReason: string | null; category?: string | null }
+        let ids: Pick<StoredTemplate, 'meta' | 'contentSid'>
+        try {
+          if (asMeta) {
+            const found = await fetchMetaTemplate(raw, language, undefined, await ownMetaAccount(tenant_id))
+            info = found
+            ids = { contentSid: base.contentSid, meta: { name: found.name, language: found.language } }
+          } else {
+            info = await fetchTwilioTemplate(raw)
+            ids = { contentSid: raw, meta: base.meta }
+          }
+        } catch (e) {
+          return fail(asMeta ? (e as Error).message : 'Twilio has no template with this ID.')
+        }
+        if (['rejected', 'disabled', 'unsubmitted'].includes(info.approval)) {
+          return fail(`WhatsApp has not approved this template: it is "${info.approval}"${info.rejectionReason ? ` (${info.rejectionReason})` : ''}.`)
+        }
+        if (!info.body.trim()) return fail('This template has no text Autoura can send.')
+        next = {
+          ...base, ...ids, body: info.body, fields: fieldsFor(info.body, purpose, was),
+          status: info.approval, category: info.category ?? base.category, rejectionReason: info.rejectionReason,
+        }
+      }
+    }
+    await saveTemplate(tenant_id, next)
+    const provider = await providerForTenant(tenant_id)
+    return NextResponse.json({ success: true, data: { template: { ...next, problem: templateProblem(next, provider) } } })
+  } catch (error) {
+    return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 })
+  }
 }

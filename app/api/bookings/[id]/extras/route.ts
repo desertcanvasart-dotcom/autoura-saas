@@ -8,11 +8,12 @@
 // PRICED ('offered'). It is never created confirmed: confirming is a separate,
 // deliberate act because it is the act that moves money.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { extrasAdmin } from '@/lib/booking-extras-db'
 import { extrasTotal, isPriced, lineAmount, type BookingExtraLine } from '@/lib/booking-extras'
-import { roleDenied } from '@/lib/api-role-gate'
+import { costsDenied, roleDenied } from '@/lib/api-role-gate'
 import { closeSuggestion, openSuggestions, reopenSuggestion } from '@/lib/extras-chat/suggestions'
 import { chatRef } from '@/lib/extras-chat/chat-ref'
 
@@ -41,11 +42,13 @@ async function loadBooking(bookingId: string, tenantId: string) {
 export async function GET(_request: NextRequest, { params }: Ctx) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ error: auth.error }, { status: auth.status })
+  const hidden = costsDenied(auth.role)
+  if (hidden) return hidden
   const tenantId = auth.tenant_id
   const { id } = await params
 
   const booking = await loadBooking(id, tenantId)
-  if (!booking) return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
+  if (!booking) return NextResponse.json({ error: msg('Booking not found') }, { status: 404 })
 
   const [{ data, error }, suggestions] = await Promise.all([
     extrasAdmin()
@@ -57,7 +60,7 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
     openSuggestions(extrasAdmin(), tenantId, [id]),
   ])
 
-  if (error) return NextResponse.json({ error: 'Could not load extras' }, { status: 500 })
+  if (error) return NextResponse.json({ error: msg('Could not load extras') }, { status: 500 })
 
   const extras = (data ?? []) as unknown as BookingExtraLine[]
   const totals = extrasTotal(extras, booking.currency || 'EUR')
@@ -92,17 +95,17 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   const admin = extrasAdmin()
 
   const booking = await loadBooking(id, tenantId)
-  if (!booking) return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
+  if (!booking) return NextResponse.json({ error: msg('Booking not found') }, { status: 404 })
 
   const body = await request.json().catch(() => ({}))
 
   const title = typeof body?.title === 'string' ? body.title.trim() : ''
-  if (!title) return NextResponse.json({ error: 'A title is required' }, { status: 400 })
+  if (!title) return NextResponse.json({ error: msg('A title is required') }, { status: 400 })
 
   const kind = KINDS.has(body?.kind) ? body.kind : 'addon'
 
   const quantity = Number.isFinite(Number(body?.quantity)) ? Math.floor(Number(body.quantity)) : 1
-  if (quantity < 1) return NextResponse.json({ error: 'Quantity must be at least 1' }, { status: 400 })
+  if (quantity < 1) return NextResponse.json({ error: msg('Quantity must be at least 1') }, { status: 400 })
 
   // The price is optional — an extra can be recorded before it is quoted — but
   // half a price is not a price, so it is taken as a pair or not at all.
@@ -112,13 +115,13 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     ? (typeof body?.currency === 'string' && body.currency.trim() ? body.currency.trim().toUpperCase() : (booking.currency || 'EUR'))
     : null
   if (hasPrice && !isPriced({ unit_price: unitPrice, currency })) {
-    return NextResponse.json({ error: 'That price is not a usable amount' }, { status: 400 })
+    return NextResponse.json({ error: msg('That price is not a usable amount') }, { status: 400 })
   }
 
   const hasCost = body?.supplier_cost !== undefined && body?.supplier_cost !== null && body?.supplier_cost !== ''
   const supplierCost = hasCost ? Number(body.supplier_cost) : null
   if (hasCost && (!Number.isFinite(supplierCost as number) || (supplierCost as number) < 0)) {
-    return NextResponse.json({ error: 'That supplier cost is not a usable amount' }, { status: 400 })
+    return NextResponse.json({ error: msg('That supplier cost is not a usable amount') }, { status: 400 })
   }
 
   // A traveller-scoped extra has to be a traveller ON THIS BOOKING — a
@@ -131,7 +134,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
       .eq('id', body.passenger_id)
       .eq('booking_id', id)
       .maybeSingle()
-    if (!pax) return NextResponse.json({ error: 'That traveller is not on this booking' }, { status: 400 })
+    if (!pax) return NextResponse.json({ error: msg('That traveller is not on this booking') }, { status: 400 })
     passengerId = body.passenger_id
   }
 
@@ -174,10 +177,10 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   if (suggestionId) {
     try {
       const mine = await closeSuggestion(admin, { id: suggestionId, tenantId, bookingId: id, userId: auth.user.id, as: 'added' })
-      if (!mine) return NextResponse.json({ error: 'Someone has already dealt with this one.' }, { status: 409 })
+      if (!mine) return NextResponse.json({ error: msg('Someone has already dealt with this one.') }, { status: 409 })
     } catch (err) {
       console.error('booking extras: suggestion not taken', err instanceof Error ? err.message : err)
-      return NextResponse.json({ error: 'Could not add the extra' }, { status: 500 })
+      return NextResponse.json({ error: msg('Could not add the extra') }, { status: 500 })
     }
   }
 
@@ -185,7 +188,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   if (error) {
     if (suggestionId) await reopenSuggestion(admin, suggestionId, tenantId)
     console.error('booking extras: could not add', error)
-    return NextResponse.json({ error: 'Could not add the extra' }, { status: 500 })
+    return NextResponse.json({ error: msg('Could not add the extra') }, { status: 500 })
   }
 
   // Nothing is confirmed by creating one, so no money has moved and there is

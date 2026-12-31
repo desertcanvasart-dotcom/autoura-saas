@@ -5,8 +5,11 @@ import { createClient } from '@/app/supabase'
 import { Eye, EyeOff, Loader2, CheckCircle, XCircle } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 
 export default function ResetPasswordPage() {
+  const { t } = useI18n()
   const router = useRouter()
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -36,7 +39,7 @@ export default function ResetPasswordPage() {
       const code = query.get('code')
       if (tokenHash && query.get('type') === 'recovery') {
         const { error: otpError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' })
-        if (otpError) setError('This reset link has expired or was already used. Please request a new one.')
+        if (otpError) setError(msg('This reset link has expired or was already used. Please request a new one.'))
         setHasSession(!otpError)
         setSessionChecked(true)
         return
@@ -47,7 +50,7 @@ export default function ResetPasswordPage() {
         if (!existing) {
           const { error: codeError } = await supabase.auth.exchangeCodeForSession(code)
           if (codeError) {
-            setError('This reset link has to be opened in the same browser you requested it from, or it has expired. Request a new link here and open it on this device.')
+            setError(msg('This reset link has to be opened in the same browser you requested it from, or it has expired. Request a new link here and open it on this device.'))
             setHasSession(false)
             setSessionChecked(true)
             return
@@ -66,7 +69,7 @@ export default function ResetPasswordPage() {
         })
 
         if (sessionError) {
-          setError('Invalid or expired reset link. Please request a new one.')
+          setError(msg('Invalid or expired reset link. Please request a new one.'))
           setHasSession(false)
         } else if (data.session) {
           setHasSession(true)
@@ -87,12 +90,12 @@ export default function ResetPasswordPage() {
     setError(null)
 
     if (password.length < 8) {
-      setError('Password must be at least 8 characters')
+      setError(msg('Password must be at least 8 characters'))
       return
     }
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match')
+      setError(msg('Passwords do not match'))
       return
     }
 
@@ -114,7 +117,7 @@ export default function ResetPasswordPage() {
         router.push('/login')
       }, 2000)
     } catch (err: any) {
-      setError(err.message || 'Failed to reset password')
+      setError(err.message || msg('Failed to reset password'))
     } finally {
       setLoading(false)
     }
@@ -137,15 +140,15 @@ export default function ResetPasswordPage() {
           <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <XCircle className="w-8 h-8 text-red-600" />
           </div>
-          <h1 className="text-xl font-semibold text-gray-900 mb-2">Invalid or Expired Link</h1>
+          <h1 className="text-xl font-semibold text-gray-900 mb-2">{t('Invalid or Expired Link')}</h1>
           <p className="text-gray-600 mb-6">
-            {error || 'This password reset link is invalid or has expired. Please request a new one.'}
+            {t(error || 'This password reset link is invalid or has expired. Please request a new one.')}
           </p>
           <Link
             href="/forgot-password"
             className="inline-flex items-center justify-center px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-[#4f6339] transition-colors"
           >
-            Request New Link
+            {t('Request New Link')}
           </Link>
         </div>
       </div>
@@ -160,11 +163,11 @@ export default function ResetPasswordPage() {
           <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <CheckCircle className="w-8 h-8 text-green-600" />
           </div>
-          <h1 className="text-xl font-semibold text-gray-900 mb-2">Password Reset!</h1>
+          <h1 className="text-xl font-semibold text-gray-900 mb-2">{t('Password Reset!')}</h1>
           <p className="text-gray-600 mb-4">
-            Your password has been successfully reset.
+            {t('Your password has been successfully reset.')}
           </p>
-          <p className="text-sm text-gray-500">Redirecting to login...</p>
+          <p className="text-sm text-gray-500">{t('Redirecting to login...')}</p>
         </div>
       </div>
     )
@@ -175,20 +178,20 @@ export default function ResetPasswordPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <div className="max-w-md w-full">
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-900">Reset Password</h1>
-          <p className="text-gray-600 mt-2">Enter your new password</p>
+          <h1 className="text-2xl font-bold text-gray-900">{t('Reset Password')}</h1>
+          <p className="text-gray-600 mt-2">{t('Enter your new password')}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-lg p-6 space-y-4">
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">
-              {error}
+              {t(error)}
             </div>
           )}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              New Password
+              {t('New Password')}
             </label>
             <div className="relative">
               <input
@@ -196,7 +199,7 @@ export default function ResetPasswordPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-4 pr-10 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                placeholder="Enter new password"
+                placeholder={t('Enter new password')}
                 required
                 minLength={8}
               />
@@ -208,12 +211,12 @@ export default function ResetPasswordPage() {
                 {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
             </div>
-            <p className="text-xs text-gray-500 mt-1">Must be at least 8 characters</p>
+            <p className="text-xs text-gray-500 mt-1">{t('Must be at least 8 characters')}</p>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Confirm Password
+              {t('Confirm Password')}
             </label>
             <div className="relative">
               <input
@@ -221,7 +224,7 @@ export default function ResetPasswordPage() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                placeholder="Confirm new password"
+                placeholder={t('Confirm new password')}
                 required
               />
             </div>
@@ -235,10 +238,10 @@ export default function ResetPasswordPage() {
             {loading ? (
               <>
                 <Loader2 className="w-5 h-5 animate-spin" />
-                Resetting...
+                {t('Resetting...')}
               </>
             ) : (
-              'Reset Password'
+              t('Reset Password')
             )}
           </button>
         </form>

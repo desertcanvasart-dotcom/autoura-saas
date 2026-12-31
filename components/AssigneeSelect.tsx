@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { msg } from '@/lib/i18n/core'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { UserCircle, Loader2, Check } from 'lucide-react'
 
 interface TeamMember {
@@ -39,6 +41,7 @@ export default function AssigneeSelect({
   disabled = false,
   className = '',
 }: AssigneeSelectProps) {
+  const { t } = useI18n()
   const [members, setMembers] = useState<TeamMember[]>([])
   const [selected, setSelected] = useState<string | null>(value)
   const [loading, setLoading] = useState(true)
@@ -61,7 +64,7 @@ export default function AssigneeSelect({
           setMembers(result.data || [])
         }
       } catch {
-        if (!cancelled) setError('Could not load the team list')
+        if (!cancelled) setError(msg('Could not load the team list'))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -93,7 +96,7 @@ export default function AssigneeSelect({
       if (!response.ok || result.success === false) {
         // Roll back so the control keeps showing what is actually stored.
         setSelected(previous)
-        setError(result.error || 'Could not save the assignment')
+        setError(t(result.error || 'Could not save the assignment'))
         return
       }
 
@@ -102,7 +105,7 @@ export default function AssigneeSelect({
       onSaved?.(assigneeId)
     } catch {
       setSelected(previous)
-      setError('Could not save the assignment')
+      setError(t('Could not save the assignment'))
     } finally {
       setSaving(false)
     }
@@ -115,7 +118,7 @@ export default function AssigneeSelect({
         className="text-sm text-gray-500 flex items-center gap-1.5"
       >
         <UserCircle className="w-4 h-4" />
-        Assigned to
+        {t('Assigned to')}
       </label>
 
       <div className="mt-1 flex items-center gap-2">
@@ -126,7 +129,7 @@ export default function AssigneeSelect({
           disabled={disabled || loading || saving}
           className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#2d3b2d]/20 focus:border-[#2d3b2d] disabled:bg-gray-50 disabled:text-gray-500"
         >
-          <option value="">{loading ? 'Loading team…' : 'Unassigned'}</option>
+          <option value="">{loading ? t('Loading team…') : t('Unassigned')}</option>
           {members.map((member) => (
             <option key={member.id} value={member.id}>
               {member.name}
@@ -139,11 +142,11 @@ export default function AssigneeSelect({
         {saved && !saving && <Check className="w-4 h-4 text-green-600 shrink-0" />}
       </div>
 
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-sm text-red-600">{t(error)}</p>}
 
       {!loading && members.length === 0 && !error && (
         <p className="mt-1 text-sm text-gray-500">
-          No active team members yet — add them in Settings → Team.
+          {t('No active team members yet — add them in Settings → Team.')}
         </p>
       )}
     </div>

@@ -6,6 +6,7 @@
 // media), goes to Claude's vision, and its words are kept on the message
 // (lib/whatsapp/photo-text.ts) so the next Parse costs nothing.
 
+import { billTo } from '@/lib/ai/usage'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createMessageWithRetry, replyText } from '@/lib/ai/anthropic-client'
 import { CLAUDE_MODEL } from '@/lib/ai/models'
@@ -47,7 +48,7 @@ export async function readMessagePhoto(admin: SupabaseClient, row: VoiceRow): Pr
   try {
     const bytes = await fetchMessageAudio(admin, row)
     if (bytes.byteLength > MAX_IMAGE_BYTES) throw new Error('The photo is too large to read (over 5 MB).')
-    const text = await describeImage(bytes, row.media_type || 'image/jpeg')
+    const text = await billTo(row.tenant_id, 'WhatsApp photos', () => describeImage(bytes, row.media_type || 'image/jpeg'))
     photo = /^not about the trip\.?$/i.test(text) ? { status: 'done', text: '', at: new Date().toISOString() } : { status: 'done', text, at: new Date().toISOString() }
   } catch (err) {
     console.error('reading a WhatsApp photo failed:', err instanceof Error ? err.message : err)

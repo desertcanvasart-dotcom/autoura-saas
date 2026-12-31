@@ -1,6 +1,7 @@
 // API Route: /api/itineraries/[id]/days/[dayId]/services/[serviceId]/route.ts
 // Updated to handle transport-specific fields
 
+import { msg } from '@/lib/i18n/core'
 import { requireAuth } from '@/lib/supabase-server'
 import { NextResponse } from 'next/server'
 
@@ -21,7 +22,7 @@ export async function PUT(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -79,7 +80,7 @@ export async function PUT(
   } catch (error) {
     console.error('Server error:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -102,7 +103,7 @@ export async function DELETE(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -127,7 +128,7 @@ export async function DELETE(
   } catch (error) {
     console.error('Server error:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -150,7 +151,7 @@ export async function GET(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -187,7 +188,7 @@ export async function GET(
   } catch (error) {
     console.error('Server error:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }

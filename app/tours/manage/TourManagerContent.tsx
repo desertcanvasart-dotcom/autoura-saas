@@ -56,6 +56,7 @@ import {
 
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { useTierConfigs, useVocabulary } from '@/components/vocabulary'
+import { isOnRequestVehicle } from '@/lib/pricing/people-prices'
 import { suggestTourType, durationForType, isSingleDayType } from '@/lib/tours/tour-type'
 import { namesSeveralPlaces, severalPlacesReason } from '@/lib/tours/day-city'
 import { applyDayForm, wordedAttractions } from '@/lib/tours/day-edit'
@@ -488,6 +489,18 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
   const [dayTransportLines, setDayTransportLines] = useState<TransportLine[] | null>(null)
   const [transportPreview, setTransportPreview] = useState<Array<{ serviceType: string; city: string; route?: { from: string; to: string }; vehicleType: string; label: string; cost: number | null; reason?: string; rateName?: string; derived: boolean }> | null>(null)
   const { items: transportTypeItems, labelFor: transportTypeLabel } = useVocabulary('transport_service_type')
+  // The vehicles a day has to ask for (a 4x4): offered on each transport line.
+  const { items: vehicleTypeItems } = useVocabulary('vehicle_type')
+  const jeeps = vehicleTypeItems.filter(isOnRequestVehicle)
+  /** The day's lines as the rules set them, to change from there. */
+  const automaticLines = (): TransportLine[] => (transportPreview ?? []).map(l => ({ service_type: l.serviceType, ...(l.route ? { from: l.route.from, to: l.route.to } : { city: l.city }) }))
+  const vehicleChoice = (value: string | undefined, onPick: (v: string | undefined) => void) => (jeeps.length === 0 && !value ? null : (
+    <select value={value ?? ''} onChange={e => onPick(e.target.value || undefined)} aria-label="Vehicle" className="px-1.5 py-1 border border-gray-300 rounded bg-white">
+      <option value="">Car for the group</option>
+      {jeeps.map(j => <option key={j.key} value={j.key}>{j.label}</option>)}
+      {value && !jeeps.some(j => j.key === value) && <option value={value}>{value}</option>}
+    </select>
+  ))
   // Boarding / leaving the ship: only what the operator set.
   const [dayCruiseAssist, setDayCruiseAssist] = useState<{ embark?: boolean; disembark?: boolean }>({})
   const [dayNoSightseeing, setDayNoSightseeing] = useState(false)
@@ -939,7 +952,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
               Transport this day{dayTransportLines ? <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">Changed on this day</span> : <span className="ml-2 text-xs text-gray-500">automatic</span>}
             </span>
             <div className="flex gap-2">
-              <button type="button" onClick={() => setDayTransportLines(prev => [...(prev ?? (transportPreview ?? []).map(l => ({ service_type: l.serviceType, ...(l.route ? { from: l.route.from, to: l.route.to } : { city: l.city }) }))), { service_type: transportTypeItems[0]?.key ?? 'day_tour', city: dayCity.trim() || undefined }])}
+              <button type="button" onClick={() => setDayTransportLines(prev => [...(prev ?? automaticLines()), { service_type: transportTypeItems[0]?.key ?? 'day_tour', city: dayCity.trim() || undefined }])}
                 className="px-2 py-1 text-xs rounded border border-gray-300 bg-white hover:bg-gray-50">+ Add a line</button>
               {dayTransportLines && (
                 <button type="button" onClick={() => setDayTransportLines(null)} className="px-2 py-1 text-xs rounded border border-gray-300 bg-white hover:bg-gray-50">Reset to automatic</button>
@@ -953,7 +966,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                 const shown = transportPreview?.[n]
                 return (
                   <div key={n} className="flex items-center gap-1 flex-wrap text-xs">
-                    <select value={line.service_type} onChange={e => setDayTransportLines(prev => (prev ?? []).map((l, i) => (i === n ? { service_type: e.target.value, ...(isIntercityType(e.target.value) ? { from: l.from, to: l.to } : { city: l.city }) } : l)))}
+                    <select value={line.service_type} onChange={e => setDayTransportLines(prev => (prev ?? []).map((l, i) => (i === n ? { service_type: e.target.value, ...(isIntercityType(e.target.value) ? { from: l.from, to: l.to } : { city: l.city }), ...(l.vehicle_type ? { vehicle_type: l.vehicle_type } : {}) } : l)))}
                       className="px-1.5 py-1 border border-gray-300 rounded bg-white">
                       {transportTypeItems.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
                     </select>
@@ -966,6 +979,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                     ) : (
                       <input value={line.city ?? ''} placeholder={dayCity.trim() || 'city'} aria-label="City" onChange={e => setDayTransportLines(prev => (prev ?? []).map((l, i) => (i === n ? { ...l, city: e.target.value } : l)))} className="w-28 px-1.5 py-1 border border-gray-300 rounded" />
                     )}
+                    {vehicleChoice(line.vehicle_type, v => setDayTransportLines(prev => (prev ?? []).map((l, i) => (i === n ? { ...l, vehicle_type: v } : l))))}
                     <span className={shown?.cost != null ? 'text-gray-700' : 'text-red-600'}>
                       {shown ? (shown.cost != null ? `${shown.cost.toFixed(2)} (${shown.vehicleType}${shown.rateName ? `, ${shown.rateName}` : ''})` : `No rate — ${shown.reason}`) : '…'}
                     </span>
@@ -982,10 +996,11 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                 <div key={n} className="flex items-center gap-2 text-xs">
                   <span className="text-gray-700">{transportTypeLabel(l.serviceType) || l.label}</span>
                   <span className="text-gray-500">{l.route ? `${l.route.from} → ${l.route.to}` : l.city}</span>
+                  {vehicleChoice(undefined, v => setDayTransportLines(automaticLines().map((x, i) => (i === n ? { ...x, vehicle_type: v } : x))))}
                   <span className={l.cost != null ? 'text-gray-700' : 'text-red-600'}>{l.cost != null ? `${l.cost.toFixed(2)} (${l.vehicleType}${l.rateName ? `, ${l.rateName}` : ''})` : `No rate — ${l.reason}`}</span>
                 </div>
               ))}
-              <p className="text-xs text-gray-500">Decided by the rules from the day’s city, sightseeing and travel. Add or change a line to set it yourself.</p>
+              <p className="text-xs text-gray-500">Decided by the rules from the day’s city, sightseeing and travel. Add or change a line to set it yourself{jeeps.length > 0 ? `: for a ${jeeps.map(j => j.label).join(' or ')} day, choose it on the line, or add a line for it beside the car` : ''}.</p>
             </div>
           )}
         </div>

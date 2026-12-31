@@ -2,6 +2,8 @@
 // The Clients page's Cards and Compact views, its view switch and its page
 // bar (lib/clients/list-paging). The Table view stays in the page.
 
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 import Link from 'next/link'
 import { Star, Table2, LayoutGrid, List, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Mail, Phone } from 'lucide-react'
 import { clientStageBadge, clientStageLabel } from '@/lib/client-stage'
@@ -111,37 +113,38 @@ export function ClientCompact({ clients, currency }: { clients: ListClient[]; cu
   )
 }
 
-export function PageBar({ page, pages, first, last, total, pageSize, onPage, onPageSize, what = 'Clients', frame = 'border-t border-gray-200' }: {
+export function PageBar({ page, pages, first, last, total, pageSize, onPage, onPageSize, what = msg('Clients'), frame = 'border-t border-gray-200' }: {
   page: number; pages: number; first: number; last: number; total: number; pageSize: number
   onPage: (p: number) => void; onPageSize: (n: number) => void
   /** For the page-size label: "Clients per page". */
   what?: string
   frame?: string
 }) {
+  const { t } = useI18n()
   const btn = 'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2 text-sm disabled:opacity-40 disabled:cursor-default'
   return (
     <div className={`flex flex-col items-center justify-between gap-3 px-4 py-3 sm:flex-row ${frame}`}>
       <div className="flex items-center gap-2 text-sm text-gray-600">
-        <span>Showing {first}–{last} of {total}</span>
+        <span>{t('Showing {first}–{last} of {total}', { first, last, total })}</span>
         <span className="text-gray-300">·</span>
         <label className="flex items-center gap-1.5">
-          <select value={pageSize} onChange={e => onPageSize(Number(e.target.value))} aria-label={`${what} per page`}
+          <select value={pageSize} onChange={e => onPageSize(Number(e.target.value))} aria-label={t('{what} per page', { what: t(what) })}
             className="rounded-md border border-gray-300 px-1.5 py-1 text-sm">
             {PAGE_SIZES.map(n => <option key={n} value={n}>{n}</option>)}
           </select>
-          per page
+          {t('per page')}
         </label>
       </div>
       {pages > 1 && (
-        <nav className="flex items-center gap-1" aria-label="Pages">
-          <button type="button" className={`${btn} border-gray-300 text-gray-600 hover:bg-gray-50`} onClick={() => onPage(1)} disabled={page === 1} aria-label="First page"><ChevronsLeft className="h-4 w-4" /></button>
-          <button type="button" className={`${btn} border-gray-300 text-gray-600 hover:bg-gray-50`} onClick={() => onPage(page - 1)} disabled={page === 1} aria-label="Previous page"><ChevronLeft className="h-4 w-4" /></button>
+        <nav className="flex items-center gap-1" aria-label={t('Pages')}>
+          <button type="button" className={`${btn} border-gray-300 text-gray-600 hover:bg-gray-50`} onClick={() => onPage(1)} disabled={page === 1} aria-label={t('First page')}><ChevronsLeft className="h-4 w-4" /></button>
+          <button type="button" className={`${btn} border-gray-300 text-gray-600 hover:bg-gray-50`} onClick={() => onPage(page - 1)} disabled={page === 1} aria-label={t('Previous page')}><ChevronLeft className="h-4 w-4" /></button>
           {pageNumbers(page, pages).map(n => (
             <button key={n} type="button" onClick={() => onPage(n)} aria-current={n === page ? 'page' : undefined}
               className={`${btn} ${n === page ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{n}</button>
           ))}
-          <button type="button" className={`${btn} border-gray-300 text-gray-600 hover:bg-gray-50`} onClick={() => onPage(page + 1)} disabled={page === pages} aria-label="Next page"><ChevronRight className="h-4 w-4" /></button>
-          <button type="button" className={`${btn} border-gray-300 text-gray-600 hover:bg-gray-50`} onClick={() => onPage(pages)} disabled={page === pages} aria-label="Last page"><ChevronsRight className="h-4 w-4" /></button>
+          <button type="button" className={`${btn} border-gray-300 text-gray-600 hover:bg-gray-50`} onClick={() => onPage(page + 1)} disabled={page === pages} aria-label={t('Next page')}><ChevronRight className="h-4 w-4" /></button>
+          <button type="button" className={`${btn} border-gray-300 text-gray-600 hover:bg-gray-50`} onClick={() => onPage(pages)} disabled={page === pages} aria-label={t('Last page')}><ChevronsRight className="h-4 w-4" /></button>
         </nav>
       )}
     </div>

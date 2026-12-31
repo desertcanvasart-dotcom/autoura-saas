@@ -14,12 +14,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { rateCurrencyWriteField } from '@/lib/rates/rate-currency'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
-import { roleDenied } from '@/lib/api-role-gate'
+import { costsDenied, roleDenied } from '@/lib/api-role-gate'
 import { loadVocabularyForTenant } from '@/lib/vocabulary-server'
 import { resolveVocabularyKey } from '@/lib/vocabulary'
 import { resolveCardSights, resolveZoneChoice } from '@/lib/rates/city-zones'
 import { loadCityZones } from '@/lib/rates/hotel-zone'
 import { duplicateTransportCardMessage } from '@/lib/rates/transport-duplicate'
+import { cleanPeoplePrices, parsePeoplePrices } from '@/lib/pricing/people-prices'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +30,8 @@ export async function GET(request: NextRequest) {
     if (authResult.error !== null) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
+    const hidden = costsDenied(authResult.role)
+    if (hidden) return hidden
     const searchParams = request.nextUrl.searchParams
     const city = searchParams.get('city')
     const serviceType = searchParams.get('serviceType')
@@ -68,6 +71,9 @@ export interface VehiclePayload {
   rate_non_eur?: string | number
   capacity_min?: string | number
   capacity_max?: string | number
+  /** A jeep: the whole car's price with 1 person, 2, 3 … Its length is what
+   *  one car takes. Not sent = the card keeps the list it has. */
+  people_prices?: Array<string | number> | null
 }
 
 /** Route-level code — one per route, no vehicle suffix. */
@@ -94,13 +100,16 @@ export async function saveRoute(tenantId: string, body: Record<string, any>, exi
     : body.vehicle_type ? [{ vehicle_type: body.vehicle_type, rate_eur: body.base_rate_eur, rate_non_eur: body.base_rate_non_eur ?? body.base_rate_non, capacity_min: body.capacity_min, capacity_max: body.capacity_max }] : []
 
   const vocab = await loadVocabularyForTenant(admin, tenantId, 'vehicle_type')
-  const offered: Array<{ key: string; rate_eur: number; rate_non_eur: number; capacity_min: number | null; capacity_max: number | null }> = []
+  const offered: Array<{ key: string; rate_eur: number; rate_non_eur: number; capacity_min: number | null; capacity_max: number | null; people_prices?: number[] | null }> = []
   for (const v of vehiclesIn) {
-    const rate = Number(v.rate_eur)
+    const byPeople = Array.isArray(v.people_prices) && v.people_prices.some(p => String(p ?? '').trim() !== '') ? v.people_prices : null
+    const list = byPeople ? cleanPeoplePrices(byPeople, vocab.find(i => i.key === v.vehicle_type)?.label ?? String(v.vehicle_type)) : null
+    if (list && !list.ok) return { status: 400, json: { success: false, error: list.error } }
+    const rate = list?.ok ? list.full : Number(v.rate_eur)
     if (!Number.isFinite(rate) || rate <= 0) continue // blank = not offered on this route
     const key = vocab.length ? resolveVocabularyKey(vocab, v.vehicle_type) : String(v.vehicle_type || '').trim().toLowerCase()
     if (!key) return { status: 400, json: { success: false, error: `Vehicle "${v.vehicle_type}" is not in your vehicle list (Settings → Your vocabulary)` } }
-    const min = Math.trunc(Number(v.capacity_min)); const max = Math.trunc(Number(v.capacity_max))
+    const min = Math.trunc(Number(v.capacity_min)); const max = byPeople ? byPeople.length : Math.trunc(Number(v.capacity_max))
     if (Number.isFinite(min) && Number.isFinite(max) && min > max) {
       return { status: 400, json: { success: false, error: `${key}: capacity min cannot exceed max` } }
     }
@@ -111,6 +120,7 @@ export async function saveRoute(tenantId: string, body: Record<string, any>, exi
       rate_non_eur: rate,
       capacity_min: Number.isFinite(min) && min > 0 ? min : null,
       capacity_max: Number.isFinite(max) && max > 0 ? max : null,
+      ...(list?.ok ? { people_prices: list.prices } : v.people_prices !== undefined ? { people_prices: null } : {}),
     })
   }
   if (offered.length === 0) return { status: 400, json: { success: false, error: 'At least one vehicle needs a rate' } }
@@ -193,6 +203,10 @@ export async function saveRoute(tenantId: string, body: Record<string, any>, exi
       capacity_max: v.capacity_max,
     }
     const current = byKey.get(v.key)
+    // The list is written when it says something: a new one, or one replaced.
+    if (v.people_prices !== undefined && (v.people_prices || parsePeoplePrices(current?.people_prices))) {
+      Object.assign(row, { people_prices: v.people_prices })
+    }
     if (current) {
       const { data, error } = await admin.from('transportation_rates').update(row).eq('id', current.id).eq('tenant_id', tenantId).select().single()
       if (error) {

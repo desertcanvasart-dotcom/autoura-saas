@@ -3,6 +3,7 @@
 // No conditionals about day type. Just math.
 // ============================================
 
+import { isNoVehicle, vehicleCount, vehicleThatSeats } from '@/lib/pricing/route-vehicles'
 import type {
   GridDay, GridConfig, SlotValue, SelectedItem, RateOption,
   DayCalc, GridTotals, PaxRangeResult, SLOT_DEFINITIONS,
@@ -13,7 +14,7 @@ import { childCosts, childParty, type ChildCost, type ChildParty } from '@/lib/p
 import { soldItems, customAmountSold } from './guide-rule'
 import { BASIS_SLOTS, itemCost, itemBasis } from './item-basis'
 import { unitsFor } from '@/lib/pricing/pricing-basis'
-import { soldAccommodationItems } from './single-supplement'
+import { isStaySlot, soldStayItems, stayParts } from './single-supplement'
 
 // --- Helpers ---
 
@@ -64,14 +65,14 @@ function addSlotCost(slot: SlotValue, config: GridConfig, into: { group: number;
     into.group += cost
 
   } else if (PP_SLOT_IDS.has(slot.slotId)) {
-    if (slot.slotId === 'accommodation') {
-      // Accommodation: pp_double_eur is already a per-person rate; a party
+    if (isStaySlot(slot.slotId)) {
+      // Hotel or ship: pp_double_eur is already a per-person rate; a party
       // of one also pays the single supplement (single-supplement.ts). A
       // typed amount is per person and wins, as in every slot and the save.
       if (slot.customAmount > 0) {
         into.perPerson += slot.customAmount
       } else {
-        into.perPerson += soldAccommodationItems(slot.selectedItems, pax)
+        into.perPerson += soldStayItems(slot.slotId, slot.selectedItems, pax)
           .reduce((sum, item) => sum + getRate(item, passport), 0)
       }
     } else {
@@ -111,7 +112,7 @@ export function childLines(slot: SlotValue, config: GridConfig, party: ChildPart
   if (slot.customAmount > 0) {
     return PP_SLOT_IDS.has(slot.slotId) ? [line(null, null, slot.customAmount, { typed: slot.childAmounts })] : []
   }
-  const items = slot.slotId === 'accommodation' ? soldAccommodationItems(slot.selectedItems, pax) : slot.selectedItems
+  const items = soldStayItems(slot.slotId, slot.selectedItems, pax)
   return items.flatMap((item, i) => {
     const perPerson = BASIS_SLOTS.has(slot.slotId)
       ? itemBasis(slot.slotId, item) === 'per_person'
@@ -183,7 +184,7 @@ export function sheetCostByType(
   config: GridConfig,
   pax: number,
   tierIndex: TransportTierIndex,
-  opts?: { throughoutGroupExtraEur?: number; throughoutExtraSeats?: number; leader?: boolean },
+  opts?: { throughoutGroupExtraEur?: number; leader?: boolean },
 ): Partial<Record<MarkupType, number>> {
   const byType: Partial<Record<MarkupType, number>> = {}
   const add = (type: MarkupType, amount: number) => { byType[type] = (byType[type] ?? 0) + amount }
@@ -192,15 +193,15 @@ export function sheetCostByType(
     for (const slot of day.slots) {
       if (slot.slotId === 'route') continue
       const cost = { group: 0, perPerson: 0 }
-      addSlotCost(slot, { ...config, pax: slot.slotId === 'accommodation' ? Math.max(2, pax) : leader && BASIS_SLOTS.has(slot.slotId) ? pax + 1 : pax }, cost)
+      addSlotCost(slot, { ...config, pax: isStaySlot(slot.slotId) ? Math.max(2, pax) : leader && BASIS_SLOTS.has(slot.slotId) ? pax + 1 : pax }, cost)
       // The tour leader costs one more person, in a single room.
       add(markupTypeOfSlot(slot.slotId), cost.group + cost.perPerson * (leader ? pax + 1 : pax))
-      if (leader && slot.slotId === 'accommodation' && !(slot.customAmount > 0)) {
-        add('stay', slot.selectedItems.slice(1).reduce((sum, item) => sum + getRate(item, config.passport), 0))
+      if (leader && isStaySlot(slot.slotId) && !(slot.customAmount > 0)) {
+        add(markupTypeOfSlot(slot.slotId), stayParts(slot.slotId, slot.selectedItems).supplements.reduce((sum, item) => sum + getRate(item, config.passport), 0))
       }
     }
   }
-  add('transport', transportForPax(days, config, pax + (opts?.throughoutExtraSeats ?? 0) + (leader ? 1 : 0), tierIndex))
+  add('transport', transportForPax(days, config, pax + (leader ? 1 : 0), tierIndex))
   add('guide', opts?.throughoutGroupExtraEur ?? 0)
   return byType
 }
@@ -306,6 +307,7 @@ const MARGIN_CAP = 200
 
 /** One vehicle tier of a transport row: a capacity band and its rates. */
 export interface TransportTier {
+  id: string
   capMin: number
   capMax: number
   rateEur: number
@@ -327,6 +329,7 @@ export function buildTransportTierIndex(routeOptions: RateOption[]): TransportTi
     if (sep === -1) continue // non-tiered — priced flat
     const rowId = opt.id.slice(0, sep)
     const tier: TransportTier = {
+      id: opt.id,
       capMin: opt.capacity_min ?? 1,
       capMax: opt.capacity_max ?? Number.MAX_SAFE_INTEGER,
       rateEur: opt.rateEur,
@@ -340,26 +343,29 @@ export function buildTransportTierIndex(routeOptions: RateOption[]): TransportTi
 }
 
 /**
- * Rate for one transport selection at a given pax count. A tier-encoded
- * selection (`rowId__tier`) is RE-RESOLVED to the vehicle whose capacity band
- * covers `pax` (falling back to the largest tier when the group exceeds every
- * band) — the stored tier's rate is ignored. A non-tiered selection (cruise
- * package, custom) is treated as a flat group cost at its stored rate.
+ * Cost of one transport selection for a group, or null when no vehicle seats
+ * it: that size is on request (lib/pricing/route-vehicles). A tier-encoded
+ * selection (`rowId__tier`) is RE-RESOLVED to the vehicle for the group, as the
+ * list and the save do (option-filters vehicleForPax); the stored tier's rate
+ * is ignored. Several of one vehicle, chosen by staff, carry the sizes they
+ * seat and no single vehicle does. A non-tiered selection (custom) is a flat
+ * group cost at its stored rate.
  */
 function resolveTransportRate(
   item: SelectedItem,
   pax: number,
   passport: 'eu' | 'non_eu',
   tierIndex: TransportTierIndex,
-): number {
+): number | null {
   const sep = item.rateId.indexOf('__')
   const tiers = sep === -1 ? undefined : tierIndex.get(item.rateId.slice(0, sep))
-  if (!tiers || tiers.length === 0) {
-    return passport === 'eu' ? item.rateEur : item.rateNonEur
-  }
-  const sorted = [...tiers].sort((a, b) => a.capMin - b.capMin)
-  const match = sorted.find(t => pax >= t.capMin && pax <= t.capMax) ?? sorted[sorted.length - 1]
-  return passport === 'eu' ? match.rateEur : match.rateNonEur
+  if (!tiers || tiers.length === 0) return isNoVehicle(item.rateId) ? null : getRate(item, passport)
+  const seat = (t: TransportTier) => ({ ...t, capacity_min: t.capMin, capacity_max: t.capMax })
+  const one = vehicleThatSeats(tiers.map(seat), pax)
+  if (one) return getRate(one, passport)
+  const { id, count } = vehicleCount(item.rateId)
+  const chosen = count > 1 ? tiers.find(t => t.id === id) : undefined
+  return chosen && chosen.capMax * count >= pax ? round2(getRate(chosen, passport) * count) : null
 }
 
 /**
@@ -399,17 +405,15 @@ function aggregateNonTransport(days: GridDay[], config: GridConfig) {
         groupFixed += slotTotal(slot, passport)
 
       } else if (PP_SLOT_IDS.has(slot.slotId)) {
-        if (slot.slotId === 'accommodation') {
+        if (isStaySlot(slot.slotId)) {
           // A typed amount wins, as in calculateDay and the save.
           if (slot.customAmount > 0) {
             perPerson += slot.customAmount
-          } else if (slot.selectedItems.length > 0) {
-            // First item = double-occupancy per-person rate; any further items
-            // are single-supplement add-ons (see SlotRow's `${id}_supp`).
-            perPerson += getRate(slot.selectedItems[0], passport)
-            for (let k = 1; k < slot.selectedItems.length; k++) {
-              singleSupplement += getRate(slot.selectedItems[k], passport)
-            }
+          } else {
+            // The double-occupancy per-person rate, and the supplement apart.
+            const { beds, supplements } = stayParts(slot.slotId, slot.selectedItems)
+            for (const item of beds) perPerson += getRate(item, passport)
+            for (const item of supplements) singleSupplement += getRate(item, passport)
           }
         } else {
           perPerson += slotTotal(slot, passport)
@@ -453,10 +457,18 @@ function transportForPax(
       continue
     }
     for (const item of slot.selectedItems) {
-      total += resolveTransportRate(item, pax, passport, tierIndex)
+      total += resolveTransportRate(item, pax, passport, tierIndex) ?? 0
     }
   }
   return total
+}
+
+/** Does a group of this size have a route no vehicle seats it on? */
+function onRequestAt(days: GridDay[], config: GridConfig, people: number, tierIndex: TransportTierIndex): boolean {
+  return days.some(day => {
+    const slot = day.slots.find(s => s.slotId === 'route')
+    return !!slot && !(slot.customAmount > 0) && slot.selectedItems.some(item => resolveTransportRate(item, people, config.passport, tierIndex) === null)
+  })
 }
 
 /**
@@ -475,15 +487,13 @@ export function calculatePaxRange(
     paxTo?: number
     /** Throughout guide (B-item 3): his extras join the group-fixed costs
      *  (the sheet keeps the meal lines at every count — the documented
-     *  approximation), and every vehicle sizes at pax+1 — stacking with
-     *  the tour leader row's own +1. */
+     *  approximation). His seat is never counted when a vehicle is chosen
+     *  (owner, 2026-12-29); a tour leader is a traveller, and is. */
     throughoutGroupExtraEur?: number
-    throughoutExtraSeats?: number
   },
 ): PaxRangeResult {
   const safeMargin = Math.max(0, Math.min(isNaN(config.marginPercent) ? 0 : config.marginPercent, MARGIN_CAP))
   const { groupFixed, perPerson, singleSupplement } = aggregateNonTransport(days, config)
-  const extraSeats = opts?.throughoutExtraSeats ?? 0
 
   // The per-pax math is the shared core primitive — the grid only supplies the
   // shape-specific bits: aggregates, a tier-index transport resolver, and the
@@ -493,7 +503,8 @@ export function calculatePaxRange(
     perPerson,
     marginPercent: safeMargin,
     // Transport and per-unit items are the costs that step with group size.
-    transportAt: (pax) => transportForPax(days, config, pax + extraSeats, tierIndex) + unitCostsForPax(days, config, pax),
+    transportAt: (pax) => transportForPax(days, config, pax, tierIndex) + unitCostsForPax(days, config, pax),
+    onRequestAt: (people) => onRequestAt(days, config, people, tierIndex),
     tourLeaderCost: perPerson + singleSupplement,
     // Each size by its own costs: one size's overall markup is never another's.
     markupAdjustmentAt: config.markupByType

@@ -2,7 +2,8 @@
 
 import { partDeposit } from '@/lib/bookings/deposit'
 import { previewBeforeSend } from '@/lib/email/show-preview'
-import { bookingPartyText } from '@/lib/quotes/quote-travellers'
+import { msg } from '@/lib/i18n/core'
+import { useBookingWords } from '@/components/booking/useBookingWords'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { use } from 'react'
@@ -121,20 +122,39 @@ const STATUS_COLORS: Record<string, { bg: string; text: string; icon: any }> = {
 // What the statuses read as: "Paid Full" and "Pending Deposit" were the raw
 // codes title-cased, and the payment toast showed the code itself.
 const STATUS_LABELS: Record<string, string> = {
-  pending_deposit: 'Awaiting deposit',
-  confirmed: 'Confirmed',
-  paid_full: 'Paid in full',
-  in_progress: 'In progress',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
+  pending_deposit: msg('Awaiting deposit'),
+  confirmed: msg('Confirmed'),
+  paid_full: msg('Paid in full'),
+  in_progress: msg('In progress'),
+  completed: msg('Completed'),
+  cancelled: msg('Cancelled'),
 }
 const statusLabel = (status: string | null | undefined) =>
   STATUS_LABELS[status ?? ''] ?? String(status ?? '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+
+const TABS: ReadonlyArray<[string, string]> = [
+  ['overview', msg('Overview')], ['suppliers', msg('Suppliers')], ['passengers', msg('Passengers')],
+  ['payments', msg('Payments')], ['cash', msg('Trip cash')], ['documents', msg('Documents')],
+]
+const PASSENGER_TYPES: Record<string, string> = { adult: msg('Adult'), child: msg('Child'), infant: msg('Infant'), tour_leader: msg('Tour leader') }
+const PAYMENT_TYPES: Record<string, string> = {
+  deposit: msg('Deposit'), installment: msg('Installment'), balance: msg('Balance'), full_payment: msg('Full Payment'), refund: msg('Refund'), penalty: msg('Penalty'),
+}
+const PAYMENT_METHODS: Record<string, string> = { bank_transfer: msg('Bank Transfer'), credit_card: msg('Credit Card'), cash: msg('Cash'), paypal: 'PayPal', stripe: 'Stripe', tab: 'Tab', other: msg('Other') }
+const PAYMENT_STATES: Record<string, string> = {
+  pending: msg('Pending'), received: msg('Received'), cleared: msg('Cleared'), failed: msg('Failed'), refunded: msg('Refunded'), cancelled: msg('Cancelled'),
+}
+const DOC_KINDS: Record<string, string> = { passport: msg('Passport'), other: msg('Other') }
+/** A word from the list; one the list does not have, as it is stored. */
+const wordFor = (words: Record<string, string>, code: string | null | undefined) => words[code ?? ''] ?? String(code ?? '').replace(/_/g, ' ')
 
 export default function BookingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
   const router = useRouter()
   const [booking, setBooking] = useState<Booking | null>(null)
+  const { t, tn, locale, date, amount, bookingParty } = useBookingWords()
+  /** An amount in the booking's currency. */
+  const cost = (value: number) => amount(value, booking?.currency ?? '') ?? ''
   const [passengers, setPassengers] = useState<Passenger[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
   const [loading, setLoading] = useState(true)
@@ -144,7 +164,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
     const tab = q.get('tab')
-    if (tab && ['overview', 'suppliers', 'passengers', 'payments', 'cash', 'documents'].includes(tab)) setActiveTab(tab)
+    if (tab && TABS.some(([key]) => key === tab)) setActiveTab(tab)
     setFocusLineId(q.get('line'))
   }, [])
   const { isAdmin, isManager, isViewer } = useRole()
@@ -239,33 +259,50 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
     fetchChangeRequests()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const resolveChangeRequest = async (cid: string, action: 'approve' | 'reject') => {
+  const resolveChangeRequest = async (cid: string, action: 'approve' | 'reject', vehicles?: 'change' | 'keep') => {
     if (resolvingCR) return
     setResolvingCR(cid)
     try {
       const res = await fetch(`/api/bookings/${resolvedParams.id}/change-requests/${cid}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, ...(vehicles ? { vehicles } : {}) }),
       })
       const data = await res.json().catch(() => ({}))
+      // A day's vehicle does not seat the larger group: staff decide.
+      if (data.reason === 'vehicles' && !vehicles) {
+        setResolvingCR(null)
+        const list = (data.changes as Array<{ dayNumber: number; from: string; oldCost: number; to: { name: string; cost: number } | null }>)
+        const text = list.map(c => c.to
+          ? t('Day {n}: {from} ({oldCost}) → {to} ({cost})', { n: c.dayNumber, from: c.from, oldCost: c.oldCost, to: c.to.name, cost: c.to.cost })
+          : t('Day {n}: {from} — no one vehicle seats {people}; arrange it by hand', { n: c.dayNumber, from: c.from, people: data.people })).join('\n')
+        const answer = await choose({
+          title: t('{people} travellers do not fit every vehicle', { people: data.people }),
+          message: `${text}\n\n${t('Costs are in {currency}. Tell the transport supplier yourself: their booking is not changed.', { currency: data.currency || t("the trip's currency") })}`,
+          confirmText: list.some(c => c.to) ? t('Approve and change vehicles') : t('Approve'),
+          otherText: t('Approve, keep vehicles'),
+          variant: 'warning',
+        })
+        if (answer) await resolveChangeRequest(cid, action, answer === 'main' ? 'change' : 'keep')
+        return
+      }
       if (res.ok && data.success) {
         if (action === 'approve') {
           const r = data.reprice
           showToast('success', r?.method === 'per_person'
-            ? `Approved — ${data.added} traveller(s) added, total now ${r.newTotal}`
-            : `Approved — ${data.added} traveller(s) added; price them by hand (${r?.reason ?? 'no per-person base'})`)
+            ? tn(data.added, { one: 'Approved — {count} traveller added, total now {total}', other: 'Approved — {count} travellers added, total now {total}' }, { total: amount(r.newTotal, booking?.currency ?? '') ?? '' })
+            : tn(data.added, { one: 'Approved — {count} traveller added; price them by hand ({why})', other: 'Approved — {count} travellers added; price them by hand ({why})' }, { why: t(r?.reason ?? 'no per-person base') }))
         } else {
-          showToast('info', 'Request rejected')
+          showToast('info', t('Request rejected'))
         }
         fetchChangeRequests()
         fetchBooking()
         fetchPassengers()
       } else {
-        showToast('error', data.error || 'Could not resolve the request')
+        showToast('error', t(data.error || 'Could not resolve the request'))
       }
     } catch {
-      showToast('error', 'Could not resolve the request')
+      showToast('error', t('Could not resolve the request'))
     } finally {
       setResolvingCR(null)
     }
@@ -283,13 +320,13 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
         try { await navigator.clipboard.writeText(data.url) } catch {}
         // A booking made from a client quote hands out the one trip page link.
         showToast('success', data.kind === 'trip'
-          ? `Trip page link copied (payments and travellers' details behind the door check): ${data.url}`
-          : `${data.created ? 'Portal link created' : 'Existing portal link'} — copied: ${data.url}`)
+          ? t("Trip page link copied (payments and travellers' details behind the door check): {url}", { url: data.url })
+          : data.created ? t('Portal link created — copied: {url}', { url: data.url }) : t('Existing portal link — copied: {url}', { url: data.url }))
       } else {
-        showToast('error', data.error || 'Could not create the portal link')
+        showToast('error', t(data.error || 'Could not create the portal link'))
       }
     } catch {
-      showToast('error', 'Could not create the portal link')
+      showToast('error', t('Could not create the portal link'))
     } finally {
       setMintingPortal(false)
     }
@@ -313,15 +350,15 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
     const d = await res.json().catch(() => ({}))
     if (res.ok && d.success) {
       setPortalLock({ ...portalLock, locked: d.locked })
-      showToast('success', d.locked ? 'Traveller details locked' : 'Traveller details unlocked')
+      showToast('success', d.locked ? t('Traveller details locked') : t('Traveller details unlocked'))
     } else {
-      showToast('error', d.error || 'Could not change the lock')
+      showToast('error', t(d.error || 'Could not change the lock'))
     }
   }
 
   // A cancelled booking with no money on it can be deleted (the API's rule).
   // Without this, an itinerary it pointed at could never be deleted either.
-  const { confirm } = useConfirmDialog()
+  const { confirm, choose } = useConfirmDialog()
 
   // Less than the deposit came in, and the manager agrees to it (lib/bookings/deposit).
   const [acceptingDeposit, setAcceptingDeposit] = useState(false)
@@ -329,9 +366,9 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
     const part = booking && partDeposit(booking)
     if (!booking || !part || acceptingDeposit) return
     const ok = await confirm({
-      title: 'Accept this as the deposit?',
-      message: `The deposit becomes ${booking.currency} ${part.paid.toFixed(2)} instead of ${part.deposit.toFixed(2)}, and the booking is confirmed. The balance stays ${booking.currency} ${booking.balance_due.toFixed(2)}. There is no button to undo it.`,
-      confirmText: 'Accept as deposit',
+      title: t('Accept this as the deposit?'),
+      message: t('The deposit becomes {paid} instead of {deposit}, and the booking is confirmed. The balance stays {balance}. There is no button to undo it.', { paid: cost(part.paid), deposit: cost(part.deposit), balance: cost(booking.balance_due) }),
+      confirmText: t('Accept as deposit'),
       variant: 'warning',
     })
     if (!ok) return
@@ -341,11 +378,11 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paid: part.paid }),
       })
       const data = await res.json().catch(() => null)
-      if (res.ok && data?.success) showToast('success', `Deposit accepted. The booking is now: ${statusLabel(data.data.status)}.`)
-      else showToast('error', data?.error || 'Could not accept the deposit')
+      if (res.ok && data?.success) showToast('success', t('Deposit accepted. The booking is now: {status}.', { status: t(statusLabel(data.data.status)) }))
+      else showToast('error', t(data?.error || 'Could not accept the deposit'))
       fetchBooking()
     } catch {
-      showToast('error', 'Could not accept the deposit')
+      showToast('error', t('Could not accept the deposit'))
     } finally {
       setAcceptingDeposit(false)
     }
@@ -354,10 +391,10 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
   const handleDelete = async () => {
     if (!booking) return
     const ok = await confirm({
-      title: `Delete ${booking.booking_number}?`,
-      message: 'This cancelled booking will be removed for good, with its travellers and their uploaded documents. Its itinerary stays, and can then be deleted too.',
-      confirmText: 'Delete booking',
-      cancelText: 'Cancel',
+      title: t('Delete {name}?', { name: booking.booking_number }),
+      message: t('This cancelled booking will be removed for good, with its travellers and their uploaded documents. Its itinerary stays, and can then be deleted too.'),
+      confirmText: t('Delete booking'),
+      cancelText: t('Cancel'),
       variant: 'danger',
     })
     if (!ok) return
@@ -366,7 +403,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
     const d = await res.json().catch(() => ({}))
     setDeleting(false)
     if (!res.ok || !d.success) {
-      showToast('error', d.error || 'Could not delete the booking')
+      showToast('error', t(d.error || 'Could not delete the booking'))
       return
     }
     router.push(booking.itineraries?.id ? `/itineraries/${booking.itineraries.id}` : '/bookings')
@@ -393,10 +430,10 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
       if (data.success) {
         setBooking(data.data)
       } else {
-        showToast('error', data.error || 'Failed to fetch booking')
+        showToast('error', t(data.error || 'Failed to fetch booking'))
       }
     } catch (err: any) {
-      showToast('error', err.message)
+      showToast('error', t(err.message))
     } finally {
       setLoading(false)
     }
@@ -442,7 +479,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
       const data = await response.json()
 
       if (data.success) {
-        showToast('success', 'Passenger added successfully')
+        showToast('success', t('Passenger added successfully'))
         setShowAddPassenger(false)
         setPassengerForm({
           first_name: '',
@@ -453,10 +490,10 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
         })
         fetchPassengers()
       } else {
-        showToast('error', data.error || 'Failed to add passenger')
+        showToast('error', t(data.error || 'Failed to add passenger'))
       }
     } catch (err: any) {
-      showToast('error', err.message)
+      showToast('error', t(err.message))
     } finally {
       setSaving(null)
     }
@@ -479,7 +516,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
       const data = await response.json()
 
       if (data.success) {
-        showToast('success', `Payment recorded. Booking: ${statusLabel(data.booking_status)}`)
+        showToast('success', t('Payment recorded. Booking: {status}', { status: t(statusLabel(data.booking_status)) }))
         setShowAddPayment(false)
         setPaymentForm({
           amount: '',
@@ -491,10 +528,10 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
         fetchPayments()
         fetchBooking() // Refresh to get updated payment totals
       } else {
-        showToast('error', data.error || 'Failed to record payment')
+        showToast('error', t(data.error || 'Failed to record payment'))
       }
     } catch (err: any) {
-      showToast('error', err.message)
+      showToast('error', t(err.message))
     } finally {
       setSaving(null)
     }
@@ -513,12 +550,14 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
       const data = await response.json()
 
       if (data.success) {
-        showToast('success', data.message)
+        showToast('success', data.to
+          ? [sendVia === 'email' ? t('Confirmation emailed to {to}', { to: data.to }) : t('Confirmation sent by WhatsApp to {to}', { to: data.to }), data.warning && t(data.warning)].filter(Boolean).join('. ')
+          : data.message)
       } else {
-        showToast('error', data.error || 'Failed to send confirmation')
+        showToast('error', t(data.error || 'Failed to send confirmation'))
       }
     } catch (err: any) {
-      showToast('error', err.message)
+      showToast('error', t(err.message))
     }
   }
 
@@ -527,7 +566,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="w-12 h-12 border-3 border-green-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-500">Loading booking...</p>
+          <p className="text-sm text-gray-500">{t('Loading booking...')}</p>
         </div>
       </div>
     )
@@ -537,7 +576,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
     return (
       <div className="p-6 text-center">
         <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-3" />
-        <p className="text-gray-600">Booking not found</p>
+        <p className="text-gray-600">{t('Booking not found')}</p>
       </div>
     )
   }
@@ -565,18 +604,18 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
         <div className="max-w-7xl mx-auto px-4 py-4">
           <TripBreadcrumb itineraryId={booking.itineraries?.id} trip={trip} current={booking.booking_number} />
           <div className="flex flex-wrap items-center gap-3 mb-4">
-            <BackLink fallbackHref="/bookings" fallbackLabel="Bookings" trip={trip} />
+            <BackLink fallbackHref="/bookings" fallbackLabel={t('Bookings')} trip={trip} />
             <div className="basis-full sm:basis-64 grow">
               <div className="flex items-center gap-3">
                 <h1 className="text-2xl font-semibold text-gray-900">{booking.booking_number}</h1>
                 <span className={`px-3 py-1 rounded-full text-sm font-medium ${statusConfig.bg} ${statusConfig.text} flex items-center gap-1`}>
                   <StatusIcon className="w-4 h-4" />
-                  {part ? 'Deposit part paid' : statusLabel(booking.status)}
+                  {part ? t('Deposit part paid') : t(statusLabel(booking.status))}
                 </span>
               </div>
               <p className="text-sm text-gray-500 mt-1">{booking.trip_name}</p>
               {booking.review_requested_at && (
-                <p className="text-sm text-gray-500 mt-1">Asked for a review on {new Date(booking.review_requested_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                <p className="text-sm text-gray-500 mt-1">{t('Asked for a review on {day}', { day: date(booking.review_requested_at, { day: 'numeric', month: 'long', year: 'numeric' }) })}</p>
               )}
             </div>
 
@@ -596,7 +635,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                 className="px-4 py-2 bg-red-50 text-red-700 rounded-lg hover:bg-red-100 disabled:opacity-50 flex items-center gap-2 text-sm font-medium"
               >
                 <Trash2 className="w-4 h-4" />
-                {deleting ? 'Deleting…' : 'Delete booking'}
+                {deleting ? t('Deleting…') : t('Delete booking')}
               </button>
             )}
 
@@ -606,7 +645,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                 className="px-4 py-2 bg-amber-50 text-amber-800 rounded-lg hover:bg-amber-100 flex items-center gap-2 text-sm font-medium"
               >
                 <Star className="w-4 h-4" />
-                Ask for a review
+                {t('Ask for a review')}
               </button>
             )}
 
@@ -621,7 +660,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                     className="px-4 py-2 bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 flex items-center gap-2 text-sm font-medium"
                   >
                     <Mail className="w-4 h-4" />
-                    Send Email
+                    {t('Send Email')}
                   </button>
                 )}
                 {(booking.clients?.whatsapp || booking.clients?.phone || booking.itineraries?.client_phone) && (
@@ -639,17 +678,17 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
 
           {/* Tabs */}
           <div className="flex gap-1 overflow-x-auto border-b border-gray-200">
-            {['overview', 'suppliers', 'passengers', 'payments', 'cash', 'documents'].map((tab) => (
+            {TABS.map(([tab, label]) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`px-4 py-2 text-sm font-medium capitalize transition-colors ${
+                className={`px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${
                   activeTab === tab
                     ? 'text-green-700 border-b-2 border-green-700'
                     : 'text-gray-600 hover:text-gray-900'
                 }`}
               >
-                {tab === 'cash' ? 'Trip cash' : tab}
+                {t(label)}
               </button>
             ))}
           </div>
@@ -661,12 +700,12 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
         {part && (activeTab === 'overview' || activeTab === 'payments') && (
           <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
             <div>
-              <p className="text-sm font-medium text-amber-900">{booking.currency} {part.paid.toFixed(2)} of the {part.deposit.toFixed(2)} deposit is paid: {part.short.toFixed(2)} short.</p>
-              <p className="text-xs text-amber-800">The booking is confirmed when the rest arrives, or when a manager accepts this amount as the deposit.</p>
+              <p className="text-sm font-medium text-amber-900">{t('{paid} of the {deposit} deposit is paid: {short} short.', { paid: cost(part.paid), deposit: cost(part.deposit), short: cost(part.short) })}</p>
+              <p className="text-xs text-amber-800">{t('The booking is confirmed when the rest arrives, or when a manager accepts this amount as the deposit.')}</p>
             </div>
             {(isAdmin || isManager) && (
               <button type="button" onClick={acceptDeposit} disabled={acceptingDeposit} className="shrink-0 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
-                {acceptingDeposit ? 'Accepting…' : 'Accept as deposit'}
+                {acceptingDeposit ? t('Accepting…') : t('Accept as deposit')}
               </button>
             )}
           </div>
@@ -681,48 +720,48 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
             />
             {/* Booking Info */}
             <div className="bg-white rounded-xl border border-gray-200 p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Booking Information</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('Booking Information')}</h3>
               <div className="grid grid-cols-2 gap-6">
                 <div>
-                  <label className="text-sm text-gray-500">Booking Number</label>
+                  <label className="text-sm text-gray-500">{t('Booking Number')}</label>
                   <p className="font-medium text-gray-900">{booking.booking_number}</p>
                 </div>
                 <div>
-                  <label className="text-sm text-gray-500">Booking Date</label>
+                  <label className="text-sm text-gray-500">{t('Booking Date')}</label>
                   <p className="font-medium text-gray-900">
-                    {new Date(booking.booking_date).toLocaleDateString()}
+                    {date(booking.booking_date)}
                   </p>
                 </div>
                 <div>
-                  <label className="text-sm text-gray-500">Client</label>
+                  <label className="text-sm text-gray-500">{t('Client')}</label>
                   <p className="font-medium text-gray-900">
-                    {booking.clients?.full_name || booking.b2b_partners?.company_name || 'N/A'}
+                    {booking.clients?.full_name || booking.b2b_partners?.company_name || t('N/A')}
                   </p>
                 </div>
                 <div>
-                  <label className="text-sm text-gray-500">Quote Type</label>
-                  <p className="font-medium text-gray-900">{booking.quote_type ? booking.quote_type.toUpperCase() : 'Direct (confirmed itinerary)'}</p>
+                  <label className="text-sm text-gray-500">{t('Quote Type')}</label>
+                  <p className="font-medium text-gray-900">{booking.quote_type ? booking.quote_type.toUpperCase() : t('Direct (confirmed itinerary)')}</p>
                 </div>
                 <div>
-                  <label className="text-sm text-gray-500">Travel Dates</label>
+                  <label className="text-sm text-gray-500">{t('Travel Dates')}</label>
                   <p className="font-medium text-gray-900">
-                    {new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}
+                    {date(booking.start_date)} - {date(booking.end_date)}
                   </p>
                 </div>
                 <div>
-                  <label className="text-sm text-gray-500">Duration</label>
-                  <p className="font-medium text-gray-900">{booking.total_days} days</p>
+                  <label className="text-sm text-gray-500">{t('Duration')}</label>
+                  <p className="font-medium text-gray-900">{tn(booking.total_days, { one: '{count} day', other: '{count} days' })}</p>
                 </div>
                 <div>
-                  <label className="text-sm text-gray-500">Number of Travelers</label>
-                  <p className="font-medium text-gray-900">{bookingPartyText(booking.num_travelers, booking.itineraries) ?? booking.num_travelers}</p>
+                  <label className="text-sm text-gray-500">{t('Number of Travelers')}</label>
+                  <p className="font-medium text-gray-900">{bookingParty(booking.num_travelers, booking.itineraries) ?? booking.num_travelers}</p>
                 </div>
                 <div>
-                  <label className="text-sm text-gray-500">Confirmation Date</label>
+                  <label className="text-sm text-gray-500">{t('Confirmation Date')}</label>
                   <p className="font-medium text-gray-900">
                     {booking.confirmation_date
-                      ? new Date(booking.confirmation_date).toLocaleDateString()
-                      : 'Not confirmed yet'}
+                      ? date(booking.confirmation_date)
+                      : t('Not confirmed yet')}
                   </p>
                 </div>
                 <AssigneeSelect
@@ -737,13 +776,13 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
 
               {booking.special_requests && (
                 <div className="mt-4 pt-4 border-t border-gray-200">
-                  <label className="text-sm text-gray-500">Special Requests</label>
+                  <label className="text-sm text-gray-500">{t('Special Requests')}</label>
                   <p className="mt-1 text-gray-900">{booking.special_requests}</p>
                 </div>
               )}
               {booking.internal_notes && (
                 <div className="mt-4 pt-4 border-t border-gray-200">
-                  <label className="text-sm text-gray-500">Internal notes</label>
+                  <label className="text-sm text-gray-500">{t('Internal notes')}</label>
                   <p className="mt-1 whitespace-pre-line text-gray-900">{booking.internal_notes}</p>
                 </div>
               )}
@@ -751,29 +790,29 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
 
             {booking.status !== 'cancelled' && (
               <FlightsForm office readOnly={isViewer} endpoint={`/api/bookings/${resolvedParams.id}/flights`} onSaved={() => setFlightsSaved(n => n + 1)}
-                intro="The group's arrival and departure. The traveller can fill them in on their trip page too." />
+                intro={t("The group's arrival and departure. The traveller can fill them in on their trip page too.")} />
             )}
 
             {/* Payment Summary */}
             <div className="bg-white rounded-xl border border-gray-200 p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Payment Summary</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('Payment Summary')}</h3>
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Total Amount</span>
+                  <span className="text-gray-600">{t('Total Amount')}</span>
                   <span className="text-xl font-bold text-gray-900">
-                    {booking.currency} {booking.total_amount.toFixed(2)}
+                    {cost(booking.total_amount)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Total Paid</span>
+                  <span className="text-gray-600">{t('Total Paid')}</span>
                   <span className="text-lg font-semibold text-green-600">
-                    {booking.currency} {booking.total_paid.toFixed(2)}
+                    {cost(booking.total_paid)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Balance Due</span>
+                  <span className="text-gray-600">{t('Balance Due')}</span>
                   <span className="text-lg font-semibold text-red-600">
-                    {booking.currency} {booking.balance_due.toFixed(2)}
+                    {cost(booking.balance_due)}
                   </span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-3 mt-2">
@@ -783,7 +822,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                   ></div>
                 </div>
                 <p className="text-sm text-gray-500 text-center">
-                  {paymentProgress.toFixed(0)}% paid
+                  {t('{n}% paid', { n: paymentProgress.toFixed(0) })}
                 </p>
               </div>
             </div>
@@ -804,10 +843,10 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
               <div key={cr.id} className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-amber-900">
-                    The lead traveller asks to add {cr.requested_count} traveller{cr.requested_count === 1 ? '' : 's'}
+                    {tn(cr.requested_count, { one: 'The lead traveller asks to add {count} traveller', other: 'The lead traveller asks to add {count} travellers' })}
                   </p>
                   <p className="text-xs text-amber-700">
-                    {cr.note ? `“${cr.note}” · ` : ''}Approving extends the booking&rsquo;s per-person rate and seeds blank passenger rows for the portal to fill.
+                    {cr.note ? `“${cr.note}” · ` : ''}{t('Approving extends the booking’s per-person rate and seeds blank passenger rows for the portal to fill.')}
                   </p>
                 </div>
                 <div className="flex gap-2 shrink-0">
@@ -816,14 +855,14 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                     disabled={resolvingCR !== null}
                     className="px-3 py-1.5 text-xs font-medium text-white bg-primary-500 rounded-lg hover:bg-primary-700 disabled:opacity-50"
                   >
-                    {resolvingCR === cr.id ? '…' : 'Approve'}
+                    {resolvingCR === cr.id ? '…' : t('Approve')}
                   </button>
                   <button
                     onClick={() => resolveChangeRequest(cr.id, 'reject')}
                     disabled={resolvingCR !== null}
                     className="px-3 py-1.5 text-xs font-medium text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
                   >
-                    Reject
+                    {t('Reject')}
                   </button>
                 </div>
               </div>
@@ -851,7 +890,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <h3 className="text-lg font-semibold text-gray-900">
-                Passengers ({passengers.length})
+                {t('Passengers')} ({passengers.length})
               </h3>
               {!isViewer && (<>
               <button
@@ -859,24 +898,24 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                 className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" />
-                Add Passenger
+                {t('Add Passenger')}
               </button>
               <button
                 onClick={mintPortalLink}
                 disabled={mintingPortal}
-                title="Create (or copy) the traveller portal link — the lead fills in everyone's details and can invite each traveller with a private link"
+                title={t("Create (or copy) the traveller portal link — the lead fills in everyone's details and can invite each traveller with a private link")}
                 className="px-4 py-2 text-primary-500 border border-primary-500/40 rounded-lg hover:bg-primary-500/5 disabled:opacity-50"
               >
-                {mintingPortal ? 'Creating…' : 'Portal link'}
+                {mintingPortal ? t('Creating…') : t('Portal link')}
               </button>
               </>)}
               {portalLock?.hasLink && !isViewer && (
                 <button
                   onClick={togglePortalLock}
-                  title={portalLock.locked ? 'Let the travellers change their details again' : 'Stop changes in the portal once the details are final'}
+                  title={portalLock.locked ? t('Let the travellers change their details again') : t('Stop changes in the portal once the details are final')}
                   className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50"
                 >
-                  {portalLock.locked ? 'Unlock details' : 'Lock details'}
+                  {portalLock.locked ? t('Unlock details') : t('Lock details')}
                 </button>
               )}
             </div>
@@ -888,7 +927,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        First Name *
+                        {t('First Name *')}
                       </label>
                       <input
                         type="text"
@@ -900,7 +939,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Last Name *
+                        {t('Last Name *')}
                       </label>
                       <input
                         type="text"
@@ -912,7 +951,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Passport Number
+                        {t('Passport Number')}
                       </label>
                       <input
                         type="text"
@@ -923,16 +962,16 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Passenger Type
+                        {t('Passenger Type')}
                       </label>
                       <select
                         value={passengerForm.passenger_type}
                         onChange={(e) => setPassengerForm({ ...passengerForm, passenger_type: e.target.value })}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
                       >
-                        <option value="adult">Adult</option>
-                        <option value="child">Child</option>
-                        <option value="infant">Infant</option>
+                        <option value="adult">{t('Adult')}</option>
+                        <option value="child">{t('Child')}</option>
+                        <option value="infant">{t('Infant')}</option>
                       </select>
                     </div>
                   </div>
@@ -945,7 +984,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                       className="w-4 h-4 text-green-600 border-gray-300 rounded"
                     />
                     <label htmlFor="is_lead" className="text-sm text-gray-700">
-                      Lead Passenger
+                      {t('Lead Passenger')}
                     </label>
                   </div>
                   <div className="flex gap-2 justify-end">
@@ -954,14 +993,14 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                       onClick={() => setShowAddPassenger(false)}
                       className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
                     >
-                      Cancel
+                      {t('Cancel')}
                     </button>
                     <button
                       type="submit"
                       disabled={saving === 'passenger'}
                       className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
                     >
-                      {saving === 'passenger' ? 'Adding…' : 'Add Passenger'}
+                      {saving === 'passenger' ? t('Adding…') : t('Add Passenger')}
                     </button>
                   </div>
                 </form>
@@ -973,7 +1012,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
               {passengers.length === 0 ? (
                 <div className="p-8 text-center text-gray-500">
                   <Users className="w-12 h-12 text-gray-300 mx-auto mb-2" />
-                  <p>No passengers added yet</p>
+                  <p>{t('No passengers added yet')}</p>
                 </div>
               ) : (
                 passengers.map((passenger) => (
@@ -984,20 +1023,20 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                           <h4 className="font-semibold text-gray-900">{passenger.full_name}</h4>
                           {passenger.is_lead_passenger && (
                             <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">
-                              Lead
+                              {t('Lead')}
                             </span>
                           )}
-                          <span className="px-2 py-0.5 bg-gray-100 text-gray-700 text-xs rounded-full capitalize">
-                            {passenger.passenger_type}
+                          <span className="px-2 py-0.5 bg-gray-100 text-gray-700 text-xs rounded-full">
+                            {t(wordFor(PASSENGER_TYPES, passenger.passenger_type))}
                           </span>
                         </div>
                         <div className="mt-2 text-sm text-gray-600 space-y-1">
                           {passenger.passport_number && (
-                            <p>Passport: {passenger.passport_number}</p>
+                            <p>{t('Passport: {number}', { number: passenger.passport_number })}</p>
                           )}
-                          {passenger.nationality && <p>Nationality: {passenger.nationality}</p>}
+                          {passenger.nationality && <p>{t('Nationality: {name}', { name: passenger.nationality })}</p>}
                           {passenger.date_of_birth && (
-                            <p>DOB: {new Date(passenger.date_of_birth).toLocaleDateString()}</p>
+                            <p>{t('Date of birth: {day}', { day: date(passenger.date_of_birth) })}</p>
                           )}
                         </div>
                       </div>
@@ -1015,7 +1054,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <h3 className="text-lg font-semibold text-gray-900">
-                Payment History ({payments.length})
+                {t('Payment History')} ({payments.length})
               </h3>
               {/* Recording a payment is managers' and admins' (the API's rule). */}
               {(isAdmin || isManager) && (
@@ -1024,7 +1063,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                 className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" />
-                Record Payment
+                {t('Record Payment')}
               </button>
               )}
             </div>
@@ -1036,7 +1075,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Amount *
+                        {t('Amount *')}
                       </label>
                       <input
                         type="number"
@@ -1050,37 +1089,37 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Payment Type
+                        {t('Payment Type')}
                       </label>
                       <select
                         value={paymentForm.payment_type}
                         onChange={(e) => setPaymentForm({ ...paymentForm, payment_type: e.target.value })}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
                       >
-                        <option value="deposit">Deposit</option>
-                        <option value="installment">Installment</option>
-                        <option value="balance">Balance</option>
-                        <option value="full_payment">Full Payment</option>
+                        <option value="deposit">{t('Deposit')}</option>
+                        <option value="installment">{t('Installment')}</option>
+                        <option value="balance">{t('Balance')}</option>
+                        <option value="full_payment">{t('Full Payment')}</option>
                       </select>
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Payment Method
+                        {t('Payment Method')}
                       </label>
                       <select
                         value={paymentForm.payment_method}
                         onChange={(e) => setPaymentForm({ ...paymentForm, payment_method: e.target.value })}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
                       >
-                        <option value="bank_transfer">Bank Transfer</option>
-                        <option value="credit_card">Credit Card</option>
-                        <option value="cash">Cash</option>
+                        <option value="bank_transfer">{t('Bank Transfer')}</option>
+                        <option value="credit_card">{t('Credit Card')}</option>
+                        <option value="cash">{t('Cash')}</option>
                         <option value="paypal">PayPal</option>
                       </select>
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Transaction Reference
+                        {t('Transaction Reference')}
                       </label>
                       <input
                         type="text"
@@ -1092,7 +1131,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Notes
+                      {t('Notes')}
                     </label>
                     <textarea
                       value={paymentForm.notes}
@@ -1107,14 +1146,14 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                       onClick={() => setShowAddPayment(false)}
                       className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
                     >
-                      Cancel
+                      {t('Cancel')}
                     </button>
                     <button
                       type="submit"
                       disabled={saving === 'payment'}
                       className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
                     >
-                      {saving === 'payment' ? 'Recording…' : 'Record Payment'}
+                      {saving === 'payment' ? t('Recording…') : t('Record Payment')}
                     </button>
                   </div>
                 </form>
@@ -1126,7 +1165,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
               {payments.length === 0 ? (
                 <div className="p-8 text-center text-gray-500">
                   <CreditCard className="w-12 h-12 text-gray-300 mx-auto mb-2" />
-                  <p>No payments recorded yet</p>
+                  <p>{t('No payments recorded yet')}</p>
                 </div>
               ) : (
                 payments.map((payment) => (
@@ -1135,34 +1174,34 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
                           <h4 className="font-semibold text-gray-900">{payment.payment_number}</h4>
-                          <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded-full capitalize">
-                            {payment.payment_type.replace('_', ' ')}
+                          <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded-full">
+                            {t(wordFor(PAYMENT_TYPES, payment.payment_type))}
                           </span>
-                          <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full capitalize">
-                            {payment.status}
+                          <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">
+                            {t(wordFor(PAYMENT_STATES, payment.status))}
                           </span>
                         </div>
                         <div className="mt-2 grid grid-cols-3 gap-4 text-sm text-gray-600">
                           <div>
-                            <span className="text-gray-500">Amount:</span>{' '}
+                            <span className="text-gray-500">{t('Amount:')}</span>{' '}
                             <span className="font-medium text-gray-900">
-                              {payment.currency} {payment.amount.toFixed(2)}
+                              {amount(payment.amount, payment.currency)}
                             </span>
                           </div>
                           <div>
-                            <span className="text-gray-500">Method:</span>{' '}
-                            <span className="capitalize">{payment.payment_method?.replace('_', ' ')}</span>
+                            <span className="text-gray-500">{t('Method:')}</span>{' '}
+                            <span>{t(wordFor(PAYMENT_METHODS, payment.payment_method))}</span>
                           </div>
                           <div>
-                            <span className="text-gray-500">Date:</span>{' '}
+                            <span className="text-gray-500">{t('Date:')}</span>{' '}
                             {payment.payment_date
-                              ? new Date(payment.payment_date).toLocaleDateString()
-                              : 'N/A'}
+                              ? date(payment.payment_date)
+                              : t('N/A')}
                           </div>
                         </div>
                         {payment.transaction_reference && (
                           <p className="mt-1 text-xs text-gray-500">
-                            Ref: {payment.transaction_reference}
+                            {t('Ref: {code}', { code: payment.transaction_reference })}
                           </p>
                         )}
                         {payment.notes && (
@@ -1181,37 +1220,35 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
         {activeTab === 'documents' && (
           <div className="space-y-4">
             <div className="bg-white rounded-xl border border-gray-200 p-4">
-              <h3 className="text-sm font-semibold text-gray-900 mb-1 flex items-center gap-1.5"><FileText className="w-4 h-4 text-gray-400" />Traveller uploads</h3>
+              <h3 className="text-sm font-semibold text-gray-900 mb-1 flex items-center gap-1.5"><FileText className="w-4 h-4 text-gray-400" />{t('Traveller uploads')}</h3>
               <p className="text-xs text-gray-500 mb-3">
-                Documents travellers submitted through the portal. Links are short-lived;
-                files are deleted automatically after the trip ends (the record of what was
-                held remains).
+                {t('Documents travellers submitted through the portal. Links are short-lived; files are deleted automatically after the trip ends (the record of what was held remains).')}
               </p>
               {!travellerDocsLoaded ? (
-                <p className="text-sm text-gray-400">Loading…</p>
+                <p className="text-sm text-gray-400">{t('Loading…')}</p>
               ) : travellerDocsError && travellerDocs.length === 0 ? (
                 <p className="text-sm text-red-600">
-                  Could not load the travellers&apos; documents.{' '}
-                  <button type="button" onClick={fetchTravellerDocs} className="underline">Try again</button>
+                  {t("Could not load the travellers' documents.")}{' '}
+                  <button type="button" onClick={fetchTravellerDocs} className="underline">{t('Try again')}</button>
                 </p>
               ) : travellerDocs.length === 0 ? (
-                <p className="text-sm text-gray-400">Nothing uploaded yet.</p>
+                <p className="text-sm text-gray-400">{t('Nothing uploaded yet.')}</p>
               ) : (
                 <ul className="divide-y divide-gray-100">
                   {travellerDocs.map(doc => {
                     const pax = passengers.find(p => p.id === doc.passenger_id)
-                    const who = pax ? [pax.first_name, pax.last_name].filter(Boolean).join(' ') : 'Traveller'
+                    const who = pax ? [pax.first_name, pax.last_name].filter(Boolean).join(' ') : t('Traveller')
                     return (
                       <li key={doc.id} className="py-2 flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-sm text-gray-800 truncate">
-                            {who} · <span className="uppercase text-xs tracking-wide text-gray-400">{doc.kind}</span>
+                            {who} · <span className="uppercase text-xs tracking-wide text-gray-400">{t(wordFor(DOC_KINDS, doc.kind))}</span>
                             {doc.label ? ` · ${doc.label}` : ''}
                           </p>
                           <p className="text-xs text-gray-400">
-                            {doc.original_filename || 'document'} · {(doc.size_bytes / 1024 / 1024).toFixed(1)} MB ·{' '}
-                            {new Date(doc.uploaded_at).toLocaleDateString()}
-                            {doc.purged_at && ' · purged on schedule'}
+                            {doc.original_filename || t('document')} · {(doc.size_bytes / 1024 / 1024).toLocaleString(locale, { style: 'unit', unit: 'megabyte', minimumFractionDigits: 1, maximumFractionDigits: 1 })} ·{' '}
+                            {date(doc.uploaded_at)}
+                            {doc.purged_at && ` · ${t('purged on schedule')}`}
                           </p>
                         </div>
                         {doc.url ? (
@@ -1221,10 +1258,10 @@ export default function BookingDetailPage({ params }: { params: Promise<{ id: st
                             rel="noopener noreferrer"
                             className="shrink-0 px-2.5 py-1 text-xs font-medium text-primary-500 border border-primary-500/40 rounded-md hover:bg-primary-500/5"
                           >
-                            View
+                            {t('View')}
                           </a>
                         ) : (
-                          <span className="shrink-0 text-xs text-gray-400">unavailable</span>
+                          <span className="shrink-0 text-xs text-gray-400">{t('unavailable')}</span>
                         )}
                       </li>
                     )

@@ -35,7 +35,7 @@ describe('the itinerary shows its booking', () => {
 
 describe('one sale, one booking', () => {
   it('converting a quote first checks the ITINERARY for a booking, before inserting', () => {
-    const src = read('app/api/bookings/from-quote/route.ts')
+    const src = read('lib/bookings/book-quote.ts')
     const guard = src.indexOf(".eq('itinerary_id', itinerary_id)")
     const insert = src.indexOf(".from('bookings')\n        .insert(")
     expect(guard).toBeGreaterThan(-1)

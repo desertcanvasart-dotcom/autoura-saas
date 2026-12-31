@@ -5,6 +5,7 @@
 // ============================================
 
 import { NextRequest, NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 import { generateDraftReplies } from '@/lib/copilot-suggest'
 import { aiBudgetDenied } from '@/lib/ai-guard'
@@ -18,6 +19,8 @@ export async function POST(request: NextRequest) {
     if (auth.error || !auth.supabase || !auth.tenant_id || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const { supabase, tenant_id, user } = auth
     const overBudget = await aiBudgetDenied(user.id, tenant_id)
     if (overBudget) return overBudget
@@ -75,6 +78,8 @@ export async function GET(request: NextRequest) {
   if (auth.error || !auth.supabase || !auth.tenant_id) {
     return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status })
   }
+  const closed = messagesDenied(auth.role)
+  if (closed) return closed
   const { supabase, tenant_id } = auth
 
   let unifiedConvId =
@@ -140,6 +145,7 @@ export async function GET(request: NextRequest) {
         id: approvedRow.id,
         body: approvedRow.edited_body || approvedRow.draft_body,
         subject: (approvedRow.ai_flags as { subject?: string } | null)?.subject ?? null,
+        unknown_prices: (approvedRow.ai_flags as { unknown_prices?: string[] } | null)?.unknown_prices ?? [],
         // The RATES block it was written from (company prompt only) — "Prices used".
         rates: typeof (approvedRow.context_used as { rates?: unknown } | null)?.rates === 'string'
           ? (approvedRow.context_used as { rates: string }).rates

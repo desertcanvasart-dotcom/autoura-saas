@@ -17,6 +17,26 @@ export default function TenantDetailPage() {
   const [whatsappNumber, setWhatsappNumber] = useState('')
   const [whatsappMessage, setWhatsappMessage] = useState<{ ok: boolean; text: string; canForce?: boolean } | null>(null)
 
+  // May this company use Settings → WhatsApp → Connect WhatsApp (migration 554)? null = could not check.
+  const [whatsappConnect, setWhatsappConnect] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    fetch(`/api/super-admin/tenants/${id}/whatsapp-connect`).then(r => r.json())
+      .then(j => setWhatsappConnect(j?.success ? j.enabled : null)).catch(() => {})
+  }, [id])
+
+  const handleToggleWhatsappConnect = async () => {
+    setSaving('whatsapp-connect')
+    const json = await fetch(`/api/super-admin/tenants/${id}/whatsapp-connect`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: !whatsappConnect }),
+    }).then(r => r.json()).catch(() => null)
+    if (json?.success) setWhatsappConnect(json.enabled)
+    else setWhatsappMessage({ ok: false, text: json?.error || 'Could not change the switch' })
+    setSaving('')
+  }
+
   useEffect(() => {
     async function load() {
       try {
@@ -71,7 +91,7 @@ export default function TenantDetailPage() {
           ok: true,
           text: json.whatsapp_number
             ? `Saved${json.sender_status ? ` — live in Twilio (${json.sender_status})` : ' without the Twilio check'}. Messages to ${json.whatsapp_number} now reach this company, and its sends go out from it.`
-            : 'Saved. This company uses the shared number.',
+            : 'Saved. This company has no number of its own. It sends from the shared number only if it was already using it.',
         })
       } else {
         // The Twilio check failed: say why, and offer to save anyway.
@@ -123,10 +143,13 @@ export default function TenantDetailPage() {
     return <div className="p-6 text-gray-400">Tenant not found</div>
   }
 
-  const { tenant, members, features, subscription, recentActivity, usage } = data
+  const { tenant, members, features, subscription, recentActivity, usage, aiCost } = data
 
   const featureToggles = [
     { key: 'concierge_enabled', label: 'AI Concierge' },
+    { key: 'reads_requests', label: 'Read chats into request cards' },
+    { key: 'quiet_alerts', label: 'Alert a person about quiet requests' },
+    { key: 'book_on_accept', label: 'Book by itself when a customer accepts' },
   ]
 
   return (
@@ -241,7 +264,8 @@ export default function TenantDetailPage() {
             <h2 className="text-sm font-semibold text-white mb-1">WhatsApp number</h2>
             <p className="text-xs text-gray-500 mb-3">
               A sender in the platform&apos;s Twilio account. Messages to it reach this company — first-time senders included —
-              and its WhatsApp goes out from it. Leave blank to use the shared number.
+              and its WhatsApp goes out from it. Leave blank to remove it: the company then sends from the shared number only if it was already using it. No new company is put on the shared number.
+              Messages to a number it had before still reach this company, until another company gets that number.
             </p>
             <div className="flex items-center gap-2">
               <input
@@ -272,6 +296,22 @@ export default function TenantDetailPage() {
                 Save anyway
               </button>
             )}
+            <div className="mt-4 pt-3 border-t border-gray-700 flex items-center justify-between gap-4">
+              <p className="text-xs text-gray-400">
+                <span className="block text-sm text-white">Connect WhatsApp button</span>
+                Lets this company&apos;s admins connect their own number on Meta, in Settings → WhatsApp. A number set above must be removed first.
+              </p>
+              <button
+                onClick={handleToggleWhatsappConnect}
+                disabled={saving === 'whatsapp-connect' || whatsappConnect === null}
+                aria-pressed={whatsappConnect === true}
+                aria-label="Connect WhatsApp button for this company"
+                className={`flex items-center gap-1.5 text-sm disabled:opacity-50 ${whatsappConnect ? 'text-green-400' : 'text-gray-500 hover:text-gray-300'}`}
+              >
+                {whatsappConnect === null ? 'Unknown' : whatsappConnect ? 'On' : 'Off'}
+                {whatsappConnect ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
+              </button>
+            </div>
           </div>
 
           {/* Members */}
@@ -320,6 +360,26 @@ export default function TenantDetailPage() {
                     <span className="text-white font-medium">{item.value || 0}</span>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* AI cost (migration 560) */}
+          {aiCost && (
+            <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">
+              <h2 className="text-sm font-semibold text-white mb-1">AI cost, last 30 days</h2>
+              <p className="text-xs text-gray-500 mb-3">An estimate from list prices.</p>
+              <div className="space-y-2 text-sm">
+                {aiCost.kinds.map((k: { kind: string; calls: number; cost: number }) => (
+                  <div key={k.kind} className="flex items-center justify-between">
+                    <span className="text-gray-400">{k.kind} ({k.calls})</span>
+                    <span className="text-white font-medium tabular-nums">${k.cost.toFixed(2)}</span>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between border-t border-gray-700 pt-2">
+                  <span className="text-gray-300">Total</span>
+                  <span className="text-white font-semibold tabular-nums">${aiCost.total.toFixed(2)}</span>
+                </div>
               </div>
             </div>
           )}

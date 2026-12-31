@@ -1,3 +1,4 @@
+import { isSentQuote } from '@/lib/pricing/resave-guard'
 import { NextRequest, NextResponse } from 'next/server'
 import { quoteTripName } from '@/lib/quotes/trip-name'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -224,11 +225,18 @@ export async function POST(request: NextRequest) {
     if (typeof body.quote_id === 'string' && body.quote_id) {
       const { data: open } = await getSupabaseAdmin()
         .from('b2b_quotes')
-        .select('id')
+        .select('id, quote_number, status, itinerary_id')
         .eq('id', body.quote_id)
         .eq('tenant_id', authResult.tenant_id)
         .in('status', ['draft', 'sent'])
         .maybeSingle()
+      // The partner has it: changed only when staff say so.
+      if (open && isSentQuote('b2b', open.status) && body.update_sent !== true) {
+        return NextResponse.json({
+          success: false, reason: 'sent', number: open.quote_number,
+          error: `${open.quote_number} was already sent. Say whether to change it or to make a new quote.`,
+        }, { status: 409 })
+      }
       target = open
     }
 

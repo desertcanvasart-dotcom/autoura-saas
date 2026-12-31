@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
+import { costsDenied } from '@/lib/api-role-gate'
 import { codeForClaim, codeRecipientsForAgency } from '@/lib/supplier-claims'
 
 // ============================================
@@ -15,6 +16,8 @@ import { codeForClaim, codeRecipientsForAgency } from '@/lib/supplier-claims'
 export async function GET(request: NextRequest) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+  const hidden = costsDenied(auth.role)
+  if (hidden) return hidden
   const { supabase, tenant_id } = auth
   if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
 

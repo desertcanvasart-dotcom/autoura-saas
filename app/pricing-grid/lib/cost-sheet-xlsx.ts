@@ -112,6 +112,10 @@ export function costSheetTables(sheet: CostSheet, madeAt: Date = new Date()): Sh
     ]
     sheet.sizes.forEach((s, i) => {
       const r = i + 2
+      if (s.onRequest) {
+        sizeRows.push([s.pax, 'On request'])
+        return
+      }
       sizeRows.push([
         s.pax,
         money(s.netCost),

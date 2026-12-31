@@ -1,4 +1,6 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
 import { resolveTeamMemberIdForUser } from '@/lib/notifications'
 import { cleanClientText } from '@/lib/itinerary-share'
@@ -19,6 +21,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     if (authResult.error !== null) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase } = authResult
     const { id: itineraryId } = await params
 
@@ -38,7 +42,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       .limit(200)
     if (error) {
       console.error('[itinerary messages GET]', error.message)
-      return NextResponse.json({ success: false, error: 'Failed to load messages' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to load messages') }, { status: 500 })
     }
 
     const projected = ((rows ?? []) as Record<string, unknown>[]).map(r => ({
@@ -53,7 +57,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, messages: projected.reverse() })
   } catch (err) {
     console.error('[itinerary messages GET]', err)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -70,6 +74,8 @@ export async function PATCH(_request: NextRequest, { params }: { params: Promise
     if (authResult.error !== null) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase } = authResult
     const { id: itineraryId } = await params
 
@@ -81,12 +87,12 @@ export async function PATCH(_request: NextRequest, { params }: { params: Promise
       .eq('is_read', false)
     if (error) {
       console.error('[itinerary messages PATCH]', error.message)
-      return NextResponse.json({ success: false, error: 'Failed to mark read' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to mark read') }, { status: 500 })
     }
     return NextResponse.json({ success: true })
   } catch (err) {
     console.error('[itinerary messages PATCH]', err)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -96,6 +102,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (authResult.error !== null) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
+    const closed = messagesDenied(authResult.role)
+    if (closed) return closed
     const { supabase, tenant_id, user } = authResult
     const { id: itineraryId } = await params
 
@@ -106,13 +114,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq('id', itineraryId)
       .maybeSingle()
     if (!itinerary) {
-      return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
     }
 
     const body = await request.json().catch(() => null)
     const content = cleanClientText((body ?? {})?.message, MAX_MESSAGE)
     if (!content) {
-      return NextResponse.json({ success: false, error: 'Please write a message.' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Please write a message.') }, { status: 400 })
     }
 
     // Who is speaking, by name — the traveller sees this on the share page.
@@ -153,7 +161,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .single()
     if (insErr) {
       console.error('[itinerary messages POST]', insErr.message)
-      return NextResponse.json({ success: false, error: 'Failed to send' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to send') }, { status: 500 })
     }
 
     // Conversation counters/preview: recomputed from source by the DB
@@ -162,6 +170,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, message: inserted })
   } catch (err) {
     console.error('[itinerary messages POST]', err)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

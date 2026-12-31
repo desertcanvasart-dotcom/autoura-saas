@@ -1,3 +1,4 @@
+import { clientRpc } from './_client-rpc'
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -16,7 +17,7 @@ import { twilioSignatureUrls } from '@/lib/twilio-signature'
 const src = (f: string) => readFileSync(path.join(process.cwd(), f), 'utf8')
 
 // tenants as the lookups read it: by whatsapp_number or by id.
-const tenantsDb = (rows: Array<{ id: string; whatsapp_number: string | null }>, error: { message: string } | null = null) => ({
+const tenantsDb = (rows: Array<{ id: string; whatsapp_number: string | null; whatsapp_shared_number?: boolean }>, error: { message: string } | null = null) => ({
   from: () => ({
     select: () => ({
       eq: (col: string, value: string) => ({
@@ -46,15 +47,35 @@ describe('the numbers', () => {
     await expect(tenantForWhatsAppNumber(tenantsDb([], { message: 'down' }), '+81312345678')).rejects.toThrow('down')
   })
 
-  it('a company sends from its own number, else the shared one — nobody is cut off', async () => {
-    const db = tenantsDb([{ id: 'ats', whatsapp_number: '+81312345678' }, { id: 't2e', whatsapp_number: null }])
+  it('a message to a number a company had before is still that company’s (migration 558)', async () => {
+    const lookup = (answer: { data: unknown; error: { message: string; code?: string } | null }) => ({
+      from: (table: string) => ({ select: () => ({ eq: () => ({ maybeSingle: async () => (table === 'tenants' ? { data: null, error: null } : answer) }) }) }),
+    })
+    const had = lookup({ data: { tenant_id: 't2e' }, error: null })
+    expect(await tenantForWhatsAppNumber(had, '+201500000001')).toBe('t2e')
+    // The shared number is never one company's.
+    expect(await tenantForWhatsAppNumber(had, '+14155238886')).toBeNull()
+    // Not applied yet: nobody's. Any other failure is asked for again, not guessed.
+    expect(await tenantForWhatsAppNumber(lookup({ data: null, error: { message: 'no table', code: 'PGRST205' } }), '+201500000001')).toBeNull()
+    await expect(tenantForWhatsAppNumber(lookup({ data: null, error: { message: 'down' } }), '+201500000001')).rejects.toThrow('down')
+  })
+
+  it('a company sends from its own number; the shared one only when it is already on it (migration 549)', async () => {
+    const db = tenantsDb([
+      { id: 'ats', whatsapp_number: '+81312345678' },
+      { id: 't2e', whatsapp_number: null, whatsapp_shared_number: true },
+      { id: 'new', whatsapp_number: null, whatsapp_shared_number: false },
+    ])
     expect(await whatsAppSenderFor(db, 'ats')).toBe('whatsapp:+81312345678')
     expect(await whatsAppSenderFor(db, 't2e')).toBe('whatsapp:+14155238886')
+    // No new company is switched on for the shared number.
+    expect(await whatsAppSenderFor(db, 'new')).toBeNull()
     expect(await whatsAppSenderFor(db, null)).toBe('whatsapp:+14155238886')
-    // A failed lookup still sends, from the shared number.
+    // A failed lookup sends nothing: from the shared number, a company with
+    // its own number would reach its customers from someone else's.
     const broken = { from: () => { throw new Error('down') } } as never
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect(await whatsAppSenderFor(broken, 'ats')).toBe('whatsapp:+14155238886')
+    expect(await whatsAppSenderFor(broken, 'ats')).toBeNull()
   })
 
   it('the Autoura team gives a real number, never the shared one; blank goes back to it', () => {
@@ -94,14 +115,13 @@ describe('every send says whose it is', () => {
   it('the sender requires the tenant and sends from the company’s number', () => {
     const twilio = src('lib/twilio-whatsapp.ts')
     expect(twilio).toContain('  tenantId: string | null\n')
-    expect(twilio).toContain('const from = await whatsAppSenderFor(await adminForSender(), tenantId)')
+    expect(twilio).toContain('const sender = await whatsAppSenderDecision(await adminForSender(), tenantId)')
+    expect(twilio).toContain('if (sender.from === null) throw new Error(noSenderMessage(sender.reason))')
     expect(twilio).not.toContain('const from = process.env.TWILIO_WHATSAPP_FROM')
   })
-  it('the inbox, Copilot, the AI agent and the auto-reply pass it', () => {
+  it('the inbox and Copilot pass it', () => {
     expect(src('app/api/whatsapp/messages/route.ts')).toContain('tenantId: tenant_id ?? null,')
     expect(src('app/api/copilot/drafts/[id]/send/route.ts')).toContain('tenantId: tenant_id })')
-    expect(src('lib/whatsapp-ai-agent.ts')).toContain('tenantId: this.tenantId')
-    expect(src('app/api/whatsapp/webhook/route.ts')).toMatch(/body: aiResponse\.reply,\s+tenantId\s+\}/)
   })
 })
 
@@ -134,17 +154,19 @@ describe('the settings page', () => {
 // --- the webhook, with a database that records what it was asked ---------
 type Row = Record<string, unknown>
 const inserts: Array<{ table: string; row: Row }> = []
+const asked: Array<{ name: string; args: Row }> = []
 const filters: Array<{ table: string; col: string; value: unknown }> = []
 let owner: string | null = 'ats'
 
 vi.mock('@/lib/supabase-server', () => ({
   createAdminClient: () => ({
+    rpc: clientRpc({ clients: () => [], calls: asked, insert: row => { inserts.push({ table: 'clients', row }); return { id: 'client-new', full_name: 'Yuki Tanaka' } } }),
     from: (table: string) => {
       let op = 'select'
       const c: Record<string, unknown> = {}
       const self = () => c
       Object.assign(c, {
-        select: self, in: self, is: self, order: self, limit: self,
+        select: self, in: self, is: self, not: self, gte: self, contains: self, order: self, limit: self,
         eq: (col: string, value: unknown) => { filters.push({ table, col, value }); return c },
         update: () => { op = 'update'; return c },
         insert: (row: Row) => { op = 'insert'; inserts.push({ table, row }); return c },
@@ -164,10 +186,10 @@ vi.mock('@/lib/supabase-server', () => ({
     },
   }),
 }))
+vi.mock('next/server', async (orig) => ({ ...(await orig<typeof import('next/server')>()), after: () => {} }))
 vi.mock('twilio', () => ({ default: { validateRequest: () => true } }))
 vi.mock('@/lib/notifications', () => ({ notifyTeam: async () => {}, bellSnippet: (s: string) => s }))
 vi.mock('@/lib/copilot-suggest', () => ({ generateDraftReplies: async () => {} }))
-vi.mock('@/lib/whatsapp-ai-agent', () => ({ processIncomingMessage: async () => ({ success: false }) }))
 vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: async () => ({ success: true }) }))
 
 const inbound = (to: string) => new NextRequest('http://x/api/whatsapp/webhook', {
@@ -191,17 +213,19 @@ describe('a first message to a company’s own number', () => {
     expect(filters).toContainEqual({ table: 'tenants', col: 'whatsapp_number', value: '+81312345678' })
     // Only that company's conversation and clients are looked at.
     expect(filters).toContainEqual({ table: 'whatsapp_conversations', col: 'tenant_id', value: 'ats' })
-    expect(filters).toContainEqual({ table: 'clients', col: 'tenant_id', value: 'ats' })
+    expect(asked.map(a => a.args.p_tenant_id)).toEqual(['ats', 'ats', 'ats'])
     expect(inserts.map(i => [i.table, i.row.tenant_id])).toEqual([
       ['clients', 'ats'], ['whatsapp_conversations', 'ats'], ['whatsapp_messages', 'ats'],
       ['communication_threads', 'ats'],
     ])
   })
 
-  it('to the shared number from a stranger is still nobody’s (as before)', async () => {
+  it('to the shared number from a stranger is nobody’s yet: held for a super admin, not dropped (migration 549)', async () => {
     owner = null
     const { POST } = await import('@/app/api/whatsapp/webhook/route')
     expect((await POST(inbound('+14155238886'))).status).toBe(200)
-    expect(inserts).toEqual([])
+    expect(inserts.map(i => i.table)).toEqual(['whatsapp_held_messages'])
+    expect(inserts[0].row).toMatchObject({ message_sid: 'SM9', reason: 'no_company', candidate_tenant_ids: [] })
+    expect(inserts[0].row.tenant_id).toBeUndefined()
   })
 })

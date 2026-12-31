@@ -1,12 +1,12 @@
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { receiptNumberFor } from '@/lib/receipt-pdf-generator'
-import { formatMoney } from '@/lib/currency-totals'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
+import { documentMessage } from '@/lib/customer-language/document-message-words'
 import { NextRequest, NextResponse } from 'next/server'
 import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { requireAuth } from '@/lib/supabase-server'
-import { formatDateOnly } from '@/lib/date-utils'
 
 export async function POST(request: NextRequest) {
   // Staff only, and a per-person and per-company ceiling (lib/send-guard).
@@ -54,6 +54,8 @@ export async function POST(request: NextRequest) {
       paymentMethod: string | null
       referenceLabel: string
       reference: string
+      /** Whose language the message is written in. */
+      of: { clientId?: string | null; itineraryId?: string | null }
     }
 
     if (invoicePaymentId) {
@@ -89,6 +91,7 @@ export async function POST(request: NextRequest) {
         paymentMethod: ip.payment_method,
         referenceLabel: 'Invoice',
         reference: inv?.invoice_number || 'N/A',
+        of: { clientId: inv?.client_id, itineraryId: inv?.itinerary_id },
       }
     } else {
       // Get payment details with itinerary
@@ -130,6 +133,7 @@ export async function POST(request: NextRequest) {
         paymentMethod: payment.payment_method,
         referenceLabel: 'Itinerary',
         reference: payment.itineraries?.itinerary_code || 'N/A',
+        of: { itineraryId: payment.itineraries?.id },
       }
     }
 
@@ -138,9 +142,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Client phone not found' }, { status: 400 })
     }
 
+    const text = documentMessage(await documentLanguage(supabase, authResult.tenant_id, receipt.of))
+    const { w, fill } = text
     const receiptNumber = receipt.receiptNumber
-    const amount = formatMoney(receipt.amount, receipt.currency)
-    const paymentDate = formatDateOnly(receipt.paymentDate, 'en-GB', {
+    const amount = text.money(receipt.amount, receipt.currency)
+    const paymentDate = text.date(receipt.paymentDate, {
       day: 'numeric',
       month: 'long',
       year: 'numeric'
@@ -150,24 +156,23 @@ export async function POST(request: NextRequest) {
     const businessName = senderTenant?.company_name || ''
     const businessEmail = senderTenant?.contact_email || ''
     const businessWebsite = senderTenant?.company_website || ''
+    const reference = receipt.referenceLabel === 'Itinerary' ? w.referenceItinerary : w.referenceInvoice
 
     // Build message
-    const message = `🧾 *PAYMENT RECEIPT*\n\n` +
-      `Dear ${receipt.clientName || 'Valued Customer'},\n\n` +
-      `Thank you for your payment! Here are the details:\n\n` +
-      `📋 *Receipt Number:* ${receiptNumber}\n` +
-      `📅 *Date:* ${paymentDate}\n` +
-      (receipt.paymentMethod
-        ? `💳 *Payment Method:* ${String(receipt.paymentMethod).replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}\n`
-        : '') +
-      `💰 *Amount:* ${amount}\n` +
-      `🎫 *${receipt.referenceLabel}:* ${receipt.reference}\n\n` +
-      `This receipt confirms your payment has been received and processed.\n\n` +
-      (businessEmail || businessWebsite ? `For any questions, please contact us:\n` : '') +
+    const message = `🧾 *${w.receiptTitle}*\n\n` +
+      `${fill(w.dear, { name: receipt.clientName || w.valuedCustomer })}\n\n` +
+      `${w.receiptIntro}\n\n` +
+      `📋 *${w.receiptNumber}:* ${receiptNumber}\n` +
+      `📅 *${w.date}:* ${paymentDate}\n` +
+      (receipt.paymentMethod ? `💳 *${w.paymentMethod}:* ${text.method(String(receipt.paymentMethod))}\n` : '') +
+      `💰 *${w.amount}:* ${amount}\n` +
+      `🎫 *${reference}:* ${receipt.reference}\n\n` +
+      `${w.receiptConfirms}\n\n` +
+      (businessEmail || businessWebsite ? `${w.anyQuestions}\n` : '') +
       (businessEmail ? `📧 ${businessEmail}\n` : '') +
       (businessWebsite ? `🌐 ${businessWebsite}\n` : '') +
       (businessEmail || businessWebsite ? '\n' : '') +
-      (businessName ? `Best regards,\n*${businessName} Team*` : 'Best regards')
+      (businessName ? `${w.bestRegards},\n*${fill(w.team, { company: businessName })}*` : w.bestRegards)
 
 
 
@@ -181,7 +186,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (!result.success) {
-      return NextResponse.json({ success: false, error: result.error }, { status: 500 })
+      return NextResponse.json({ success: false, error: result.error }, { status: result.code ? 409 : 500 })
     }
 
 

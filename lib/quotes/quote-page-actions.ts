@@ -12,6 +12,8 @@ import { notifyTeam } from '@/lib/notifications'
 import { quotePageState, VISIT_GAP_MS, type QuoteLinkRow } from './quote-link'
 import { loadQuoteRow } from './quote-page-data'
 import { otherVersionAccepted } from './quote-variants'
+import { missingStay } from './quote-prices'
+import { bookAccepted } from '@/lib/bookings/book-accepted'
 
 type Result = { ok: true } | { ok: false; status: number; error: string }
 
@@ -21,7 +23,7 @@ const quoteLabel = (row: Record<string, unknown>) => {
   return { who, number: String(row.quote_number ?? '') }
 }
 
-async function bell(tenantId: string, quoteId: string, kind: string, title: string, message: string) {
+async function bell(tenantId: string, quoteId: string, kind: string, title: string, message: string, link = `/quotes/b2c/${quoteId}`) {
   try {
     await notifyTeam({
       tenant_id: tenantId,
@@ -29,7 +31,7 @@ async function bell(tenantId: string, quoteId: string, kind: string, title: stri
       type: 'quote',
       title,
       message,
-      link: `/quotes/b2c/${quoteId}`,
+      link,
     })
   } catch (e) {
     console.error('quote page alert failed:', (e as Error).message)
@@ -44,6 +46,9 @@ async function payLinkFor(admin: SupabaseClient, tenantId: string, quoteId: stri
   ])
   return depositPayLink((quote.data as { deposit_pay_link?: unknown } | null)?.deposit_pay_link, (tenant.data as { deposit_pay_link?: unknown } | null)?.deposit_pay_link) != null
 }
+
+const noPriceMessage = (missing: string) =>
+  `${missing} The page hides the total and they cannot accept it. Fix the price in the Quote Builder, save, and send the quote again.`
 
 /** A page view, counted from the browser (ViewPing). Best-effort. */
 export async function recordQuoteView(admin: SupabaseClient, link: QuoteLinkRow, now = new Date()): Promise<void> {
@@ -74,17 +79,33 @@ export async function recordQuoteView(admin: SupabaseClient, link: QuoteLinkRow,
       .eq('status', 'sent')
   }
   const { who, number } = quoteLabel(row)
+  if (quotePageState(link, row, now) === 'open') {
+    const { missing } = await missingStay(admin, link.tenant_id, row)
+    if (missing) {
+      await bell(link.tenant_id, link.quote_id, 'no-price', `${who} opened quote ${number}, but a price is missing`, noPriceMessage(missing))
+      return
+    }
+  }
   await bell(link.tenant_id, link.quote_id, 'viewed', `${who} opened quote ${number}`,
     link.first_viewed_at ? 'They came back to look at it again.' : 'They are looking at it for the first time.')
 }
 
-/** "Accept this quote". Marks it accepted and tells the team; no booking, no payment. */
+/** "Accept this quote". Marks it accepted, makes the booking where the company has that on, and tells the team. No payment. */
 export async function acceptQuote(admin: SupabaseClient, link: QuoteLinkRow, name: string, now = new Date()): Promise<Result> {
   const row = await loadQuoteRow(admin, link)
   if (!row) return { ok: false, status: 404, error: 'Not found' }
   const state = quotePageState(link, row, now)
   if (state !== 'open') {
     return { ok: false, status: 409, error: state === 'accepted' ? 'You have already accepted this quote.' : 'This quote can no longer be accepted. Please contact us.' }
+  }
+
+  // A hotel or ship with no price: nothing is agreed at a price that leaves it out.
+  const { missing, unread } = await missingStay(admin, link.tenant_id, row)
+  if (unread) return { ok: false, status: 503, error: 'Something went wrong. Please try again.' }
+  if (missing) {
+    const { number: of } = quoteLabel(row)
+    await bell(link.tenant_id, link.quote_id, 'no-price', `${name} tried to accept quote ${of}, but a price is missing`, noPriceMessage(missing))
+    return { ok: false, status: 409, error: 'We are confirming the price of this trip. We will write to you shortly.' }
   }
 
   // Only once, even if two taps race: the row must still be unanswered.
@@ -118,10 +139,27 @@ export async function acceptQuote(admin: SupabaseClient, link: QuoteLinkRow, nam
   // The page shows "Pay the deposit" at once (migration 548); without a link
   // it says one is coming, so the team is asked to add it.
   const hasPayLink = await payLinkFor(admin, link.tenant_id, link.quote_id).catch(() => true)
-  await bell(link.tenant_id, link.quote_id, 'accepted', `${name} accepted quote ${number}`,
-    hasPayLink
-      ? 'Accepted on the quote page; their deposit link is showing there. Confirm availability and convert it to a booking.'
-      : 'Accepted on the quote page. Add their deposit payment link on the quote (Quote web page card): the page tells them it is coming. Then confirm availability and convert it to a booking.')
+  const pay = hasPayLink
+    ? 'Their deposit link is showing there.'
+    : 'Add their deposit payment link on the quote (Quote web page card): the page tells them it is coming.'
+  const booked = await bookAccepted(admin, link.tenant_id, link.quote_id)
+  const accepted = `${name} accepted quote ${number}`
+  const tell = (title: string, message: string, to?: string) => bell(link.tenant_id, link.quote_id, 'accepted', title, message, to)
+  switch (booked.kind) {
+    case 'booked':
+      await tell(`${accepted}: booked as ${booked.number}`,
+        `The booking was made by itself. Check that the hotels and guides are free, then send the supplier requests.${booked.deposit ? ` ${pay}` : ''}`,
+        `/bookings/${booked.bookingId}`)
+      break
+    case 'already':
+      await tell(accepted, `The trip was already booked${booked.number ? ` as ${booked.number}` : ''}, so no second booking was made.`, `/bookings/${booked.bookingId}`)
+      break
+    case 'not_booked':
+      await tell(`${accepted}, but it is not booked yet`, `${booked.reason} The customer reads that you are confirming their booking. Open the quote and press Convert to Booking.`)
+      break
+    default:
+      await tell(accepted, `Accepted on the quote page. ${pay} Then confirm availability and convert it to a booking.`)
+  }
   return { ok: true }
 }
 

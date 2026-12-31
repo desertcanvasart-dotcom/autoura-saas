@@ -36,8 +36,8 @@ function db() {
   return { from, rpc: (_n: string, a: Row) => { const q = from('cases') as { eq: (c: string, v: unknown) => unknown }; return a.p_case_id ? q.eq('id', a.p_case_id) : q } }
 }
 vi.mock('@/lib/supabase-server', () => ({ createAdminClient: () => db(), adminDb: () => db() }))
-vi.mock('@/lib/notifications', () => ({ createNotification: async (n: unknown) => { state.bells.push(n) } }))
-vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppTemplate: async (m: unknown) => { state.sent.push(m); return { success: true, messageId: 'SM1' } } }))
+vi.mock('@/lib/notifications', () => ({ createNotification: async (n: unknown) => { state.bells.push(n) }, notifyTeam: async (n: unknown) => { state.bells.push(n) }, notifyUserOnce: async (n: unknown) => { state.bells.push(n) } }))
+vi.mock('@/lib/whatsapp', () => ({ providerForTenant: async () => 'twilio', sendWhatsAppTemplate: async (m: unknown) => { state.sent.push(m); return { success: true, messageId: 'SM1' } } }))
 vi.mock('@/lib/inbox/who-replied', () => ({ assignOnReply: async () => {} }))
 
 import { enquiryStep, touches, type Clock, type Talk } from '@/lib/enquiries/step'
@@ -135,6 +135,18 @@ describe('reading the records', () => {
     state.rows.whatsapp_blocked_numbers = [{ phone_number: '+15005550001' }]
     expect((await loadEnquiries(db() as never, 't', NOW))[0].step).toBeNull()
   })
+  it('somebody who asked us to stop is not followed up; a question of theirs since is answered', async () => {
+    state.rows.clients = [{ id: 'c1', do_not_contact: true, do_not_contact_at: ago(5) }]
+    expect((await loadEnquiries(db() as never, 't', NOW))[0].step).toBeNull()
+    state.rows.clients[0].do_not_contact_at = ago(12)
+    expect((await loadEnquiries(db() as never, 't', NOW))[0].step).toMatchObject({ do: 'follow_up' })
+    // A new request on the website after that is writing to us too.
+    state.rows.clients[0].do_not_contact_at = ago(5)
+    state.rows.cases = [facts({ enquiry: { id: 'q9', tour: null, dates: null, travellers: null, adults: null, children: null, page: null, message: null, at: ago(2) } as never }) as never]
+    expect((await loadEnquiries(db() as never, 't', NOW))[0].talk.stopped).toBe(false)
+    state.broken = 'clients'
+    await expect(loadEnquiries(db() as never, 't', NOW)).rejects.toThrow(/who asked us to stop: down/)
+  })
   it('finds the one variation of the day tour a website request names', async () => {
     const at = ago(1)
     Object.assign(state.rows, {
@@ -200,6 +212,24 @@ describe('one task per request', () => {
     expect(state.rows.tasks[0]).toMatchObject({ assigned_to: 'm1', assigned_agent_id: null })
     expect(state.bells).toHaveLength(1)
   })
+  it('no seat, alerts on: the person who has the request, else open to all and the owner is told', async () => {
+    Object.assign(state.rows, { seats: [], team_members: [{ id: 'm1', tenant_id: 't', is_active: true }, { id: 'gone', tenant_id: 't', is_active: false }] })
+    const list = [
+      enquiry(1, { facts: facts({ id: 'case1', client_id: 'c1', assigned_to: 'm1' }) }),
+      enquiry(2, { conversations: [{ id: 'u2', assigned_team_member_id: 'm1' }] as never }),
+      enquiry(3), enquiry(4, { facts: facts({ id: 'case4', client_id: 'c4', assigned_to: 'gone' }) })]
+    expect((await syncEnquiryTasks(db() as never, 't', list, NOW, true)).opened).toBe(4)
+    expect(Object.fromEntries(state.rows.tasks.map(t => [t.linked_id, t.assigned_to]))).toEqual({ c1: 'm1', c2: 'm1', c3: null, c4: null })
+    expect(state.rows.tasks[0]).toMatchObject({ seat_id: null, department_id: null, assigned_agent_id: null })
+    expect(state.bells.filter(b => (b as Row).team_member_id === 'm1')).toHaveLength(2)
+    expect(state.bells.filter(b => String((b as Row).roles) === 'owner')).toHaveLength(2)
+    expect((await syncEnquiryTasks(db() as never, 't', list, NOW, true)).opened).toBe(0)
+  })
+  it('alerts on, and an agent in the seat: the agent, as before', async () => {
+    await syncEnquiryTasks(db() as never, 't', [enquiry(1, { facts: facts({ client_id: 'c1', assigned_to: 'm1' }) })], NOW, true)
+    expect(state.rows.tasks[0]).toMatchObject({ assigned_agent_id: 'a1', assigned_to: null, seat_id: 's1' })
+    expect(state.bells).toHaveLength(0)
+  })
 })
 
 // ---------- The agent and its proposal ----------
@@ -210,7 +240,9 @@ function live() {
   state.sent = []
   state.broken = null
   state.rows = {
-    tenants: [{ id: 't', timezone: 'UTC', working_hours: null, settings: { whatsapp_templates: { follow_up: { en: { contentSid: SID, body: 'Hello {{1}}, are you still thinking about Egypt?' }, es: { contentSid: SID, body: 'Hola {{1}}' } } } } }],
+    tenants: [{ id: 't', timezone: 'UTC', working_hours: null }],
+    whatsapp_templates: [['en', 'Hello {{1}}, are you still thinking about Egypt?'], ['es', 'Hola {{1}}']].map(([language, body]) => ({ purpose: 'follow_up', language, body, fields: ['first_name'], content_sid: SID, status: 'approved' })),
+    whatsapp_consent_events: [],
     cases: [facts({ id: U(4) }) as never], whatsapp_blocked_numbers: [], clients: [{ id: 'c1', preferred_language: 'Spanish' }],
     unified_conversations: [{ id: U(7), client_id: 'c1', whatsapp_conversation_id: U(8), contact_phone: '+15005550001', last_inbound_at: rel(9), last_outbound_at: rel(4) }],
     whatsapp_conversations: [{ id: U(8), phone_number: '15005550001', client_name: 'Demo Person', client_id: 'c1' }],
@@ -248,7 +280,7 @@ describe('what the agent reads', () => {
     expect((await read()).data.write).toEqual({ how: 'draft_reply', conversation_id: U(7), channel: 'email' })
   })
   it('no approved message, or never heard from: a person', async () => {
-    state.rows.tenants[0].settings = {}
+    state.rows.whatsapp_templates.forEach(t => { t.status = 'paused' })
     expect((await read()).data.write).toMatchObject({ how: 'person', why: expect.stringContaining('approved') })
   })
   it('nothing to do once they wrote', async () => {
@@ -296,6 +328,13 @@ describe('proposing the approved WhatsApp message', () => {
     live()
     state.rows.whatsapp_blocked_numbers = [{ phone_number: '+15005550001' }]
     expect(code(await proposeIntent(tx(), ctx(), body))).toBe('blocked')
+  })
+  it('not to somebody who asked to stop, until they write again', async () => {
+    const said = (kind: string, days: number) => ({ tenant_id: 't', phone_number: '+15005550001', kind, happened_at: rel(days), created_at: rel(days) })
+    state.rows.whatsapp_consent_events = [said('opt_in', 20), said('opt_out', 9)]
+    expect(code(await proposeIntent(tx(), ctx(), body))).toBe('stopped')
+    state.rows.whatsapp_consent_events.push(said('opt_in', 5))
+    expect((await proposeIntent(tx(), ctx(), body)).status).toBe(201)
   })
 
   const intent = async (): Promise<IntentRow> => {

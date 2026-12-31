@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { whatsAppProviderStatus } from '@/lib/whatsapp'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
-import { providerForNumber, sharedWhatsAppNumber, toWhatsAppE164 } from '@/lib/whatsapp-tenant'
+import { connectionForTenant, connectionToken } from '@/lib/whatsapp-connection'
+import { providerForNumber, sharedWhatsAppNumber, toWhatsAppE164, whatsAppSenderDecision } from '@/lib/whatsapp-tenant'
 
 export async function GET() {
   try {
@@ -9,15 +10,45 @@ export async function GET() {
     if (auth.error !== null) {
       return NextResponse.json({ configured: false, error: auth.error }, { status: auth.status })
     }
-    // The number THIS company's customers see (migration 408): its own when
-    // the Autoura team has set one, else the shared platform number. Its
-    // connection (Twilio or Meta) is the one shown.
-    let ownNumber: string | null = null
-    if (auth.tenant_id) {
-      const { data } = await createAdminClient()
-        .from('tenants').select('whatsapp_number').eq('id', auth.tenant_id).maybeSingle()
-      ownNumber = toWhatsAppE164((data as { whatsapp_number?: string | null } | null)?.whatsapp_number)
+    // Its own WhatsApp account (migration 552): the platform's settings say
+    // nothing about it.
+    const connection = await connectionForTenant(auth.tenant_id)
+    if (connection) {
+      let working = true
+      try { connectionToken(connection) } catch { working = false }
+      return NextResponse.json({
+        configured: working,
+        provider: 'meta',
+        has_credentials: working,
+        has_number: true,
+        whatsapp_number: connection.number,
+        own_number: true,
+        own_account: true,
+        business_name: process.env.BUSINESS_NAME || '',
+        business_whatsapp: process.env.BUSINESS_WHATSAPP || '',
+        features: {
+          auto_send: process.env.ENABLE_WHATSAPP_AUTO_SEND === 'true',
+          status_updates: process.env.ENABLE_WHATSAPP_STATUS_UPDATES === 'true',
+        },
+      })
     }
+    // The number a send really goes from: its own, the shared one only for a
+    // company still on it (migration 549), or none.
+    const sender = await whatsAppSenderDecision(createAdminClient() as never, auth.tenant_id)
+    if (sender.from === null && sender.reason === 'lookup_failed') throw new Error('sender lookup failed')
+    if (sender.from === null && sender.reason === 'no_number') {
+      return NextResponse.json({
+        configured: false,
+        no_number: true,
+        provider: 'twilio',
+        has_credentials: false,
+        has_number: false,
+        whatsapp_number: '',
+        own_number: false,
+        features: { auto_send: false, status_updates: false },
+      })
+    }
+    const ownNumber = sender.from !== null && sender.own ? toWhatsAppE164(sender.from) : null
     const { provider, configured } = whatsAppProviderStatus(providerForNumber(ownNumber ?? sharedWhatsAppNumber()))
 
     let hasCredentials: boolean

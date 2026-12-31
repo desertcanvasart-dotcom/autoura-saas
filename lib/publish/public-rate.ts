@@ -162,7 +162,7 @@ function basisPrice(results: TierResults, tier: string, pax: number): number | n
   // it by a cent of rounding, and one page must not state two prices.
   if (pax === HEADLINE_PAX) return usable(r.pricePerPerson) ? round2(r.pricePerPerson) : null
   const row = r.paxPricingTable?.find(p => p.numPax === pax)
-  return row && usable(row.withoutLeader.pricePerPerson) ? round2(row.withoutLeader.pricePerPerson) : null
+  return row && !row.withoutLeader.onRequest && usable(row.withoutLeader.pricePerPerson) ? round2(row.withoutLeader.pricePerPerson) : null
 }
 
 export interface GroupSize { tier: string; min: number | null; max: number | null }

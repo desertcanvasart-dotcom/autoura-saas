@@ -1,3 +1,4 @@
+import { unknownNationalityNote } from '@/lib/passport-basis'
 import { gateRole } from '@/lib/api-role-gate'
 import { gridDayFlags, gridOvernightCity } from '@/lib/itineraries/grid-day-flags'
 // ============================================
@@ -32,6 +33,8 @@ import { gridDayComponents } from '@/lib/pricing/grid-day-components'
 import { gridOvernightCities } from '@/lib/itineraries/grid-overnight'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { resolveGridClient } from '@/lib/grid-client-link'
+import { shipsWithNoSinglePrice } from '@/lib/pricing/single-price'
+import { resaveStop } from '@/lib/pricing/resave-guard'
 import { findOpenGridQuote, quotePriceFields } from '@/lib/pricing/grid-quote-sync'
 import { ownHotelNights } from '@/app/pricing-grid/lib/own-hotels'
 import { currentChoices, levelMissing, notAsNamed, variantRates } from '@/app/pricing-grid/lib/make-variant'
@@ -41,9 +44,9 @@ import { variantName } from '@/lib/quotes/variant-choices'
 import { soldItems, customAmountSold } from '@/app/pricing-grid/lib/guide-rule'
 import { fillTipRoles, type TipRoleReader } from '@/lib/pricing/tip-roles'
 import { BASIS_SLOTS, itemCost } from '@/app/pricing-grid/lib/item-basis'
-import { soldAccommodationItems } from '@/app/pricing-grid/lib/single-supplement'
+import { soldStayItems } from '@/app/pricing-grid/lib/single-supplement'
 import { loadGridRates } from '@/lib/pricing/grid-rates'
-import { repriceGridDays, repriceWarnings } from '@/lib/pricing/grid-reprice'
+import { repriceGridDays, repriceWarnings, unseatedWarning } from '@/lib/pricing/grid-reprice'
 import { calculateGrandTotals } from '@/app/pricing-grid/lib/calculator'
 import { repickVehicles } from '@/app/pricing-grid/lib/option-filters'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
@@ -81,11 +84,11 @@ function itemRate(item: any, passport: string): number {
 }
 
 // The slot's items the quote actually charges: guide off drops the guide
-// (guide-rule.ts); the accommodation single supplement is sold only to a party
+// (guide-rule.ts); a hotel's or ship's single supplement is sold only to a party
 // of one (single-supplement.ts). Both are the calculator's own rules.
 function slotSoldItems(slot: any, pax: number, withGuide: boolean): SavedGridItem[] {
   const sold = soldItems<SavedGridItem>(slot, withGuide)
-  return slot.slotId === 'accommodation' ? soldAccommodationItems(sold, pax) : sold
+  return soldStayItems(slot.slotId, sold, pax)
 }
 
 export async function POST(request: NextRequest) {
@@ -116,6 +119,18 @@ export async function POST(request: NextRequest) {
     if ('refuse' in found) return NextResponse.json({ success: false, error: found.refuse }, { status: 409 })
     const { variant } = found
 
+    // A booked trip keeps its costs, and a quote the customer has changes only
+    // when staff say so (lib/pricing/resave-guard).
+    if (config.itineraryId) {
+      const stop = await resaveStop(supabase as never, tenant_id, { itineraryId: String(config.itineraryId), type: config.clientType === 'b2b' ? 'b2b' : 'b2c' }, body.updateSent === true)
+      if (stop) return NextResponse.json({ success: false, ...stop }, { status: 409 })
+    }
+    // Saved apart from a quote already sent: said on the new one, and the
+    // customer's coupon comes with it.
+    const newVersionOf = !config.itineraryId && typeof body.newVersionOf === 'string'
+      ? (await supabase.from('b2c_quotes').select('quote_number, itineraries ( coupon_code, client_id )').eq('id', body.newVersionOf).eq('tenant_id', tenant_id).maybeSingle()).data as { quote_number: string; itineraries: { coupon_code: string | null; client_id: string | null } | null } | null
+      : null
+
     const pax = Math.max(Math.floor(Number(config.pax)) || 1, 1)
     const passport: 'eu' | 'non_eu' = config.passport === 'eu' ? 'eu' : 'non_eu'
     // Missing on older clients = the guide was on (the grid's default).
@@ -140,7 +155,7 @@ export async function POST(request: NextRequest) {
     // pax changed after the route was picked kept the old vehicle's price.
     const routeOptions = ((gridRates as Record<string, RateOption[]>).route) ?? []
     const sized = repickVehicles(body.days as GridDay[], routeOptions, pax)
-    const repriced = repriceGridDays(sized, gridRates as Record<string, RateOption[]>)
+    const repriced = repriceGridDays(sized, gridRates as Record<string, RateOption[]>, config.startDate || null)
     // Another version keeps the main quote's price on every line it shares
     // with it, so the difference is only what was changed (main-prices).
     const mainLines = variant ? await mainLinesFor(supabase as never, tenant_id, variant, startDate, pax) : null
@@ -149,6 +164,7 @@ export async function POST(request: NextRequest) {
       days: mainLines ? holdMainPrices(repriced.days, mainLines) : repriced.days,
       repriced: repriced.repriced.filter(l => !isHeld(l)),
       kept: repriced.kept.filter(l => !isHeld(l)),
+      unpriced: repriced.unpriced.filter(l => !isHeld(l)),
     }
     const days = priced.days
 
@@ -205,7 +221,7 @@ export async function POST(request: NextRequest) {
 
     // The throughout guide's bed / meals / flight seats (B-item 3), from the
     // repriced picks and the rates' guide figures — the grid's own math.
-    const guideExtras = computeThroughoutGuideExtras(days, gridConfig, buildGuideRateIndex(gridRates as Record<string, RateOption[]>))
+    const guideExtras = computeThroughoutGuideExtras(days, gridConfig, buildGuideRateIndex(gridRates as Record<string, RateOption[]>, { days, startDate: config.startDate || null }))
     const throughout = mainLines ? holdGuideExtras(guideExtras, days, mainLines) : guideExtras
     const throughoutExtras = throughout.extras
 
@@ -230,7 +246,10 @@ export async function POST(request: NextRequest) {
     // message the office sent fills the client's email with the office's
     // (ITN-S-2026-8987 carried the admin's). Dropped — not saved on the trip,
     // not used to find or create the client — and said so.
-    const warnings: string[] = repriceWarnings(priced.repriced, priced.kept, passport)
+    const warnings: string[] = repriceWarnings(priced.repriced, priced.kept, passport, priced.unpriced)
+    const unseated = unseatedWarning(days, pax)
+    if (unseated) warnings.push(unseated)
+    warnings.push(...shipsWithNoSinglePrice(days, pax))
     if (variant && !variant.making && exceptions.length > 0) {
       warnings.push(`${exceptions.map(e => e.text).join(' ')} The quote tells the customer so.`)
     }
@@ -297,6 +316,7 @@ export async function POST(request: NextRequest) {
       // The tour it is (518), for a sale on that tour. Set when the trip is
       // made; after that only the quote page's Sale card changes it.
       ...(!config.itineraryId && config.tourTemplateId ? { tour_template_id: await ownTour(supabase as never, tenant_id, config.tourTemplateId) } : {}),
+      ...(newVersionOf?.itineraries?.coupon_code && newVersionOf.itineraries.client_id === clientId ? { coupon_code: newVersionOf.itineraries.coupon_code } : {}),
       // The guides' language, which the customer's page names.
       ...(choices?.guide ? { language: choices.guide.language } : {}),
       // The nights the customer books themselves (514); none on any other trip.
@@ -664,7 +684,7 @@ export async function POST(request: NextRequest) {
             status: 'draft',
             // Rounded as the quote editor rounds (grid-quote-sync.ts).
             ...quotePrice,
-            internal_notes: variant ? `${variant.main.number}: ${variantName(variant.choices)}` : 'Created via Pricing Grid',
+            internal_notes: [variant ? `${variant.main.number}: ${variantName(variant.choices)}` : newVersionOf ? `New version of ${newVersionOf.quote_number}` : 'Created via Pricing Grid', config.passportAssumed ? unknownNationalityNote(passport) : null].filter(Boolean).join('\n'),
             ...variantFields,
           })
           .select()

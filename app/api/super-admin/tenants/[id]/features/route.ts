@@ -14,7 +14,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     // silent divergence that made every PDF render the wrong color.
     // The four always-on booleans (whatsapp/email/pdf/analytics) were dropped
     // in migration 343: nothing read them. Only real switches remain.
-    const allowedFields = ['concierge_enabled']
+    const allowedFields = ['concierge_enabled', 'reads_requests', 'quiet_alerts', 'book_on_accept']
     const updates: Record<string, any> = {}
     for (const key of allowedFields) {
       if (body[key] !== undefined) updates[key] = body[key]

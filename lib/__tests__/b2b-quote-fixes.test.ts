@@ -26,7 +26,7 @@ describe('B2B quotes are not duplicated', () => {
   it('the calculator opened from the Quote Builder updates that quote', () => {
     expect(src('app/pricing-grid/page.tsx')).toContain("?quote=${quoteId}")
     const page = src('app/b2b/calculator/[id]/page.tsx')
-    expect(page).toContain("...(linkedQuoteId ? { quote_id: linkedQuoteId } : {}),")
+    expect(page).toContain("...(linkedQuoteId && sent !== 'new' ? { quote_id: linkedQuoteId } : {}),")
     expect(page).toContain("{linkedQuote ? 'Update Quote' : 'Save as Quote'}")
     const route = src('app/api/b2b/quotes/route.ts')
     expect(route).toContain(".in('status', ['draft', 'sent'])")
@@ -52,7 +52,8 @@ describe('B2B quote saving and conversion', () => {
 
   it('converting asks before booking a quote with unpriced services, and links the booking once made', () => {
     const btn = src('components/quotes/ConvertToBookingButton.tsx')
-    expect(btn).toContain('allow_incomplete: true')
+    expect(btn).toContain('postBooking({ quote_id: quoteId, quote_type: quoteType }, dialog.confirm, say)')
+    expect(src('lib/bookings/post-booking.ts')).toContain('extra.allow_incomplete = true')
     expect(btn).toContain(".eq('quote_id', quoteId)")
     expect(btn).toContain('View booking')
     for (const t of ['b2b', 'b2c']) {
@@ -67,7 +68,7 @@ describe('B2B quote saving and conversion', () => {
   })
 
   it('the client and notes from the calculator are shown', () => {
-    expect(src('app/quotes/b2b/[id]/page.tsx')).toContain('Client &amp; Notes')
+    expect(src('app/quotes/b2b/[id]/page.tsx')).toContain('Client & Notes')
   })
 
   it('the unused, naively priced route is gone', () => {

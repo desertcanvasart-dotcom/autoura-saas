@@ -46,7 +46,7 @@ describe('rule 1 — a line the grid priced keeps its cost', () => {
       day(2, [{ service_type: 'accommodation', service_name: 'Steigenberger', quantity: 4, unit_cost: 90, total_cost: 360, rate_table: 'accommodation_rates', rate_id: 'h-1' }]),
     ], ctx, L)
     expect(L.hotel).toHaveBeenCalledTimes(1)
-    expect(L.hotel).toHaveBeenCalledWith('Cairo', 'h-1')
+    expect(L.hotel).toHaveBeenCalledWith('Cairo', 'h-1', undefined)
     expect(r.singleSupplement).toBe(60)
   })
   it('a pinned row that is gone is a hole for the supplement, and the bed cost is still kept', async () => {
@@ -57,6 +57,17 @@ describe('rule 1 — a line the grid priced keeps its cost', () => {
     expect(r.services[0].line_total).toBe(100)
     expect(r.holes).toHaveLength(1)
     expect(r.holes[0].message).toMatch(/Single supplement: .*no longer on file/)
+  })
+})
+
+describe('each night at its own date', () => {
+  it('asks for the hotel at the night’s date, and a supplement line is not a night', async () => {
+    const L = lookups()
+    const night = (name: string) => [{ service_type: 'accommodation', service_name: name, quantity: 4, unit_cost: null, total_cost: null, rate_table: 'accommodation_rates', rate_id: 'h-1' }]
+    await repriceItineraryServices([day(1, night('Hotel')), day(3, night('Hotel'))], { ...ctx, startDate: '2027-04-29' }, L)
+    expect(vi.mocked(L.hotel).mock.calls).toEqual([['Cairo', 'h-1', '2027-04-29'], ['Cairo', 'h-1', '2027-05-01']])
+    const solo = await repriceItineraryServices([day(1, [...night('Hotel'), { ...night('Single Supplement (Hotel)')[0], unit_cost: 30, total_cost: 30 }])], ctx, lookups())
+    expect(solo.singleSupplement).toBe(30)
   })
 })
 
@@ -73,9 +84,10 @@ describe('rule 2 — an unpriced line goes through the engine', () => {
     const r = await repriceItineraryServices([
       day(1, [{ service_type: 'accommodation', service_name: 'MS Ra', quantity: 4, unit_cost: 0, total_cost: 0, rate_table: 'nile_cruises', rate_id: 'c-1' }], 'Luxor'),
     ], ctx, L)
-    expect(L.cruise).toHaveBeenCalledWith('Luxor', 'c-1')
+    expect(L.cruise).toHaveBeenCalledWith('Luxor', 'c-1', undefined)
     expect(r.services[0]).toMatchObject({ rate_source: 'nile_cruises', line_total: 600 })
-    expect(r.singleSupplement).toBe(0)
+    // One guest in a cabin pays the ship's, as in a hotel room.
+    expect(r.singleSupplement).toBe(50)
   })
   it('lunch and dinner are told apart by name', async () => {
     const r = await repriceItineraryServices([

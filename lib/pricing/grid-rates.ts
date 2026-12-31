@@ -7,9 +7,11 @@
 // read is filtered to the authenticated user's tenant.
 
 import { perMealEntries, type MealRateMeals } from '@/lib/meals/meal-rate-meals'
+import { validityOf } from '@/lib/pricing/expired-prices'
 import { gridCruiseRate } from '@/lib/rates/grid-cruise-rate'
 import { normalizeRateRows } from '@/lib/rates/rate-currency'
 import { gridHotelRate } from '@/lib/rates/grid-hotel-rate'
+import { nightPrices, type NightPrice } from '@/lib/rates/night-rates'
 import { priceSupplements, supplementSeason } from '@/lib/rates/hotel-supplements'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { DEFAULT_WATER_PER_PERSON_PER_DAY, isWaterCostType } from '@/lib/fixed-costs'
@@ -21,6 +23,7 @@ import { rateCities, rateLanguages } from '@/lib/guides/guide-language'
 import type { RateOption } from '@/app/pricing-grid/types'
 import { LAND_PACKAGE_COLS } from '@/lib/rates/land-package-input'
 import { isNonDefaultZone } from '@/lib/rates/city-zones'
+import { carCost, onRequestIn, parsePeoplePrices } from '@/lib/pricing/people-prices'
 import { landPackageOptionId, packageInclusions, packageLength, packageLineName, packagePricePerPerson, type LandPackageRow } from '@/lib/pricing/land-package'
 
 // The caller's RLS-scoped client (requireAuth's).
@@ -159,7 +162,7 @@ export async function loadGridRates(
       // buildTransportTierIndex can re-select the vehicle as group size grows.
       // Read-only — no schema change; uses the same grouping key as
       // travel-ops-pro migration 20260205_transportation_rates_restructure.
-      ...groupVehicleRowsToTiers(transportRates || [], transportTypeLabel, vehicleTypeLabel, id => transportSupplierNames.get(id) || null,
+      ...groupVehicleRowsToTiers((transportRates || []).map(r => ({ ...r, on_request: onRequestIn(vehicleTypes, (r as { vehicle_type?: unknown }).vehicle_type) })), transportTypeLabel, vehicleTypeLabel, id => transportSupplierNames.get(id) || null,
         (city, zone) => !isNonDefaultZone(cityZones, city, zone)),
     ],
 
@@ -176,6 +179,7 @@ export async function loadGridRates(
       // The dropdown filters by language and by kind of guide.
       language: r.guide_language ? guideLanguageLabel(r.guide_language) : undefined,
       category: r.guide_type || 'Egyptologist',
+      ...datesOf(r),
     })),
 
     airport_services: (airportRates || []).map((r: any) => ({
@@ -211,10 +215,22 @@ export async function loadGridRates(
       // Offered only on a night that hotel is picked (DayRow), never added on
       // their own (lib/rates/hotel-supplements.ts).
       (accommodationRates || []).flatMap((r: any) => {
-        const price = gridHotelRate(r, startDate)
-        if (price.gapDate) return []
-        return priceSupplements(r.supplements, supplementSeason(price.seasonKey, price.periodName), supplementLabel)
-          .map(sup => ({
+        const on = (date: string | null) => {
+          const price = gridHotelRate(r, date)
+          return price.gapDate ? [] : priceSupplements(r.supplements, supplementSeason(price.seasonKey, price.periodName), supplementLabel)
+        }
+        // Every season's, each once: which one a night takes is `nights`.
+        const today = on(startDate)
+        const every = [...today, ...SUPPLEMENT_SEASONS.flatMap(season => priceSupplements(r.supplements, season, supplementLabel))]
+          .filter((s, i, all) => all.findIndex(x => x.type === s.type) === i)
+        return every.flatMap(sup => {
+          const nights = nightPrices(r, 'accommodation', date => {
+            const s = on(date).find(x => x.type === sup.type)
+            return s ? { rateEur: s.eur, rateNonEur: s.nonEur } : null
+          })
+          // With no dates to choose by, only what the trip's own season sells.
+          if (!today.includes(sup) && !(startDate && nights?.dated.length)) return []
+          return [{
             id: `${r.id}__rsupp_${sup.type}`,
             name: `${sup.label} supplement — ${r.property_name}`,
             rateEur: sup.eur,
@@ -226,7 +242,9 @@ export async function loadGridRates(
             unit_capacity: null,
             service_type: 'room_supplement',
             hotel_id: r.id,
-          }))
+            ...(nights ? { nights } : {}),
+          }]
+        })
       }),
     ),
 
@@ -257,6 +275,7 @@ export async function loadGridRates(
         city: r.city,
         details: pricingTypeLabel(r.pricing_type),
         ...basisOf(r),
+        ...datesOf(r),
       })),
 
     accommodation: (accommodationRates || []).filter((r: { tier?: string | null }) => r.tier === tier).map(r => hotelOption(r, startDate)),
@@ -272,6 +291,7 @@ export async function loadGridRates(
       category: r.category,
       // Empty = no child discount, never assumed (lib/pricing/child-price).
       child_discount_percent: r.child_discount_percent == null ? null : toNum(r.child_discount_percent),
+      ...datesOf(r),
     })),
 
     flights: (flightRates || []).map((r: any) => ({
@@ -298,6 +318,7 @@ export async function loadGridRates(
         city: r.city,
         details: pricingTypeLabel(r.pricing_type),
         ...basisOf(r),
+        ...datesOf(r),
       })) as RateOption[]),
       ...landPackages.map((p): RateOption => {
         const pp = packagePricePerPerson(p) ?? 0
@@ -324,6 +345,7 @@ export async function loadGridRates(
       city: r.city,
       category: r.meal_type,
       details: r.restaurant_name,
+      ...datesOf(r),
     })),
 
     water: [
@@ -343,7 +365,16 @@ export async function loadGridRates(
   return rates
 }
 
-/** A hotel rate row as a grid option, priced for the trip's start date. */
+const SUPPLEMENT_SEASONS = ['low_season', 'high_season', 'peak_season'] as const
+
+type StayPrice = ReturnType<typeof gridHotelRate> | ReturnType<typeof gridCruiseRate>
+const nightOf = (p: StayPrice): NightPrice | null => (p.gapDate ? null : {
+  rateEur: p.ppdEur, rateNonEur: p.ppdNonEur, suppEur: p.singleSuppEur, suppNonEur: p.singleSuppNonEur,
+  guideEur: p.guideRateEur, name: p.periodName,
+})
+
+/** A hotel rate row as a grid option, priced for the trip's start date, with
+ *  its price by date for the other nights (lib/rates/night-rates). */
 function hotelOption(r: any, startDate: string | null): RateOption {
   // Priced from the hotel's periods, whichever column family it was
   // saved in (lib/rates/grid-hotel-rate.ts).
@@ -363,6 +394,7 @@ function hotelOption(r: any, startDate: string | null): RateOption {
     // The throughout guide's bed, from the same period as the price.
     // Null = no concession on file; the grid shows an amber unpriced night.
     guide_rate_eur: price.guideRateEur,
+    ...withNights(nightPrices(r, 'accommodation', date => nightOf(gridHotelRate(r, date))), price.gapDate),
     tier: r.tier || undefined,
     ...(r.is_preferred === true ? { starred: true } : {}),
   }
@@ -385,6 +417,10 @@ function cruiseOption(r: any, startDate: string | null): RateOption & Record<str
       details: `${r.route_name || ''} | ${r.tier || ''} | ${r.cabin_type || 'Standard'} | per person/night${note}`,
       single_rate_eur: price.singleSuppEur,
       single_rate_non_eur: price.singleSuppNonEur,
+      // One guest in a cabin pays it, as in a hotel room.
+      single_supp_eur: price.singleSuppEur,
+      single_supp_non_eur: price.singleSuppNonEur,
+      ...withNights(nightPrices(r, 'cruise', date => nightOf(gridCruiseRate(r, date))), price.gapDate),
       duration_nights: r.duration_nights,
       ship_category: r.ship_category,
       // The dropdown filters by the ports and the cabin.
@@ -397,6 +433,17 @@ function cruiseOption(r: any, startDate: string | null): RateOption & Record<str
       tier: r.tier || undefined,
       ...(r.is_preferred === true ? { starred: true } : {}),
   })
+}
+
+const withNights = (nights: ReturnType<typeof nightPrices>, gapDate: string | null) => ({
+  ...(nights ? { nights } : {}),
+  ...(gapDate ? { gap_date: gapDate } : {}),
+})
+
+/** The dates a rate says it holds for, when it says (lib/pricing/expired-prices). */
+function datesOf(r: object) {
+  const { from, to } = validityOf(r)
+  return { ...(from ? { valid_from: from } : {}), ...(to ? { valid_to: to } : {}) }
 }
 
 /** A rate row's pricing basis for the grid (lib/pricing/pricing-basis.ts). */
@@ -434,6 +481,9 @@ const VEHICLE_TIER_DEFS: VehicleTierDef[] = [
 const TIER_BY_ALIAS = new Map<string, VehicleTierDef>()
 for (const t of VEHICLE_TIER_DEFS) for (const a of t.aliases) TIER_BY_ALIAS.set(a, t)
 
+/** The largest group a jeep is priced for in the Quote Builder. */
+const MAX_GROUP = 40
+
 function normLower(v: any): string {
   return String(v ?? '').toLowerCase().trim()
 }
@@ -459,13 +509,17 @@ export function groupVehicleRowsToTiers(
   /** Is a card's pickup area its city's default one? Unknown: only a card with no area is. */
   defaultArea?: (city: string | null | undefined, zone: string | null | undefined) => boolean,
 ): any[] {
+  const asked = (r: { on_request?: unknown; people_prices?: unknown }) => r.on_request === true || parsePeoplePrices(r.people_prices) !== null
   // One row per (route, vehicle) since migration 337 — nothing to expand.
   // The company is part of the route (migration 460): two companies pricing
   // Alexandria → Cairo are two options, never one option mixing their prices.
   const routeKey = (r: { service_type?: unknown; city?: unknown; origin_city?: unknown; destination_city?: unknown; route_name?: unknown }) =>
     [normLower(r.service_type), normLower(r.city), normLower(r.origin_city),
      normLower(r.destination_city), normLower(r.route_name)].join('|')
-  const groupKey = (r: { supplier_id?: unknown } & Parameters<typeof routeKey>[0]) => `${routeKey(r)}|${normLower(r.supplier_id)}`
+  // A jeep is its own option beside the route's ordinary cars, never one of
+  // the sizes they are picked from: it is there for the day that asks for it.
+  const groupKey = (r: { id?: unknown; supplier_id?: unknown; on_request?: unknown; people_prices?: unknown } & Parameters<typeof routeKey>[0]) =>
+    `${routeKey(r)}|${normLower(r.supplier_id)}${asked(r) ? `|${r.id}` : ''}`
   // Routes several companies price — only there does the option name its company.
   const companiesByRoute = new Map<string, Set<string>>()
   for (const r of rows) {
@@ -530,7 +584,7 @@ export function groupVehicleRowsToTiers(
       const vlabel = (r.vehicle_type && vehicleLabel ? vehicleLabel(String(r.vehicle_type)) : '') ||
         String(r.vehicle_type || 'Vehicle').replace(/_/g, ' ').replace(/\b\w/g, (ch: string) => ch.toUpperCase())
 
-      options.push({
+      const option = {
         id: `${keeper.id}__${tierKey}`,
         // The vehicle's own row: a line priced from it by its row id (the AI
         // parser's) is found again when a save re-reads the rates.
@@ -555,7 +609,25 @@ export function groupVehicleRowsToTiers(
         covers_sights: Array.isArray(keeper.covers_sights) ? keeper.covers_sights : [],
         ...(groupRows.some(x => x.is_preferred === true) ? { starred: true } : {}),
         default_area: defaultArea ? defaultArea(keeper.origin_city || keeper.city, keeper.zone) : !keeper.zone,
-      })
+      }
+      if (!asked(r)) { options.push(option); continue }
+      // One entry per number of people, so whatever re-picks a vehicle by
+      // group size — the list, the live price, the save, the group table —
+      // lands on that number's price and cars (lib/pricing/people-prices).
+      for (let people = 1; people <= MAX_GROUP; people++) {
+        const { cost, cars } = carCost(r, people)
+        options.push({
+          ...option,
+          id: `${keeper.id}__${tierKey}-p${people}`,
+          name: `${cars > 1 ? `${cars} × ` : ''}${vlabel} (${people} pax) — ${label}`,
+          rateEur: cost,
+          rateNonEur: cost,
+          capacity_min: people,
+          capacity_max: people,
+          on_request: true,
+          ...(cars > 1 ? { cars } : {}),
+        })
+      }
     }
   }
   return options

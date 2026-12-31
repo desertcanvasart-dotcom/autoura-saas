@@ -6,6 +6,8 @@
 // the text goes back into the message box for the operator to read and send.
 // Rules and styles: lib/whatsapp/polish-reply.ts.
 
+import { billTo } from '@/lib/ai/usage'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { aiBudgetDenied, aiInputTooLong } from '@/lib/ai-guard'
@@ -23,6 +25,8 @@ export async function POST(request: NextRequest) {
     if (auth.error || !auth.supabase || !auth.tenant_id || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status })
     }
+    const closed = messagesDenied(auth.role)
+    if (closed) return closed
     const { supabase, tenant_id, user } = auth
     const overBudget = await aiBudgetDenied(user.id, tenant_id)
     if (overBudget) return overBudget
@@ -66,13 +70,13 @@ export async function POST(request: NextRequest) {
 
     let result: ReturnType<typeof parsePolishReply> = null
     try {
-      const resp = await createMessageWithRetry({
+      const resp = await billTo(tenant_id, 'Polish', () => createMessageWithRetry({
         model: whatsappModel(),
         // Room for adaptive thinking plus the message.
         max_tokens: 8000,
         system: prompt.system,
         messages: [{ role: 'user', content: userPrompt }],
-      })
+      }))
       result = parsePolishReply(replyText(resp))
     } catch (err) {
       if (isAiServiceError(err)) {

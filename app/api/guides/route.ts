@@ -16,6 +16,7 @@ import { sumByCurrency } from '@/lib/currency-totals'
 import { supplierTypeKeysForBehaviors } from '@/lib/vocabulary-server'
 import { supplierTypesOrFilter } from '@/lib/suppliers/type-filter'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
+import { isViewer, only, VIEWER_GUIDE_FIELDS } from '@/lib/viewer-reads'
 
 export async function GET(request: NextRequest) {
   try {
@@ -26,6 +27,9 @@ export async function GET(request: NextRequest) {
         { status: authResult.status }
       )
     }
+    // A viewer picks a guide by name; bank details, commission and rates stay here.
+    const shown = <T extends object>(rows: T[]) =>
+      isViewer(authResult.role) ? rows.map(g => only(g, VIEWER_GUIDE_FIELDS)) : rows
 
     const tenant_id = authResult.tenant_id
     const supabase = createAdminClient()
@@ -162,11 +166,11 @@ export async function GET(request: NextRequest) {
         }
       })
 
-      return NextResponse.json({ success: true, data: guidesWithStats })
+      return NextResponse.json({ success: true, data: shown(guidesWithStats) })
     }
 
     // Return wrapped format for guide-rates-content
-    return NextResponse.json({ success: true, data: guides })
+    return NextResponse.json({ success: true, data: shown(guides) })
 
   } catch (error) {
     console.error('Error in guides GET:', error)

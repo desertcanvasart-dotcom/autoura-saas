@@ -17,6 +17,7 @@
 // columns below), the same currency, both valid on the day, and single-rate
 // (or scale the same for EU and non-EU) — otherwise no figure.
 
+import { msg } from '@/lib/i18n/core'
 import { coversMeals, type MealRateMeals } from '@/lib/meals/meal-rate-meals'
 
 /** Line → which of the agency's own resources may cover it (itinerary_resources.resource_type). */
@@ -132,26 +133,26 @@ export function alternativeCost(
   supplierId: string,
   serviceDate: string | null,
 ): AlternativeCost {
-  if (!table || !SAME_SERVICE_KEYS[table]) return { ok: false, reason: 'this kind of service has no rate to compare' }
+  if (!table || !SAME_SERVICE_KEYS[table]) return { ok: false, reason: msg('this kind of service has no rate to compare') }
   const cost = num(lineCost)
-  if (!pinned || cost === null) return { ok: false, reason: 'the line has no priced rate to compare with' }
+  if (!pinned || cost === null) return { ok: false, reason: msg('the line has no priced rate to compare with') }
   if (pinned.supplier_id === supplierId) return { ok: true, cost, rateId: pinned.id }
 
   const theirs = candidates.filter(r => r.supplier_id === supplierId && sameService(table, pinned, r) && validOn(r, serviceDate))
-  if (theirs.length === 0) return { ok: false, reason: 'no rate from this supplier for this service' }
-  if (theirs.length > 1) return { ok: false, reason: 'this supplier has more than one rate for this service on that day' }
+  if (theirs.length === 0) return { ok: false, reason: msg('no rate from this supplier for this service') }
+  if (theirs.length > 1) return { ok: false, reason: msg('this supplier has more than one rate for this service on that day') }
   const alt = theirs[0]
-  if (norm(alt.rate_currency) !== norm(pinned.rate_currency)) return { ok: false, reason: 'their rate is in another currency' }
+  if (norm(alt.rate_currency) !== norm(pinned.rate_currency)) return { ok: false, reason: msg('their rate is in another currency') }
 
   const ratios: number[] = []
   for (const f of ['base_rate_eur', 'base_rate_non_eur', 'rate_eur'] as const) {
     if (!(RATE_FIGURES[table] ?? [f]).includes(f)) continue
     const ours = num(pinned[f]); const their = num(alt[f])
     if (ours === null && their === null) continue
-    if (ours === null || their === null) return { ok: false, reason: 'their rate sheet is filled in differently' }
+    if (ours === null || their === null) return { ok: false, reason: msg('their rate sheet is filled in differently') }
     ratios.push(their / ours)
   }
-  if (ratios.length === 0) return { ok: false, reason: 'no rate figure to compare' }
-  if (ratios.some(r => Math.abs(r - ratios[0]) > 1e-6)) return { ok: false, reason: 'their EU and non-EU rates differ from ours in different ways' }
+  if (ratios.length === 0) return { ok: false, reason: msg('no rate figure to compare') }
+  if (ratios.some(r => Math.abs(r - ratios[0]) > 1e-6)) return { ok: false, reason: msg('their EU and non-EU rates differ from ours in different ways') }
   return { ok: true, cost: Math.round(cost * ratios[0] * 100) / 100, rateId: alt.id }
 }

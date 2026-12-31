@@ -9,6 +9,7 @@
 //   admin  — owner, admin: settings-level tools (the Capacity Calendar)
 // Viewers read only.
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 
 export const STAFF_ROLES = ['owner', 'admin', 'manager', 'member'] as const
@@ -29,13 +30,24 @@ export function roleDenied(role: string | null | undefined, level: RoleLevel): N
     {
       success: false,
       error: level === 'admin'
-        ? 'Only admins can do this.'
+        ? msg('Only admins can do this.')
         : level === 'manage'
-          ? 'Only managers and admins can do this.'
-          : 'Your role can view this but not change it.',
+          ? msg('Only managers and admins can do this.')
+          : msg('Your role can view this but not change it.'),
     },
     { status: 403 },
   )
+}
+
+/**
+ * A 403 for a viewer, on a route that sends supplier costs, margins or
+ * passports; null for everybody who works with them. The database refuses a
+ * viewer's own login (migration 569); a route using the server's key has to
+ * ask here.
+ */
+export function costsDenied(role: string | null | undefined): NextResponse | null {
+  if (roleAllows(role, 'staff')) return null
+  return NextResponse.json({ success: false, error: msg('Your role cannot see this.') }, { status: 403 })
 }
 
 /**
@@ -47,4 +59,14 @@ export async function gateRole(level: RoleLevel): Promise<NextResponse | null> {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   return roleDenied(auth.role, level)
+}
+
+/**
+ * A 403 for a viewer, on a route that sends customers' emails, chats or the
+ * team's notes; null for everybody who answers them. The database refuses a
+ * viewer's own login (migration 571); a route using the server's key has to
+ * ask here. A viewer's dashboard shows only how many need a reply.
+ */
+export function messagesDenied(role: string | null | undefined): NextResponse | null {
+  return costsDenied(role)
 }

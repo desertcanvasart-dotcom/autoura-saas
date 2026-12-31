@@ -9,8 +9,13 @@
 // The FX freeze (P4) is untouched by design: this adjusts the CLIENT side
 // of a booking; fx_frozen governs supplier-side itinerary costs.
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
+import { transportLinesOf, vehicleChanges, type VehicleChange } from '@/lib/bookings/added-travellers-transport'
+import { loadGridRates } from '@/lib/pricing/grid-rates'
+import { currencySource } from '@/lib/pricing/rate-pin'
+import { recordSupplierCurrency } from '@/lib/pricing/line-supplier-currency'
 import { bookingAdultPrice, computeAddTravellerReprice } from '@/lib/reprice-add-traveller'
 
 const WRITE_ROLES = ['owner', 'admin', 'manager']
@@ -25,16 +30,16 @@ export async function POST(
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
     const { supabase, tenant_id, role, user } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     if (!WRITE_ROLES.includes(role || '')) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 })
+      return NextResponse.json({ success: false, error: msg('Insufficient permissions') }, { status: 403 })
     }
     const { id, cid } = await params
 
     const body = await request.json().catch(() => ({}))
     const action = body?.action
     if (action !== 'approve' && action !== 'reject') {
-      return NextResponse.json({ success: false, error: 'action must be approve or reject' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('action must be approve or reject') }, { status: 400 })
     }
 
     // RLS-scoped reads prove both records are the caller's.
@@ -45,7 +50,7 @@ export async function POST(
         // missing, so oldBaseTotal was always undefined and approving extra
         // travellers divided a total that included the extras — charging
         // every new traveller a share of them.
-        .select('id, num_travelers, total_amount, base_total_cost, deposit_percent, balance_due, currency, quote_id, quote_type, itineraries ( child_ages )')
+        .select('id, num_travelers, total_amount, base_total_cost, deposit_percent, balance_due, currency, quote_id, quote_type, itinerary_id, itineraries ( child_ages, tier, start_date, currency )')
         .eq('id', id)
         .maybeSingle(),
       supabase
@@ -55,9 +60,9 @@ export async function POST(
         .eq('booking_id', id)
         .maybeSingle(),
     ])
-    if (!booking || !cr) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    if (!booking || !cr) return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
     if (cr.status !== 'pending') {
-      return NextResponse.json({ success: false, error: 'Already resolved' }, { status: 409 })
+      return NextResponse.json({ success: false, error: msg('Already resolved') }, { status: 409 })
     }
 
     const admin = createAdminClient()
@@ -105,6 +110,38 @@ export async function POST(
       ...(adultPrice !== undefined ? { adultPrice } : {}),
     })
 
+    // Does each day's vehicle seat the larger group? One that does not is
+    // changed only when staff say so (lib/bookings/added-travellers-transport).
+    const trip = booking.itineraries as { tier?: string | null; start_date?: string | null; currency?: string | null } | null
+    let changes: VehicleChange[] = []
+    if (booking.itinerary_id && body.vehicles !== 'keep') {
+      const lines = await transportLinesOf(supabase as never, booking.itinerary_id)
+      if (lines.length > 0) {
+        const { route } = await loadGridRates(supabase as never, tenant_id, { tier: trip?.tier, startDate: trip?.start_date })
+        changes = vehicleChanges(lines, route, oldPax + cr.requested_count)
+        if (changes.length > 0 && body.vehicles !== 'change') {
+          return NextResponse.json({
+            success: false, reason: 'vehicles', people: oldPax + cr.requested_count, currency: trip?.currency ?? null, changes,
+            error: msg('Some vehicles do not seat the larger group. Say whether to change them.'),
+          }, { status: 409 })
+        }
+        for (const c of changes) {
+          if (!c.to) continue
+          const patch: Record<string, unknown> = {
+            service_name: c.to.name, description: `[pricing-grid:route] ${c.to.name} |rate_id:${c.to.rateId}`,
+            quantity: 1, unit_cost: c.to.cost, total_cost: c.to.cost,
+            // The old vehicle's own-currency amount is not the new one's.
+            supplier_currency: null, supplier_cost_original: null, exchange_rate_used: null,
+          }
+          const source = currencySource('route', c.to.rateId, route)
+          if (source && trip?.currency) await recordSupplierCurrency(supabase as never, tenant_id, trip.currency, [patch], new Map([[patch, source]]))
+          const { error } = await admin.from('itinerary_services').update(patch)
+            .eq('id', c.lineId).eq('itinerary_id', booking.itinerary_id).eq('tenant_id', tenant_id)
+          if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+        }
+      }
+    }
+
     const seedRows = Array.from({ length: cr.requested_count }, () => ({
       tenant_id,
       booking_id: id,
@@ -142,9 +179,10 @@ export async function POST(
       status: 'approved',
       added: cr.requested_count,
       reprice,
+      vehiclesChanged: changes.filter(c => c.to).length,
     })
   } catch (err) {
     console.error('change-request resolve error:', err)
-    return NextResponse.json({ success: false, error: 'Failed' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed') }, { status: 500 })
   }
 }

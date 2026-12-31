@@ -8,6 +8,7 @@
 // Trigger: Auto-updates invoice balance on payment
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
@@ -40,13 +41,13 @@ export async function GET(
 
     if (error) {
       console.error('❌ Error fetching invoice payments:', error)
-      return NextResponse.json({ error: 'Failed to fetch payments' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to fetch payments') }, { status: 500 })
     }
 
     return NextResponse.json(data || [])
   } catch (error) {
     console.error('❌ Error in invoice payments GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -80,7 +81,7 @@ export async function POST(
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -89,7 +90,7 @@ export async function POST(
     // Validate required fields
     if (!Number.isFinite(Number(body.amount)) || Number(body.amount) <= 0) {
       return NextResponse.json(
-        { error: 'Valid payment amount is required' },
+        { error: msg('Valid payment amount is required') },
         { status: 400 }
       )
     }
@@ -102,13 +103,13 @@ export async function POST(
       .single()
 
     if (invoiceError || !invoice) {
-      return NextResponse.json({ error: 'Invoice not found or access denied' }, { status: 404 })
+      return NextResponse.json({ error: msg('Invoice not found or access denied') }, { status: 404 })
     }
 
     // Extra security check (RLS should handle this, but explicit is better)
     if (invoice.tenant_id !== tenant_id) {
       return NextResponse.json(
-        { error: 'Cannot add payment to invoice from another tenant' },
+        { error: msg('Cannot add payment to invoice from another tenant') },
         { status: 403 }
       )
     }
@@ -133,10 +134,10 @@ export async function POST(
     // A cancelled invoice is owed by no one (the balance trigger then marked
     // it paid); a draft has not been sent — send it first.
     if (invoice.status === 'cancelled') {
-      return NextResponse.json({ error: 'This invoice is cancelled — no payment can be recorded on it' }, { status: 409 })
+      return NextResponse.json({ error: msg('This invoice is cancelled — no payment can be recorded on it') }, { status: 409 })
     }
     if (invoice.status === 'draft') {
-      return NextResponse.json({ error: 'This invoice is still a draft — mark it sent before recording a payment' }, { status: 409 })
+      return NextResponse.json({ error: msg('This invoice is still a draft — mark it sent before recording a payment') }, { status: 409 })
     }
 
     // In the invoice's currency (lib/payment-currency): the balance trigger
@@ -187,10 +188,10 @@ export async function POST(
       // The database re-checked the balance under a lock (migration 429): a
       // payment saved a moment earlier left less to pay than the page showed.
       if (error.code === '23514') {
-        return NextResponse.json({ error: 'Payment amount exceeds the balance due — another payment was just recorded. Refresh and try again.' }, { status: 409 })
+        return NextResponse.json({ error: msg('Payment amount exceeds the balance due — another payment was just recorded. Refresh and try again.') }, { status: 409 })
       }
       console.error('❌ Error creating payment:', error)
-      return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to record payment') }, { status: 500 })
     }
 
     // Note: The trigger function will automatically update the invoice's
@@ -199,6 +200,6 @@ export async function POST(
     return NextResponse.json(data, { status: 201 })
   } catch (error) {
     console.error('❌ Error in invoice payments POST:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

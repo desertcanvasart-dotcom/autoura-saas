@@ -15,7 +15,9 @@ import { useRouter } from 'next/navigation'
 import { BookOpen, Loader2 } from 'lucide-react'
 import { createClient } from '@/app/supabase'
 import { showToast } from '@/app/contexts/ToastContext'
+import { useQuoteWords } from '@/components/quotes/useQuoteWords'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { postBooking } from '@/lib/bookings/post-booking'
 
 interface Props {
   quoteId: string
@@ -27,6 +29,7 @@ interface Props {
 export default function ConvertToBookingButton({ quoteId, quoteType, quoteNumber, status }: Props) {
   const router = useRouter()
   const dialog = useConfirmDialog()
+  const { t, say } = useQuoteWords()
   const [converting, setConverting] = useState(false)
   const [booking, setBooking] = useState<{ id: string; booking_number: string | null } | null>(null)
 
@@ -44,62 +47,25 @@ export default function ConvertToBookingButton({ quoteId, quoteType, quoteNumber
 
   const convert = async () => {
     if (!(await dialog.confirm({
-      message: `Create a booking from quote ${quoteNumber}? A quote can only be converted once.`,
-      confirmText: 'Create booking',
+      message: t('Create a booking from quote {number}? A quote can only be converted once.', { number: quoteNumber }),
+      confirmText: t('Create booking'),
     }))) return
     setConverting(true)
     try {
-      let allowIncomplete = false
-      let overrideCapacity = false
-      const post = () => fetch('/api/bookings/from-quote', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          quote_id: quoteId, quote_type: quoteType,
-          ...(allowIncomplete ? { allow_incomplete: true } : {}),
-          ...(overrideCapacity ? { override_capacity: true } : {}),
-        }),
-      })
-      let res = await post()
-      let data = await res.json()
-      // Unpriced services: the operator decides.
-      if (res.status === 422 && Array.isArray(data.gaps) && data.gaps.length > 0) {
-        const ok = await dialog.confirm({
-          title: 'Some services have no price',
-          message: `${data.error}\n\nBook it as it is? The booking keeps the quote's price; the missing services are not charged.`,
-          confirmText: 'Book as it is',
-          variant: 'warning',
-        })
-        if (!ok) { setConverting(false); return }
-        allowIncomplete = true
-        res = await post()
-        data = await res.json()
-      }
-      // A full or closed day on the Capacity Calendar: a manager or admin may
-      // book it anyway; anyone else is told why.
-      if (res.status === 409 && Array.isArray(data.capacity) && data.capacity.length > 0 && data.can_override) {
-        const ok = await dialog.confirm({
-          title: 'Over capacity',
-          message: `${data.error}\n\nBook it anyway?`,
-          confirmText: 'Book anyway',
-          variant: 'warning',
-        })
-        if (!ok) { setConverting(false); return }
-        overrideCapacity = true
-        res = await post()
-        data = await res.json()
-      }
+      const answer = await postBooking({ quote_id: quoteId, quote_type: quoteType }, dialog.confirm, say)
+      if (!answer) { setConverting(false); return }
+      const { res, data } = answer
       if (!res.ok || !data.success) {
         // Already booked: show where.
         if (data.booking_id) setBooking({ id: data.booking_id, booking_number: data.booking_number ?? null })
-        showToast('error', data.error || 'Failed to create booking')
+        showToast('error', t(data.error || 'Failed to create booking'))
         setConverting(false)
         return
       }
-      showToast('success', 'Booking created')
+      showToast('success', t('Booking created'))
       router.push(`/bookings/${data.data.id}`)
     } catch {
-      showToast('error', 'Failed to create booking')
+      showToast('error', t('Failed to create booking'))
       setConverting(false)
     }
   }
@@ -111,7 +77,7 @@ export default function ConvertToBookingButton({ quoteId, quoteType, quoteNumber
         className="h-10 px-4 whitespace-nowrap shrink-0 bg-primary-500 text-white rounded-lg text-sm font-medium hover:bg-[#566b3c] inline-flex items-center justify-center gap-2"
       >
         <BookOpen className="w-4 h-4" />
-        View booking{booking.booking_number ? ` ${booking.booking_number}` : ''}
+        {t('View booking')}{booking.booking_number ? ` ${booking.booking_number}` : ''}
       </Link>
     )
   }
@@ -121,13 +87,13 @@ export default function ConvertToBookingButton({ quoteId, quoteType, quoteNumber
       type="button"
       onClick={convert}
       disabled={converting || status !== 'accepted'}
-      title={status !== 'accepted' ? 'Only accepted quotes can be converted — set the status to Accepted first' : 'Create a booking from this quote'}
-      className="h-10 px-4 whitespace-nowrap shrink-0 bg-primary-500 text-white rounded-lg text-sm font-medium hover:bg-[#566b3c] inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+      title={status !== 'accepted' ? t('Only accepted quotes can be converted — set the status to Accepted first') : t('Create a booking from this quote')}
+      className="h-10 px-4 whitespace-nowrap shrink-0 bg-primary-500 text-white rounded-lg text-sm font-medium hover:bg-[#566b3c] inline-flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:border disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400"
     >
       {converting ? (
-        <><Loader2 className="w-4 h-4 animate-spin" />Converting...</>
+        <><Loader2 className="w-4 h-4 animate-spin" />{t('Converting...')}</>
       ) : (
-        <><BookOpen className="w-4 h-4" />Convert to Booking</>
+        <><BookOpen className="w-4 h-4" />{t('Convert to Booking')}</>
       )}
     </button>
   )

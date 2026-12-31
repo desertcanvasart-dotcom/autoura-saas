@@ -110,6 +110,12 @@ interface TenantContextType {
 
 const TenantContext = createContext<TenantContextType | undefined>(undefined)
 
+async function companyForViewer(): Promise<{ data: Tenant; error: null } | { data: null; error: Error }> {
+  const res = await fetch('/api/me/company', { cache: 'no-store' })
+  const body = await res.json().catch(() => null) as { data?: Tenant; error?: string } | null
+  return res.ok && body?.data ? { data: body.data, error: null } : { data: null, error: new Error(body?.error || 'Could not load the company') }
+}
+
 const supabase = createClient()
 
 export function TenantProvider({ children }: { children: React.ReactNode }) {
@@ -198,11 +204,15 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
       })
 
       // 2. Get tenant details
-      const { data: tenantData, error: tenantError } = await supabase
-        .from('tenants')
-        .select('*')
-        .eq('id', memberData.tenant_id)
-        .single()
+      // The row holds the company's margins, so a viewer's login cannot read
+      // it (migration 569): the server sends them the rest.
+      const { data: tenantData, error: tenantError } = memberData.role === 'viewer'
+        ? await companyForViewer()
+        : await supabase
+          .from('tenants')
+          .select('*')
+          .eq('id', memberData.tenant_id)
+          .single()
 
       if (tenantError) {
         console.error('Error fetching tenant:', tenantError)

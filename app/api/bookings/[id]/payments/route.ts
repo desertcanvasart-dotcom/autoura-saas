@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -30,7 +31,7 @@ export async function GET(
     if (error) {
       console.error('Error fetching payments:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to fetch payments' },
+        { success: false, error: msg('Failed to fetch payments') },
         { status: 500 }
       )
     }
@@ -42,7 +43,7 @@ export async function GET(
   } catch (error: any) {
     console.error('Error in payments GET:', error)
     return NextResponse.json(
-      { success: false, error: error?.message || 'Internal server error' },
+      { success: false, error: error?.message || msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -71,7 +72,7 @@ export async function POST(
     // Only managers and above can record payments
     if (!['owner', 'admin', 'manager'].includes(role || '')) {
       return NextResponse.json(
-        { success: false, error: 'Insufficient permissions' },
+        { success: false, error: msg('Insufficient permissions') },
         { status: 403 }
       )
     }
@@ -92,7 +93,7 @@ export async function POST(
     // and failed inside the payment RPC with a 500.
     if (typeof amount !== 'number' && typeof amount !== 'string' || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
       return NextResponse.json(
-        { success: false, error: 'Valid payment amount is required' },
+        { success: false, error: msg('Valid payment amount is required') },
         { status: 400 }
       )
     }
@@ -101,7 +102,7 @@ export async function POST(
     // the RPC as a 500.
     const PAYMENT_TYPES = ['deposit', 'installment', 'balance', 'full_payment', 'refund', 'penalty']
     if (!PAYMENT_TYPES.includes(String(payment_type))) {
-      return NextResponse.json({ success: false, error: 'Unknown payment type' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Unknown payment type') }, { status: 400 })
     }
 
     // Generate payment number. The prior code generated it before the INSERT
@@ -114,7 +115,7 @@ export async function POST(
     if (paymentNumberError) {
       console.error('Error generating payment number:', paymentNumberError)
       return NextResponse.json(
-        { success: false, error: 'Failed to generate payment number' },
+        { success: false, error: msg('Failed to generate payment number') },
         { status: 500 }
       )
     }
@@ -147,15 +148,15 @@ export async function POST(
 
     if (rpcError) {
       // The RPC raises if the booking is not found for this tenant.
-      const msg = rpcError.message || ''
+      const reason = rpcError.message || ''
       // Over the balance, or a refund over what was paid (migration 436).
       if ((rpcError as { code?: string }).code === '23514') {
-        return NextResponse.json({ success: false, error: msg }, { status: 409 })
+        return NextResponse.json({ success: false, error: reason }, { status: 409 })
       }
-      const status = msg.includes('not found') ? 404 : 500
+      const status = reason.includes('not found') ? 404 : 500
       console.error('Error recording payment:', rpcError)
       return NextResponse.json(
-        { success: false, error: 'Failed to record payment', details: msg },
+        { success: false, error: msg('Failed to record payment'), details: reason },
         { status }
       )
     }
@@ -163,7 +164,7 @@ export async function POST(
     const result = (rpcRows && rpcRows[0]) || null
     if (!result) {
       return NextResponse.json(
-        { success: false, error: 'Payment RPC returned no rows' },
+        { success: false, error: msg('Payment RPC returned no rows') },
         { status: 500 }
       )
     }
@@ -184,7 +185,7 @@ export async function POST(
   } catch (error: any) {
     console.error('Error in payment POST:', error)
     return NextResponse.json(
-      { success: false, error: error?.message || 'Internal server error' },
+      { success: false, error: error?.message || msg('Internal server error') },
       { status: 500 }
     )
   }

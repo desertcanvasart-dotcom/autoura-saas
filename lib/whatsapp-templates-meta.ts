@@ -1,8 +1,16 @@
 // The Meta side of the follow-up templates (lib/whatsapp-templates.ts):
 // server only. A template is looked up by name in the platform's WhatsApp
-// account(s) (META_WHATSAPP_BUSINESS_ACCOUNT_ID), in one language.
+// account(s) (META_WHATSAPP_BUSINESS_ACCOUNT_ID), in one language — or, for a
+// company that connected its own account, in that one only, with its token.
 
+import { graphVersion } from './meta-graph'
 import { metaBusinessAccountIds } from './whatsapp-meta-numbers'
+
+/** A company's own WhatsApp account and token (lib/whatsapp-connection.ts). */
+export interface OwnMetaAccount {
+  wabaId: string
+  token: string
+}
 
 export interface MetaTemplateInfo {
   name: string
@@ -17,8 +25,6 @@ export interface MetaTemplateInfo {
 
 type FetchLike = (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>
 
-const graphVersion = () => process.env.META_GRAPH_API_VERSION || 'v21.0'
-
 /** "en" matches a template in "en" or "en_US"; an exact code wins. */
 export function pickLanguage<T extends { language: string }>(rows: T[], language: string): T | null {
   return rows.find(r => r.language === language)
@@ -26,9 +32,9 @@ export function pickLanguage<T extends { language: string }>(rows: T[], language
 }
 
 /** The template by name and language. Throws when Meta is not set up or has no such template. */
-export async function fetchMetaTemplate(name: string, language: string, fetchImpl: FetchLike = fetch as unknown as FetchLike): Promise<MetaTemplateInfo> {
-  const token = process.env.META_WHATSAPP_ACCESS_TOKEN
-  const wabas = metaBusinessAccountIds()
+export async function fetchMetaTemplate(name: string, language: string, fetchImpl: FetchLike = fetch as unknown as FetchLike, own: OwnMetaAccount | null = null): Promise<MetaTemplateInfo> {
+  const token = own ? own.token : process.env.META_WHATSAPP_ACCESS_TOKEN
+  const wabas = own ? [own.wabaId] : metaBusinessAccountIds()
   if (!token || wabas.length === 0) throw new Error('Meta is not set up: META_WHATSAPP_ACCESS_TOKEN and META_WHATSAPP_BUSINESS_ACCOUNT_ID are needed.')
   const rows: MetaTemplateInfo[] = []
   for (const waba of wabas) {
@@ -81,9 +87,9 @@ function readRow(t: Record<string, unknown>): MetaTemplateRow {
   }
 }
 
-/** The templates in one WhatsApp account, newest Meta gives first. Throws when Meta cannot be asked. */
-export async function listMetaTemplates(wabaId: string, fetchImpl: FetchLike = fetch as unknown as FetchLike): Promise<MetaTemplateRow[]> {
-  const token = process.env.META_WHATSAPP_ACCESS_TOKEN
+/** The templates in one WhatsApp account, newest Meta gives first. Throws when Meta cannot be asked. `ownToken`: the company's, for its own account. */
+export async function listMetaTemplates(wabaId: string, fetchImpl: FetchLike = fetch as unknown as FetchLike, ownToken?: string): Promise<MetaTemplateRow[]> {
+  const token = ownToken ?? process.env.META_WHATSAPP_ACCESS_TOKEN
   if (!token) throw new Error('Meta is not set up: META_WHATSAPP_ACCESS_TOKEN is needed.')
   const url = `https://graph.facebook.com/${graphVersion()}/${wabaId}/message_templates?fields=id,name,language,status,category,components,rejected_reason&limit=100`
   const res = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) })
@@ -101,8 +107,9 @@ export async function createMetaTemplate(
   wabaId: string,
   payload: Record<string, unknown>,
   fetchImpl: PostLike = fetch as unknown as PostLike,
+  ownToken?: string,
 ): Promise<{ ok: true; id: string; status: string; category: string | null } | { ok: false; error: string }> {
-  const token = process.env.META_WHATSAPP_ACCESS_TOKEN
+  const token = ownToken ?? process.env.META_WHATSAPP_ACCESS_TOKEN
   if (!token) return { ok: false, error: 'Meta is not set up: META_WHATSAPP_ACCESS_TOKEN is needed.' }
   try {
     const res = await fetchImpl(`https://graph.facebook.com/${graphVersion()}/${wabaId}/message_templates`, {

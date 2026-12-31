@@ -5,7 +5,8 @@ import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/render
 import { quotePdfFont } from '@/lib/pdf/quote-fonts'
 import { formatDateOnly } from '@/lib/date-utils'
 import type { PdfStory } from '@/lib/trip-page/pdf-story'
-import { LANGUAGE_INFO, type CustomerLanguage } from '@/lib/customer-language/languages'
+import type { CustomerLanguage } from '@/lib/customer-language/languages'
+import { LOCALES } from '@/lib/customer-language/locales'
 import { PDF_WORDS, fill } from '@/lib/customer-language/words'
 import { PAGE_WORDS } from '@/lib/customer-language/page-words'
 import type { StandardItems } from '@/lib/customer-page/standard-lines'
@@ -233,7 +234,7 @@ const B2CQuotePDF: React.FC<B2CQuotePDFProps> = ({ quote, company = { name: '' }
   const font = quotePdfFont(language)
   const styles = makeStyles(quotePalette(company), font)
   const w = PDF_WORDS[language]
-  const locale = LANGUAGE_INFO[language].locale
+  const locale = LOCALES[language]
   // Prices as the language writes them (in Spanish, the euro sign after "1.200,00").
   const money = (n: unknown) => moneyIn(language)(n, quote.currency)
   // The PDF's own text (lib/customer-language/pdf-text): the same list the

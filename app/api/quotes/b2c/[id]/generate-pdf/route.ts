@@ -1,4 +1,7 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server';
+import { confirmedKeys } from '@/lib/pricing/expired-prices';
+import { expiredGate } from '@/lib/pricing/expired-check';
 import { loadDocumentIdentity } from '@/lib/document-identity'
 import { createAdminClient, createAuthenticatedClient, requireAuth } from '@/lib/supabase-server';
 import { renderToBuffer } from '@react-pdf/renderer';
@@ -6,7 +9,9 @@ import B2CQuotePDF from '@/components/pdf/B2CQuotePDF';
 import { b2cPdfProps } from '@/lib/customer-language/quote-pdf';
 import React from 'react';
 import type { Json, Tables } from '@/types/database.types';
-import { gateRole } from '@/lib/api-role-gate'
+import { costsDenied, gateRole } from '@/lib/api-role-gate'
+import { allowsIncomplete, gapRefusal } from '@/lib/pricing/quote-completeness'
+import { loadQuotePrices } from '@/lib/quotes/quote-prices'
 
 type PdfQuote = React.ComponentProps<typeof B2CQuotePDF>['quote'];
 
@@ -70,6 +75,18 @@ function toPdfQuote(quote: QuoteWithRelations): PdfQuote {
   };
 }
 
+/** Services with no price, and prices used outside their dates, are asked about; a hotel or ship with none is refused. */
+async function missingPrices(request: NextRequest, db: Parameters<typeof loadQuotePrices>[0], tenantId: string, quote: { itinerary_id?: unknown }, userId: string) {
+  const prices = await loadQuotePrices(db, tenantId, 'b2c', quote);
+  if (!prices.ok) return NextResponse.json({ success: false, error: prices.error }, { status: prices.status });
+  const allowed = allowsIncomplete(new URL(request.url).searchParams.get('allow_incomplete'));
+  const refused = gapRefusal(prices.completeness, allowed, { of: 'This quote has', hint: '' });
+  if (refused) return NextResponse.json({ ...refused, error: refused.error.trim() }, { status: 422 });
+  const confirmed = confirmedKeys(new URL(request.url).searchParams.get('confirm_expired'));
+  const expired = await expiredGate(createAdminClient() as never, tenantId, { itinerary_id: quote.itinerary_id }, { userId, confirmed });
+  return expired ? NextResponse.json(expired.json, { status: expired.status }) : null;
+}
+
 /**
  * POST /api/quotes/b2c/[id]/generate-pdf
  * Generate PDF for a B2C quote and store it in Supabase storage
@@ -88,7 +105,7 @@ export async function POST(
 
     if (!supabase || !user || !tenant_id) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       );
     }
@@ -125,10 +142,13 @@ export async function POST(
 
     if (quoteError || !quote) {
       return NextResponse.json(
-        { success: false, error: 'Quote not found' },
+        { success: false, error: msg('Quote not found') },
         { status: 404 }
       );
     }
+
+    const refused = await missingPrices(request, supabase as never, tenantId, quote, user.id);
+    if (refused) return refused;
 
     // Generate PDF using React PDF renderer
     const pdfBuffer = await renderToBuffer(
@@ -153,7 +173,7 @@ export async function POST(
     if (uploadError) {
       console.error('Error uploading PDF:', uploadError);
       return NextResponse.json(
-        { success: false, error: 'Failed to upload PDF to storage' },
+        { success: false, error: msg('Failed to upload PDF to storage') },
         { status: 500 }
       );
     }
@@ -166,7 +186,7 @@ export async function POST(
     if (signError || !signed?.signedUrl) {
       console.error('Error signing PDF URL:', signError);
       return NextResponse.json(
-        { success: false, error: 'PDF stored, but a link to it could not be made' },
+        { success: false, error: msg('PDF stored, but a link to it could not be made') },
         { status: 500 }
       );
     }
@@ -194,7 +214,7 @@ export async function POST(
   } catch (error: any) {
     console.error('PDF generation error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to generate PDF' },
+      { success: false, error: error.message || msg('Failed to generate PDF') },
       { status: 500 }
     );
   }
@@ -212,14 +232,17 @@ export async function GET(
     const { id: quoteId } = await params;
 
     // Authenticate and get user
-    const { supabase, user, tenant_id } = await requireAuth();
+    const { supabase, user, tenant_id, role } = await requireAuth();
 
     if (!supabase || !user || !tenant_id) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       );
     }
+    // Its file name and figures come from a row that holds our costs.
+    const hidden = costsDenied(role);
+    if (hidden) return hidden;
 
     // The tenant requireAuth() resolved (one membership rule, and the
     // impersonated tenant for a super admin) — never a second lookup.
@@ -253,10 +276,13 @@ export async function GET(
 
     if (quoteError || !quote) {
       return NextResponse.json(
-        { success: false, error: 'Quote not found' },
+        { success: false, error: msg('Quote not found') },
         { status: 404 }
       );
     }
+
+    const refused = await missingPrices(request, supabase as never, tenantId, quote, user.id);
+    if (refused) return refused;
 
     // Generate PDF using React PDF renderer
     const pdfBuffer = await renderToBuffer(
@@ -277,7 +303,7 @@ export async function GET(
   } catch (error: any) {
     console.error('PDF generation error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to generate PDF' },
+      { success: false, error: error.message || msg('Failed to generate PDF') },
       { status: 500 }
     );
   }

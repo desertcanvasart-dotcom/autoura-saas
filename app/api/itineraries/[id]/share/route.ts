@@ -1,8 +1,11 @@
+import { msg } from '@/lib/i18n/core'
 import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
+import { confirmedKeys } from '@/lib/pricing/expired-prices'
+import { expiredGate } from '@/lib/pricing/expired-check'
 import { NextRequest, NextResponse } from 'next/server'
 import { toApprovedGaps } from '@/lib/itineraries/share-approval'
 import { loadItineraryCompleteness } from '@/lib/pricing/itinerary-completeness'
-import { allowsIncomplete, describeGaps } from '@/lib/pricing/quote-completeness'
+import { allowsIncomplete, gapRefusal } from '@/lib/pricing/quote-completeness'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { customerLinkBaseFor } from '@/lib/customer-page/host-check'
 import { checkAmountDeliverable } from '@/lib/pricing-guards'
@@ -101,7 +104,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .maybeSingle()
 
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
-  if (!itinerary) return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+  if (!itinerary) return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
 
   // The client already has a trip page for this itinerary (its quote was
   // sent through the quote's own gate): give that, and make no share link.
@@ -120,16 +123,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!itineraryLines.ok) {
     return NextResponse.json({ success: false, error: itineraryLines.error }, { status: itineraryLines.status })
   }
-  if (!itineraryLines.completeness.complete && !allowsIncomplete(body?.allow_incomplete)) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: `${itineraryLines.completeness.gaps.length} service(s) have no price: ${describeGaps(itineraryLines.completeness.gaps)}. Add the costs on the itinerary, or share it anyway.`,
-        gaps: itineraryLines.completeness.gaps,
-      },
-      { status: 422 }
-    )
-  }
+  const refused = gapRefusal(itineraryLines.completeness, allowsIncomplete(body?.allow_incomplete), { of: 'This trip has', hint: 'Add the costs on the itinerary, or share it anyway.' })
+  if (refused) return NextResponse.json(refused, { status: 422 })
+  const expired = await expiredGate(createAdminClient() as never, tenant_id!, { itinerary_id: id }, { userId: user!.id, confirmed: confirmedKeys((body as Record<string, unknown>)?.confirm_expired) })
+  if (expired) return NextResponse.json(expired.json, { status: expired.status })
 
   // The client total from the services (lib/itinerary-client-total), as the
   // email and WhatsApp sends use — the header cache can be 0 or stale, and a
@@ -138,7 +135,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const priceCheck = checkAmountDeliverable(clientTotal, { currency: itinerary.currency })
   if (!priceCheck.ok) {
     return NextResponse.json(
-      { success: false, error: 'Itinerary price is not deliverable', violations: priceCheck.violations },
+      { success: false, error: msg('Itinerary price is not deliverable'), violations: priceCheck.violations },
       { status: 422 }
     )
   }
@@ -148,7 +145,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // page, which has no Accept. Accepting rings the team's bell.
   const quoteUrl = await quotePageForItinerary(tenant_id!, id, user!.id, request)
   if (quoteUrl === 'error') {
-    return NextResponse.json({ success: false, error: 'The quote page link could not be made' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The quote page link could not be made') }, { status: 500 })
   }
   if (quoteUrl) {
     await markItinerarySent(supabase!, tenant_id!, id)

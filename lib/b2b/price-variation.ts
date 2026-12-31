@@ -69,6 +69,8 @@ interface CalculatedService {
   included?: boolean
   /** Why the line is unpriced or included. */
   issue?: string
+  /** The price is used outside its dates; travels with the quote (lib/pricing/expired-prices). */
+  expired?: { key: string; note: string }
   // Optional services only: chosen for this quote, and what the customer pays.
   is_selected?: boolean
   selling_price?: number
@@ -900,6 +902,7 @@ export async function priceVariation(tenantId: string, body: any): Promise<Price
         unpriced: s.unpriced,
         included: s.included,
         issue: s.issue,
+        ...(s.expired ? { expired: s.expired } : {}),
       }))
 
       const convertedOptional: CalculatedService[] = autoPriceResult.optionalServices.map((s: any) => ({

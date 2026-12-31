@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { cairoToday, loadPastClients } from '@/lib/past-clients-server'
 
@@ -13,6 +14,8 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+  const closed = messagesDenied(auth.role)
+  if (closed) return closed
   const { tenant_id } = auth
   if (!tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
   try {

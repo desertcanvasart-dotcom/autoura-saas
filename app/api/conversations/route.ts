@@ -79,6 +79,16 @@ export async function GET(request: NextRequest) {
       query = query.not('whatsapp_conversation_id', 'is', null)
     } else if (channel === 'email') {
       query = query.is('whatsapp_conversation_id', null).not('contact_email', 'is', null)
+    } else if (channel === 'website') {
+      // Had a chat on the website with the concierge (migration 565).
+      const { data: chats, error: chatsError } = await supabase.from('website_chats').select('unified_conversation_id')
+        .not('unified_conversation_id', 'is', null).order('created_at', { ascending: false }).limit(300)
+      if (chatsError) throw chatsError
+      const ids = [...new Set((chats ?? []).map(c => c.unified_conversation_id as string))]
+      if (ids.length === 0) {
+        return NextResponse.json({ success: true, data: [], pagination: { page, limit, total: 0, totalPages: 0 } })
+      }
+      query = query.in('id', ids)
     } else if (channel === 'trip') {
       // Structural membership, like the other channel filters: HAS a trip
       // thread — not "the last message happened to be trip", which would

@@ -6,6 +6,7 @@
 // facts, which leave their checks out, and is named in `failed` so the card
 // can say what was not checked instead of looking complete.
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { computeConflicts, type ResourceRow } from '@/lib/itinerary-resource-conflicts'
@@ -90,10 +91,10 @@ export async function loadTripFacts(db: Db, bookings: readonly TripBooking[], to
     })
   }
   const failed = [
-    travellers ? null : 'travellers',
-    flights ? null : 'flights',
-    lines && resources && itineraries ? null : 'suppliers and guides',
-    !resources || candidates ? null : 'double bookings',
+    travellers ? null : msg('travellers'),
+    flights ? null : msg('flights'),
+    lines && resources && itineraries ? null : msg('suppliers and guides'),
+    !resources || candidates ? null : msg('double bookings'),
   ].filter((v): v is string => v !== null)
   return { facts, failed }
 }

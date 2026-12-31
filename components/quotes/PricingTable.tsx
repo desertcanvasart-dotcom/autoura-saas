@@ -1,150 +1,60 @@
 'use client'
 
-import { Users, TrendingDown, TrendingUp } from 'lucide-react'
+// The partner's price at each group size, one line per size.
 
-interface PricingTableProps {
-  pricingTable: Record<string, { pp: number; total: number }>
+import { Card } from '@/components/quotes/QuotePageParts'
+import { useQuoteWords } from '@/components/quotes/useQuoteWords'
+import { isOnRequest, listedSizes, ON_REQUEST, pricedSizes, type PriceTable } from '@/lib/quotes/price-table'
+
+export default function PricingTable({ pricingTable, currency = 'EUR', tourLeaderIncluded = false }: {
+  pricingTable: PriceTable
   currency: string
   tourLeaderIncluded?: boolean
-  highlightPax?: number
-}
-
-export default function PricingTable({
-  pricingTable,
-  currency = 'EUR',
-  tourLeaderIncluded = false,
-  highlightPax
-}: PricingTableProps) {
-  // Sort pax counts numerically
-  const sortedPax = Object.keys(pricingTable)
-    .map(Number)
-    .filter(n => !isNaN(n))
-    .sort((a, b) => a - b)
-
-  if (sortedPax.length === 0) {
-    return (
-      <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
-        <p className="text-sm text-gray-500">No pricing data available</p>
-      </div>
-    )
+}) {
+  const { t, amount } = useQuoteWords()
+  const priced = pricedSizes(pricingTable)
+  if (priced.length === 0) {
+    return <Card title={t('Price by group size')}><p className="text-sm text-gray-500">{t('No pricing data available')}</p></Card>
   }
 
-  // Calculate trend (price decrease as pax increases)
-  const firstPax = sortedPax[0]
-  const lastPax = sortedPax[sortedPax.length - 1]
-  const priceDropPercent = Math.round(
-    ((pricingTable[firstPax].pp - pricingTable[lastPax].pp) / pricingTable[firstPax].pp) * 100
-  )
+  // The comparison is between prices: a size on request has none.
+  const first = priced[0], last = priced[priced.length - 1]
+  const saving = Math.round(((pricingTable[first].pp - pricingTable[last].pp) / pricingTable[first].pp) * 100)
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-primary-500 to-primary-600 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <Users className="w-5 h-5" />
-              Multi-Pax Pricing Table
-            </h3>
-            <p className="text-sm text-primary-100 mt-1">
-              {tourLeaderIncluded ? 'Tour Leader +1 Included' : 'Standard Pricing'}
-            </p>
-          </div>
-          <div className="text-right">
-            <div className="flex items-center gap-2 text-white">
-              <TrendingDown className="w-5 h-5" />
-              <span className="text-2xl font-bold">{priceDropPercent}%</span>
-            </div>
-            <div className="text-xs text-primary-100">savings at {lastPax} pax</div>
-          </div>
-        </div>
+    <Card
+      title={t('Price by group size')}
+      actions={saving > 0 && <span className="text-xs text-gray-500">{t('{percent}% less per person at {last} than at {first}', { percent: saving, last, first })}</span>}
+    >
+      <div className="-mx-4 overflow-x-auto">
+        <table className="w-full text-sm tabular-nums">
+          <thead>
+            <tr className="border-y border-gray-200 bg-gray-50 text-xs text-gray-600">
+              <th scope="col" className="px-4 py-2 text-left font-medium">{t('Travellers')}</th>
+              <th scope="col" className="px-4 py-2 text-right font-medium">{t('Per person')}</th>
+              <th scope="col" className="px-4 py-2 text-right font-medium">{t('Total')}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {listedSizes(pricingTable).map(pax => {
+              const row = pricingTable[pax]
+              const asked = isOnRequest(row)
+              return (
+                <tr key={pax}>
+                  <th scope="row" className="px-4 py-2 text-left font-medium text-gray-900">
+                    {pax}{tourLeaderIncluded && <span className="font-normal text-gray-500"> {t('+ leader')}</span>}
+                  </th>
+                  <td className={`px-4 py-2 text-right ${asked ? 'text-gray-500' : 'font-semibold text-gray-900'}`}>{asked ? t(ON_REQUEST) : amount(row.pp, currency)}</td>
+                  <td className="px-4 py-2 text-right text-gray-700">{asked ? '–' : amount(row.total, currency)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
       </div>
-
-      {/* Pricing Grid */}
-      <div className="p-6">
-        <div className="grid grid-cols-5 gap-3">
-          {sortedPax.map((pax) => {
-            const pricing = pricingTable[pax]
-            const isHighlighted = highlightPax === pax
-            const effectivePax = tourLeaderIncluded ? pax + 1 : pax
-
-            return (
-              <div
-                key={pax}
-                className={`rounded-lg border-2 p-4 text-center transition-all ${
-                  isHighlighted
-                    ? 'border-primary-500 bg-primary-50 ring-2 ring-primary-500 ring-offset-2'
-                    : 'border-gray-200 hover:border-primary-300 hover:bg-primary-50'
-                }`}
-              >
-                {/* Pax Count */}
-                <div className="flex items-center justify-center gap-1 mb-2">
-                  <Users className={`w-4 h-4 ${isHighlighted ? 'text-primary-600' : 'text-gray-400'}`} />
-                  <span className={`text-2xl font-bold ${isHighlighted ? 'text-primary-700' : 'text-gray-900'}`}>
-                    {pax}
-                  </span>
-                </div>
-
-                {/* Tour Leader Indicator */}
-                {tourLeaderIncluded && (
-                  <div className="text-xs text-primary-600 font-medium mb-2">
-                    +1 TL = {effectivePax} total
-                  </div>
-                )}
-
-                {/* Per Person Price */}
-                <div className="mb-3">
-                  <div className="text-xs text-gray-500 mb-1">Per Person</div>
-                  <div className={`text-lg font-bold ${isHighlighted ? 'text-primary-700' : 'text-gray-900'}`}>
-                    {currency} {pricing.pp.toLocaleString()}
-                  </div>
-                </div>
-
-                {/* Total Price */}
-                <div className={`pt-3 border-t ${isHighlighted ? 'border-primary-200' : 'border-gray-200'}`}>
-                  <div className="text-xs text-gray-500 mb-1">Total</div>
-                  <div className={`text-sm font-semibold ${isHighlighted ? 'text-primary-600' : 'text-gray-700'}`}>
-                    {currency} {pricing.total.toLocaleString()}
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-
-        {/* Legend */}
-        <div className="mt-6 p-4 bg-gray-50 rounded-lg">
-          <div className="grid grid-cols-3 gap-4 text-sm">
-            <div>
-              <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">Lowest Per Person</div>
-              <div className="font-bold text-gray-900">
-                {currency} {pricingTable[lastPax].pp.toLocaleString()} <span className="text-gray-500">({lastPax} pax)</span>
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">Highest Per Person</div>
-              <div className="font-bold text-gray-900">
-                {currency} {pricingTable[firstPax].pp.toLocaleString()} <span className="text-gray-500">({firstPax} pax)</span>
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">Price Range</div>
-              <div className="font-bold text-gray-900">
-                {currency} {(pricingTable[firstPax].pp - pricingTable[lastPax].pp).toLocaleString()}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Note about tour leader */}
-        {tourLeaderIncluded && (
-          <div className="mt-4 p-3 bg-primary-50 border border-primary-200 rounded-lg">
-            <p className="text-xs text-primary-700">
-              <strong>Tour Leader (+1):</strong> All prices include one complimentary tour leader. The cost is distributed across paying passengers.
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
+      {tourLeaderIncluded && (
+        <p className="mt-3 text-xs text-gray-500">{t('All prices include one tour leader free of charge. The cost is shared by the paying travellers.')}</p>
+      )}
+    </Card>
   )
 }

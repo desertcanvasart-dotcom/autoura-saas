@@ -2,8 +2,10 @@
 // number (migration 408). The Autoura team only: the number must be a sender
 // in the platform's Twilio account, and a company that could set any number
 // could take another's customers (travel-ops-pro, round 14).
-// Body: { whatsapp_number: "+81…" | "", force?: true } — blank goes back to
-// the shared number. The number is checked with Twilio first (a WhatsApp
+// Body: { whatsapp_number: "+81…" | "", force?: true } — blank removes the
+// number: the company then sends from the shared number only if it was
+// already on it (tenants.whatsapp_shared_number, migration 549; nothing here
+// switches that on). The number is checked with Twilio first (a WhatsApp
 // sender in the account, and live); `force` saves it when that check fails —
 // a sender still pending approval, or Twilio unreachable.
 
@@ -12,6 +14,7 @@ import { requireSuperAdmin } from '@/lib/super-admin'
 import { checkTenantWhatsAppNumber, checkWhatsAppSender } from '@/lib/whatsapp-tenant'
 import { listWhatsAppSenders } from '@/lib/twilio-whatsapp'
 import { providerForNumber } from '@/lib/whatsapp-tenant'
+import { connectionForTenant } from '@/lib/whatsapp-connection'
 import { checkMetaSender } from '@/lib/whatsapp-meta-numbers'
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -24,6 +27,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     const checked = checkTenantWhatsAppNumber(body?.whatsapp_number)
     if (!checked.ok) return NextResponse.json({ success: false, error: checked.error }, { status: checked.status })
+
+    // Its number is the one it connected on Meta: changed here, the chats
+    // would arrive under one number and leave from another.
+    if (await connectionForTenant(id)) {
+      return NextResponse.json({ success: false, error: 'This company connected its own WhatsApp account. Its number can only change by disconnecting it in Settings → WhatsApp.' }, { status: 409 })
+    }
 
     let senderStatus: string | null = null
     if (checked.number) {

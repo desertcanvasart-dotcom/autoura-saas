@@ -1,7 +1,7 @@
 import { forgetRevokedMailbox } from '@/lib/gmail-dead-grant'
 import { bearerMatches } from '@/lib/support/probe-auth'
 import { NextRequest, NextResponse } from 'next/server'
-import { sealToken } from '@/lib/token-crypto'
+import { sealToken, tokenKeyConfigured } from '@/lib/token-crypto'
 import { createAdminClient } from '@/lib/supabase-server'
 import { withJobRun } from '@/lib/support/job-runs'
 import { planMailboxSweep, lookBackDays, type MailboxRow, type MembershipRow } from '@/lib/email/scheduled-sync'
@@ -60,8 +60,10 @@ async function getHandler(request: NextRequest) {
 
   // Tokens stored before TOKEN_ENCRYPTION_KEY was set are sealed here, once
   // (refreshes only rewrite the access token, so a plain refresh token would
-  // otherwise stay plain until the mailbox reconnected). No key: no-op.
-  for (const row of data ?? []) {
+  // otherwise stay plain until the mailbox reconnected). No key: nothing to
+  // seal with — skipped here, and production cannot run without one
+  // (/api/health fails; see lib/token-crypto).
+  for (const row of tokenKeyConfigured() ? data ?? [] : []) {
     const refresh = sealToken(row.refresh_token)
     const access = sealToken(row.access_token)
     if (!row.user_id || (refresh === row.refresh_token && access === row.access_token)) continue

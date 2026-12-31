@@ -55,6 +55,8 @@ export async function PATCH(
     .from('email_signatures')
     .update(patch)
     .eq('id', id)
+    .eq('tenant_id', tenant_id)
+    .eq('user_id', user.id)
     .select('id, name, content, is_default, created_at, updated_at')
     .single()
 

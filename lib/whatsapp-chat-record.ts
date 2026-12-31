@@ -12,7 +12,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-server'
-import { conversationPhoneKeys, toConversationPhone } from '@/lib/whatsapp-phone'
+import { conversationPhoneKeys, isWhatsAppUserId, toConversationPhone } from '@/lib/whatsapp-phone'
 import { currentUserId } from '@/lib/whatsapp-outbound'
 import { assignOnReply } from '@/lib/inbox/who-replied'
 import { mapTwilioStatus, previousStatusesFor } from '@/lib/whatsapp-status'
@@ -69,7 +69,7 @@ export async function saveSendInChat(input: ChatRecord): Promise<void> {
 /** The company's chat with this number, opened when there is none. */
 async function chatFor(db: Db, input: ChatRecord): Promise<string | null> {
   const phone = toConversationPhone(input.to)
-  if (!phone.startsWith('+')) return null
+  if (!phone.startsWith('+') && !isWhatsAppUserId(phone)) return null
   const find = () => db
     .from('whatsapp_conversations')
     .select('id')

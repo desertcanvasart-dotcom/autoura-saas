@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
+import { pageReader } from '@/lib/viewer-reads'
 import { tenantToday } from '@/lib/tenant-today'
 
 // GET /api/badges
@@ -21,7 +22,9 @@ export async function GET() {
   if (auth.error !== null) {
     return NextResponse.json({ error: auth.error }, { status: auth.status })
   }
-  const { supabase, tenant_id } = auth
+  const { tenant_id } = auth
+  // Counts only, so a viewer has them too (migration 571 closes the rows).
+  const supabase = pageReader(auth)
 
   const today = await tenantToday(supabase, tenant_id)
   const [wa, cb, ap, dp] = await Promise.all([

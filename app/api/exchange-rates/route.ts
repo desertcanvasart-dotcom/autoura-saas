@@ -154,6 +154,7 @@ export async function PUT(request: NextRequest) {
           .from('exchange_rates')
           .update(rateData)
           .eq('id', existing.id)
+          .eq('tenant_id', memberData.tenant_id)
       } else {
         return supabase
           .from('exchange_rates')

@@ -216,7 +216,7 @@ describe('a partner quote from the Quote Builder', () => {
         line('accommodation', 'accommodation', 600), line('route', 'transportation', 200), line('guide', 'guide', 100), line('entrance_fees', 'entrance', 100),
       ] }],
       { tier: 'standard', numPax: 2, isEurPassport: true, currencySymbol: '$', tourLeaderIncluded: false },
-      {} as never,
+      { cruise: async () => null } as never,
     )
     expect(r.costByType).toEqual({ stay: 600, transport: 200, guide: 100, tickets: 100 })
     expect(r.subtotalCost * 1.3 + markupAdjustment(r.costByType, 30, byType)).toBe(1180)

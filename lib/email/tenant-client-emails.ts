@@ -12,9 +12,19 @@ type Db = { from(table: string): any }
 
 export const CLIENT_PAGE_SIZE = 1000
 
-/** All of a tenant's clients that have an email, paged by id. */
+/** All of a tenant's clients that have an email, paged by id; first the
+ *  addresses of records merged into another, which still find that client
+ *  (migration 555). A client's own address comes later, so it wins. */
 export async function tenantClientEmails(db: Db, tenantId: string): Promise<Array<{ id: string; email: string }>> {
-  const out: Array<{ id: string; email: string }> = []
+  const { data: merged, error: mergedError } = await db
+    .from('client_merges')
+    .select('id:kept_client_id, email:removed_email')
+    .eq('tenant_id', tenantId)
+    .not('removed_email', 'is', null)
+    .order('merged_at', { ascending: true })
+    .limit(CLIENT_PAGE_SIZE)
+  if (mergedError) throw mergedError
+  const out: Array<{ id: string; email: string }> = [...(merged ?? [])]
   for (let from = 0; ; from += CLIENT_PAGE_SIZE) {
     const { data, error } = await db
       .from('clients')

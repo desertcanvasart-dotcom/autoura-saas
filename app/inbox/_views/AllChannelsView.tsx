@@ -1,9 +1,12 @@
 'use client'
 
 import ChatBookingBar from '@/components/booking/ChatBookingBar'
+import { chatPhone, chatPhoneText } from '@/lib/whatsapp-phone'
+import ChatRequestBar from '@/components/inbox/ChatRequestBar'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useAuth } from '@/app/contexts/AuthContext'
 import UnifiedConversationComposer from '@/components/unified/UnifiedConversationComposer'
+import type { WebsiteChat } from '@/components/unified/WebsiteCompose'
 import LinkedText from '@/components/inbox/LinkedText'
 import { renderEmailHtml } from '@/lib/email/render-body'
 import EmailAttachments from '@/components/unified/EmailAttachments'
@@ -12,11 +15,11 @@ import TranslatableEmail from '@/components/inbox/TranslatableEmail'
 import { showToast } from '@/app/contexts/ToastContext'
 import { conversationTitle } from '@/lib/email/contact-name'
 import { syncSummary } from '@/lib/email/sync-summary'
-import { Smartphone, Mail, Luggage, MessageCircle, Star } from 'lucide-react'
+import { Smartphone, Mail, Luggage, MessageCircle, Star, Globe } from 'lucide-react'
 
 interface Message {
   id: string
-  channel: 'whatsapp' | 'email' | 'trip'
+  channel: 'whatsapp' | 'email' | 'trip' | 'website'
   content: string
   subject?: string
   /** Emails: both forms, as received (either can be missing). */
@@ -34,6 +37,13 @@ interface Message {
   attachments?: any[]
   /** Trip chat messages: the trip they belong to (a reply goes back there). */
   itinerary_id?: string | null
+  /** Website chat: who wrote it, and how the team's answer reached them. */
+  author?: 'visitor' | 'ai' | 'team'
+  sender_name?: string | null
+  delivered_at?: string | null
+  away_at?: string | null
+  away_channel?: 'email' | 'whatsapp' | 'none' | null
+  away_error?: string | null
 }
 
 interface Conversation {
@@ -62,6 +72,19 @@ interface Conversation {
     email: string
   }
   messages?: Message[]
+  website_chat?: WebsiteChat | null
+}
+
+/** Said by the team: the dark bubble. */
+const ours = (m: Message) => m.direction === 'outbound' && m.author !== 'ai'
+
+/** How an answer in the website chat reached the visitor. */
+function reached(m: Message): string {
+  if (m.away_channel === 'email') return 'Sent by email'
+  if (m.away_channel === 'whatsapp') return 'Sent by WhatsApp'
+  if (m.delivered_at) return 'Shown in the chat'
+  if (m.away_channel === 'none') return `Waits in the chat. ${m.away_error ?? ''}`.trim()
+  return 'On its way'
 }
 
 /**
@@ -91,6 +114,8 @@ export default function ConversationsPage() {
   const [channelFilter, setChannelFilter] = useState('all')
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  /** The conversation on screen: an answer for another one comes too late. */
+  const openId = useRef<string | null>(null)
 
   // Fetch conversations
   const fetchConversations = useCallback(async () => {
@@ -117,13 +142,13 @@ export default function ConversationsPage() {
   }, [statusFilter, searchTerm, channelFilter])
 
   // Fetch single conversation with messages
-  const fetchConversation = async (id: string) => {
-    setLoadingMessages(true)
+  const fetchConversation = async (id: string, quiet = false) => {
+    if (!quiet) { openId.current = id; setLoadingMessages(true) }
     try {
       const res = await fetch(`/api/conversations/${id}?include_messages=true`)
       const data = await res.json()
 
-      if (data.success) {
+      if (data.success && openId.current === id) {
         setSelectedConversation(data.data)
 
         // Mark as read
@@ -142,7 +167,7 @@ export default function ConversationsPage() {
     } catch (err: any) {
       console.error('Error fetching conversation:', err)
     } finally {
-      setLoadingMessages(false)
+      if (!quiet) setLoadingMessages(false)
     }
   }
 
@@ -174,10 +199,19 @@ export default function ConversationsPage() {
     if (id) fetchConversation(id)
   }, [])
 
-  // Scroll to bottom when messages change
+  // A visitor in the website chat waits for the answer: look again every few
+  // seconds while their conversation is open.
+  const liveChat = selectedConversation?.website_chat ? selectedConversation.id : null
+  useEffect(() => {
+    if (!liveChat) return
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') void fetchConversation(liveChat, true) }, 8_000)
+    return () => clearInterval(timer)
+  }, [liveChat])
+
+  // Scroll to bottom when there is something new
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [selectedConversation?.messages])
+  }, [selectedConversation?.id, selectedConversation?.messages?.at(-1)?.id])
 
   // Format time
   const formatTime = (dateStr: string | null) => {
@@ -203,6 +237,7 @@ export default function ConversationsPage() {
     switch (channel) {
       case 'whatsapp': return <Smartphone className="w-3.5 h-3.5" />
       case 'email': return <Mail className="w-3.5 h-3.5" />
+      case 'website': return <Globe className="w-3.5 h-3.5" />
       case 'trip': return <Luggage className="w-3.5 h-3.5" />
       default: return <MessageCircle className="w-3.5 h-3.5" />
     }
@@ -227,7 +262,7 @@ export default function ConversationsPage() {
           <div>
             <h1 className="text-2xl font-semibold text-gray-900">Conversations</h1>
             <p className="text-sm text-gray-500 mt-1">
-              Unified view of WhatsApp and Email communications
+              WhatsApp, email, trip chat and website chat in one place
             </p>
           </div>
           <button
@@ -291,6 +326,7 @@ export default function ConversationsPage() {
                 <option value="whatsapp">WhatsApp Only</option>
                 <option value="email">Email Only</option>
                 <option value="trip">Trip Chat Only</option>
+                <option value="website">Website Chat Only</option>
               </select>
             </div>
           </div>
@@ -337,7 +373,7 @@ export default function ConversationsPage() {
                         </div>
                         <div className="flex items-center gap-2 mt-1 text-xs text-gray-400">
                           {conv.contact_phone && (
-                            <span className="inline-flex items-center gap-1"><Smartphone className="w-3 h-3" /> {conv.contact_phone.slice(-4)}</span>
+                            <span className="inline-flex items-center gap-1"><Smartphone className="w-3 h-3" /> {chatPhone(conv.contact_phone)?.slice(-4) ?? 'No number'}</span>
                           )}
                           {conv.contact_email && (
                             <span className="inline-flex items-center gap-1 min-w-0"><Mail className="w-3 h-3 shrink-0" /> <span className="truncate">{conv.contact_email}</span></span>
@@ -380,7 +416,7 @@ export default function ConversationsPage() {
                       </h2>
                       <div className="flex items-center gap-3 text-sm text-gray-500">
                         {selectedConversation.contact_phone && (
-                          <span className="inline-flex items-center gap-1"><Smartphone className="w-4 h-4" /> {selectedConversation.contact_phone}</span>
+                          <span className="inline-flex items-center gap-1"><Smartphone className="w-4 h-4" /> {chatPhoneText(selectedConversation.contact_phone)}</span>
                         )}
                         {selectedConversation.contact_email && (
                           <span className="inline-flex items-center gap-1"><Mail className="w-4 h-4" /> {selectedConversation.contact_email}</span>
@@ -407,11 +443,16 @@ export default function ConversationsPage() {
                 </div>
               </div>
 
+              <ChatRequestBar
+                key={`request-${selectedConversation.id}`}
+                lookup={{ conversation: selectedConversation.id }}
+                refreshKey={`${selectedConversation.client?.id ?? ''}-${selectedConversation.messages?.length ?? 0}`}
+              />
               <ChatBookingBar
                 key={selectedConversation.id}
                 lookup={selectedConversation.client
                   ? { client: selectedConversation.client.id }
-                  : { phone: selectedConversation.contact_phone, email: selectedConversation.contact_email }}
+                  : { phone: chatPhone(selectedConversation.contact_phone), email: selectedConversation.contact_email }}
                 chat={{ channel: selectedConversation.whatsapp_conversation_id ? 'whatsapp' : 'email', conversation_id: selectedConversation.id }}
                 refreshKey={selectedConversation.messages?.length ?? 0}
               />
@@ -438,17 +479,18 @@ export default function ConversationsPage() {
                       >
                         <div
                           className={`${msg.channel === 'email' ? 'max-w-[85%]' : 'max-w-[70%]'} rounded-2xl px-4 py-3 ${
-                            msg.direction === 'outbound'
+                            msg.author === 'ai' ? 'bg-primary-50 text-gray-800 rounded-br-md' // the website's AI, not us
+                              : ours(msg)
                               ? 'bg-primary-500 text-white rounded-br-md'
                               : 'bg-white text-gray-900 rounded-bl-md shadow-sm'
                           }`}
                         >
                           {/* Channel indicator */}
                           <div className={`flex items-center gap-1 text-xs mb-1 ${
-                            msg.direction === 'outbound' ? 'text-primary-200' : 'text-gray-400'
+                            ours(msg) ? 'text-primary-200' : 'text-gray-400'
                           }`}>
                             <span>{getChannelIcon(msg.channel)}</span>
-                            <span className="capitalize">{msg.channel}</span>
+                            <span className="capitalize">{msg.channel === 'website' ? `Website chat${msg.author === 'ai' ? ' · AI' : msg.sender_name ? ` · ${msg.sender_name}` : ''}` : msg.channel}</span>
                             {msg.subject && (
                               <span className="ml-1">· {msg.subject}</span>
                             )}
@@ -490,7 +532,7 @@ export default function ConversationsPage() {
                               target="_blank"
                               rel="noopener noreferrer"
                               className={`block mt-2 text-sm underline ${
-                                msg.direction === 'outbound' ? 'text-primary-200' : 'text-primary-500'
+                                ours(msg) ? 'text-primary-200' : 'text-primary-500'
                               }`}
                             >
                               View attachment ({msg.media_type || 'file'})
@@ -499,7 +541,7 @@ export default function ConversationsPage() {
 
                           {/* Timestamp */}
                           <div className={`text-xs mt-1 ${
-                            msg.direction === 'outbound' ? 'text-primary-200' : 'text-gray-400'
+                            ours(msg) ? 'text-primary-200' : 'text-gray-400'
                           }`}>
                             {new Date(msg.message_at).toLocaleString([], {
                               month: 'short',
@@ -507,6 +549,7 @@ export default function ConversationsPage() {
                               hour: '2-digit',
                               minute: '2-digit'
                             })}
+                            {msg.author === 'team' && <span className="ml-2">{reached(msg)}</span>}
                             {msg.direction === 'outbound' && msg.status && (
                               <span className="ml-2">
                                 {msg.status === 'read' ? '✓✓' : msg.status === 'delivered' ? '✓✓' : '✓'}
@@ -533,8 +576,10 @@ export default function ConversationsPage() {
                   }}
                   userId={user.id}
                   trip={latestTrip(selectedConversation.messages)}
+                  website={selectedConversation.website_chat ? { chat: selectedConversation.website_chat, last: selectedConversation.messages?.at(-1)?.channel === 'website' } : null}
+                  messageCount={selectedConversation.messages?.length}
                   onSent={() => {
-                    fetchConversation(selectedConversation.id)
+                    fetchConversation(selectedConversation.id, !!selectedConversation.website_chat)
                     fetchConversations()
                   }}
                 />

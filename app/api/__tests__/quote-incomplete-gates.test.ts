@@ -1,3 +1,4 @@
+import { answersQuery } from '@/lib/quotes/post-asking'
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -12,31 +13,39 @@ import path from 'node:path'
 // regression this test exists to catch.
 
 const ROOT = path.join(__dirname, '..', '..', '..')
+/** Client quotes: their lines are the trip's (lib/quotes/quote-prices). */
 const GATED = [
   'app/api/quotes/[type]/[id]/pdf/route.ts',
-  'app/api/quotes/b2b/[id]/generate-pdf/route.ts',
-  'app/api/bookings/from-quote/route.ts',
+  'app/api/quotes/[type]/[id]/page-link/route.ts',
+  'app/api/quotes/b2c/[id]/generate-pdf/route.ts',
+  'lib/quotes/send-quote.ts',
+  'lib/bookings/book-quote.ts',
 ]
 
 describe('every quote-delivery path is gated', () => {
   for (const rel of GATED) {
     const src = readFileSync(path.join(ROOT, rel), 'utf8')
 
-    it(`${rel} reads the quote's own lines`, () => {
-      expect(src).toContain('quoteCompleteness(')
+    it(`${rel} reads the quote's own lines, and stops when they cannot be read`, () => {
+      expect(src).toContain('await loadQuotePrices(')
+      expect(src).toMatch(/if \(!prices\.ok\) return/)
+      // The snapshot alone is empty on a client quote: it always passed.
+      expect(src).not.toContain('quoteCompleteness(')
     })
 
     it(`${rel} refuses an incomplete quote with 422`, () => {
-      expect(src).toMatch(/!completeness\.complete && !allowsIncomplete\(/)
-      const gate = src.slice(src.indexOf('!completeness.complete'))
-      expect(gate.slice(0, 800)).toMatch(/status: 422/)
-    })
-
-    it(`${rel} names what is missing`, () => {
-      expect(src).toContain('describeGaps(completeness.gaps)')
-      expect(src).toMatch(/gaps: completeness\.gaps/)
+      expect(src).toMatch(/gapRefusal\(prices\.completeness, (allowsIncomplete\(|allowed|allowIncomplete|input\.allowIncomplete)/)
+      const gate = src.slice(src.indexOf('gapRefusal(prices.completeness'))
+      expect(gate.slice(0, 500)).toMatch(/status: 422|return answer\(422,/)
     })
   }
+
+  it('the partner PDF reads its saved lines, names them and refuses with 422', () => {
+    const src = readFileSync(path.join(ROOT, 'app/api/quotes/b2b/[id]/generate-pdf/route.ts'), 'utf8')
+    expect(src).toMatch(/!completeness\.complete && !allowsIncomplete\(/)
+    expect(src).toContain('describeGaps(completeness.gaps)')
+    expect(src.slice(src.indexOf('!completeness.complete')).slice(0, 800)).toMatch(/status: 422/)
+  })
 })
 
 describe('the override is explicit', () => {
@@ -53,7 +62,9 @@ describe('the override is explicit', () => {
 
   it('the quote page asks before it overrides', () => {
     const page = readFileSync(path.join(ROOT, 'app/quotes/b2b/[id]/page.tsx'), 'utf8')
-    expect(page).toContain('allow_incomplete=true')
+    expect(page).toMatch(/postAsking\(answers => fetch\(`[^`]*generate-pdf\$\{answersQuery\(answers\)\}`/)
+    expect(answersQuery({ allow_incomplete: true })).toContain('allow_incomplete=true')
+    expect(answersQuery({})).not.toContain('allow_incomplete')
     expect(page, 'the operator is asked, not silently overridden').toMatch(/window\.confirm\(/)
   })
 })

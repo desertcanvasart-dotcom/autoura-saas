@@ -95,7 +95,7 @@ describe('a customer photo reaches the parse', () => {
     expect(isPhotoMessage({ media_type: 'image/jpeg' })).toBe(false)
   })
 
-  it('the Parse button reads the photos first, and the route checks the caller', () => {
+  it('pricing from a chat reads the photos first, and the route checks the caller', () => {
     const view = readFileSync('app/inbox/_views/WhatsAppView.tsx', 'utf8')
     expect(view).toMatch(/\/read-photos`, \{ method: 'POST' \}/)
     expect(view).not.toMatch(/messageWords\(m\) \|\| \(hasMedia\(m\) \? `\[\$\{mediaLabel/)

@@ -69,7 +69,7 @@ export async function recordWebEnquiry(db: SupabaseClient, input: EnquiryInput, 
   const site = await siteOf(db, input.siteId)
   const page = await pageOf(db, site, input.pageId)
 
-  const clientId = await findOrCreateLead(db, site.tenant_id, { email: input.email, phone: input.phone }, {
+  const clientId = await findOrCreateLead(db, site.tenant_id, { email: input.email, phone: input.phone || input.whatsapp }, {
     ...splitName(input.name),
     email: input.email,
     phone: input.phone,

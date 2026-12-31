@@ -1,15 +1,20 @@
 'use client'
 
 import { useVocabulary } from '@/hooks/useVocabulary'
-import { TierBadge } from '@/components/vocabulary'
+import { isOnRequest, type PriceTable } from '@/lib/quotes/price-table'
+import { QuoteList, QuoteViewSwitch, StatusTabs, useQuoteListPrefs, type QuoteRow } from '@/components/quotes/QuoteListViews'
+import { PageBar } from '@/components/clients/ClientListViews'
+import { pageOf } from '@/lib/clients/list-paging'
+import { useQuoteWords } from '@/components/quotes/useQuoteWords'
+import { msg } from '@/lib/i18n/core'
+import { QUOTE_STATUS_LABEL } from '@/lib/quotes/quote-status'
 import { useState, useEffect } from 'react'
 import { todayLocal } from '@/lib/today'
 import { createClient } from '@/app/supabase'
 import Link from 'next/link'
 import {
-  FileText, Building2, Calendar, Users, ChevronRight, AlertCircle,
-  Loader2, Filter, Clock, CheckCircle, XCircle, Eye,
-  Trash2, Download, Check, X, SlidersHorizontal, ChevronLeft
+  FileText, AlertCircle, Loader2,
+  Trash2, Download, Check, X, SlidersHorizontal
 } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
@@ -45,18 +50,11 @@ interface B2BQuote {
   } | null
 }
 
-const STATUS_COLORS: Record<string, { bg: string; text: string; icon: any }> = {
-  draft: { bg: 'bg-gray-100', text: 'text-gray-700', icon: Clock },
-  sent: { bg: 'bg-blue-100', text: 'text-blue-700', icon: Eye },
-  accepted: { bg: 'bg-green-100', text: 'text-green-700', icon: CheckCircle },
-  rejected: { bg: 'bg-red-100', text: 'text-red-700', icon: XCircle },
-  expired: { bg: 'bg-amber-100', text: 'text-amber-700', icon: AlertCircle }
-}
-
 export default function B2BQuotesPage() {
-  const { items: tierItems } = useVocabulary('tier')
+  const { items: tierItems, labelFor: tierLabel } = useVocabulary('tier')
   const supabase = createClient()
   const dialog = useConfirmDialog()
+  const { t, tn, day, amount } = useQuoteWords()
   const [quotes, setQuotes] = useState<B2BQuote[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -77,7 +75,7 @@ export default function B2BQuotesPage() {
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(25)
+  const [prefs, setPrefs] = useQuoteListPrefs()
 
   useEffect(() => {
     fetchQuotes()
@@ -176,20 +174,12 @@ export default function B2BQuotesPage() {
     expired: quotes.filter(q => q.status === 'expired').length
   }
 
-  const stats = {
-    total: quotes.length,
-    draft: statusCounts.draft,
-    sent: statusCounts.sent,
-    accepted: statusCounts.accepted
-  }
-
   // Get unique tiers and currencies from quotes
   const availableTiers = Array.from(new Set(quotes.map(q => q.tier)))
   const availableCurrencies = Array.from(new Set(quotes.map(q => q.currency)))
 
   // Count active filters
   const activeFiltersCount =
-    (statusFilter !== 'all' ? 1 : 0) +
     tierFilter.length +
     currencyFilter.length +
     (tourLeaderFilter !== 'all' ? 1 : 0) +
@@ -225,10 +215,8 @@ export default function B2BQuotesPage() {
   }
 
   // Pagination logic
-  const totalPages = Math.ceil(filteredQuotes.length / pageSize)
-  const startIndex = (currentPage - 1) * pageSize
-  const endIndex = startIndex + pageSize
-  const paginatedQuotes = filteredQuotes.slice(startIndex, endIndex)
+  const paged = pageOf(filteredQuotes, currentPage, prefs.pageSize)
+  const paginatedQuotes = paged.rows
 
   // Reset to page 1 when filters change
   useEffect(() => {
@@ -238,18 +226,9 @@ export default function B2BQuotesPage() {
     setSelectedQuotes(new Set())
   }, [statusFilter, tierFilter, currencyFilter, tourLeaderFilter, createdFrom, createdTo, validFrom, validTo, searchQuery])
 
-  const goToPage = (page: number) => {
-    setCurrentPage(Math.max(1, Math.min(page, totalPages)))
-  }
-
-  const changePageSize = (size: number) => {
-    setPageSize(size)
-    setCurrentPage(1)
-  }
-
   const getLowestPPD = (pricingTableJson: Json) => {
-    const pricingTable = (pricingTableJson ?? {}) as Record<string, { pp: number; total: number }>
-    const prices = Object.values(pricingTable).map(p => p.pp)
+    const pricingTable = (pricingTableJson ?? {}) as unknown as PriceTable
+    const prices = Object.values(pricingTable).filter(p => !isOnRequest(p)).map(p => p.pp)
     return Math.min(...prices)
   }
 
@@ -258,6 +237,29 @@ export default function B2BQuotesPage() {
     const paxCounts = Object.keys(pricingTable).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b)
     if (paxCounts.length === 0) return 'N/A'
     return `${paxCounts[0]}-${paxCounts[paxCounts.length - 1]}`
+  }
+
+  // One quote as the list shows it: the lowest price of its rate sheet.
+  const toRow = (quote: B2BQuote): QuoteRow => {
+    const lowest = getLowestPPD(quote.pricing_table)
+    const paxRange = getPaxRange(quote.pricing_table)
+    return {
+      id: quote.id,
+      href: `/quotes/b2b/${quote.id}`,
+      number: quote.quote_number,
+      status: quote.status,
+      tier: quote.tier,
+      who: quote.b2b_partners?.company_name || null,
+      trip: quote.itineraries?.trip_name || (quote as { trip_name?: string | null }).trip_name || null,
+      startDate: quote.itineraries?.start_date ?? null,
+      createdAt: quote.created_at,
+      party: paxRange === 'N/A' ? '—' : t('{range} people', { range: paxRange }),
+      price: amount(lowest, quote.currency),
+      each: null,
+      priceNote: paxRange === 'N/A' ? null : t('per person, {range} people', { range: paxRange }),
+      tags: quote.tour_leader_included ? [t('+1 tour leader')] : [],
+      agent: quote.agent_name ?? null,
+    }
   }
 
   // Selection handlers
@@ -286,7 +288,7 @@ export default function B2BQuotesPage() {
     if (selectedQuotes.size === 0) return
 
     const confirmed = await dialog.confirm({
-      message: `Are you sure you want to change ${selectedQuotes.size} quote(s) to "${newStatus}"?`
+      message: tn(selectedQuotes.size, { one: 'Change {count} quote to “{status}”?', other: 'Change {count} quotes to “{status}”?' }, { status: t(QUOTE_STATUS_LABEL[newStatus] ?? newStatus) })
     })
     if (!confirmed) return
 
@@ -303,7 +305,7 @@ export default function B2BQuotesPage() {
       })
 
       if (!response.ok) {
-        throw new Error('Failed to update quotes')
+        throw new Error(t('Failed to update quotes'))
       }
 
       // The database may change fewer than were picked (e.g. no permission):
@@ -312,15 +314,15 @@ export default function B2BQuotesPage() {
       const changed = Number(result?.updated_count ?? 0)
       const asked = selectedQuotes.size
       if (changed < asked) {
-        showToast('error', `Only ${changed} of ${asked} quote(s) were updated`)
+        showToast('error', t('Only {changed} of {asked} quotes were updated', { changed, asked }))
       } else {
-        showToast('success', `${changed} quote(s) updated`)
+        showToast('success', tn(changed, { one: '{count} quote updated', other: '{count} quotes updated' }))
       }
 
       await fetchQuotes()
       setSelectedQuotes(new Set())
     } catch (err: any) {
-      showToast('error', `Error: ${err.message}`)
+      showToast('error', t('Error: {message}', { message: err.message }))
     } finally {
       setBulkActionLoading(false)
     }
@@ -330,9 +332,9 @@ export default function B2BQuotesPage() {
     if (selectedQuotes.size === 0) return
 
     const confirmed = await dialog.confirm({
-      message: `Are you sure you want to delete ${selectedQuotes.size} quote(s)? This action cannot be undone.`,
+      message: tn(selectedQuotes.size, { one: 'Delete {count} quote? This cannot be undone.', other: 'Delete {count} quotes? This cannot be undone.' }),
       variant: 'danger',
-      confirmText: 'Delete'
+      confirmText: t('Delete')
     })
     if (!confirmed) return
 
@@ -348,7 +350,7 @@ export default function B2BQuotesPage() {
       })
 
       if (!response.ok) {
-        throw new Error('Failed to delete quotes')
+        throw new Error(t('Failed to delete quotes'))
       }
 
       // The database may change fewer than were picked (e.g. no permission):
@@ -357,15 +359,15 @@ export default function B2BQuotesPage() {
       const changed = Number(result?.deleted_count ?? 0)
       const asked = selectedQuotes.size
       if (changed < asked) {
-        showToast('error', `Only ${changed} of ${asked} quote(s) were deleted`)
+        showToast('error', t('Only {changed} of {asked} quotes were deleted', { changed, asked }))
       } else {
-        showToast('success', `${changed} quote(s) deleted`)
+        showToast('success', tn(changed, { one: '{count} quote deleted', other: '{count} quotes deleted' }))
       }
 
       await fetchQuotes()
       setSelectedQuotes(new Set())
     } catch (err: any) {
-      showToast('error', `Error: ${err.message}`)
+      showToast('error', t('Error: {message}', { message: err.message }))
     } finally {
       setBulkActionLoading(false)
     }
@@ -376,20 +378,20 @@ export default function B2BQuotesPage() {
     if (quotesToExport.length === 0) return
 
     const csvHeaders = [
-      'Quote Number',
-      'Partner',
-      'Country',
-      'Trip',
-      'Start Date',
-      'Days',
-      'Tier',
-      'Tour Leader',
-      'Status',
-      'Currency',
-      'Created At',
-      'Valid From',
-      'Valid Until',
-      'Season'
+      msg('Quote Number'),
+      msg('Partner'),
+      msg('Country'),
+      msg('Trip'),
+      msg('Start Date'),
+      msg('Days'),
+      msg('Tier'),
+      msg('Tour Leader'),
+      msg('Status'),
+      msg('Currency'),
+      msg('Created At'),
+      msg('Valid From'),
+      msg('Valid Until'),
+      msg('Season')
     ]
 
     const csvRows = quotesToExport.map(quote => [
@@ -400,7 +402,7 @@ export default function B2BQuotesPage() {
       quote.itineraries?.start_date || '',
       quote.itineraries?.total_days || '',
       quote.tier,
-      quote.tour_leader_included ? 'Yes' : 'No',
+      quote.tour_leader_included ? t('Yes') : t('No'),
       quote.status,
       quote.currency,
       new Date(quote.created_at ?? 0).toLocaleDateString(),
@@ -410,7 +412,7 @@ export default function B2BQuotesPage() {
     ])
 
     const csvContent = [
-      csvHeaders.join(','),
+      csvHeaders.map(h => csvCell(t(h))).join(','),
       // Quotes and formula characters escaped (a name like Smith "Jr" broke the row).
       ...csvRows.map(row => row.map(csvCell).join(','))
     ].join('\n')
@@ -425,97 +427,34 @@ export default function B2BQuotesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-primary-100 rounded-lg">
-                <Building2 className="w-6 h-6 text-primary-600" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-semibold text-gray-900">B2B Quotes</h1>
-                <p className="text-sm text-gray-500">Tour operator rate sheets with multi-pax pricing</p>
-              </div>
-            </div>
-
-            <Link
-              href="/pricing-grid?type=b2b"
-              className="h-10 px-4 bg-primary-600 text-white rounded-lg text-sm font-medium whitespace-nowrap hover:bg-primary-700 inline-flex items-center gap-2"
-            >
-              <FileText className="w-4 h-4" />
-              New Quote
-            </Link>
-          </div>
-
-          {/* Stats */}
-          <div className="grid grid-cols-4 gap-4 mt-4">
-            <div className="bg-gray-50 rounded-lg p-3">
-              <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
-              <div className="text-xs text-gray-500">Total Quotes</div>
-            </div>
-            <div className="bg-gray-50 rounded-lg p-3">
-              <div className="text-2xl font-bold text-gray-700">{stats.draft}</div>
-              <div className="text-xs text-gray-500">Drafts</div>
-            </div>
-            <div className="bg-blue-50 rounded-lg p-3">
-              <div className="text-2xl font-bold text-blue-700">{stats.sent}</div>
-              <div className="text-xs text-blue-600">Sent</div>
-            </div>
-            <div className="bg-green-50 rounded-lg p-3">
-              <div className="text-2xl font-bold text-green-700">{stats.accepted}</div>
-              <div className="text-xs text-green-600">Accepted</div>
-            </div>
-          </div>
+    <div className="p-4 lg:p-6 space-y-4">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">{t('B2B quotes')}</h1>
+          <p className="text-sm text-gray-500 mt-0.5">{t('Rate sheets for tour operators, priced by group size')}</p>
         </div>
+        <Link
+          href="/pricing-grid?type=b2b"
+          className="h-10 px-4 bg-primary-600 text-white rounded-lg text-sm font-medium whitespace-nowrap hover:bg-primary-700 inline-flex items-center gap-2"
+        >
+          <FileText className="w-4 h-4" />
+          {t('New Quote')}
+        </Link>
       </div>
 
-      {/* Filters */}
-      <div className="max-w-7xl mx-auto px-4 py-4">
-        <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <div className="flex flex-wrap items-center gap-4">
-            {/* Select All Checkbox */}
-            {filteredQuotes.length > 0 && (
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  checked={pageAllSelected}
-                  onChange={handleSelectAll}
-                  className="w-5 h-5 text-primary-600 border-gray-300 rounded focus:ring-2 focus:ring-primary-500"
-                  aria-label="Select all quotes"
-                />
-              </div>
-            )}
+      <div>
+        <div className="space-y-3">
+          <StatusTabs counts={statusCounts} value={statusFilter} onChange={setStatusFilter} />
 
-            {/* Search */}
-            <div className="flex-1 min-w-[12rem] relative">
-              <input
-                type="text"
-                placeholder="Search by quote #, partner, or trip..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-10 px-4 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              />
-            </div>
-
-            {/* Status Filter */}
-            <div className="flex items-center gap-2">
-              <Filter className="w-5 h-5 text-gray-400" />
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-10 w-48 px-3 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                aria-label="Filter by status"
-              >
-                <option value="all">All Status ({statusCounts.all})</option>
-                <option value="draft">Draft ({statusCounts.draft})</option>
-                <option value="sent">Sent ({statusCounts.sent})</option>
-                <option value="accepted">Accepted ({statusCounts.accepted})</option>
-                <option value="rejected">Rejected ({statusCounts.rejected})</option>
-                <option value="expired">Expired ({statusCounts.expired})</option>
-              </select>
-            </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="search"
+              placeholder={t('Search by quote number, partner or trip')}
+              aria-label={t('Search quotes')}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="flex-1 min-w-[12rem] h-10 px-4 text-sm bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
 
             {/* Advanced Filters Toggle */}
             <button
@@ -528,24 +467,26 @@ export default function B2BQuotesPage() {
               }`}
             >
               <SlidersHorizontal className="w-4 h-4" />
-              Filters
+              {t('Filters')}
               {activeFiltersCount > 0 && (
                 <span className="px-2 py-0.5 bg-primary-600 text-white text-xs rounded-full">
                   {activeFiltersCount}
                 </span>
               )}
             </button>
+
+            <QuoteViewSwitch view={prefs.view} onChange={(view) => setPrefs({ view })} />
           </div>
         </div>
 
         {/* Advanced Filters Panel */}
         {showAdvancedFilters && (
           <div className="bg-white rounded-xl border border-gray-200 p-4 mt-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 md:grid-cols-2">
               {/* Tier Filter */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Tier
+                  {t('Tier')}
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {tierItems.map(({ key: tier, label }) => (
@@ -559,7 +500,7 @@ export default function B2BQuotesPage() {
                           : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
                       }`}
                     >
-                      {label}
+                      {t(label)}
                     </button>
                   ))}
                 </div>
@@ -568,7 +509,7 @@ export default function B2BQuotesPage() {
               {/* Currency Filter */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Currency
+                  {t('Currency')}
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {availableCurrencies.map((currency) => (
@@ -591,13 +532,13 @@ export default function B2BQuotesPage() {
               {/* Tour Leader Filter */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Tour Leader
+                  {t('Tour Leader')}
                 </label>
                 <div className="flex gap-2">
                   {[
-                    { value: 'all', label: 'All' },
-                    { value: 'yes', label: 'Included' },
-                    { value: 'no', label: 'Not Included' }
+                    { value: 'all', label: msg('All') },
+                    { value: 'yes', label: msg('Included') },
+                    { value: 'no', label: msg('Not Included') }
                   ].map((option) => (
                     <button
                       key={option.value}
@@ -609,7 +550,7 @@ export default function B2BQuotesPage() {
                           : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
                       }`}
                     >
-                      {option.label}
+                      {t(option.label)}
                     </button>
                   ))}
                 </div>
@@ -618,7 +559,7 @@ export default function B2BQuotesPage() {
               {/* Created Date Range */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Created Date
+                  {t('Created Date')}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -626,15 +567,15 @@ export default function B2BQuotesPage() {
                     value={createdFrom}
                     onChange={(e) => setCreatedFrom(e.target.value)}
                     className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                    aria-label="Created from date"
+                    aria-label={t('Created from date')}
                   />
-                  <span className="text-gray-500 text-sm">to</span>
+                  <span className="text-gray-500 text-sm">{t('to')}</span>
                   <input
                     type="date"
                     value={createdTo}
                     onChange={(e) => setCreatedTo(e.target.value)}
                     className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                    aria-label="Created to date"
+                    aria-label={t('Created to date')}
                   />
                 </div>
               </div>
@@ -642,7 +583,7 @@ export default function B2BQuotesPage() {
               {/* Valid From/Until Date Range */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Validity Period
+                  {t('Validity Period')}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -650,15 +591,15 @@ export default function B2BQuotesPage() {
                     value={validFrom}
                     onChange={(e) => setValidFrom(e.target.value)}
                     className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                    aria-label="Valid from date"
+                    aria-label={t('Valid from date')}
                   />
-                  <span className="text-gray-500 text-sm">to</span>
+                  <span className="text-gray-500 text-sm">{t('to')}</span>
                   <input
                     type="date"
                     value={validTo}
                     onChange={(e) => setValidTo(e.target.value)}
                     className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                    aria-label="Valid to date"
+                    aria-label={t('Valid to date')}
                   />
                 </div>
               </div>
@@ -672,7 +613,7 @@ export default function B2BQuotesPage() {
                   onClick={clearAllFilters}
                   className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900"
                 >
-                  Clear all filters
+                  {t('Clear all filters')}
                 </button>
               </div>
             )}
@@ -682,30 +623,17 @@ export default function B2BQuotesPage() {
         {/* Active Filter Chips */}
         {activeFiltersCount > 0 && (
           <div className="flex flex-wrap gap-2 mt-4">
-            {statusFilter !== 'all' && (
-              <div className="flex items-center gap-1 px-3 py-1.5 bg-primary-100 text-primary-700 rounded-lg text-sm">
-                <span>Status: {statusFilter}</span>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('all')}
-                  className="hover:bg-primary-200 rounded p-0.5"
-                  aria-label={`Remove status filter: ${statusFilter}`}
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            )}
             {tierFilter.map((tier) => (
               <div
                 key={tier}
                 className="flex items-center gap-1 px-3 py-1.5 bg-primary-100 text-primary-700 rounded-lg text-sm"
               >
-                <span>Tier: {tier}</span>
+                <span>{t('Tier: {name}', { name: t(tierLabel(tier)) })}</span>
                 <button
                   type="button"
                   onClick={() => toggleTierFilter(tier)}
                   className="hover:bg-primary-200 rounded p-0.5"
-                  aria-label={`Remove tier filter: ${tier}`}
+                  aria-label={t('Remove tier filter: {name}', { name: t(tierLabel(tier)) })}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -716,12 +644,12 @@ export default function B2BQuotesPage() {
                 key={currency}
                 className="flex items-center gap-1 px-3 py-1.5 bg-primary-100 text-primary-700 rounded-lg text-sm"
               >
-                <span>Currency: {currency}</span>
+                <span>{t('Currency: {name}', { name: currency })}</span>
                 <button
                   type="button"
                   onClick={() => toggleCurrencyFilter(currency)}
                   className="hover:bg-primary-200 rounded p-0.5"
-                  aria-label={`Remove currency filter: ${currency}`}
+                  aria-label={t('Remove currency filter: {name}', { name: currency })}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -729,12 +657,12 @@ export default function B2BQuotesPage() {
             ))}
             {tourLeaderFilter !== 'all' && (
               <div className="flex items-center gap-1 px-3 py-1.5 bg-primary-100 text-primary-700 rounded-lg text-sm">
-                <span>Tour Leader: {tourLeaderFilter === 'yes' ? 'Included' : 'Not Included'}</span>
+                <span>{t('Tour Leader:')} {tourLeaderFilter === 'yes' ? t('Included') : t('Not Included')}</span>
                 <button
                   type="button"
                   onClick={() => setTourLeaderFilter('all')}
                   className="hover:bg-primary-200 rounded p-0.5"
-                  aria-label="Remove tour leader filter"
+                  aria-label={t('Remove tour leader filter')}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -742,12 +670,12 @@ export default function B2BQuotesPage() {
             )}
             {createdFrom && (
               <div className="flex items-center gap-1 px-3 py-1.5 bg-primary-100 text-primary-700 rounded-lg text-sm">
-                <span>From: {new Date(createdFrom).toLocaleDateString()}</span>
+                <span>{t('Created from {date}', { date: day(createdFrom) })}</span>
                 <button
                   type="button"
                   onClick={() => setCreatedFrom('')}
                   className="hover:bg-primary-200 rounded p-0.5"
-                  aria-label="Remove created from date filter"
+                  aria-label={t('Remove created from date filter')}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -755,12 +683,12 @@ export default function B2BQuotesPage() {
             )}
             {createdTo && (
               <div className="flex items-center gap-1 px-3 py-1.5 bg-primary-100 text-primary-700 rounded-lg text-sm">
-                <span>To: {new Date(createdTo).toLocaleDateString()}</span>
+                <span>{t('Created up to {date}', { date: day(createdTo) })}</span>
                 <button
                   type="button"
                   onClick={() => setCreatedTo('')}
                   className="hover:bg-primary-200 rounded p-0.5"
-                  aria-label="Remove created to date filter"
+                  aria-label={t('Remove created to date filter')}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -768,12 +696,12 @@ export default function B2BQuotesPage() {
             )}
             {validFrom && (
               <div className="flex items-center gap-1 px-3 py-1.5 bg-primary-100 text-primary-700 rounded-lg text-sm">
-                <span>Valid from: {new Date(validFrom).toLocaleDateString()}</span>
+                <span>{t('Valid from {date}', { date: day(validFrom) })}</span>
                 <button
                   type="button"
                   onClick={() => setValidFrom('')}
                   className="hover:bg-primary-200 rounded p-0.5"
-                  aria-label="Remove valid from date filter"
+                  aria-label={t('Remove valid from date filter')}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -781,12 +709,12 @@ export default function B2BQuotesPage() {
             )}
             {validTo && (
               <div className="flex items-center gap-1 px-3 py-1.5 bg-primary-100 text-primary-700 rounded-lg text-sm">
-                <span>Valid to: {new Date(validTo).toLocaleDateString()}</span>
+                <span>{t('Valid to {date}', { date: day(validTo) })}</span>
                 <button
                   type="button"
                   onClick={() => setValidTo('')}
                   className="hover:bg-primary-200 rounded p-0.5"
-                  aria-label="Remove valid to date filter"
+                  aria-label={t('Remove valid to date filter')}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -803,7 +731,7 @@ export default function B2BQuotesPage() {
                 <div className="flex items-center gap-2">
                   <Check className="w-5 h-5 text-primary-600" />
                   <span className="font-medium text-primary-900">
-                    {selectedQuotes.size} quote{selectedQuotes.size > 1 ? 's' : ''} selected
+                    {tn(selectedQuotes.size, { one: '{count} quote selected', other: '{count} quotes selected' })}
                   </span>
                 </div>
                 <button
@@ -811,7 +739,7 @@ export default function B2BQuotesPage() {
                   onClick={() => setSelectedQuotes(new Set())}
                   className="text-sm text-primary-600 hover:text-primary-700"
                 >
-                  Clear selection
+                  {t('Clear selection')}
                 </button>
               </div>
 
@@ -826,14 +754,14 @@ export default function B2BQuotesPage() {
                   }}
                   disabled={bulkActionLoading}
                   className="h-10 w-44 px-3 bg-white border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
-                  aria-label="Change status for selected quotes"
+                  aria-label={t('Change status for selected quotes')}
                 >
-                  <option value="">Change Status...</option>
-                  <option value="draft">Draft</option>
-                  <option value="sent">Sent</option>
-                  <option value="accepted">Accepted</option>
-                  <option value="rejected">Rejected</option>
-                  <option value="expired">Expired</option>
+                  <option value="">{t('Change Status...')}</option>
+                  <option value="draft">{t('Draft')}</option>
+                  <option value="sent">{t('Sent')}</option>
+                  <option value="accepted">{t('Accepted')}</option>
+                  <option value="rejected">{t('Rejected')}</option>
+                  <option value="expired">{t('Expired')}</option>
                 </select>
 
                 {/* Export CSV */}
@@ -844,7 +772,7 @@ export default function B2BQuotesPage() {
                   className="h-10 w-36 px-4 bg-white border border-gray-300 rounded-lg text-sm font-medium whitespace-nowrap hover:bg-gray-50 inline-flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <Download className="w-4 h-4" />
-                  Export CSV
+                  {t('Export CSV')}
                 </button>
 
                 {/* Delete */}
@@ -855,7 +783,7 @@ export default function B2BQuotesPage() {
                   className="h-10 w-36 px-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm font-medium whitespace-nowrap hover:bg-red-100 inline-flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <Trash2 className="w-4 h-4" />
-                  Delete
+                  {t('Delete')}
                 </button>
               </div>
             </div>
@@ -864,231 +792,53 @@ export default function B2BQuotesPage() {
       </div>
 
       {/* Quotes List */}
-      <div className="max-w-7xl mx-auto px-4 pb-8">
+      <div>
         {loading ? (
           <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
             <Loader2 className="w-8 h-8 text-gray-400 animate-spin mx-auto mb-3" />
-            <p className="text-sm text-gray-500">Loading quotes...</p>
+            <p className="text-sm text-gray-500">{t('Loading quotes...')}</p>
           </div>
         ) : error ? (
           <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-red-500 mt-0.5" />
             <div>
-              <p className="text-sm font-medium text-red-800">Error loading quotes</p>
+              <p className="text-sm font-medium text-red-800">{t('Error loading quotes')}</p>
               <p className="text-xs text-red-600 mt-1">{error}</p>
             </div>
           </div>
         ) : filteredQuotes.length === 0 ? (
           <div className="bg-white rounded-xl border border-dashed border-gray-300 p-12 text-center">
-            <Building2 className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+            <FileText className="w-12 h-12 text-gray-300 mx-auto mb-3" />
             <h3 className="text-sm font-medium text-gray-600 mb-1">
-              {searchQuery ? 'No quotes found' : 'No B2B quotes yet'}
+              {quotes.length > 0 ? t('No quotes found') : t('No B2B quotes yet')}
             </h3>
             <p className="text-xs text-gray-400">
-              {searchQuery ? 'Try adjusting your search filters' : 'Create your first quote with New Quote, or Parse a WhatsApp or email into the Quote Builder'}
+              {quotes.length > 0 ? t('Try another status, search or filter') : t('Create your first quote with New Quote, or open a WhatsApp chat or an email and price from it')}
             </p>
           </div>
         ) : (
-          <>
-            <div className="space-y-3">
-              {paginatedQuotes.map((quote) => {
-              const statusConfig = STATUS_COLORS[quote.status] || STATUS_COLORS.draft
-              const StatusIcon = statusConfig.icon
-              const lowestPPD = getLowestPPD(quote.pricing_table)
-              const paxRange = getPaxRange(quote.pricing_table)
-              const isSelected = selectedQuotes.has(quote.id)
-
-              return (
-                <div
-                  key={quote.id}
-                  className={`bg-white rounded-xl border-2 p-4 transition-all ${
-                    isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-4">
-                    {/* Checkbox */}
-                    <div
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleSelectQuote(quote.id)
-                      }}
-                      className="flex-shrink-0 cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => handleSelectQuote(quote.id)}
-                        className="w-5 h-5 text-primary-600 border-gray-300 rounded focus:ring-2 focus:ring-primary-500 cursor-pointer"
-                        aria-label={`Select quote ${quote.quote_number}`}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    </div>
-
-                    {/* Quote Content - Clickable Link */}
-                    <Link
-                      href={`/quotes/b2b/${quote.id}`}
-                      className="flex-1 hover:opacity-80 transition-opacity"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <span className="text-lg font-bold text-gray-900">{quote.quote_number}</span>
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.text} flex items-center gap-1`}>
-                          <StatusIcon className="w-3 h-3" />
-                          {quote.status.charAt(0).toUpperCase() + quote.status.slice(1)}
-                        </span>
-                        <TierBadge tier={quote.tier} />
-                        {quote.tour_leader_included && (
-                          <span className="px-2 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700">
-                            +1 Tour Leader
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-4 text-sm">
-                        <div>
-                          <div className="flex items-center gap-2 text-gray-500 mb-1">
-                            <Building2 className="w-4 h-4" />
-                            <span className="text-xs">Partner</span>
-                          </div>
-                          <div className="font-medium text-gray-900">
-                            {quote.b2b_partners?.company_name || 'No partner assigned'}
-                          </div>
-                        </div>
-
-                        <div>
-                          <div className="flex items-center gap-2 text-gray-500 mb-1">
-                            <FileText className="w-4 h-4" />
-                            <span className="text-xs">Trip</span>
-                          </div>
-                          <div className="font-medium text-gray-900">
-                            {quote.itineraries?.trip_name || (quote as any).trip_name || 'No itinerary'}
-                          </div>
-                          {quote.agent_name && (
-                            <div className="text-xs text-gray-500 mt-0.5">Drafted by {quote.agent_name} (AI agent)</div>
-                          )}
-                        </div>
-
-                        <div>
-                          <div className="flex items-center gap-2 text-gray-500 mb-1">
-                            <Calendar className="w-4 h-4" />
-                            <span className="text-xs">Start Date</span>
-                          </div>
-                          <div className="font-medium text-gray-900">
-                            {quote.itineraries?.start_date
-                              ? new Date(quote.itineraries.start_date).toLocaleDateString()
-                              : 'TBD'}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-6 ml-6">
-                      <div className="text-right">
-                        <div className="text-xs text-gray-500 mb-1">From (PPD)</div>
-                        <div className="text-2xl font-bold text-gray-900">
-                          {quote.currency} {lowestPPD.toLocaleString()}
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          <Users className="w-3 h-3 inline mr-1" />
-                          {paxRange} pax
-                        </div>
-                      </div>
-
-                        <ChevronRight className="w-5 h-5 text-gray-400" />
-                      </div>
-                    </div>
-                  </Link>
-                  </div>
-                </div>
-              )
-              })}
+          <div className="space-y-3">
+            <QuoteList
+              rows={paginatedQuotes.map(toRow)}
+              view={prefs.view}
+              words={{ who: t('Partner'), noWho: t('No partner'), party: t('Group size'), price: t('From, per person') }}
+              selected={selectedQuotes}
+              onSelect={handleSelectQuote}
+              selectAll={
+                <input
+                  type="checkbox"
+                  checked={pageAllSelected}
+                  onChange={handleSelectAll}
+                  className="block h-4 w-4 cursor-pointer text-primary-600 border-gray-300 rounded focus:ring-2 focus:ring-primary-500"
+                  aria-label={t('Select all quotes on this page')}
+                />
+              }
+            />
+            <div className="bg-white rounded-lg border border-gray-200">
+              <PageBar page={paged.page} pages={paged.pages} first={paged.first} last={paged.last} total={paged.total} pageSize={prefs.pageSize}
+                onPage={setCurrentPage} onPageSize={(pageSize) => { setPrefs({ pageSize }); setCurrentPage(1) }} what={t('Quotes')} frame="" />
             </div>
-
-            {/* Pagination Controls */}
-            {filteredQuotes.length > 0 && (
-              <div className="bg-white rounded-xl border border-gray-200 p-4 mt-4">
-                <div className="flex items-center justify-between">
-                  {/* Results Info */}
-                  <div className="text-sm text-gray-600">
-                    Showing <span className="font-medium">{startIndex + 1}</span> to{' '}
-                    <span className="font-medium">{Math.min(endIndex, filteredQuotes.length)}</span> of{' '}
-                    <span className="font-medium">{filteredQuotes.length}</span> quotes
-                  </div>
-
-                  {/* Page Size Selector */}
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm text-gray-600">Show:</span>
-                    <select
-                      value={pageSize}
-                      onChange={(e) => changePageSize(Number(e.target.value))}
-                      className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                      aria-label="Results per page"
-                    >
-                      <option value={10}>10</option>
-                      <option value={25}>25</option>
-                      <option value={50}>50</option>
-                      <option value={100}>100</option>
-                    </select>
-                  </div>
-
-                  {/* Page Navigation */}
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => goToPage(currentPage - 1)}
-                      disabled={currentPage === 1}
-                      className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                      Previous
-                    </button>
-
-                    {/* Page Numbers */}
-                    <div className="flex items-center gap-1">
-                      {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                        let pageNum
-                        if (totalPages <= 5) {
-                          pageNum = i + 1
-                        } else if (currentPage <= 3) {
-                          pageNum = i + 1
-                        } else if (currentPage >= totalPages - 2) {
-                          pageNum = totalPages - 4 + i
-                        } else {
-                          pageNum = currentPage - 2 + i
-                        }
-
-                        return (
-                          <button
-                            key={pageNum}
-                            type="button"
-                            onClick={() => goToPage(pageNum)}
-                            className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
-                              currentPage === pageNum
-                                ? 'bg-primary-600 text-white'
-                                : 'border border-gray-300 hover:bg-gray-50'
-                            }`}
-                          >
-                            {pageNum}
-                          </button>
-                        )
-                      })}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => goToPage(currentPage + 1)}
-                      disabled={currentPage === totalPages}
-                      className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
-                    >
-                      Next
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </>
+          </div>
         )}
       </div>
     </div>

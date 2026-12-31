@@ -1,4 +1,4 @@
-import { tripPartyText } from '@/lib/quotes/quote-travellers'
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { tripServices } from '@/lib/itineraries/trip-services'
@@ -14,6 +14,8 @@ import { generateContractPDF } from '@/lib/contract-pdf-generator'
 import { identityFromTenant } from '@/lib/company-identity'
 import { checkPublicHttpUrl } from '@/lib/ssrf-guard'
 import { contractPrice, contractSettingsFromTenant, sanitizeContractEdits } from '@/lib/contract-terms'
+import { contractWords, contractDate, contractLanguage, contractPartyText } from '@/lib/customer-language/contract-words'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
 
 export async function POST(request: NextRequest) {
   // Staff only, and a per-person and per-company ceiling (lib/send-guard).
@@ -35,7 +37,7 @@ export async function POST(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -62,21 +64,21 @@ export async function POST(request: NextRequest) {
 
     if (dbError || !itinerary) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary not found' },
+        { success: false, error: msg('Itinerary not found') },
         { status: 404 }
       )
     }
 
     if (!itinerary.client_phone) {
       return NextResponse.json(
-        { success: false, error: 'Client phone number not found' },
+        { success: false, error: msg('Client phone number not found') },
         { status: 400 }
       )
     }
 
     if (!itinerary.start_date || !itinerary.end_date) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary start and end dates are required' },
+        { success: false, error: msg('Itinerary start and end dates are required') },
         { status: 400 }
       )
     }
@@ -96,7 +98,9 @@ export async function POST(request: NextRequest) {
     const totalCost: number | null = edits.totalCost !== undefined
       ? edits.totalCost
       : clientTotal > 0 ? clientTotal : null
-    const tourName = edits.tourName?.trim() || itinerary.trip_name || 'Your tour'
+    const language = edits.language ?? contractLanguage(await documentLanguage(supabase, authResult.tenant_id, { clientId: itinerary.client_id, itineraryId }))
+    const w = contractWords(language)
+    const tourName = edits.tourName?.trim() || itinerary.trip_name || w.yourTour
 
     // Generate contract PDF
 
@@ -130,10 +134,11 @@ export async function POST(request: NextRequest) {
       },
       contractNumber: contractNumber(itineraryId),
       contractDate: new Date().toISOString(),
-      clientName: itinerary.client_name || 'Valued Guest',
+      language,
+      clientName: itinerary.client_name || w.valuedGuest,
       clientEmail: itinerary.client_email || undefined,
       numTravelers: numAdults + numChildren,
-      party: tripPartyText(itinerary),
+      party: contractPartyText(itinerary, language),
       tourName,
       startDate: itinerary.start_date,
       endDate: itinerary.end_date,
@@ -168,25 +173,22 @@ export async function POST(request: NextRequest) {
     const businessName = senderTenant?.company_name || ''
 
     const message = (businessName ? `📄 *${businessName}* 📄\n\n` : '') +
-      `Dear ${itinerary.client_name || 'Valued Guest'},\n\n` +
-      `Your tour contract is ready! 🎉\n\n` +
-      `📋 *Contract Details:*\n` +
+      `${w.dear.replace('{name}', itinerary.client_name || w.valuedGuest)}\n\n` +
+      `${w.ready} 🎉\n\n` +
+      `📋 *${w.details}:*\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
-      `🎯 *Tour:* ${tourName}\n` +
-      `📅 *Dates:* ${new Date(itinerary.start_date).toLocaleDateString()} - ${new Date(itinerary.end_date).toLocaleDateString()}\n` +
-      `👥 *Travelers:* ${tripPartyText(itinerary) ?? `${numAdults} adult${numAdults > 1 ? 's' : ''}`}\n` +
-      `💰 *Total:* ${contractPrice(totalCost, itinerary.currency)}\n\n` +
-      `📄 Please review the attached contract carefully.\n\n` +
-      `✍️ *Next Steps:*\n` +
-      `1. Review all terms and conditions\n` +
-      `2. Sign the contract\n` +
-      `3. Return signed copy to us\n` +
-      `4. Complete payment\n\n` +
-      `If you have any questions, please don't hesitate to reach out!\n\n` +
+      `🎯 *${w.tour}:* ${tourName}\n` +
+      `📅 *${w.dates}:* ${contractDate(itinerary.start_date, language)} - ${contractDate(itinerary.end_date, language)}\n` +
+      `👥 *${w.travellers}:* ${contractPartyText(itinerary, language) ?? w.persons(numAdults + numChildren)}\n` +
+      `💰 *${w.total}:* ${contractPrice(totalCost, itinerary.currency, language)}\n\n` +
+      `📄 ${w.review}\n\n` +
+      `✍️ *${w.nextSteps}:*\n` +
+      w.steps.map((step, i) => `${i + 1}. ${step}\n`).join('') + '\n' +
+      `${w.questions}\n\n` +
       (senderTenant?.contact_email ? `📧 ${senderTenant.contact_email}\n` : '') +
       (senderTenant?.company_website ? `🌐 ${senderTenant.company_website}\n` : '') + '\n' +
-      `Looking forward to your adventure! ✨\n\n` +
-      `Best regards,\n${businessName ? businessName + ' Team' : 'Your travel team'}`
+      `${w.lookingForward} ✨\n\n` +
+      `${w.bestRegards},\n${businessName ? w.team.replace('{company}', businessName) : w.yourTeam}`
 
     // Send via WhatsApp WITH PDF attachment
     const result = await sendWhatsAppMessage({
@@ -201,7 +203,7 @@ export async function POST(request: NextRequest) {
     if (!result.success) {
       return NextResponse.json(
         { success: false, error: result.error },
-        { status: 500 }
+        { status: result.code ? 409 : 500 }
       )
     }
 

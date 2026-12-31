@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { DEFAULT_MARGIN_PERCENT } from '@/lib/ai/parsing-utils'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { createAdminClient } from '@/lib/supabase-server'
 
 async function createClient() {
   const cookieStore = await cookies()
@@ -130,7 +131,9 @@ async function companyCurrencyFor(supabase: Awaited<ReturnType<typeof createClie
   try {
     const { data: tenantId } = await supabase.rpc('get_user_tenant_id')
     if (!tenantId) return 'EUR'
-    const { data } = await supabase.from('tenants').select('default_currency').eq('id', tenantId as string).maybeSingle()
+    // The company the database says is the caller's. A viewer's login cannot
+    // read the company row (migration 569), so the server reads this field.
+    const { data } = await createAdminClient().from('tenants').select('default_currency').eq('id', tenantId as string).maybeSingle()
     return (data as { default_currency?: string | null } | null)?.default_currency || 'EUR'
   } catch {
     return 'EUR'
