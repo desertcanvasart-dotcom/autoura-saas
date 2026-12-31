@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import {
@@ -85,7 +86,7 @@ export async function GET(
 
     if (!(await isTenantMember(adminClient, authResult.tenant_id!, id))) {
       return NextResponse.json(
-        { success: false, error: 'Profile not found' },
+        { success: false, error: msg('Profile not found') },
         { status: 404 }
       )
     }
@@ -109,7 +110,7 @@ export async function GET(
   } catch (error) {
     console.error('Error fetching profile:', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch profile' },
+      { success: false, error: msg('Failed to fetch profile') },
       { status: 500 }
     )
   }
@@ -146,7 +147,7 @@ export async function PUT(
 
     if (Object.keys(updateData).length === 0) {
       return NextResponse.json(
-        { success: false, error: 'No valid fields to update' },
+        { success: false, error: msg('No valid fields to update') },
         { status: 400 }
       )
     }
@@ -156,7 +157,7 @@ export async function PUT(
 
     if (!isSelf && !isManager) {
       return NextResponse.json(
-        { success: false, error: 'Insufficient permissions' },
+        { success: false, error: msg('Insufficient permissions') },
         { status: 403 }
       )
     }
@@ -165,7 +166,7 @@ export async function PUT(
     // even for self-updates (prevents privilege escalation)
     if (!isManager && (updateData.role !== undefined || updateData.is_active !== undefined)) {
       return NextResponse.json(
-        { success: false, error: 'Insufficient permissions' },
+        { success: false, error: msg('Insufficient permissions') },
         { status: 403 }
       )
     }
@@ -174,7 +175,7 @@ export async function PUT(
 
     if (!(await isTenantMember(adminClient, authResult.tenant_id!, id))) {
       return NextResponse.json(
-        { success: false, error: 'Profile not found' },
+        { success: false, error: msg('Profile not found') },
         { status: 404 }
       )
     }
@@ -189,7 +190,7 @@ export async function PUT(
     // here, never someone else's name — including the owner's.
     if (!isSelf && Object.keys(profileUpdate).length > 0) {
       return NextResponse.json(
-        { success: false, error: 'Only the person themselves can change their profile details' },
+        { success: false, error: msg('Only the person themselves can change their profile details') },
         { status: 403 }
       )
     }
@@ -242,7 +243,7 @@ export async function PUT(
           .in('role', ['owner', 'admin'])
         const stillActive = (leaders ?? []).filter((m: { user_id: string; status?: string | null }) => m.user_id !== id && (m.status ?? 'active') === 'active')
         if (stillActive.length === 0) {
-          return NextResponse.json({ success: false, error: 'This is the last active owner or admin — make someone else an admin first' }, { status: 409 })
+          return NextResponse.json({ success: false, error: msg('This is the last active owner or admin — make someone else an admin first') }, { status: 409 })
         }
       }
       await setMemberActive(adminClient, authResult.tenant_id!, id, isActive === true)
@@ -265,7 +266,7 @@ export async function PUT(
   } catch (error) {
     console.error('Error updating profile:', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to update profile' },
+      { success: false, error: msg('Failed to update profile') },
       { status: 500 }
     )
   }
@@ -311,6 +312,6 @@ export async function DELETE(
     })
   } catch (error) {
     console.error('Error removing member:', error)
-    return NextResponse.json({ success: false, error: 'Failed to remove this person' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to remove this person') }, { status: 500 })
   }
 }

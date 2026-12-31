@@ -20,6 +20,8 @@
  *    rewrite the seeded rows.
  */
 
+import { msg } from '@/lib/i18n/core'
+
 export interface ServiceTypeOption {
   value: string
   label: string
@@ -28,23 +30,23 @@ export interface ServiceTypeOption {
 }
 
 export const ROUTABLE_SERVICE_TYPES: ServiceTypeOption[] = [
-  { value: 'accommodation', label: 'Accommodation', routable: true },
-  { value: 'cruise', label: 'Nile cruises', routable: true },
-  { value: 'meal', label: 'Meals & restaurants', routable: true },
-  { value: 'transportation', label: 'Transport', routable: true },
-  { value: 'flight', label: 'Flights', routable: true },
-  { value: 'guide', label: 'Guides', routable: true },
-  { value: 'entrance', label: 'Entrance tickets', routable: true },
-  { value: 'airport_service', label: 'Airport services', routable: true },
-  { value: 'hotel_service', label: 'Hotel porterage', routable: true },
+  { value: 'accommodation', label: msg('Accommodation'), routable: true },
+  { value: 'cruise', label: msg('Nile cruises'), routable: true },
+  { value: 'meal', label: msg('Meals & restaurants'), routable: true },
+  { value: 'transportation', label: msg('Transport'), routable: true },
+  { value: 'flight', label: msg('Flights'), routable: true },
+  { value: 'guide', label: msg('Guides'), routable: true },
+  { value: 'entrance', label: msg('Entrance tickets'), routable: true },
+  { value: 'airport_service', label: msg('Airport services'), routable: true },
+  { value: 'hotel_service', label: msg('Hotel porterage'), routable: true },
   // Boat rides, experiences and the grid's "other" lines.
-  { value: 'other', label: 'Other services', routable: true },
+  { value: 'other', label: msg('Other services'), routable: true },
 ]
 
 export const BACK_OFFICE_SERVICE_TYPES: ServiceTypeOption[] = [
-  { value: 'invoice', label: 'Invoices', routable: false },
-  { value: 'payment', label: 'Payments', routable: false },
-  { value: 'commission', label: 'Commissions', routable: false },
+  { value: 'invoice', label: msg('Invoices'), routable: false },
+  { value: 'payment', label: msg('Payments'), routable: false },
+  { value: 'commission', label: msg('Commissions'), routable: false },
 ]
 
 export const ALL_SERVICE_TYPES: ServiceTypeOption[] = [

@@ -86,7 +86,7 @@ describe('wiring', () => {
   it('Team settings removes through DELETE /api/profiles/[id]; both routes share the step', () => {
     const page = fs.readFileSync('app/settings/team/page.tsx', 'utf8')
     expect(page).toContain("fetch(`/api/profiles/${member.id}`, { method: 'DELETE' })")
-    expect(page).toContain('title="Remove from company"')
+    expect(page).toContain("title={t('Remove from company')}")
     for (const f of ['app/api/profiles/[id]/route.ts', 'app/api/admin/tenant/members/[id]/route.ts']) {
       expect(fs.readFileSync(f, 'utf8'), f).toContain("import('@/lib/members/remove-member')")
     }
@@ -97,6 +97,6 @@ describe('the owner row', () => {
   it('reads Owner, not the first role in the list', () => {
     const page = fs.readFileSync('app/settings/team/page.tsx', 'utf8')
     expect(page).toContain("member.role === 'owner' ? (")
-    expect(page).toMatch(/<Crown className="w-3\.5 h-3\.5" \/> Owner/)
+    expect(page).toMatch(/<Crown className="w-3\.5 h-3\.5" \/> \{t\('Owner'\)\}/)
   })
 })

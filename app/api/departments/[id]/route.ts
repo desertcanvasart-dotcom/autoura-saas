@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { validateDepartmentInput, isNameTaken, findClaimConflict, type ClaimCheckDept } from '@/lib/departments'
@@ -23,14 +24,14 @@ async function loadWritableDepartment(
     .eq('id', id)
     .maybeSingle()
 
-  if (error) return { ok: false, error: 'Failed to load department', status: 500 }
-  if (!data) return { ok: false, error: 'Department not found', status: 404 }
+  if (error) return { ok: false, error: msg('Failed to load department'), status: 500 }
+  if (!data) return { ok: false, error: msg('Department not found'), status: 404 }
 
   const row = data as { id: string; tenant_id: string | null }
   if (row.tenant_id === null) {
     return {
       ok: false,
-      error: 'Built-in departments are shared across all tenants and cannot be edited. Create your own instead.',
+      error: msg('Built-in departments are shared across all tenants and cannot be edited. Create your own instead.'),
       status: 403,
     }
   }
@@ -52,10 +53,10 @@ export async function PATCH(
     }
     const { supabase, role } = authResult
     if (!supabase) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
     if (!WRITE_ROLES.includes(role || '')) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 })
+      return NextResponse.json({ success: false, error: msg('Insufficient permissions') }, { status: 403 })
     }
 
     const guard = await loadWritableDepartment(supabase, id)
@@ -105,13 +106,13 @@ export async function PATCH(
 
     if (error) {
       console.error('Error updating department:', error)
-      return NextResponse.json({ success: false, error: 'Failed to update department' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to update department') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in department PATCH:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -129,10 +130,10 @@ export async function DELETE(
     }
     const { supabase, role } = authResult
     if (!supabase) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
     if (!WRITE_ROLES.includes(role || '')) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 })
+      return NextResponse.json({ success: false, error: msg('Insufficient permissions') }, { status: 403 })
     }
 
     const guard = await loadWritableDepartment(supabase, id)
@@ -171,6 +172,6 @@ export async function DELETE(
     return NextResponse.json({ success: true, moved: result.moved, unrouted: result.unrouted })
   } catch (error) {
     console.error('Error in department DELETE:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

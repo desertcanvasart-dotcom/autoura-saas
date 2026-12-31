@@ -24,6 +24,9 @@ import {
   Car,
   Building2
 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
+import { teamRefusal } from '@/components/team/team-refusal'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { StaffCompactList, StaffTable, StaffViewSwitch } from '@/components/team/StaffViews'
@@ -77,13 +80,13 @@ interface ActivitySummaryData {
 type ActivityRange = 'today' | '7d' | '30d'
 
 const ACTIVITY_RANGES: Array<{ value: ActivityRange; label: string; days: number }> = [
-  { value: 'today', label: 'Today', days: 1 },
-  { value: '7d', label: '7 days', days: 7 },
-  { value: '30d', label: '30 days', days: 30 }
+  { value: 'today', label: msg('Today'), days: 1 },
+  { value: '7d', label: msg('7 days'), days: 7 },
+  { value: '30d', label: msg('30 days'), days: 30 }
 ]
 
 const ACTIVITY_FOOTNOTE =
-  'Activity reflects work inside Autoura only. Phone calls, meetings, and off-app work are not captured.'
+  msg('Activity reflects work inside Autoura only. Phone calls, meetings, and off-app work are not captured.')
 
 // 8h cap per day for the focused-time bars
 const ACTIVITY_DAY_CAP_MINUTES = 8 * 60
@@ -106,16 +109,22 @@ const fmtFocusedTime = (minutes: number) =>
   `~${Math.floor(minutes / 60)}h ${minutes % 60}m`
 
 const ROLES = [
-  { value: 'owner', label: 'Owner', icon: Crown, color: 'bg-primary-100 text-primary-700' },
-  { value: 'manager', label: 'Manager', icon: Briefcase, color: 'bg-blue-100 text-blue-700' },
-  { value: 'coordinator', label: 'Coordinator', icon: ClipboardList, color: 'bg-green-100 text-green-700' },
-  { value: 'sales', label: 'Sales', icon: Wallet, color: 'bg-amber-100 text-amber-700' },
-  { value: 'guide', label: 'Tour Guide', icon: UserRound, color: 'bg-primary-100 text-primary-700' },
-  { value: 'driver', label: 'Driver', icon: Car, color: 'bg-primary-100 text-primary-700' },
-  { value: 'staff', label: 'Staff', icon: User, color: 'bg-gray-100 text-gray-700' }
+  { value: 'owner', label: msg('Owner'), icon: Crown, color: 'bg-primary-100 text-primary-700' },
+  { value: 'manager', label: msg('Manager'), icon: Briefcase, color: 'bg-blue-100 text-blue-700' },
+  { value: 'coordinator', label: msg('Coordinator'), icon: ClipboardList, color: 'bg-green-100 text-green-700' },
+  { value: 'sales', label: msg('Sales'), icon: Wallet, color: 'bg-amber-100 text-amber-700' },
+  { value: 'guide', label: msg('Tour Guide'), icon: UserRound, color: 'bg-primary-100 text-primary-700' },
+  { value: 'driver', label: msg('Driver'), icon: Car, color: 'bg-primary-100 text-primary-700' },
+  { value: 'staff', label: msg('Staff'), icon: User, color: 'bg-gray-100 text-gray-700' }
 ]
 
+/** The heading over a count of each: English adds an s. */
+const SEVERAL: Record<string, string> = { owner: msg('Owners'), manager: msg('Managers'), coordinator: msg('Coordinators') }
+
 export default function TeamMembersPage() {
+  const i18n = useI18n()
+  const { t, language, date } = i18n
+  const when = (iso: string | null) => (language === 'en' || !iso ? fmtActivityDateTime(iso) : date(iso, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))
   const dialog = useConfirmDialog()
   const [members, setMembers] = useState<TeamMember[]>([])
   const [departments, setDepartments] = useState<Department[]>([])
@@ -182,13 +191,13 @@ export default function TeamMembersPage() {
         } else if (response.status === 403 && result.error === 'feature_disabled') {
           // Defensive: the button is flag-gated, but the flag may have been
           // turned off since this page loaded.
-          setActivityError('Activity summaries are turned off for this workspace.')
+          setActivityError(msg('Activity summaries are turned off for this workspace.'))
         } else {
-          setActivityError(result.error || 'Failed to load activity')
+          setActivityError(result.error || msg('Failed to load activity'))
         }
       } catch (error) {
         console.error('Error fetching activity summary:', error)
-        if (!cancelled) setActivityError('Failed to load activity')
+        if (!cancelled) setActivityError(msg('Failed to load activity'))
       } finally {
         if (!cancelled) setActivityLoading(false)
       }
@@ -268,11 +277,11 @@ export default function TeamMembersPage() {
         fetchMembers()
       } else {
         const data = await response.json().catch(() => null)
-        setSaveError(data?.error || `Could not save (${response.status})`)
+        setSaveError(data?.error ? teamRefusal(i18n, data.error) : t('Could not save ({code})', { code: response.status }))
       }
     } catch (error) {
       console.error('Error saving team member:', error)
-      setSaveError('Could not save — check your connection and try again')
+      setSaveError(t('Could not save — check your connection and try again'))
     } finally {
       setSaving(false)
     }
@@ -294,7 +303,7 @@ export default function TeamMembersPage() {
   }
 
   const handleDelete = async (member: TeamMember) => {
-    if (!(await dialog.confirm({ message: `Are you sure you want to deactivate ${member.name}?`, variant: 'danger', confirmText: 'Deactivate' }))) return
+    if (!(await dialog.confirm({ message: t('Are you sure you want to deactivate {name}?', { name: member.name }), variant: 'danger', confirmText: t('Deactivate') }))) return
 
     try {
       const response = await fetch(`/api/team-members/${member.id}`, {
@@ -394,7 +403,7 @@ export default function TeamMembersPage() {
           className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-primary-500 text-white rounded-lg hover:bg-primary-700 transition-colors"
         >
           <Plus className="h-4 w-4" />
-          Add Member
+          {t('Add Member')}
         </button>
       </div>
 
@@ -403,7 +412,7 @@ export default function TeamMembersPage() {
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <div className="flex items-center gap-2 mb-2">
             <Users className="h-4 w-4 text-gray-400" />
-            <span className="text-xs text-gray-500">Total Members</span>
+            <span className="text-xs text-gray-500">{t('Total Members')}</span>
           </div>
           <p className="text-2xl font-semibold text-gray-900">{members.filter(m => m.is_active).length}</p>
         </div>
@@ -413,7 +422,7 @@ export default function TeamMembersPage() {
             <div key={role.value} className="bg-white border border-gray-200 rounded-lg p-4">
               <div className="flex items-center gap-2 mb-2">
                 <role.icon className="w-4 h-4 text-gray-500" />
-                <span className="text-xs text-gray-500">{role.label}s</span>
+                <span className="text-xs text-gray-500">{language === 'en' ? `${role.label}s` : t(SEVERAL[role.value])}</span>
               </div>
               <p className="text-2xl font-semibold text-gray-900">{count}</p>
             </div>
@@ -422,11 +431,11 @@ export default function TeamMembersPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col md:flex-row md:items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-col md:flex-row md:flex-wrap md:items-center gap-3">
+        <div className="relative flex-1 md:min-w-[12rem] max-w-sm">
           <input
             type="text"
-            placeholder="Search team members..."
+            placeholder={t('Search team members...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-4 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
@@ -438,9 +447,9 @@ export default function TeamMembersPage() {
           onChange={(e) => setRoleFilter(e.target.value)}
           className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
         >
-          <option value="">All Roles</option>
+          <option value="">{t('All Roles')}</option>
           {ROLES.map(role => (
-            <option key={role.value} value={role.value}>{role.label}</option>
+            <option key={role.value} value={role.value}>{t(role.label)}</option>
           ))}
         </select>
 
@@ -450,7 +459,7 @@ export default function TeamMembersPage() {
             onChange={(e) => setDepartmentFilter(e.target.value)}
             className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
           >
-            <option value="">All Departments</option>
+            <option value="">{t('All Departments')}</option>
             {departments.map(d => (
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
@@ -461,7 +470,7 @@ export default function TeamMembersPage() {
           href="/settings/departments"
           className="text-sm text-primary-500 hover:text-primary-700 hover:underline whitespace-nowrap"
         >
-          Manage departments
+          {t('Manage departments')}
         </Link>
 
         <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
@@ -471,7 +480,7 @@ export default function TeamMembersPage() {
             onChange={(e) => setShowInactive(e.target.checked)}
             className="rounded border-gray-300 text-primary-500 focus:ring-primary-500"
           />
-          Show inactive
+          {t('Show inactive')}
         </label>
       </div>
 
@@ -480,13 +489,13 @@ export default function TeamMembersPage() {
         <div className="bg-white border border-gray-200 rounded-lg p-8 text-center">
           <Users className="h-12 w-12 text-gray-300 mx-auto mb-3" />
           <p className="text-gray-500">
-            {members.length > 0 ? 'No team members match your search or filters' : 'No team members found'}
+            {members.length > 0 ? t('No team members match your search or filters') : t('No team members found')}
           </p>
           <button
             onClick={members.length > 0 ? clearFilters : openAddModal}
             className="mt-3 text-sm text-primary-500 hover:underline"
           >
-            {members.length > 0 ? 'Clear search and filters' : 'Add your first team member'}
+            {members.length > 0 ? t('Clear search and filters') : t('Add your first team member')}
           </button>
         </div>
       ) : viewMode === 'table' ? (
@@ -510,7 +519,7 @@ export default function TeamMembersPage() {
                     <div>
                       <h3 className="text-sm font-semibold text-gray-900">{member.name}</h3>
                       <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${roleConfig.color}`}>
-                        {roleConfig.label}
+                        {t(roleConfig.label)}
                       </span>
                       {departmentName(member.department_id) && (
                         <span className="ml-1 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600">
@@ -520,10 +529,10 @@ export default function TeamMembersPage() {
                       {member.user_id && (
                         <span
                           className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-primary-50 text-primary-700"
-                          title="This person has a login account"
+                          title={t('This person has a login account')}
                         >
                           <KeyRound className="h-3 w-3" />
-                          Has login
+                          {t('Has login')}
                         </span>
                       )}
                     </div>
@@ -563,7 +572,7 @@ export default function TeamMembersPage() {
                       className="flex-1 flex items-center justify-center gap-1 px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded transition-colors"
                     >
                       <Activity className="h-3 w-3" />
-                      Activity
+                      {t('Activity')}
                     </button>
                   )}
                   <button
@@ -571,7 +580,7 @@ export default function TeamMembersPage() {
                     className="flex-1 flex items-center justify-center gap-1 px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded transition-colors"
                   >
                     <Edit2 className="h-3 w-3" />
-                    Edit
+                    {t('Edit')}
                   </button>
                   {member.is_active ? (
                     <button
@@ -579,7 +588,7 @@ export default function TeamMembersPage() {
                       className="flex-1 flex items-center justify-center gap-1 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 rounded transition-colors"
                     >
                       <Trash2 className="h-3 w-3" />
-                      Deactivate
+                      {t('Deactivate')}
                     </button>
                   ) : (
                     <button
@@ -587,7 +596,7 @@ export default function TeamMembersPage() {
                       className="flex-1 flex items-center justify-center gap-1 px-2 py-1 text-xs font-medium text-green-600 hover:bg-green-50 rounded transition-colors"
                     >
                       <CheckCircle className="h-3 w-3" />
-                      Reactivate
+                      {t('Reactivate')}
                     </button>
                   )}
                 </div>
@@ -603,7 +612,7 @@ export default function TeamMembersPage() {
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
               <h2 className="text-lg font-semibold text-gray-900">
-                {editingMember ? 'Edit Team Member' : 'Add Team Member'}
+                {editingMember ? t('Edit Team Member') : t('Add Team Member')}
               </h2>
               <button
                 onClick={() => setShowModal(false)}
@@ -619,42 +628,42 @@ export default function TeamMembersPage() {
               )}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Name <span className="text-red-500">*</span>
+                  {t('Name')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  placeholder="John Doe"
+                  placeholder={t('John Doe')}
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Email')}</label>
                 <input
                   type="email"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  placeholder="john@example.com"
+                  placeholder={t('john@example.com')}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Phone')}</label>
                 <input
                   type="tel"
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  placeholder="+ country code and number"
+                  placeholder={t('+ country code and number')}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Role')}</label>
                 <select
                   value={formData.role}
                   // A driver or guide is usually that kind of staff too.
@@ -666,13 +675,13 @@ export default function TeamMembersPage() {
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                 >
                   {ROLES.map(role => (
-                    <option key={role.value} value={role.value}>{role.label}</option>
+                    <option key={role.value} value={role.value}>{t(role.label)}</option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Staff type</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Staff type')}</label>
                 {/* What the assignment pickers read: a Driver here is offered
                     when a trip or vehicle needs a driver. It was never set, so
                     every member was office staff and no driver appeared. */}
@@ -681,22 +690,22 @@ export default function TeamMembersPage() {
                   onChange={(e) => setFormData({ ...formData, staff_type: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                 >
-                  <option value="office">Office</option>
-                  <option value="guide">Guide</option>
-                  <option value="driver">Driver</option>
-                  <option value="airport_staff">Airport staff</option>
-                  <option value="hotel_staff">Hotel staff</option>
+                  <option value="office">{t('Office')}</option>
+                  <option value="guide">{t('Guide')}</option>
+                  <option value="driver">{t('Driver')}</option>
+                  <option value="airport_staff">{t('Airport staff')}</option>
+                  <option value="hotel_staff">{t('Hotel staff')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Department</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Department')}</label>
                 <select
                   value={formData.department_id}
                   onChange={(e) => setFormData({ ...formData, department_id: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                 >
-                  <option value="">— No department —</option>
+                  <option value="">{t('— No department —')}</option>
                   {departments.map(d => (
                     <option key={d.id} value={d.id}>{d.name}</option>
                   ))}
@@ -704,13 +713,13 @@ export default function TeamMembersPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Notes')}</label>
                 <textarea
                   value={formData.notes}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   rows={3}
-                  placeholder="Additional notes..."
+                  placeholder={t('Additional notes...')}
                 />
               </div>
 
@@ -720,14 +729,14 @@ export default function TeamMembersPage() {
                   onClick={() => setShowModal(false)}
                   className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="flex-1 px-4 py-2 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50"
                 >
-                  {saving ? 'Saving...' : editingMember ? 'Update' : 'Add Member'}
+                  {saving ? t('Saving...') : editingMember ? t('Update') : t('Add Member')}
                 </button>
               </div>
             </form>
@@ -741,7 +750,7 @@ export default function TeamMembersPage() {
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
               <h2 className="text-lg font-semibold text-gray-900">
-                {activityMember.name} — Activity
+                {t('{name} — Activity', { name: activityMember.name })}
               </h2>
               <button
                 onClick={() => setActivityMember(null)}
@@ -764,7 +773,7 @@ export default function TeamMembersPage() {
                         : 'text-gray-500 hover:text-gray-700'
                     }`}
                   >
-                    {r.label}
+                    {t(r.label)}
                   </button>
                 ))}
               </div>
@@ -774,21 +783,21 @@ export default function TeamMembersPage() {
                   <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-500"></div>
                 </div>
               ) : activityError ? (
-                <p className="text-sm text-gray-500 text-center py-8">{activityError}</p>
+                <p className="text-sm text-gray-500 text-center py-8">{t(activityError)}</p>
               ) : activityData ? (
                 <>
                   {/* Presence */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-500">Last login</span>
+                      <span className="text-gray-500">{t('Last login')}</span>
                       <span className="font-medium text-gray-700">
-                        {fmtActivityDateTime(activityData.presence.last_login_at)}
+                        {when(activityData.presence.last_login_at)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-500">Last seen</span>
+                      <span className="text-gray-500">{t('Last seen')}</span>
                       <span className="font-medium text-gray-700">
-                        {fmtActivityDateTime(activityData.presence.last_seen_at)}
+                        {when(activityData.presence.last_seen_at)}
                       </span>
                     </div>
                   </div>
@@ -837,7 +846,7 @@ export default function TeamMembersPage() {
                           ))}
                         </div>
                         <p className="text-xs text-gray-500 mt-1.5">
-                          {fmtFocusedTime(total)} focused time
+                          {t('{time} focused time', { time: fmtFocusedTime(total) })}
                         </p>
                       </div>
                     )
@@ -847,20 +856,20 @@ export default function TeamMembersPage() {
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
-                        ['Tasks completed', activityData.output.tasks_completed],
-                        ['Itineraries touched', activityData.output.itineraries_touched],
-                        ['Messages sent', activityData.output.messages_sent],
-                        ['Quotes created', activityData.output.quotes_created],
-                        ['Invoices issued', activityData.output.invoices_issued],
-                        ['Copilot reviewed', activityData.output.copilot_reviewed],
-                        ['Copilot sent', activityData.output.copilot_sent]
+                        [msg('Tasks completed'), activityData.output.tasks_completed],
+                        [msg('Itineraries touched'), activityData.output.itineraries_touched],
+                        [msg('Messages sent'), activityData.output.messages_sent],
+                        [msg('Quotes created'), activityData.output.quotes_created],
+                        [msg('Invoices issued'), activityData.output.invoices_issued],
+                        [msg('Copilot reviewed'), activityData.output.copilot_reviewed],
+                        [msg('Copilot sent'), activityData.output.copilot_sent]
                       ] as Array<[string, number | null]>
                     ).map(([label, value]) => (
                       <div
                         key={label}
                         className="bg-gray-50 border border-gray-200 rounded-lg p-2.5"
                       >
-                        <p className="text-xs text-gray-500">{label}</p>
+                        <p className="text-xs text-gray-500">{t(label)}</p>
                         <p className="text-lg font-semibold text-gray-900">
                           {value === null ? '—' : value}
                         </p>
@@ -868,7 +877,7 @@ export default function TeamMembersPage() {
                     ))}
                   </div>
 
-                  <p className="text-xs text-gray-400">{ACTIVITY_FOOTNOTE}</p>
+                  <p className="text-xs text-gray-400">{t(ACTIVITY_FOOTNOTE)}</p>
                 </>
               ) : null}
             </div>
@@ -878,7 +887,7 @@ export default function TeamMembersPage() {
 
       {/* Footer */}
       <div className="text-center pt-4">
-        <p className="text-xs text-gray-400">© {new Date().getFullYear()} Autoura Operations System</p>
+        <p className="text-xs text-gray-400">{t('© {year} Autoura Operations System', { year: new Date().getFullYear() })}</p>
       </div>
     </div>
   )

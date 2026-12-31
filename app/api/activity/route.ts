@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
         .single()
       if (tmError || !tm) {
         return NextResponse.json(
-          { success: false, error: 'Team member not found' },
+          { success: false, error: msg('Team member not found') },
           { status: 404 }
         )
       }
@@ -257,7 +258,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Error fetching activity summary:', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch activity summary' },
+      { success: false, error: msg('Failed to fetch activity summary') },
       { status: 500 }
     )
   }

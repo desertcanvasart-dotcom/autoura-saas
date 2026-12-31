@@ -15,6 +15,7 @@
 // guard (trg_guard_tenant_member_changes: owners/admins only, never yourself,
 // only an owner removes an owner) applies on top of the checks here.
 
+import { msg } from '@/lib/i18n/core'
 import { checkActiveChange } from '@/lib/member-role'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,6 +27,13 @@ export type RemoveResult =
   | { ok: false; status: number; error: string }
 
 const OPEN_TASKS = ['todo', 'in_progress']
+
+// The rules are those for deactivating someone; the words are about removing.
+const SAID_OF_REMOVING: Record<string, string> = {
+  'Only owners and admins can activate or deactivate users': msg('Only owners and admins can remove people'),
+  'You cannot deactivate yourself': msg('You cannot remove yourself'),
+  'Only an owner can deactivate an owner': msg('Only an owner can remove an owner'),
+}
 
 export async function removeMember(input: {
   /** The signed-in caller's client (row security applies). */
@@ -47,11 +55,11 @@ export async function removeMember(input: {
     .eq('tenant_id', tenantId)
     .eq('user_id', targetUserId)
     .maybeSingle()
-  if (!target) return { ok: false, status: 404, error: 'This person is not in your company.' }
+  if (!target) return { ok: false, status: 404, error: msg('This person is not in your company.') }
 
   const allowed = checkActiveChange({ callerId, callerRole, targetId: targetUserId, targetRole: target.role })
   if (!allowed.ok) {
-    const error = allowed.error.replace('activate or deactivate users', 'remove people').replace('deactivate yourself', 'remove yourself').replace('deactivate an owner', 'remove an owner')
+    const error = SAID_OF_REMOVING[allowed.error] ?? allowed.error
     return { ok: false, status: allowed.status, error }
   }
 
@@ -63,17 +71,17 @@ export async function removeMember(input: {
       .eq('tenant_id', tenantId)
       .in('role', ['owner', 'admin'])
     const others = (leaders ?? []).filter((m: { user_id: string; status?: string | null }) => m.user_id !== targetUserId && (m.status ?? 'active') === 'active')
-    if (others.length === 0) return { ok: false, status: 409, error: 'This is the last active owner or admin — make someone else an admin first.' }
+    if (others.length === 0) return { ok: false, status: 409, error: msg('This is the last active owner or admin — make someone else an admin first.') }
   }
   if (target.role === 'owner') {
     const { data: owners } = await admin.from('tenant_members').select('user_id').eq('tenant_id', tenantId).eq('role', 'owner')
     if ((owners ?? []).filter((m: { user_id: string }) => m.user_id !== targetUserId).length === 0) {
-      return { ok: false, status: 409, error: 'This is the only owner — make someone else an owner first.' }
+      return { ok: false, status: 409, error: msg('This is the only owner — make someone else an owner first.') }
     }
   }
 
   const { error: deleteError } = await db.from('tenant_members').delete().eq('id', target.id).eq('tenant_id', tenantId)
-  if (deleteError) return { ok: false, status: 403, error: deleteError.message || 'The person could not be removed.' }
+  if (deleteError) return { ok: false, status: 403, error: deleteError.message || msg('The person could not be removed.') }
 
   // The bookkeeping is best-effort: the removal itself has happened.
   let seatsVacated = 0

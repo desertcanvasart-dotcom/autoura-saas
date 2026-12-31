@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation'
 import { useRole } from '@/hooks/useRole'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useTenant } from '@/app/contexts/TenantContext'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
+import { teamRefusal } from '@/components/team/team-refusal'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import {
   Users,
@@ -55,10 +58,10 @@ interface Invitation {
 }
 
 const ROLE_OPTIONS = [
-  { value: 'admin', label: 'Administrator', desc: 'Full access to everything' },
-  { value: 'manager', label: 'Manager', desc: 'Manage clients, tasks, and reports' },
-  { value: 'member', label: 'Member', desc: 'Work on assigned tasks and clients' },
-  { value: 'viewer', label: 'Viewer', desc: 'Read-only access' }
+  { value: 'admin', label: msg('Administrator'), desc: msg('Full access to everything') },
+  { value: 'manager', label: msg('Manager'), desc: msg('Manage clients, tasks, and reports') },
+  { value: 'member', label: msg('Member'), desc: msg('Work on assigned tasks and clients') },
+  { value: 'viewer', label: msg('Viewer'), desc: msg('Read-only access') }
 ]
 
 const ROLE_COLORS: Record<string, string> = {
@@ -73,6 +76,18 @@ export default function UserManagementPage() {
   const router = useRouter()
   const { isAdmin, canManageTeam } = useRole()
   const { user } = useAuth()
+  const i18n = useI18n()
+  const { t, language, date } = i18n
+  const why = (error: unknown, otherwise: string) => (typeof error === 'string' && error ? teamRefusal(i18n, error) : t(otherwise))
+  const DAY = { month: 'short', day: 'numeric' } as const
+  const TIME = { hour: 'numeric', minute: '2-digit' } as const
+  const day = (iso: string) => (language === 'en' ? new Date(iso).toLocaleDateString('en-US', { ...DAY, year: 'numeric' }) : date(iso, { ...DAY, year: 'numeric' }))
+  const moment = (iso: string, withYear: boolean) => {
+    const parts = withYear ? { ...DAY, year: 'numeric' as const } : DAY
+    return language === 'en'
+      ? `${new Date(iso).toLocaleDateString('en-US', parts)} ${new Date(iso).toLocaleTimeString('en-US', TIME)}`
+      : date(iso, { ...parts, ...TIME })
+  }
   const { tenant, tenantMember } = useTenant()
   const dialog = useConfirmDialog()
   // You invite roles below your own: an admin invites managers and down,
@@ -128,10 +143,10 @@ export default function UserManagementPage() {
       // every call for a long time (a PostgREST embed with no foreign key
       // behind it) and the empty state hid it completely: the list showed no
       // invitations while a re-invite was refused as a duplicate.
-      setInvitationsError(data.error || 'Could not load invitations. Please refresh.')
+      setInvitationsError(data.error || msg('Could not load invitations. Please refresh.'))
     } catch (error) {
       console.error('Error fetching invitations:', error)
-      setInvitationsError('Could not load invitations. Please refresh.')
+      setInvitationsError(msg('Could not load invitations. Please refresh.'))
     }
   }
 
@@ -158,10 +173,10 @@ export default function UserManagementPage() {
       if (data.success && data.emailSent === false) {
         // The invitation exists but the email did not go: say so, and give
         // the link to send by hand (it said "Invitation sent" regardless).
-        setInviteError(`The invitation was created but the email could not be sent. Send ${inviteForm.email} this link yourself: ${data.inviteUrl}`)
+        setInviteError(t('The invitation was created but the email could not be sent. Send {email} this link yourself: {link}', { email: inviteForm.email, link: data.inviteUrl }))
         fetchInvitations()
       } else if (data.success) {
-        setInviteSuccess(`Invitation sent to ${inviteForm.email}`)
+        setInviteSuccess(t('Invitation sent to {email}', { email: inviteForm.email }))
         setInviteForm({ email: '', role: 'member' })
         fetchInvitations()
         setTimeout(() => {
@@ -169,17 +184,17 @@ export default function UserManagementPage() {
           setInviteSuccess(null)
         }, 2000)
       } else {
-        setInviteError(data.error || 'Failed to send invitation')
+        setInviteError(why(data.error, msg('Failed to send invitation')))
       }
     } catch (error) {
-      setInviteError('Failed to send invitation')
+      setInviteError(t('Failed to send invitation'))
     } finally {
       setInviting(false)
     }
   }
 
   const cancelInvitation = async (id: string) => {
-    if (!(await dialog.confirm({ message: 'Cancel this invitation?', variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Cancel this invitation?'), variant: 'danger', confirmText: t('Delete') }))) return
 
     try {
       const response = await fetch(`/api/invitations?id=${id}`, {
@@ -190,7 +205,7 @@ export default function UserManagementPage() {
         fetchInvitations()
       } else {
         const data = await response.json().catch(() => ({}))
-        await dialog.alert('Invitation not cancelled', data.error || 'The invitation could not be cancelled.', 'warning')
+        await dialog.alert(t('Invitation not cancelled'), why(data.error, msg('The invitation could not be cancelled.')), 'warning')
       }
     } catch (error) {
       console.error('Error cancelling invitation:', error)
@@ -208,11 +223,11 @@ export default function UserManagementPage() {
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok || !data.success) {
-        await dialog.alert('Invitation not resent', data.error || 'The invitation could not be resent.', 'warning')
+        await dialog.alert(t('Invitation not resent'), why(data.error, msg('The invitation could not be resent.')), 'warning')
       } else if (data.emailSent === false) {
-        await dialog.alert('Email not sent', `The link was renewed but the email could not be sent. Send this link yourself: ${data.inviteUrl}`, 'warning')
+        await dialog.alert(t('Email not sent'), t('The link was renewed but the email could not be sent. Send this link yourself: {link}', { link: data.inviteUrl }), 'warning')
       } else {
-        await dialog.alert('Invitation resent', `A fresh link was sent to ${invitation.email}.`, 'info')
+        await dialog.alert(t('Invitation resent'), t('A fresh link was sent to {email}.', { email: invitation.email }), 'info')
       }
 
       fetchInvitations()
@@ -235,7 +250,7 @@ export default function UserManagementPage() {
         // A refused change (not an owner/admin, your own role, the owner role)
         // used to leave the dropdown on the new value and change nothing.
         const data = await response.json().catch(() => ({}))
-        await dialog.alert('Role not changed', data.error || 'The role could not be changed.', 'warning')
+        await dialog.alert(t('Role not changed'), why(data.error, msg('The role could not be changed.')), 'warning')
         fetchMembers()
       }
     } catch (error) {
@@ -248,10 +263,10 @@ export default function UserManagementPage() {
   const removeMember = async (member: { id: string; full_name: string | null; email: string }) => {
     const who = member.full_name || member.email
     const ok = await dialog.confirm({
-      title: `Remove ${who}?`,
-      message: `${who} loses access to this company and leaves this list. Their email connection here is disconnected, seats they hold become vacant, and their open tasks become unassigned. What they did keeps their name, and their Autoura login still works for any other company. You can invite them again later.`,
-      confirmText: 'Remove',
-      cancelText: 'Cancel',
+      title: t('Remove {name}?', { name: who }),
+      message: t("{name} loses access to this company and leaves this list. Their email connection here is disconnected, seats they hold become vacant, and their open tasks become unassigned. What they did keeps their name, and their Autoura login still works for any other company. You can invite them again later.", { name: who }),
+      confirmText: t('Remove'),
+      cancelText: t('Cancel'),
       variant: 'danger',
     })
     if (!ok) return
@@ -259,13 +274,13 @@ export default function UserManagementPage() {
       const response = await fetch(`/api/profiles/${member.id}`, { method: 'DELETE' })
       const data = await response.json().catch(() => ({}))
       if (!response.ok || !data.success) {
-        await dialog.alert('Not removed', data.error || 'This person could not be removed.', 'warning')
+        await dialog.alert(t('Not removed'), why(data.error, msg('This person could not be removed.')), 'warning')
         return
       }
       fetchMembers()
     } catch (error) {
       console.error('Error removing member:', error)
-      await dialog.alert('Not removed', 'This person could not be removed.', 'warning')
+      await dialog.alert(t('Not removed'), t('This person could not be removed.'), 'warning')
     }
   }
 
@@ -281,7 +296,7 @@ export default function UserManagementPage() {
         fetchMembers()
       } else {
         const data = await response.json().catch(() => ({}))
-        await dialog.alert('Status not changed', data.error || 'The user could not be updated.', 'warning')
+        await dialog.alert(t('Status not changed'), why(data.error, msg('The user could not be updated.')), 'warning')
       }
     } catch (error) {
       console.error('Error updating status:', error)
@@ -317,7 +332,7 @@ export default function UserManagementPage() {
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-primary-700 transition-colors"
           >
             <UserPlus className="w-4 h-4" />
-            Invite User
+            {t('Invite User')}
           </button>
         </div>
       )}
@@ -332,7 +347,7 @@ export default function UserManagementPage() {
               </div>
               <div>
                 <p className="text-2xl font-semibold text-gray-900">{members.length}</p>
-                <p className="text-xs text-gray-500">Total Users</p>
+                <p className="text-xs text-gray-500">{t('Total Users')}</p>
               </div>
             </div>
           </div>
@@ -345,7 +360,7 @@ export default function UserManagementPage() {
                 <p className="text-2xl font-semibold text-green-600">
                   {members.filter(m => m.is_active).length}
                 </p>
-                <p className="text-xs text-gray-500">Active</p>
+                <p className="text-xs text-gray-500">{t('Active', undefined, 'partners')}</p>
               </div>
             </div>
           </div>
@@ -356,7 +371,7 @@ export default function UserManagementPage() {
               </div>
               <div>
                 <p className="text-2xl font-semibold text-amber-600">{pendingInvitations.length}</p>
-                <p className="text-xs text-gray-500">Pending Invites</p>
+                <p className="text-xs text-gray-500">{t('Pending Invites')}</p>
               </div>
             </div>
           </div>
@@ -369,7 +384,7 @@ export default function UserManagementPage() {
                 <p className="text-2xl font-semibold text-primary-600">
                   {members.filter(m => m.role === 'admin').length}
                 </p>
-                <p className="text-xs text-gray-500">Admins</p>
+                <p className="text-xs text-gray-500">{t('Admins')}</p>
               </div>
             </div>
           </div>
@@ -387,7 +402,7 @@ export default function UserManagementPage() {
                   : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}
             >
-              Users ({members.length})
+              {t('Users ({count})', { count: members.length })}
             </button>
             <button
               type="button"
@@ -398,7 +413,7 @@ export default function UserManagementPage() {
                   : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}
             >
-              Invitations ({pendingInvitations.length})
+              {t('Invitations ({count})', { count: pendingInvitations.length })}
             </button>
           </nav>
         </div>
@@ -407,7 +422,7 @@ export default function UserManagementPage() {
         <div className="relative max-w-sm">
           <input
             type="text"
-            placeholder={activeTab === 'users' ? 'Search users...' : 'Search invitations...'}
+            placeholder={activeTab === 'users' ? t('Search users...') : t('Search invitations...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-4 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
@@ -420,7 +435,7 @@ export default function UserManagementPage() {
             {filteredMembers.length === 0 ? (
               <div className="text-center py-12 bg-white border border-gray-200 rounded-lg">
                 <Users className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                <p className="text-gray-500">No users found</p>
+                <p className="text-gray-500">{t('No users found')}</p>
               </div>
             ) : (
               filteredMembers.map(member => (
@@ -437,11 +452,11 @@ export default function UserManagementPage() {
                       <div>
                         <div className="flex items-center gap-2">
                           <h4 className="text-sm font-medium text-gray-900">
-                            {member.full_name || 'Unnamed'}
+                            {member.full_name || t('Unnamed')}
                           </h4>
                           {!member.is_active && (
                             <span className="px-1.5 py-0.5 text-xs font-medium bg-gray-100 text-gray-500 rounded">
-                              Inactive
+                              {t('Inactive')}
                             </span>
                           )}
                         </div>
@@ -455,22 +470,22 @@ export default function UserManagementPage() {
                           select it read "Administrator" (the first option). */}
                       {member.role === 'owner' ? (
                         <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded ${ROLE_COLORS.owner}`}>
-                          <Crown className="w-3.5 h-3.5" /> Owner
+                          <Crown className="w-3.5 h-3.5" /> {t('Owner')}
                         </span>
                       ) : isAdmin ? (
                         <select
                           value={member.role}
                           onChange={(e) => updateMemberRole(member.id, e.target.value)}
-                          aria-label="Change user role"
+                          aria-label={t('Change user role')}
                           className={`px-2 py-1 text-xs font-medium rounded border-0 cursor-pointer ${ROLE_COLORS[member.role]}`}
                         >
                           {ROLE_OPTIONS.map(role => (
-                            <option key={role.value} value={role.value}>{role.label}</option>
+                            <option key={role.value} value={role.value}>{t(role.label)}</option>
                           ))}
                         </select>
                       ) : (
                         <span className={`px-2 py-1 text-xs font-medium rounded ${ROLE_COLORS[member.role]}`}>
-                          {ROLE_OPTIONS.find(r => r.value === member.role)?.label || member.role}
+                          {t(ROLE_OPTIONS.find(r => r.value === member.role)?.label || member.role)}
                         </span>
                       )}
 
@@ -484,7 +499,7 @@ export default function UserManagementPage() {
                               ? 'text-gray-400 hover:text-red-600 hover:bg-red-50'
                               : 'text-gray-400 hover:text-green-600 hover:bg-green-50'
                           }`}
-                          title={member.is_active ? 'Deactivate' : 'Activate'}
+                          title={member.is_active ? t('Deactivate') : t('Activate')}
                         >
                           {member.is_active ? <XCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
                         </button>
@@ -494,8 +509,8 @@ export default function UserManagementPage() {
                           type="button"
                           onClick={() => removeMember(member)}
                           className="p-1.5 rounded transition-colors text-gray-400 hover:text-red-600 hover:bg-red-50"
-                          title="Remove from company"
-                          aria-label={`Remove ${member.full_name || member.email} from company`}
+                          title={t('Remove from company')}
+                          aria-label={t('Remove {name} from company', { name: member.full_name || member.email })}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -506,33 +521,16 @@ export default function UserManagementPage() {
                   {/* Last login info */}
                   <div className="mt-3 pt-3 border-t border-gray-100 flex items-center gap-4 text-xs text-gray-400">
                     <span>
-                      Joined {new Date(member.created_at).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric'
-                      })}
+                      {t('Joined {day}', { day: day(member.created_at) })}
                     </span>
                     {member.last_login_at && (
                       <span>
-                        Last login: {new Date(member.last_login_at).toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                          year: 'numeric'
-                        })} {new Date(member.last_login_at).toLocaleTimeString('en-US', {
-                          hour: 'numeric',
-                          minute: '2-digit'
-                        })}
+                        {t('Last login: {when}', { when: moment(member.last_login_at, true) })}
                       </span>
                     )}
                     {member.last_seen_at && (
                       <span>
-                        Last seen: {new Date(member.last_seen_at).toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric'
-                        })} {new Date(member.last_seen_at).toLocaleTimeString('en-US', {
-                          hour: 'numeric',
-                          minute: '2-digit'
-                        })}
+                        {t('Last seen: {when}', { when: moment(member.last_seen_at, false) })}
                       </span>
                     )}
                   </div>
@@ -551,17 +549,17 @@ export default function UserManagementPage() {
             {invitationsError && (
               <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
                 <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 shrink-0" />
-                <p className="text-sm text-red-700">{invitationsError}</p>
+                <p className="text-sm text-red-700">{t(invitationsError)}</p>
               </div>
             )}
 
             {/* Pending Invitations */}
             <div>
-              <h3 className="text-sm font-medium text-gray-700 mb-3">Pending ({pendingInvitations.length})</h3>
+              <h3 className="text-sm font-medium text-gray-700 mb-3">{t('Pending ({count})', { count: pendingInvitations.length })}</h3>
               {pendingInvitations.length === 0 ? (
                 <div className="text-center py-8 bg-white border border-gray-200 rounded-lg">
                   <Mail className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-                  <p className="text-sm text-gray-500">No pending invitations</p>
+                  <p className="text-sm text-gray-500">{t('No pending invitations')}</p>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -575,25 +573,21 @@ export default function UserManagementPage() {
                           <div>
                             <p className="text-sm font-medium text-gray-900">{invitation.email}</p>
                             <p className="text-xs text-gray-500">
-                              Expires {new Date(invitation.expires_at).toLocaleDateString('en-US', {
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric'
-                              })}
+                              {t('Expires {day}', { day: day(invitation.expires_at) })}
                             </p>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2">
                           <span className={`px-2 py-1 text-xs font-medium rounded ${ROLE_COLORS[invitation.role]}`}>
-                            {ROLE_OPTIONS.find(r => r.value === invitation.role)?.label}
+                            {t(ROLE_OPTIONS.find(r => r.value === invitation.role)?.label ?? invitation.role)}
                           </span>
 
                           <button
                             type="button"
                             onClick={() => resendInvitation(invitation)}
                             className="p-1.5 text-gray-400 hover:text-primary-500 hover:bg-gray-100 rounded transition-colors"
-                            title="Resend invitation"
+                            title={t('Resend invitation')}
                           >
                             <RefreshCw className="w-4 h-4" />
                           </button>
@@ -601,7 +595,7 @@ export default function UserManagementPage() {
                             type="button"
                             onClick={() => cancelInvitation(invitation.id)}
                             className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                            title="Cancel invitation"
+                            title={t('Cancel invitation')}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -616,7 +610,7 @@ export default function UserManagementPage() {
             {/* Expired Invitations */}
             {expiredInvitations.length > 0 && (
               <div>
-                <h3 className="text-sm font-medium text-gray-500 mb-3">Expired ({expiredInvitations.length})</h3>
+                <h3 className="text-sm font-medium text-gray-500 mb-3">{t('Expired ({count})', { count: expiredInvitations.length })}</h3>
                 <div className="space-y-2">
                   {expiredInvitations.map(invitation => (
                     <div key={invitation.id} className="bg-gray-50 border border-gray-200 rounded-lg p-4 opacity-60">
@@ -628,11 +622,7 @@ export default function UserManagementPage() {
                           <div>
                             <p className="text-sm font-medium text-gray-600">{invitation.email}</p>
                             <p className="text-xs text-gray-400">
-                              Expired {new Date(invitation.expires_at).toLocaleDateString('en-US', {
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric'
-                              })}
+                              {t('Expired {day}', { day: day(invitation.expires_at) })}
                             </p>
                           </div>
                         </div>
@@ -642,15 +632,15 @@ export default function UserManagementPage() {
                             type="button"
                             onClick={() => resendInvitation(invitation)}
                             className="px-3 py-1 text-xs font-medium text-primary-500 hover:bg-primary-500/10 rounded transition-colors"
-                            title="Resend expired invitation"
+                            title={t('Resend expired invitation')}
                           >
-                            Resend
+                            {t('Resend')}
                           </button>
                           <button
                             type="button"
                             onClick={() => cancelInvitation(invitation.id)}
                             className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                            title="Delete invitation"
+                            title={t('Delete invitation')}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -666,41 +656,41 @@ export default function UserManagementPage() {
 
         {/* Role Permissions reference (ported from the retired /settings/team page) */}
         <div className="mt-6 bg-gray-50 rounded-lg border border-gray-200 p-5">
-          <h3 className="text-sm font-semibold text-gray-900 mb-4">Role Permissions</h3>
+          <h3 className="text-sm font-semibold text-gray-900 mb-4">{t('Role Permissions')}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="flex items-start gap-3">
               <Crown className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-medium text-gray-900">Owner</p>
-                <p className="text-xs text-gray-500">Full access to all features</p>
+                <p className="text-sm font-medium text-gray-900">{t('Owner')}</p>
+                <p className="text-xs text-gray-500">{t('Full access to all features')}</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <ShieldCheck className="w-5 h-5 text-primary-500 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-medium text-gray-900">Administrator</p>
-                <p className="text-xs text-gray-500">Full access to everything</p>
+                <p className="text-sm font-medium text-gray-900">{t('Administrator')}</p>
+                <p className="text-xs text-gray-500">{t('Full access to everything')}</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <UserCog className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-medium text-gray-900">Manager</p>
-                <p className="text-xs text-gray-500">Manage clients, tasks, and reports</p>
+                <p className="text-sm font-medium text-gray-900">{t('Manager')}</p>
+                <p className="text-xs text-gray-500">{t('Manage clients, tasks, and reports')}</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <UserIcon className="w-5 h-5 text-primary-500 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-medium text-gray-900">Member</p>
-                <p className="text-xs text-gray-500">Work on assigned tasks and clients</p>
+                <p className="text-sm font-medium text-gray-900">{t('Member')}</p>
+                <p className="text-xs text-gray-500">{t('Work on assigned tasks and clients')}</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <Eye className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-medium text-gray-900">Viewer</p>
-                <p className="text-xs text-gray-500">Read-only access</p>
+                <p className="text-sm font-medium text-gray-900">{t('Viewer')}</p>
+                <p className="text-xs text-gray-500">{t('Read-only access')}</p>
               </div>
             </div>
           </div>
@@ -711,7 +701,7 @@ export default function UserManagementPage() {
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-xl shadow-xl max-w-md w-full">
               <div className="flex items-center justify-between p-5 border-b border-gray-200">
-                <h2 className="text-lg font-semibold text-gray-900">Invite User</h2>
+                <h2 className="text-lg font-semibold text-gray-900">{t('Invite User')}</h2>
                 <button
                   type="button"
                   onClick={() => {
@@ -720,7 +710,7 @@ export default function UserManagementPage() {
                     setInviteSuccess(null)
                   }}
                   className="p-1 text-gray-400 hover:text-gray-600 rounded"
-                  title="Close modal"
+                  title={t('Close modal')}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -729,20 +719,20 @@ export default function UserManagementPage() {
               <form onSubmit={handleInvite} className="p-5 space-y-4">
                 {/* Email */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Email Address')}</label>
                   <input
                     type="email"
                     value={inviteForm.email}
                     onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                    placeholder="colleague@example.com"
+                    placeholder={t('colleague@example.com')}
                     required
                   />
                 </div>
 
                 {/* Role */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Role</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Role')}</label>
                   <div className="space-y-2">
                     {invitableRoles.map(role => (
                       <label
@@ -762,8 +752,8 @@ export default function UserManagementPage() {
                           className="mt-0.5 text-primary-500 focus:ring-primary-500"
                         />
                         <div>
-                          <p className="text-sm font-medium text-gray-900">{role.label}</p>
-                          <p className="text-xs text-gray-500">{role.desc}</p>
+                          <p className="text-sm font-medium text-gray-900">{t(role.label)}</p>
+                          <p className="text-xs text-gray-500">{t(role.desc)}</p>
                         </div>
                       </label>
                     ))}
@@ -793,7 +783,7 @@ export default function UserManagementPage() {
                     onClick={() => setShowInviteModal(false)}
                     className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                   >
-                    Cancel
+                    {t('Cancel')}
                   </button>
                   <button
                     type="submit"
@@ -803,12 +793,12 @@ export default function UserManagementPage() {
                     {inviting ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        Sending...
+                        {t('Sending...')}
                       </>
                     ) : (
                       <>
                         <Send className="w-4 h-4" />
-                        Send Invitation
+                        {t('Send Invitation')}
                       </>
                     )}
                   </button>

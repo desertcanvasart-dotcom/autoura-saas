@@ -9,9 +9,10 @@
 // an owner makes or unmakes an owner, nobody changes their own.
 // Pure: the routes and the tests share it.
 
+import { msg } from '@/lib/i18n/core'
 import { PERSON_ROLES, type MembershipRole } from '@/lib/roles'
 
-const AGENT_ELSEWHERE = 'AI agents are managed under Settings › Agents, not here.'
+const AGENT_ELSEWHERE = msg('AI agents are managed under Settings › Agents, not here.')
 
 export type RoleChangeCheck =
   | { ok: true; role: MembershipRole }
@@ -31,13 +32,13 @@ export function checkRoleChange(input: {
     return { ok: false, status: 400, error: `Invalid role. Must be one of: ${PERSON_ROLES.join(', ')}` }
   }
   if (!['owner', 'admin'].includes(String(input.callerRole ?? ''))) {
-    return { ok: false, status: 403, error: 'Only owners and admins can change roles' }
+    return { ok: false, status: 403, error: msg('Only owners and admins can change roles') }
   }
   if (input.callerId === input.targetId) {
-    return { ok: false, status: 400, error: 'You cannot change your own role' }
+    return { ok: false, status: 400, error: msg('You cannot change your own role') }
   }
   if ((role === 'owner' || input.targetRole === 'owner') && input.callerRole !== 'owner') {
-    return { ok: false, status: 403, error: 'Only an owner can assign or change the owner role' }
+    return { ok: false, status: 403, error: msg('Only an owner can assign or change the owner role') }
   }
   return { ok: true, role }
 }
@@ -57,13 +58,13 @@ export function checkActiveChange(input: {
 }): { ok: true } | { ok: false; status: number; error: string } {
   if (input.targetRole === 'agent') return { ok: false, status: 400, error: AGENT_ELSEWHERE }
   if (!['owner', 'admin'].includes(String(input.callerRole ?? ''))) {
-    return { ok: false, status: 403, error: 'Only owners and admins can activate or deactivate users' }
+    return { ok: false, status: 403, error: msg('Only owners and admins can activate or deactivate users') }
   }
   if (input.callerId === input.targetId) {
-    return { ok: false, status: 400, error: 'You cannot deactivate yourself' }
+    return { ok: false, status: 400, error: msg('You cannot deactivate yourself') }
   }
   if (input.targetRole === 'owner' && input.callerRole !== 'owner') {
-    return { ok: false, status: 403, error: 'Only an owner can deactivate an owner' }
+    return { ok: false, status: 403, error: msg('Only an owner can deactivate an owner') }
   }
   return { ok: true }
 }
