@@ -2,6 +2,8 @@
 // Pure: the property form, the property API, the CSV import and the tests
 // share it.
 
+import { msg } from '@/lib/i18n/core'
+
 export const POSITION_SOURCES = ['pin', 'search', 'link', 'typed', 'import'] as const
 export type PositionSource = (typeof POSITION_SOURCES)[number]
 
@@ -73,9 +75,9 @@ export function positionFields(body: Record<string, unknown>):
   if (blank(body.lat) && blank(body.lng)) {
     return { ok: true, value: { lat: null, lng: null, position_source: null, position_set_at: null } }
   }
-  if (blank(body.lat) || blank(body.lng)) return { ok: false, error: 'A position needs both latitude and longitude.' }
+  if (blank(body.lat) || blank(body.lng)) return { ok: false, error: msg('A position needs both latitude and longitude.') }
   const lat = Number(body.lat), lng = Number(body.lng)
-  if (!inRange(lat, lng)) return { ok: false, error: 'Latitude must be between -90 and 90, and longitude between -180 and 180.' }
+  if (!inRange(lat, lng)) return { ok: false, error: msg('Latitude must be between -90 and 90, and longitude between -180 and 180.') }
   const source = String(body.position_source ?? 'pin') as PositionSource
   if (!POSITION_SOURCES.includes(source)) return { ok: false, error: `position_source must be one of: ${POSITION_SOURCES.join(', ')}` }
   return { ok: true, value: { lat: round6(lat), lng: round6(lng), position_source: source, position_set_at: new Date().toISOString() } }

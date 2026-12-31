@@ -12,6 +12,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Download, ExternalLink, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Pencil, Plus, Trash2, Upload, X,
 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
 import { todayLocal } from '@/lib/today'
@@ -71,6 +73,9 @@ function fmtDate(d: string | null) {
 }
 
 export default function SupplierDocumentsPanel({ supplierId }: Props) {
+  const i18n = useI18n()
+  const { t, language, date } = i18n
+  const day = (value: string | null) => (language === 'en' || !value ? fmtDate(value) : date(value.slice(0, 10)))
   const dialog = useConfirmDialog()
   const [contracts, setContracts] = useState<SupplierContract[]>([])
   const [properties, setProperties] = useState<SupplierProperty[]>([])
@@ -91,10 +96,10 @@ export default function SupplierDocumentsPanel({ supplierId }: Props) {
       const c = await cRes.json().catch(() => ({}))
       const p = await pRes.json().catch(() => ({}))
       if (cRes.ok && c.success) setContracts(c.data || [])
-      else setError(c.error || 'Could not load documents')
+      else setError(c.error || msg('Could not load documents'))
       if (pRes.ok && p.success) setProperties(p.data || [])
     } catch {
-      setError('Could not load documents')
+      setError(msg('Could not load documents'))
     } finally {
       setLoading(false)
     }
@@ -105,7 +110,7 @@ export default function SupplierDocumentsPanel({ supplierId }: Props) {
   const pickFile = (file: File | null) => {
     if (!draft) return
     if (file && file.size > MAX_CONTRACT_BYTES) {
-      setError(`"${file.name}" is larger than 20 MB.`)
+      setError(t('"{name}" is larger than 20 MB.', { name: file.name }))
       return
     }
     setError(null)
@@ -114,7 +119,7 @@ export default function SupplierDocumentsPanel({ supplierId }: Props) {
 
   const save = async () => {
     if (!draft || saving) return
-    if (!draft.id && !draft.file) { setError('Choose a file to upload.'); return }
+    if (!draft.id && !draft.file) { setError(msg('Choose a file to upload.')); return }
     setSaving(true)
     setError(null)
     try {
@@ -141,30 +146,30 @@ export default function SupplierDocumentsPanel({ supplierId }: Props) {
       }
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) {
-        setError(data.error || 'Could not save the document')
+        setError(data.error || msg('Could not save the document'))
         return
       }
-      showToast('success', draft.id ? 'Document updated' : 'Document uploaded')
+      showToast('success', draft.id ? t('Document updated') : t('Document uploaded'))
       setDraft(null)
       await load()
     } catch {
-      setError('Could not save the document')
+      setError(msg('Could not save the document'))
     } finally {
       setSaving(false)
     }
   }
 
   const remove = async (c: SupplierContract) => {
-    const ok = await dialog.confirmDelete('Document', `Delete "${c.title}"? The file is removed permanently.`)
+    const ok = await dialog.confirm({ title: t('Delete this document?'), message: t('Delete "{title}"? The file is removed permanently.', { title: c.title }), confirmText: t('Delete'), variant: 'danger' })
     if (!ok) return
     setError(null)
     const res = await fetch(`/api/suppliers/${supplierId}/contracts/${c.id}`, { method: 'DELETE' })
     const data = await res.json().catch(() => ({}))
     if (!res.ok || !data.success) {
-      setError(data.error || 'Could not delete the document')
+      setError(data.error || msg('Could not delete the document'))
       return
     }
-    showToast('success', 'Document deleted')
+    showToast('success', t('Document deleted'))
     await load()
   }
 
@@ -183,12 +188,12 @@ export default function SupplierDocumentsPanel({ supplierId }: Props) {
 
   return (
     <div className="space-y-4">
-      {error && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{error}</div>}
+      {error && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{t(error)}</div>}
 
       {contracts.length === 0 && !draft && (
         <div className="text-center py-6 text-gray-500">
           <FileText className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-          <p className="text-sm">No documents yet. Upload the contracts, rate sheets and allotment agreements you hold with this supplier.</p>
+          <p className="text-sm">{t('No documents yet. Upload the contracts, rate sheets and allotment agreements you hold with this supplier.')}</p>
         </div>
       )}
 
@@ -196,17 +201,17 @@ export default function SupplierDocumentsPanel({ supplierId }: Props) {
         <table className="w-full">
           <thead>
             <tr className="bg-gray-50">
-              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Document</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Type</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Validity</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">{t('Document')}</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">{t('Type')}</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">{t('Validity')}</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody>
             {contracts.map(c => {
               const status = contractStatus(c.valid_from, c.valid_to, today)
-              const from = fmtDate(c.valid_from)
-              const to = fmtDate(c.valid_to)
+              const from = day(c.valid_from)
+              const to = day(c.valid_to)
               return (
                 <tr key={c.id} className="border-t border-gray-100 align-top">
                   <td className="px-3 py-2">
@@ -216,26 +221,26 @@ export default function SupplierDocumentsPanel({ supplierId }: Props) {
                         <a href={openUrl(c)} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-gray-900 hover:text-primary-600 break-words">{c.title}</a>
                         <p className="text-xs text-gray-400 truncate">
                           {c.property?.name ? <span className="text-gray-500">{c.property.name} · </span> : null}
-                          {c.original_filename || 'file'} · {formatBytes(c.size_bytes)}
+                          {c.original_filename || t('file')} · {formatBytes(c.size_bytes)}
                         </p>
                         {c.notes && <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-line">{c.notes}</p>}
                       </div>
                     </div>
                   </td>
                   <td className="px-3 py-2 text-sm text-gray-600 whitespace-nowrap">
-                    {CONTRACT_DOCUMENT_TYPE_LABELS[c.document_type as ContractDocumentType] ?? c.document_type}
+                    {t(CONTRACT_DOCUMENT_TYPE_LABELS[c.document_type as ContractDocumentType] ?? c.document_type)}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">
-                    <span className={`inline-block px-1.5 py-0.5 rounded text-xs font-medium ${STATUS_STYLE[status]}`}>{CONTRACT_STATUS_LABELS[status]}</span>
+                    <span className={`inline-block px-1.5 py-0.5 rounded text-xs font-medium ${STATUS_STYLE[status]}`}>{t(CONTRACT_STATUS_LABELS[status], undefined, 'document')}</span>
                     {(from || to) && (
-                      <p className="text-xs text-gray-500 mt-1">{from ?? '…'} – {to ?? 'open'}</p>
+                      <p className="text-xs text-gray-500 mt-1">{from ?? '…'} – {to ?? t('open')}</p>
                     )}
                   </td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
-                    <a href={openUrl(c)} target="_blank" rel="noopener noreferrer" className="inline-block p-1.5 text-gray-400 hover:text-primary-600" title="Open"><ExternalLink className="w-4 h-4" /></a>
-                    <a href={openUrl(c, true)} className="inline-block p-1.5 text-gray-400 hover:text-primary-600" title="Download"><Download className="w-4 h-4" /></a>
-                    <button type="button" onClick={() => startEdit(c)} className="p-1.5 text-gray-400 hover:text-primary-600" title="Edit details"><Pencil className="w-4 h-4" /></button>
-                    <button type="button" onClick={() => void remove(c)} className="p-1.5 text-gray-400 hover:text-red-600" title="Delete"><Trash2 className="w-4 h-4" /></button>
+                    <a href={openUrl(c)} target="_blank" rel="noopener noreferrer" className="inline-block p-1.5 text-gray-400 hover:text-primary-600" title={t('Open')}><ExternalLink className="w-4 h-4" /></a>
+                    <a href={openUrl(c, true)} className="inline-block p-1.5 text-gray-400 hover:text-primary-600" title={t('Download')}><Download className="w-4 h-4" /></a>
+                    <button type="button" onClick={() => startEdit(c)} className="p-1.5 text-gray-400 hover:text-primary-600" title={t('Edit details')}><Pencil className="w-4 h-4" /></button>
+                    <button type="button" onClick={() => void remove(c)} className="p-1.5 text-gray-400 hover:text-red-600" title={t('Delete')}><Trash2 className="w-4 h-4" /></button>
                   </td>
                 </tr>
               )
@@ -247,7 +252,7 @@ export default function SupplierDocumentsPanel({ supplierId }: Props) {
       {draft ? (
         <div className="border border-gray-200 rounded-lg p-4 space-y-3 bg-gray-50">
           <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold text-gray-900">{draft.id ? 'Edit document details' : 'Upload document'}</h4>
+            <h4 className="text-sm font-semibold text-gray-900">{draft.id ? t('Edit document details') : t('Upload document')}</h4>
             <button type="button" onClick={() => setDraft(null)} className="p-1 text-gray-400 hover:text-gray-600"><X className="w-4 h-4" /></button>
           </div>
 
@@ -268,45 +273,45 @@ export default function SupplierDocumentsPanel({ supplierId }: Props) {
                 className="w-full flex items-center justify-center gap-2 px-3 py-4 text-sm border-2 border-dashed border-gray-300 rounded-lg bg-white hover:border-primary-400 hover:bg-primary-50 text-gray-600"
               >
                 <Upload className="w-4 h-4" />
-                {draft.file ? <span className="font-medium text-gray-900">{draft.file.name} <span className="text-gray-400 font-normal">· {formatBytes(draft.file.size)}</span></span> : 'Choose a file or drop it here — PDF, image, Word or Excel, up to 20 MB'}
+                {draft.file ? <span className="font-medium text-gray-900">{draft.file.name} <span className="text-gray-400 font-normal">· {formatBytes(draft.file.size)}</span></span> : t('Choose a file or drop it here — PDF, image, Word or Excel, up to 20 MB')}
               </button>
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className={labelCls}>Title *</label>
-              <input value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} className={inputCls} placeholder="e.g. 2026–27 contract rates" />
+              <label className={labelCls}>{t('Title *')}</label>
+              <input value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} className={inputCls} placeholder={t('e.g. 2026–27 contract rates')} />
             </div>
             <div>
-              <label className={labelCls}>Type</label>
+              <label className={labelCls}>{t('Type')}</label>
               <select value={draft.document_type} onChange={e => setDraft({ ...draft, document_type: e.target.value as ContractDocumentType })} className={inputCls}>
-                {CONTRACT_DOCUMENT_TYPES.map(t => <option key={t} value={t}>{CONTRACT_DOCUMENT_TYPE_LABELS[t]}</option>)}
+                {CONTRACT_DOCUMENT_TYPES.map(kind => <option key={kind} value={kind}>{t(CONTRACT_DOCUMENT_TYPE_LABELS[kind])}</option>)}
               </select>
             </div>
             <div>
-              <label className={labelCls}>Covers</label>
+              <label className={labelCls}>{t('Covers')}</label>
               <select value={draft.property_id} onChange={e => setDraft({ ...draft, property_id: e.target.value })} className={inputCls} disabled={properties.length === 0}>
-                <option value="">Whole supplier</option>
+                <option value="">{t('Whole supplier')}</option>
                 {properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
             <div>
-              <label className={labelCls}>Valid from</label>
+              <label className={labelCls}>{t('Valid from')}</label>
               <input type="date" value={draft.valid_from} onChange={e => setDraft({ ...draft, valid_from: e.target.value })} className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>Valid to</label>
+              <label className={labelCls}>{t('Valid to')}</label>
               <input type="date" value={draft.valid_to} min={draft.valid_from || undefined} onChange={e => setDraft({ ...draft, valid_to: e.target.value })} className={inputCls} />
             </div>
             <div className="col-span-2">
-              <label className={labelCls}>Notes</label>
-              <textarea value={draft.notes} onChange={e => setDraft({ ...draft, notes: e.target.value })} rows={2} className={inputCls} placeholder="Payment terms, release periods, who signed…" />
+              <label className={labelCls}>{t('Notes')}</label>
+              <textarea value={draft.notes} onChange={e => setDraft({ ...draft, notes: e.target.value })} rows={2} className={inputCls} placeholder={t('Payment terms, release periods, who signed…')} />
             </div>
           </div>
 
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setDraft(null)} className="px-3 py-1.5 text-sm text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
+            <button type="button" onClick={() => setDraft(null)} className="px-3 py-1.5 text-sm text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">{t('Cancel')}</button>
             <button
               type="button"
               onClick={() => void save()}
@@ -314,7 +319,7 @@ export default function SupplierDocumentsPanel({ supplierId }: Props) {
               className="px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-2"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-              {draft.id ? 'Save' : 'Upload'}
+              {draft.id ? t('Save') : t('Upload')}
             </button>
           </div>
         </div>
@@ -324,7 +329,7 @@ export default function SupplierDocumentsPanel({ supplierId }: Props) {
           onClick={() => { setError(null); setDraft({ ...EMPTY }) }}
           className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-600 border border-primary-200 rounded-lg hover:bg-primary-50"
         >
-          <Plus className="w-4 h-4" /> Upload document
+          <Plus className="w-4 h-4" /> {t('Upload document')}
         </button>
       )}
     </div>

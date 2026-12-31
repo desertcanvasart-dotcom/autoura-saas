@@ -7,6 +7,7 @@
 // Tenant-scoped: every read/write rides the caller's RLS client, and the
 // insert stamps tenant_id explicitly (NOT NULL + tenant policy CHECK).
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const { id } = await params
     const sp = request.nextUrl.searchParams
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ success: true, data: data || [] })
   } catch (error) {
     console.error('GET supplier properties error:', error)
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const { id } = await params
     const body = await request.json()
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     for (const k of WRITABLE) if (k in body) record[k] = body[k]
 
     const name = String(record.name ?? '').trim()
-    if (!name) return NextResponse.json({ success: false, error: 'Property name is required' }, { status: 400 })
+    if (!name) return NextResponse.json({ success: false, error: msg('Property name is required') }, { status: 400 })
     const pos = positionFields(body)
     if (!pos.ok) return NextResponse.json({ success: false, error: pos.error }, { status: 400 })
     if (!PROPERTY_TYPES.includes(record.property_type as PropertyType)) {
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     // The supplier must exist IN THIS TENANT (RLS scopes the read).
     const { data: supplier } = await supabase.from('suppliers').select('id').eq('id', id).maybeSingle()
-    if (!supplier) return NextResponse.json({ success: false, error: 'Supplier not found' }, { status: 404 })
+    if (!supplier) return NextResponse.json({ success: false, error: msg('Supplier not found') }, { status: 404 })
 
     // Typed literal, not a spread: the generated Insert type needs to SEE
     // property_type and name as present.
@@ -108,6 +109,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, data }, { status: 201 })
   } catch (error) {
     console.error('POST supplier property error:', error)
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : msg('Internal server error') }, { status: 500 })
   }
 }

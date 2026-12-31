@@ -27,7 +27,9 @@ import { useRole } from '@/hooks/useRole'
 import { propertyTypesForRoles } from '@/lib/supplier-properties'
 import { SUPPLIER_CSV_HEADERS, supplierCsvSampleRow } from '@/lib/suppliers/csv-schema'
 import { useVocabulary } from '@/hooks/useVocabulary'
-import { pluralize } from '@/lib/vocabulary-ui'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
+import { severalOf, supplierRefusal, supplierStatus } from '@/components/suppliers/supplier-words'
 import { VocabLabel } from '@/components/vocabulary'
 import { citiesLabel, citiesOf } from '@/lib/suppliers/supplier-cities'
 import { guideLanguageKey } from '@/lib/guides/guide-language'
@@ -103,20 +105,20 @@ const CRUISE_ROUTES = ['Luxor to Aswan', 'Aswan to Luxor', 'Round Trip', 'Esna t
 // come from the tenant's vocabulary (Settings → Your vocabulary); these are
 // the fallbacks for rows whose type the vocabulary no longer lists.
 const BEHAVIOR_CONFIG: Record<string, { icon: any; label: string; singular: string; color: string; borderColor: string }> = {
-  hotel: { icon: Building2, label: 'Hotels', singular: 'Hotel', color: 'bg-blue-100 text-blue-700', borderColor: 'border-blue-200' },
-  transport_company: { icon: Car, label: 'Transport', singular: 'Transport Company', color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
-  airline: { icon: Plane, label: 'Airlines', singular: 'Airline', color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
-  train_operator: { icon: TrainFront, label: 'Trains', singular: 'Train Operator', color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
-  driver: { icon: Car, label: 'Drivers', singular: 'Driver', color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
-  guide: { icon: Compass, label: 'Guides', singular: 'Guide', color: 'bg-green-100 text-green-700', borderColor: 'border-green-200' },
-  cruise: { icon: Ship, label: 'Cruises', singular: 'Cruise', color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
-  activity_provider: { icon: Ticket, label: 'Activities', singular: 'Activity Provider', color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
-  attraction: { icon: MapPin, label: 'Attractions', singular: 'Attraction', color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
-  tour_operator: { icon: Globe, label: 'Tour Operators', singular: 'Tour Operator', color: 'bg-amber-100 text-amber-700', borderColor: 'border-amber-200' },
-  ground_handler: { icon: Briefcase, label: 'Ground Handlers', singular: 'Ground Handler', color: 'bg-slate-100 text-slate-700', borderColor: 'border-slate-200' },
-  restaurant: { icon: Utensils, label: 'Restaurants', singular: 'Restaurant', color: 'bg-amber-100 text-amber-700', borderColor: 'border-amber-200' },
-  shop: { icon: ShoppingBag, label: 'Shops', singular: 'Shop', color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
-  other: { icon: Briefcase, label: 'Other', singular: 'Supplier', color: 'bg-gray-100 text-gray-700', borderColor: 'border-gray-200' }
+  hotel: { icon: Building2, label: msg('Hotels'), singular: msg('Hotel'), color: 'bg-blue-100 text-blue-700', borderColor: 'border-blue-200' },
+  transport_company: { icon: Car, label: msg('Transport'), singular: msg('Transport Company'), color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
+  airline: { icon: Plane, label: msg('Airlines'), singular: msg('Airline'), color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
+  train_operator: { icon: TrainFront, label: msg('Trains'), singular: msg('Train Operator'), color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
+  driver: { icon: Car, label: msg('Drivers'), singular: msg('Driver'), color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
+  guide: { icon: Compass, label: msg('Guides'), singular: msg('Guide'), color: 'bg-green-100 text-green-700', borderColor: 'border-green-200' },
+  cruise: { icon: Ship, label: msg('Cruises'), singular: msg('Cruise'), color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
+  activity_provider: { icon: Ticket, label: msg('Activities'), singular: msg('Activity Provider'), color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
+  attraction: { icon: MapPin, label: msg('Attractions'), singular: msg('Attraction'), color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
+  tour_operator: { icon: Globe, label: msg('Tour Operators'), singular: msg('Tour Operator'), color: 'bg-amber-100 text-amber-700', borderColor: 'border-amber-200' },
+  ground_handler: { icon: Briefcase, label: msg('Ground Handlers'), singular: msg('Ground Handler'), color: 'bg-slate-100 text-slate-700', borderColor: 'border-slate-200' },
+  restaurant: { icon: Utensils, label: msg('Restaurants'), singular: msg('Restaurant'), color: 'bg-amber-100 text-amber-700', borderColor: 'border-amber-200' },
+  shop: { icon: ShoppingBag, label: msg('Shops'), singular: msg('Shop'), color: 'bg-primary-100 text-primary-700', borderColor: 'border-primary-200' },
+  other: { icon: Briefcase, label: msg('Other'), singular: msg('Supplier'), color: 'bg-gray-100 text-gray-700', borderColor: 'border-gray-200' }
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -206,6 +208,17 @@ function MultiSelect({ options, value, onChange, placeholder, labels }: {
 }
 
 export default function SuppliersContent() {
+  const i18n = useI18n()
+  const { t, tn, language } = i18n
+  // English repeats the field's name inside its box; elsewhere that reads badly
+  // ("Select also works in"), and the label above already says it.
+  const chooseHint = (field: string) => (language === 'en' ? `Select ${field.toLowerCase()}...` : t('Select…'))
+  const typeHint = (field: string) => (language === 'en' ? `Enter ${field.toLowerCase()}` : '')
+  const percent = (rate: number) => (language === 'en' ? `${rate}%` : t('{percent}%', { percent: rate.toLocaleString(i18n.locale) }))
+  const refusal = (error: string) => supplierRefusal(i18n, error)
+  /** Why a transfer of a sheet failed: the server's reason, or its number. */
+  const failed = (what: string, error: unknown, status?: number) =>
+    showToast('error', t(what, { reason: typeof error === 'string' && error ? refusal(error) : status ? t('the server answered {code}', { code: status }) : t('network error') }))
   const { isViewer, isAdmin } = useRole()
   const { cities: cityOptions } = useDestinationCities()
   const { fmtRate } = useRateRowFormat()
@@ -338,7 +351,7 @@ export default function SuppliersContent() {
         supplier.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         supplier.contact_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         supplier.contact_email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        citiesLabel(supplier).toLowerCase().includes(searchQuery.toLowerCase())
+        citiesLabel(supplier, t('All cities')).toLowerCase().includes(searchQuery.toLowerCase())
       return matchesType && matchesStatus && matchesSearch
     })
     .sort((a, b) => {
@@ -387,7 +400,9 @@ export default function SuppliersContent() {
   const getTypeConfig = (type: string) => {
     const item = allTypes.find(t => t.key === type)
     const base = BEHAVIOR_CONFIG[item?.behavior ?? type] || BEHAVIOR_CONFIG.other
-    return item ? { ...base, singular: item.label, label: pluralize(item.label) } : base
+    return item
+      ? { ...base, singular: t(item.label), label: severalOf(i18n, item.label) }
+      : { ...base, singular: t(base.singular), label: t(base.label, undefined, 'supplier') }
   }
   // Tabs: the agency's active types in its order, then any type still on a
   // row but no longer in the vocabulary (so nothing is ever invisible).
@@ -447,7 +462,7 @@ export default function SuppliersContent() {
         body: JSON.stringify(formData)
       })
       const created = await response.json()
-      if (!response.ok) throw new Error(created.error || 'Failed to create')
+      if (!response.ok) throw new Error(created.error ? refusal(created.error) : t('Failed to create'))
       setShowAddModal(false)
       setFormData({})
       fetchSuppliers()
@@ -474,7 +489,10 @@ export default function SuppliersContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
       })
-      if (!response.ok) throw new Error((await response.json()).error || 'Failed to update')
+      if (!response.ok) {
+        const { error: why } = await response.json()
+        throw new Error(why ? refusal(why) : t('Failed to update'))
+      }
       setShowEditModal(false)
       setSelectedSupplier(null)
       setFormData({})
@@ -492,7 +510,10 @@ export default function SuppliersContent() {
     setError(null)
     try {
       const response = await fetch(`/api/suppliers/${selectedSupplier.id}`, { method: 'DELETE' })
-      if (!response.ok) throw new Error((await response.json()).error || 'Failed to delete')
+      if (!response.ok) {
+        const { error: why } = await response.json()
+        throw new Error(why ? refusal(why) : t('Failed to delete'))
+      }
       setShowDeleteModal(false)
       setSelectedSupplier(null)
       fetchSuppliers()
@@ -532,19 +553,21 @@ export default function SuppliersContent() {
       setSelectedIds(new Set(ids.filter(id => !deleted.includes(id))))
       setShowBulkDeleteModal(false)
       if (deleted.length === ids.length) {
-        showToast('success', `${deleted.length} supplier${deleted.length === 1 ? '' : 's'} deleted`)
+        showToast('success', tn(deleted.length, { one: '{count} supplier deleted', other: '{count} suppliers deleted' }))
       } else {
         // Say why: a supplier whose ships or hotels still carry rates is refused.
         const firstFailed = results.find(r => r.status === 'fulfilled' && !r.value.ok)
         const reason = firstFailed && firstFailed.status === 'fulfilled'
           ? ((await firstFailed.value.json().catch(() => null)) as { error?: string } | null)?.error
           : null
-        showToast('error', `Deleted ${deleted.length} of ${ids.length} — ${ids.length - deleted.length} failed${reason ? `: ${reason}` : ''}`)
+        showToast('error', reason
+          ? t('Deleted {done} of {total}. {failed} failed: {reason}', { done: deleted.length, total: ids.length, failed: ids.length - deleted.length, reason: refusal(reason) })
+          : t('Deleted {done} of {total}. {failed} failed.', { done: deleted.length, total: ids.length, failed: ids.length - deleted.length }))
       }
       fetchSuppliers()
     } catch (err) {
       console.error('Error bulk deleting suppliers:', err)
-      showToast('error', 'Failed to delete suppliers')
+      showToast('error', t('Failed to delete suppliers'))
     } finally {
       setBulkDeleting(false)
     }
@@ -568,23 +591,26 @@ export default function SuppliersContent() {
       // happened at all").
       const data = await res.json().catch(() => null)
       if (!res.ok || !data || !data.success) {
-        showToast('error', `Suppliers import failed: ${data?.error || `server returned ${res.status}`}`)
+        failed(msg('Suppliers import failed: {reason}'), data?.error, res.status)
         return
       }
-      const bits = [`${data.inserted} created`, `${data.updated ?? 0} updated`]
-      if (data.exampleRows) bits.push('the example row was skipped')
-      if (data.propertiesCreated) bits.push(`${data.propertiesCreated} properties created`)
-      if (data.propertiesAlreadyPresent) bits.push(`${data.propertiesAlreadyPresent} properties already on file`)
-      if (data.propertyWarnings?.length) bits.push(`${data.propertyWarnings.length} properties not placed (${data.propertyWarnings.slice(0, 2).map((w: { reason: string }) => w.reason).join('; ')}${data.propertyWarnings.length > 2 ? '…' : ''})`)
-      if (data.typeDefaulted?.length) bits.push(`${data.typeDefaulted.length} had no Type — imported as "Other", reclassify when convenient`)
-      if (data.refused?.length) bits.push(`${data.refused.length} refused (${data.refused.slice(0, 3).map((r: { reason: string }) => r.reason).join('; ')}${data.refused.length > 3 ? '…' : ''})`)
+      const bits = [
+        tn(data.inserted ?? 0, { one: '{count} created', other: '{count} created' }),
+        tn(data.updated ?? 0, { one: '{count} updated', other: '{count} updated' }),
+      ]
+      if (data.exampleRows) bits.push(t('the example row was skipped'))
+      if (data.propertiesCreated) bits.push(tn(data.propertiesCreated, { one: '{count} property created', other: '{count} properties created' }))
+      if (data.propertiesAlreadyPresent) bits.push(tn(data.propertiesAlreadyPresent, { one: '{count} property already on file', other: '{count} properties already on file' }))
+      if (data.propertyWarnings?.length) bits.push(tn(data.propertyWarnings.length, { one: '{count} property not placed ({reasons})', other: '{count} properties not placed ({reasons})' }, { reasons: `${data.propertyWarnings.slice(0, 2).map((w: { reason: string }) => t(w.reason)).join('; ')}${data.propertyWarnings.length > 2 ? '…' : ''}` }))
+      if (data.typeDefaulted?.length) bits.push(tn(data.typeDefaulted.length, { one: '{count} had no Type — imported as "Other", reclassify when convenient', other: '{count} had no Type — imported as "Other", reclassify when convenient' }))
+      if (data.refused?.length) bits.push(tn(data.refused.length, { one: '{count} refused ({reasons})', other: '{count} refused ({reasons})' }, { reasons: `${data.refused.slice(0, 3).map((r: { reason: string }) => t(r.reason)).join('; ')}${data.refused.length > 3 ? '…' : ''}` }))
       // A result that still needs the user's attention (refusals to fix,
       // types to reclassify) is a WARNING — sticky until dismissed.
       const needsAttention = Boolean(data.refused?.length || data.typeDefaulted?.length || data.propertyWarnings?.length)
-      showToast(needsAttention ? 'warning' : 'success', `Suppliers import: ${bits.join(' · ')}`)
+      showToast(needsAttention ? 'warning' : 'success', t('Suppliers import: {result}', { result: bits.join(' · ') }))
       fetchSuppliers()
     } catch (err) {
-      showToast('error', `Suppliers import failed: ${err instanceof Error ? err.message : 'network error'}`)
+      failed(msg('Suppliers import failed: {reason}'), err instanceof Error ? err.message : null)
     } finally {
       if (importInputRef.current) importInputRef.current.value = ''
     }
@@ -628,7 +654,7 @@ export default function SuppliersContent() {
       })
       if (!res.ok) {
         const detail = await res.json().catch(() => null)
-        showToast('error', `Properties export failed: ${detail?.error || `server returned ${res.status}`}`)
+        failed(msg('Properties export failed: {reason}'), detail?.error, res.status)
         return
       }
       const blob = await res.blob()
@@ -641,7 +667,7 @@ export default function SuppliersContent() {
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
     } catch (err) {
-      showToast('error', `Properties export failed: ${err instanceof Error ? err.message : 'network error'}`)
+      failed(msg('Properties export failed: {reason}'), err instanceof Error ? err.message : null)
     }
   }
 
@@ -655,30 +681,30 @@ export default function SuppliersContent() {
       })
       const data = await res.json().catch(() => null)
       if (!res.ok || !data) {
-        showToast('error', `Properties import failed: ${data?.error || `server returned ${res.status}`}`)
+        failed(msg('Properties import failed: {reason}'), data?.error, res.status)
         return
       }
       if (data.error && !data.created && !data.updated) {
-        showToast('error', `Properties import failed: ${data.error}`)
+        failed(msg('Properties import failed: {reason}'), data.error)
         return
       }
       const bits: string[] = []
-      if (data.created) bits.push(`${data.created} created`)
-      if (data.updated) bits.push(`${data.updated} updated`)
-      if (!bits.length) bits.push('nothing changed')
+      if (data.created) bits.push(tn(data.created, { one: '{count} property created', other: '{count} properties created' }))
+      if (data.updated) bits.push(tn(data.updated, { one: '{count} property updated', other: '{count} properties updated' }))
+      if (!bits.length) bits.push(t('nothing changed'))
       // Refusals are the point of this import: a row it could not place must be
       // named, not counted and forgotten.
       if (data.refused?.length) {
-        bits.push(`${data.refused.length} refused (${data.refused.slice(0, 2).map((r: { row: number; reason: string }) => `row ${r.row}: ${r.reason}`).join('; ')}${data.refused.length > 2 ? '…' : ''})`)
+        bits.push(tn(data.refused.length, { one: '{count} refused ({reasons})', other: '{count} refused ({reasons})' }, { reasons: `${data.refused.slice(0, 2).map((r: { row: number; reason: string }) => t('row {row}: {reason}', { row: r.row, reason: r.reason })).join('; ')}${data.refused.length > 2 ? '…' : ''}` }))
       }
       // Write errors too (a batch the database refused): they were dropped,
       // and the toast said "nothing changed" over a failed save.
       const writeErrors = (data.errors ?? []).filter((e: { row: number }) => e.row === 0)
-      if (writeErrors.length) bits.push(`${writeErrors.length} could not be saved (${writeErrors.slice(0, 2).map((e: { reason: string }) => e.reason).join('; ')})`)
-      showToast(data.refused?.length || writeErrors.length ? 'warning' : 'success', `Properties: ${bits.join(' · ')}`)
+      if (writeErrors.length) bits.push(t('{count} could not be saved ({reasons})', { count: writeErrors.length, reasons: writeErrors.slice(0, 2).map((e: { reason: string }) => e.reason).join('; ') }))
+      showToast(data.refused?.length || writeErrors.length ? 'warning' : 'success', t('Properties: {result}', { result: bits.join(' · ') }))
       if (selectedSupplier) void handleView(selectedSupplier, 'properties')
     } catch (err) {
-      showToast('error', `Properties import failed: ${err instanceof Error ? err.message : 'network error'}`)
+      failed(msg('Properties import failed: {reason}'), err instanceof Error ? err.message : null)
     } finally {
       if (propertiesInputRef.current) propertiesInputRef.current.value = ''
     }
@@ -698,7 +724,7 @@ export default function SuppliersContent() {
       })
       if (!res.ok) {
         const detail = await res.json().catch(() => null)
-        showToast('error', `Export failed: ${detail?.error || `server returned ${res.status}`}`)
+        failed(msg('Export failed: {reason}'), detail?.error, res.status)
         return
       }
       const blob = await res.blob()
@@ -711,7 +737,7 @@ export default function SuppliersContent() {
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
     } catch (err) {
-      showToast('error', `Export failed: ${err instanceof Error ? err.message : 'network error'}`)
+      failed(msg('Export failed: {reason}'), err instanceof Error ? err.message : null)
     }
   }
 
@@ -732,35 +758,35 @@ export default function SuppliersContent() {
     options?: string[]; optionLabels?: Record<string, string>; description?: string
   }> => {
     return [
-      { name: 'Supplier Name', key: 'name', type: 'text', required: true },
+      { name: t('Supplier Name'), key: 'name', type: 'text', required: true },
       // One or more roles: the first chosen is the primary (its icon and tab). 
-      { name: 'Types', key: 'types', type: 'multiselect', required: true, options: typeItems.map(t => t.key), optionLabels: Object.fromEntries(typeItems.map(t => [t.key, t.label])), description: 'A company can fill several roles — a ground handler that does airport and hotel assistance, a hotel with its own transfer fleet.' },
+      { name: t('Types'), key: 'types', type: 'multiselect', required: true, options: typeItems.map(t => t.key), optionLabels: Object.fromEntries(typeItems.map(kind => [kind.key, t(kind.label)])), description: t('A company can fill several roles — a ground handler that does airport and hotel assistance, a hotel with its own transfer fleet.') },
       // Contact
-      { name: 'Contact Person', key: 'contact_name', type: 'text' },
-      { name: 'Email', key: 'contact_email', type: 'email' },
-      { name: 'Phone', key: 'contact_phone', type: 'tel' },
-      { name: 'Phone 2', key: 'phone2', type: 'tel' },
+      { name: t('Contact Person'), key: 'contact_name', type: 'text' },
+      { name: t('Email'), key: 'contact_email', type: 'email' },
+      { name: t('Phone'), key: 'contact_phone', type: 'tel' },
+      { name: t('Phone 2'), key: 'phone2', type: 'tel' },
       { name: 'WhatsApp', key: 'whatsapp', type: 'tel' },
-      { name: 'Website', key: 'website', type: 'url' },
+      { name: t('Website'), key: 'website', type: 'url' },
       // Location
-      { name: 'City', key: 'city', type: 'select', options: cityOptions, description: 'Where they are based.' },
+      { name: t('City'), key: 'city', type: 'select', options: cityOptions, description: t('Where they are based.') },
       // Where else they work (461) — a guide covering Luxor and Aswan too, or
       // a throughout guide who travels with the group everywhere.
-      { name: 'Also works in', key: 'other_cities', type: 'multiselect', options: cityOptions.filter(c => c !== formData.city) },
-      { name: 'Travels everywhere', key: 'works_all_cities', type: 'checkbox', description: 'Works in every city — e.g. a throughout guide who goes day 1 to the end.' },
+      { name: t('Also works in'), key: 'other_cities', type: 'multiselect', options: cityOptions.filter(c => c !== formData.city) },
+      { name: t('Travels everywhere'), key: 'works_all_cities', type: 'checkbox', description: t('Works in every city — e.g. a throughout guide who goes day 1 to the end.') },
       // A guide's languages. The PRICE per language stays in Rates → Guides;
       // this is who can be sent on a French-speaking trip.
-      ...(isGuideForm ? [{ name: 'Languages', key: 'languages', type: 'multiselect', options: languageItems.map(l => l.key), optionLabels: Object.fromEntries(languageItems.map(l => [l.key, l.label])) }] : []),
-      { name: 'Address', key: 'address', type: 'textarea' },
+      ...(isGuideForm ? [{ name: t('Languages'), key: 'languages', type: 'multiselect', options: languageItems.map(l => l.key), optionLabels: Object.fromEntries(languageItems.map(l => [l.key, t(l.label)])) }] : []),
+      { name: t('Address'), key: 'address', type: 'textarea' },
       // Commissions (C2): the direction decides the engine's base —
       // receivable = % of THEIR price, payable = % of OUR profit.
-      { name: 'Commission direction', key: 'commission_type', type: 'select', options: ['receivable', 'payable'],
-        description: 'Receivable = they owe us a share of their sale. Payable = we pay them a share of our profit.' },
-      { name: 'Commission rate (%)', key: 'default_commission_rate', type: 'number',
-        description: 'Used when a service has no rate of its own. 0 or blank = no commission.' },
+      { name: t('Commission direction'), key: 'commission_type', type: 'select', options: ['receivable', 'payable'], optionLabels: { receivable: t('Receivable'), payable: t('Payable') },
+        description: t('Receivable = they owe us a share of their sale. Payable = we pay them a share of our profit.') },
+      { name: t('Commission rate (%)'), key: 'default_commission_rate', type: 'number',
+        description: t('Used when a service has no rate of its own. 0 or blank = no commission.') },
       // Housekeeping
-      { name: 'Status', key: 'status', type: 'select', options: ['active', 'inactive', 'pending'] },
-      { name: 'Notes', key: 'notes', type: 'textarea' },
+      { name: t('Status'), key: 'status', type: 'select', options: ['active', 'inactive', 'pending'], optionLabels: { active: t('Active'), inactive: t('Inactive'), pending: t('Pending') } },
+      { name: t('Notes'), key: 'notes', type: 'textarea' },
     ]
   }
 
@@ -775,7 +801,7 @@ export default function SuppliersContent() {
           labels={field.optionLabels}
           value={Array.isArray(value) ? value : []}
           onChange={(v) => setFormData(prev => ({ ...prev, [field.key]: v }))}
-          placeholder={`Select ${field.name.toLowerCase()}...`}
+          placeholder={chooseHint(field.name)}
         />
       )
     }
@@ -804,9 +830,9 @@ export default function SuppliersContent() {
           onChange={(e) => setFormData(prev => ({ ...prev, [field.key]: e.target.value }))}
           className="w-full h-10 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none bg-white"
         >
-          <option value="">Select {field.name}</option>
+          <option value="">{language === 'en' ? `Select ${field.name}` : t('Select…')}</option>
           {field.options.map((opt: string) => (
-            <option key={opt} value={opt}>{field.optionLabels?.[opt] ?? opt.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</option>
+            <option key={opt} value={opt}>{field.optionLabels?.[opt] ?? opt}</option>
           ))}
         </select>
       )
@@ -819,7 +845,7 @@ export default function SuppliersContent() {
           onChange={(e) => setFormData(prev => ({ ...prev, [field.key]: e.target.value }))}
           rows={3}
           className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none resize-none"
-          placeholder={`Enter ${field.name.toLowerCase()}`}
+          placeholder={typeHint(field.name)}
         />
       )
     }
@@ -830,7 +856,7 @@ export default function SuppliersContent() {
         value={value ?? ''}
         onChange={(e) => setFormData(prev => ({ ...prev, [field.key]: field.type === 'number' ? (e.target.value === '' || !Number.isFinite(parseFloat(e.target.value)) ? null : parseFloat(e.target.value)) : e.target.value }))}
         className="w-full h-10 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none"
-        placeholder={`Enter ${field.name.toLowerCase()}`}
+        placeholder={typeHint(field.name)}
         required={field.required}
       />
     )
@@ -857,14 +883,14 @@ export default function SuppliersContent() {
       {/* Header */}
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-2xl font-semibold text-gray-900">
-                {selectedType === 'all' ? 'All Suppliers' : getTypeConfig(selectedType).label}
+                {selectedType === 'all' ? t('All Suppliers') : getTypeConfig(selectedType).label}
               </h1>
-              <p className="text-sm text-gray-500">Manage supplier relationships, contacts, and rates</p>
+              <p className="text-sm text-gray-500">{t('Manage supplier relationships, contacts, and rates')}</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center bg-gray-100 rounded-lg p-1">
                 {(['grid', 'table', 'list'] as ViewMode[]).map(mode => (
                   <button
@@ -896,44 +922,44 @@ export default function SuppliersContent() {
                   the data model — but each item can now say what it does and
                   what it matches rows on. */}
               <ToolbarMenu
-                label="Import / Export"
+                label={t('Import / Export')}
                 icon={<FileText className="w-4 h-4" />}
                 groups={[
                   {
-                    label: 'Suppliers — one row per supplier',
+                    label: t('Suppliers — one row per supplier'),
                     items: [
                       {
-                        label: 'Sample sheet',
-                        description: 'The columns, with one example row showing the allowed values.',
+                        label: t('Sample sheet'),
+                        description: t('The columns, with one example row showing the allowed values.'),
                         icon: <FileText className="w-4 h-4" />,
                         onSelect: handleSampleCsv,
                       },
                       {
-                        label: 'Export suppliers',
-                        description: 'Everything listed here, in the format the import reads back.',
+                        label: t('Export suppliers'),
+                        description: t('Everything listed here, in the format the import reads back.'),
                         icon: <Download className="w-4 h-4" />,
                         onSelect: handleExport,
                       },
                       {
-                        label: 'Import suppliers',
-                        description: 'Updates the suppliers it matches (by code, else name) and adds the rest.',
+                        label: t('Import suppliers'),
+                        description: t('Updates the suppliers it matches (by code, else name) and adds the rest.'),
                         icon: <Upload className="w-4 h-4" />,
                         onSelect: () => importInputRef.current?.click(),
                       },
                     ],
                   },
                   {
-                    label: 'Properties — one row per ship, hotel or train',
+                    label: t('Properties — one row per ship, hotel or train'),
                     items: [
                       {
-                        label: 'Export properties',
-                        description: 'Every property its supplier owns, one row each — edit in a spreadsheet and bring it back.',
+                        label: t('Export properties'),
+                        description: t('Every property its supplier owns, one row each — edit in a spreadsheet and bring it back.'),
                         icon: <Ship className="w-4 h-4" />,
                         onSelect: handleExportProperties,
                       },
                       {
-                        label: 'Import properties',
-                        description: 'Rows match on Property ID, or on supplier + kind + name when the ID is blank.',
+                        label: t('Import properties'),
+                        description: t('Rows match on Property ID, or on supplier + kind + name when the ID is blank.'),
                         icon: <Upload className="w-4 h-4" />,
                         onSelect: () => propertiesInputRef.current?.click(),
                       },
@@ -943,7 +969,7 @@ export default function SuppliersContent() {
               />
               <ReconcileCodes onApplied={fetchSuppliers} />
               <button onClick={handleAdd} className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700">
-                <Plus className="w-4 h-4" /> Add Supplier
+                <Plus className="w-4 h-4" /> {t('Add Supplier')}
               </button>
             </div>
           </div>
@@ -954,7 +980,7 @@ export default function SuppliersContent() {
               onClick={() => handleTypeChange('all')}
               className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-colors ${selectedType === 'all' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
             >
-              All <span className="px-1.5 py-0.5 bg-white/20 rounded-full">{stats.all || 0}</span>
+              {t('All')} <span className="px-1.5 py-0.5 bg-white/20 rounded-full">{stats.all || 0}</span>
             </button>
             {tabTypes.map(key => [key, getTypeConfig(key)] as const).map(([key, config]) => (
               <button
@@ -980,7 +1006,7 @@ export default function SuppliersContent() {
           <div className="flex-1 min-w-[200px] relative">
             <input
               type="text"
-              placeholder="Search by name, email, city..."
+              placeholder={t('Search by name, email, city...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full h-10 pl-4 pr-4 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none bg-white"
@@ -991,10 +1017,10 @@ export default function SuppliersContent() {
             onChange={(e) => setSelectedStatus(e.target.value)}
             className="h-10 px-3 text-sm border border-gray-200 rounded-lg outline-none bg-white"
           >
-            <option value="all">All Status</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="pending">Pending</option>
+            <option value="all">{t('All Status')}</option>
+            <option value="active">{t('Active')}</option>
+            <option value="inactive">{t('Inactive')}</option>
+            <option value="pending">{t('Pending')}</option>
           </select>
           
         </div>
@@ -1007,13 +1033,13 @@ export default function SuppliersContent() {
             <Loader2 className="w-8 h-8 text-primary-600 animate-spin" />
           </div>
         ) : loadError ? (
-          <LoadError what="your suppliers" onRetry={fetchSuppliers} />
+          <LoadError what={t('your suppliers')} onRetry={fetchSuppliers} />
         ) : filteredSuppliers.length === 0 ? (
           <div className="text-center py-12">
             <Briefcase className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <p className="text-gray-500 mb-4">No suppliers found</p>
+            <p className="text-gray-500 mb-4">{t('No suppliers found')}</p>
             <button onClick={handleAdd} className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700">
-              <Plus className="w-4 h-4" /> Add your first supplier
+              <Plus className="w-4 h-4" /> {t('Add your first supplier')}
             </button>
           </div>
         ) : (
@@ -1021,14 +1047,14 @@ export default function SuppliersContent() {
             {/* Bulk action bar */}
             {selectedIds.size > 0 && (
               <div className="flex items-center gap-3 px-4 py-2 mb-4 bg-red-50 border border-red-200 rounded-lg">
-                <span className="text-sm font-medium text-gray-700">{selectedIds.size} selected</span>
+                <span className="text-sm font-medium text-gray-700">{tn(selectedIds.size, { one: '{count} supplier selected', other: '{count} suppliers selected' })}</span>
                 {!allFilteredSelected && (
                   <button type="button" onClick={handleSelectAll} className="text-sm text-gray-500 hover:text-gray-700 underline">
-                    Select all {filteredSuppliers.length}
+                    {t('Select all {count}', { count: filteredSuppliers.length })}
                   </button>
                 )}
                 <button type="button" onClick={() => setSelectedIds(new Set())} className="text-sm text-gray-500 hover:text-gray-700 underline">
-                  Clear selection
+                  {t('Clear selection')}
                 </button>
                 <button
                   type="button"
@@ -1037,7 +1063,7 @@ export default function SuppliersContent() {
                   className="ml-auto flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Trash2 className="w-4 h-4" />
-                  Delete Selected
+                  {t('Delete Selected')}
                 </button>
               </div>
             )}
@@ -1058,7 +1084,7 @@ export default function SuppliersContent() {
                             onChange={() => toggleSelected(supplier.id)}
                             onClick={(e) => e.stopPropagation()}
                             className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                            aria-label={`Select ${supplier.name}`}
+                            aria-label={t('Select {name}', { name: supplier.name })}
                           />
                           <div className={`w-10 h-10 rounded-lg ${config.color} flex items-center justify-center`}>
                             <Icon className="w-5 h-5" />
@@ -1068,7 +1094,7 @@ export default function SuppliersContent() {
                               {supplier.name}
                             </h3>
                             <p className="text-xs text-gray-500">
-                              {typeLabels(supplier)}{citiesLabel(supplier) && ` • ${citiesLabel(supplier)}`}
+                              {typeLabels(supplier)}{citiesLabel(supplier, t('All cities')) && ` • ${citiesLabel(supplier, t('All cities'))}`}
                             </p>
                           </div>
                         </div>
@@ -1078,12 +1104,12 @@ export default function SuppliersContent() {
                           </button>
                           {openMenuId === supplier.id && (
                             <div className="absolute right-0 top-8 w-36 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-20">
-                              <button onClick={(e) => { e.stopPropagation(); handleView(supplier) }} className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"><Eye className="w-3.5 h-3.5" /> View</button>
+                              <button onClick={(e) => { e.stopPropagation(); handleView(supplier) }} className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"><Eye className="w-3.5 h-3.5" /> {t('View')}</button>
                               {propertyTypesForRoles(typesOf(supplier).map(behaviorOf)).length > 0 && (
-                                <button onClick={(e) => { e.stopPropagation(); handleView(supplier, 'properties') }} className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"><Ship className="w-3.5 h-3.5" /> Properties</button>
+                                <button onClick={(e) => { e.stopPropagation(); handleView(supplier, 'properties') }} className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"><Ship className="w-3.5 h-3.5" /> {t('Properties')}</button>
                               )}
-                              <button onClick={(e) => { e.stopPropagation(); handleEdit(supplier) }} className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"><Edit className="w-3.5 h-3.5" /> Edit</button>
-                              <button onClick={(e) => { e.stopPropagation(); handleDeleteClick(supplier) }} className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /> Delete</button>
+                              <button onClick={(e) => { e.stopPropagation(); handleEdit(supplier) }} className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"><Edit className="w-3.5 h-3.5" /> {t('Edit')}</button>
+                              <button onClick={(e) => { e.stopPropagation(); handleDeleteClick(supplier) }} className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /> {t('Delete')}</button>
                             </div>
                           )}
                         </div>
@@ -1126,9 +1152,9 @@ export default function SuppliersContent() {
                       )}
 
                       <div className="flex items-center justify-between pt-3 border-t border-gray-100">
-                        <span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${STATUS_COLORS[supplier.status]}`}>{supplier.status}</span>
+                        <span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${STATUS_COLORS[supplier.status]}`}>{supplierStatus(i18n, supplier.status)}</span>
                         {supplier.default_commission_rate != null && (
-                          <span className="flex items-center gap-1 text-xs text-gray-500"><Percent className="w-3 h-3" /> {supplier.default_commission_rate}%</span>
+                          <span className="flex items-center gap-1 text-xs text-gray-500"><Percent className="w-3 h-3" /> {percent(supplier.default_commission_rate)}</span>
                         )}
                       </div>
                     </div>
@@ -1149,15 +1175,15 @@ export default function SuppliersContent() {
                           checked={allFilteredSelected}
                           onChange={handleSelectAll}
                           className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                          aria-label="Select all suppliers"
+                          aria-label={t('Select all suppliers')}
                         />
                       </th>
-                      <th className="text-left px-4 py-3"><button onClick={() => handleSort('name')} className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">Name <SortIcon field="name" /></button></th>
-                      <th className="text-left px-4 py-3"><button onClick={() => handleSort('type')} className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">Type <SortIcon field="type" /></button></th>
-                      <th className="text-left px-4 py-3"><button onClick={() => handleSort('city')} className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">City <SortIcon field="city" /></button></th>
-                      <th className="text-left px-4 py-3"><span className="text-xs font-semibold text-gray-600">Contact</span></th>
-                      <th className="text-left px-4 py-3"><button onClick={() => handleSort('status')} className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">Status <SortIcon field="status" /></button></th>
-                      <th className="text-right px-4 py-3"><span className="text-xs font-semibold text-gray-600">Actions</span></th>
+                      <th className="text-left px-4 py-3"><button onClick={() => handleSort('name')} className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">{t('Name')} <SortIcon field="name" /></button></th>
+                      <th className="text-left px-4 py-3"><button onClick={() => handleSort('type')} className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">{t('Type')} <SortIcon field="type" /></button></th>
+                      <th className="text-left px-4 py-3"><button onClick={() => handleSort('city')} className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">{t('City')} <SortIcon field="city" /></button></th>
+                      <th className="text-left px-4 py-3"><span className="text-xs font-semibold text-gray-600">{t('Contact')}</span></th>
+                      <th className="text-left px-4 py-3"><button onClick={() => handleSort('status')} className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">{t('Status')} <SortIcon field="status" /></button></th>
+                      <th className="text-right px-4 py-3"><span className="text-xs font-semibold text-gray-600">{t('Actions')}</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1173,7 +1199,7 @@ export default function SuppliersContent() {
                               onChange={() => toggleSelected(supplier.id)}
                               onClick={(e) => e.stopPropagation()}
                               className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                              aria-label={`Select ${supplier.name}`}
+                              aria-label={t('Select {name}', { name: supplier.name })}
                             />
                           </td>
                           <td className="px-4 py-3">
@@ -1187,9 +1213,9 @@ export default function SuppliersContent() {
                             </div>
                           </td>
                           <td className="px-4 py-3"><span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${config.color}`}>{typeLabels(supplier)}</span></td>
-                          <td className="px-4 py-3"><span className="text-sm text-gray-600">{citiesLabel(supplier) || '—'}</span></td>
+                          <td className="px-4 py-3"><span className="text-sm text-gray-600">{citiesLabel(supplier, t('All cities')) || '—'}</span></td>
                           <td className="px-4 py-3">{supplier.contact_email ? <a href={`mailto:${supplier.contact_email}`} onClick={(e) => e.stopPropagation()} className="text-sm text-primary-600 hover:underline">{supplier.contact_email}</a> : <span className="text-sm text-gray-400">—</span>}</td>
-                          <td className="px-4 py-3"><span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${STATUS_COLORS[supplier.status]}`}>{supplier.status}</span></td>
+                          <td className="px-4 py-3"><span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${STATUS_COLORS[supplier.status]}`}>{supplierStatus(i18n, supplier.status)}</span></td>
                           <td className="px-4 py-3">
                             <div className="flex items-center justify-end gap-1">
                               <button onClick={(e) => { e.stopPropagation(); handleEdit(supplier) }} className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg"><Edit className="w-4 h-4" /></button>
@@ -1218,7 +1244,7 @@ export default function SuppliersContent() {
                         onChange={() => toggleSelected(supplier.id)}
                         onClick={(e) => e.stopPropagation()}
                         className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500 flex-shrink-0"
-                        aria-label={`Select ${supplier.name}`}
+                        aria-label={t('Select {name}', { name: supplier.name })}
                       />
                       <div className={`w-10 h-10 rounded-lg ${config.color} flex items-center justify-center flex-shrink-0`}><Icon className="w-5 h-5" /></div>
                       <div className="flex-1 min-w-0 grid grid-cols-5 gap-4">
@@ -1228,10 +1254,10 @@ export default function SuppliersContent() {
                           </p>
                           <p className="text-xs text-gray-500">{typeLabels(supplier)}</p>
                         </div>
-                        <div className="flex items-center gap-1.5 text-sm text-gray-600">{citiesLabel(supplier) && <><MapPin className="w-3.5 h-3.5 text-gray-400" />{citiesLabel(supplier)}</>}</div>
+                        <div className="flex items-center gap-1.5 text-sm text-gray-600">{citiesLabel(supplier, t('All cities')) && <><MapPin className="w-3.5 h-3.5 text-gray-400" />{citiesLabel(supplier, t('All cities'))}</>}</div>
                         <div>{supplier.contact_email && <a href={`mailto:${supplier.contact_email}`} onClick={(e) => e.stopPropagation()} className="text-sm text-gray-600 hover:text-primary-600 flex items-center gap-1.5"><Mail className="w-3.5 h-3.5 text-gray-400" /><span className="truncate">{supplier.contact_email}</span></a>}</div>
-                        <div className="flex items-center gap-1.5 text-sm text-gray-600">{supplier.default_commission_rate != null && <><Percent className="w-3.5 h-3.5 text-gray-400" />{supplier.default_commission_rate}%</>}</div>
-                        <div><span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${STATUS_COLORS[supplier.status]}`}>{supplier.status}</span></div>
+                        <div className="flex items-center gap-1.5 text-sm text-gray-600">{supplier.default_commission_rate != null && <><Percent className="w-3.5 h-3.5 text-gray-400" />{percent(supplier.default_commission_rate)}</>}</div>
+                        <div><span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${STATUS_COLORS[supplier.status]}`}>{supplierStatus(i18n, supplier.status)}</span></div>
                       </div>
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100">
                         <button onClick={(e) => { e.stopPropagation(); handleEdit(supplier) }} className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg"><Edit className="w-4 h-4" /></button>
@@ -1245,8 +1271,8 @@ export default function SuppliersContent() {
 
             {/* Pagination */}
             {totalPages > 0 && (
-              <div className="mt-6 flex items-center justify-between bg-white rounded-lg border border-gray-200 px-4 py-3">
-                <p className="text-sm text-gray-600">Showing <span className="font-medium">{startIndex + 1}</span>–<span className="font-medium">{Math.min(startIndex + itemsPerPage, filteredSuppliers.length)}</span> of <span className="font-medium">{filteredSuppliers.length}</span></p>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 bg-white rounded-lg border border-gray-200 px-4 py-3">
+                <p className="text-sm text-gray-600">{t('Showing {first}–{last} of {total}', { first: startIndex + 1, last: Math.min(startIndex + itemsPerPage, filteredSuppliers.length), total: filteredSuppliers.length })}</p>
                 <div className="flex items-center gap-4">
                   {totalPages > 1 && (
                     <div className="flex items-center gap-1">
@@ -1260,9 +1286,9 @@ export default function SuppliersContent() {
                     </div>
                   )}
                   <select value={itemsPerPage} onChange={(e) => setItemsPerPage(Number(e.target.value))} className="h-8 w-24 px-2 py-0 text-sm border border-gray-200 rounded-lg outline-none bg-white">
-                    <option value={12}>12 / page</option>
-                    <option value={24}>24 / page</option>
-                    <option value={48}>48 / page</option>
+                    <option value={12}>{t('{n} / page', { n: 12 })}</option>
+                    <option value={24}>{t('{n} / page', { n: 24 })}</option>
+                    <option value={48}>{t('{n} / page', { n: 48 })}</option>
                   </select>
                 </div>
               </div>
@@ -1283,7 +1309,7 @@ export default function SuppliersContent() {
                   const Icon = config.icon
                   return <div className={`w-10 h-10 rounded-lg ${config.color} flex items-center justify-center`}><Icon className="w-5 h-5" /></div>
                 })()}
-                <h2 className="text-lg font-semibold text-gray-900">{showAddModal ? 'Add Supplier' : 'Edit Supplier'}</h2>
+                <h2 className="text-lg font-semibold text-gray-900">{showAddModal ? t('Add Supplier') : t('Edit Supplier')}</h2>
               </div>
               <button onClick={() => { setShowAddModal(false); setShowEditModal(false); setError(null) }} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg">
                 <X className="w-5 h-5" />
@@ -1316,11 +1342,11 @@ export default function SuppliersContent() {
 
             <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-200 bg-gray-50">
               <button onClick={() => { setShowAddModal(false); setShowEditModal(false); setError(null) }} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
-                Cancel
+                {t('Cancel')}
               </button>
               <button onClick={showAddModal ? handleSaveNew : handleSaveEdit} disabled={saving || !formData.name || !(Array.isArray(formData.types) && formData.types.length > 0)} className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-2">
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                {saving ? 'Saving...' : 'Save Changes'}
+                {saving ? t('Saving...') : t('Save Changes')}
               </button>
             </div>
           </div>
@@ -1354,16 +1380,16 @@ export default function SuppliersContent() {
             {/* Tabs */}
             <div className="px-6 border-b border-gray-200">
               <div className="flex gap-6">
-                <button onClick={() => setViewTab('details')} className={`py-3 text-sm font-medium border-b-2 transition-colors ${viewTab === 'details' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>Details</button>
+                <button onClick={() => setViewTab('details')} className={`py-3 text-sm font-medium border-b-2 transition-colors ${viewTab === 'details' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>{t('Details')}</button>
                 {typesOf(selectedSupplier).map(behaviorOf).some(b => ['transport_company', 'transport', 'driver'].includes(b)) && (
                   <button onClick={() => setViewTab('rates')} className={`py-3 text-sm font-medium border-b-2 transition-colors ${viewTab === 'rates' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
-                    Rates {supplierRates.length > 0 && <span className="ml-1.5 px-1.5 py-0.5 bg-gray-100 rounded text-xs">{supplierRates.length}</span>}
+                    {t('Rates')} {supplierRates.length > 0 && <span className="ml-1.5 px-1.5 py-0.5 bg-gray-100 rounded text-xs">{supplierRates.length}</span>}
                   </button>
                 )}
                 {propertyTypesForRoles(typesOf(selectedSupplier).map(behaviorOf)).length > 0 && (
-                  <button onClick={() => setViewTab('properties')} className={`py-3 text-sm font-medium border-b-2 transition-colors ${viewTab === 'properties' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>Properties</button>
+                  <button onClick={() => setViewTab('properties')} className={`py-3 text-sm font-medium border-b-2 transition-colors ${viewTab === 'properties' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>{t('Properties')}</button>
                 )}
-                <button onClick={() => setViewTab('documents')} className={`py-3 text-sm font-medium border-b-2 transition-colors ${viewTab === 'documents' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>Documents</button>
+                <button onClick={() => setViewTab('documents')} className={`py-3 text-sm font-medium border-b-2 transition-colors ${viewTab === 'documents' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>{t('Documents')}</button>
               </div>
             </div>
 
@@ -1374,39 +1400,39 @@ export default function SuppliersContent() {
                 <SupplierNetworkProfile profile={connected.profiles[selectedSupplier.id]} loadFailed={connected.loadFailed} onRetry={connected.reload} />
               </div>
               {viewTab === 'details' && (
-                <div className="grid grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div className="space-y-4">
-                    <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2"><Users className="w-4 h-4 text-gray-400" /> Contact Information</h3>
+                    <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2"><Users className="w-4 h-4 text-gray-400" /> {t('Contact Information')}</h3>
                     <div className="space-y-3">
-                      {selectedSupplier.contact_name && <div><p className="text-xs text-gray-500">Contact Person</p><p className="text-sm font-medium text-gray-900">{selectedSupplier.contact_name}</p></div>}
-                      {selectedSupplier.contact_email && <div><p className="text-xs text-gray-500">Email</p><a href={`mailto:${selectedSupplier.contact_email}`} className="text-sm font-medium text-primary-600 hover:underline">{selectedSupplier.contact_email}</a></div>}
-                      {selectedSupplier.contact_phone && <div><p className="text-xs text-gray-500">Phone</p><a href={`tel:${selectedSupplier.contact_phone}`} className="text-sm font-medium text-gray-900">{selectedSupplier.contact_phone}</a></div>}
-                      {selectedSupplier.phone2 && <div><p className="text-xs text-gray-500">Phone 2</p><a href={`tel:${selectedSupplier.phone2}`} className="text-sm font-medium text-gray-900">{selectedSupplier.phone2}</a></div>}
+                      {selectedSupplier.contact_name && <div><p className="text-xs text-gray-500">{t('Contact Person')}</p><p className="text-sm font-medium text-gray-900">{selectedSupplier.contact_name}</p></div>}
+                      {selectedSupplier.contact_email && <div><p className="text-xs text-gray-500">{t('Email')}</p><a href={`mailto:${selectedSupplier.contact_email}`} className="text-sm font-medium text-primary-600 hover:underline">{selectedSupplier.contact_email}</a></div>}
+                      {selectedSupplier.contact_phone && <div><p className="text-xs text-gray-500">{t('Phone')}</p><a href={`tel:${selectedSupplier.contact_phone}`} className="text-sm font-medium text-gray-900">{selectedSupplier.contact_phone}</a></div>}
+                      {selectedSupplier.phone2 && <div><p className="text-xs text-gray-500">{t('Phone 2')}</p><a href={`tel:${selectedSupplier.phone2}`} className="text-sm font-medium text-gray-900">{selectedSupplier.phone2}</a></div>}
                       {selectedSupplier.whatsapp && <div><p className="text-xs text-gray-500">WhatsApp</p><a href={`https://wa.me/${selectedSupplier.whatsapp.replace(/[^0-9]/g, '')}`} target="_blank" className="text-sm font-medium text-green-600 hover:underline flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5" />{selectedSupplier.whatsapp}</a></div>}
-                      {selectedSupplier.website && <div><p className="text-xs text-gray-500">Website</p><a href={selectedSupplier.website} target="_blank" className="text-sm font-medium text-primary-600 hover:underline flex items-center gap-1"><Globe className="w-3.5 h-3.5" />{selectedSupplier.website}</a></div>}
+                      {selectedSupplier.website && <div><p className="text-xs text-gray-500">{t('Website')}</p><a href={selectedSupplier.website} target="_blank" className="text-sm font-medium text-primary-600 hover:underline flex items-center gap-1"><Globe className="w-3.5 h-3.5" />{selectedSupplier.website}</a></div>}
                     </div>
                   </div>
                   <div className="space-y-4">
-                    <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2"><MapPin className="w-4 h-4 text-gray-400" /> Location & Details</h3>
+                    <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2"><MapPin className="w-4 h-4 text-gray-400" /> {t('Location & Details')}</h3>
                     <div className="space-y-3">
-                      {citiesLabel(selectedSupplier) && <div><p className="text-xs text-gray-500">{citiesOf(selectedSupplier).length > 1 || selectedSupplier.works_all_cities ? 'Cities' : 'City'}</p><p className="text-sm font-medium text-gray-900">{citiesLabel(selectedSupplier)}</p></div>}
-                      {selectedSupplier.languages && selectedSupplier.languages.length > 0 && <div><p className="text-xs text-gray-500">Languages</p><p className="text-sm font-medium text-gray-900">{selectedSupplier.languages.map((l, i) => <span key={l}>{i > 0 && ', '}<VocabLabel kind="guide_language" value={l} /></span>)}</p></div>}
-                      {selectedSupplier.address && <div><p className="text-xs text-gray-500">Address</p><p className="text-sm font-medium text-gray-900">{selectedSupplier.address}</p></div>}
-                      {selectedSupplier.star_rating && <div><p className="text-xs text-gray-500">Star Rating</p><div className="flex items-center gap-1">{Array.from({ length: parseInt(selectedSupplier.star_rating) || 0 }).map((_, i) => <Star key={i} className="w-4 h-4 text-amber-400 fill-amber-400" />)}</div></div>}
-                      {selectedSupplier.supplier_code && <div><p className="text-xs text-gray-500">Code</p><p className="text-sm font-mono font-medium text-gray-900">{selectedSupplier.supplier_code}</p></div>}
-                      <div><p className="text-xs text-gray-500">Status</p><span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${STATUS_COLORS[selectedSupplier.status]}`}>{selectedSupplier.status}</span></div>
+                      {citiesLabel(selectedSupplier, t('All cities')) && <div><p className="text-xs text-gray-500">{citiesOf(selectedSupplier).length > 1 || selectedSupplier.works_all_cities ? t('Cities') : t('City')}</p><p className="text-sm font-medium text-gray-900">{citiesLabel(selectedSupplier, t('All cities'))}</p></div>}
+                      {selectedSupplier.languages && selectedSupplier.languages.length > 0 && <div><p className="text-xs text-gray-500">{t('Languages')}</p><p className="text-sm font-medium text-gray-900">{selectedSupplier.languages.map((l, i) => <span key={l}>{i > 0 && ', '}<VocabLabel kind="guide_language" value={l} /></span>)}</p></div>}
+                      {selectedSupplier.address && <div><p className="text-xs text-gray-500">{t('Address')}</p><p className="text-sm font-medium text-gray-900">{selectedSupplier.address}</p></div>}
+                      {selectedSupplier.star_rating && <div><p className="text-xs text-gray-500">{t('Star Rating')}</p><div className="flex items-center gap-1">{Array.from({ length: parseInt(selectedSupplier.star_rating) || 0 }).map((_, i) => <Star key={i} className="w-4 h-4 text-amber-400 fill-amber-400" />)}</div></div>}
+                      {selectedSupplier.supplier_code && <div><p className="text-xs text-gray-500">{t('Code')}</p><p className="text-sm font-mono font-medium text-gray-900">{selectedSupplier.supplier_code}</p></div>}
+                      <div><p className="text-xs text-gray-500">{t('Status')}</p><span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${STATUS_COLORS[selectedSupplier.status]}`}>{supplierStatus(i18n, selectedSupplier.status)}</span></div>
                     </div>
                   </div>
-                  <div className="col-span-2 space-y-4 pt-4 border-t border-gray-100">
-                    <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2"><DollarSign className="w-4 h-4 text-gray-400" /> Financial</h3>
+                  <div className="sm:col-span-2 space-y-4 pt-4 border-t border-gray-100">
+                    <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2"><DollarSign className="w-4 h-4 text-gray-400" /> {t('Financial')}</h3>
                     <div className="grid grid-cols-3 gap-4">
-                      {selectedSupplier.default_commission_rate != null && <div className="p-3 bg-gray-50 rounded-lg"><p className="text-xs text-gray-500">Commission Rate</p><p className="text-lg font-semibold text-gray-900">{selectedSupplier.default_commission_rate}%</p></div>}
-                      {selectedSupplier.payment_terms && <div className="p-3 bg-gray-50 rounded-lg"><p className="text-xs text-gray-500">Payment Terms</p><p className="text-sm font-medium text-gray-900">{selectedSupplier.payment_terms?.replace(/_/g, ' ')}</p></div>}
+                      {selectedSupplier.default_commission_rate != null && <div className="p-3 bg-gray-50 rounded-lg"><p className="text-xs text-gray-500">{t('Commission Rate')}</p><p className="text-lg font-semibold text-gray-900">{percent(selectedSupplier.default_commission_rate)}</p></div>}
+                      {selectedSupplier.payment_terms && <div className="p-3 bg-gray-50 rounded-lg"><p className="text-xs text-gray-500">{t('Payment Terms')}</p><p className="text-sm font-medium text-gray-900">{selectedSupplier.payment_terms?.replace(/_/g, ' ')}</p></div>}
                     </div>
                   </div>
                   {selectedSupplier.notes && (
-                    <div className="col-span-2 space-y-2 pt-4 border-t border-gray-100">
-                      <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2"><FileText className="w-4 h-4 text-gray-400" /> Notes</h3>
+                    <div className="sm:col-span-2 space-y-2 pt-4 border-t border-gray-100">
+                      <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2"><FileText className="w-4 h-4 text-gray-400" /> {t('Notes')}</h3>
                       <p className="text-sm text-gray-600 whitespace-pre-wrap">{selectedSupplier.notes}</p>
                     </div>
                   )}
@@ -1420,11 +1446,11 @@ export default function SuppliersContent() {
                   ) : supplierRates.length === 0 ? (
                     <div className="text-center py-8 text-gray-500">
                       <DollarSign className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-                      <p>No rates found for this supplier</p>
+                      <p>{t('No rates found for this supplier')}</p>
                     </div>
                   ) : (
                     <table className="w-full">
-                      <thead><tr className="bg-gray-50"><th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Service</th><th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Vehicle</th><th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Route</th><th className="text-right px-3 py-2 text-xs font-semibold text-gray-600">Rate</th><th className="text-right px-3 py-2 text-xs font-semibold text-gray-600">Non-EU passport</th></tr></thead>
+                      <thead><tr className="bg-gray-50"><th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">{t('Service')}</th><th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">{t('Vehicle')}</th><th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">{t('Route')}</th><th className="text-right px-3 py-2 text-xs font-semibold text-gray-600">{t('Rate', undefined, 'price')}</th><th className="text-right px-3 py-2 text-xs font-semibold text-gray-600">{t('Non-EU passport')}</th></tr></thead>
                       <tbody>{supplierRates.map(rate => (<tr key={rate.id} className="border-t border-gray-100"><td className="px-3 py-2 text-sm font-medium">{rate.service_code}</td><td className="px-3 py-2 text-sm"><VocabLabel kind="vehicle_type" value={rate.vehicle_type} /></td><td className="px-3 py-2 text-sm">{rate.city}{rate.destination_city && ` → ${rate.destination_city}`}</td><td className="px-3 py-2 text-sm text-right font-medium text-green-600">{fmtRate(rate.base_rate_eur, rate, 0)}</td><td className="px-3 py-2 text-sm text-right">{fmtRate(rate.base_rate_non_eur, rate, 0)}</td></tr>))}</tbody>
                     </table>
                   )}
@@ -1452,14 +1478,14 @@ export default function SuppliersContent() {
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center"><Trash2 className="w-5 h-5 text-red-600" /></div>
-              <div><h3 className="text-lg font-semibold text-gray-900">Delete {selectedIds.size} Supplier{selectedIds.size === 1 ? '' : 's'}</h3><p className="text-sm text-gray-500">This action cannot be undone</p></div>
+              <div><h3 className="text-lg font-semibold text-gray-900">{tn(selectedIds.size, { one: 'Delete {count} supplier', other: 'Delete {count} suppliers' })}</h3><p className="text-sm text-gray-500">{t('This action cannot be undone')}</p></div>
             </div>
-            <p className="text-sm text-gray-600 mb-6">Are you sure you want to delete the <strong>{selectedIds.size}</strong> selected supplier{selectedIds.size === 1 ? '' : 's'}? Rates linked to them keep their data but lose the supplier link.</p>
+            <p className="text-sm text-gray-600 mb-6">{tn(selectedIds.size, { one: 'Are you sure you want to delete the selected supplier? Rates linked to it keep their data but lose the supplier link.', other: 'Are you sure you want to delete the {count} selected suppliers? Rates linked to them keep their data but lose the supplier link.' })}</p>
             <div className="flex items-center justify-end gap-3">
-              <button onClick={() => setShowBulkDeleteModal(false)} disabled={bulkDeleting} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50">Cancel</button>
+              <button onClick={() => setShowBulkDeleteModal(false)} disabled={bulkDeleting} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50">{t('Cancel')}</button>
               <button onClick={handleBulkDelete} disabled={bulkDeleting} className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 flex items-center gap-2">
                 {bulkDeleting && <Loader2 className="w-4 h-4 animate-spin" />}
-                {bulkDeleting ? 'Deleting...' : 'Delete Selected'}
+                {bulkDeleting ? t('Deleting...') : t('Delete Selected')}
               </button>
             </div>
           </div>
@@ -1472,15 +1498,15 @@ export default function SuppliersContent() {
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center"><Trash2 className="w-5 h-5 text-red-600" /></div>
-              <div><h3 className="text-lg font-semibold text-gray-900">Delete Supplier</h3><p className="text-sm text-gray-500">This action cannot be undone</p></div>
+              <div><h3 className="text-lg font-semibold text-gray-900">{t('Delete Supplier')}</h3><p className="text-sm text-gray-500">{t('This action cannot be undone')}</p></div>
             </div>
-            <p className="text-sm text-gray-600 mb-6">Are you sure you want to delete <strong>{selectedSupplier.name}</strong>?</p>
+            <p className="text-sm text-gray-600 mb-6">{t('Are you sure you want to delete {name}?', { name: selectedSupplier.name })}</p>
             {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{error}</div>}
             <div className="flex items-center justify-end gap-3">
-              <button onClick={() => { setShowDeleteModal(false); setError(null) }} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
+              <button onClick={() => { setShowDeleteModal(false); setError(null) }} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">{t('Cancel')}</button>
               <button onClick={handleDelete} disabled={saving} className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 flex items-center gap-2">
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                {saving ? 'Deleting...' : 'Delete'}
+                {saving ? t('Deleting...') : t('Delete')}
               </button>
             </div>
           </div>

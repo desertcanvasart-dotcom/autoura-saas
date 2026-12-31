@@ -2,6 +2,7 @@
 
 import { Suspense } from 'react'
 import { Loader2 } from 'lucide-react'
+import { msg } from '@/lib/i18n/core'
 import UrlTabs, { type UrlTab } from '@/components/nav/UrlTabs'
 import SuppliersContent from './suppliers-content'
 import NetworkSuppliersView from './_views/NetworkSuppliersView'
@@ -10,8 +11,8 @@ import NetworkSuppliersView from './_views/NetworkSuppliersView'
 // supplier deep link (?supplier=<id>&tab=documents) still opens on "My
 // suppliers": an unknown tab key falls back to the first tab.
 const TABS: UrlTab[] = [
-  { key: 'mine', label: 'My suppliers', roles: ['admin', 'manager'], render: () => <SuppliersContent /> },
-  { key: 'network', label: 'Network', roles: ['admin', 'manager'], render: () => <NetworkSuppliersView /> },
+  { key: 'mine', label: msg('My suppliers'), roles: ['admin', 'manager'], render: () => <SuppliersContent /> },
+  { key: 'network', label: msg('Network'), roles: ['admin', 'manager'], render: () => <NetworkSuppliersView /> },
 ]
 
 export default function SuppliersPage() {
@@ -23,7 +24,7 @@ export default function SuppliersPage() {
         </div>
       }
     >
-      <UrlTabs tabs={TABS} label="Suppliers" />
+      <UrlTabs tabs={TABS} label={msg('Suppliers')} />
     </Suspense>
   )
 }

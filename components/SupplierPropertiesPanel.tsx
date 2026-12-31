@@ -17,7 +17,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Loader2, Pencil, Plus, Ship, Building2, TrainFront, Trash2, X, MapPin } from 'lucide-react'
 import PositionPicker, { type PickedPosition } from '@/components/maps/PositionPicker'
 import { googleMapsLink } from '@/lib/maps/position'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 import CitySelect from '@/components/CitySelect'
+import { supplierRefusal } from '@/components/suppliers/supplier-words'
 import { VocabSelect, VocabLabel } from '@/components/vocabulary'
 import {
   PROPERTY_TYPES,
@@ -59,6 +62,8 @@ const EMPTY = (type: PropertyType): Draft => ({
 })
 
 export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: Props) {
+  const i18n = useI18n()
+  const { t } = i18n
 
   const allowedTypes = propertyTypesForRoles(supplierRoles)
   // Roles decide the kinds on offer; a supplier with no matching role (older
@@ -77,9 +82,9 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
       const res = await fetch(`/api/suppliers/${supplierId}/properties`)
       const data = await res.json().catch(() => ({}))
       if (res.ok && data.success) setProperties(data.data || [])
-      else setError(data.error || 'Could not load properties')
+      else setError(data.error || msg('Could not load properties'))
     } catch {
-      setError('Could not load properties')
+      setError(msg('Could not load properties'))
     } finally {
       setLoading(false)
     }
@@ -108,7 +113,7 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) {
-        setError(data.error || 'Could not save the property')
+        setError(data.error || msg('Could not save the property'))
         return
       }
       setDraft(null)
@@ -123,7 +128,7 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
     const res = await fetch(`/api/suppliers/${supplierId}/properties/${p.id}`, { method: 'DELETE' })
     const data = await res.json().catch(() => ({}))
     if (!res.ok || !data.success) {
-      setError(data.error || 'Could not delete the property')
+      setError(data.error || msg('Could not delete the property'))
       return
     }
     await load()
@@ -135,20 +140,20 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
 
   return (
     <div className="space-y-4">
-      {error && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{error}</div>}
+      {error && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{supplierRefusal(i18n, error)}</div>}
 
       {properties.length === 0 && !draft && (
         <div className="text-center py-6 text-gray-500">
           <Ship className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-          <p className="text-sm">No properties yet. Add the ships, hotels or trains this supplier operates.</p>
+          <p className="text-sm">{t('No properties yet. Add the ships, hotels or trains this supplier operates.')}</p>
         </div>
       )}
 
       {properties.length > 0 && (
         <div className="flex items-center justify-end gap-2 text-xs text-gray-600">
-          <span>{properties.filter(p => p.lat == null).length} of {properties.length} not on the map</span>
+          <span>{t('{missing} of {total} not on the map', { missing: properties.filter(p => p.lat == null).length, total: properties.length })}</span>
           <label className="inline-flex items-center gap-1">
-            <input type="checkbox" checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} /> Missing only
+            <input type="checkbox" checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} /> {t('Missing only')}
           </label>
         </div>
       )}
@@ -157,11 +162,11 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
         <table className="w-full">
           <thead>
             <tr className="bg-gray-50">
-              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Name</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Kind</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">City</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Map</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">Contact</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">{t('Name')}</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">{t('Kind')}</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">{t('City')}</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">{t('Map')}</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold text-gray-600">{t('Contact')}</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
@@ -175,7 +180,7 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
                     {p.category && <span className="px-1.5 py-0.5 bg-gray-100 rounded text-xs text-gray-600"><VocabLabel kind="tier" value={p.category} /></span>}
                   </td>
                   <td className="px-3 py-2 text-sm text-gray-600">
-                    {PROPERTY_TYPE_LABELS[p.property_type] ?? p.property_type}
+                    {t(PROPERTY_TYPE_LABELS[p.property_type] ?? p.property_type)}
                     {p.property_type === 'hotel' && p.accommodation_type && (
                       <span className="text-xs text-gray-400 block"><VocabLabel kind="hotel_property_type" value={p.accommodation_type} /></span>
                     )}
@@ -183,8 +188,8 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
                   <td className="px-3 py-2 text-sm text-gray-600">{p.city || '—'}</td>
                   <td className="px-3 py-2 text-sm">
                     {p.lat != null && p.lng != null
-                      ? <a href={googleMapsLink({ lat: p.lat, lng: p.lng })} target="_blank" rel="noopener noreferrer" title="On the map: check it" className="inline-flex text-emerald-600"><MapPin className="w-4 h-4" /></a>
-                      : <span className="text-xs text-amber-700" title="Not on the map yet">Missing</span>}
+                      ? <a href={googleMapsLink({ lat: p.lat, lng: p.lng })} target="_blank" rel="noopener noreferrer" title={t('On the map: check it')} className="inline-flex text-emerald-600"><MapPin className="w-4 h-4" /></a>
+                      : <span className="text-xs text-amber-700" title={t('Not on the map yet')}>{t('Missing')}</span>}
                   </td>
                   <td className="px-3 py-2 text-sm text-gray-600">
                     {p.contact_name || '—'}
@@ -196,10 +201,10 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
                       city: p.city || '', category: p.category || '', accommodation_type: p.accommodation_type || '',
                       contact_name: p.contact_name || '', contact_phone: p.contact_phone || '', contact_email: p.contact_email || '',
                       position: p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng, position_source: (p.position_source as PickedPosition['position_source']) || 'pin' } : null,
-                    })} className="p-1.5 text-gray-400 hover:text-primary-600" title="Edit">
+                    })} className="p-1.5 text-gray-400 hover:text-primary-600" title={t('Edit')}>
                       <Pencil className="w-4 h-4" />
                     </button>
-                    <button type="button" onClick={() => void remove(p)} className="p-1.5 text-gray-400 hover:text-red-600" title="Delete">
+                    <button type="button" onClick={() => void remove(p)} className="p-1.5 text-gray-400 hover:text-red-600" title={t('Delete')}>
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </td>
@@ -213,7 +218,7 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
       {draft ? (
         <div className="border border-gray-200 rounded-lg p-4 space-y-3 bg-gray-50">
           <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold text-gray-900">{draft.id ? 'Edit property' : 'Add property'}</h4>
+            <h4 className="text-sm font-semibold text-gray-900">{draft.id ? t('Edit property') : t('Add property')}</h4>
             <button type="button" onClick={() => setDraft(null)} className="p-1 text-gray-400 hover:text-gray-600"><X className="w-4 h-4" /></button>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -221,7 +226,7 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
                 answer, so the field is not shown; it is fixed once saved. */}
             {kindChoices.length > 1 && (
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Kind</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Kind')}</label>
                 <select
                   value={draft.property_type}
                   onChange={e => setDraft({ ...draft, property_type: e.target.value as PropertyType, accommodation_type: '' })}
@@ -229,54 +234,54 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                 >
                   {kindChoices.map(pt => (
-                    <option key={pt} value={pt}>{PROPERTY_TYPE_LABELS[pt]}</option>
+                    <option key={pt} value={pt}>{t(PROPERTY_TYPE_LABELS[pt])}</option>
                   ))}
                 </select>
               </div>
             )}
             <div className={kindChoices.length > 1 ? '' : 'col-span-2'}>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Name *</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('Name *')}</label>
               <input value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
             </div>
             {draft.property_type === 'hotel' && (
               <div className="col-span-2">
-                <label className="block text-xs font-medium text-gray-600 mb-1">Accommodation type</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Accommodation type')}</label>
                 {/* The agency's words (Settings → Your vocabulary → Accommodation
                     types). Hotel rates picked from this property inherit it. */}
-                <VocabSelect kind="hotel_property_type" value={draft.accommodation_type} onChange={accommodation_type => setDraft({ ...draft, accommodation_type })} placeholder="Not classified" />
+                <VocabSelect kind="hotel_property_type" value={draft.accommodation_type} onChange={accommodation_type => setDraft({ ...draft, accommodation_type })} placeholder={t('Not classified')} />
               </div>
             )}
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">City</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('City')}</label>
               <CitySelect value={draft.city} onChange={city => setDraft({ ...draft, city })} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Category</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('Category')}</label>
               {/* The property's tier, in the agency's words (Settings → Your vocabulary). */}
-              <VocabSelect kind="tier" value={draft.category} onChange={category => setDraft({ ...draft, category })} placeholder="Select Category..." />
+              <VocabSelect kind="tier" value={draft.category} onChange={category => setDraft({ ...draft, category })} placeholder={t('Select Category...')} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Contact name</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('Contact name')}</label>
               <input value={draft.contact_name} onChange={e => setDraft({ ...draft, contact_name: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Contact phone</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('Contact phone')}</label>
               <input value={draft.contact_phone} onChange={e => setDraft({ ...draft, contact_phone: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
             </div>
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-gray-600 mb-1">Contact email</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('Contact email')}</label>
               <input type="email" value={draft.contact_email} onChange={e => setDraft({ ...draft, contact_email: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
             </div>
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-gray-600 mb-1">Where it is</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('Where it is')}</label>
               <PositionPicker value={draft.position} onChange={position => setDraft({ ...draft, position })} name={draft.name} city={draft.city} />
             </div>
           </div>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setDraft(null)} className="px-3 py-1.5 text-sm text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
+            <button type="button" onClick={() => setDraft(null)} className="px-3 py-1.5 text-sm text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">{t('Cancel')}</button>
             <button type="button" onClick={() => void save()} disabled={saving || !draft.name.trim()} className="px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-2">
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-              Save
+              {t('Save')}
             </button>
           </div>
         </div>
@@ -286,7 +291,7 @@ export default function SupplierPropertiesPanel({ supplierId, supplierRoles }: P
           onClick={() => setDraft(EMPTY(allowedTypes[0] ?? 'ship'))}
           className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-600 border border-primary-200 rounded-lg hover:bg-primary-50"
         >
-          <Plus className="w-4 h-4" /> Add property
+          <Plus className="w-4 h-4" /> {t('Add property')}
         </button>
       )}
     </div>

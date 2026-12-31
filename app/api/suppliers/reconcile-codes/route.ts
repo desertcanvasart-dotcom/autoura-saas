@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -30,13 +31,13 @@ export async function POST(request: NextRequest) {
     if (denied) return denied
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
 
     const body = await request.json()
     const { csvData, dryRun = false } = body
     if (!csvData || typeof csvData !== 'string') {
-      return NextResponse.json({ success: false, error: 'csvData is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('csvData is required') }, { status: 400 })
     }
 
     const parsed = Papa.parse<Record<string, string>>(csvData, {
@@ -45,12 +46,12 @@ export async function POST(request: NextRequest) {
       transformHeader: (h: string) => h.trim(),
     })
     if (parsed.errors.length > 0) {
-      return NextResponse.json({ success: false, error: 'CSV parsing failed', details: parsed.errors.slice(0, 10) }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('CSV parsing failed'), details: parsed.errors.slice(0, 10) }, { status: 400 })
     }
 
     const incoming = (parsed.data || []).map(readIncomingRow).filter((r) => r.code)
     if (incoming.length === 0) {
-      return NextResponse.json({ success: false, error: 'No rows with a Code column were found' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('No rows with a Code column were found') }, { status: 400 })
     }
 
     // This tenant's suppliers. Match on the current contact_* fields, falling
@@ -101,6 +102,6 @@ export async function POST(request: NextRequest) {
       unresolved: plan.rows.filter((r) => r.status === 'ambiguous' || r.status === 'no_match' || r.status === 'conflict'),
     })
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error?.message || 'Reconcile failed' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error?.message || msg('Reconcile failed') }, { status: 500 })
   }
 }

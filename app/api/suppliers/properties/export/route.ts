@@ -9,6 +9,7 @@
 // Each row carries its Property ID so a RENAME survives the round-trip, and its
 // supplier's portable CODE so the file still means something in another install.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import Papa from 'papaparse'
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
     }
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
 
     const body = await request.json().catch(() => ({}))

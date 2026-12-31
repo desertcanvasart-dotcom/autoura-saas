@@ -7,6 +7,7 @@
 //  - the address can be pointed at another Nominatim service (MAP_SEARCH_URL).
 // What comes back is a list to choose from; a person confirms the pin.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { shapeResults } from '@/lib/maps/search'
@@ -33,10 +34,10 @@ export async function GET(request: NextRequest) {
 
   const q = (request.nextUrl.searchParams.get('q') ?? '').trim().slice(0, 200)
   const city = (request.nextUrl.searchParams.get('city') ?? '').trim().slice(0, 80)
-  if (q.length < 3) return NextResponse.json({ success: false, error: 'Type at least 3 letters to search.' }, { status: 400 })
+  if (q.length < 3) return NextResponse.json({ success: false, error: msg('Type at least 3 letters to search.') }, { status: 400 })
 
   if (!(await takeSlot())) {
-    return NextResponse.json({ success: false, error: 'Searches are busy right now. Try again in a few seconds.' }, { status: 429 })
+    return NextResponse.json({ success: false, error: msg('Searches are busy right now. Try again in a few seconds.') }, { status: 429 })
   }
 
   const url = new URL(SEARCH_URL)
@@ -53,6 +54,6 @@ export async function GET(request: NextRequest) {
       attribution: 'Search results © OpenStreetMap contributors',
     }, { headers: { 'Cache-Control': 'no-store' } })
   } catch {
-    return NextResponse.json({ success: false, error: 'The map search did not answer. Try again, or paste a map link instead.' }, { status: 502 })
+    return NextResponse.json({ success: false, error: msg('The map search did not answer. Try again, or paste a map link instead.') }, { status: 502 })
   }
 }

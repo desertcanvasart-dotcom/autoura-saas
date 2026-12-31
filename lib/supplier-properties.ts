@@ -6,6 +6,8 @@
 // tenant-scoped). Ships first; hotel and train are declared so later phases
 // change no vocabulary, only UI + rate linkage.
 
+import { msg } from '@/lib/i18n/core'
+
 export const PROPERTY_TYPES = ['ship', 'hotel', 'train'] as const
 export type PropertyType = (typeof PROPERTY_TYPES)[number]
 
@@ -45,8 +47,8 @@ export function propertyTypesForRoles(types: string[] | null | undefined): Prope
 }
 
 export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
-  ship: 'Ship',
-  hotel: 'Hotel',
-  train: 'Train',
+  ship: msg('Ship'),
+  hotel: msg('Hotel'),
+  train: msg('Train'),
 }
 

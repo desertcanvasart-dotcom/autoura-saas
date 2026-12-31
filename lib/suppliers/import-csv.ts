@@ -22,6 +22,7 @@
 // should land as unclassified rows to reclassify, not bounce 64 times
 // (which is exactly what happened on first use).
 
+import { msg } from '@/lib/i18n/core'
 import Papa from 'papaparse'
 import { resolveVocabularyKey } from '@/lib/vocabulary'
 import {
@@ -177,7 +178,7 @@ export function parseSuppliersCsv(csvData: string): SupplierImportParseResult {
     const properties = parsePropertiesCell(propertyCell)
     const name = String(record.name ?? '').trim()
     if (!name) {
-      refused.push({ row: rowNum, reason: 'missing Name' })
+      refused.push({ row: rowNum, reason: msg('missing Name') })
       return
     }
     const typeGiven = Boolean(record.type)

@@ -7,6 +7,7 @@
 // the session token (30 days, stored as a hash). Suppliers are never tenant
 // users; everything here is used by service-role routes.
 
+import { msg } from '@/lib/i18n/core'
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import { formatPhoneForWhatsApp } from '@/lib/communication-utils'
 
@@ -163,9 +164,9 @@ export function signInReadiness(
   whatsAppCodes = false,
 ): { ok: boolean; reason: string | null } {
   const numbers = [record.whatsapp, record.phone, record.contact_phone].filter((p): p is string => !!p && !!p.trim())
-  if (numbers.length === 0) return { ok: false, reason: 'No phone number on this supplier — they cannot sign in (their page link still works).' }
-  if (!whatsAppCodes && codeEmails([record]).length === 0) return { ok: false, reason: 'No email on this supplier — they cannot sign in yet (the code goes by email). Their page link still works.' }
+  if (numbers.length === 0) return { ok: false, reason: msg('No phone number on this supplier — they cannot sign in (their page link still works).') }
+  if (!whatsAppCodes && codeEmails([record]).length === 0) return { ok: false, reason: msg('No email on this supplier — they cannot sign in yet (the code goes by email). Their page link still works.') }
   const international = numbers.some(p => /^[0-9]{8,15}$/.test(formatPhoneForWhatsApp(p, agencyCountry)) && !formatPhoneForWhatsApp(p, agencyCountry).startsWith('0'))
-  if (!international) return { ok: false, reason: 'Their number has no country code and your agency has no country set — set it in Settings → Company so they can sign in.' }
+  if (!international) return { ok: false, reason: msg('Their number has no country code and your agency has no country set — set it in Settings → Company so they can sign in.') }
   return { ok: true, reason: null }
 }

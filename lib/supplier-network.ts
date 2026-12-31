@@ -6,6 +6,8 @@
 // using the network adds it to its OWN book. Prices are agreed per request —
 // nothing here carries a rate, a phone or an email.
 
+import { msg } from '@/lib/i18n/core'
+
 export const SOURCING = ['own', 'network', 'both'] as const
 export type Sourcing = (typeof SOURCING)[number]
 
@@ -26,12 +28,12 @@ export function usesNetwork(sourcing: string | null | undefined): boolean {
 
 /** The kinds of supplier a profile may say it is (the same words as supplier_type). */
 export const NETWORK_KINDS: Record<string, string> = {
-  transport_company: 'Transport',
-  guide: 'Guide',
-  restaurant: 'Restaurant',
-  hotel: 'Hotel',
-  cruise: 'Nile cruise',
-  activity_provider: 'Activities',
+  transport_company: msg('Transport'),
+  guide: msg('Guide'),
+  restaurant: msg('Restaurant'),
+  hotel: msg('Hotel'),
+  cruise: msg('Nile cruise'),
+  activity_provider: msg('Activities'),
 }
 
 export interface PublicProfile {
