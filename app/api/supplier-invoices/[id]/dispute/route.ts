@@ -1,4 +1,5 @@
 // POST /api/supplier-invoices/[id]/dispute
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
@@ -33,7 +34,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       cancel: { from: ['received', 'matched', 'approved', 'disputed'], set: { status: 'cancelled' } },
     }
     const move = moves[action]
-    if (!move) return NextResponse.json({ success: false, error: 'action must be dispute, resolve or cancel' }, { status: 400 })
+    if (!move) return NextResponse.json({ success: false, error: msg('action must be dispute, resolve or cancel') }, { status: 400 })
 
     const { data, error } = await supabase
       .from('supplier_invoices')
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (error) return NextResponse.json({ success: false, error: `Failed to ${action}` }, { status: 500 })
     if (!data) {
       const { data: probe } = await supabase.from('supplier_invoices').select('status').eq('id', id).maybeSingle()
-      if (!probe) return NextResponse.json({ success: false, error: 'Supplier invoice not found' }, { status: 404 })
+      if (!probe) return NextResponse.json({ success: false, error: msg('Supplier invoice not found') }, { status: 404 })
       return NextResponse.json({ success: false, error: `A ${probe.status} invoice cannot be ${action === 'dispute' ? 'disputed' : action === 'resolve' ? 'resolved' : 'cancelled'}` }, { status: 409 })
     }
     // Resolving re-derives the match from the linked expenses.
@@ -53,6 +54,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, data })
   } catch (e: any) {
     console.error('dispute error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

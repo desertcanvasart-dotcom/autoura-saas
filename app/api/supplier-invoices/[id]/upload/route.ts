@@ -1,4 +1,5 @@
 // POST /api/supplier-invoices/[id]/upload — attach the source document.
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
@@ -38,18 +39,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const formData = await request.formData()
     const file = formData.get('file') as File
-    if (!file) return NextResponse.json({ success: false, error: 'No file provided' }, { status: 400 })
-    if (file.size > MAX) return NextResponse.json({ success: false, error: 'File too large (max 20MB)' }, { status: 400 })
+    if (!file) return NextResponse.json({ success: false, error: msg('No file provided') }, { status: 400 })
+    if (file.size > MAX) return NextResponse.json({ success: false, error: msg('File too large (max 20MB)') }, { status: 400 })
     // A document, not any file: PDF or an image.
     if (!/^(application\/pdf|image\/(png|jpeg|webp|gif))$/.test(file.type)) {
-      return NextResponse.json({ success: false, error: 'Upload a PDF or an image (PNG, JPG, WebP, GIF)' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Upload a PDF or an image (PNG, JPG, WebP, GIF)') }, { status: 400 })
     }
 
     // The invoice first, as the caller sees it (RLS): the file was written
     // with the service key before this check, leaving an orphan behind a bad id.
     const { data: existing } = await supabase
       .from('supplier_invoices').select('id, document_storage_path').eq('id', id).maybeSingle()
-    if (!existing) return NextResponse.json({ success: false, error: 'Supplier invoice not found' }, { status: 404 })
+    if (!existing) return NextResponse.json({ success: false, error: msg('Supplier invoice not found') }, { status: 404 })
 
     const buffer = Buffer.from(await file.arrayBuffer())
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     if (up.error) {
       console.error('upload error:', up.error.message)
-      return NextResponse.json({ success: false, error: 'Failed to upload document' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to upload document') }, { status: 500 })
     }
 
     // Only the PATH is persisted. `document_url` stays reserved for the
@@ -82,7 +83,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq('id', id).select().single()
     if (error) {
       await admin().storage.from(BUCKET).remove([filePath])
-      return NextResponse.json({ success: false, error: 'Failed to attach the document to the invoice' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to attach the document to the invoice') }, { status: 500 })
     }
     // The document it replaces is removed (each upload left the last behind).
     const previous = (existing as { document_storage_path?: string | null }).document_storage_path
@@ -95,6 +96,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, data })
   } catch (e: any) {
     console.error('upload route error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense } from 'react'
+import { msg } from '@/lib/i18n/core'
 import UrlTabs, { type UrlTab } from '@/components/nav/UrlTabs'
 import SupplierInvoicesView from './_views/SupplierInvoicesView'
 import PayablesView from './_views/PayablesView'
@@ -13,15 +14,15 @@ import ToPayView from './_views/ToPayView'
 // approved), by supplier and age — whether or not an invoice came in.
 const AM = ['admin', 'manager'] as const
 const TABS: UrlTab[] = [
-  { key: 'to-pay', label: 'To pay', roles: [...AM], render: () => <ToPayView /> },
-  { key: 'bills', label: 'Bills', roles: [...AM], render: () => <SupplierInvoicesView /> },
-  { key: 'payables', label: 'Payables', roles: [...AM], render: () => <PayablesView /> },
+  { key: 'to-pay', label: msg('To pay'), roles: [...AM], render: () => <ToPayView /> },
+  { key: 'bills', label: msg('Bills'), roles: [...AM], render: () => <SupplierInvoicesView /> },
+  { key: 'payables', label: msg('Payables'), context: 'costs', roles: [...AM], render: () => <PayablesView /> },
 ]
 
 export default function SupplierBillsPage() {
   return (
     <Suspense fallback={null}>
-      <UrlTabs tabs={TABS} label="Supplier bills" />
+      <UrlTabs tabs={TABS} label={msg('Supplier bills')} />
     </Suspense>
   )
 }

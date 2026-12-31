@@ -17,12 +17,14 @@ import {
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
 import {
-  METHOD_LABEL, PAY_METHODS, PAY_RULES, PAY_TYPES, PAY_TYPE_LABEL, payTypeOf, termText,
+  PAY_METHODS, PAY_RULES, PAY_TYPES, payTypeOf,
   type PayTerm, type PayType, type ToPayLine, type ToPaySupplier,
 } from '@/lib/supplier-payments'
 import { todayLocal } from '@/lib/today'
-import { monthLabel, shiftMonth, type Statement } from '@/lib/supplier-statement'
-import { BUCKETS, BUCKET_LABEL, bucketCounts, dueHint, inBucket, oldOwed, sumMoney, type Bucket } from '@/lib/supplier-payments-view'
+import { msg } from '@/lib/i18n/core'
+import { shiftMonth, type Statement } from '@/lib/supplier-statement'
+import { BUCKETS, BUCKET_LABEL, bucketCounts, inBucket, oldOwed, sumMoney, type Bucket } from '@/lib/supplier-payments-view'
+import { useSupplierBillWords } from '../useSupplierBillWords'
 
 type Money = Array<{ currency: string; amount: number }>
 interface Payment {
@@ -37,25 +39,23 @@ interface Data {
   payments: Payment[]
 }
 
-const money = (n: number, c: string) => `${c} ${Math.round(n).toLocaleString('en-GB')}`
-const several = (list: Money) => list.map(m => money(m.amount, m.currency)).join(' + ') || 'Nothing'
-const day = (iso: string | null | undefined) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '')
 const RULE_LABEL: Record<PayTerm['rule'], string> = {
-  before: 'Days before the service', on_day: 'On the day', after: 'Days after the service', monthly: 'Monthly, by day', when_booked: 'When confirmed',
+  before: msg('Days before the service'), on_day: msg('On the day'), after: msg('Days after the service'), monthly: msg('Monthly, by day'), when_booked: msg('When confirmed'),
 }
 
 async function call(url: string, init: RequestInit): Promise<{ ok: boolean; error?: string; warning?: string }> {
   try {
     const res = await fetch(url, init)
     const body = await res.json().catch(() => ({}))
-    return res.ok && body?.success ? { ok: true, warning: body.warning } : { ok: false, error: body?.error || 'It did not work. Try again.' }
+    return res.ok && body?.success ? { ok: true, warning: body.warning } : { ok: false, error: body?.error || msg('It did not work. Try again.') }
   } catch {
-    return { ok: false, error: 'No connection. Try again.' }
+    return { ok: false, error: msg('No connection. Try again.') }
   }
 }
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
 export default function ToPayView() {
+  const { t, tn, cash, several } = useSupplierBillWords()
   const [data, setData] = useState<Data | null>(null)
   const [failed, setFailed] = useState<'error' | 'off' | null>(null)
   const [bucket, setBucket] = useState<Bucket | null>(null)
@@ -78,15 +78,15 @@ export default function ToPayView() {
   }, [])
   useEffect(() => { void load() }, [load])
 
-  if (failed === 'off') return <p className="text-sm text-gray-600">What is owed to suppliers is for managers and admins.</p>
+  if (failed === 'off') return <p className="text-sm text-gray-600">{t('What is owed to suppliers is for managers and admins.')}</p>
   if (failed === 'error') {
     return (
       <p className="bg-white rounded-xl border border-gray-200 p-4 text-sm text-red-700">
-        What is owed to suppliers could not be loaded. <button type="button" onClick={() => void load()} className="font-medium underline">Retry</button>
+        {t('What is owed to suppliers could not be loaded.')} <button type="button" onClick={() => void load()} className="font-medium underline">{t('Retry')}</button>
       </p>
     )
   }
-  if (!data) return <p className="flex items-center gap-2 text-sm text-gray-500 p-2" role="status"><Loader2 className="w-4 h-4 animate-spin" />Loading…</p>
+  if (!data) return <p className="flex items-center gap-2 text-sm text-gray-500 p-2" role="status"><Loader2 className="w-4 h-4 animate-spin" />{t('Loading…')}</p>
 
   const q = query.trim().toLowerCase()
   const matches = (s: ToPaySupplier) => !q || s.name.toLowerCase().includes(q)
@@ -101,8 +101,8 @@ export default function ToPayView() {
   const old = oldOwed(owing, data.today)
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" role="group" aria-label="Show what is due">
+    <div className="p-4 sm:p-6 space-y-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" role="group" aria-label={t('Show what is due')}>
         {BUCKETS.map(k => {
           const on = bucket === k
           const total = data.totals[k]
@@ -111,8 +111,8 @@ export default function ToPayView() {
             <button key={k} type="button" onClick={() => setBucket(on ? null : k)} aria-pressed={on}
               className={`rounded-xl border px-4 py-3 min-w-0 text-left transition ${late ? 'bg-red-50/70 border-red-200 hover:border-red-300' : 'bg-white border-gray-200 hover:border-gray-300'} ${on ? `ring-2 ring-offset-2 ring-offset-gray-50 ${late ? 'ring-red-500' : 'ring-gray-800'}` : bucket ? 'opacity-60 hover:opacity-100' : ''}`}>
               <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-                <span className={`text-xs font-medium uppercase tracking-wide whitespace-nowrap ${late ? 'text-red-700' : 'text-gray-500'}`}>{BUCKET_LABEL[k]}</span>
-                {counts[k] > 0 && <span className="text-xs text-gray-500 whitespace-nowrap">{counts[k]} supplier{counts[k] === 1 ? '' : 's'}</span>}
+                <span className={`text-xs font-medium uppercase tracking-wide whitespace-nowrap ${late ? 'text-red-700' : 'text-gray-500'}`}>{t(BUCKET_LABEL[k], undefined, 'amount')}</span>
+                {counts[k] > 0 && <span className="text-xs text-gray-500 whitespace-nowrap">{tn(counts[k], { one: '{count} supplier', other: '{count} suppliers' })}</span>}
               </span>
               <Amounts list={total} className={`mt-1 text-base font-semibold ${late ? 'text-red-700' : 'text-gray-900'}`} empty={<span className="text-gray-300">—</span>} />
             </button>
@@ -123,17 +123,17 @@ export default function ToPayView() {
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm text-gray-600 mr-auto" role="status">
           {bucket
-            ? <>Showing <span className="font-medium text-gray-900">{BUCKET_LABEL[bucket].toLowerCase()}</span> only. <button type="button" onClick={() => setBucket(null)} className="underline">Show all</button></>
-            : 'Everything still owed. Click a box above to see only that.'}
+            ? <>{t('Showing only: {what}.', { what: t(BUCKET_LABEL[bucket], undefined, 'amount').toLowerCase() })} <button type="button" onClick={() => setBucket(null)} className="underline">{t('Show all')}</button></>
+            : t('Everything still owed. Click a box above to see only that.')}
         </p>
         {named.length > 0 && (
           <button type="button" onClick={() => setPicking(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
-            <FileText className="w-4 h-4" aria-hidden />Statement
+            <FileText className="w-4 h-4" aria-hidden />{t('Statement')}
           </button>
         )}
         <div className="relative flex-1 min-w-[12rem] sm:flex-none sm:w-72">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden />
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Supplier, booking or service" aria-label="Search"
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder={t('Supplier, booking or service')} aria-label={t('Search')}
             className="w-full rounded-lg border border-gray-300 bg-white py-1.5 pl-8 pr-2 text-sm" />
         </div>
       </div>
@@ -145,12 +145,12 @@ export default function ToPayView() {
 
       {shown.length === 0 ? (
         <p className="bg-white rounded-xl border border-gray-200 p-4 text-sm text-gray-600">
-          {owing.length ? (unchosen.length ? 'Nothing else in this view.' : 'Nothing in this view.') : 'Nothing is owed to suppliers. Supplier lines appear here once a booking has them.'}
+          {owing.length ? (unchosen.length ? t('Nothing else in this view.') : t('Nothing in this view.')) : t('Nothing is owed to suppliers. Supplier lines appear here once a booking has them.')}
         </p>
       ) : (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
           <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_15rem_10rem] gap-4 border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-gray-500">
-            <span>Supplier</span><span>Next due</span><span className="text-right">Left to pay</span>
+            <span>{t('Supplier')}</span><span>{t('Next due')}</span><span className="text-right">{t('Left to pay')}</span>
           </div>
           <ul className="divide-y divide-gray-100">
             {shown.map(s => (
@@ -160,26 +160,26 @@ export default function ToPayView() {
           </ul>
         </div>
       )}
-      {data.noPrice > 0 && <p className="text-xs text-gray-500">{data.noPrice} line{data.noPrice === 1 ? ' has' : 's have'} no price yet and {data.noPrice === 1 ? 'is' : 'are'} not counted.</p>}
+      {data.noPrice > 0 && <p className="text-xs text-gray-500">{tn(data.noPrice, { one: '{count} line has no price yet and is not counted.', other: '{count} lines have no price yet and are not counted.' })}</p>}
 
       <div className="space-y-2 pt-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Records and settings</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{t('Records and settings')}</p>
         <Payments payments={data.payments} reload={load} />
         <CompanyTerms />
       </div>
 
       {picking && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Statement for a supplier">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={t('Statement for a supplier')}>
           <div className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white p-5 space-y-3">
-            <h2 className="text-base font-semibold text-gray-900">Statement for a month</h2>
-            <label className="block text-sm text-gray-700">Supplier
+            <h2 className="text-base font-semibold text-gray-900">{t('Statement for a month')}</h2>
+            <label className="block text-sm text-gray-700">{t('Supplier')}
               <select defaultValue="" onChange={e => { const g = named.find(n => n.key === e.target.value); if (g) { setStatementFor({ key: g.key, name: g.name }); setPicking(false) } }}
                 className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm">
-                <option value="" disabled>Choose…</option>
+                <option value="" disabled>{t('Choose…')}</option>
                 {named.map(n => <option key={n.key} value={n.key}>{n.name}</option>)}
               </select>
             </label>
-            <div className="flex justify-end"><button type="button" onClick={() => setPicking(false)} className="rounded-lg px-3 py-1.5 text-sm text-gray-600">Cancel</button></div>
+            <div className="flex justify-end"><button type="button" onClick={() => setPicking(false)} className="rounded-lg px-3 py-1.5 text-sm text-gray-600">{t('Cancel')}</button></div>
           </div>
         </div>
       )}
@@ -191,8 +191,9 @@ export default function ToPayView() {
 
 /** Amounts, one currency per line. */
 function Amounts({ list, className = '', empty = '—' }: { list: Money; className?: string; empty?: ReactNode }) {
+  const { cash } = useSupplierBillWords()
   if (!list.length) return <span className={`block ${className}`}>{empty}</span>
-  return <span className={`block tabular-nums ${className}`}>{list.map(m => <span key={m.currency} className="block whitespace-nowrap">{money(m.amount, m.currency)}</span>)}</span>
+  return <span className={`block tabular-nums ${className}`}>{list.map(m => <span key={m.currency} className="block whitespace-nowrap">{cash(m.amount, m.currency)}</span>)}</span>
 }
 
 const TYPE_ICON: Record<PayType, LucideIcon> = {
@@ -200,27 +201,32 @@ const TYPE_ICON: Record<PayType, LucideIcon> = {
   activity: Sparkles, entrance: Ticket, flight: Plane, other: Package,
 }
 function TypeIcon({ type, className = '' }: { type: string; className?: string }) {
-  const t = payTypeOf(type)
-  const Icon = TYPE_ICON[t]
-  return <span title={PAY_TYPE_LABEL[t]} className={`inline-flex shrink-0 items-center justify-center rounded-md bg-gray-100 text-gray-500 w-7 h-7 ${className}`}><Icon className="w-4 h-4" aria-hidden /></span>
+  const { payType } = useSupplierBillWords()
+  const Icon = TYPE_ICON[payTypeOf(type)]
+  return <span title={payType(type)} className={`inline-flex shrink-0 items-center justify-center rounded-md bg-gray-100 text-gray-500 w-7 h-7 ${className}`}><Icon className="w-4 h-4" aria-hidden /></span>
 }
 
 /** Lines whose supplier is not chosen yet: a to-do, not a supplier. */
 function Unassigned({ groups, reload, today, onPay }: { groups: ToPaySupplier[]; reload: () => Promise<void>; today: string; onPay: (s: ToPaySupplier, lines: ToPayLine[]) => void }) {
+  const { t, tn, several, payType, language } = useSupplierBillWords()
   const [open, setOpen] = useState(false)
-  const n = groups.reduce((t, g) => t + g.lines.length, 0)
+  const n = groups.reduce((sum, g) => sum + g.lines.length, 0)
   const total = sumMoney(groups.flatMap(g => g.lines))
-  const kinds = groups.map(g => PAY_TYPE_LABEL[payTypeOf(g.type)].toLowerCase())
+  const kind = groups.length === 1 ? payType(groups[0].type) : null
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50/70">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
         <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" aria-hidden />
         <p className="min-w-0 flex-1 basis-60 text-sm text-amber-900">
-          <span className="font-medium">{n} {kinds.length === 1 ? kinds[0] : 'service'} line{n === 1 ? ' has' : 's have'} no supplier chosen</span>
-          {total.length > 0 && <> ({total.map(m => money(m.amount, m.currency)).join(' + ')})</>}. Choose one on each booking so they can be paid.
+          <span className="font-medium">
+            {kind
+              ? tn(n, { one: '{count} {kind} line has no supplier chosen', other: '{count} {kind} lines have no supplier chosen' }, { kind: language === 'en' ? kind.toLowerCase() : kind })
+              : tn(n, { one: '{count} service line has no supplier chosen', other: '{count} service lines have no supplier chosen' })}
+          </span>
+          {total.length > 0 && <> ({several(total)})</>}. {t('Choose one on each booking so they can be paid.')}
         </p>
         <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100">
-          {open ? 'Hide' : 'Choose suppliers'}<ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+          {open ? t('Hide') : t('Choose suppliers')}<ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
         </button>
       </div>
       {open && (
@@ -233,6 +239,7 @@ function Unassigned({ groups, reload, today, onPay }: { groups: ToPaySupplier[];
 }
 /** One supplier on one row; its lines open below it. */
 function SupplierRow({ s, reload, onPay, startOpen, today }: { s: ToPaySupplier; reload: () => Promise<void>; onPay: (lines: ToPayLine[]) => void; startOpen: boolean; today: string }) {
+  const { t, tn, date, several, hint, term, supplierTitle } = useSupplierBillWords()
   const [open, setOpen] = useState(startOpen)
   useEffect(() => { if (startOpen) setOpen(true) }, [startOpen])
   const payable = s.lines.filter(l => l.left > 0)
@@ -245,7 +252,7 @@ function SupplierRow({ s, reload, onPay, startOpen, today }: { s: ToPaySupplier;
   const allPicked = payable.length > 0 && chosen.length === payable.length
   const overdue = s.state === 'overdue'
   const soon = s.state === 'week'
-  const lineCount = `${s.lines.length} line${s.lines.length === 1 ? '' : 's'}`
+  const lineCount = tn(s.lines.length, { one: '{count} line', other: '{count} lines' })
   return (
     <li className={overdue ? 'shadow-[inset_3px_0_0_#ef4444]' : undefined}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
@@ -254,19 +261,19 @@ function SupplierRow({ s, reload, onPay, startOpen, today }: { s: ToPaySupplier;
           <ChevronDown className={`w-4 h-4 shrink-0 text-gray-400 transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden />
           <TypeIcon type={s.type} />
           <span className="min-w-0">
-            <span className={`block truncate text-sm font-medium ${s.chosen ? 'text-gray-900' : 'text-gray-600 italic'}`}>{s.name}</span>
+            <span className={`block truncate text-sm font-medium ${s.chosen ? 'text-gray-900' : 'text-gray-600 italic'}`}>{supplierTitle(s)}</span>
             <span className="block text-xs text-gray-500">
               {lineCount}
-              {s.state === 'no_price' && <span className="ml-1.5 rounded-full bg-gray-100 px-1.5 py-px text-gray-500">No price yet</span>}
-              {s.next && <span className={`sm:hidden ${overdue ? 'text-red-700' : ''}`}> · due {day(s.next)} ({dueHint(s.next, today)})</span>}
+              {s.state === 'no_price' && <span className="ml-1.5 rounded-full bg-gray-100 px-1.5 py-px text-gray-500">{t('No price yet')}</span>}
+              {s.next && <span className={`sm:hidden ${overdue ? 'text-red-700' : ''}`}> · {t('due {date}', { date: date(s.next) })} ({hint(s.next, today)})</span>}
             </span>
           </span>
         </span>
         <span className="hidden sm:block text-sm">
           {s.next ? (
             <>
-              <span className={`block ${overdue ? 'text-red-700 font-medium' : 'text-gray-800'}`}>{day(s.next)}</span>
-              <span className={`block text-xs ${overdue ? 'text-red-600' : soon ? 'text-amber-700' : 'text-gray-500'}`}>{dueHint(s.next, today)}</span>
+              <span className={`block ${overdue ? 'text-red-700 font-medium' : 'text-gray-800'}`}>{date(s.next)}</span>
+              <span className={`block text-xs ${overdue ? 'text-red-600' : soon ? 'text-amber-700' : 'text-gray-500'}`}>{hint(s.next, today)}</span>
             </>
           ) : <span className="text-gray-400">—</span>}
         </span>
@@ -276,18 +283,18 @@ function SupplierRow({ s, reload, onPay, startOpen, today }: { s: ToPaySupplier;
         <div className="border-t border-gray-100 bg-gray-50/60 px-4 pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs text-gray-500">
             <span>
-              Term: {s.lines[0]?.term}
-              {s.supplierId && <button type="button" onClick={() => setEditingTerm(e => !e)} className="ml-2 text-gray-700 underline">change</button>}
+              {s.lines[0] && t('Term: {term}', { term: term(s.lines[0].term) })}
+              {s.supplierId && <button type="button" onClick={() => setEditingTerm(e => !e)} className="ml-2 text-gray-700 underline">{t('change')}</button>}
             </span>
             {s.chosen && (
               <button type="button" onClick={() => setStatement(true)} className="inline-flex items-center gap-1 text-gray-700 underline">
-                <FileText className="w-3.5 h-3.5" aria-hidden />Statement
+                <FileText className="w-3.5 h-3.5" aria-hidden />{t('Statement')}
               </button>
             )}
             {payable.length > 1 && (
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(payable.map(l => l.lineId)))} className="h-3.5 w-3.5 rounded border-gray-300" />
-                Select all
+                {t('Select all')}
               </label>
             )}
           </div>
@@ -300,14 +307,14 @@ function SupplierRow({ s, reload, onPay, startOpen, today }: { s: ToPaySupplier;
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button type="button" disabled={currencies.size > 1} onClick={() => onPay(chosen)}
                 className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
-                Mark paid ({chosen.length})
+                {t('Mark paid ({count})', { count: chosen.length })}
               </button>
               {currencies.size > 1
-                ? <span className="text-xs text-amber-800">One payment is in one currency: tick lines of one currency.</span>
-                : <span className="text-xs text-gray-600">{several([...currencies].map(c => ({ currency: c, amount: chosen.reduce((t, l) => t + l.left, 0) })))} selected</span>}
+                ? <span className="text-xs text-amber-800">{t('One payment is in one currency: tick lines of one currency.')}</span>
+                : <span className="text-xs text-gray-600">{t('{amount} selected', { amount: several([...currencies].map(c => ({ currency: c, amount: chosen.reduce((sum, l) => sum + l.left, 0) }))) })}</span>}
             </div>
           )}
-          {chosen.length === 0 && payable.length > 0 && <p className="mt-2 text-xs text-gray-500">Tick the lines a payment is for, then Mark paid.</p>}
+          {chosen.length === 0 && payable.length > 0 && <p className="mt-2 text-xs text-gray-500">{t('Tick the lines a payment is for, then Mark paid.')}</p>}
         </div>
       )}
     </li>
@@ -316,56 +323,58 @@ function SupplierRow({ s, reload, onPay, startOpen, today }: { s: ToPaySupplier;
 
 /** One line on one row: what, which booking, due when, how much. */
 function LineRow({ l, picked, toggle, reload }: { l: ToPayLine; picked: boolean; toggle: () => void; reload: () => Promise<void> }) {
+  const { t, date, cash, service } = useSupplierBillWords()
   const [editing, setEditing] = useState(false)
   const [due, setDue] = useState(l.next?.on ?? '')
   const save = async (v: string | null) => {
     const r = await call(`/api/supplier-payments/lines/${l.lineId}`, json('PATCH', { pay_due_on: v }))
-    if (!r.ok) { showToast('error', r.error!); return }
+    if (!r.ok) { showToast('error', t(r.error!)); return }
     setEditing(false)
     await reload()
   }
   const part = l.next && l.next.amount < l.left - 0.005
+  const what = service({ service_description: l.service })
   return (
     <li className="grid grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_1fr_9rem_8rem] items-start gap-x-3 px-3 py-2 text-sm">
       {l.left > 0
-        ? <input type="checkbox" checked={picked} onChange={toggle} aria-label={`Pay ${l.service}, ${l.bookingNumber ?? ''}`} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
+        ? <input type="checkbox" checked={picked} onChange={toggle} aria-label={t('Pay {service}, {booking}', { service: what, booking: l.bookingNumber ?? '' })} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
         : <span className="w-4" />}
       <div className="min-w-0">
-        <p className="truncate text-gray-900" title={l.service}>{l.service}</p>
+        <p className="truncate text-gray-900" title={what}>{what}</p>
         <p className="truncate text-xs text-gray-500" title={l.tripName ?? undefined}>
-          <Link href={`/bookings/${l.bookingId}?tab=suppliers`} className="hover:underline">{l.bookingNumber ?? 'Booking'}</Link>
-          {l.serviceDate ? ` · ${day(l.serviceDate)}` : ''}
+          <Link href={`/bookings/${l.bookingId}?tab=suppliers`} className="hover:underline">{l.bookingNumber ?? t('Booking')}</Link>
+          {l.serviceDate ? ` · ${date(l.serviceDate)}` : ''}
         </p>
       </div>
       <div className="row-start-2 col-start-2 sm:row-start-auto sm:col-start-auto text-xs sm:text-sm">
         {editing ? (
           <div className="flex flex-wrap items-center gap-1.5 py-0.5">
-            <input type="date" value={due} onChange={e => setDue(e.target.value)} aria-label="Due date" className="rounded border border-gray-300 px-1.5 py-0.5 text-xs" />
-            <button type="button" disabled={!due} onClick={() => void save(due)} className="rounded bg-green-700 px-2 py-0.5 text-xs text-white">Save</button>
-            {l.byHand && <button type="button" onClick={() => void save(null)} className="text-xs underline text-gray-600">Use the term</button>}
-            <button type="button" onClick={() => setEditing(false)} className="text-xs text-gray-600">Cancel</button>
+            <input type="date" value={due} onChange={e => setDue(e.target.value)} aria-label={t('Due date')} className="rounded border border-gray-300 px-1.5 py-0.5 text-xs" />
+            <button type="button" disabled={!due} onClick={() => void save(due)} className="rounded bg-green-700 px-2 py-0.5 text-xs text-white">{t('Save')}</button>
+            {l.byHand && <button type="button" onClick={() => void save(null)} className="text-xs underline text-gray-600">{t('Use the term')}</button>}
+            <button type="button" onClick={() => setEditing(false)} className="text-xs text-gray-600">{t('Cancel')}</button>
           </div>
         ) : l.next ? (
           <span className="inline-flex items-center gap-1">
             <span className={l.state === 'overdue' ? 'text-red-700 font-medium' : 'text-gray-700'}>
-              {l.next.kind === 'deposit' ? 'Deposit ' : ''}{day(l.next.on)}
+              {l.next.kind === 'deposit' ? t('Deposit {date}', { date: date(l.next.on) }) : date(l.next.on)}
             </span>
-            {l.byHand && <span className="text-xs text-gray-400" title="Set by hand">•</span>}
-            <button type="button" onClick={() => setEditing(true)} aria-label="Change the due date" title="Change the due date" className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
+            {l.byHand && <span className="text-xs text-gray-400" title={t('Set by hand')}>•</span>}
+            <button type="button" onClick={() => setEditing(true)} aria-label={t('Change the due date')} title={t('Change the due date')} className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
               <Pencil className="w-3 h-3" />
             </button>
           </span>
-        ) : l.state === 'no_price' ? <span className="text-gray-400">No price yet</span> : null}
+        ) : l.state === 'no_price' ? <span className="text-gray-400">{t('No price yet')}</span> : null}
       </div>
       <div className="text-right tabular-nums">
         {l.left > 0 ? (
           <>
-            <p className="text-gray-900">{money(l.left, l.currency)}</p>
+            <p className="text-gray-900">{cash(l.left, l.currency)}</p>
             <p className="text-xs text-gray-500">
-              {[part ? `${money(l.next!.amount, l.currency)} now` : '', l.paid > 0 ? `${money(l.paid, l.currency)} paid` : '', l.estimate ? 'estimate' : ''].filter(Boolean).join(' · ')}
+              {[part ? t('{amount} now', { amount: cash(l.next!.amount, l.currency) }) : '', l.paid > 0 ? t('{amount} paid', { amount: cash(l.paid, l.currency) }) : '', l.estimate ? t('estimate') : ''].filter(Boolean).join(' · ')}
             </p>
           </>
-        ) : l.state === 'paid' ? <p className="text-xs text-green-700">Paid</p> : null}
+        ) : l.state === 'paid' ? <p className="text-xs text-green-700">{t('Paid')}</p> : null}
       </div>
     </li>
   )
@@ -373,6 +382,7 @@ function LineRow({ l, picked, toggle, reload }: { l: ToPayLine; picked: boolean;
 
 /** A supplier's month: every service, paid and left, to print or send on WhatsApp. */
 function StatementDialog({ supplierKey, name, onClose }: { supplierKey: string; name: string; onClose: () => void }) {
+  const { t, tn, date, dayMonth, cash, payMethod, service } = useSupplierBillWords()
   const [month, setMonth] = useState(() => shiftMonth(todayLocal().slice(0, 7), -1))
   const [data, setData] = useState<{ statement: Statement; text: string } | null>(null)
   const [failed, setFailed] = useState(false)
@@ -386,12 +396,12 @@ function StatementDialog({ supplierKey, name, onClose }: { supplierKey: string; 
   }, [supplierKey, month])
   const copy = async () => {
     if (!data) return
-    try { await navigator.clipboard.writeText(data.text); showToast('success', 'Copied: paste it in WhatsApp') } catch { showToast('error', 'It could not be copied.') }
+    try { await navigator.clipboard.writeText(data.text); showToast('success', t('Copied: paste it in WhatsApp')) } catch { showToast('error', t('It could not be copied.')) }
   }
   const print = () => {
     if (!data) return
     const w = window.open('', '_blank', 'width=800,height=900')
-    if (!w) { showToast('error', 'Allow pop-ups to print.'); return }
+    if (!w) { showToast('error', t('Allow pop-ups to print.')); return }
     w.document.write(printable(data.statement))
     w.document.close()
     w.focus()
@@ -399,35 +409,35 @@ function StatementDialog({ supplierKey, name, onClose }: { supplierKey: string; 
   }
   const st = data?.statement
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={`Statement for ${name}`}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={t('Statement: {name}', { name })}>
       <div className="w-full sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white p-5 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-gray-900 break-words">Statement: {name}</h2>
+            <h2 className="text-base font-semibold text-gray-900 break-words">{t('Statement: {name}', { name })}</h2>
             <div className="mt-1 flex items-center gap-1 text-sm text-gray-700">
-              <button type="button" onClick={() => setMonth(m => shiftMonth(m, -1))} aria-label="Month before" className="rounded p-1 hover:bg-gray-100"><ChevronLeft className="w-4 h-4" /></button>
-              <span className="min-w-[8.5rem] text-center font-medium">{monthLabel(month)}</span>
-              <button type="button" onClick={() => setMonth(m => shiftMonth(m, 1))} aria-label="Month after" className="rounded p-1 hover:bg-gray-100"><ChevronRight className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setMonth(m => shiftMonth(m, -1))} aria-label={t('Month before')} className="rounded p-1 hover:bg-gray-100"><ChevronLeft className="w-4 h-4" /></button>
+              <span className="min-w-[8.5rem] text-center font-medium">{date(`${month}-01`, { month: 'long', year: 'numeric' })}</span>
+              <button type="button" onClick={() => setMonth(m => shiftMonth(m, 1))} aria-label={t('Month after')} className="rounded p-1 hover:bg-gray-100"><ChevronRight className="w-4 h-4" /></button>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-gray-500 hover:bg-gray-100"><X className="w-5 h-5" /></button>
+          <button type="button" onClick={onClose} aria-label={t('Close')} className="rounded p-1 text-gray-500 hover:bg-gray-100"><X className="w-5 h-5" /></button>
         </div>
-        {failed ? <p className="text-sm text-red-700">The statement could not be made. Try again.</p>
-          : !st ? <p className="flex items-center gap-2 text-sm text-gray-500"><Loader2 className="w-4 h-4 animate-spin" />Loading…</p>
+        {failed ? <p className="text-sm text-red-700">{t('The statement could not be made. Try again.')}</p>
+          : !st ? <p className="flex items-center gap-2 text-sm text-gray-500"><Loader2 className="w-4 h-4 animate-spin" />{t('Loading…')}</p>
           : (
             <>
-              {st.lines.length === 0 ? <p className="text-sm text-gray-600">No services this month.</p> : (
+              {st.lines.length === 0 ? <p className="text-sm text-gray-600">{t('No services this month.')}</p> : (
                 <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm">
                   {st.lines.map((l, i) => (
                     <li key={i} className="grid grid-cols-[4.5rem_1fr_auto] gap-x-3 px-3 py-2">
-                      <span className="text-gray-500">{day(l.date)?.replace(/ \d{4}$/, '') || '—'}</span>
-                      <span className="min-w-0"><span className="block truncate text-gray-900" title={l.service}>{l.service}</span>
+                      <span className="text-gray-500">{dayMonth(l.date) || '—'}</span>
+                      <span className="min-w-0"><span className="block truncate text-gray-900" title={service({ service_description: l.service })}>{service({ service_description: l.service })}</span>
                         <span className="block text-xs text-gray-500">{l.bookingNumber ?? ''}</span></span>
                       <span className="text-right tabular-nums">
-                        {l.total === null ? <span className="text-gray-400">No price</span> : <>
-                          <span className="block text-gray-900">{money(l.total, l.currency)}</span>
+                        {l.total === null ? <span className="text-gray-400">{t('No price')}</span> : <>
+                          <span className="block text-gray-900">{cash(l.total, l.currency)}</span>
                           <span className={`block text-xs ${l.left <= 0 ? 'text-green-700' : 'text-gray-500'}`}>
-                            {l.left <= 0 ? 'Paid' : l.paid > 0 ? `${money(l.paid, l.currency)} paid` : l.estimate ? 'estimate' : 'not paid'}
+                            {l.left <= 0 ? t('Paid') : l.paid > 0 ? t('{amount} paid', { amount: cash(l.paid, l.currency) }) : l.estimate ? t('estimate') : t('not paid')}
                           </span></>}
                       </span>
                     </li>
@@ -436,26 +446,26 @@ function StatementDialog({ supplierKey, name, onClose }: { supplierKey: string; 
               )}
               {st.totals.length > 0 && (
                 <div className="rounded-lg bg-gray-50 px-3 py-2 text-sm">
-                  {st.totals.map(t => (
-                    <p key={t.currency} className="flex flex-wrap justify-between gap-x-4 tabular-nums">
-                      <span className="text-gray-900 font-medium">Total {money(t.total, t.currency)}</span>
-                      <span className="text-gray-600">paid {money(t.paid, t.currency)} · <span className={t.left > 0 ? 'text-gray-900 font-medium' : ''}>left {money(t.left, t.currency)}</span></span>
+                  {st.totals.map(sum => (
+                    <p key={sum.currency} className="flex flex-wrap justify-between gap-x-4 tabular-nums">
+                      <span className="text-gray-900 font-medium">{t('Total {amount}', { amount: cash(sum.total, sum.currency) })}</span>
+                      <span className="text-gray-600">{t('paid {amount}', { amount: cash(sum.paid, sum.currency) })} · <span className={sum.left > 0 ? 'text-gray-900 font-medium' : ''}>{t('left {amount}', { amount: cash(sum.left, sum.currency) })}</span></span>
                     </p>
                   ))}
-                  {st.noPrice > 0 && <p className="text-xs text-gray-500">{st.noPrice} service{st.noPrice === 1 ? '' : 's'} with no price yet, not counted.</p>}
+                  {st.noPrice > 0 && <p className="text-xs text-gray-500">{tn(st.noPrice, { one: '{count} service with no price yet, not counted.', other: '{count} services with no price yet, not counted.' })}</p>}
                 </div>
               )}
               {st.payments.length > 0 && (
                 <div className="text-sm">
-                  <p className="font-medium text-gray-900">Paid this month</p>
+                  <p className="font-medium text-gray-900">{t('Paid this month')}</p>
                   <ul className="text-gray-700">
-                    {st.payments.map((p, i) => <li key={i}>{day(p.date)}: {money(p.amount, p.currency)} ({p.how}{p.reference ? ` ${p.reference}` : ''})</li>)}
+                    {st.payments.map((p, i) => <li key={i}>{date(p.date)}: {cash(p.amount, p.currency)} ({payMethod(p.how)}{p.reference ? ` ${p.reference}` : ''})</li>)}
                   </ul>
                 </div>
               )}
               <div className="flex flex-wrap justify-end gap-2 pt-1">
-                <button type="button" onClick={() => void copy()} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-800 hover:bg-gray-50"><Copy className="w-4 h-4" />Copy for WhatsApp</button>
-                <button type="button" onClick={print} className="inline-flex items-center gap-1.5 rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white"><Printer className="w-4 h-4" />Print</button>
+                <button type="button" onClick={() => void copy()} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-800 hover:bg-gray-50"><Copy className="w-4 h-4" />{t('Copy for WhatsApp')}</button>
+                <button type="button" onClick={print} className="inline-flex items-center gap-1.5 rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white"><Printer className="w-4 h-4" />{t('Print')}</button>
               </div>
             </>
           )}
@@ -464,6 +474,9 @@ function StatementDialog({ supplierKey, name, onClose }: { supplierKey: string; 
   )
 }
 
+// The printed statement is for the supplier, so it does not follow the office's language.
+const money = (n: number, c: string) => `${c} ${Math.round(n).toLocaleString('en-GB')}`
+const day = (iso: string | null | undefined) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '')
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
 /** The statement as a page of its own, to print. */
@@ -481,8 +494,9 @@ ${pays}</body></html>`
 }
 
 function PayDialog({ supplier, lines, onClose, onDone }: { supplier: ToPaySupplier; lines: ToPayLine[]; onClose: () => void; onDone: () => void }) {
+  const { t, tn, cash, payMethod, service, supplierTitle } = useSupplierBillWords()
   const currency = lines[0].currency
-  const left = Math.round(lines.reduce((t, l) => t + l.left, 0) * 100) / 100
+  const left = Math.round(lines.reduce((sum, l) => sum + l.left, 0) * 100) / 100
   const [amount, setAmount] = useState(String(left))
   const [paidOn, setPaidOn] = useState(todayLocal())
   const [method, setMethod] = useState<string>('transfer')
@@ -506,52 +520,52 @@ function PayDialog({ supplier, lines, onClose, onDone }: { supplier: ToPaySuppli
     if (file) form.set('proof', file)
     const r = await call('/api/supplier-payments', { method: 'POST', body: form })
     setBusy(false)
-    if (!r.ok) { showToast('error', r.error!); return }
-    showToast(r.warning ? 'info' : 'success', r.warning ?? 'Payment recorded')
+    if (!r.ok) { showToast('error', t(r.error!)); return }
+    showToast(r.warning ? 'info' : 'success', t(r.warning ?? 'Payment recorded'))
     onDone()
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={`Payment to ${supplier.name}`}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={t('Payment to {name}', { name: supplierTitle(supplier) })}>
       <div className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white p-5 space-y-3">
         <div>
-          <h2 className="text-base font-semibold text-gray-900">Payment to {supplier.name}</h2>
+          <h2 className="text-base font-semibold text-gray-900">{t('Payment to {name}', { name: supplierTitle(supplier) })}</h2>
           <p className="text-xs text-gray-500">
-            {lines.length === 1 ? lines[0].service : `${lines.length} lines`}: {money(left, currency)} left. A payment over several lines goes to the earliest due first.
+            {t('{what}: {amount} left.', { what: lines.length === 1 ? service({ service_description: lines[0].service }) : tn(lines.length, { one: '{count} line', other: '{count} lines' }), amount: cash(left, currency) })} {t('A payment over several lines goes to the earliest due first.')}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm text-gray-700">Amount, {currency}
+          <label className="text-sm text-gray-700">{t('Amount, {currency}', { currency })}
             <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm" />
           </label>
-          <label className="text-sm text-gray-700">Paid on
+          <label className="text-sm text-gray-700">{t('Paid on')}
             <input type="date" value={paidOn} onChange={e => setPaidOn(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm" />
           </label>
-          <label className="text-sm text-gray-700">How
+          <label className="text-sm text-gray-700">{t('How')}
             <select value={method} onChange={e => setMethod(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm">
-              {PAY_METHODS.map(m => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
+              {PAY_METHODS.map(m => <option key={m} value={m}>{payMethod(m)}</option>)}
             </select>
           </label>
-          <label className="text-sm text-gray-700">Reference
-            <input value={reference} onChange={e => setReference(e.target.value)} placeholder="Optional" className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm" />
+          <label className="text-sm text-gray-700">{t('Reference')}
+            <input value={reference} onChange={e => setReference(e.target.value)} placeholder={t('Optional')} className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm" />
           </label>
         </div>
-        <label className="block text-sm text-gray-700">Note
-          <input value={note} onChange={e => setNote(e.target.value)} placeholder="Optional" className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm" />
+        <label className="block text-sm text-gray-700">{t('Note')}
+          <input value={note} onChange={e => setNote(e.target.value)} placeholder={t('Optional')} className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm" />
         </label>
         <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
-          <Paperclip className="w-4 h-4" />Proof (optional)
+          <Paperclip className="w-4 h-4" />{t('Proof (optional)')}
           <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setFile(e.target.files?.[0] ?? null)} className="text-xs" />
         </label>
         {short && (
           <label className="flex items-start gap-2 text-sm text-gray-700">
             <input type="checkbox" checked={settle} onChange={e => setSettle(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
-            <span>Nothing more to pay on {lines.length === 1 ? 'this line' : 'these lines'} (a discount). Otherwise the rest stays due.</span>
+            <span>{lines.length === 1 ? t('Nothing more to pay on this line (a discount). Otherwise the rest stays due.') : t('Nothing more to pay on these lines (a discount). Otherwise the rest stays due.')}</span>
           </label>
         )}
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-gray-600">Cancel</button>
+          <button type="button" onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-gray-600">{t('Cancel')}</button>
           <button type="button" disabled={busy || !(n > 0)} onClick={() => void save()} className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
-            {busy ? 'Saving…' : 'Record payment'}
+            {busy ? t('Saving…') : t('Record payment')}
           </button>
         </div>
       </div>
@@ -561,6 +575,7 @@ function PayDialog({ supplier, lines, onClose, onDone }: { supplier: ToPaySuppli
 
 /** Trips paid before payments were kept here: take their lines off the list at once. */
 function SettleOld({ today, reload, old }: { today: string; reload: () => Promise<void>; old: number }) {
+  const { t, tn, several } = useSupplierBillWords()
   const [open, setOpen] = useState(false)
   const [before, setBefore] = useState(() => new Date(Date.parse(`${today}T00:00:00Z`) - 60 * 864e5).toISOString().slice(0, 10))
   const [preview, setPreview] = useState<{ count: number; left: Money; ids: string[] } | null>(null)
@@ -580,25 +595,25 @@ function SettleOld({ today, reload, old }: { today: string; reload: () => Promis
     try {
       const res = await fetch('/api/supplier-payments/settle-old', json('POST', { before }))
       const b = await res.json().catch(() => ({}))
-      if (!res.ok || !b?.success) { showToast('error', b?.error || 'It did not work. Try again.'); return }
+      if (!res.ok || !b?.success) { showToast('error', t(b?.error || 'It did not work. Try again.')); return }
       setUndoIds(b.data.ids)
       setOpen(false)
-      showToast('success', `${b.data.count} line${b.data.count === 1 ? '' : 's'} marked as already paid`)
+      showToast('success', tn(b.data.count, { one: '{count} line marked as already paid', other: '{count} lines marked as already paid' }))
       await reload()
     } finally { setBusy(false) }
   }
   const undo = async () => {
     const r = await call('/api/supplier-payments/settle-old', json('DELETE', { ids: undoIds }))
-    if (!r.ok) { showToast('error', r.error!); return }
+    if (!r.ok) { showToast('error', t(r.error!)); return }
     setUndoIds(null)
-    showToast('success', 'Undone: those lines are owed again')
+    showToast('success', t('Undone: those lines are owed again'))
     await reload()
   }
   if (undoIds) {
     return (
       <p className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-        {undoIds.length} line{undoIds.length === 1 ? '' : 's'} marked as already paid.{' '}
-        <button type="button" onClick={() => void undo()} className="font-medium underline">Undo</button>
+        {tn(undoIds.length, { one: '{count} line marked as already paid', other: '{count} lines marked as already paid' })}.{' '}
+        <button type="button" onClick={() => void undo()} className="font-medium underline">{t('Undo')}</button>
       </p>
     )
   }
@@ -607,76 +622,77 @@ function SettleOld({ today, reload, old }: { today: string; reload: () => Promis
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-red-200 bg-white px-4 py-3">
         <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" aria-hidden />
         <p className="min-w-0 flex-1 basis-60 text-sm text-gray-800">
-          <span className="font-medium">{old} line{old === 1 ? ' is' : 's are'} for services more than 2 months ago</span> and still show as owed. Paid before you kept payments here?
+          <span className="font-medium">{tn(old, { one: '{count} line is for a service more than 2 months ago and still shows as owed.', other: '{count} lines are for services more than 2 months ago and still show as owed.' })}</span> {t('Paid before you kept payments here?')}
         </p>
-        <button type="button" onClick={() => setOpen(true)} className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-sm font-medium text-gray-800 hover:bg-gray-50">Mark them as already paid</button>
+        <button type="button" onClick={() => setOpen(true)} className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-sm font-medium text-gray-800 hover:bg-gray-50">{t('Mark them as already paid')}</button>
       </div>
     )
   }
   if (!open) {
     return (
       <p className="text-sm text-gray-600">
-        Old trips still showing as owed?{' '}
-        <button type="button" onClick={() => setOpen(true)} className="font-medium text-green-800 underline">Mark them as already paid</button>
+        {t('Old trips still showing as owed?')}{' '}
+        <button type="button" onClick={() => setOpen(true)} className="font-medium text-green-800 underline">{t('Mark them as already paid')}</button>
       </p>
     )
   }
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
       <div>
-        <p className="text-sm font-medium text-gray-900">Already paid before you kept payments here</p>
-        <p className="text-xs text-gray-500">Every line still owed for a service before this day leaves the list as paid. No payment is recorded and trip costs do not change.</p>
+        <p className="text-sm font-medium text-gray-900">{t('Already paid before you kept payments here')}</p>
+        <p className="text-xs text-gray-500">{t('Every line still owed for a service before this day leaves the list as paid. No payment is recorded and trip costs do not change.')}</p>
       </div>
       <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
-        Services before
+        {t('Services before')}
         <input type="date" value={before} max={today} onChange={e => setBefore(e.target.value)} className="!w-44 rounded-lg border border-gray-300 px-2 py-1 text-sm" />
       </label>
       <p className="text-sm text-gray-700" role="status">
-        {!preview ? 'Counting…' : preview.count === 0 ? 'No open lines before that day.'
-          : <>{preview.count} line{preview.count === 1 ? '' : 's'}{preview.left.length ? `, ${several(preview.left)}` : ''}.</>}
+        {!preview ? t('Counting…') : preview.count === 0 ? t('No open lines before that day.')
+          : <>{tn(preview.count, { one: '{count} line', other: '{count} lines' })}{preview.left.length ? `, ${several(preview.left)}` : ''}.</>}
       </p>
       <div className="flex gap-2">
         <button type="button" disabled={busy || !preview?.count} onClick={() => void run()}
           className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
-          {busy ? 'Saving…' : `Mark ${preview?.count ?? ''} as already paid`}
+          {busy ? t('Saving…') : t('Mark {count} as already paid', { count: preview?.count ?? '' })}
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-1.5 text-sm text-gray-600">Cancel</button>
+        <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-1.5 text-sm text-gray-600">{t('Cancel')}</button>
       </div>
     </div>
   )
 }
 
 function Payments({ payments, reload }: { payments: Payment[]; reload: () => Promise<void> }) {
+  const { t, tn, date, cash, payMethod } = useSupplierBillWords()
   const { confirm } = useConfirmDialog()
   const [open, setOpen] = useState(false)
   if (!payments.length) return null
   const undo = async (p: Payment) => {
-    if (!(await confirm({ title: 'Undo this payment?', message: `${money(Number(p.amount), p.currency)} to ${p.supplier_name} on ${day(p.paid_on)}. Its lines will be owed again.`, confirmText: 'Undo', variant: 'danger' }))) return
+    if (!(await confirm({ title: t('Undo this payment?'), message: t('{amount} to {name} on {date}. Its lines will be owed again.', { amount: cash(Number(p.amount), p.currency), name: p.supplier_name, date: date(p.paid_on) }), confirmText: t('Undo'), variant: 'danger' }))) return
     const r = await call(`/api/supplier-payments/${p.id}`, { method: 'DELETE' })
-    if (!r.ok) { showToast('error', r.error!); return }
-    showToast('success', 'Payment undone')
+    if (!r.ok) { showToast('error', t(r.error!)); return }
+    showToast('success', t('Payment undone'))
     await reload()
   }
   return (
     <div className="bg-white rounded-xl border border-gray-200 px-4">
       <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between py-3 text-sm font-medium text-gray-900">
-        Payments in the last 90 days ({payments.length})
+        {t('Payments in the last 90 days ({count})', { count: payments.length })}
         <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {open && (
         <ul className="divide-y divide-gray-100 pb-2 text-sm">
           {payments.map(p => (
             <li key={p.id} className="flex items-start gap-3 py-2">
-              <span className="w-24 shrink-0 text-xs text-gray-500">{day(p.paid_on)}</span>
+              <span className="w-24 shrink-0 text-xs text-gray-500">{date(p.paid_on)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-gray-900 break-words">{p.supplier_name}</span>
                 <span className="block text-xs text-gray-500">
-                  {METHOD_LABEL[p.method as keyof typeof METHOD_LABEL] ?? p.method}{p.reference ? ` · ${p.reference}` : ''} · {p.supplier_payment_lines.length} line{p.supplier_payment_lines.length === 1 ? '' : 's'}
+                  {payMethod(p.method)}{p.reference ? ` · ${p.reference}` : ''} · {tn(p.supplier_payment_lines.length, { one: '{count} line', other: '{count} lines' })}
                 </span>
               </span>
-              {p.proof_path && <a href={`/api/supplier-payments/${p.id}/proof`} target="_blank" rel="noreferrer" aria-label="Open the proof" className="text-blue-700"><Paperclip className="w-4 h-4" /></a>}
-              <span className="shrink-0 tabular-nums text-gray-900">{money(Number(p.amount), p.currency)}</span>
-              <button type="button" onClick={() => void undo(p)} aria-label="Undo this payment" className="text-gray-400 hover:text-red-600"><Undo2 className="w-4 h-4" /></button>
+              {p.proof_path && <a href={`/api/supplier-payments/${p.id}/proof`} target="_blank" rel="noreferrer" aria-label={t('Open the proof')} className="text-blue-700"><Paperclip className="w-4 h-4" /></a>}
+              <span className="shrink-0 tabular-nums text-gray-900">{cash(Number(p.amount), p.currency)}</span>
+              <button type="button" onClick={() => void undo(p)} aria-label={t('Undo this payment')} className="text-gray-400 hover:text-red-600"><Undo2 className="w-4 h-4" /></button>
             </li>
           ))}
         </ul>
@@ -686,21 +702,22 @@ function Payments({ payments, reload }: { payments: Payment[]; reload: () => Pro
 }
 
 function TermFields({ term, onChange }: { term: PayTerm; onChange: (t: PayTerm) => void }) {
+  const { t } = useSupplierBillWords()
   const needsDays = term.rule === 'before' || term.rule === 'after' || term.rule === 'monthly'
   return (
     <div className="flex flex-wrap items-center gap-2">
       <select value={term.rule} onChange={e => onChange({ ...term, rule: e.target.value as PayTerm['rule'], days: e.target.value === 'monthly' ? Math.max(1, Math.min(28, term.days || 5)) : term.days })}
-        aria-label="When" className="rounded-lg border border-gray-300 px-2 py-1 text-sm">
-        {PAY_RULES.map(r => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
+        aria-label={t('When')} className="rounded-lg border border-gray-300 px-2 py-1 text-sm">
+        {PAY_RULES.map(r => <option key={r} value={r}>{t(RULE_LABEL[r])}</option>)}
       </select>
       {needsDays && (
         <input value={term.days} onChange={e => onChange({ ...term, days: Number(e.target.value.replace(/\D/g, '')) || 0 })} inputMode="numeric"
-          aria-label={term.rule === 'monthly' ? 'Day of the month' : 'Days'} className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-sm" />
+          aria-label={term.rule === 'monthly' ? t('Day of the month') : t('Days')} className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-sm" />
       )}
       {term.rule !== 'when_booked' && (
-        <label className="flex items-center gap-1 text-xs text-gray-600">deposit
+        <label className="flex items-center gap-1 text-xs text-gray-600">{t('deposit')}
           <input value={term.deposit} onChange={e => onChange({ ...term, deposit: Math.min(100, Number(e.target.value.replace(/\D/g, '')) || 0) })} inputMode="numeric"
-            aria-label="Deposit percent" className="w-14 rounded-lg border border-gray-300 px-2 py-1 text-sm" />%
+            aria-label={t('Deposit percent')} className="w-14 rounded-lg border border-gray-300 px-2 py-1 text-sm" />%
         </label>
       )}
     </div>
@@ -708,26 +725,28 @@ function TermFields({ term, onChange }: { term: PayTerm; onChange: (t: PayTerm) 
 }
 
 function SupplierTerm({ supplierId, onDone }: { supplierId: string; onDone: () => void }) {
+  const { t, term: inWords } = useSupplierBillWords()
   const [term, setTerm] = useState<PayTerm>({ rule: 'before', days: 14, deposit: 0 })
-  const save = async (t: PayTerm | null) => {
-    const r = await call(`/api/suppliers/${supplierId}/pay-terms`, json('PUT', { term: t }))
-    if (!r.ok) { showToast('error', r.error!); return }
-    showToast('success', t ? 'Term saved for this supplier' : 'Back to the company term')
+  const save = async (own: PayTerm | null) => {
+    const r = await call(`/api/suppliers/${supplierId}/pay-terms`, json('PUT', { term: own }))
+    if (!r.ok) { showToast('error', t(r.error!)); return }
+    showToast('success', own ? t('Term saved for this supplier') : t('Back to the company term'))
     onDone()
   }
   return (
     <div className="border-b border-gray-100 bg-gray-50 px-4 py-3 space-y-2">
-      <p className="text-xs text-gray-600">This supplier&apos;s own term: <span className="font-medium">{termText(term)}</span></p>
+      <p className="text-xs text-gray-600">{t("This supplier's own term:")} <span className="font-medium">{inWords(term)}</span></p>
       <TermFields term={term} onChange={setTerm} />
       <div className="flex gap-2">
-        <button type="button" onClick={() => void save(term)} className="rounded-lg bg-green-700 px-3 py-1 text-xs font-medium text-white">Save</button>
-        <button type="button" onClick={() => void save(null)} className="text-xs text-gray-600 underline">Use the company term</button>
+        <button type="button" onClick={() => void save(term)} className="rounded-lg bg-green-700 px-3 py-1 text-xs font-medium text-white">{t('Save')}</button>
+        <button type="button" onClick={() => void save(null)} className="text-xs text-gray-600 underline">{t('Use the company term')}</button>
       </div>
     </div>
   )
 }
 
 function CompanyTerms() {
+  const { t, term: inWords, payType } = useSupplierBillWords()
   const [open, setOpen] = useState(false)
   const [terms, setTerms] = useState<Record<PayType, PayTerm> | null>(null)
   const [canEdit, setCanEdit] = useState(false)
@@ -743,27 +762,27 @@ function CompanyTerms() {
     setBusy(true)
     const r = await call('/api/supplier-payments/terms', json('PUT', { terms }))
     setBusy(false)
-    if (!r.ok) { showToast('error', r.error!); return }
-    showToast('success', 'Payment terms saved')
+    if (!r.ok) { showToast('error', t(r.error!)); return }
+    showToast('success', t('Payment terms saved'))
   }
   return (
     <div className="bg-white rounded-xl border border-gray-200 px-4">
       <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between py-3 text-sm font-medium text-gray-900">
-        Payment terms by type of service
+        {t('Payment terms by type of service')}
         <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
-      {open && (!terms ? <p className="pb-3 text-sm text-gray-500">Loading…</p> : (
+      {open && (!terms ? <p className="pb-3 text-sm text-gray-500">{t('Loading…')}</p> : (
         <div className="pb-3 space-y-2">
-          <p className="text-xs text-gray-500">Used for every supplier that has no term of its own. {canEdit ? '' : 'Only admins can change them.'}</p>
+          <p className="text-xs text-gray-500">{t('Used for every supplier that has no term of its own.')} {canEdit ? '' : t('Only admins can change them.')}</p>
           <ul className="divide-y divide-gray-100">
-            {types.map(t => (
-              <li key={t} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="text-sm text-gray-900 w-36">{PAY_TYPE_LABEL[t]}</span>
-                {canEdit ? <TermFields term={terms[t]} onChange={v => setTerms({ ...terms, [t]: v })} /> : <span className="text-sm text-gray-700">{termText(terms[t])}</span>}
+            {types.map(k => (
+              <li key={k} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="text-sm text-gray-900 w-36">{payType(k)}</span>
+                {canEdit ? <TermFields term={terms[k]} onChange={v => setTerms({ ...terms, [k]: v })} /> : <span className="text-sm text-gray-700">{inWords(terms[k])}</span>}
               </li>
             ))}
           </ul>
-          {canEdit && <button type="button" disabled={busy} onClick={() => void save()} className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save terms'}</button>}
+          {canEdit && <button type="button" disabled={busy} onClick={() => void save()} className="rounded-lg bg-green-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">{busy ? t('Saving…') : t('Save terms')}</button>}
         </div>
       ))}
     </div>

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { escapeLike } from '@/lib/grid-client-link'
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('Error fetching expenses:', error)
-      return NextResponse.json({ error: 'Failed to fetch payables' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to fetch payables') }, { status: 500 })
     }
 
     const today = new Date()
@@ -269,6 +270,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Error in AP GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

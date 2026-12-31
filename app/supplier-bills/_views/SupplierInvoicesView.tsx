@@ -1,14 +1,14 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { Receipt, Plus, Upload, Loader2, X, Sparkles } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
-import { SUPPORTED_CURRENCIES, getCurrencySymbol } from '@/lib/currency'
-import { formatTotals, type CurrencyTotals } from '@/lib/currency-totals'
+import { SUPPORTED_CURRENCIES } from '@/lib/currency'
+import type { CurrencyTotals } from '@/lib/currency-totals'
 import { useTenant } from '@/app/contexts/TenantContext'
-
-const money = (n: number, c = 'EUR') => `${getCurrencySymbol(c)}${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+import { msg } from '@/lib/i18n/core'
+import { useSupplierBillWords } from '../useSupplierBillWords'
 
 const STATUS_BADGE: Record<string, string> = {
   received: 'bg-gray-100 text-gray-600', matched: 'bg-blue-100 text-blue-700',
@@ -30,6 +30,10 @@ const BLANK = { supplier_invoice_number: '', supplier_name: '', invoice_date: ''
 
 export default function SupplierInvoicesPage() {
   const router = useRouter()
+  const { t, date, money, totals, billStatus, matchName } = useSupplierBillWords()
+  // Read when a load fails, so a language that arrives late does not load twice.
+  const tRef = useRef(t)
+  useEffect(() => { tRef.current = t }, [t])
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
   const [loading, setLoading] = useState(true)
@@ -56,13 +60,13 @@ export default function SupplierInvoicesPage() {
       const res = await fetch(`/api/supplier-invoices?${p}`)
       const data = await res.json()
       if (data.success) { setInvoices(data.data); setSummary(data.summary) }
-      else showToast('error', data.error || 'Could not load supplier invoices')
+      else showToast('error', tRef.current(data.error || msg('Could not load supplier invoices')))
     } catch (e) { console.error(e) } finally { setLoading(false) }
   }, [statusFilter, matchFilter, search])
 
   useEffect(() => {
-    const t = setTimeout(fetchInvoices, search ? 300 : 0)
-    return () => clearTimeout(t)
+    const timer = setTimeout(fetchInvoices, search ? 300 : 0)
+    return () => clearTimeout(timer)
   }, [fetchInvoices, search])
 
   const onParse = async (file: File) => {
@@ -79,9 +83,9 @@ export default function SupplierInvoicesPage() {
           currency: d.currency || form.currency, tax_amount: String(d.tax_amount || ''), description: d.description || '',
         })
         setParsedFile(file)
-        setParseNote(d.notes || 'Extracted — please review the fields below.')
-      } else { setParseNote(data.error || 'Could not parse the document.') }
-    } catch (e: any) { setParseNote(e?.message || 'Parse failed') } finally { setParsing(false) }
+        setParseNote(d.notes || t('Extracted — please review the fields below.'))
+      } else { setParseNote(t(data.error || 'Could not parse the document.')) }
+    } catch (e: any) { setParseNote(t(e?.message || 'Parse failed')) } finally { setParsing(false) }
   }
 
   const onSave = async (e: React.FormEvent) => {
@@ -98,52 +102,52 @@ export default function SupplierInvoicesPage() {
         if (parsedFile) {
           const fd = new FormData(); fd.append('file', parsedFile)
           const up = await fetch(`/api/supplier-invoices/${data.data.id}/upload`, { method: 'POST', body: fd }).catch(() => null)
-          if (!up || !up.ok) showToast('error', 'Invoice created, but the document could not be attached — upload it on the invoice page')
+          if (!up || !up.ok) showToast('error', t('Invoice created, but the document could not be attached — upload it on the invoice page'))
         }
         setShowModal(false); setForm(blank()); setParseNote(null); setParsedFile(null); router.push(`/supplier-invoices/${data.data.id}`)
       }
-      else showToast('error', data.error || 'Failed to create')
+      else showToast('error', t(data.error || 'Failed to create'))
     } catch (e) { console.error(e) } finally { setSaving(false) }
   }
 
   return (
     <div className="p-6 space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center"><Receipt className="h-5 w-5 text-gray-500" /></div>
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Supplier Invoices</h1>
-            <p className="text-sm text-gray-500">Accounts payable — match, approve, and pay supplier bills</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Supplier Invoices')}</h1>
+            <p className="text-sm text-gray-500">{t('Accounts payable — match, approve, and pay supplier bills')}</p>
           </div>
         </div>
         <button onClick={() => { setForm(blank()); setParseNote(null); setParsedFile(null); setShowModal(true) }}
           className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-primary-500 text-white rounded-lg hover:bg-primary-700">
-          <Plus className="h-4 w-4" /> New Invoice
+          <Plus className="h-4 w-4" /> {t('New Invoice')}
         </button>
       </div>
 
       {/* Summary */}
       {summary && (
         <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-          <Stat label="Total" value={String(summary.total)} sub={formatTotals(summary.total_amount)} />
-          <Stat label="Unmatched" value={String(summary.unmatched)} accent="text-amber-600" />
-          <Stat label="Approved" value={String(summary.approved)} accent="text-primary-600" />
-          <Stat label="Paid" value={String(summary.paid)} accent="text-green-600" />
-          <Stat label="Disputed" value={String(summary.disputed)} accent="text-red-600" />
+          <Stat label={t('Total')} value={String(summary.total)} sub={totals(summary.total_amount)} />
+          <Stat label={t('Unmatched')} value={String(summary.unmatched)} accent="text-amber-600" />
+          <Stat label={t('Approved', undefined, 'bills')} value={String(summary.approved)} accent="text-primary-600" />
+          <Stat label={t('Paid', undefined, 'bills')} value={String(summary.paid)} accent="text-green-600" />
+          <Stat label={t('Disputed')} value={String(summary.disputed)} accent="text-red-600" />
         </div>
       )}
 
       {/* Filters */}
       <div className="flex flex-col md:flex-row gap-3">
         <div className="relative flex-1 max-w-sm">
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search supplier..."
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('Search supplier...')}
             className="w-full pl-4 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500" />
         </div>
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white">
-          <option value="">All statuses</option>{['received', 'matched', 'approved', 'paid', 'disputed', 'cancelled'].map(s => <option key={s} value={s}>{s}</option>)}
+          <option value="">{t('All statuses')}</option>{['received', 'matched', 'approved', 'paid', 'disputed', 'cancelled'].map(s => <option key={s} value={s}>{billStatus(s)}</option>)}
         </select>
         <select value={matchFilter} onChange={e => setMatchFilter(e.target.value)} className="px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white">
-          <option value="">All match states</option>{['unmatched', 'partial', 'matched', 'discrepancy'].map(s => <option key={s} value={s}>{s}</option>)}
+          <option value="">{t('All match states')}</option>{['unmatched', 'partial', 'matched', 'discrepancy'].map(s => <option key={s} value={s}>{matchName(s)}</option>)}
         </select>
       </div>
 
@@ -152,23 +156,23 @@ export default function SupplierInvoicesPage() {
         <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 text-primary-500 animate-spin" /></div>
       ) : invoices.length === 0 ? (
         <div className="bg-white border border-gray-200 rounded-lg p-10 text-center text-gray-500">
-          <Receipt className="h-10 w-10 mx-auto mb-2 text-gray-300" /> No supplier invoices yet.
+          <Receipt className="h-10 w-10 mx-auto mb-2 text-gray-300" /> {t('No supplier invoices yet.')}
         </div>
       ) : (
         <div className="bg-white border border-gray-200 rounded-lg overflow-hidden divide-y divide-gray-100">
           {invoices.map(inv => (
             <button key={inv.id} onClick={() => router.push(`/supplier-invoices/${inv.id}`)}
-              className="w-full text-left px-4 py-3 hover:bg-gray-50 flex items-center gap-4">
-              <div className="flex-1 min-w-0">
+              className="w-full text-left px-4 py-3 hover:bg-gray-50 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="basis-full sm:basis-0 sm:flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-gray-900 truncate">{inv.supplier_name}</span>
                   <span className="text-xs text-gray-400">{inv.internal_reference || inv.supplier_invoice_number}</span>
                 </div>
-                <div className="text-xs text-gray-500">{inv.supplier_invoice_number} · {inv.invoice_date}</div>
+                <div className="text-xs text-gray-500">{inv.supplier_invoice_number} · {date(inv.invoice_date)}</div>
               </div>
-              <span className={`px-2 py-0.5 rounded text-xs font-medium ${MATCH_BADGE[inv.match_status] || ''}`}>{inv.match_status}</span>
-              <span className={`px-2 py-0.5 rounded text-xs font-medium ${STATUS_BADGE[inv.status] || ''}`}>{inv.status}</span>
-              <span className="text-sm font-semibold text-gray-900 tabular-nums w-28 text-right">{money(inv.amount, inv.currency)}</span>
+              <span className={`px-2 py-0.5 rounded text-xs font-medium ${MATCH_BADGE[inv.match_status] || ''}`}>{matchName(inv.match_status)}</span>
+              <span className={`px-2 py-0.5 rounded text-xs font-medium ${STATUS_BADGE[inv.status] || ''}`}>{billStatus(inv.status)}</span>
+              <span className="text-sm font-semibold text-gray-900 tabular-nums min-w-28 ml-auto sm:ml-0 text-right">{money(inv.amount, inv.currency)}</span>
             </button>
           ))}
         </div>
@@ -179,35 +183,35 @@ export default function SupplierInvoicesPage() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-900">New Supplier Invoice</h2>
+              <h2 className="text-lg font-semibold text-gray-900">{t('New Supplier Invoice')}</h2>
               <button onClick={() => setShowModal(false)} className="p-1 text-gray-400 hover:text-gray-600"><X className="h-5 w-5" /></button>
             </div>
             <form onSubmit={onSave} className="p-4 space-y-3">
               {/* AI parse */}
               <label className="flex items-center justify-center gap-2 px-3 py-3 border-2 border-dashed border-gray-200 rounded-lg cursor-pointer hover:border-primary-500 text-sm text-gray-600">
                 {parsing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-primary-500" />}
-                {parsing ? 'Reading invoice…' : 'Upload a PDF/image to auto-extract'}
+                {parsing ? t('Reading invoice…') : t('Upload a PDF/image to auto-extract')}
                 <input type="file" accept="application/pdf,image/*" className="hidden" disabled={parsing}
                   onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onParse(f) }} />
               </label>
               {parseNote && <p className="text-xs text-gray-500 bg-gray-50 rounded p-2">{parseNote}</p>}
 
-              <Field label="Supplier name *"><input required value={form.supplier_name} onChange={e => setForm({ ...form, supplier_name: e.target.value })} className={inp} /></Field>
-              <Field label="Invoice number *"><input required value={form.supplier_invoice_number} onChange={e => setForm({ ...form, supplier_invoice_number: e.target.value })} className={inp} /></Field>
+              <Field label={t('Supplier name *')}><input required value={form.supplier_name} onChange={e => setForm({ ...form, supplier_name: e.target.value })} className={inp} /></Field>
+              <Field label={t('Invoice number *')}><input required value={form.supplier_invoice_number} onChange={e => setForm({ ...form, supplier_invoice_number: e.target.value })} className={inp} /></Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Invoice date *"><input required type="date" value={form.invoice_date} onChange={e => setForm({ ...form, invoice_date: e.target.value })} className={inp} /></Field>
-                <Field label="Due date"><input type="date" value={form.due_date} onChange={e => setForm({ ...form, due_date: e.target.value })} className={inp} /></Field>
+                <Field label={t('Invoice date *')}><input required type="date" value={form.invoice_date} onChange={e => setForm({ ...form, invoice_date: e.target.value })} className={inp} /></Field>
+                <Field label={t('Due date')}><input type="date" value={form.due_date} onChange={e => setForm({ ...form, due_date: e.target.value })} className={inp} /></Field>
               </div>
               <div className="grid grid-cols-3 gap-3">
-                <Field label="Amount *"><input required type="number" step="0.01" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} className={inp} /></Field>
-                <Field label="Tax"><input type="number" step="0.01" value={form.tax_amount} onChange={e => setForm({ ...form, tax_amount: e.target.value })} className={inp} /></Field>
-                <Field label="Currency"><select value={form.currency} onChange={e => setForm({ ...form, currency: e.target.value })} className={inp}>{SUPPORTED_CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></Field>
+                <Field label={t('Amount *')}><input required type="number" step="0.01" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} className={inp} /></Field>
+                <Field label={t('Tax')}><input type="number" step="0.01" value={form.tax_amount} onChange={e => setForm({ ...form, tax_amount: e.target.value })} className={inp} /></Field>
+                <Field label={t('Currency')}><select value={form.currency} onChange={e => setForm({ ...form, currency: e.target.value })} className={inp}>{SUPPORTED_CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></Field>
               </div>
-              <Field label="Description"><textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} rows={2} className={inp} /></Field>
+              <Field label={t('Description')}><textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} rows={2} className={inp} /></Field>
 
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
-                <button type="submit" disabled={saving} className="flex-1 px-4 py-2 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-primary-700 disabled:opacity-50">{saving ? 'Saving…' : 'Create'}</button>
+                <button type="button" onClick={() => setShowModal(false)} className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50">{t('Cancel')}</button>
+                <button type="submit" disabled={saving} className="flex-1 px-4 py-2 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-primary-700 disabled:opacity-50">{saving ? t('Saving…') : t('Create')}</button>
               </div>
             </form>
           </div>

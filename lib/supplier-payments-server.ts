@@ -11,6 +11,7 @@
 // actually paid. Undoing a payment puts it back and lets the line's own
 // expense rules (lib/bookings/supplier-expense) take over again.
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { nextDocumentNumber, insertWithUniqueRetry } from '@/lib/document-numbering'
@@ -91,11 +92,11 @@ export function leftOn(data: PayData, lineId: string): { left: number; next: str
 
 export async function storeProof(db: SupabaseClient, tenantId: string, file: File):
   Promise<{ ok: true; path: string; type: string } | { ok: false; error: string; status: number }> {
-  if (file.size > MAX_PROOF_BYTES) return { ok: false, error: 'The file is too large (10 MB maximum).', status: 413 }
-  if (!PROOF_TYPES.includes(file.type)) return { ok: false, error: 'Use a photo (JPEG, PNG, WEBP) or a PDF.', status: 415 }
+  if (file.size > MAX_PROOF_BYTES) return { ok: false, error: msg('The file is too large (10 MB maximum).'), status: 413 }
+  if (!PROOF_TYPES.includes(file.type)) return { ok: false, error: msg('Use a photo (JPEG, PNG, WEBP) or a PDF.'), status: 415 }
   const bytes = new Uint8Array(await file.arrayBuffer())
   const verdict = checkContractUpload(bytes, file.type)
-  if (!verdict.ok) return { ok: false, error: 'The file does not look like a photo or a PDF.', status: 400 }
+  if (!verdict.ok) return { ok: false, error: msg('The file does not look like a photo or a PDF.'), status: 400 }
   const path = `${safeKeySegment(tenantId, 'tenant')}/${crypto.randomUUID()}.${verdict.ext}`
   let up = await db.storage.from(PROOFS_BUCKET).upload(path, bytes, { contentType: verdict.type, upsert: false })
   if (up.error && /not found/i.test(up.error.message)) {
@@ -104,7 +105,7 @@ export async function storeProof(db: SupabaseClient, tenantId: string, file: Fil
   }
   if (up.error) {
     console.error('supplier payment proof upload:', up.error.message)
-    return { ok: false, error: 'The proof could not be saved.', status: 500 }
+    return { ok: false, error: msg('The proof could not be saved.'), status: 500 }
   }
   return { ok: true, path, type: verdict.type }
 }

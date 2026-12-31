@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -19,8 +20,8 @@ export async function GET(request: NextRequest) {
   if (denied) return denied
   const key = request.nextUrl.searchParams.get('key') ?? ''
   const month = cleanMonth(request.nextUrl.searchParams.get('month'))
-  if (!key || key.startsWith('none:') || key.length > 300) return NextResponse.json({ success: false, error: 'Choose a supplier.' }, { status: 400 })
-  if (!month) return NextResponse.json({ success: false, error: 'Choose a month.' }, { status: 400 })
+  if (!key || key.startsWith('none:') || key.length > 300) return NextResponse.json({ success: false, error: msg('Choose a supplier.') }, { status: 400 })
+  if (!month) return NextResponse.json({ success: false, error: msg('Choose a month.') }, { status: 400 })
   const db = adminDb()
   try {
     const today = auth.supabase ? await tenantToday(auth.supabase, auth.tenant_id) : new Date().toISOString().slice(0, 10)
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
       const { data } = await db.from('suppliers').select('name').eq('id', key).eq('tenant_id', auth.tenant_id).maybeSingle()
       supplierName = (data as { name?: string } | null)?.name ?? null
     }
-    if (!supplierName && !byName) return NextResponse.json({ success: false, error: 'Supplier not found' }, { status: 404 })
+    if (!supplierName && !byName) return NextResponse.json({ success: false, error: msg('Supplier not found') }, { status: 404 })
     const from = `${month}-01`
     const to = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 10)
     let q = db.from('supplier_payments').select('paid_on, amount, currency, method, reference')
@@ -44,6 +45,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, data: { statement, text: statementText(statement, (tenant.data as { company_name?: string } | null)?.company_name ?? null) } })
   } catch (e) {
     console.error('supplier statement:', e)
-    return NextResponse.json({ success: false, error: 'The statement could not be made.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The statement could not be made.') }, { status: 500 })
   }
 }

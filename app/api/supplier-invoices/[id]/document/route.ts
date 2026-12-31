@@ -21,6 +21,7 @@
 // path that check already authorised — the same split as lib/sender-tenant.
 // ============================================================================
 
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
@@ -69,12 +70,12 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       .single()
 
     if (error || !invoice) {
-      return NextResponse.json({ success: false, error: 'Supplier invoice not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Supplier invoice not found') }, { status: 404 })
     }
 
     const storagePath = invoice.document_storage_path
     if (!storagePath) {
-      return NextResponse.json({ success: false, error: 'No document attached' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('No document attached') }, { status: 404 })
     }
 
     // Defence in depth: uploads write `<tenant_id>/...`, so a path pointing
@@ -82,7 +83,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     // rather than sign it.
     if (!String(storagePath).startsWith(`${tenant_id}/`)) {
       console.error('supplier-invoice document: path outside caller tenant', { id })
-      return NextResponse.json({ success: false, error: 'No document attached' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('No document attached') }, { status: 404 })
     }
 
     const { data: signed, error: signError } = await admin()
@@ -91,7 +92,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 
     if (signError || !signed?.signedUrl) {
       console.error('supplier-invoice document sign error:', signError?.message)
-      return NextResponse.json({ success: false, error: 'Failed to open document' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to open document') }, { status: 500 })
     }
 
     // Redirect rather than returning the URL: the browser follows it straight
@@ -99,6 +100,6 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     return NextResponse.redirect(signed.signedUrl)
   } catch (e: any) {
     console.error('supplier-invoice document route error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

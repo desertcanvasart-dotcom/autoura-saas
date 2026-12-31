@@ -1,6 +1,6 @@
 # Autoura in Spanish, then French and Japanese
 
-Status: **2026-12-31. Stages 1 and 2 are live; stage 3 (the daily selling screens) is merged. Of stage 5, invoices, unpaid and payment reminders are merged; payments and receipts are built. The owner's choices are in section 6.**
+Status: **2026-12-31. Stages 1 and 2 are live; stage 3 (the daily selling screens) is merged. Of stage 5, invoices, unpaid, payment reminders, payments and receipts are live; supplier bills are built. The owner's choices are in section 6.**
 
 Goal: a travel company in Spain can use Autoura, and its travellers can read what it sends, in Spanish. French and Japanese follow on the same structure.
 
@@ -102,7 +102,7 @@ Each line is one or a few small pull requests. Nothing is merged, deployed or ch
 | 2 | What travellers receive: close the gaps in section 1; make customer and website Spanish use one tone | 2–3 |
 | 3 | **Built.** Daily selling: Quote Builder, quotes, bookings, itineraries, trip plans, sales board (with their server messages) | 4–5 |
 | 4 | Communicate, Home, Reports | 3 |
-| 5 | Contacts, Operate, Finance. **Built:** invoices, unpaid invoices, payment reminders, payments, receipts. Next in Finance: supplier bills, expenses, commissions | 4 |
+| 5 | Contacts, Operate, Finance. **Built:** invoices, unpaid invoices, payment reminders, payments, receipts, supplier bills. Next in Finance: expenses, commissions | 4 |
 | 6 | Rates, Products, Settings, Publish; comma decimals in imports | 4–5 |
 | 7 | Public marketing pages in Spanish; switch Spanish on for companies | 2 |
 | 8 | Help pages in Spanish, most-used first | several |
