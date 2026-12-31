@@ -1,5 +1,7 @@
 'use client'
 
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { 
@@ -116,7 +118,24 @@ interface Stats {
   conflictCount: number
 }
 
+/** The calendar's dates in the staff member's language; weeks start on Monday outside English. */
+function useCalendarDates() {
+  const { language, date } = useI18n()
+  const say = (pattern: string, options: Intl.DateTimeFormatOptions) => (d: Date) =>
+    language === 'en' ? format(d, pattern) : date(d, options)
+  return {
+    week: { weekStartsOn: language === 'en' ? 0 : 1 } as const,
+    monthDay: say('MMM d', { day: 'numeric', month: 'short' }),
+    monthDayYear: say('MMM d, yyyy', { day: 'numeric', month: 'short', year: 'numeric' }),
+    monthYear: say('MMMM yyyy', { month: 'long', year: 'numeric' }),
+    weekday: say('EEEE', { weekday: 'long' }),
+    weekdayShort: say('EEE', { weekday: 'short' }),
+  }
+}
+
 export default function CalendarPage() {
+  const { t, tn, language, money } = useI18n()
+  const { monthDay, monthDayYear, monthYear } = useCalendarDates()
   const [currentDate, setCurrentDate] = useState(new Date())
   const [bookings, setBookings] = useState<Booking[]>([])
   const [filteredBookings, setFilteredBookings] = useState<Booking[]>([])
@@ -301,8 +320,8 @@ export default function CalendarPage() {
           shared.push(r.resource_name)
         }
       }
-      if (booking.assigned_guide_id && booking.assigned_guide_id === other.assigned_guide_id) shared.push(booking.guide_name || 'Guide')
-      if (booking.assigned_vehicle_id && booking.assigned_vehicle_id === other.assigned_vehicle_id) shared.push(booking.vehicle_name || 'Vehicle')
+      if (booking.assigned_guide_id && booking.assigned_guide_id === other.assigned_guide_id) shared.push(booking.guide_name || t('Guide'))
+      if (booking.assigned_vehicle_id && booking.assigned_vehicle_id === other.assigned_vehicle_id) shared.push(booking.vehicle_name || t('Vehicle'))
       if (shared.length) results.push({ other, resources: Array.from(new Set(shared)) })
     }
     return results
@@ -469,13 +488,13 @@ export default function CalendarPage() {
 
   const getStatusLabel = (status: string) => {
     const labels: any = {
-      'not_paid': 'Not Paid',
-      'deposit_received': 'Deposit',
-      'partially_paid': 'Partial',
-      'paid': 'Paid',
-      'completed': 'Completed'
+      'not_paid': msg('Not Paid'),
+      'deposit_received': msg('Deposit'),
+      'partially_paid': msg('Partial'),
+      'paid': msg('Paid'),
+      'completed': msg('Completed')
     }
-    return labels[status] || status
+    return t(labels[status] || status, undefined, 'calendar')
   }
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -501,7 +520,7 @@ export default function CalendarPage() {
     if (!booking) return
     
     if (newDate < startOfDay(new Date())) {
-      showToast('error', 'Cannot move booking to a past date')
+      showToast('error', t('Cannot move booking to a past date'))
       return
     }
     
@@ -553,11 +572,11 @@ export default function CalendarPage() {
         setShowConfirmModal(false)
         setPendingMove(null)
       } else {
-        showToast('error', 'Failed to update booking: ' + data.error)
+        showToast('error', data.error ? `${t('Failed to update booking')}: ${t(data.error)}` : t('Failed to update booking'))
       }
     } catch (error) {
       console.error('Error updating booking:', error)
-      showToast('error', 'Failed to update booking')
+      showToast('error', t('Failed to update booking'))
     }
   }
 
@@ -575,12 +594,13 @@ export default function CalendarPage() {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading calendar...</p>
+          <p className="text-sm text-gray-600">{t('Loading calendar...')}</p>
         </div>
       </div>
     )
   }
 
+  const revenue = language === 'en' ? `€${stats.totalRevenue.toLocaleString()}` : money(stats.totalRevenue, 'EUR')
   const pendingMoveBooking = pendingMove ? bookings.find(b => b.id === pendingMove.bookingId) : null
   const pendingMoveConflicts = (pendingMove && pendingMoveBooking)
     ? getMoveConflicts(
@@ -599,28 +619,28 @@ export default function CalendarPage() {
     >
       <div className="p-4 lg:p-6 space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Booking Calendar</h1>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Booking Calendar')}</h1>
             <p className="text-sm text-gray-600 mt-1">
-              View and manage all your bookings • Drag to reschedule
-              {activeFilterCount() > 0 && ` • ${activeFilterCount()} filter${activeFilterCount() > 1 ? 's' : ''} active`}
+              {t('View and manage all your bookings • Drag to reschedule')}
+              {activeFilterCount() > 0 && ` • ${tn(activeFilterCount(), { one: '{count} filter active', other: '{count} filters active' })}`}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
             <button
               onClick={() => setShowStats(!showStats)}
               className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors"
             >
               {showStats ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              <span className="font-medium">{showStats ? 'Hide' : 'Show'} Stats</span>
+              <span className="font-medium">{showStats ? t('Hide Stats') : t('Show Stats')}</span>
             </button>
             <button
               onClick={() => setShowFilters(!showFilters)}
               className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors relative"
             >
               <Filter className="w-4 h-4" />
-              <span className="font-medium">Filters</span>
+              <span className="font-medium">{t('Filters')}</span>
               {activeFilterCount() > 0 && (
                 <span className="absolute -top-1 -right-1 w-4 h-4 bg-primary-600 text-white text-xs rounded-full flex items-center justify-center font-bold">
                   {activeFilterCount()}
@@ -632,7 +652,7 @@ export default function CalendarPage() {
               className="flex items-center gap-2 px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700 transition-colors"
             >
               <Download className="w-4 h-4" />
-              <span className="font-medium">Export</span>
+              <span className="font-medium">{t('Export')}</span>
             </button>
           </div>
         </div>
@@ -642,28 +662,28 @@ export default function CalendarPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             <StatCard
               icon={<CalendarIcon className="w-4 h-4" />}
-              label="Total Bookings"
+              label={t('Total Bookings')}
               value={stats.totalBookings}
               color="blue"
             />
             <StatCard
               icon={<DollarSign className="w-4 h-4" />}
-              label="Total Revenue"
-              value={`€${stats.totalRevenue.toLocaleString()}`}
+              label={t('Total Revenue')}
+              value={revenue}
               color="green"
             />
             <StatCard
               icon={<Users className="w-4 h-4" />}
-              label="Total Travelers"
+              label={t('Total Travelers')}
               value={stats.totalTravelers}
               color="purple"
             />
             <StatCard
               icon={<TrendingUp className="w-4 h-4" />}
-              label="Upcoming"
+              label={t('Upcoming')}
               value={stats.upcomingBookings}
               color="orange"
-              badge={stats.conflictCount > 0 ? `${stats.conflictCount} conflicts` : undefined}
+              badge={stats.conflictCount > 0 ? tn(stats.conflictCount, { one: '{count} conflict', other: '{count} conflicts' }) : undefined}
             />
           </div>
         )}
@@ -673,7 +693,7 @@ export default function CalendarPage() {
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
             <div className="flex items-center gap-2 mb-3">
               <PieChart className="w-4 h-4 text-primary-600" />
-              <h3 className="text-base font-bold text-gray-900">Payment Status Breakdown</h3>
+              <h3 className="text-base font-bold text-gray-900">{t('Payment Status Breakdown')}</h3>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               {Object.entries(stats.statusBreakdown).map(([status, count]) => (
@@ -694,7 +714,7 @@ export default function CalendarPage() {
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <Filter className="w-4 h-4 text-primary-600" />
-                <h3 className="text-base font-bold text-gray-900">Filters</h3>
+                <h3 className="text-base font-bold text-gray-900">{t('Filters')}</h3>
               </div>
               {activeFilterCount() > 0 && (
                 <button
@@ -702,7 +722,7 @@ export default function CalendarPage() {
                   className="flex items-center gap-2 px-2 py-1 text-xs text-gray-600 hover:text-gray-900 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                 >
                   <X className="w-3 h-3" />
-                  Clear All
+                  {t('Clear All')}
                 </button>
               )}
             </div>
@@ -711,12 +731,12 @@ export default function CalendarPage() {
               {/* Search */}
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Search
+                  {t('Search')}
                 </label>
                 <div className="relative">
                   <input
                     type="text"
-                    placeholder="Client, code, destination..."
+                    placeholder={t('Client, code, destination...')}
                     value={filters.searchQuery}
                     onChange={(e) => setFilters({ ...filters, searchQuery: e.target.value })}
                     className="w-full pl-3 pr-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
@@ -728,15 +748,15 @@ export default function CalendarPage() {
               <div>
                 <label className="flex items-center gap-2 text-xs font-medium text-gray-700 mb-1">
                   <User className="w-3 h-3" />
-                  Filter by Guide
+                  {t('Filter by Guide')}
                 </label>
                 <select
                   value={filters.guideId}
                   onChange={(e) => setFilters({ ...filters, guideId: e.target.value })}
                   className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
                 >
-                  <option value="">All Guides</option>
-                  <option value="unassigned">Unassigned</option>
+                  <option value="">{t('All Guides')}</option>
+                  <option value="unassigned">{t('Unassigned')}</option>
                   {guides.map(guide => (
                     <option key={guide.id} value={guide.id}>{guide.name}</option>
                   ))}
@@ -747,15 +767,15 @@ export default function CalendarPage() {
               <div>
                 <label className="flex items-center gap-2 text-xs font-medium text-gray-700 mb-1">
                   <Car className="w-3 h-3" />
-                  Filter by Vehicle
+                  {t('Filter by Vehicle')}
                 </label>
                 <select
                   value={filters.vehicleId}
                   onChange={(e) => setFilters({ ...filters, vehicleId: e.target.value })}
                   className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
                 >
-                  <option value="">All Vehicles</option>
-                  <option value="unassigned">Unassigned</option>
+                  <option value="">{t('All Vehicles')}</option>
+                  <option value="unassigned">{t('Unassigned')}</option>
                   {vehicles.map(vehicle => (
                     <option key={vehicle.id} value={vehicle.id}>{vehicle.name}</option>
                   ))}
@@ -765,7 +785,7 @@ export default function CalendarPage() {
               {/* Payment Status */}
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Payment Status
+                  {t('Payment Status')}
                 </label>
                 <select
                   multiple
@@ -777,19 +797,19 @@ export default function CalendarPage() {
                   className="w-full p-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
                   style={{ height: '38px' }}
                 >
-                  <option value="not_paid">Not Paid</option>
-                  <option value="deposit_received">Deposit Received</option>
-                  <option value="partially_paid">Partially Paid</option>
-                  <option value="paid">Paid</option>
-                  <option value="completed">Completed</option>
+                  <option value="not_paid">{t('Not Paid', undefined, 'calendar')}</option>
+                  <option value="deposit_received">{t('Deposit Received', undefined, 'calendar')}</option>
+                  <option value="partially_paid">{t('Partially Paid', undefined, 'calendar')}</option>
+                  <option value="paid">{t('Paid', undefined, 'calendar')}</option>
+                  <option value="completed">{t('Completed', undefined, 'calendar')}</option>
                 </select>
-                <p className="text-xs text-gray-500 mt-1">Hold Ctrl/Cmd to select multiple</p>
+                <p className="text-xs text-gray-500 mt-1">{t('Hold Ctrl/Cmd to select multiple')}</p>
               </div>
 
               {/* Date From */}
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">
-                  From Date
+                  {t('From Date')}
                 </label>
                 <input
                   type="date"
@@ -802,7 +822,7 @@ export default function CalendarPage() {
               {/* Date To */}
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">
-                  To Date
+                  {t('To Date')}
                 </label>
                 <input
                   type="date"
@@ -822,7 +842,7 @@ export default function CalendarPage() {
                   onChange={(e) => setFilters({ ...filters, showConflictsOnly: e.target.checked })}
                   className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-600"
                 />
-                <span className="text-xs font-medium text-gray-700">Show conflicts only</span>
+                <span className="text-xs font-medium text-gray-700">{t('Show conflicts only')}</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -831,7 +851,7 @@ export default function CalendarPage() {
                   onChange={(e) => setFilters({ ...filters, hideCompleted: e.target.checked })}
                   className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-600"
                 />
-                <span className="text-xs font-medium text-gray-700">Hide completed bookings</span>
+                <span className="text-xs font-medium text-gray-700">{t('Hide completed bookings')}</span>
               </label>
             </div>
           </div>
@@ -839,7 +859,7 @@ export default function CalendarPage() {
 
         {/* Controls */}
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
                 onClick={prevMonth}
@@ -851,7 +871,7 @@ export default function CalendarPage() {
                 onClick={today}
                 className="px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700 font-medium"
               >
-                Today
+                {t('Today')}
               </button>
               <button
                 onClick={nextMonth}
@@ -860,7 +880,7 @@ export default function CalendarPage() {
                 <ChevronRight className="w-4 h-4" />
               </button>
               <h2 className="text-lg font-bold text-gray-900 ml-3">
-                {format(currentDate, 'MMMM yyyy')}
+                {monthYear(currentDate)}
               </h2>
             </div>
 
@@ -874,7 +894,7 @@ export default function CalendarPage() {
                 }`}
               >
                 <LayoutGrid className="w-4 h-4" />
-                Month
+                {t('Month')}
               </button>
               <button
                 onClick={() => setViewMode('week')}
@@ -885,7 +905,7 @@ export default function CalendarPage() {
                 }`}
               >
                 <CalendarIcon className="w-4 h-4" />
-                Week
+                {t('Week')}
               </button>
               <button
                 onClick={() => setViewMode('timeline')}
@@ -896,7 +916,7 @@ export default function CalendarPage() {
                 }`}
               >
                 <List className="w-4 h-4" />
-                Timeline
+                {t('Timeline')}
               </button>
             </div>
           </div>
@@ -905,35 +925,35 @@ export default function CalendarPage() {
           <div className="flex items-center gap-4 mt-3 pt-3 border-t border-gray-200 flex-wrap text-xs">
             <div className="flex items-center gap-1.5">
               <Move className="w-3 h-3 text-primary-600" />
-              <span className="text-gray-600">Drag to reschedule</span>
+              <span className="text-gray-600">{t('Drag to reschedule')}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <User className="w-3 h-3 text-blue-600" />
-              <span className="text-gray-600">Has Guide</span>
+              <span className="text-gray-600">{t('Has Guide')}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Car className="w-3 h-3 text-green-600" />
-              <span className="text-gray-600">Has Vehicle</span>
+              <span className="text-gray-600">{t('Has Vehicle')}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 bg-gray-400 rounded"></div>
-              <span className="text-gray-600">Not Paid</span>
+              <span className="text-gray-600">{t('Not Paid', undefined, 'calendar')}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 bg-blue-500 rounded"></div>
-              <span className="text-gray-600">Deposit Received</span>
+              <span className="text-gray-600">{t('Deposit Received', undefined, 'calendar')}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 bg-amber-500 rounded"></div>
-              <span className="text-gray-600">Partially Paid</span>
+              <span className="text-gray-600">{t('Partially Paid', undefined, 'calendar')}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 bg-green-500 rounded"></div>
-              <span className="text-gray-600">Paid</span>
+              <span className="text-gray-600">{t('Paid', undefined, 'calendar')}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 bg-amber-500 rounded border-2 border-amber-700"></div>
-              <span className="text-gray-600">Conflict</span>
+              <span className="text-gray-600">{t('Conflict')}</span>
             </div>
           </div>
 
@@ -941,8 +961,7 @@ export default function CalendarPage() {
           {activeFilterCount() > 0 && (
             <div className="mt-3 pt-3 border-t border-gray-200">
               <p className="text-xs text-gray-600">
-                Showing <span className="font-semibold text-gray-900">{filteredBookings.length}</span> of{' '}
-                <span className="font-semibold text-gray-900">{bookings.length}</span> bookings
+                {t('Showing {shown} of {total} bookings', { shown: filteredBookings.length, total: bookings.length })}
               </p>
             </div>
           )}
@@ -995,16 +1014,16 @@ export default function CalendarPage() {
                 <div>
                   <h3 className="text-lg font-bold text-gray-900">{assignBooking.client_name}</h3>
                   <p className="text-xs text-gray-600">
-                    {assignBooking.itinerary_code} · {format(parseISO(assignBooking.start_date), 'MMM d')} – {format(parseISO(assignBooking.end_date), 'MMM d, yyyy')}
+                    {assignBooking.itinerary_code} · {monthDay(parseISO(assignBooking.start_date))} – {monthDayYear(parseISO(assignBooking.end_date))}
                   </p>
                   <Link href={`/itineraries/${assignBooking.id}`} className="text-xs text-primary-600 hover:underline">
-                    Open full itinerary →
+                    {t('Open full itinerary →')}
                   </Link>
                 </div>
                 <button
                   onClick={() => setAssignBooking(null)}
                   className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100"
-                  aria-label="Close"
+                  aria-label={t('Close')}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1060,12 +1079,13 @@ function StatCard({ icon, label, value, color, badge }: any) {
 }
 
 function MonthView({ currentDate, bookings, conflicts, getBookingsForDate, getStatusColor, onSelectBooking }: any) {
+  const { week, weekday, weekdayShort } = useCalendarDates()
   const { useDroppable } = require('@dnd-kit/core')
   
   const monthStart = startOfMonth(currentDate)
   const monthEnd = endOfMonth(monthStart)
-  const startDate = startOfWeek(monthStart)
-  const endDate = endOfWeek(monthEnd)
+  const startDate = startOfWeek(monthStart, week)
+  const endDate = endOfWeek(monthEnd, week)
 
   const rows = []
   let days = []
@@ -1105,9 +1125,10 @@ function MonthView({ currentDate, bookings, conflicts, getBookingsForDate, getSt
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
       <div className="grid grid-cols-7 bg-gray-50">
-        {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => (
-          <div key={day} className="p-2 text-center font-semibold text-xs text-gray-600">
-            {day}
+        {[0, 1, 2, 3, 4, 5, 6].map(n => addDays(startDate, n)).map(day => (
+          <div key={day.getDay()} className="p-2 text-center font-semibold text-xs text-gray-600">
+            <span className="sm:hidden">{weekdayShort(day)}</span>
+            <span className="hidden sm:inline">{weekday(day)}</span>
           </div>
         ))}
       </div>
@@ -1117,6 +1138,7 @@ function MonthView({ currentDate, bookings, conflicts, getBookingsForDate, getSt
 }
 
 function CalendarCell({ date, bookings, isCurrentMonth, isToday, isPast, conflicts, getStatusColor, onSelectBooking }: any) {
+  const { t } = useI18n()
   const { useDroppable } = require('@dnd-kit/core')
   
   const { setNodeRef, isOver } = useDroppable({
@@ -1158,7 +1180,7 @@ function CalendarCell({ date, bookings, isCurrentMonth, isToday, isPast, conflic
         ))}
         {bookings.length > 3 && (
           <div className="text-xs text-gray-500 text-center">
-            +{bookings.length - 3} more
+            {t('+{count} more', { count: bookings.length - 3 })}
           </div>
         )}
       </div>
@@ -1167,6 +1189,7 @@ function CalendarCell({ date, bookings, isCurrentMonth, isToday, isPast, conflic
 }
 
 function DraggableBooking({ booking, getStatusColor, conflicts, onSelect }: any) {
+  const { t } = useI18n()
   const { useDraggable } = require('@dnd-kit/core')
 
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -1184,7 +1207,7 @@ function DraggableBooking({ booking, getStatusColor, conflicts, onSelect }: any)
       {...listeners}
       {...attributes}
       onClick={() => { if (!isDragging) onSelect?.(booking) }}
-      title="Click to assign resources · drag to reschedule"
+      title={t('Click to assign resources · drag to reschedule')}
       className={`text-xs p-1 rounded ${getStatusColor(booking.payment_status)} text-white hover:opacity-80 transition-opacity cursor-pointer active:cursor-grabbing ${
         conflicts.includes(booking.id) ? 'ring-2 ring-amber-700' : ''
       } ${isDragging ? 'opacity-50' : ''}`}
@@ -1203,7 +1226,9 @@ function DraggableBooking({ booking, getStatusColor, conflicts, onSelect }: any)
 }
 
 function WeekView({ currentDate, bookings, conflicts, getBookingsForDate, getStatusColor, onSelectBooking }: any) {
-  const weekStart = startOfWeek(currentDate)
+  const { t } = useI18n()
+  const { week, weekdayShort } = useCalendarDates()
+  const weekStart = startOfWeek(currentDate, week)
   const weekDays = []
   
   for (let i = 0; i < 7; i++) {
@@ -1223,7 +1248,7 @@ function WeekView({ currentDate, bookings, conflicts, getBookingsForDate, getSta
                 isToday ? 'border-primary-600' : 'border-gray-200'
               }`}>
                 <div className="text-xs text-gray-600 font-medium">
-                  {format(day, 'EEE')}
+                  {weekdayShort(day)}
                 </div>
                 <div className={`text-xl font-bold mt-1 ${
                   isToday ? 'text-primary-600' : 'text-gray-900'
@@ -1235,7 +1260,7 @@ function WeekView({ currentDate, bookings, conflicts, getBookingsForDate, getSta
               <div className="space-y-1.5">
                 {dayBookings.length === 0 ? (
                   <div className="text-center text-xs text-gray-400 py-6">
-                    No bookings
+                    {t('No bookings')}
                   </div>
                 ) : (
                   dayBookings.map((booking: any) => (
@@ -1254,7 +1279,7 @@ function WeekView({ currentDate, bookings, conflicts, getBookingsForDate, getSta
                         {booking.itinerary_code}
                       </div>
                       <div className="flex items-center gap-1.5 text-xs opacity-75">
-                        <span>{booking.num_travelers} pax</span>
+                        <span>{t('{count} pax', { count: booking.num_travelers })}</span>
                         {booking.guide_name && (
                           <span className="flex items-center gap-0.5" title={booking.guide_name}>
                             <User className="w-3 h-3" />
@@ -1272,7 +1297,7 @@ function WeekView({ currentDate, bookings, conflicts, getBookingsForDate, getSta
                       {conflicts.includes(booking.id) && (
                         <div className="flex items-center gap-1 mt-1.5 text-xs">
                           <AlertCircle className="w-3 h-3" />
-                          <span>Conflict</span>
+                          <span>{t('Conflict')}</span>
                         </div>
                       )}
                     </button>
@@ -1288,6 +1313,8 @@ function WeekView({ currentDate, bookings, conflicts, getBookingsForDate, getSta
 }
 
 function TimelineView({ bookings, conflicts, getStatusColor, onSelectBooking }: any) {
+  const { t, tn } = useI18n()
+  const { monthDay, monthDayYear } = useCalendarDates()
   const sortedBookings = [...bookings].sort((a, b) => 
     new Date(a.start_date).getTime() - new Date(b.start_date).getTime()
   )
@@ -1316,8 +1343,8 @@ function TimelineView({ bookings, conflicts, getStatusColor, onSelectBooking }: 
     return (
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
         <CalendarIcon className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-        <h3 className="text-lg font-semibold text-gray-900 mb-2">No Bookings Match Filters</h3>
-        <p className="text-sm text-gray-600">Try adjusting your filters to see more bookings</p>
+        <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('No Bookings Match Filters')}</h3>
+        <p className="text-sm text-gray-600">{t('Try adjusting your filters to see more bookings')}</p>
       </div>
     )
   }
@@ -1326,9 +1353,9 @@ function TimelineView({ bookings, conflicts, getStatusColor, onSelectBooking }: 
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
       <div className="bg-gray-50 border-b border-gray-200 p-3">
         <div className="flex items-center justify-between text-xs text-gray-600">
-          <span className="font-medium">{format(minDate, 'MMM d, yyyy')}</span>
-          <span className="font-medium">{totalDays} days span</span>
-          <span className="font-medium">{format(maxDate, 'MMM d, yyyy')}</span>
+          <span className="font-medium">{monthDayYear(minDate)}</span>
+          <span className="font-medium">{t('{count} days span', { count: totalDays })}</span>
+          <span className="font-medium">{monthDayYear(maxDate)}</span>
         </div>
       </div>
 
@@ -1369,21 +1396,21 @@ function TimelineView({ bookings, conflicts, getStatusColor, onSelectBooking }: 
                   >
                     <div className="h-full flex items-center justify-between px-2 text-white text-xs">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-medium">{duration}d</span>
+                        <span className="font-medium">{t('{n}d', { n: duration })}</span>
                         {hasConflict && (
                           <AlertCircle className="w-3 h-3 text-amber-300" />
                         )}
                       </div>
                       <div className="text-xs opacity-90">
-                        {booking.num_travelers} pax
+                        {t('{count} pax', { count: booking.num_travelers })}
                       </div>
                     </div>
                   </button>
                 </div>
 
                 <div className="flex items-center justify-between mt-1 text-xs text-gray-500">
-                  <span>{format(parseISO(booking.start_date), 'MMM d')}</span>
-                  <span>{format(parseISO(booking.end_date), 'MMM d')}</span>
+                  <span>{monthDay(parseISO(booking.start_date))}</span>
+                  <span>{monthDay(parseISO(booking.end_date))}</span>
                 </div>
               </div>
             )
@@ -1397,10 +1424,10 @@ function TimelineView({ bookings, conflicts, getStatusColor, onSelectBooking }: 
             <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>
               <h4 className="text-sm font-semibold text-amber-900 mb-1">
-                {conflicts.length} Booking Conflict{conflicts.length > 1 ? 's' : ''} Detected
+                {tn(conflicts.length, { one: '{count} Booking Conflict Detected', other: '{count} Booking Conflicts Detected' })}
               </h4>
               <p className="text-xs text-amber-700">
-                Some bookings have overlapping dates. Review these bookings to ensure you have adequate resources.
+                {t('Some bookings have overlapping dates. Review these bookings to ensure you have adequate resources.')}
               </p>
             </div>
           </div>
@@ -1411,6 +1438,8 @@ function TimelineView({ bookings, conflicts, getStatusColor, onSelectBooking }: 
 }
 
 function ConfirmMoveModal({ booking, newDate, conflicts = [], onConfirm, onCancel }: any) {
+  const { t } = useI18n()
+  const { monthDay } = useCalendarDates()
   const hasConflicts = conflicts.length > 0
   const currentStart = parseISO(booking.start_date)
   const currentEnd = parseISO(booking.end_date)
@@ -1425,14 +1454,14 @@ function ConfirmMoveModal({ booking, newDate, conflicts = [], onConfirm, onCance
             <Move className="w-5 h-5 text-primary-600" />
           </div>
           <div className="flex-1">
-            <h3 className="text-lg font-bold text-gray-900 mb-1">Confirm Reschedule</h3>
-            <p className="text-sm text-gray-600">Are you sure you want to move this booking?</p>
+            <h3 className="text-lg font-bold text-gray-900 mb-1">{t('Confirm Reschedule')}</h3>
+            <p className="text-sm text-gray-600">{t('Are you sure you want to move this booking?')}</p>
           </div>
         </div>
 
         <div className="bg-gray-50 rounded-lg p-3 mb-4 space-y-2">
           <div>
-            <p className="text-xs text-gray-600 mb-1">Booking</p>
+            <p className="text-xs text-gray-600 mb-1">{t('Booking')}</p>
             <p className="text-sm font-semibold text-gray-900">{booking.client_name}</p>
             <p className="text-xs text-gray-600">{booking.itinerary_code}</p>
           </div>
@@ -1440,15 +1469,15 @@ function ConfirmMoveModal({ booking, newDate, conflicts = [], onConfirm, onCance
           <div className="border-t border-gray-200 pt-2">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-gray-600 mb-1">Current Dates</p>
+                <p className="text-xs text-gray-600 mb-1">{t('Current Dates')}</p>
                 <p className="text-xs font-medium text-gray-900">
-                  {format(currentStart, 'MMM d')} - {format(currentEnd, 'MMM d')}
+                  {monthDay(currentStart)} - {monthDay(currentEnd)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-gray-600 mb-1">New Dates</p>
+                <p className="text-xs text-gray-600 mb-1">{t('New Dates')}</p>
                 <p className="text-xs font-medium text-primary-600">
-                  {format(newDate, 'MMM d')} - {format(newEndDate, 'MMM d')}
+                  {monthDay(newDate)} - {monthDay(newEndDate)}
                 </p>
               </div>
             </div>
@@ -1461,12 +1490,12 @@ function ConfirmMoveModal({ booking, newDate, conflicts = [], onConfirm, onCance
               <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
               <div className="text-xs text-amber-800">
                 <p className="font-semibold mb-1">
-                  Resource conflict{conflicts.length > 1 ? 's' : ''} on the new dates
+                  {conflicts.length > 1 ? t('Resource conflicts on the new dates') : t('Resource conflict on the new dates')}
                 </p>
                 <ul className="space-y-0.5">
                   {conflicts.map((c: any, i: number) => (
                     <li key={i}>
-                      {c.resources.join(', ')} also on{' '}
+                      {c.resources.join(', ')} {t('also on')}{' '}
                       <span className="font-medium">{c.other.client_name}</span> ({c.other.itinerary_code})
                     </li>
                   ))}
@@ -1481,7 +1510,7 @@ function ConfirmMoveModal({ booking, newDate, conflicts = [], onConfirm, onCance
             onClick={onCancel}
             className="flex-1 px-3 py-2 border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 font-medium transition-colors"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             onClick={onConfirm}
@@ -1489,7 +1518,7 @@ function ConfirmMoveModal({ booking, newDate, conflicts = [], onConfirm, onCance
               hasConflicts ? 'bg-primary-600 hover:bg-primary-700' : 'bg-primary-600 hover:bg-primary-700'
             }`}
           >
-            {hasConflicts ? 'Reschedule anyway' : 'Confirm Move'}
+            {hasConflicts ? t('Reschedule anyway') : t('Confirm Move')}
           </button>
         </div>
       </div>
@@ -1498,11 +1527,17 @@ function ConfirmMoveModal({ booking, newDate, conflicts = [], onConfirm, onCance
 }
 /** "3/5" — the trip's supplier lines covered; amber when one within 2 days still needs someone. */
 function CoverageBadge({ coverage }: { coverage?: TripCoverage | null }) {
+  const { t } = useI18n()
   if (!coverage || coverage.total === 0) return null
+  const title = [
+    t('Suppliers: {covered} of {total} covered', { covered: coverage.covered, total: coverage.total }),
+    ...(coverage.waiting ? [t('{count} waiting for an answer', { count: coverage.waiting })] : []),
+    ...(coverage.open ? [t('{count} to arrange', { count: coverage.open })] : []),
+  ].join(', ')
   const all = coverage.covered === coverage.total
   return (
     <span
-      title={`Suppliers: ${coverage.covered} of ${coverage.total} covered${coverage.waiting ? `, ${coverage.waiting} waiting for an answer` : ''}${coverage.open ? `, ${coverage.open} to arrange` : ''}`}
+      title={title}
       className={`px-1 rounded text-xs font-semibold leading-4 ${all ? 'bg-white/25' : coverage.attention ? 'bg-amber-300 text-amber-950' : 'bg-white/40'}`}
     >
       {coverage.covered}/{coverage.total}
@@ -1517,31 +1552,33 @@ const LINE_STYLE: Record<string, string> = {
 
 /** The trip's supplier lines in the calendar's trip window, with a link to work on them. */
 function TripSupplierLines({ coverage }: { coverage: TripCoverage }) {
+  const { t } = useI18n()
+  const { monthDay } = useCalendarDates()
   return (
     <div className="mt-6 border-t border-gray-200 pt-4">
       <div className="flex items-center justify-between mb-2">
         <h4 className="text-sm font-semibold text-gray-900">
-          Suppliers · {coverage.covered} of {coverage.total} covered
+          {t('Suppliers · {covered} of {total} covered', { covered: coverage.covered, total: coverage.total })}
         </h4>
         <Link href={`/bookings/${coverage.booking_id}?tab=suppliers`} className="text-xs text-primary-600 hover:underline">
-          Open the booking’s suppliers →
+          {t('Open the booking’s suppliers →')}
         </Link>
       </div>
       {coverage.attention && (
-        <p className="text-xs text-amber-800 bg-amber-50 rounded px-2 py-1 mb-2">A service within the next 2 days still needs someone.</p>
+        <p className="text-xs text-amber-800 bg-amber-50 rounded px-2 py-1 mb-2">{t('A service within the next 2 days still needs someone.')}</p>
       )}
       <ul className="divide-y divide-gray-100 text-xs">
         {coverage.lines.map(l => (
           <li key={l.id} className="py-1.5 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="text-gray-900 truncate">
-                {l.date ? format(parseISO(l.date), 'MMM d') : '—'}{l.time ? ` ${l.time}` : ''} · {l.what}
+                {l.date ? monthDay(parseISO(l.date)) : '—'}{l.time ? ` ${l.time}` : ''} · {t(l.what)}
               </div>
               <div className="text-gray-500 truncate">
-                {l.supplier}{l.own ? ' (your team)' : ''}{l.named ? ` · ${l.named}` : ''}
+                {l.supplier}{l.own ? ` ${t('(your team)')}` : ''}{l.named ? ` · ${l.named}` : ''}
               </div>
             </div>
-            <span className={`flex-shrink-0 font-medium ${LINE_STYLE[l.status] ?? 'text-gray-600'}`}>{l.label}</span>
+            <span className={`flex-shrink-0 font-medium ${LINE_STYLE[l.status] ?? 'text-gray-600'}`}>{t(l.label)}</span>
           </li>
         ))}
       </ul>

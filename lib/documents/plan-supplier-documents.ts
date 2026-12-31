@@ -571,6 +571,8 @@ export function syncSupplierDocuments(input: PlanInput): SyncPlan {
 export interface CoverageWarning {
   kind: 'night_without_hotel' | 'trip_without_transport' | 'day_without_transport'
   dayNumber?: number
+  /** The city, for a screen in another language. */
+  place?: string
   message: string
 }
 
@@ -604,7 +606,7 @@ export function coverageWarnings(days: readonly PlanDay[]): CoverageWarning[] {
     for (const d of nights) {
       if (hasNight(d)) continue
       const where = clean(d.overnight_city) || clean(d.city)
-      warnings.push({ kind: 'night_without_hotel', dayNumber: d.day_number, message: `Night ${d.day_number}${where ? ` (${where})` : ''} has no hotel or cruise line, so no voucher books it.` })
+      warnings.push({ kind: 'night_without_hotel', dayNumber: d.day_number, ...(where ? { place: where } : {}), message: `Night ${d.day_number}${where ? ` (${where})` : ''} has no hotel or cruise line, so no voucher books it.` })
     }
   }
 
@@ -615,7 +617,7 @@ export function coverageWarnings(days: readonly PlanDay[]): CoverageWarning[] {
       hasCruise(d) || ON_BOARD_NIGHT.test(clean(d.overnight_city)) || (i > 0 && (hasCruise(sorted[i - 1]) || ON_BOARD_NIGHT.test(clean(sorted[i - 1].overnight_city))))
     for (const [i, d] of sorted.entries()) {
       if (sightseeing(d) && !hasTransport(d) && !onCruise(d, i)) {
-        warnings.push({ kind: 'day_without_transport', dayNumber: d.day_number, message: `Day ${d.day_number}${clean(d.city) ? ` (${clean(d.city)})` : ''} has sightseeing but no transport line.` })
+        warnings.push({ kind: 'day_without_transport', dayNumber: d.day_number, ...(clean(d.city) ? { place: clean(d.city) } : {}), message: `Day ${d.day_number}${clean(d.city) ? ` (${clean(d.city)})` : ''} has sightseeing but no transport line.` })
       }
     }
   }

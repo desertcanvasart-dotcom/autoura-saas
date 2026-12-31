@@ -1,5 +1,6 @@
 'use client'
 
+import { msg } from '@/lib/i18n/core'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { withReturnTo, safeReturnPath, FROM_PARAM } from '@/lib/nav/return-to'
@@ -11,7 +12,9 @@ import {
 } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
-import { refreshDrafts, refreshedNote, formatMoney } from '@/lib/documents/refresh-drafts'
+import { refreshDrafts, type RefreshedDrafts } from '@/lib/documents/refresh-drafts'
+import type { CoverageWarning } from '@/lib/documents/plan-supplier-documents'
+import { useDocumentWords } from '@/components/documents/useDocumentWords'
 
 interface SupplierDocument {
   id: string
@@ -47,22 +50,23 @@ interface Stats {
 }
 
 const DOCUMENT_TYPES = [
-  { value: 'hotel_voucher', label: 'Hotel Voucher', icon: Hotel, color: 'bg-blue-100 text-blue-700' },
-  { value: 'service_order', label: 'Service Order', icon: FileText, color: 'bg-primary-100 text-primary-700' },
-  { value: 'transport_voucher', label: 'Transport Voucher', icon: Car, color: 'bg-amber-100 text-amber-700' },
-  { value: 'guide_assignment', label: 'Guide Assignment', icon: Users, color: 'bg-primary-100 text-primary-700' },
-  { value: 'cruise_voucher', label: 'Cruise Voucher', icon: Ship, color: 'bg-primary-100 text-primary-700' }
+  { value: 'hotel_voucher', label: msg('Hotel Voucher'), icon: Hotel, color: 'bg-blue-100 text-blue-700' },
+  { value: 'service_order', label: msg('Service Order'), icon: FileText, color: 'bg-primary-100 text-primary-700' },
+  { value: 'transport_voucher', label: msg('Transport Voucher'), icon: Car, color: 'bg-amber-100 text-amber-700' },
+  { value: 'guide_assignment', label: msg('Guide Assignment'), icon: Users, color: 'bg-primary-100 text-primary-700' },
+  { value: 'cruise_voucher', label: msg('Cruise Voucher'), icon: Ship, color: 'bg-primary-100 text-primary-700' }
 ]
 
 const STATUS_OPTIONS = [
-  { value: 'draft', label: 'Draft', color: 'bg-gray-100 text-gray-700' },
-  { value: 'sent', label: 'Sent', color: 'bg-blue-100 text-blue-700' },
-  { value: 'confirmed', label: 'Confirmed', color: 'bg-green-100 text-green-700' },
-  { value: 'completed', label: 'Completed', color: 'bg-primary-100 text-primary-700' },
-  { value: 'cancelled', label: 'Cancelled', color: 'bg-red-100 text-red-700' }
+  { value: 'draft', label: msg('Draft'), color: 'bg-gray-100 text-gray-700' },
+  { value: 'sent', label: msg('Sent'), color: 'bg-blue-100 text-blue-700' },
+  { value: 'confirmed', label: msg('Confirmed'), color: 'bg-green-100 text-green-700' },
+  { value: 'completed', label: msg('Completed'), color: 'bg-primary-100 text-primary-700' },
+  { value: 'cancelled', label: msg('Cancelled'), color: 'bg-red-100 text-red-700' }
 ]
 
 export default function SupplierDocumentsPage() {
+  const { t, tn, sum, refreshed: refreshedText, gap } = useDocumentWords()
   const dialog = useConfirmDialog()
   const [documents, setDocuments] = useState<SupplierDocument[]>([])
   const [stats, setStats] = useState<Stats | null>(null)
@@ -95,7 +99,7 @@ export default function SupplierDocumentsPage() {
   const [outdated, setOutdated] = useState<DocRef[]>([])
   // Untouched drafts are brought in step once per trip opened (lib/documents/refresh-drafts).
   const refreshedFor = useRef<string | null>(null)
-  const [refreshed, setRefreshed] = useState<string | null>(null)
+  const [refreshed, setRefreshed] = useState<RefreshedDrafts | null>(null)
   const [retire, setRetire] = useState<DocRef[]>([])
   // Edited or sent documents whose amount the booking has changed since (a
   // confirmed cost entered on the booking): never changed, said.
@@ -103,7 +107,7 @@ export default function SupplierDocumentsPage() {
   const [priceChanged, setPriceChanged] = useState<Array<{ id: string; document_number: string | null; was: Money; now: Money }>>([])
   // What no document can show: nights with no hotel, sightseeing with no
   // vehicle — and the lines that go on no document on purpose, and why.
-  const [coverage, setCoverage] = useState<Array<{ kind: string; dayNumber?: number; message: string }>>([])
+  const [coverage, setCoverage] = useState<CoverageWarning[]>([])
   const [excluded, setExcluded] = useState<Array<{ day_number: number; service_name: string; reason: string }>>([])
 
   useEffect(() => {
@@ -141,7 +145,7 @@ export default function SupplierDocumentsPage() {
         refreshedFor.current = id
         const done = await refreshDrafts(id)
         if (done.updated > 0) {
-          setRefreshed(refreshedNote(done))
+          setRefreshed(done)
           fetchDocuments()
           return fetchMissing(id)
         }
@@ -167,7 +171,7 @@ export default function SupplierDocumentsPage() {
       })
       const result = await response.json().catch(() => null)
       if (!response.ok || !result?.success) {
-        await dialog.alert('Documents not synced', result?.error || 'Could not bring the documents in step with the trip.', 'warning')
+        await dialog.alert(t('Documents not synced'), t(result?.error || 'Could not bring the documents in step with the trip.'), 'warning')
       }
     } finally {
       setGeneratingMissing(false)
@@ -210,7 +214,7 @@ export default function SupplierDocumentsPage() {
       
     } catch (err) {
       console.error('Error fetching documents:', err)
-      setError(err instanceof Error ? err.message : 'Failed to load documents')
+      setError(err instanceof Error ? err.message : msg('Failed to load documents'))
       setDocuments([])
     } finally {
       setLoading(false)
@@ -231,16 +235,16 @@ export default function SupplierDocumentsPage() {
       } else {
         // A refusal (your role, a document gone) used to change nothing silently.
         const body = await response.json().catch(() => ({}))
-        showToast('error', body.error || 'Could not change the status')
+        showToast('error', t(body.error || 'Could not change the status'))
       }
     } catch (error) {
       console.error('Error updating status:', error)
-      showToast('error', 'Could not change the status')
+      showToast('error', t('Could not change the status'))
     }
   }
 
   const handleDelete = async (docId: string) => {
-    if (!(await dialog.confirm({ message: 'Are you sure you want to delete this document?', variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Are you sure you want to delete this document?'), variant: 'danger', confirmText: t('Delete') }))) return
     
     try {
       const response = await fetch(`/api/supplier-documents/${docId}`, {
@@ -252,11 +256,11 @@ export default function SupplierDocumentsPage() {
         fetchMissing(itineraryFilter)
       } else {
         const body = await response.json().catch(() => ({}))
-        showToast('error', body.error || 'Could not delete the document')
+        showToast('error', t(body.error || 'Could not delete the document'))
       }
     } catch (error) {
       console.error('Error deleting document:', error)
-      showToast('error', 'Could not delete the document')
+      showToast('error', t('Could not delete the document'))
     }
   }
 
@@ -310,32 +314,32 @@ export default function SupplierDocumentsPage() {
             {itineraryFilter ? (
               <div>
                 <h1 className="text-2xl font-semibold text-gray-900">
-                  Documents for {current?.itinerary_code ?? 'this itinerary'}
+                  {current?.itinerary_code ? t('Documents for {trip}', { trip: current.itinerary_code }) : t('Documents for this itinerary')}
                 </h1>
                 <p className="text-sm text-gray-500">
-                  {[current?.trip_name, current?.client_name].filter(Boolean).join(' · ') || 'Vouchers and service orders for this trip only'}
+                  {[current?.trip_name, current?.client_name].filter(Boolean).join(' · ') || t('Vouchers and service orders for this trip only')}
                 </p>
               </div>
             ) : (
               <div>
-                <h1 className="text-2xl font-semibold text-gray-900">Supplier Documents</h1>
-                <p className="text-sm text-gray-500">Vouchers, service orders, and supplier communications — grouped by itinerary</p>
+                <h1 className="text-2xl font-semibold text-gray-900">{t('Supplier Documents')}</h1>
+                <p className="text-sm text-gray-500">{t('Vouchers, service orders, and supplier communications — grouped by itinerary')}</p>
               </div>
             )}
             {itineraryFilter ? (
               <div className="flex items-center gap-4">
                 {/* Back to where it was opened from (the trip, or its booking). */}
-                <BackLink fallbackHref={`/itineraries/${itineraryFilter}`} fallbackLabel="Itinerary" />
+                <BackLink fallbackHref={`/itineraries/${itineraryFilter}`} fallbackLabel={t('Itinerary')} />
                 <button
                   type="button"
                   onClick={() => showItinerary(null)}
                   className="text-sm text-gray-600 hover:text-gray-900 font-medium"
                 >
-                  Show all documents
+                  {t('Show all documents')}
                 </button>
               </div>
             ) : (
-              <BackLink fallbackHref="/documents" fallbackLabel="All Documents" />
+              <BackLink fallbackHref="/documents" fallbackLabel={t('All Documents')} />
             )}
           </div>
         </div>
@@ -345,12 +349,12 @@ export default function SupplierDocumentsPage() {
         {/* Error Message */}
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-            <p className="text-sm text-red-700">{error}</p>
+            <p className="text-sm text-red-700">{t(error)}</p>
             <button 
               onClick={fetchDocuments}
               className="mt-2 text-sm text-red-600 hover:text-red-800 font-medium"
             >
-              Try Again
+              {t('Try Again')}
             </button>
           </div>
         )}
@@ -359,31 +363,31 @@ export default function SupplierDocumentsPage() {
             Generate's own untouched drafts that are out of step or no
             longer needed. */}
         {itineraryFilter && refreshed && (
-          <p role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800">{refreshed}</p>
+          <p role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800">{refreshedText(refreshed)}</p>
         )}
         {itineraryFilter && (missing.length + outdated.length + retire.length) > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex gap-3">
               <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="text-sm font-medium text-amber-900">The documents are not in step with the trip</p>
+                <p className="text-sm font-medium text-amber-900">{t('The documents are not in step with the trip')}</p>
                 {missing.length > 0 && (
                   <p className="text-sm text-amber-800">
-                    <span className="font-medium">To create:</span> {missing.map(m => m.supplier_name).join(' · ')}
+                    <span className="font-medium">{t('To create:')}</span> {missing.map(m => m.supplier_name).join(' · ')}
                   </p>
                 )}
                 {outdated.length > 0 && (
                   <p className="text-sm text-amber-800">
-                    <span className="font-medium">To update:</span> {outdated.map(d => d.document_number || d.supplier_name).join(' · ')}
+                    <span className="font-medium">{t('To update:')}</span> {outdated.map(d => d.document_number || d.supplier_name).join(' · ')}
                   </p>
                 )}
                 {retire.length > 0 && (
                   <p className="text-sm text-amber-800">
-                    <span className="font-medium">No longer needed (kept as Cancelled):</span> {retire.map(d => d.document_number || d.supplier_name).join(' · ')}
+                    <span className="font-medium">{t('No longer needed (kept as Cancelled):')}</span> {retire.map(d => d.document_number || d.supplier_name).join(' · ')}
                   </p>
                 )}
                 <p className="text-xs text-amber-700">
-                  Sync only changes drafts it made that nobody has edited. Documents edited or sent are never changed.
+                  {t('Sync only changes drafts it made that nobody has edited. Documents edited or sent are never changed.')}
                 </p>
               </div>
             </div>
@@ -393,7 +397,7 @@ export default function SupplierDocumentsPage() {
               disabled={generatingMissing}
               className="px-4 py-2 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50 whitespace-nowrap"
             >
-              {generatingMissing ? 'Syncing…' : 'Sync documents'}
+              {generatingMissing ? t('Syncing…') : t('Sync documents')}
             </button>
           </div>
         )}
@@ -404,12 +408,12 @@ export default function SupplierDocumentsPage() {
             <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-medium text-amber-900">
-                {coverage.length === 1 ? 'One gap in the trip' : `${coverage.length} gaps in the trip`} no document can cover
+                {coverage.length === 1 ? t('One gap in the trip no document can cover') : t('{count} gaps in the trip no document can cover', { count: coverage.length })}
               </p>
               <ul className="text-sm text-amber-800 mt-1 space-y-0.5 list-disc pl-5">
-                {coverage.map((w, i) => <li key={`${w.kind}-${w.dayNumber ?? i}`}>{w.message}</li>)}
+                {coverage.map((w, i) => <li key={`${w.kind}-${w.dayNumber ?? i}`}>{gap(w)}</li>)}
               </ul>
-              <p className="text-xs text-amber-700 mt-1">Add the missing service to the trip, then sync the documents.</p>
+              <p className="text-xs text-amber-700 mt-1">{t('Add the missing service to the trip, then sync the documents.')}</p>
             </div>
           </div>
         )}
@@ -418,11 +422,11 @@ export default function SupplierDocumentsPage() {
         {itineraryFilter && excluded.length > 0 && (
           <details className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 text-sm text-gray-700">
             <summary className="cursor-pointer font-medium">
-              {excluded.length === 1 ? 'One line goes' : `${excluded.length} lines go`} on no document
+              {excluded.length === 1 ? t('One line goes on no document') : t('{count} lines go on no document', { count: excluded.length })}
             </summary>
             <ul className="mt-2 space-y-0.5">
               {excluded.map((l, i) => (
-                <li key={`${l.day_number}-${i}`}>Day {l.day_number} · {l.service_name} — {l.reason}</li>
+                <li key={`${l.day_number}-${i}`}>{t('Day {n}', { n: l.day_number })} · {l.service_name} — {t(l.reason)}</li>
               ))}
             </ul>
           </details>
@@ -434,7 +438,7 @@ export default function SupplierDocumentsPage() {
             <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-medium text-amber-900">
-                {stale.length === 1 ? 'One document no longer matches' : `${stale.length} documents no longer match`} the trip
+                {stale.length === 1 ? t('One document no longer matches the trip') : t('{count} documents no longer match the trip', { count: stale.length })}
               </p>
               <ul className="text-sm text-amber-800 mt-1 space-y-0.5">
                 {stale.map(d => (
@@ -442,12 +446,12 @@ export default function SupplierDocumentsPage() {
                     <Link href={fromList(`/documents/supplier/${d.id}`)} className="font-medium underline hover:text-amber-900">
                       {d.document_number || d.supplier_name}
                     </Link>
-                    {' '}· {d.supplier_name} — {d.gone} line{d.gone === 1 ? '' : 's'} no longer on the trip
+                    {' '}· {d.supplier_name} — {tn(d.gone, { one: '{count} line no longer on the trip', other: '{count} lines no longer on the trip' })}
                   </li>
                 ))}
               </ul>
               <p className="text-xs text-amber-700 mt-1">
-                The trip changed after these were edited or sent, so Sync leaves them alone. Edit them, or cancel them and sync again; tell the supplier if one was already sent.
+                {t('The trip changed after these were edited or sent, so Sync leaves them alone. Edit them, or cancel them and sync again; tell the supplier if one was already sent.')}
               </p>
             </div>
           </div>
@@ -459,20 +463,20 @@ export default function SupplierDocumentsPage() {
             <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-medium text-amber-900">
-                {priceChanged.length === 1 ? 'One document has an old price' : `${priceChanged.length} documents have an old price`}
+                {priceChanged.length === 1 ? t('One document has an old price') : t('{count} documents have an old price', { count: priceChanged.length })}
               </p>
               <ul className="text-sm text-amber-800 mt-1 space-y-0.5">
                 {priceChanged.map(d => (
                   <li key={d.id}>
                     <Link href={fromList(`/documents/supplier/${d.id}`)} className="font-medium underline hover:text-amber-900">
-                      {d.document_number || 'Document'}
+                      {d.document_number || t('Document')}
                     </Link>
-                    {' '}says {formatMoney(d.was)}; the trip and its booking now say {formatMoney(d.now)}
+                    {' '}{t('says {was}; the trip and its booking now say {now}', { was: sum(d.was), now: sum(d.now) })}
                   </li>
                 ))}
               </ul>
               <p className="text-xs text-amber-700 mt-1">
-                These were edited or sent, so they are not changed by themselves. Edit the amount, then send it again if the supplier already has it.
+                {t('These were edited or sent, so they are not changed by themselves. Edit the amount, then send it again if the supplier already has it.')}
               </p>
             </div>
           </div>
@@ -486,35 +490,35 @@ export default function SupplierDocumentsPage() {
                 <FileText className="w-4 h-4 text-gray-500" />
               </div>
               <p className="text-xl font-bold text-gray-900">{stats.total}</p>
-              <p className="text-xs text-gray-500">Total Documents</p>
+              <p className="text-xs text-gray-500">{t('Total Documents')}</p>
             </div>
             <div className="bg-white rounded-lg border border-gray-200 p-3">
               <div className="flex items-center gap-1.5 mb-1">
                 <Clock className="w-4 h-4 text-gray-500" />
               </div>
               <p className="text-xl font-bold text-gray-900">{stats.draft}</p>
-              <p className="text-xs text-gray-500">Draft</p>
+              <p className="text-xs text-gray-500">{t('Draft', undefined, 'documents')}</p>
             </div>
             <div className="bg-white rounded-lg border border-gray-200 p-3">
               <div className="flex items-center gap-1.5 mb-1">
                 <Send className="w-4 h-4 text-blue-500" />
               </div>
               <p className="text-xl font-bold text-blue-600">{stats.sent}</p>
-              <p className="text-xs text-gray-500">Sent</p>
+              <p className="text-xs text-gray-500">{t('Sent', undefined, 'documents')}</p>
             </div>
             <div className="bg-white rounded-lg border border-gray-200 p-3">
               <div className="flex items-center gap-1.5 mb-1">
                 <CheckCircle className="w-4 h-4 text-green-500" />
               </div>
               <p className="text-xl font-bold text-green-600">{stats.confirmed}</p>
-              <p className="text-xs text-gray-500">Confirmed</p>
+              <p className="text-xs text-gray-500">{t('Confirmed', undefined, 'documents')}</p>
             </div>
             <div className="bg-white rounded-lg border border-gray-200 p-3">
               <div className="flex items-center gap-1.5 mb-1">
                 <CheckCircle className="w-4 h-4 text-primary-500" />
               </div>
               <p className="text-xl font-bold text-primary-600">{stats.completed}</p>
-              <p className="text-xs text-gray-500">Completed</p>
+              <p className="text-xs text-gray-500">{t('Completed', undefined, 'documents')}</p>
             </div>
           </div>
         )}
@@ -527,7 +531,7 @@ export default function SupplierDocumentsPage() {
               !typeFilter ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
             }`}
           >
-            All Types
+            {t('All Types')}
           </button>
           {DOCUMENT_TYPES.map(type => {
             const Icon = type.icon
@@ -542,7 +546,7 @@ export default function SupplierDocumentsPage() {
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                {type.label}
+                {t(type.label)}
               </button>
             )
           })}
@@ -554,7 +558,7 @@ export default function SupplierDocumentsPage() {
             <div className="flex-1 relative">
               <input
                 type="text"
-                placeholder="Search by document #, supplier, client..."
+                placeholder={t('Search by document #, supplier, client...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-4 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
@@ -565,9 +569,9 @@ export default function SupplierDocumentsPage() {
               onChange={(e) => setStatusFilter(e.target.value)}
               className="px-3 py-2 text-sm border border-gray-200 rounded-lg"
             >
-              <option value="">All Status</option>
+              <option value="">{t('All Status')}</option>
               {STATUS_OPTIONS.map(s => (
-                <option key={s.value} value={s.value}>{s.label}</option>
+                <option key={s.value} value={s.value}>{t(s.label, undefined, 'document')}</option>
               ))}
             </select>
           </div>
@@ -578,22 +582,22 @@ export default function SupplierDocumentsPage() {
           {loading ? (
             <div className="p-8 text-center">
               <div className="w-8 h-8 border-3 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-              <p className="text-sm text-gray-500">Loading documents...</p>
+              <p className="text-sm text-gray-500">{t('Loading documents...')}</p>
             </div>
           ) : filteredDocuments.length === 0 ? (
             <div className="p-8 text-center">
               <FileText className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-              <p className="text-sm font-medium text-gray-900">No documents found</p>
+              <p className="text-sm font-medium text-gray-900">{t('No documents found')}</p>
               <p className="text-xs text-gray-500 mt-1">
                 {itineraryFilter
-                  ? 'This itinerary has no documents yet. Use Documents → Generate on the itinerary.'
-                  : 'Generate documents from an itinerary to get started'}
+                  ? t('This itinerary has no documents yet. Use Documents → Generate on the itinerary.')
+                  : t('Generate documents from an itinerary to get started')}
               </p>
               <Link
                 href="/itineraries"
                 className="inline-block mt-4 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700"
               >
-                Go to Itineraries
+                {t('Go to Itineraries')}
               </Link>
             </div>
           ) : (
@@ -601,11 +605,11 @@ export default function SupplierDocumentsPage() {
               <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600">Document</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600">Supplier</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600">Guest</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600">Status</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600">Actions</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600">{t('Document')}</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600">{t('Supplier')}</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600">{t('Guest')}</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600">{t('Status')}</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -617,23 +621,23 @@ export default function SupplierDocumentsPage() {
                           <td colSpan={5} className="px-4 py-2 border-t border-gray-200">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <p className="text-sm font-semibold text-gray-900">
-                                {g.itinerary?.itinerary_code ?? 'Not linked to an itinerary'}
+                                {g.itinerary?.itinerary_code ?? t('Not linked to an itinerary')}
                                 {(g.itinerary?.trip_name || g.itinerary?.client_name) && (
                                   <span className="font-normal text-gray-500">
                                     {' · '}{[g.itinerary?.trip_name, g.itinerary?.client_name].filter(Boolean).join(' · ')}
                                   </span>
                                 )}
                                 <span className="ml-2 text-xs font-normal text-gray-400">
-                                  {g.docs.length} document{g.docs.length === 1 ? '' : 's'}
+                                  {tn(g.docs.length, { one: '{count} document', other: '{count} documents' })}
                                 </span>
                               </p>
                               {g.itinerary && (
                                 <div className="flex items-center gap-3 text-xs font-medium">
                                   <button type="button" onClick={() => showItinerary(g.itinerary!.id)} className="text-primary-600 hover:text-primary-700">
-                                    Show only these
+                                    {t('Show only these')}
                                   </button>
                                   <Link href={`/itineraries/${g.itinerary.id}`} className="text-gray-500 hover:text-gray-700">
-                                    Open itinerary →
+                                    {t('Open itinerary →')}
                                   </Link>
                                 </div>
                               )}
@@ -655,7 +659,7 @@ export default function SupplierDocumentsPage() {
                                 </div>
                                 <div>
                                   <p className="text-sm font-medium text-gray-900">{doc.document_number}</p>
-                                  <p className="text-xs text-gray-500">{typeConfig.label}</p>
+                                  <p className="text-xs text-gray-500">{t(typeConfig.label)}</p>
                                 </div>
                               </div>
                             </td>
@@ -668,7 +672,7 @@ export default function SupplierDocumentsPage() {
                             </td>
                             <td className="px-4 py-3">
                               <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${statusConfig.color}`}>
-                                {statusConfig.label}
+                                {t(statusConfig.label, undefined, 'document')}
                               </span>
                             </td>
                             <td className="px-4 py-3">
@@ -678,7 +682,7 @@ export default function SupplierDocumentsPage() {
                                   // Back from the document returns to this list, still filtered to the trip.
                                   href={fromList(`/documents/supplier/${doc.id}`)}
                                   className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded"
-                                  title="View"
+                                  title={t('View')}
                                 >
                                   <Eye className="w-4 h-4" />
                                 </Link>
@@ -688,7 +692,7 @@ export default function SupplierDocumentsPage() {
                                   <Link
                                     href={fromList(`/documents/supplier/${doc.id}/edit`)}
                                     className="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded"
-                                    title="Edit"
+                                    title={t('Edit')}
                                   >
                                     <Pencil className="w-4 h-4" />
                                   </Link>
@@ -699,7 +703,7 @@ export default function SupplierDocumentsPage() {
                                   <button
                                     onClick={() => handleUpdateStatus(doc.id, 'sent')}
                                     className="p-1.5 text-blue-500 hover:bg-blue-50 rounded"
-                                    title="Mark as Sent"
+                                    title={t('Mark as Sent', undefined, 'document')}
                                   >
                                     <Send className="w-4 h-4" />
                                   </button>
@@ -710,7 +714,7 @@ export default function SupplierDocumentsPage() {
                                   <button
                                     onClick={() => handleUpdateStatus(doc.id, 'confirmed')}
                                     className="p-1.5 text-green-500 hover:bg-green-50 rounded"
-                                    title="Mark as Confirmed"
+                                    title={t('Mark as Confirmed')}
                                   >
                                     <CheckCircle className="w-4 h-4" />
                                   </button>
@@ -721,7 +725,7 @@ export default function SupplierDocumentsPage() {
                                   <button
                                     onClick={() => handleUpdateStatus(doc.id, 'completed')}
                                     className="p-1.5 text-primary-500 hover:bg-primary-50 rounded"
-                                    title="Mark as Completed"
+                                    title={t('Mark as Completed')}
                                   >
                                     <CheckCircle className="w-4 h-4" />
                                   </button>
@@ -732,7 +736,7 @@ export default function SupplierDocumentsPage() {
                                   <button
                                     onClick={() => handleUpdateStatus(doc.id, 'draft')}
                                     className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
-                                    title="Revert to Draft"
+                                    title={t('Revert to Draft')}
                                   >
                                     <RotateCcw className="w-4 h-4" />
                                   </button>
@@ -742,7 +746,7 @@ export default function SupplierDocumentsPage() {
                                 <button
                                   onClick={() => handleDelete(doc.id)}
                                   className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
-                                  title="Delete"
+                                  title={t('Delete')}
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>

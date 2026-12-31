@@ -93,7 +93,7 @@ describe('5. Operate roles at the API and the page', () => {
 
   it('a refused delete or status change says so on the documents list', () => {
     const page = src('app/documents/supplier/page.tsx')
-    expect(page).toContain("showToast('error', body.error || 'Could not delete the document')")
-    expect(page).toContain("showToast('error', body.error || 'Could not change the status')")
+    expect(page).toContain("showToast('error', t(body.error || 'Could not delete the document'))")
+    expect(page).toContain("showToast('error', t(body.error || 'Could not change the status'))")
   })
 })
