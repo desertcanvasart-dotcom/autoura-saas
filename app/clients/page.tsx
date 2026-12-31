@@ -10,15 +10,15 @@ import {
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createClient } from '@/app/supabase'
-import { CLIENT_STAGES, clientStageBadge, clientStageLabel } from '@/lib/client-stage'
+import { CLIENT_STAGES, clientStageBadge } from '@/lib/client-stage'
 import Link from 'next/link'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { LEAD_SOURCES, clientLeadSource, orSearchTerm } from '@/lib/clients/client-fields'
-import { formatCurrency } from '@/lib/currency'
-import { ClientCards, ClientCompact, PageBar, ViewSwitch } from '@/components/clients/ClientListViews'
+import { ClientCards, ClientCompact, PageBar, ViewSwitch, initials } from '@/components/clients/ClientListViews'
 import { DEFAULT_PREFS, PREFS_KEY, pageOf, readPrefs, type ListPrefs } from '@/lib/clients/list-paging'
+import { useClientWords } from '@/components/clients/useClientWords'
 
 interface ClientSummary {
   id: string
@@ -49,6 +49,7 @@ const LIST_COLUMNS = 'id, client_code, full_name, email, phone, whatsapp, nation
 
 export default function ClientsPage() {
   const { tenant, isAdmin } = useTenant()
+  const { t, tn, stage, clientType, amount, refusal } = useClientWords()
   // Revenue is kept in the agency's own currency (migration 284).
   const agencyCurrency = tenant?.default_currency || 'EUR'
   const [clients, setClients] = useState<ClientSummary[]>([])
@@ -241,10 +242,10 @@ export default function ClientsPage() {
       const res = await fetch(`/api/clients/${deleteModal.clientId}`, { method: 'DELETE' })
       const result = await res.json().catch(() => ({}))
       if (!res.ok || !result.success) {
-        showToast('error', result.error || 'Failed to delete client. Please try again.')
+        showToast('error', result.error ? refusal(result.error) : t('Failed to delete client. Please try again.'))
         return
       }
-      showToast('success', `${deleteModal.clientName || 'Client'} deleted`)
+      showToast('success', t('{name} deleted', { name: deleteModal.clientName || t('Client') }))
 
       closeDeleteModal()
       fetchClients()
@@ -254,7 +255,7 @@ export default function ClientsPage() {
       fetchStats()
     } catch (error) {
       console.error('Error deleting client:', error)
-      showToast('error', 'Failed to delete client. Please try again.')
+      showToast('error', t('Failed to delete client. Please try again.'))
     } finally {
       setDeleting(false)
     }
@@ -348,25 +349,25 @@ export default function ClientsPage() {
                   <AlertCircle className="w-6 h-6 text-red-600" />
                 </div>
                 <div>
-                  <h3 id="delete-client-title" className="text-lg font-semibold text-gray-900">Delete Client</h3>
-                  <p className="text-sm text-gray-500">This action cannot be undone</p>
+                  <h3 id="delete-client-title" className="text-lg font-semibold text-gray-900">{t('Delete Client')}</h3>
+                  <p className="text-sm text-gray-500">{t('This action cannot be undone')}</p>
                 </div>
               </div>
               
               <p className="text-sm text-gray-700 mb-4">
-                Are you sure you want to delete <strong>{deleteModal.clientName}</strong>?
+                {t('Are you sure you want to delete {name}?', { name: deleteModal.clientName })}
               </p>
               
               <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-                <p className="text-sm text-red-800 font-medium mb-2">This will also delete:</p>
+                <p className="text-sm text-red-800 font-medium mb-2">{t('This will also delete:')}</p>
                 <ul className="text-sm text-red-700 space-y-1 ml-4 list-disc">
-                  <li>All client notes</li>
-                  <li>All communications history</li>
-                  <li>All follow-ups</li>
-                  <li>Client preferences</li>
+                  <li>{t('All client notes')}</li>
+                  <li>{t('All communications history')}</li>
+                  <li>{t('All follow-ups')}</li>
+                  <li>{t('Client preferences')}</li>
                 </ul>
                 <p className="text-xs text-red-700 mt-2">
-                  A client with trips, bookings, invoices, payments or email history cannot be deleted.
+                  {t('A client with trips, bookings, invoices, payments or email history cannot be deleted.')}
                 </p>
               </div>
               
@@ -376,7 +377,7 @@ export default function ClientsPage() {
                   disabled={deleting}
                   className="px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors shadow-sm"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={confirmDelete}
@@ -386,12 +387,12 @@ export default function ClientsPage() {
                   {deleting ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      Deleting...
+                      {t('Deleting...')}
                     </>
                   ) : (
                     <>
                       <Trash2 className="w-4 h-4" />
-                      Delete Client
+                      {t('Delete Client')}
                     </>
                   )}
                 </button>
@@ -404,14 +405,14 @@ export default function ClientsPage() {
       {/* Header */}
       <div className="bg-white border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-2xl font-semibold text-gray-900 flex items-center gap-2">
                 <Users className="w-5 h-5 text-gray-400" />
-                Client Management
+                {t('Client Management')}
               </h1>
               <p className="mt-1 text-xs text-gray-500">
-                Manage your clients, track communications, and monitor relationships
+                {t('Manage your clients, track communications, and monitor relationships')}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -419,14 +420,14 @@ export default function ClientsPage() {
               href="/clients/past"
               className="inline-flex items-center gap-2 px-4 py-2.5 border border-gray-300 bg-white text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors"
             >
-              Past clients
+              {t('Past clients')}
             </Link>
             {isAdmin && (
               <Link
                 href="/clients/duplicates"
                 className="inline-flex items-center gap-2 px-4 py-2.5 border border-gray-300 bg-white text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors"
               >
-                Duplicates
+                {t('Duplicates')}
               </Link>
             )}
             <Link
@@ -434,7 +435,7 @@ export default function ClientsPage() {
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors shadow-sm"
             >
               <UserPlus className="w-4 h-4" />
-              New Client
+              {t('New Client')}
             </Link>
             </div>
           </div>
@@ -443,7 +444,7 @@ export default function ClientsPage() {
 
       {/* Stats Cards */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3 mb-4">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
           {/* Total Clients */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between mb-2">
@@ -452,7 +453,7 @@ export default function ClientsPage() {
                 <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
               </div>
             </div>
-            <p className="text-xs text-gray-600">Total Clients</p>
+            <p className="text-xs text-gray-600">{t('Total Clients')}</p>
             <p className="text-2xl font-bold text-gray-900 mt-1">{stats.total}</p>
           </div>
 
@@ -464,7 +465,7 @@ export default function ClientsPage() {
                 <div className="w-1.5 h-1.5 rounded-full bg-green-600" />
               </div>
             </div>
-            <p className="text-xs text-gray-600">Customers</p>
+            <p className="text-xs text-gray-600">{t('Customers')}</p>
             <p className="text-2xl font-bold text-gray-900 mt-1">{stats.active}</p>
           </div>
 
@@ -476,7 +477,7 @@ export default function ClientsPage() {
                 <div className="w-1.5 h-1.5 rounded-full bg-amber-500" />
               </div>
             </div>
-            <p className="text-xs text-gray-600">VIP Clients</p>
+            <p className="text-xs text-gray-600">{t('VIP Clients')}</p>
             <p className="text-2xl font-bold text-gray-900 mt-1">{stats.vip}</p>
           </div>
 
@@ -488,7 +489,7 @@ export default function ClientsPage() {
                 <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
               </div>
             </div>
-            <p className="text-xs text-gray-600">New (This Month)</p>
+            <p className="text-xs text-gray-600">{t('New (This Month)')}</p>
             <p className="text-2xl font-bold text-gray-900 mt-1">{stats.newThisMonth}</p>
           </div>
 
@@ -500,7 +501,7 @@ export default function ClientsPage() {
                 <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
               </div>
             </div>
-            <p className="text-xs text-gray-600">Leads</p>
+            <p className="text-xs text-gray-600">{t('Leads', undefined, 'client')}</p>
             <p className="text-2xl font-bold text-gray-900 mt-1">{stats.leads}</p>
           </div>
         </div>
@@ -509,11 +510,11 @@ export default function ClientsPage() {
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-4">
           {/* Search Bar - Always Visible */}
           <div className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex-1 relative">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex-1 min-w-[14rem] relative">
                 <input
                   type="text"
-                  placeholder="Search by name, email, phone, or client code..."
+                  placeholder={t('Search by name, email, phone, or client code...')}
                   value={filters.search}
                   onChange={(e) => handleFilterChange('search', e.target.value)}
                   className="w-full pl-4 pr-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent shadow-sm"
@@ -528,7 +529,7 @@ export default function ClientsPage() {
                 }`}
               >
                 <SlidersHorizontal className="w-4 h-4" />
-                Filters
+                {t('Filters')}
                 {hasActiveFilters && (
                   <span className="bg-primary-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
                     {[filters.status !== 'all', filters.clientType !== 'all', filters.leadSource !== 'all', filters.vipOnly, filters.dateFrom, filters.dateTo, filters.sortBy !== 'recent'].filter(Boolean).length}
@@ -541,7 +542,7 @@ export default function ClientsPage() {
                   className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
                 >
                   <X className="w-4 h-4" />
-                  Clear
+                  {t('Clear')}
                 </button>
               )}
               <ViewSwitch view={prefs.view} onChange={view => choose({ view })} />
@@ -555,51 +556,51 @@ export default function ClientsPage() {
                 {/* Status Filter */}
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1.5">
-                    Status
+                    {t('Status')}
                   </label>
                   <select
                     value={filters.status}
                     onChange={(e) => handleFilterChange('status', e.target.value)}
                     className="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white shadow-sm"
                   >
-                    <option value="all">All stages</option>
-                    {CLIENT_STAGES.map(st => <option key={st.key} value={st.key}>{st.label}</option>)}
+                    <option value="all">{t('All stages')}</option>
+                    {CLIENT_STAGES.map(st => <option key={st.key} value={st.key}>{t(st.label, undefined, 'client')}</option>)}
                   </select>
                 </div>
 
                 {/* Client Type Filter */}
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1.5">
-                    Client Type
+                    {t('Client Type')}
                   </label>
                   <select
                     value={filters.clientType}
                     onChange={(e) => handleFilterChange('clientType', e.target.value)}
                     className="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white shadow-sm"
                   >
-                    <option value="all">All Types</option>
-                    <option value="individual">Individual</option>
-                    <option value="family">Family</option>
-                    <option value="corporate">Corporate</option>
-                    <option value="agent">Travel Agent</option>
-                    <option value="group">Group</option>
+                    <option value="all">{t('All Types')}</option>
+                    <option value="individual">{t('Individual')}</option>
+                    <option value="family">{t('Family', undefined, 'client')}</option>
+                    <option value="corporate">{t('Corporate')}</option>
+                    <option value="agent">{t('Travel Agent')}</option>
+                    <option value="group">{t('Group')}</option>
                   </select>
                 </div>
 
                 {/* Lead Source Filter */}
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1.5">
-                    Lead Source
+                    {t('Lead Source')}
                   </label>
                   <select
                     value={filters.leadSource}
                     onChange={(e) => handleFilterChange('leadSource', e.target.value)}
                     className="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white shadow-sm"
                   >
-                    <option value="all">All Sources</option>
+                    <option value="all">{t('All Sources')}</option>
                     {LEAD_SOURCES.map(source => (
                       <option key={source.value} value={source.value}>
-                        {source.icon} {source.label}
+                        {source.icon} {t(source.label)}
                       </option>
                     ))}
                   </select>
@@ -608,27 +609,27 @@ export default function ClientsPage() {
                 {/* Sort By */}
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1.5">
-                    Sort By
+                    {t('Sort By')}
                   </label>
                   <select
                     value={filters.sortBy}
                     onChange={(e) => handleFilterChange('sortBy', e.target.value)}
                     className="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white shadow-sm"
                   >
-                    <option value="recent">Most Recent</option>
-                    <option value="oldest">Oldest First</option>
-                    <option value="name">Name (A-Z)</option>
-                    <option value="name_desc">Name (Z-A)</option>
-                    <option value="revenue">Revenue (High to Low)</option>
-                    <option value="revenue_asc">Revenue (Low to High)</option>
-                    <option value="bookings">Bookings (Most)</option>
+                    <option value="recent">{t('Most Recent')}</option>
+                    <option value="oldest">{t('Oldest First')}</option>
+                    <option value="name">{t('Name (A-Z)')}</option>
+                    <option value="name_desc">{t('Name (Z-A)')}</option>
+                    <option value="revenue">{t('Revenue (High to Low)')}</option>
+                    <option value="revenue_asc">{t('Revenue (Low to High)')}</option>
+                    <option value="bookings">{t('Bookings (Most)')}</option>
                   </select>
                 </div>
 
                 {/* VIP Toggle */}
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1.5">
-                    VIP Clients
+                    {t('VIP Clients')}
                   </label>
                   <label className="flex items-center gap-2 px-3 py-2.5 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 shadow-sm">
                     <input
@@ -638,7 +639,7 @@ export default function ClientsPage() {
                       className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-2 focus:ring-primary-500"
                     />
                     <Star className="w-4 h-4 text-amber-500" />
-                    <span className="text-sm text-gray-700">VIP Only</span>
+                    <span className="text-sm text-gray-700">{t('VIP Only')}</span>
                   </label>
                 </div>
               </div>
@@ -647,7 +648,7 @@ export default function ClientsPage() {
               <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1.5">
-                    Member Since (From)
+                    {t('Member Since (From)')}
                   </label>
                   <input
                     type="date"
@@ -658,7 +659,7 @@ export default function ClientsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1.5">
-                    Member Since (To)
+                    {t('Member Since (To)')}
                   </label>
                   <input
                     type="date"
@@ -678,18 +679,18 @@ export default function ClientsPage() {
           {loading ? (
             <div className="p-8 text-center">
               <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-              <p className="mt-3 text-sm text-gray-600">Loading clients...</p>
+              <p className="mt-3 text-sm text-gray-600">{t('Loading clients...')}</p>
             </div>
           ) : loadError ? (
-            <LoadError what="your clients" onRetry={fetchClients} />
+            <LoadError what={t('your clients')} onRetry={fetchClients} />
           ) : clients.length === 0 ? (
             <div className="p-8 text-center">
               <Users className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-              <h3 className="text-base font-semibold text-gray-900 mb-2">No clients found</h3>
+              <h3 className="text-base font-semibold text-gray-900 mb-2">{t('No clients found')}</h3>
               <p className="text-sm text-gray-600 mb-4">
                 {hasActiveFilters
-                  ? 'Try adjusting your search or filters'
-                  : 'Get started by adding your first client'}
+                  ? t('Try adjusting your search or filters')
+                  : t('Get started by adding your first client')}
               </p>
               {hasActiveFilters ? (
                 <button
@@ -697,7 +698,7 @@ export default function ClientsPage() {
                   className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 shadow-sm"
                 >
                   <X className="w-4 h-4" />
-                  Clear Filters
+                  {t('Clear Filters')}
                 </button>
               ) : (
                 <Link
@@ -705,7 +706,7 @@ export default function ClientsPage() {
                   className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 shadow-sm"
                 >
                   <UserPlus className="w-4 h-4" />
-                  Add First Client
+                  {t('Add First Client')}
                 </Link>
               )}
             </div>
@@ -720,25 +721,25 @@ export default function ClientsPage() {
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Client
+                      {t('Client')}
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Contact
+                      {t('Contact')}
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Type & Status
+                      {t('Type & Status')}
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Lead Source
+                      {t('Lead Source')}
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Bookings
+                      {t('Bookings')}
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Revenue
+                      {t('Revenue')}
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
+                      {t('Actions')}
                     </th>
                   </tr>
                 </thead>
@@ -751,7 +752,7 @@ export default function ClientsPage() {
                           <div className="flex items-center">
                             <div className="flex-shrink-0 h-9 w-9 rounded-full bg-primary-100 flex items-center justify-center">
                               <span className="text-primary-600 font-semibold text-xs">
-                                {client.full_name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'CL'}
+                                {initials(client.full_name)}
                               </span>
                             </div>
                             <div className="ml-3">
@@ -779,10 +780,10 @@ export default function ClientsPage() {
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="flex flex-col gap-1">
                             <span className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded-full ${getTypeColor(client.client_type)}`}>
-                              {client.client_type}
+                              {clientType(client.client_type)}
                             </span>
                             <span className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded-full ${getStatusColor(client.status)}`}>
-                              {clientStageLabel(client.status)}
+                              {stage(client.status)}
                             </span>
                           </div>
                         </td>
@@ -790,7 +791,7 @@ export default function ClientsPage() {
                           {leadSourceConfig ? (
                             <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full ${leadSourceConfig.color}`}>
                               <span>{leadSourceConfig.icon}</span>
-                              {leadSourceConfig.label}
+                              {t(leadSourceConfig.label)}
                             </span>
                           ) : (
                             <span className="text-xs text-gray-400">—</span>
@@ -798,12 +799,12 @@ export default function ClientsPage() {
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                           <div className="font-semibold">{client.total_bookings_count ?? 0}</div>
-                          <div className="text-xs text-gray-500">booking{client.total_bookings_count === 1 ? '' : 's'}</div>
+                          <div className="text-xs text-gray-500">{client.total_bookings_count === 1 ? t('booking') : t('bookings')}</div>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm">
                           {/* null = a booking in a currency that could not be converted (migration 284) */}
                           <div className="font-semibold text-green-600">
-                            {client.total_revenue_generated == null ? '—' : formatCurrency(client.total_revenue_generated, agencyCurrency)}
+                            {client.total_revenue_generated == null ? '—' : amount(client.total_revenue_generated, agencyCurrency)}
                           </div>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm">
@@ -812,21 +813,21 @@ export default function ClientsPage() {
                               href={`/clients/${client.id}`}
                               className="text-primary-600 hover:text-primary-800 font-medium"
                             >
-                              View
+                              {t('View')}
                             </Link>
                             <span className="text-gray-300">|</span>
                             <Link
                               href={`/clients/${client.id}/edit`}
                               className="text-gray-600 hover:text-gray-800 font-medium"
                             >
-                              Edit
+                              {t('Edit')}
                             </Link>
                             <span className="text-gray-300">|</span>
                             <button
                               onClick={() => openDeleteModal(client.id, client.full_name ?? '')}
                               className="text-red-600 hover:text-red-800 font-medium"
                             >
-                              Delete
+                              {t('Delete')}
                             </button>
                           </div>
                         </td>
@@ -846,7 +847,7 @@ export default function ClientsPage() {
 
         {/* Results Count */}
         {!loading && clients.length > 0 && hasActiveFilters && (
-          <div className="mt-3 text-center text-xs text-gray-600">Filtered: {clients.length} client{clients.length !== 1 ? 's' : ''} match</div>
+          <div className="mt-3 text-center text-xs text-gray-600">{tn(clients.length, { one: 'Filtered: {count} client matches', other: 'Filtered: {count} clients match' })}</div>
         )}
       </div>
     </div>

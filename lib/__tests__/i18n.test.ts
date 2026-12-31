@@ -156,10 +156,21 @@ const TRANSLATED = [
   'app/expenses/page.tsx',
   'app/expenses/[id]/page.tsx',
   'app/commissions/page.tsx',
+  'app/clients/page.tsx',
+  'app/clients/[id]/page.tsx',
+  'app/clients/[id]/edit/page.tsx',
+  'app/clients/new/page.tsx',
+  'app/clients/past/page.tsx',
+  'app/clients/duplicates/page.tsx',
+  'components/ClientTimeline.tsx',
+  'components/AddNoteModal.tsx',
+  'components/AddFollowupModal.tsx',
+  'components/LogCommunicationModal.tsx',
+  'components/clients/ClientListViews.tsx',
 ]
 
 /** The same in every language: names, keys, examples. */
-const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'Stripe', 'Tab', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...'])
+const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'Stripe', 'Tab', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...', 'Africa/Cairo'])
 
 /** Words that reach t() through a variable, so reading the code cannot find them. */
 const FROM_SERVICES = [

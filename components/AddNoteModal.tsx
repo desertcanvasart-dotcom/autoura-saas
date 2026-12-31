@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { createClient } from '@/app/supabase'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { X, FileText, AlertCircle, Trash2 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 const supabase = createClient()
 
@@ -25,6 +26,7 @@ export default function AddNoteModal({
   editNote 
 }: AddNoteModalProps) {
   const { tenant } = useTenant()
+  const { t } = useI18n()
   const isEditMode = !!editNote
   
   const [formData, setFormData] = useState({
@@ -63,7 +65,7 @@ export default function AddNoteModal({
     try {
       // Validate note text
       if (!formData.note_text.trim()) {
-        throw new Error('Please enter a note')
+        throw new Error(t('Please enter a note'))
       }
 
       if (isEditMode) {
@@ -80,7 +82,7 @@ export default function AddNoteModal({
         if (updateError) throw updateError
       } else {
         if (!tenant) {
-          throw new Error('No active tenant found')
+          throw new Error(t('No active tenant found'))
         }
 
         // Create new note
@@ -110,7 +112,7 @@ export default function AddNoteModal({
       
     } catch (err: any) {
       console.error('Error saving note:', err)
-      setError(err.message || 'Failed to save note')
+      setError(t(err.message || 'Failed to save note'))
     } finally {
       setIsSaving(false)
     }
@@ -134,7 +136,7 @@ export default function AddNoteModal({
       
     } catch (err: any) {
       console.error('Error deleting note:', err)
-      setError(err.message || 'Failed to delete note')
+      setError(t(err.message || 'Failed to delete note'))
     } finally {
       setIsDeleting(false)
       setShowDeleteConfirm(false)
@@ -157,10 +159,10 @@ export default function AddNoteModal({
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <div>
             <h2 className="text-2xl font-bold text-gray-900">
-              {isEditMode ? 'Edit Note' : 'Add Note'}
+              {isEditMode ? t('Edit Note') : t('Add Note')}
             </h2>
             <p className="text-sm text-gray-600 mt-1">
-              {isEditMode ? 'Update note details' : `Add a note about ${clientName}`}
+              {isEditMode ? t('Update note details') : t('Add a note about {name}', { name: clientName })}
             </p>
           </div>
           <button
@@ -178,7 +180,7 @@ export default function AddNoteModal({
             <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-red-600 mt-0.5" />
               <div>
-                <p className="text-sm font-medium text-red-800">Error</p>
+                <p className="text-sm font-medium text-red-800">{t('Error')}</p>
                 <p className="text-sm text-red-600">{error}</p>
               </div>
             </div>
@@ -187,7 +189,7 @@ export default function AddNoteModal({
           {/* Note Type */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Note Type *
+              {t('Note Type *')}
             </label>
             <select
               value={formData.note_type}
@@ -195,34 +197,34 @@ export default function AddNoteModal({
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               required
             >
-              <option value="general">General Note</option>
-              <option value="preference">Client Preference</option>
-              <option value="complaint">Complaint</option>
-              <option value="compliment">Compliment</option>
-              <option value="dietary">Dietary Restriction</option>
-              <option value="accessibility">Accessibility Need</option>
-              <option value="travel_history">Travel History</option>
-              <option value="payment">Payment Note</option>
-              <option value="special_request">Special Request</option>
-              <option value="internal">Internal Note</option>
+              <option value="general">{t('General Note')}</option>
+              <option value="preference">{t('Client Preference')}</option>
+              <option value="complaint">{t('Complaint')}</option>
+              <option value="compliment">{t('Compliment')}</option>
+              <option value="dietary">{t('Dietary Restriction')}</option>
+              <option value="accessibility">{t('Accessibility Need')}</option>
+              <option value="travel_history">{t('Travel History')}</option>
+              <option value="payment">{t('Payment Note')}</option>
+              <option value="special_request">{t('Special Request')}</option>
+              <option value="internal">{t('Internal Note')}</option>
             </select>
           </div>
 
           {/* Note Text */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Note *
+              {t('Note *')}
             </label>
             <textarea
               value={formData.note_text}
               onChange={(e) => handleChange('note_text', e.target.value)}
               rows={8}
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-              placeholder="Enter your note here..."
+              placeholder={t('Enter your note here...')}
               required
             />
             <p className="text-xs text-gray-500 mt-1">
-              {formData.note_text.length}/2000 characters
+              {t('{count}/{most} characters', { count: formData.note_text.length, most: 2000 })}
             </p>
           </div>
 
@@ -236,9 +238,9 @@ export default function AddNoteModal({
                 className="mt-1 w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
               />
               <div>
-                <div className="font-medium text-gray-900">Important Note</div>
+                <div className="font-medium text-gray-900">{t('Important Note')}</div>
                 <p className="text-sm text-gray-600 mt-1">
-                  Mark this note as important for quick reference.
+                  {t('Mark this note as important for quick reference.')}
                 </p>
               </div>
             </label>
@@ -247,49 +249,49 @@ export default function AddNoteModal({
           {/* Quick Note Templates - Only show when adding new */}
           {!isEditMode && (
             <div>
-              <p className="text-sm font-medium text-gray-700 mb-2">Quick Templates:</p>
+              <p className="text-sm font-medium text-gray-700 mb-2">{t('Quick Templates:')}</p>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => handleChange('note_text', 'Client is interested in cultural experiences and local cuisine.')}
+                  onClick={() => handleChange('note_text', t('Client is interested in cultural experiences and local cuisine.'))}
                   className="px-3 py-2 text-sm text-left bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                 >
-                  Cultural Interest
+                  {t('Cultural Interest')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleChange('note_text', 'Client prefers luxury accommodations and private tours.')}
+                  onClick={() => handleChange('note_text', t('Client prefers luxury accommodations and private tours.'))}
                   className="px-3 py-2 text-sm text-left bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                 >
-                  Luxury Preference
+                  {t('Luxury Preference')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleChange('note_text', 'Client has budget constraints. Focus on value options.')}
+                  onClick={() => handleChange('note_text', t('Client has budget constraints. Focus on value options.'))}
                   className="px-3 py-2 text-sm text-left bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                 >
-                  Budget Conscious
+                  {t('Budget Conscious')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleChange('note_text', 'Client is traveling with children. Family-friendly activities needed.')}
+                  onClick={() => handleChange('note_text', t('Client is traveling with children. Family-friendly activities needed.'))}
                   className="px-3 py-2 text-sm text-left bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                 >
-                  Family Travel
+                  {t('Family Travel')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleChange('note_text', 'Client prefers WhatsApp communication. Available 9am-6pm CET.')}
+                  onClick={() => handleChange('note_text', t('Client prefers WhatsApp communication. Available 9am-6pm CET.'))}
                   className="px-3 py-2 text-sm text-left bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                 >
-                  Communication Pref
+                  {t('Communication Pref')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleChange('note_text', 'Client is a repeat customer. Excellent experience last time.')}
+                  onClick={() => handleChange('note_text', t('Client is a repeat customer. Excellent experience last time.'))}
                   className="px-3 py-2 text-sm text-left bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                 >
-                  Repeat Customer
+                  {t('Repeat Customer')}
                 </button>
               </div>
             </div>
@@ -305,7 +307,7 @@ export default function AddNoteModal({
                 disabled={isSaving || isDeleting}
               >
                 <Trash2 className="w-4 h-4" />
-                Delete
+                {t('Delete')}
               </button>
             )}
             <button
@@ -314,7 +316,7 @@ export default function AddNoteModal({
               className="flex-1 px-4 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
               disabled={isSaving || isDeleting}
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="submit"
@@ -324,12 +326,12 @@ export default function AddNoteModal({
               {isSaving ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                  Saving...
+                  {t('Saving...')}
                 </>
               ) : (
                 <>
                   <FileText className="w-4 h-4" />
-                  {isEditMode ? 'Update Note' : 'Save Note'}
+                  {isEditMode ? t('Update Note') : t('Save Note')}
                 </>
               )}
             </button>
@@ -340,9 +342,9 @@ export default function AddNoteModal({
         {showDeleteConfirm && (
           <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center rounded-xl">
             <div className="bg-white rounded-lg shadow-xl p-6 max-w-md mx-4">
-              <h3 className="text-lg font-bold text-gray-900 mb-2">Delete Note?</h3>
+              <h3 className="text-lg font-bold text-gray-900 mb-2">{t('Delete Note?')}</h3>
               <p className="text-gray-600 mb-6">
-                Are you sure you want to delete this note? This action cannot be undone.
+                {t('Are you sure you want to delete this note? This action cannot be undone.')}
               </p>
               <div className="flex gap-3">
                 <button
@@ -350,14 +352,14 @@ export default function AddNoteModal({
                   className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
                   disabled={isDeleting}
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={handleDelete}
                   className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-red-300"
                   disabled={isDeleting}
                 >
-                  {isDeleting ? 'Deleting...' : 'Delete'}
+                  {isDeleting ? t('Deleting...') : t('Delete')}
                 </button>
               </div>
             </div>

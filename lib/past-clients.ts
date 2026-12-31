@@ -10,6 +10,8 @@
 // Nobody more than once in 12 months; never somebody who asked us to stop,
 // is blocked, has an open enquiry or a trip not yet over, or is a partner.
 
+import { msg } from '@/lib/i18n/core'
+
 export const TRIP_MONTHS = 11
 export const LOST_MONTHS = 10
 export const GAP_MONTHS = 12
@@ -166,11 +168,11 @@ export function readUpload(rows: Array<Record<string, string>>, today: string): 
     const phone = cell(r, 'phone', 'mobile', 'whatsapp')
     const rawDate = cell(r, 'last_trip_ended_on', 'last_trip', 'trip_end', 'trip_ended', 'end_date')
     const ended = sheetDate(rawDate)
-    if (!first) { problems.push({ line, problem: 'No name' }); return }
-    if (!email && !phone) { problems.push({ line, problem: 'No email or phone' }); return }
+    if (!first) { problems.push({ line, problem: msg('No name') }); return }
+    if (!email && !phone) { problems.push({ line, problem: msg('No email or phone') }); return }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { problems.push({ line, problem: `"${email}" is not an email address` }); return }
-    if (!ended) { problems.push({ line, problem: rawDate ? `"${rawDate}" is not a date (use 2025-03-14 or 14/03/2025)` : 'No last trip date' }); return }
-    if (ended >= today) { problems.push({ line, problem: 'The trip has not ended yet' }); return }
+    if (!ended) { problems.push({ line, problem: rawDate ? `"${rawDate}" is not a date (use 2025-03-14 or 14/03/2025)` : msg('No last trip date') }); return }
+    if (ended >= today) { problems.push({ line, problem: msg('The trip has not ended yet') }); return }
     out.push({
       line, first_name: first, last_name: last, email, phone,
       country: cell(r, 'country'), language: cell(r, 'language', 'preferred_language')?.slice(0, 20) ?? null,

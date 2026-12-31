@@ -6,6 +6,7 @@ import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { clientFullName } from '@/lib/clients/client-fields'
 import { planUpload, readUpload, type ExistingClient } from '@/lib/past-clients'
 import { cairoToday } from '@/lib/past-clients-server'
+import { msg } from '@/lib/i18n/core'
 
 // ============================================
 // POST /api/clients/past/upload — clients from before Autoura
@@ -32,15 +33,15 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json().catch(() => ({})) as { csv?: unknown; apply?: unknown }
   const csv = typeof body.csv === 'string' ? body.csv : ''
-  if (!csv.trim()) return NextResponse.json({ success: false, error: 'The file is empty.' }, { status: 400 })
-  if (csv.length > MAX_CSV) return NextResponse.json({ success: false, error: 'The file is too large.' }, { status: 400 })
+  if (!csv.trim()) return NextResponse.json({ success: false, error: msg('The file is empty.') }, { status: 400 })
+  if (csv.length > MAX_CSV) return NextResponse.json({ success: false, error: msg('The file is too large.') }, { status: 400 })
   const parsed = Papa.parse<Record<string, string>>(csv.replace(/^\uFEFF/, ''), { header: true, skipEmptyLines: 'greedy' })
   if (parsed.data.length > MAX_ROWS) return NextResponse.json({ success: false, error: `At most ${MAX_ROWS} rows at a time.` }, { status: 400 })
 
   const db = adminDb()
   const sheet = readUpload(parsed.data, cairoToday())
   const existing = await fetchAllPages<ExistingClient>((a, b) => db.from('clients').select('id, email, phone, whatsapp, last_trip_ended_on').eq('tenant_id', tenant_id).range(a, b))
-  if (existing.error) return NextResponse.json({ success: false, error: 'Could not read your clients' }, { status: 500 })
+  if (existing.error) return NextResponse.json({ success: false, error: msg('Could not read your clients') }, { status: 500 })
   const plan = planUpload(sheet.rows, existing.data)
   const summary = { add: plan.add.length, update: plan.update.length, same: plan.same, problems: sheet.problems }
   if (body.apply !== true) return NextResponse.json({ success: true, data: { ...summary, applied: false } })

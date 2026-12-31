@@ -4,6 +4,7 @@ import { roleDenied } from '@/lib/api-role-gate'
 import { isUuid } from '@/lib/agents/queries'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { groupPairs, suggestedFirst, whySame, type DuplicateClient, type DuplicateGroup, type DuplicatePair } from '@/lib/clients/duplicates'
+import { msg } from '@/lib/i18n/core'
 
 // ============================================
 // /api/clients/duplicates: clients who look like the same person
@@ -58,7 +59,7 @@ export async function GET() {
     if (merges.error) throw new Error(merges.error.message)
 
     const byId = new Map((clients.data ?? []).map(c => [c.id, {
-      id: c.id, name: c.full_name || c.email || c.phone || 'No name', email: c.email, phone: c.phone, whatsapp: c.whatsapp,
+      id: c.id, name: c.full_name || c.email || c.phone || msg('No name'), email: c.email, phone: c.phone, whatsapp: c.whatsapp,
       status: c.status, createdAt: c.created_at,
       bookings: bookings.get(c.id) ?? 0, quotes: quotes.get(c.id) ?? 0, chats: chats.get(c.id) ?? 0,
     } satisfies DuplicateClient]))
@@ -75,9 +76,9 @@ export async function GET() {
         groups: list,
         more: all.length - groups.length,
         merges: (merges.data ?? []).map(m => ({
-          id: m.id, clientId: m.kept_client_id, kept: (m.kept as { full_name: string | null } | null)?.full_name ?? 'Client',
-          removed: m.removed_name || m.removed_email || m.removed_phone || 'No name',
-          by: (m.merged_by && nameOf.get(m.merged_by)) || 'A colleague', at: m.merged_at,
+          id: m.id, clientId: m.kept_client_id, kept: (m.kept as { full_name: string | null } | null)?.full_name ?? msg('Client'),
+          removed: m.removed_name || m.removed_email || m.removed_phone || msg('No name'),
+          by: (m.merged_by && nameOf.get(m.merged_by)) || msg('A colleague'), at: m.merged_at,
         })),
       },
     })
@@ -94,27 +95,27 @@ export async function POST(request: NextRequest) {
 
   if (Array.isArray(body?.different)) {
     const ids = [...new Set(body.different)].filter(isUuid).sort()
-    if (ids.length < 2 || ids.length > 20) return fail('Choose the clients.')
+    if (ids.length < 2 || ids.length > 20) return fail(msg('Choose the clients.'))
     const { data: mine, error: readError } = await auth.supabase.from('clients').select('id').eq('tenant_id', auth.tenant_id).in('id', ids)
-    if (readError) return fail('Could not save', 500)
-    if (mine?.length !== ids.length) return fail('These clients have changed. Load the page again.', 409)
+    if (readError) return fail(msg('Could not save'), 500)
+    if (mine?.length !== ids.length) return fail(msg('These clients have changed. Load the page again.'), 409)
     const pairs = ids.flatMap((a, i) => ids.slice(i + 1).map(b => ({ tenant_id: auth.tenant_id, client_a: a, client_b: b, decided_by: auth.user.id })))
     const { error } = await adminDb().from('client_not_duplicates').upsert(pairs, { onConflict: 'client_a,client_b', ignoreDuplicates: true })
     if (error) {
       console.error('Not duplicates failed:', error.message)
-      return fail('Could not save', 500)
+      return fail(msg('Could not save'), 500)
     }
     return NextResponse.json({ success: true })
   }
 
-  if (!isUuid(body?.keep) || !isUuid(body?.remove) || body.keep === body.remove) return fail('Choose the record to keep.')
+  if (!isUuid(body?.keep) || !isUuid(body?.remove) || body.keep === body.remove) return fail(msg('Choose the record to keep.'))
   const { data, error } = await adminDb().rpc('merge_clients', {
     p_tenant_id: auth.tenant_id, p_keep: body.keep, p_remove: body.remove, p_by: auth.user.id,
   })
   if (error) {
-    if (error.message.includes('merge_client_not_found')) return fail('One of these clients is no longer there. Load the page again.', 409)
+    if (error.message.includes('merge_client_not_found')) return fail(msg('One of these clients is no longer there. Load the page again.'), 409)
     console.error('Client merge failed:', error.message)
-    return fail('Could not merge them. Nothing was changed.', 500)
+    return fail(msg('Could not merge them. Nothing was changed.'), 500)
   }
   return NextResponse.json({ success: true, data: { id: data } })
 }

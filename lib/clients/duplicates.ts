@@ -5,6 +5,8 @@
 // migration 555); here they become groups. The app only suggests: an owner or
 // admin picks the record to keep, or says they are different people.
 
+import { msg } from '@/lib/i18n/core'
+
 export interface DuplicatePair { client_a: string; client_b: string; same_email: boolean; same_phone: boolean }
 
 export interface DuplicateClient {
@@ -39,7 +41,7 @@ export function groupPairs(pairs: readonly DuplicatePair[]): Array<{ ids: string
 }
 
 export const whySame = (g: { email: boolean; phone: boolean }) =>
-  g.email && g.phone ? 'Same email and phone number' : g.email ? 'Same email' : 'Same phone number'
+  g.email && g.phone ? msg('Same email and phone number') : g.email ? msg('Same email') : msg('Same phone number')
 
 /** The record to keep, suggested first: the one with the most bookings, then quotes, then the oldest. */
 export function suggestedFirst(clients: readonly DuplicateClient[]): DuplicateClient[] {

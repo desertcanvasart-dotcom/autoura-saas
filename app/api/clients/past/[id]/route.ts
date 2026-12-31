@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
+import { msg } from '@/lib/i18n/core'
 
 // ============================================
 // POST /api/clients/past/[id] — somebody wrote to this past client
@@ -23,9 +24,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (body.written === true) set.past_client_written_at = now
   else if (body.written === false) set.past_client_written_at = null
   if (body.do_not_contact === true) { set.do_not_contact = true; set.do_not_contact_at = now }
-  if (Object.keys(set).length === 1) return NextResponse.json({ success: false, error: 'Nothing to change' }, { status: 400 })
+  if (Object.keys(set).length === 1) return NextResponse.json({ success: false, error: msg('Nothing to change') }, { status: 400 })
   const { data, error } = await adminDb().from('clients').update(set).eq('id', id).eq('tenant_id', tenant_id).select('id').maybeSingle()
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
-  if (!data) return NextResponse.json({ success: false, error: 'Client not found' }, { status: 404 })
+  if (!data) return NextResponse.json({ success: false, error: msg('Client not found') }, { status: 404 })
   return NextResponse.json({ success: true })
 }

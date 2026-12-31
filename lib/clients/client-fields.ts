@@ -10,21 +10,22 @@
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { CLIENT_STAGES, normalizeClientStage } from '@/lib/client-stage'
 import type { TablesUpdate } from '@/types/database.types'
+import { msg } from '@/lib/i18n/core'
 
 /** Where a client came from. `lead_source` is what the pages show and set;
  *  automatic writers (WhatsApp, email, concierge) set `client_source`, so a
  *  client with no lead source shows that instead (clientLeadSource). */
 export const LEAD_SOURCES = [
   { value: 'whatsapp', label: 'WhatsApp', icon: '💬', color: 'bg-green-100 text-green-700' },
-  { value: 'email', label: 'Email', icon: '✉️', color: 'bg-blue-100 text-blue-700' },
-  { value: 'website', label: 'Website', icon: '🌐', color: 'bg-purple-100 text-purple-700' },
-  { value: 'referral', label: 'Referral', icon: '👥', color: 'bg-orange-100 text-orange-700' },
-  { value: 'phone', label: 'Phone', icon: '📞', color: 'bg-cyan-100 text-cyan-700' },
-  { value: 'social_media', label: 'Social Media', icon: '📱', color: 'bg-pink-100 text-pink-700' },
-  { value: 'trade_show', label: 'Trade Show', icon: '🎪', color: 'bg-amber-100 text-amber-700' },
-  { value: 'partner', label: 'Partner', icon: '🤝', color: 'bg-teal-100 text-teal-700' },
-  { value: 'concierge', label: 'Concierge', icon: '🛎️', color: 'bg-indigo-100 text-indigo-700' },
-  { value: 'other', label: 'Other', icon: '➕', color: 'bg-gray-100 text-gray-700' },
+  { value: 'email', label: msg('Email'), icon: '✉️', color: 'bg-blue-100 text-blue-700' },
+  { value: 'website', label: msg('Website'), icon: '🌐', color: 'bg-purple-100 text-purple-700' },
+  { value: 'referral', label: msg('Referral'), icon: '👥', color: 'bg-orange-100 text-orange-700' },
+  { value: 'phone', label: msg('Phone'), icon: '📞', color: 'bg-cyan-100 text-cyan-700' },
+  { value: 'social_media', label: msg('Social Media'), icon: '📱', color: 'bg-pink-100 text-pink-700' },
+  { value: 'trade_show', label: msg('Trade Show'), icon: '🎪', color: 'bg-amber-100 text-amber-700' },
+  { value: 'partner', label: msg('Partner'), icon: '🤝', color: 'bg-teal-100 text-teal-700' },
+  { value: 'concierge', label: msg('Concierge'), icon: '🛎️', color: 'bg-indigo-100 text-indigo-700' },
+  { value: 'other', label: msg('Other'), icon: '➕', color: 'bg-gray-100 text-gray-700' },
 ] as const
 
 /** client_source's CHECK (migration 129) plus concierge. */
@@ -70,14 +71,14 @@ function oneOf(field: string, v: unknown, allowed: readonly string[]): { value: 
  * A blank cell is stored as nothing (null), never ''.
  */
 export function parseClientWrite(body: unknown, mode: 'create' | 'update'): { data: ClientWrite } | { error: string } {
-  if (!body || typeof body !== 'object') return { error: 'Nothing to save' }
+  if (!body || typeof body !== 'object') return { error: msg('Nothing to save') }
   const b = body as Record<string, unknown>
   // Filled field by field from the checked lists below.
   const data: Record<string, string | string[] | number | boolean | null> = {}
 
   for (const k of TEXT) if (b[k] !== undefined) data[k] = text(b[k])
   if (mode === 'create' || b.first_name !== undefined) {
-    if (!data.first_name) return { error: 'First name is required' }
+    if (!data.first_name) return { error: msg('First name is required') }
   }
   if (typeof data.email === 'string') {
     data.email = data.email.toLowerCase()
@@ -107,7 +108,7 @@ export function parseClientWrite(body: unknown, mode: 'create' | 'update'): { da
     if (b.agent_commission_rate === null || b.agent_commission_rate === '') data.agent_commission_rate = null
     else {
       const n = Number(b.agent_commission_rate)
-      if (!Number.isFinite(n) || n < 0 || n > 100) return { error: 'Agent commission is a percentage from 0 to 100' }
+      if (!Number.isFinite(n) || n < 0 || n > 100) return { error: msg('Agent commission is a percentage from 0 to 100') }
       data.agent_commission_rate = n
     }
   }
