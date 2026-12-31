@@ -6,6 +6,7 @@
 // (lib/supplier-accounts recordMatchesPhone) — a local number is read the way
 // that agency wrote it, never guessed.
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { phoneTail, recordMatchesPhone } from '@/lib/supplier-accounts'
 
@@ -100,8 +101,8 @@ export type ClaimDecision = 'approve' | 'reject'
 
 /** pending → approved / rejected; approved → rejected (disconnect); rejected → approved (reconnect). */
 export function claimNextStatus(current: string, decision: unknown): { ok: true; status: 'approved' | 'rejected' } | { ok: false; error: string } {
-  if (decision !== 'approve' && decision !== 'reject') return { ok: false, error: 'Choose confirm or not them' }
+  if (decision !== 'approve' && decision !== 'reject') return { ok: false, error: msg('Choose confirm or not them') }
   const to = decision === 'approve' ? 'approved' : 'rejected'
-  if (current === to) return { ok: false, error: to === 'approved' ? 'Already connected' : 'Already not connected' }
+  if (current === to) return { ok: false, error: to === 'approved' ? msg('Already connected') : msg('Already not connected') }
   return { ok: true, status: to }
 }

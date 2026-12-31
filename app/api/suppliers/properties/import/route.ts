@@ -12,6 +12,7 @@
 // `dryRun` returns the same counts without writing, so the UI can show what a
 // file would do before it does it.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -33,13 +34,13 @@ export async function POST(request: NextRequest) {
     if (denied) return denied
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
 
     const body = await request.json()
     const { csvData, dryRun = false } = body ?? {}
     if (!csvData || typeof csvData !== 'string') {
-      return NextResponse.json({ success: false, error: 'csvData is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('csvData is required') }, { status: 400 })
     }
 
     const headerMap = propertyCsvHeaderMap()
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
       )
     }
     if (parsed.data.length === 0) {
-      return NextResponse.json({ success: false, error: 'No data rows' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('No data rows') }, { status: 400 })
     }
 
     // Header → field, so a column the sheet spells differently still lands and

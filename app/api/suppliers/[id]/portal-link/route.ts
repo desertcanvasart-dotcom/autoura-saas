@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAuth } from '@/lib/supabase-server'
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest, { params }: Ctx) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { supabase, tenant_id } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { id } = await params
   const [link, { data: supplier }, { data: tenant }] = await Promise.all([
     activeLink(supabase, tenant_id, id),
@@ -55,19 +56,19 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   const denied = roleDenied(auth.role, 'manage')
   if (denied) return denied
   const { supabase, tenant_id, user } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { id } = await params
 
   const { data: supplier } = await supabase.from('suppliers').select('id, name, company_name, whatsapp, phone, contact_phone')
     .eq('id', id).eq('tenant_id', tenant_id).maybeSingle()
-  if (!supplier) return NextResponse.json({ success: false, error: 'Supplier not found' }, { status: 404 })
+  if (!supplier) return NextResponse.json({ success: false, error: msg('Supplier not found') }, { status: 404 })
 
   let link = await activeLink(supabase, tenant_id, id)
   if (!link) {
     const { error } = await supabase.from('supplier_portal_links').insert({ tenant_id, supplier_id: id, token: generateSupplierPageToken(), created_by: user?.id ?? null })
     // Two clicks at once: the other one made it.
     link = await activeLink(supabase, tenant_id, id)
-    if (!link) return NextResponse.json({ success: false, error: error?.message ?? 'Could not make the link' }, { status: 500 })
+    if (!link) return NextResponse.json({ success: false, error: error?.message ?? msg('Could not make the link') }, { status: 500 })
   }
   const url = pageUrl(request, link.token as string)
 
@@ -87,7 +88,7 @@ export async function DELETE(_request: NextRequest, { params }: Ctx) {
   const denied = roleDenied(auth.role, 'manage')
   if (denied) return denied
   const { supabase, tenant_id } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { id } = await params
   const { error } = await supabase.from('supplier_portal_links').update({ revoked_at: new Date().toISOString() })
     .eq('tenant_id', tenant_id).eq('supplier_id', id).is('revoked_at', null)

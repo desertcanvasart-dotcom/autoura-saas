@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { toConnectedProfile } from '@/lib/supplier-network-connected'
@@ -18,7 +19,7 @@ export async function GET() {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { supabase, tenant_id } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
   const [{ data: links, error: linkError }, { data: copies, error: copyError }] = await Promise.all([
     supabase.from('supplier_account_links').select('supplier_id, account_id')

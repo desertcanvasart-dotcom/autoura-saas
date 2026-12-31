@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -74,13 +75,13 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('Error fetching suppliers:', error)
-      return NextResponse.json({ error: 'Failed to fetch suppliers' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to fetch suppliers') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, data: data || [] })
   } catch (error) {
     console.error('Error in suppliers GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -102,7 +103,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -120,7 +121,7 @@ export async function POST(request: NextRequest) {
       : body.type ? [String(body.type)] : []
     if (!body.name || types.length === 0) {
       return NextResponse.json(
-        { error: 'Name and at least one type are required' },
+        { error: msg('Name and at least one type are required') },
         { status: 400 }
       )
     }
@@ -161,12 +162,12 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('Error creating supplier:', error)
-      return NextResponse.json({ error: 'Failed to create supplier' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to create supplier') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, data }, { status: 201 })
   } catch (error) {
     console.error('Error in suppliers POST:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

@@ -11,6 +11,7 @@
 // RLS already accepted — the same split as supplier-invoices and
 // traveller-documents.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { randomUUID } from 'crypto'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -38,7 +39,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase } = auth
-    if (!supabase) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const { id } = await params
     const { data, error } = await supabase
@@ -55,7 +56,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, data: data || [] })
   } catch (error) {
     console.error('GET supplier contracts error:', error)
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -68,14 +69,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const denied = roleDenied(auth.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id, user } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const { id } = await params
 
     const form = await request.formData().catch(() => null)
     const file = form?.get('file')
     if (!form || !(file instanceof File)) {
-      return NextResponse.json({ success: false, error: 'No file selected.' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('No file selected.') }, { status: 400 })
     }
     // Refuse on the declared length BEFORE buffering the body.
     if (file.size > MAX_CONTRACT_BYTES) {
@@ -85,21 +86,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // --- metadata ---
     const documentType = String(form.get('document_type') ?? 'contract')
     if (!isContractDocumentType(documentType)) {
-      return NextResponse.json({ success: false, error: 'Unknown document type' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Unknown document type') }, { status: 400 })
     }
     const title = String(form.get('title') ?? '').trim().slice(0, 200) || titleFromFilename(file.name)
     const from = parseContractDate(form.get('valid_from'))
     const to = parseContractDate(form.get('valid_to'))
-    if (!from.ok || !to.ok) return NextResponse.json({ success: false, error: 'Dates must be YYYY-MM-DD' }, { status: 400 })
+    if (!from.ok || !to.ok) return NextResponse.json({ success: false, error: msg('Dates must be YYYY-MM-DD') }, { status: 400 })
     if (from.value && to.value && to.value < from.value) {
-      return NextResponse.json({ success: false, error: 'Valid-to must not be before valid-from' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Valid-to must not be before valid-from') }, { status: 400 })
     }
     const notes = String(form.get('notes') ?? '').trim().slice(0, 4000) || null
     const propertyIdRaw = String(form.get('property_id') ?? '').trim()
 
     // The supplier must exist IN THIS TENANT (RLS scopes the read).
     const { data: supplier } = await supabase.from('suppliers').select('id').eq('id', id).maybeSingle()
-    if (!supplier) return NextResponse.json({ success: false, error: 'Supplier not found' }, { status: 404 })
+    if (!supplier) return NextResponse.json({ success: false, error: msg('Supplier not found') }, { status: 404 })
 
     // A property, if named, must be one of THIS supplier's.
     let propertyId: string | null = null
@@ -110,7 +111,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         .eq('id', propertyIdRaw)
         .eq('supplier_id', id)
         .maybeSingle()
-      if (!prop) return NextResponse.json({ success: false, error: 'That property does not belong to this supplier' }, { status: 400 })
+      if (!prop) return NextResponse.json({ success: false, error: msg('That property does not belong to this supplier') }, { status: 400 })
       propertyId = prop.id
     }
 
@@ -138,7 +139,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     if (up.error) {
       console.error('supplier contract upload failed:', up.error.message)
-      return NextResponse.json({ success: false, error: 'Upload failed — please try again shortly.' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Upload failed — please try again shortly.') }, { status: 500 })
     }
 
     // The index row rides the caller's RLS client (tenant policy CHECK).
@@ -165,12 +166,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       // The object exists but the index write failed — remove the orphan.
       await admin.storage.from(SUPPLIER_CONTRACTS_BUCKET).remove([storagePath])
       console.error('supplier contract index insert failed:', insertError.message)
-      return NextResponse.json({ success: false, error: 'Upload failed — please try again shortly.' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Upload failed — please try again shortly.') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, data: row }, { status: 201 })
   } catch (error) {
     console.error('POST supplier contract error:', error)
-    return NextResponse.json({ success: false, error: 'Upload failed — please try again shortly.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Upload failed — please try again shortly.') }, { status: 500 })
   }
 }

@@ -9,6 +9,7 @@
 // The bucket is PRIVATE (migration 332). Nothing here ever builds a public
 // URL; reads are short-lived signed URLs issued behind a staff session.
 
+import { msg } from '@/lib/i18n/core'
 import { safeKeySegment } from '@/lib/storage-key'
 import { sniffType } from '@/lib/portal/traveller-documents'
 
@@ -21,12 +22,12 @@ export const CONTRACT_DOCUMENT_TYPES = ['contract', 'rate_sheet', 'allotment', '
 export type ContractDocumentType = (typeof CONTRACT_DOCUMENT_TYPES)[number]
 
 export const CONTRACT_DOCUMENT_TYPE_LABELS: Record<ContractDocumentType, string> = {
-  contract: 'Contract',
-  rate_sheet: 'Rate sheet',
-  allotment: 'Allotment',
-  license: 'Licence',
-  insurance: 'Insurance',
-  other: 'Other',
+  contract: msg('Contract'),
+  rate_sheet: msg('Rate sheet'),
+  allotment: msg('Allotment'),
+  license: msg('Licence'),
+  insurance: msg('Insurance'),
+  other: msg('Other'),
 }
 
 export function isContractDocumentType(v: unknown): v is ContractDocumentType {
@@ -82,10 +83,10 @@ export function checkContractUpload(
 }
 
 export const CONTRACT_REJECTION_MESSAGE: Record<ContractUploadRejection, string> = {
-  empty: 'The file is empty.',
-  too_large: 'The file is too large (20 MB maximum).',
-  type_not_allowed: 'This format is not supported — please use PDF, JPEG, PNG, WEBP, Word (.docx) or Excel (.xlsx).',
-  content_mismatch: 'The file contents do not match its format. Please try a different file.',
+  empty: msg('The file is empty.'),
+  too_large: msg('The file is too large (20 MB maximum).'),
+  type_not_allowed: msg('This format is not supported — please use PDF, JPEG, PNG, WEBP, Word (.docx) or Excel (.xlsx).'),
+  content_mismatch: msg('The file contents do not match its format. Please try a different file.'),
 }
 
 /** Where the object lands: `<tenant>/<supplier>/<unique>.<ext>`. The tenant
@@ -126,11 +127,11 @@ export const CONTRACT_EXPIRING_DAYS = 60
 export type ContractStatus = 'active' | 'expiring' | 'expired' | 'upcoming' | 'undated'
 
 export const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
-  active: 'Active',
-  expiring: 'Expiring soon',
-  expired: 'Expired',
-  upcoming: 'Not yet in force',
-  undated: 'No dates',
+  active: msg('Active'),
+  expiring: msg('Expiring soon'),
+  expired: msg('Expired'),
+  upcoming: msg('Not yet in force'),
+  undated: msg('No dates'),
 }
 
 function daysBetween(fromIso: string, toIso: string): number {

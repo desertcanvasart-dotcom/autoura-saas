@@ -19,6 +19,7 @@
 // implementation of the same rule, which is the very thing that caused this bug.
 // No ids means the whole tenant.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import Papa from 'papaparse'
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
     }
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
 
     const body = await request.json().catch(() => ({}))

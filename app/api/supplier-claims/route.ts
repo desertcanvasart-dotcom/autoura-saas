@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { costsDenied } from '@/lib/api-role-gate'
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   const hidden = costsDenied(auth.role)
   if (hidden) return hidden
   const { supabase, tenant_id } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
   const status = request.nextUrl.searchParams.get('status')
   const supplierId = request.nextUrl.searchParams.get('supplier_id')

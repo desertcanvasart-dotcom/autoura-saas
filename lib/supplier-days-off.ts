@@ -6,6 +6,8 @@
 // (operator default, 2026-10-30): the office may still ask them.
 // A supplier may remove only the days they marked; the office, any.
 
+import { msg } from '@/lib/i18n/core'
+
 export const MAX_AHEAD_DAYS = 400
 
 export interface DayOff { day: string; note: string | null; marked_by: 'supplier' | 'office' }
@@ -14,11 +16,11 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 /** A day that can be marked: a real date, today or later, within MAX_AHEAD_DAYS. */
 export function checkDayOff(day: unknown, today: string): { ok: true; day: string } | { ok: false; error: string } {
-  if (typeof day !== 'string' || !DATE.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) return { ok: false, error: 'Choose a date' }
-  if (day < today) return { ok: false, error: 'That day has passed' }
+  if (typeof day !== 'string' || !DATE.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) return { ok: false, error: msg('Choose a date') }
+  if (day < today) return { ok: false, error: msg('That day has passed') }
   const max = new Date(`${today}T00:00:00Z`)
   max.setUTCDate(max.getUTCDate() + MAX_AHEAD_DAYS)
-  if (day > max.toISOString().slice(0, 10)) return { ok: false, error: 'Choose a day within the next year' }
+  if (day > max.toISOString().slice(0, 10)) return { ok: false, error: msg('Choose a day within the next year') }
   return { ok: true, day }
 }
 

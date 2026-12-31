@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { matchesSearch, toPublicProfile, usesNetwork } from '@/lib/supplier-network'
@@ -14,11 +15,11 @@ export async function GET(request: NextRequest) {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { supabase, tenant_id } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
   const { data: tenant } = await supabase.from('tenants').select('supplier_sourcing').eq('id', tenant_id).maybeSingle()
   if (!usesNetwork(tenant?.supplier_sourcing as string | null)) {
-    return NextResponse.json({ success: false, error: 'Your agency uses its own suppliers only — an admin can turn the network on in Settings → Company.', network_off: true }, { status: 403 })
+    return NextResponse.json({ success: false, error: msg('Your agency uses its own suppliers only — an admin can turn the network on in Settings → Company.'), network_off: true }, { status: 403 })
   }
 
   const sp = request.nextUrl.searchParams

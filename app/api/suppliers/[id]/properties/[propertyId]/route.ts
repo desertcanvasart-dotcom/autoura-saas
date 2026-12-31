@@ -2,6 +2,7 @@
 // caller's tenant), so a property can never be edited through the wrong
 // supplier's URL.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -22,7 +23,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const { id, propertyId } = await params
     const body = await request.json()
@@ -33,7 +34,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (pos.value) Object.assign(record, pos.value)
     if ('name' in record) {
       record.name = String(record.name ?? '').trim()
-      if (!record.name) return NextResponse.json({ success: false, error: 'Property name is required' }, { status: 400 })
+      if (!record.name) return NextResponse.json({ success: false, error: msg('Property name is required') }, { status: 400 })
     }
     record.updated_at = new Date().toISOString()
 
@@ -46,11 +47,11 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       .maybeSingle()
     if (error) {
       if (error.code === '23505') {
-        return NextResponse.json({ success: false, error: 'This supplier already has a property with that name' }, { status: 409 })
+        return NextResponse.json({ success: false, error: msg('This supplier already has a property with that name') }, { status: 409 })
       }
       throw error
     }
-    if (!data) return NextResponse.json({ success: false, error: 'Property not found' }, { status: 404 })
+    if (!data) return NextResponse.json({ success: false, error: msg('Property not found') }, { status: 404 })
 
     // Write-through: rate rows display the ship from their own denormalized
     // column, so a rename must follow into them or the two drift apart.
@@ -64,7 +65,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('PUT supplier property error:', error)
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -79,7 +80,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const { id, propertyId } = await params
 
@@ -108,10 +109,10 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       .select('id')
       .maybeSingle()
     if (error) throw error
-    if (!data) return NextResponse.json({ success: false, error: 'Property not found' }, { status: 404 })
+    if (!data) return NextResponse.json({ success: false, error: msg('Property not found') }, { status: 404 })
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('DELETE supplier property error:', error)
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : msg('Internal server error') }, { status: 500 })
   }
 }

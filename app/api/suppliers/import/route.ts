@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
     if (denied) return denied
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
 
     // Where the agency runs its trips (Settings → Organization), or none. Every
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json()
     if (!body.csvData || typeof body.csvData !== 'string') {
-      return NextResponse.json({ success: false, error: 'csvData is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('csvData is required') }, { status: 400 })
     }
 
     const parsed = parseSuppliersCsv(body.csvData)
@@ -234,6 +235,6 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     console.error('suppliers import error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

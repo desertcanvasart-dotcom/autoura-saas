@@ -9,6 +9,8 @@
 // stays selectable, so editing an old record never silently blanks it.
 
 import type { SelectHTMLAttributes, MouseEvent } from 'react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 import { useDestinationCities } from '@/hooks/useDestinationCities'
 
 interface CitySelectProps {
@@ -33,10 +35,11 @@ export function cityOptionsFor(cities: string[], value: string, exclude?: string
 }
 
 export default function CitySelect({
-  value, onChange, placeholder = 'Select City...', exclude,
+  value, onChange, placeholder = msg('Select City...'), exclude,
   className = 'w-full px-3 py-2 text-sm border border-gray-300 rounded-lg',
   name, required, disabled, onClick, 'aria-label': ariaLabel,
 }: CitySelectProps) {
+  const { t } = useI18n()
   const { cities } = useDestinationCities()
   const options = cityOptionsFor(cities, value, exclude)
   return (
@@ -50,7 +53,7 @@ export default function CitySelect({
       aria-label={ariaLabel}
       className={className}
     >
-      {placeholder !== null && <option value="">{placeholder}</option>}
+      {placeholder !== null && <option value="">{t(placeholder)}</option>}
       {options.map(city => (
         <option key={city} value={city}>{city}</option>
       ))}

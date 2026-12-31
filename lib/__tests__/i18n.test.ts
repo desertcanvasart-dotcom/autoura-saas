@@ -167,6 +167,18 @@ const TRANSLATED = [
   'components/AddFollowupModal.tsx',
   'components/LogCommunicationModal.tsx',
   'components/clients/ClientListViews.tsx',
+  'app/suppliers/page.tsx',
+  'app/suppliers/suppliers-content.tsx',
+  'app/suppliers/_views/NetworkSuppliersView.tsx',
+  'components/suppliers/ReconcileCodes.tsx',
+  'components/SupplierPropertiesPanel.tsx',
+  'components/SupplierDocumentsPanel.tsx',
+  'components/SupplierPageLink.tsx',
+  'components/SupplierNetworkProfile.tsx',
+  'components/SupplierSignInRequests.tsx',
+  'components/DaysOffEditor.tsx',
+  'components/maps/PositionPicker.tsx',
+  'components/CitySelect.tsx',
 ]
 
 /** The same in every language: names, keys, examples. */

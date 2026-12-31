@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -18,17 +19,17 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   const denied = roleDenied(auth.role, 'manage')
   if (denied) return denied
   const { supabase, tenant_id, user } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { accountId } = await params
 
   const { data: tenant } = await supabase.from('tenants').select('supplier_sourcing').eq('id', tenant_id).maybeSingle()
   if (!usesNetwork(tenant?.supplier_sourcing as string | null)) {
-    return NextResponse.json({ success: false, error: 'Turn the network on in Settings → Company first' }, { status: 403 })
+    return NextResponse.json({ success: false, error: msg('Turn the network on in Settings → Company first') }, { status: 403 })
   }
   // Read through row security: only a listed, verified profile is visible.
   const { data: profile } = await supabase.from('supplier_network_profiles')
     .select('account_id, display_name, kinds, cities, languages').eq('account_id', accountId).maybeSingle()
-  if (!profile) return NextResponse.json({ success: false, error: 'This supplier is not in the network' }, { status: 404 })
+  if (!profile) return NextResponse.json({ success: false, error: msg('This supplier is not in the network') }, { status: 404 })
 
   // Already on this list — added from the network, or connected by their own sign-in.
   const [{ data: existing }, { data: connected }] = await Promise.all([
@@ -48,7 +49,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   // The phone they signed in with (accounts are invisible to signed-in users).
   const admin = adminDb()
   const { data: account } = await admin.from('supplier_accounts').select('phone, disabled_at').eq('id', accountId).maybeSingle()
-  if (!account || account.disabled_at) return NextResponse.json({ success: false, error: 'This supplier is not available' }, { status: 404 })
+  if (!account || account.disabled_at) return NextResponse.json({ success: false, error: msg('This supplier is not available') }, { status: 404 })
   const phone = `+${account.phone}`
 
   const { data: created, error } = await supabase.from('suppliers').insert({
@@ -69,7 +70,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   }).select('id').single()
   if (error || !created) {
     const dup = error && /duplicate|unique/i.test(error.message)
-    return NextResponse.json({ success: false, error: dup ? 'Already on your list' : (error?.message ?? 'Could not add') }, { status: dup ? 409 : 500 })
+    return NextResponse.json({ success: false, error: dup ? msg('Already on your list') : (error?.message ?? msg('Could not add')) }, { status: dup ? 409 : 500 })
   }
 
   // Connected at once: the agency chose a verified supplier (no claim to approve).

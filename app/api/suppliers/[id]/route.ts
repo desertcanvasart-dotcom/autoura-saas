@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { gateRole } from '@/lib/api-role-gate'
@@ -20,7 +21,7 @@ export async function GET(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -32,13 +33,13 @@ export async function GET(
 
     if (error) {
       console.error('Error fetching supplier:', error)
-      return NextResponse.json({ error: 'Supplier not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Supplier not found') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in supplier GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -63,7 +64,7 @@ export async function PUT(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -84,7 +85,7 @@ export async function PUT(
     delete (updateData as any).updated_at
 
     if (Object.keys(updateData).length === 0) {
-      return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 })
+      return NextResponse.json({ error: msg('No valid fields to update') }, { status: 400 })
     }
 
     const { data, error } = await supabase
@@ -96,17 +97,17 @@ export async function PUT(
 
     if (error) {
       console.error('Error updating supplier:', error)
-      return NextResponse.json({ error: 'Failed to update supplier' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to update supplier') }, { status: 500 })
     }
 
     if (!data) {
-      return NextResponse.json({ error: 'Supplier not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Supplier not found') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in supplier PUT:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -127,7 +128,7 @@ export async function DELETE(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -139,7 +140,7 @@ export async function DELETE(
       .single()
 
     if (!existing) {
-      return NextResponse.json({ error: 'Supplier not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Supplier not found') }, { status: 404 })
     }
 
     // Its properties go with it (ON DELETE CASCADE), and a rate priced on one
@@ -179,12 +180,12 @@ export async function DELETE(
 
     if (error) {
       console.error('Error deleting supplier:', error)
-      return NextResponse.json({ error: 'Failed to delete supplier' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to delete supplier') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, message: `Supplier "${existing.name}" deleted` })
   } catch (error) {
     console.error('Error in supplier DELETE:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
