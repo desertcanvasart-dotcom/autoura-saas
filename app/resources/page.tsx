@@ -9,6 +9,8 @@ import Link from 'next/link'
 import { AlertTriangle, Download, Wallet, Target, User, Hotel, Eye, UserRound, Car, Utensils, Plane, ConciergeBell, Phone, Star } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { useResourceWords } from '@/components/suppliers/useResourceWords'
+import { msg } from '@/lib/i18n/core'
 
 // ============================================
 // INTERFACES
@@ -129,7 +131,18 @@ type TabType = 'guides' | 'vehicles' | 'hotels' | 'restaurants' | 'airportStaff'
 // MAIN COMPONENT
 // ============================================
 
+/** The tabs, as their buttons name them. */
+const TAB_WORDS: Record<TabType, string> = {
+  guides: msg('Guides'),
+  vehicles: msg('Vehicles'),
+  hotels: msg('Hotels'),
+  restaurants: msg('Restaurants'),
+  airportStaff: msg('Airport Staff'),
+  hotelStaff: msg('Hotel Staff'),
+}
+
 export default function ResourcesPage() {
+  const { t, english, restaurantKind } = useResourceWords()
   const { fmtRate } = useRateRowFormat()
   const [resources, setResources] = useState<ResourcesData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -207,7 +220,7 @@ export default function ResourcesPage() {
       setLoading(false)
     } catch (err) {
       console.error('Error loading resources:', err)
-      setError('Error loading resources')
+      setError(msg('Error loading resources'))
       setLoading(false)
     }
   }
@@ -246,14 +259,14 @@ export default function ResourcesPage() {
       const data = await response.json()
 
       if (data.success) {
-        showToast('success', `${deleteModal.name} deleted successfully!`)
+        showToast('success', t('{name} deleted successfully!', { name: deleteModal.name }))
         fetchAllResources() // Refresh data
       } else {
-        showToast('error', `${data.error}`)
+        showToast('error', t(data.error || 'Failed to delete resource'))
       }
     } catch (error) {
       console.error('Delete error:', error)
-      showToast('error', 'Failed to delete resource')
+      showToast('error', t('Failed to delete resource'))
     }
 
     setDeleteModal({ show: false, type: null, id: null, name: '' })
@@ -271,13 +284,13 @@ export default function ResourcesPage() {
               <AlertTriangle className="w-5 h-5 text-red-600" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-gray-900">Delete Resource?</h3>
-              <p className="text-xs text-gray-500">This action cannot be undone</p>
+              <h3 className="text-base font-bold text-gray-900">{t('Delete Resource?')}</h3>
+              <p className="text-xs text-gray-500">{t('This action cannot be undone')}</p>
             </div>
           </div>
 
           <div className="bg-gray-50 rounded-lg p-3 mb-4">
-            <p className="text-xs text-gray-600 mb-1">You are about to delete:</p>
+            <p className="text-xs text-gray-600 mb-1">{t('You are about to delete:')}</p>
             <p className="text-sm font-semibold text-gray-900">{deleteModal.name}</p>
           </div>
 
@@ -286,13 +299,13 @@ export default function ResourcesPage() {
               onClick={() => setDeleteModal({ show: false, type: null, id: null, name: '' })}
               className="flex-1 px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               onClick={confirmDelete}
               className="flex-1 px-3 py-1.5 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
             >
-              Delete
+              {t('Delete')}
             </button>
           </div>
         </div>
@@ -305,7 +318,7 @@ export default function ResourcesPage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading resources...</p>
+          <p className="text-sm text-gray-600">{t('Loading resources...')}</p>
         </div>
       </div>
     )
@@ -318,10 +331,10 @@ export default function ResourcesPage() {
           <div className="w-12 h-12 bg-white border-2 border-red-600 rounded-full flex items-center justify-center mx-auto mb-3">
             <AlertTriangle className="w-6 h-6 text-red-600" />
           </div>
-          <h2 className="text-lg font-bold text-gray-900 mb-2">Something went wrong</h2>
-          <p className="text-sm text-red-600 mb-4">{error || 'Failed to load resources'}</p>
+          <h2 className="text-lg font-bold text-gray-900 mb-2">{t('Something went wrong')}</h2>
+          <p className="text-sm text-red-600 mb-4">{error || t('Failed to load resources')}</p>
           <Link href="/" className="inline-block px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors">
-            ← Back to Home
+            {t('← Back to Home')}
           </Link>
         </div>
       </div>
@@ -433,32 +446,32 @@ export default function ResourcesPage() {
       {/* Header */}
       <header className="bg-white shadow-sm border-b border-gray-200">
         <div className="container mx-auto px-4 lg:px-6 py-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold text-gray-900">Resource Management</h1>
+              <h1 className="text-2xl font-semibold text-gray-900">{t('Resource Management')}</h1>
               <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button 
                 onClick={exportToCSV}
                 className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium flex items-center gap-1.5"
               >
                 <Download className="w-4 h-4 text-gray-400" />
-                Export
+                {t('Export')}
               </button>
               <Link 
                 href="/rates"
                 className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium flex items-center gap-1.5"
               >
                 <Wallet className="w-4 h-4 text-gray-400" />
-                Rates
+                {t('Rates')}
               </Link>
               <Link 
                 href="/" 
                 className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium flex items-center gap-1.5"
               >
                 <span>←</span>
-                Home
+                {t('Home')}
               </Link>
             </div>
           </div>
@@ -474,7 +487,7 @@ export default function ResourcesPage() {
               <Target className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
             </div>
-            <p className="text-xs text-gray-600">Total Resources</p>
+            <p className="text-xs text-gray-600">{t('Total Resources')}</p>
             <p className="text-2xl font-bold text-gray-900">{totalResources}</p>
           </div>
 
@@ -484,7 +497,7 @@ export default function ResourcesPage() {
               <User className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-green-600" />
             </div>
-            <p className="text-xs text-gray-600">Guides & Vehicles</p>
+            <p className="text-xs text-gray-600">{t('Guides & Vehicles')}</p>
             <p className="text-2xl font-bold text-gray-900">{resources.guides.length + resources.vehicles.length}</p>
           </div>
 
@@ -494,7 +507,7 @@ export default function ResourcesPage() {
               <Hotel className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
             </div>
-            <p className="text-xs text-gray-600">Hotels & Restaurants</p>
+            <p className="text-xs text-gray-600">{t('Hotels & Restaurants')}</p>
             <p className="text-2xl font-bold text-gray-900">{resources.hotels.length + resources.restaurants.length}</p>
           </div>
 
@@ -504,7 +517,7 @@ export default function ResourcesPage() {
               <Eye className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-amber-600" />
             </div>
-            <p className="text-xs text-gray-600 capitalize">{activeTab} Results</p>
+            <p className="text-xs text-gray-600">{t('{tab} Results', { tab: t(TAB_WORDS[activeTab]) })}</p>
             <p className="text-2xl font-bold text-gray-900">{filteredResources[activeTab].length}</p>
           </div>
         </div>
@@ -516,11 +529,11 @@ export default function ResourcesPage() {
           <div className="flex flex-col md:flex-row gap-3">
             <div className="flex-1">
               <label className="block text-xs font-medium text-gray-600 mb-1">
-                Search Resources
+                {t('Search Resources')}
               </label>
               <input
                 type="text"
-                placeholder="Search by name, phone, location..."
+                placeholder={t('Search by name, phone, location...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
@@ -529,14 +542,14 @@ export default function ResourcesPage() {
             {(['hotels', 'restaurants', 'airportStaff', 'hotelStaff'].includes(activeTab)) && (
               <div className="md:w-48">
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  Filter by City
+                  {t('Filter by City')}
                 </label>
                 <select
                   value={selectedCity}
                   onChange={(e) => setSelectedCity(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
                 >
-                  <option value="all">All Cities</option>
+                  <option value="all">{t('All Cities')}</option>
                   {allCities.map(city => (
                     <option key={city} value={city}>{city}</option>
                   ))}
@@ -547,7 +560,7 @@ export default function ResourcesPage() {
           
           <div className="mt-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div className="text-xs text-gray-600">
-              Showing <span className="font-bold text-gray-900">{filteredResources[activeTab].length}</span> of {resources[activeTab].length} {activeTab}
+              {t('Showing {shown} of {total}', { shown: filteredResources[activeTab].length, total: resources[activeTab].length })} · {t(TAB_WORDS[activeTab])}
             </div>
             
             <div className="flex flex-wrap gap-2">
@@ -559,7 +572,7 @@ export default function ResourcesPage() {
                 }}
                 className="px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-medium"
               >
-                Clear Filters
+                {t('Clear Filters')}
               </button>
               
               <button
@@ -570,7 +583,7 @@ export default function ResourcesPage() {
                     : 'bg-white border border-green-300 text-green-700'
                 }`}
               >
-                {showInactiveResources ? 'Active Only' : 'Show Inactive'}
+                {showInactiveResources ? t('Active Only') : t('Show Inactive')}
               </button>
               
               <Link
@@ -587,7 +600,7 @@ export default function ResourcesPage() {
                 }
                 className="px-2 py-1 text-xs bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors font-medium"
               >
-                + Add New
+                {t('+ Add New')}
               </Link>
             </div>
           </div>
@@ -607,7 +620,7 @@ export default function ResourcesPage() {
               }`}
             >
               <UserRound className="w-4 h-4 text-gray-400" />
-              Guides ({filteredResources.guides.length})
+              {t(TAB_WORDS.guides)} ({filteredResources.guides.length})
             </button>
             <button
               onClick={() => setActiveTab('vehicles')}
@@ -618,7 +631,7 @@ export default function ResourcesPage() {
               }`}
             >
               <Car className="w-4 h-4 text-gray-400" />
-              Vehicles ({filteredResources.vehicles.length})
+              {t(TAB_WORDS.vehicles)} ({filteredResources.vehicles.length})
             </button>
             <button
               onClick={() => setActiveTab('hotels')}
@@ -629,7 +642,7 @@ export default function ResourcesPage() {
               }`}
             >
               <Hotel className="w-4 h-4 text-gray-400" />
-              Hotels ({filteredResources.hotels.length})
+              {t(TAB_WORDS.hotels)} ({filteredResources.hotels.length})
             </button>
             <button
               onClick={() => setActiveTab('restaurants')}
@@ -640,7 +653,7 @@ export default function ResourcesPage() {
               }`}
             >
               <Utensils className="w-4 h-4 text-gray-400" />
-              Restaurants ({filteredResources.restaurants.length})
+              {t(TAB_WORDS.restaurants)} ({filteredResources.restaurants.length})
             </button>
             <button
               onClick={() => setActiveTab('airportStaff')}
@@ -651,7 +664,7 @@ export default function ResourcesPage() {
               }`}
             >
               <Plane className="w-4 h-4 text-gray-400" />
-              Airport Staff ({filteredResources.airportStaff.length})
+              {t(TAB_WORDS.airportStaff)} ({filteredResources.airportStaff.length})
             </button>
             <button
               onClick={() => setActiveTab('hotelStaff')}
@@ -662,7 +675,7 @@ export default function ResourcesPage() {
               }`}
             >
               <ConciergeBell className="w-4 h-4 text-gray-400" />
-              Hotel Staff ({filteredResources.hotelStaff.length})
+              {t(TAB_WORDS.hotelStaff)} ({filteredResources.hotelStaff.length})
             </button>
           </div>
         </div>
@@ -678,12 +691,12 @@ export default function ResourcesPage() {
               <table className="w-full">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Name</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Contact</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Languages</th>
-                    <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Daily Rate</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Name')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Contact')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Languages')}</th>
+                    <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">{t('Daily Rate')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -701,7 +714,7 @@ export default function ResourcesPage() {
                           <div>
                             <p className="text-sm font-medium text-gray-900">{guide.name}</p>
                             {guide.certification_number && (
-                              <p className="text-xs text-gray-500">Cert: {guide.certification_number}</p>
+                              <p className="text-xs text-gray-500">{t('Cert: {number}', { number: guide.certification_number })}</p>
                             )}
                           </div>
                         </div>
@@ -716,7 +729,7 @@ export default function ResourcesPage() {
                         <div className="flex flex-wrap gap-1">
                           {guide.languages?.slice(0, 2).map(lang => (
                             <span key={lang} className="px-1.5 py-0.5 bg-gray-100 text-gray-700 rounded text-xs">
-                              {lang}
+                              {t(lang)}
                             </span>
                           ))}
                           {guide.languages && guide.languages.length > 2 && (
@@ -737,7 +750,7 @@ export default function ResourcesPage() {
                             ? 'bg-green-100 text-green-800' 
                             : 'bg-red-100 text-red-800'
                         }`}>
-                          {guide.is_active ? 'Active' : 'Inactive'}
+                          {guide.is_active ? t('Active') : t('Inactive')}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -746,7 +759,7 @@ export default function ResourcesPage() {
                             href="/suppliers?type=guide"
                             className="text-xs text-blue-600 hover:text-blue-800 font-medium"
                           >
-                            Edit
+                            {t('Edit')}
                           </Link>
                         </div>
                       </td>
@@ -757,12 +770,12 @@ export default function ResourcesPage() {
                       <td colSpan={6} className="px-4 py-12 text-center text-gray-500">
                         <div className="flex flex-col items-center gap-2">
                           <UserRound className="w-8 h-8 text-gray-400" />
-                          <p className="text-sm font-medium">No guides found</p>
+                          <p className="text-sm font-medium">{t('No guides found')}</p>
                           <Link 
                             href="/suppliers?type=guide"
                             className="mt-2 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 inline-block"
                           >
-                            Add Your First Guide
+                            {t('Add Your First Guide')}
                           </Link>
                         </div>
                       </td>
@@ -779,12 +792,12 @@ export default function ResourcesPage() {
               <table className="w-full">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Company</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Vehicles</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Contact</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Company')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('City')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Vehicles')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Contact')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -805,7 +818,7 @@ export default function ResourcesPage() {
                             ? 'bg-green-100 text-green-800'
                             : 'bg-red-100 text-red-800'
                         }`}>
-                          {vehicle.is_active ? 'Active' : 'Inactive'}
+                          {vehicle.is_active ? t('Active') : t('Inactive')}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -814,7 +827,7 @@ export default function ResourcesPage() {
                             href="/suppliers?type=transport_company"
                             className="text-xs text-blue-600 hover:text-blue-800 font-medium"
                           >
-                            Edit in Suppliers
+                            {t('Edit in Suppliers')}
                           </Link>
                         </div>
                       </td>
@@ -825,7 +838,7 @@ export default function ResourcesPage() {
                       <td colSpan={6} className="px-4 py-12 text-center text-gray-500">
                         <div className="flex flex-col items-center gap-2">
                           <Car className="w-8 h-8 text-gray-400" />
-                          <p className="text-sm font-medium">No transport suppliers found</p>
+                          <p className="text-sm font-medium">{t('No transport suppliers found')}</p>
                         </div>
                       </td>
                     </tr>
@@ -841,10 +854,10 @@ export default function ResourcesPage() {
               <table className="w-full">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Name</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Stars</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Name')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Stars')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('City')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -871,13 +884,13 @@ export default function ResourcesPage() {
                             href="/rates/hotels"
                             className="text-xs text-blue-600 hover:text-blue-800 font-medium"
                           >
-                            Rates
+                            {t('Rates')}
                           </Link>
                           <Link
                             href="/suppliers?type=hotel"
                             className="text-xs text-blue-600 hover:text-blue-800 font-medium"
                           >
-                            Supplier
+                            {t('Supplier')}
                           </Link>
                         </div>
                       </td>
@@ -888,7 +901,7 @@ export default function ResourcesPage() {
                       <td colSpan={4} className="px-4 py-12 text-center text-gray-500">
                         <div className="flex flex-col items-center gap-2">
                           <Hotel className="w-8 h-8 text-gray-400" />
-                          <p className="text-sm font-medium">No hotels found</p>
+                          <p className="text-sm font-medium">{t('No hotels found')}</p>
                         </div>
                       </td>
                     </tr>
@@ -902,13 +915,13 @@ export default function ResourcesPage() {
               <table className="w-full">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Name</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Type</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Cuisine</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Contact</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Name')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Type')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Cuisine')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('City')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Contact')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -916,8 +929,8 @@ export default function ResourcesPage() {
                     <tr key={restaurant.id} className={`${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-gray-100 transition-colors border-t border-gray-100`}>
                       <td className="px-4 py-3 text-sm font-medium text-gray-900">{restaurant.name}</td>
                       <td className="px-4 py-3">
-                        <span className="px-1.5 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium capitalize">
-                          {restaurant.restaurant_type || 'Restaurant'}
+                        <span className={`px-1.5 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium ${english ? 'capitalize' : ''}`}>
+                          {restaurantKind(restaurant.restaurant_type, 'Restaurant')}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-700">{restaurant.cuisine_type || '-'}</td>
@@ -938,7 +951,7 @@ export default function ResourcesPage() {
                             ? 'bg-green-100 text-green-800' 
                             : 'bg-red-100 text-red-800'
                         }`}>
-                          {restaurant.is_active ? 'Active' : 'Inactive'}
+                          {restaurant.is_active ? t('Active') : t('Inactive')}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -947,13 +960,13 @@ export default function ResourcesPage() {
                             href="/restaurants"
                             className="text-xs text-blue-600 hover:text-blue-800 font-medium"
                           >
-                            Edit
+                            {t('Edit')}
                           </Link>
                           <button 
                             onClick={() => handleDeleteRestaurant(restaurant.id, restaurant.name)}
                             className="text-xs text-red-600 hover:text-red-800 font-medium"
                           >
-                            Delete
+                            {t('Delete')}
                           </button>
                         </div>
                       </td>
@@ -964,7 +977,7 @@ export default function ResourcesPage() {
                       <td colSpan={7} className="px-4 py-12 text-center text-gray-500">
                         <div className="flex flex-col items-center gap-2">
                           <Utensils className="w-8 h-8 text-gray-400" />
-                          <p className="text-sm font-medium">No restaurants found</p>
+                          <p className="text-sm font-medium">{t('No restaurants found')}</p>
                         </div>
                       </td>
                     </tr>
@@ -978,13 +991,13 @@ export default function ResourcesPage() {
               <table className="w-full">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Name</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Role</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Location</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Contact</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Languages</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Name')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Role')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Location')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Contact')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Languages')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -993,7 +1006,7 @@ export default function ResourcesPage() {
                       <td className="px-4 py-3 text-sm font-medium text-gray-900">{staff.name}</td>
                       <td className="px-4 py-3">
                         <span className="px-1.5 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium capitalize">
-                          {staff.role || 'Staff'}
+                          {staff.role || t('Staff')}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -1010,7 +1023,7 @@ export default function ResourcesPage() {
                         <div className="flex flex-wrap gap-1">
                           {staff.languages?.slice(0, 2).map(lang => (
                             <span key={lang} className="px-1.5 py-0.5 bg-gray-100 text-gray-700 rounded text-xs">
-                              {lang}
+                              {t(lang)}
                             </span>
                           ))}
                           {staff.languages && staff.languages.length > 2 && (
@@ -1026,7 +1039,7 @@ export default function ResourcesPage() {
                             ? 'bg-green-100 text-green-800' 
                             : 'bg-red-100 text-red-800'
                         }`}>
-                          {staff.is_active ? 'Active' : 'Inactive'}
+                          {staff.is_active ? t('Active') : t('Inactive')}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -1035,13 +1048,13 @@ export default function ResourcesPage() {
                             href="/airport-staff"
                             className="text-xs text-blue-600 hover:text-blue-800 font-medium"
                           >
-                            Edit
+                            {t('Edit')}
                           </Link>
                           <button 
                             onClick={() => handleDeleteAirportStaff(staff.id, staff.name)}
                             className="text-xs text-red-600 hover:text-red-800 font-medium"
                           >
-                            Delete
+                            {t('Delete')}
                           </button>
                         </div>
                       </td>
@@ -1052,7 +1065,7 @@ export default function ResourcesPage() {
                       <td colSpan={7} className="px-4 py-12 text-center text-gray-500">
                         <div className="flex flex-col items-center gap-2">
                           <Plane className="w-8 h-8 text-gray-400" />
-                          <p className="text-sm font-medium">No airport staff found</p>
+                          <p className="text-sm font-medium">{t('No airport staff found')}</p>
                         </div>
                       </td>
                     </tr>
@@ -1066,13 +1079,13 @@ export default function ResourcesPage() {
               <table className="w-full">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Name</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Role</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Hotel</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Contact</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Languages</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Name')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Role')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Hotel')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Contact')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Languages')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1081,7 +1094,7 @@ export default function ResourcesPage() {
                       <td className="px-4 py-3 text-sm font-medium text-gray-900">{staff.name}</td>
                       <td className="px-4 py-3">
                         <span className="px-1.5 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium capitalize">
-                          {staff.role || 'Staff'}
+                          {staff.role || t('Staff')}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -1091,7 +1104,7 @@ export default function ResourcesPage() {
                             <p className="text-xs text-gray-500">{staff.hotel.city}</p>
                           </div>
                         ) : (
-                          <span className="text-xs text-gray-400">No hotel assigned</span>
+                          <span className="text-xs text-gray-400">{t('No hotel assigned')}</span>
                         )}
                       </td>
                       <td className="px-4 py-3">
@@ -1103,7 +1116,7 @@ export default function ResourcesPage() {
                         <div className="flex flex-wrap gap-1">
                           {staff.languages?.slice(0, 2).map(lang => (
                             <span key={lang} className="px-1.5 py-0.5 bg-gray-100 text-gray-700 rounded text-xs">
-                              {lang}
+                              {t(lang)}
                             </span>
                           ))}
                           {staff.languages && staff.languages.length > 2 && (
@@ -1119,7 +1132,7 @@ export default function ResourcesPage() {
                             ? 'bg-green-100 text-green-800' 
                             : 'bg-red-100 text-red-800'
                         }`}>
-                          {staff.is_active ? 'Active' : 'Inactive'}
+                          {staff.is_active ? t('Active') : t('Inactive')}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -1129,7 +1142,7 @@ export default function ResourcesPage() {
                             onClick={() => handleDeleteHotelStaff(staff.id, staff.name)}
                             className="text-xs text-red-600 hover:text-red-800 font-medium"
                           >
-                            Delete
+                            {t('Delete')}
                           </button>
                         </div>
                       </td>
@@ -1140,7 +1153,7 @@ export default function ResourcesPage() {
                       <td colSpan={7} className="px-4 py-12 text-center text-gray-500">
                         <div className="flex flex-col items-center gap-2">
                           <ConciergeBell className="w-8 h-8 text-gray-400" />
-                          <p className="text-sm font-medium">No hotel staff found</p>
+                          <p className="text-sm font-medium">{t('No hotel staff found')}</p>
                         </div>
                       </td>
                     </tr>

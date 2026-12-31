@@ -4,6 +4,7 @@
 // Hotel staff collection operations: GET all, POST new
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
     if (error) {
       console.error('Error fetching hotel staff:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to fetch hotel staff' },
+        { success: false, error: msg('Failed to fetch hotel staff') },
         { status: 500 }
       )
     }
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Error in hotel staff GET:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -83,7 +84,7 @@ export async function POST(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -94,7 +95,7 @@ export async function POST(request: NextRequest) {
 
     if (!body.name || !body.phone) {
       return NextResponse.json(
-        { success: false, error: 'Name and phone are required' },
+        { success: false, error: msg('Name and phone are required') },
         { status: 400 }
       )
     }
@@ -125,7 +126,7 @@ export async function POST(request: NextRequest) {
     if (error) {
       console.error('Error creating hotel staff:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to create hotel staff' },
+        { success: false, error: msg('Failed to create hotel staff') },
         { status: 500 }
       )
     }
@@ -139,7 +140,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error in hotel staff POST:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }

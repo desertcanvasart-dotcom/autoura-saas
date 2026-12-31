@@ -11,6 +11,7 @@ import { useAuth } from '@/app/contexts/AuthContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // ============================================
 // CONSTANTS
@@ -47,6 +48,7 @@ interface AirportStaff {
 // ============================================
 
 export default function AirportStaffContent() {
+  const { t } = useI18n()
   const router = useRouter()
   const searchParams = useSearchParams()
   const { user, loading: authLoading } = useAuth()
@@ -185,7 +187,7 @@ export default function AirportStaffContent() {
     e.preventDefault()
 
     if (!canManagePartners) {
-      showToast('error', 'You don\'t have permission to manage airport staff')
+      showToast('error', t('You don\'t have permission to manage airport staff'))
       return
     }
 
@@ -205,30 +207,30 @@ export default function AirportStaffContent() {
       const data = await response.json()
 
       if (data.success) {
-        showToast('success', editingStaff ? 'Staff member updated successfully' : 'Staff member added successfully')
+        showToast('success', editingStaff ? t('Staff member updated successfully') : t('Staff member added successfully'))
         setShowModal(false)
         fetchStaff()
       } else {
-        showToast('error', data.error || 'Failed to save staff member')
+        showToast('error', t(data.error || 'Failed to save staff member'))
       }
     } catch (error) {
       console.error('Error saving staff:', error)
-      showToast('error', 'Failed to save staff member')
+      showToast('error', t('Failed to save staff member'))
     }
   }
 
   // Delete staff
   const handleDelete = async (id: string, name: string) => {
     if (!canManagePartners) {
-      showToast('error', 'You don\'t have permission to delete staff members')
+      showToast('error', t('You don\'t have permission to delete staff members'))
       return
     }
 
     const confirmed = await dialog.confirm({
-      title: 'Delete Staff Member',
-      message: `Are you sure you want to delete ${name}? This action cannot be undone.`,
+      title: t('Delete Staff Member'),
+      message: t('Are you sure you want to delete {name}? This action cannot be undone.', { name }),
       variant: 'danger',
-      confirmText: 'Delete',
+      confirmText: t('Delete'),
     })
     if (!confirmed) return
 
@@ -240,14 +242,14 @@ export default function AirportStaffContent() {
       const data = await response.json()
 
       if (data.success) {
-        showToast('success', 'Staff member deleted successfully')
+        showToast('success', t('Staff member deleted successfully'))
         fetchStaff()
       } else {
-        showToast('error', data.error || 'Failed to delete staff member')
+        showToast('error', t(data.error || 'Failed to delete staff member'))
       }
     } catch (error) {
       console.error('Error deleting staff:', error)
-      showToast('error', 'Failed to delete staff member')
+      showToast('error', t('Failed to delete staff member'))
     }
   }
   
@@ -280,7 +282,7 @@ export default function AirportStaffContent() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading...</p>
+          <p className="text-sm text-gray-600">{t('Loading...')}</p>
         </div>
       </div>
     )
@@ -298,15 +300,15 @@ export default function AirportStaffContent() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Access Denied</h2>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">{t('Access Denied')}</h2>
           <p className="text-gray-600 mb-6">
-            You need manager or admin permissions to manage airport staff.
+            {t('You need manager or admin permissions to manage airport staff.')}
           </p>
           <Link
             href="/dashboard"
             className="inline-block px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
           >
-            Go to Dashboard
+            {t('Go to Dashboard')}
           </Link>
         </div>
       </div>
@@ -318,7 +320,7 @@ export default function AirportStaffContent() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading airport staff...</p>
+          <p className="text-sm text-gray-600">{t('Loading airport staff...')}</p>
         </div>
       </div>
     )
@@ -331,10 +333,10 @@ export default function AirportStaffContent() {
       {/* Header */}
       <header className="bg-white shadow-sm border-b border-gray-200">
         <div className="container mx-auto px-4 lg:px-6 py-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-semibold text-gray-900">Airport Staff</h1>
+                <h1 className="text-2xl font-semibold text-gray-900">{t('Airport Staff')}</h1>
                 <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
               </div>
               {tenant && (
@@ -345,27 +347,27 @@ export default function AirportStaffContent() {
                 </div>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {canManagePartners && (
                 <button
                   onClick={handleAddNew}
                   className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium flex items-center gap-1.5"
                 >
                   <span>+</span>
-                  Add Staff
+                  {t('Add Staff')}
                 </button>
               )}
               <Link
                 href="/rates"
                 className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
               >
-                ← Resources
+                {t('← Resources')}
               </Link>
               <Link
                 href="/"
                 className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
               >
-                ← Home
+                {t('← Home')}
               </Link>
             </div>
           </div>
@@ -380,7 +382,7 @@ export default function AirportStaffContent() {
               <span className="text-gray-400 text-xl">✈️</span>
               <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
             </div>
-            <p className="text-xs text-gray-600">Total Staff</p>
+            <p className="text-xs text-gray-600">{t('Total Staff')}</p>
             <p className="text-2xl font-bold text-gray-900">{staff.length}</p>
           </div>
 
@@ -389,7 +391,7 @@ export default function AirportStaffContent() {
               <span className="text-gray-400 text-xl">✓</span>
               <div className="w-1.5 h-1.5 rounded-full bg-green-600" />
             </div>
-            <p className="text-xs text-gray-600">Active</p>
+            <p className="text-xs text-gray-600">{t('Active', undefined, 'several')}</p>
             <p className="text-2xl font-bold text-gray-900">{activeStaff}</p>
           </div>
 
@@ -398,7 +400,7 @@ export default function AirportStaffContent() {
               <span className="text-gray-400 text-xl">✗</span>
               <div className="w-1.5 h-1.5 rounded-full bg-red-600" />
             </div>
-            <p className="text-xs text-gray-600">Inactive</p>
+            <p className="text-xs text-gray-600">{t('Inactive', undefined, 'several')}</p>
             <p className="text-2xl font-bold text-gray-900">{inactiveStaff}</p>
           </div>
 
@@ -407,7 +409,7 @@ export default function AirportStaffContent() {
               <Star className="w-5 h-5 text-amber-500 fill-amber-500" />
               <div className="w-1.5 h-1.5 rounded-full bg-amber-600" />
             </div>
-            <p className="text-xs text-gray-600">Preferred</p>
+            <p className="text-xs text-gray-600">{t('Preferred')}</p>
             <p className="text-2xl font-bold text-gray-900">{preferredStaff}</p>
           </div>
 
@@ -416,18 +418,18 @@ export default function AirportStaffContent() {
               <span className="text-gray-400 text-xl">📍</span>
               <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
             </div>
-            <p className="text-xs text-gray-600">Locations</p>
+            <p className="text-xs text-gray-600">{t('Locations')}</p>
             <p className="text-2xl font-bold text-gray-900">{locations.length}</p>
           </div>
         </div>
 
         {/* Search and Filters */}
         <div className="bg-white rounded-lg shadow-md border border-gray-200 p-3 mb-4">
-          <div className="flex flex-col md:flex-row gap-3">
-            <div className="flex-1">
+          <div className="flex flex-col md:flex-row md:flex-wrap gap-3">
+            <div className="flex-1 md:min-w-[220px]">
               <input
                 type="text"
-                placeholder="Search by name, location, role, or phone..."
+                placeholder={t('Search by name, location, role, or phone...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
@@ -439,7 +441,7 @@ export default function AirportStaffContent() {
                 onChange={(e) => setSelectedLocation(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
               >
-                <option value="all">All Locations</option>
+                <option value="all">{t('All Locations')}</option>
                 {locations.map(location => (
                   <option key={location} value={location}>{location}</option>
                 ))}
@@ -451,11 +453,11 @@ export default function AirportStaffContent() {
                 onChange={(e) => setFilterTier(e.target.value === 'all' ? null : e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
               >
-                <option value="all">All Tiers</option>
-                <option value="budget">Budget</option>
-                <option value="standard">Standard</option>
-                <option value="deluxe">Deluxe</option>
-                <option value="luxury">Luxury</option>
+                <option value="all">{t('All Tiers')}</option>
+                <option value="budget">{t('Budget')}</option>
+                <option value="standard">{t('Standard')}</option>
+                <option value="deluxe">{t('Deluxe')}</option>
+                <option value="luxury">{t('Luxury')}</option>
               </select>
             </div>
             <button
@@ -466,30 +468,30 @@ export default function AirportStaffContent() {
                   : 'bg-white border border-green-300 text-green-700'
               }`}
             >
-              {showInactive ? 'Active Only' : 'Show Inactive'}
+              {showInactive ? t('Active Only') : t('Show Inactive')}
             </button>
           </div>
           
           <div className="mt-3 pt-3 border-t border-gray-200">
             <p className="text-xs text-gray-600">
-              Showing <span className="font-bold text-gray-900">{filteredStaff.length}</span> of {staff.length} staff members
+              {t('Showing {shown} of {total} staff members', { shown: filteredStaff.length, total: staff.length })}
             </p>
           </div>
         </div>
 
         {/* Staff Table */}
-        <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-x-auto">
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
-                <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Name</th>
-                <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Role</th>
-                <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Location</th>
-                <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Contact</th>
-                <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Languages</th>
-                <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Tier</th>
-                <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Name')}</th>
+                <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Role')}</th>
+                <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Location')}</th>
+                <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Contact')}</th>
+                <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Languages')}</th>
+                <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Tier')}</th>
+                <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -506,7 +508,7 @@ export default function AirportStaffContent() {
                   </td>
                   <td className="px-4 py-3 text-center">
                     <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium capitalize">
-                      {member.role || 'Staff'}
+                      {member.role || t('Staff')}
                     </span>
                   </td>
                   <td className="px-4 py-3">
@@ -525,7 +527,7 @@ export default function AirportStaffContent() {
                     <div className="flex flex-wrap gap-1">
                       {member.languages?.map(lang => (
                         <span key={lang} className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs">
-                          {lang}
+                          {t(lang)}
                         </span>
                       ))}
                     </div>
@@ -539,7 +541,7 @@ export default function AirportStaffContent() {
                         ? 'bg-green-100 text-green-800' 
                         : 'bg-red-100 text-red-800'
                     }`}>
-                      {member.is_active ? 'Active' : 'Inactive'}
+                      {member.is_active ? t('Active') : t('Inactive')}
                     </span>
                   </td>
                   <td className="px-4 py-3">
@@ -548,13 +550,13 @@ export default function AirportStaffContent() {
                         onClick={() => handleEdit(member)}
                         className="text-xs text-blue-600 hover:text-blue-800 font-medium"
                       >
-                        Edit
+                        {t('Edit')}
                       </button>
                       <button
                         onClick={() => handleDelete(member.id, member.name)}
                         className="text-xs text-red-600 hover:text-red-800 font-medium"
                       >
-                        Delete
+                        {t('Delete')}
                       </button>
                     </div>
                   </td>
@@ -565,12 +567,12 @@ export default function AirportStaffContent() {
                   <td colSpan={8} className="px-4 py-12 text-center text-gray-500">
                     <div className="flex flex-col items-center gap-2">
                       <span className="text-3xl text-gray-400">✈️</span>
-                      <p className="text-sm font-medium">No airport staff found</p>
+                      <p className="text-sm font-medium">{t('No airport staff found')}</p>
                       <button
                         onClick={handleAddNew}
                         className="mt-2 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
                       >
-                        Add Your First Staff Member
+                        {t('Add Your First Staff Member')}
                       </button>
                     </div>
                   </td>
@@ -587,7 +589,7 @@ export default function AirportStaffContent() {
           <div className="bg-white rounded-lg shadow-lg max-w-3xl w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b px-4 py-3 flex items-center justify-between">
               <h2 className="text-lg font-bold text-gray-900">
-                {editingStaff ? 'Edit Airport Staff' : 'Add New Airport Staff'}
+                {editingStaff ? t('Edit Airport Staff') : t('Add New Airport Staff')}
               </h2>
               <button
                 onClick={() => setShowModal(false)}
@@ -600,11 +602,11 @@ export default function AirportStaffContent() {
             <form onSubmit={handleSubmit} className="p-4">
               {/* Basic Information */}
               <div className="mb-4">
-                <h3 className="text-base font-semibold text-gray-900 mb-3">Basic Information</h3>
+                <h3 className="text-base font-semibold text-gray-900 mb-3">{t('Basic Information')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Name *
+                      {t('Name *')}
                     </label>
                     <input
                       type="text"
@@ -613,13 +615,13 @@ export default function AirportStaffContent() {
                       onChange={handleChange}
                       required
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
-                      placeholder="e.g., Ahmed Hassan"
+                      placeholder={t('e.g., Ahmed Hassan')}
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Role
+                      {t('Role')}
                     </label>
                     <input
                       type="text"
@@ -627,13 +629,13 @@ export default function AirportStaffContent() {
                       value={formData.role}
                       onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
-                      placeholder="e.g., Meet & Greet Representative"
+                      placeholder={t('e.g., Meet & Greet Representative')}
                     />
                   </div>
 
                   <div className="md:col-span-2">
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Airport Location *
+                      {t('Airport Location *')}
                     </label>
                     <input
                       type="text"
@@ -642,13 +644,13 @@ export default function AirportStaffContent() {
                       onChange={handleChange}
                       required
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
-                      placeholder="e.g., Cairo International Airport (CAI)"
+                      placeholder={t('e.g., Cairo International Airport (CAI)')}
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Shift Times
+                      {t('Shift Times')}
                     </label>
                     <input
                       type="text"
@@ -656,7 +658,7 @@ export default function AirportStaffContent() {
                       value={formData.shift_times}
                       onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
-                      placeholder="e.g., 8AM - 4PM"
+                      placeholder={t('e.g., 8AM - 4PM')}
                     />
                   </div>
                 </div>
@@ -664,11 +666,11 @@ export default function AirportStaffContent() {
 
               {/* Contact Information */}
               <div className="mb-4">
-                <h3 className="text-base font-semibold text-gray-900 mb-3">Contact Information</h3>
+                <h3 className="text-base font-semibold text-gray-900 mb-3">{t('Contact Information')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Phone *
+                      {t('Phone *')}
                     </label>
                     <input
                       type="tel"
@@ -697,7 +699,7 @@ export default function AirportStaffContent() {
 
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Email
+                      {t('Email')}
                     </label>
                     <input
                       type="email"
@@ -705,13 +707,13 @@ export default function AirportStaffContent() {
                       value={formData.email}
                       onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
-                      placeholder="staff@airport.com"
+                      placeholder={t('staff@airport.com')}
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Emergency Contact
+                      {t('Emergency Contact')}
                     </label>
                     <input
                       type="tel"
@@ -727,7 +729,7 @@ export default function AirportStaffContent() {
 
               {/* Languages */}
               <div className="mb-4">
-                <h3 className="text-base font-semibold text-gray-900 mb-3">Languages Spoken</h3>
+                <h3 className="text-base font-semibold text-gray-900 mb-3">{t('Languages Spoken')}</h3>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                   {languagesList.map(language => (
                     <label key={language} className="flex items-center gap-2 cursor-pointer">
@@ -737,7 +739,7 @@ export default function AirportStaffContent() {
                         onChange={() => toggleLanguage(language)}
                         className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
                       />
-                      <span className="text-sm text-gray-700">{language}</span>
+                      <span className="text-sm text-gray-700">{t(language)}</span>
                     </label>
                   ))}
                 </div>
@@ -745,12 +747,12 @@ export default function AirportStaffContent() {
 
               {/* Service Tier & Preference */}
               <div className="mb-4">
-                <h3 className="text-base font-semibold text-gray-900 mb-3">Service Tier & Preference</h3>
+                <h3 className="text-base font-semibold text-gray-900 mb-3">{t('Service Tier & Preference')}</h3>
                 
                 {/* Tier Selection */}
                 <div className="mb-3">
                   <label className="block text-xs font-medium text-gray-600 mb-2">
-                    Service Tier
+                    {t('Service Tier')}
                   </label>
                   <div className="flex flex-wrap gap-2">
                     <TierPicker variant="solid" size="sm" value={formData.tier} onChange={tier => setFormData({ ...formData, tier })} />
@@ -769,10 +771,10 @@ export default function AirportStaffContent() {
                     <div>
                       <span className="text-sm font-medium text-amber-900 flex items-center gap-1.5">
                         <Star className="w-4 h-4 text-amber-600" />
-                        Preferred Staff Member
+                        {t('Preferred Staff Member')}
                       </span>
                       <p className="text-xs text-amber-700 mt-0.5">
-                        Preferred staff are prioritized when AI generates itineraries within the same tier.
+                        {t('Preferred staff are prioritized when AI generates itineraries within the same tier.')}
                       </p>
                     </div>
                   </label>
@@ -782,7 +784,7 @@ export default function AirportStaffContent() {
               {/* Notes */}
               <div className="mb-4">
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  Notes
+                  {t('Notes')}
                 </label>
                 <textarea
                   name="notes"
@@ -790,7 +792,7 @@ export default function AirportStaffContent() {
                   onChange={handleChange}
                   rows={3}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
-                  placeholder="Additional information about this staff member..."
+                  placeholder={t('Additional information about this staff member...')}
                 />
               </div>
 
@@ -803,7 +805,7 @@ export default function AirportStaffContent() {
                     onChange={handleCheckboxChange}
                     className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
                   />
-                  <span className="text-sm font-medium text-gray-700">Active (available for assignments)</span>
+                  <span className="text-sm font-medium text-gray-700">{t('Active (available for assignments)')}</span>
                 </label>
               </div>
 
@@ -814,13 +816,13 @@ export default function AirportStaffContent() {
                   onClick={() => setShowModal(false)}
                   className="flex-1 px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 font-medium transition-colors"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
                   className="flex-1 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-medium transition-colors"
                 >
-                  {editingStaff ? 'Update Staff' : 'Create Staff'}
+                  {editingStaff ? t('Update Staff') : t('Create Staff')}
                 </button>
               </div>
             </form>

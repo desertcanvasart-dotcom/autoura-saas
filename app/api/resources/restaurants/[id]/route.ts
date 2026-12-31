@@ -4,6 +4,7 @@
 // Single restaurant operations: GET, PUT, DELETE
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { gateRole } from '@/lib/api-role-gate'
@@ -21,7 +22,7 @@ export async function GET(
     const { data: { user }, error: authError } = await supabase.auth.getUser()
     if (authError || !user) {
       return NextResponse.json(
-        { success: false, error: 'Not authenticated' },
+        { success: false, error: msg('Not authenticated') },
         { status: 401 }
       )
     }
@@ -37,7 +38,7 @@ export async function GET(
 
     if (error || !data) {
       return NextResponse.json(
-        { success: false, error: 'Restaurant not found' },
+        { success: false, error: msg('Restaurant not found') },
         { status: 404 }
       )
     }
@@ -50,7 +51,7 @@ export async function GET(
   } catch (error) {
     console.error('Error in restaurant GET:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -76,7 +77,7 @@ export async function PUT(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -142,14 +143,14 @@ export async function PUT(
     if (error) {
       console.error('Error updating restaurant:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to update restaurant' },
+        { success: false, error: msg('Failed to update restaurant') },
         { status: 500 }
       )
     }
 
     if (!data) {
       return NextResponse.json(
-        { success: false, error: 'Restaurant not found' },
+        { success: false, error: msg('Restaurant not found') },
         { status: 404 }
       )
     }
@@ -163,7 +164,7 @@ export async function PUT(
   } catch (error) {
     console.error('Error in restaurant PUT:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -189,7 +190,7 @@ export async function DELETE(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -204,7 +205,7 @@ export async function DELETE(
 
     if (checkError) {
       return NextResponse.json(
-        { success: false, error: 'Failed to check restaurant assignments' },
+        { success: false, error: msg('Failed to check restaurant assignments') },
         { status: 500 }
       )
     }
@@ -213,7 +214,7 @@ export async function DELETE(
       return NextResponse.json(
         {
           success: false,
-          error: 'Cannot delete restaurant with assigned bookings. Please unassign bookings first or set restaurant to inactive.'
+          error: msg('Cannot delete restaurant with assigned bookings. Please unassign bookings first or set restaurant to inactive.')
         },
         { status: 409 }
       )
@@ -228,7 +229,7 @@ export async function DELETE(
     if (error) {
       console.error('Error deleting restaurant:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to delete restaurant' },
+        { success: false, error: msg('Failed to delete restaurant') },
         { status: 500 }
       )
     }
@@ -241,7 +242,7 @@ export async function DELETE(
   } catch (error) {
     console.error('Error in restaurant DELETE:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
