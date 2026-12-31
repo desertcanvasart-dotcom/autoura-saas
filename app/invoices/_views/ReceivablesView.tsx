@@ -295,14 +295,14 @@ export default function AccountsReceivablePage() {
 
       {/* Summary Cards */}
       {summary && (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-4">
           <div className="bg-white border border-gray-200 rounded-lg p-4">
             <div className="flex items-center gap-2 mb-2">
               <Wallet className="w-5 h-5 text-blue-600" />
               <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
             </div>
             <p className="text-xs text-gray-500 mb-1">{t('Total Outstanding')}</p>
-            <p className="text-2xl font-semibold text-blue-600">{totals(summary.total_outstanding)}</p>
+            <p className="text-xl sm:text-2xl font-semibold text-blue-600">{totals(summary.total_outstanding)}</p>
             <p className="text-xs text-gray-400 mt-1">{tn(summary.invoice_count, { one: '{count} invoice', other: '{count} invoices' })}</p>
           </div>
 
@@ -312,7 +312,7 @@ export default function AccountsReceivablePage() {
               <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
             </div>
             <p className="text-xs text-gray-500 mb-1">{t('Overdue', undefined, 'amount')}</p>
-            <p className="text-2xl font-semibold text-red-600">{totals(summary.overdue_amount)}</p>
+            <p className="text-xl sm:text-2xl font-semibold text-red-600">{totals(summary.overdue_amount)}</p>
             <p className="text-xs text-gray-400 mt-1">{tn(summary.overdue_count, { one: '{count} invoice', other: '{count} invoices' })}</p>
           </div>
 
@@ -322,7 +322,7 @@ export default function AccountsReceivablePage() {
               <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
             </div>
             <p className="text-xs text-gray-500 mb-1">{t('Current')}</p>
-            <p className="text-2xl font-semibold text-green-600">{totals(summary.aging.current)}</p>
+            <p className="text-xl sm:text-2xl font-semibold text-green-600">{totals(summary.aging.current)}</p>
           </div>
 
           <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -331,7 +331,7 @@ export default function AccountsReceivablePage() {
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
             </div>
             <p className="text-xs text-gray-500 mb-1">{t('1-30 Days')}</p>
-            <p className="text-2xl font-semibold text-amber-600">{totals(summary.aging.days30)}</p>
+            <p className="text-xl sm:text-2xl font-semibold text-amber-600">{totals(summary.aging.days30)}</p>
           </div>
 
           <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -340,7 +340,7 @@ export default function AccountsReceivablePage() {
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
             </div>
             <p className="text-xs text-gray-500 mb-1">{t('31-60 Days')}</p>
-            <p className="text-2xl font-semibold text-amber-600">{totals(summary.aging.days60)}</p>
+            <p className="text-xl sm:text-2xl font-semibold text-amber-600">{totals(summary.aging.days60)}</p>
           </div>
 
           <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -349,7 +349,7 @@ export default function AccountsReceivablePage() {
               <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
             </div>
             <p className="text-xs text-gray-500 mb-1">{t('Over 60 Days')}</p>
-            <p className="text-2xl font-semibold text-red-600">{totals(summary.aging.days90Plus)}</p>
+            <p className="text-xl sm:text-2xl font-semibold text-red-600">{totals(summary.aging.days90Plus)}</p>
           </div>
         </div>
       )}
@@ -397,7 +397,7 @@ export default function AccountsReceivablePage() {
               </div>
             )}
           </div>
-          <div className="flex items-center gap-6 mt-3 text-xs">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-3 text-xs">
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded bg-green-500"></div>
               <span className="text-gray-600">{t('Current')}</span>

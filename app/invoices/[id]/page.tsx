@@ -629,18 +629,18 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     <div className="p-6">
       <TripBreadcrumb itineraryId={invoice.itinerary_id} current={invoice.invoice_number} />
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">
-          <BackLink fallbackHref="/invoices" fallbackLabel="Invoices" />
+          <BackLink fallbackHref="/invoices" fallbackLabel={t('Invoices')} />
           <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-semibold text-gray-900">{invoice.invoice_number}</h1>
-              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${typeConfig.bg} ${typeConfig.color}`}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="text-2xl font-semibold text-gray-900 whitespace-nowrap">{invoice.invoice_number}</h1>
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap ${typeConfig.bg} ${typeConfig.color}`}>
                 <TypeIcon className="h-3.5 w-3.5" />
                 {t(typeConfig.label)}
                 {invoice.invoice_type !== 'standard' && ` (${t('{percent}%', { percent: invoice.deposit_percent })})`}
               </span>
-              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.color}`}>
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap ${statusConfig.bg} ${statusConfig.color}`}>
                 <StatusIcon className="h-3.5 w-3.5" />
                 {t(statusConfig.label, undefined, 'invoice')}
               </span>
@@ -649,7 +649,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Send via WhatsApp Button */}
           <button
             onClick={handleSendWhatsApp}
@@ -784,13 +784,13 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           <div className="grid grid-cols-3 gap-4">
             <div>
               <p className="text-xs text-gray-500">{t('Full Trip Cost')}</p>
-              <p className="text-lg font-bold text-gray-900">
+              <p className="text-sm sm:text-lg font-bold text-gray-900">
                 {money(trip.fullTripCost, invoice.currency)}
               </p>
             </div>
             <div>
               <p className="text-xs text-gray-500">{t('Deposit ({percent}%)', { percent: invoice.deposit_percent })}</p>
-              <p className="text-lg font-bold text-amber-600">
+              <p className="text-sm sm:text-lg font-bold text-amber-600">
                 {money(trip.depositAmount, invoice.currency)}
                 {invoice.invoice_type === 'deposit' && linkedInvoice === null && childInvoice === null && invoice.status === 'paid' && (
                   <span className="ml-2 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">{t('Paid', undefined, 'invoice')}</span>
@@ -799,7 +799,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
             </div>
             <div>
               <p className="text-xs text-gray-500">{t('Balance Due on Arrival')}</p>
-              <p className="text-lg font-bold text-primary-600">
+              <p className="text-sm sm:text-lg font-bold text-primary-600">
                 {money(trip.balanceAmount, invoice.currency)}
               </p>
             </div>

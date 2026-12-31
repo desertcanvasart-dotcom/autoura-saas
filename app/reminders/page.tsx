@@ -427,8 +427,8 @@ export default function PaymentRemindersPage() {
         <>
           {/* Actions Bar */}
           {pendingReminders.length > 0 && (
-            <div className="flex items-center justify-between bg-white border border-gray-200 rounded-lg p-4">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-gray-200 rounded-lg p-4">
+              <div className="flex flex-wrap items-center gap-3">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -445,7 +445,7 @@ export default function PaymentRemindersPage() {
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={handleSendSelected}
                   disabled={selectedIds.size === 0 || processing}
@@ -476,7 +476,7 @@ export default function PaymentRemindersPage() {
           )}
 
           {/* Pending List */}
-          <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+          <div className="bg-white border border-gray-200 rounded-lg overflow-x-auto">
             {pendingReminders.length === 0 ? (
               <div className="p-8 text-center">
                 <CheckCircle className="h-12 w-12 text-green-400 mx-auto mb-3" />
@@ -650,7 +650,7 @@ export default function PaymentRemindersPage() {
           </div>
 
           {/* History List */}
-          <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+          <div className="bg-white border border-gray-200 rounded-lg overflow-x-auto">
             {historyLoading && reminderHistory.length === 0 ? (
               <div className="p-8 text-center">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500 mx-auto mb-3"></div>

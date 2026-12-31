@@ -642,7 +642,7 @@ export default function InvoicesContent() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-7 gap-4">
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-blue-500"></div>
@@ -669,34 +669,34 @@ export default function InvoicesContent() {
             <div className="w-2 h-2 rounded-full bg-primary-500"></div>
             <span className="text-xs text-gray-500 font-medium">{t('Billed')}</span>
           </div>
-          <p className="text-2xl font-bold text-gray-900 mt-2">{totals(totalRevenue)}</p>
+          <p className="text-xl sm:text-2xl font-bold text-gray-900 mt-2">{totals(totalRevenue)}</p>
         </div>
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-green-500"></div>
             <span className="text-xs text-gray-500 font-medium">{t('Paid')}</span>
           </div>
-          <p className="text-2xl font-bold text-green-600 mt-2">{totals(totalPaid)}</p>
+          <p className="text-xl sm:text-2xl font-bold text-green-600 mt-2">{totals(totalPaid)}</p>
         </div>
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-amber-500"></div>
             <span className="text-xs text-gray-500 font-medium">{t('Outstanding')}</span>
           </div>
-          <p className="text-2xl font-bold text-amber-600 mt-2">{totals(totalOutstanding)}</p>
+          <p className="text-xl sm:text-2xl font-bold text-amber-600 mt-2">{totals(totalOutstanding)}</p>
         </div>
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-red-500"></div>
             <span className="text-xs text-gray-500 font-medium">{t('Overdue', undefined, 'amount')}</span>
           </div>
-          <p className="text-2xl font-bold text-red-600 mt-2">{totals(overdueAmount)}</p>
+          <p className="text-xl sm:text-2xl font-bold text-red-600 mt-2">{totals(overdueAmount)}</p>
         </div>
       </div>
 
       {/* Search and Filters */}
-      <div className="flex items-center gap-4 bg-white rounded-lg border border-gray-200 shadow-sm p-4">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-wrap items-center gap-4 bg-white rounded-lg border border-gray-200 shadow-sm p-4">
+        <div className="relative flex-1 min-w-[12rem] max-w-sm">
           <input
             type="text"
             placeholder={t('Search invoices...')}
@@ -773,7 +773,7 @@ export default function InvoicesContent() {
                         <span className="text-sm font-mono font-medium text-blue-600">{invoice.invoice_number}</span>
                       </td>
                       <td className="px-4 py-2">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${typeConfig.bg} ${typeConfig.color}`}>
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap ${typeConfig.bg} ${typeConfig.color}`}>
                           <TypeIcon className="h-3 w-3" />
                           {t(typeConfig.label)}
                           {invoice.invoice_type !== 'standard' && (
@@ -808,7 +808,7 @@ export default function InvoicesContent() {
                         </span>
                       </td>
                       <td className="px-4 py-2 text-center">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.color}`}>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${statusConfig.bg} ${statusConfig.color}`}>
                           {t(statusConfig.label, undefined, 'invoice')}
                         </span>
                       </td>
