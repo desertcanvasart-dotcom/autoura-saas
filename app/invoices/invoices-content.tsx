@@ -27,6 +27,7 @@ import { showToast } from '@/app/contexts/ToastContext'
 import { msg } from '@/lib/i18n/core'
 import { useInvoiceWords } from '@/app/invoices/useInvoiceWords'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { TRIP_PICKER_URL } from '@/lib/itineraries/picker'
 
 interface Invoice {
   id: string
@@ -301,7 +302,7 @@ export default function InvoicesContent() {
 
   const fetchItineraries = async () => {
     try {
-      const response = await fetch('/api/itineraries')
+      const response = await fetch(TRIP_PICKER_URL)
       if (response.ok) {
         const data = await response.json()
         const itinerariesData = data.success ? data.data : (Array.isArray(data) ? data : [])
